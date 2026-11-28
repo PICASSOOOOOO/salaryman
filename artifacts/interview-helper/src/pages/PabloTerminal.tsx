@@ -9,7 +9,6 @@ import { trackEvent } from "@/lib/analytics";
 import { sanitizeReturnPath } from "@/lib/safe-path";
 import { speakWithTTS, armAudioAutoUnlock, whenAudioUnlocked } from "@/lib/tts";
 import { useAuth } from "@/hooks/use-auth";
-import { StartWorkMenu } from "@/components/StartWorkMenu";
 import { Component as ReactComponent, type ReactNode as RNode } from "react";
 import { PabloNebula3D, PABLO_VARIANT } from "@/components/PabloNebula3D";
 import { useBoomerMode } from "@/hooks/use-mobile";
@@ -843,6 +842,9 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
   const hydratedHistoryKey = useRef<string | null>(null);
   const conversationScrollRef = useRef<HTMLDivElement>(null);
   const conversationPinnedToBottomRef = useRef(true);
+  const [historyCursor, setHistoryCursor] = useState<number | null>(null);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [loadingEarlierHistory, setLoadingEarlierHistory] = useState(false);
   useEffect(() => {
     if (hydratedHistoryKey.current !== pabloHistoryKey) return;
     try { sessionStorage.setItem(pabloHistoryKey, JSON.stringify(history.slice(-40))); } catch {}
@@ -856,6 +858,77 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     } catch { setHistory([]); }
     hydratedHistoryKey.current = pabloHistoryKey;
   }, [pabloHistoryKey]);
+  useEffect(() => {
+    if (!isAuthenticated || hydratedHistoryKey.current !== pabloHistoryKey) return;
+    let active = true;
+    void apiFetch("/api/chat/pablo/history?limit=40")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json() as {
+          privacyMode?: boolean;
+          messages?: Array<{ role?: unknown; content?: unknown }>;
+          hasMore?: boolean;
+          nextCursor?: number | null;
+        };
+        if (!active) return;
+        if (data.privacyMode) {
+          setHistoryCursor(null);
+          setHistoryHasMore(false);
+          return;
+        }
+        const saved = (Array.isArray(data.messages) ? data.messages : [])
+          .filter((message): message is { role: "user" | "assistant"; content: string } =>
+            (message.role === "user" || message.role === "assistant") &&
+            typeof message.content === "string",
+          );
+        if (saved.length) setHistory(saved);
+        setHistoryCursor(typeof data.nextCursor === "number" ? data.nextCursor : null);
+        setHistoryHasMore(data.hasMore === true);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isAuthenticated, pabloHistoryKey]);
+  const loadEarlierHistory = async () => {
+    if (!isAuthenticated || !historyHasMore || historyCursor === null || loadingEarlierHistory) return;
+    const region = conversationScrollRef.current;
+    const previousHeight = region?.scrollHeight ?? 0;
+    const previousTop = region?.scrollTop ?? 0;
+    setLoadingEarlierHistory(true);
+    try {
+      const response = await apiFetch(
+        `/api/chat/pablo/history?limit=40&beforeId=${historyCursor}`,
+      );
+      if (!response.ok) throw new Error(`History request failed (${response.status})`);
+      const data = await response.json() as {
+        privacyMode?: boolean;
+        messages?: Array<{ role?: unknown; content?: unknown }>;
+        hasMore?: boolean;
+        nextCursor?: number | null;
+      };
+      if (data.privacyMode) {
+        setHistoryHasMore(false);
+        setHistoryCursor(null);
+        return;
+      }
+      const older = (Array.isArray(data.messages) ? data.messages : [])
+        .filter((message): message is { role: "user" | "assistant"; content: string } =>
+          (message.role === "user" || message.role === "assistant") &&
+          typeof message.content === "string",
+        );
+      if (older.length) {
+        setHistory((current) => [...older, ...current]);
+        requestAnimationFrame(() => {
+          if (region) region.scrollTop = previousTop + region.scrollHeight - previousHeight;
+        });
+      }
+      setHistoryCursor(typeof data.nextCursor === "number" ? data.nextCursor : null);
+      setHistoryHasMore(data.hasMore === true);
+    } catch (error) {
+      console.warn("[Pablo] earlier conversation history could not be loaded:", error);
+    } finally {
+      setLoadingEarlierHistory(false);
+    }
+  };
   useEffect(() => {
     const region = conversationScrollRef.current;
     if (region && conversationPinnedToBottomRef.current) {
@@ -2041,7 +2114,6 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     <div className="pablo-header w-full flex items-center justify-end gap-2 px-3 py-1.5 sm:px-5">
       <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2 shrink-0">
         <PabloControlsMenu showHummingbird={hasFinishedOnboarding} />
-        {!isLoading && isAuthenticated && <StartWorkMenu />}
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); mode === "text" ? switchToVoice() : switchToText(); }}
@@ -2161,7 +2233,18 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
           data-testid="pablo-conversation"
           aria-label="Pablo conversation"
         >
-          {history.slice(-40).map((message, index, items) => {
+          {historyHasMore && (
+            <button
+              type="button"
+              onClick={() => void loadEarlierHistory()}
+              disabled={loadingEarlierHistory}
+              className="pablo-overlay pointer-events-auto rounded border border-pink-200/30 px-3 py-1.5 text-[10px] font-mono tracking-widest text-pink-100 hover:bg-pink-400/10 disabled:opacity-60"
+              data-testid="pablo-load-earlier-history"
+            >
+              {loadingEarlierHistory ? "LOADING EARLIER MESSAGES…" : "LOAD EARLIER MESSAGES"}
+            </button>
+          )}
+          {history.map((message, index, items) => {
             const isCurrentReply = message.role === "assistant" && index === items.length - 1 && message.content === reply;
             const isCurrentPrompt = message.role === "user" && message.content === transcript;
             if (isCurrentReply || isCurrentPrompt) return null;
