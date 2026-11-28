@@ -46,7 +46,7 @@ const LIVE_SIGNAL =
 const WEATHER_SIGNAL =
   /\b(weather|forecast|temperature|rain|raining|snow|wind|humid(?:ity)?|sunny|cloudy|thunderstorm)\b/i;
 const DRAFTING_INTENT =
-  /^\s*(?:please\s+)?(?:write|draft|compose|rewrite|proofread|polish|edit|summari[sz]e|translate|format|create|generate|prepare|turn this into)\b/i;
+  /\b(?:write|draft|compose|rewrite|proofread|polish|edit|summari[sz]e|translate|format|create|generate|prepare|turn this into)\b/i;
 const EXPLICIT_LIVE_LOOKUP =
   /\b(?:what(?:'s| is| are| was| were)|who (?:is|won)|where (?:is|are)|when (?:is|does|did)|how much|look up|search|research|find out|latest|recent|news|current(?:ly)?|price|stock|weather|forecast|score|election|exchange rate)\b/i;
 
