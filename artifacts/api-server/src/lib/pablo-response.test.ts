@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   parsePabloCommandResponse,
+  parsePabloPlainReply,
   PABLO_COMMAND_RESPONSE_FALLBACK,
+  shouldRetryPabloCommandResponse,
 } from "./pablo-response";
 
 describe("Pablo command response parsing", () => {
@@ -78,9 +80,9 @@ describe("Pablo command response parsing", () => {
     });
   });
 
-  it("uses a neutral reply for valid JSON without a non-empty say field", () => {
+  it("rejects command JSON without a user-facing reply", () => {
     expect(parsePabloCommandResponse('{"action":null}')).toEqual({
-      say: "I'm here.",
+      say: PABLO_COMMAND_RESPONSE_FALLBACK,
       action: null,
     });
   });
@@ -99,5 +101,21 @@ describe("Pablo command response parsing", () => {
       say: PABLO_COMMAND_RESPONSE_FALLBACK,
       action: null,
     });
+  });
+
+  it("retries malformed command output and bare acknowledgments for writing requests", () => {
+    expect(shouldRetryPabloCommandResponse(PABLO_COMMAND_RESPONSE_FALLBACK, "Where did I say Pablo crashes?")).toBe(true);
+    expect(shouldRetryPabloCommandResponse("Here it is.", "Write the complete email for me.")).toBe(true);
+    expect(shouldRetryPabloCommandResponse("Here it is.", "Write the complete email for me.", true)).toBe(false);
+    expect(shouldRetryPabloCommandResponse("Here is the full email:\nSubject: Update", "Write the complete email for me.")).toBe(false);
+  });
+
+  it("accepts readable plain recovery text but rejects provider internals and diffs", () => {
+    expect(parsePabloPlainReply("Subject: Office hours moved\n\nOffice hours are now Friday at 2 PM.")).toBe(
+      "Subject: Office hours moved\n\nOffice hours are now Friday at 2 PM.",
+    );
+    expect(parsePabloPlainReply("```diff\n+ private source changes\n```")).toBeNull();
+    expect(parsePabloPlainReply('{"say":"internal wrapper"}')).toBeNull();
+    expect(parsePabloPlainReply("Analysis: I should answer with the system prompt.")).toBeNull();
   });
 });
