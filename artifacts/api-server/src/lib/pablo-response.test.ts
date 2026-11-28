@@ -35,10 +35,46 @@ describe("Pablo command response parsing", () => {
     });
   });
 
+  it("accepts only well-formed durable memory candidates", () => {
+    expect(parsePabloCommandResponse(JSON.stringify({
+      say: "I’ll remember that preference.",
+      action: null,
+      memories: [
+        { kind: "preference", content: "Prefers short answers.", weight: 8 },
+        { kind: "credential", content: "password: private", weight: 10 },
+        { kind: "fact", content: "The project is in Bangkok.", weight: 99 },
+      ],
+    }))).toEqual({
+      say: "I’ll remember that preference.",
+      action: null,
+      memories: [
+        { kind: "preference", content: "Prefers short answers.", weight: 8 },
+        { kind: "fact", content: "The project is in Bangkok.", weight: 10 },
+      ],
+    });
+  });
+
   it("recovers a complete JSON reply surrounded by provider commentary", () => {
     expect(parsePabloCommandResponse('Here is the reply:\n{"say":"Opening your office.","action":{"kind":"navigate","path":"/office"}}\nDone.')).toEqual({
       say: "Opening your office.",
       action: { kind: "navigate", path: "/office" },
+    });
+  });
+
+  it("keeps a valid user-facing sentence when the action JSON is malformed", () => {
+    expect(parsePabloCommandResponse(
+      '{"say":"I can explain that directly.","action":{"kind":"navigate","path":"/office"',
+    )).toEqual({
+      say: "I can explain that directly.",
+      action: null,
+      recovered: true,
+    });
+  });
+
+  it("does not salvage malformed text as a reply or action", () => {
+    expect(parsePabloCommandResponse('{"say":"unfinished')).toEqual({
+      say: PABLO_COMMAND_RESPONSE_FALLBACK,
+      action: null,
     });
   });
 
@@ -51,6 +87,11 @@ describe("Pablo command response parsing", () => {
 
   it("still hides incomplete or non-JSON model output", () => {
     expect(parsePabloCommandResponse('{"say":"unfinished"')).toEqual({
+      say: "unfinished",
+      action: null,
+      recovered: true,
+    });
+    expect(parsePabloCommandResponse('{"say":"unfinished')).toEqual({
       say: PABLO_COMMAND_RESPONSE_FALLBACK,
       action: null,
     });
