@@ -26,6 +26,7 @@ describe("Pablo live context", () => {
     expect(needsLiveSearch("What version is installed?")).toBe(false);
     expect(needsLiveSearch("What's the latest version of Node?")).toBe(true);
     expect(needsLiveSearch("Write a short email saying today's standup moved to Friday.")).toBe(false);
+    expect(needsLiveSearch("Can you draft a short email saying today's meeting moved?")).toBe(false);
     expect(needsLiveSearch("Draft an email with the latest weather forecast.")).toBe(true);
   });
 
