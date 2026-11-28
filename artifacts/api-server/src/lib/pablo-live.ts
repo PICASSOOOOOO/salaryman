@@ -42,7 +42,7 @@ export function liveDateLine(now: Date = new Date()): string {
  * false negative just falls back to the model's own knowledge + the date line.
  */
 const LIVE_SIGNAL =
-  /\b(today|tonight|tomorrow|yesterday|right now|currently|current|latest|recent|news|headline|happening|this (?:week|month|year|morning|afternoon|evening)|as of|up to date|price|prices|cost of|stock|stocks|share price|market|crypto|bitcoin|ethereum|exchange rate|weather|forecast|temperature|rain|raining|snow|wind|humid(?:ity)?|sunny|cloudy|thunderstorm|score|who won|winner|election|released?|launch(?:ed|ing)?|announced?|update|version|202[4-9]|203\d|who is the|what year|how old is)\b/i;
+  /\b(today|tonight|tomorrow|yesterday|right now|currently|current|latest|recent|news|headline|happening|this (?:week|month|year|morning|afternoon|evening)|as of|up to date|price|prices|cost of|stock|stocks|share price|market|crypto|bitcoin|ethereum|exchange rate|weather|forecast|temperature|rain|raining|snow|wind|humid(?:ity)?|sunny|cloudy|thunderstorm|score|who won|winner|election|202[4-9]|203\d|who is the|what year|how old is)\b/i;
 const WEATHER_SIGNAL =
   /\b(weather|forecast|temperature|rain|raining|snow|wind|humid(?:ity)?|sunny|cloudy|thunderstorm)\b/i;
 
