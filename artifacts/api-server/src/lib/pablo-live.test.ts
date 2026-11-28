@@ -25,6 +25,8 @@ describe("Pablo live context", () => {
     expect(needsLiveSearch("Can you update my phone settings?")).toBe(false);
     expect(needsLiveSearch("What version is installed?")).toBe(false);
     expect(needsLiveSearch("What's the latest version of Node?")).toBe(true);
+    expect(needsLiveSearch("Write a short email saying today's standup moved to Friday.")).toBe(false);
+    expect(needsLiveSearch("Draft an email with the latest weather forecast.")).toBe(true);
   });
 
   it("uses live weather data for an explicitly named city without waiting on web search", async () => {
