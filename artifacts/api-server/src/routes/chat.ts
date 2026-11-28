@@ -50,6 +50,9 @@ import { executePabloWorkbenchTool, isPabloWorkbenchToolName, PABLO_WORKBENCH_TO
 
 const router = Router();
 type PabloRequestLogger = NonNullable<Request["log"]>;
+const MAX_PABLO_MESSAGE_CHARS = 12_000;
+const PABLO_HISTORY_CONTEXT_MESSAGES = 12;
+const PABLO_HISTORY_CONTEXT_CHARS = 3_000;
 const objectStorage = new ObjectStorageService();
 const pabloImportUpload = multer({
   storage: multer.memoryStorage(),
@@ -761,6 +764,10 @@ router.post("/chat/channels/:channelId/send", async (req, res) => {
       .from(usersTable)
       .where(eq(usersTable.id, userId));
     if (u?.pabloPrivacyMode) { res.status(403).json({ error: "Pablo privacy mode is on; conversations cannot be persisted" }); return; }
+    if (trimmed.length > MAX_PABLO_MESSAGE_CHARS) {
+      res.status(413).json({ error: "pablo_message_too_long", message: `Keep Pablo messages under ${MAX_PABLO_MESSAGE_CHARS.toLocaleString()} characters.` });
+      return;
+    }
   } else if (channel.type === "private") {
     if (channel.user1Id !== userId && channel.user2Id !== userId) { res.status(403).json({ error: "Not authorized" }); return; }
   } else if (channel.type === "company") {
@@ -786,7 +793,7 @@ router.post("/chat/channels/:channelId/send", async (req, res) => {
     senderUsername,
     senderCity,
     isBot: false,
-    content: trimmed.slice(0, 2000),
+    content: channel.type === "pablo" ? trimmed : trimmed.slice(0, 2000),
     attachmentFileId: attachment?.attachmentFileId ?? null,
     attachmentObjectPath: attachment?.attachmentObjectPath ?? null,
     attachmentName: attachment?.attachmentName ?? null,
@@ -1410,7 +1417,7 @@ async function runPabloCompletion(
   attachedCrmFile?: { buffer: Buffer; originalname: string } | null,
   userEmail?: string | null,
   memoryEnabled = false,
-): Promise<{ reply: string; usages: Array<{ prompt_tokens: number; completion_tokens: number }>; imageCount: number }> {
+): Promise<{ reply: string; usages: Array<{ prompt_tokens: number; completion_tokens: number }>; imageCount: number; hadToolCalls: boolean }> {
   const log = requestLog ?? logger;
   const usages: Array<{ prompt_tokens: number; completion_tokens: number }> = [];
   // Keep ordinary turns lean: expose specialized tools only when the latest
@@ -1439,7 +1446,7 @@ async function runPabloCompletion(
     first = await openai.chat.completions.create({
       model: await getInternalOpenAiModel(),
       messages,
-      max_completion_tokens: 600,
+      max_completion_tokens: 8192,
       ...(tools.length ? { tools: tools as any, tool_choice: "auto" as const } : {}),
     });
   } catch (gptError) {
@@ -1477,7 +1484,12 @@ async function runPabloCompletion(
   const toolCalls = (choice?.tool_calls ?? []) as Array<any>;
   const hasToolCalls = toolCalls.some((tc) => tc?.type === "function");
   if (!hasToolCalls) {
-    return { reply: choice?.content ?? "I'm here. How can I help?", usages, imageCount: 0 };
+    return {
+      reply: choice?.content?.trim() || PABLO_COMMAND_RESPONSE_FALLBACK,
+      usages,
+      imageCount: 0,
+      hadToolCalls: false,
+    };
   }
 
   // Echo the assistant's tool-call turn, then answer EVERY tool call (or the
@@ -1664,7 +1676,7 @@ async function runPabloCompletion(
       const second = await openai.chat.completions.create({
         model: await getInternalOpenAiModel(),
         messages: followMessages,
-        max_completion_tokens: 400,
+        max_completion_tokens: 8192,
         ...(followupWorkbenchTools.length
           ? { tools: followupWorkbenchTools as any, tool_choice: "auto" as const }
           : {}),
@@ -1702,14 +1714,14 @@ async function runPabloCompletion(
         followMessages.push({ role: "tool", tool_call_id: call.id, content: toolResult.content });
       }
       if (secondProvider === "claude") {
-        const final = await completeInternalText(followMessages, { maxTokens: 400, prefer: "claude" });
+          const final = await completeInternalText(followMessages, { maxTokens: 8192, prefer: "claude" });
         if (final.usage) usages.push(final.usage);
         reply = final.content;
       } else {
         const final = await openai.chat.completions.create({
           model: await getInternalOpenAiModel(),
           messages: followMessages,
-          max_completion_tokens: 400,
+          max_completion_tokens: 8192,
         });
         if (final.usage) usages.push({ prompt_tokens: final.usage.prompt_tokens, completion_tokens: final.usage.completion_tokens });
         reply = final.choices[0]?.message?.content ?? "The requested action completed. Check the result before continuing.";
@@ -1731,7 +1743,7 @@ async function runPabloCompletion(
       { role: "assistant", content: "I checked the requested internal tools." },
       { role: "user", content: `Use these trusted internal tool results to answer my request:\n${toolSummary}` },
     );
-    const fallback = await completeInternalText(fallbackMessages, { maxTokens: 400, prefer: "claude" });
+    const fallback = await completeInternalText(fallbackMessages, { maxTokens: 8192, prefer: "claude" });
     if (fallback.usage) usages.push(fallback.usage);
     reply = fallback.content;
   }
@@ -1740,7 +1752,48 @@ async function runPabloCompletion(
     if (!reply.includes(destination)) reply = `${reply.trim()}\n\n[${label}](${destination})`;
   }
   if (imageMarkdown.length) reply = `${reply.trim()}\n\n${imageMarkdown.join("\n\n")}`;
-  return { reply, usages, imageCount: imageMarkdown.length };
+  return { reply, usages, imageCount: imageMarkdown.length, hadToolCalls: true };
+}
+
+async function recoverPabloReply(
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+  transcript: string,
+  initialReply: string,
+  requestLog: PabloRequestLogger,
+): Promise<{ reply: string; usage?: { prompt_tokens: number; completion_tokens: number } }> {
+  if (!shouldRetryPabloCommandResponse(initialReply, transcript)) return { reply: initialReply };
+  const systemMessage = messages.find((message) => message.role === "system");
+  const recoveryMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+    {
+      role: "system",
+      content: `${systemMessage?.content ?? PABLO_SYSTEM_PROMPT}
+
+REPLY RECOVERY: Your previous reply was empty, malformed, or only acknowledged the request. Answer the user's latest request in complete, readable text. Do not return JSON, a tool call, or a bare acknowledgment. Include requested writing in full. If information is missing, ask one specific question. Do not claim you performed an action.`,
+    },
+    ...messages.filter((message) => message.role !== "system").slice(-21),
+  ];
+  try {
+    const recovery = await completeInternalText(recoveryMessages, {
+      maxTokens: 8192,
+      prefer: "claude",
+    });
+    const recoveredReply = parsePabloPlainReply(recovery.content);
+    if (recoveredReply && !shouldRetryPabloCommandResponse(recoveredReply, transcript)) {
+      requestLog.info(
+        { phase: "message-response-recovery", provider: recovery.provider },
+        "Pablo recovered an incomplete reply",
+      );
+      return { reply: recoveredReply, usage: recovery.usage };
+    }
+  } catch (error) {
+    requestLog.warn(
+      { phase: "message-response-recovery", ...safePabloErrorFields(error) },
+      "Pablo reply recovery failed",
+    );
+  }
+  return {
+    reply: "I couldn't produce a complete answer this time. Please try again; no action was taken.",
+  };
 }
 
 const parsePabloImportUpload = (req: Request, res: Response, next: (error?: unknown) => void) => {
@@ -1835,6 +1888,13 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
     res.status(400).json({ error: "content required" });
     return;
   }
+  if (content.length > MAX_PABLO_MESSAGE_CHARS) {
+    res.status(413).json({
+      error: "pablo_message_too_long",
+      message: `Keep Pablo messages under ${MAX_PABLO_MESSAGE_CHARS.toLocaleString()} characters.`,
+    });
+    return;
+  }
 
   // Guest path: stateless LLM call, IP-rate-limited, no DB writes.
   if (isGuest) {
@@ -1864,14 +1924,17 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
           messages.push({ role, content: m.content.slice(0, 2000) });
         }
       }
-      messages.push({ role: "user", content: content.slice(0, 2000) });
-      const { reply } = await runPabloCompletion(messages, undefined, req.log ?? logger);
+       messages.push({ role: "user", content });
+      const { reply: initialReply, hadToolCalls } = await runPabloCompletion(messages, undefined, req.log ?? logger);
+      const { reply } = hadToolCalls
+        ? { reply: initialReply }
+        : await recoverPabloReply(messages, content, initialReply, req.log ?? logger);
       const now = new Date();
       res.json({
         privacyMode: true,
         guest: true,
         guestRemaining: Math.max(0, GUEST_CAP - (gate.used || 0)),
-        userMessage: { id: -Date.now(), channelId: 0, senderUserId: null, senderName: "Guest", isBot: false, content: content.slice(0, 2000), createdAt: now, ephemeral: true },
+        userMessage: { id: -Date.now(), channelId: 0, senderUserId: null, senderName: "Guest", isBot: false, content, createdAt: now, ephemeral: true },
         pabloMessage: { id: -Date.now() - 1, channelId: 0, senderUserId: null, senderName: "PABLO", isBot: true, content: reply, createdAt: new Date(), senderProfileImageUrl: null, ephemeral: true },
       });
     } catch (err) {
@@ -1899,7 +1962,7 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
     const privacyMode = userRow?.pabloPrivacyMode ?? false;
 
     const pabloChannelId = await ensurePabloChannel(userId);
-    const trimmedContent = (content || "Please review the attached file and help me with it.").slice(0, 2000);
+    const trimmedContent = content || "Please review the attached file and help me with it.";
     const attachmentName = attachedFile
       ? req.file!.originalname.replace(/[\r\n]/g, " ").slice(0, 180)
       : "";
@@ -1996,12 +2059,12 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
         .from(chatMessagesTable)
         .where(eq(chatMessagesTable.channelId, pabloChannelId))
         .orderBy(desc(chatMessagesTable.createdAt))
-        .limit(20);
+        .limit(PABLO_HISTORY_CONTEXT_MESSAGES);
       history.reverse();
       for (const m of history) {
         messages.push({
           role: m.isBot ? "assistant" : "user",
-          content: m.content,
+          content: m.content.slice(0, PABLO_HISTORY_CONTEXT_CHARS),
         });
       }
     }
@@ -2044,7 +2107,12 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
       }
     }
 
-    const { reply, usages: completionUsages, imageCount } = await runPabloCompletion(
+    const {
+      reply: initialReply,
+      usages: completionUsages,
+      imageCount,
+      hadToolCalls,
+    } = await runPabloCompletion(
       messages,
       userId,
       requestLog,
@@ -2054,6 +2122,11 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
       !privacyMode,
     );
     const usages = attachmentUsage ? [attachmentUsage, ...completionUsages] : completionUsages;
+    const recovery = hadToolCalls
+      ? { reply: initialReply }
+      : await recoverPabloReply(messages, trimmedContent, initialReply, requestLog);
+    const reply = recovery.reply;
+    if (recovery.usage) usages.push(recovery.usage);
 
     // AI metering via battery burn: gpt-5 ≈ $1.25 / 1M input + $10 / 1M output.
     // A draw request runs two completions, so sum every usage; bill generated
@@ -2339,6 +2412,13 @@ router.post("/chat/pablo/command", async (req, res) => {
     res.status(400).json({ error: "transcript required" });
     return;
   }
+  if (transcript.length > MAX_PABLO_MESSAGE_CHARS) {
+    res.status(413).json({
+      error: "pablo_message_too_long",
+      say: `Keep Pablo messages under ${MAX_PABLO_MESSAGE_CHARS.toLocaleString()} characters.`,
+    });
+    return;
+  }
 
   const isGuest = !req.isAuthenticated();
   const ip = (req.headers["x-forwarded-for"]?.toString().split(",")[0].trim() || req.ip || "0.0.0.0").slice(0, 64);
@@ -2527,10 +2607,13 @@ ${liveContext}`;
       .from(chatMessagesTable)
       .where(eq(chatMessagesTable.channelId, pabloChannelId))
       .orderBy(desc(chatMessagesTable.createdAt))
-      .limit(20);
+      .limit(PABLO_HISTORY_CONTEXT_MESSAGES);
     dbHistory.reverse();
     for (const m of dbHistory) {
-      messages.push({ role: m.isBot ? "assistant" : "user", content: m.content });
+      messages.push({
+        role: m.isBot ? "assistant" : "user",
+        content: m.content.slice(0, PABLO_HISTORY_CONTEXT_CHARS),
+      });
     }
   } else if (Array.isArray(history)) {
     // Privacy mode ON or guest: session-only, use the client-supplied turns.
@@ -2540,7 +2623,7 @@ ${liveContext}`;
       messages.push({ role, content: m.content.slice(0, 2000) });
     }
   }
-  messages.push({ role: "user", content: transcript.slice(0, 2000) });
+  messages.push({ role: "user", content: transcript });
 
   // Persist this exchange to the Pablo thread so he remembers it next time —
   // only when signed in AND privacy mode is OFF. Best-effort: a write
@@ -2554,14 +2637,14 @@ ${liveContext}`;
           senderUserId: req.user!.id,
           senderName: userFirstName ?? "User",
           isBot: false,
-          content: transcript.slice(0, 2000),
+          content: transcript,
         },
         {
           channelId: pabloChannelId,
           senderUserId: null,
           senderName: "PABLO",
           isBot: true,
-          content: pabloSay.slice(0, 2000),
+          content: pabloSay,
         },
       ]);
     } catch (err) {
