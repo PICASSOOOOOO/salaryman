@@ -30,7 +30,12 @@ import {
   PABLO_CORE_PERSONA,
   PABLO_INTERNAL_DETAILS_POLICY,
 } from "../lib/pablo-persona";
-import { parsePabloCommandResponse } from "../lib/pablo-response";
+import {
+  parsePabloCommandResponse,
+  parsePabloPlainReply,
+  PABLO_COMMAND_RESPONSE_FALLBACK,
+  shouldRetryPabloCommandResponse,
+} from "../lib/pablo-response";
 import { resolvePabloOrgContext } from "../lib/pablo-org-context";
 import { completeInternalText, getInternalOpenAiModel, selectClaudeTools } from "../lib/internal-ai";
 import { getPabloChatMemoryContext, savePabloChatMemories } from "../lib/pablo-chat-memory";
@@ -2484,6 +2489,7 @@ To request one, return action {"kind":"manage","tool":"<exact tool name>","argum
   const memoryPersistenceRule = !isGuest && !privacyMode
     ? `MEMORY SAVING IS ENABLED. You may return up to 3 durable memories in the "memories" field. Save only stable facts, preferences, lessons, or decisions the user stated; omit temporary tasks, guesses, credentials, and sensitive personal details. Return an empty array when there is nothing durable to save.`
     : `MEMORY SAVING IS DISABLED. Return an empty "memories" array and do not retain information from this conversation.`;
+  const liveContext = await buildLiveContext(transcript);
   const COMMAND_SYSTEM = `${basePersona}${personalContext}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}
 
 You are running in TERMINAL COMMAND MODE. You always respond with strict JSON of shape:
@@ -2506,7 +2512,7 @@ ${workbenchActionCatalog}
 
 ${memoryPersistenceRule}
 
-${await buildLiveContext(transcript)}`;
+${liveContext}`;
 
   const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
     { role: "system", content: COMMAND_SYSTEM },
@@ -2567,9 +2573,58 @@ ${await buildLiveContext(transcript)}`;
   };
 
   try {
-    const completion = await completeInternalText(messages, { maxTokens: 800, json: true });
-    const parsed = parsePabloCommandResponse(completion.content);
-    if (parsed.recovered || parsed.say === "I couldn't form a clear reply. Please try again.") {
+    const completion = await completeInternalText(messages, { maxTokens: 8192, json: true });
+    let parsed = parsePabloCommandResponse(completion.content);
+    if (shouldRetryPabloCommandResponse(parsed.say, transcript, Boolean(parsed.action))) {
+      requestLog.warn(
+        {
+          phase: "command-response-recovery",
+          provider: completion.provider,
+          responseLength: completion.content.length,
+          reason: parsed.say === PABLO_COMMAND_RESPONSE_FALLBACK ? "invalid-structured-output" : "empty-content-acknowledgment",
+        },
+        "Pablo command response needs plain-text recovery",
+      );
+      const recoveryMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+        {
+          role: "system",
+          content: `${basePersona}${personalContext}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}
+
+You are recovering a reply that was returned in the wrong format. Answer the user's latest request in complete, readable plain text. Do not return JSON, navigation actions, tool calls, or a bare acknowledgment such as "Here it is" or "Done." If they asked you to write something, include the actual requested content. If context is missing, ask one specific question. Do not claim an action was completed.
+
+${liveContext}`,
+        },
+        ...messages.filter((message) => message.role !== "system").slice(-21),
+      ];
+      try {
+        const recovery = await completeInternalText(recoveryMessages, {
+          maxTokens: 8192,
+          prefer: completion.provider === "gpt" ? "claude" : "gpt",
+          fallback: false,
+        });
+        const recoveredSay = parsePabloPlainReply(recovery.content);
+        if (
+          recoveredSay &&
+          !shouldRetryPabloCommandResponse(recoveredSay, transcript)
+        ) {
+          parsed = { ...parsed, say: recoveredSay, action: null, recovered: true };
+        }
+        requestLog.info(
+          {
+            phase: "command-response-recovery",
+            provider: recovery.provider,
+            recovered: Boolean(recoveredSay && !shouldRetryPabloCommandResponse(recoveredSay, transcript)),
+          },
+          "Pablo plain-text recovery finished",
+        );
+      } catch (error) {
+        requestLog.warn(
+          { phase: "command-response-recovery", ...safePabloErrorFields(error) },
+          "Pablo plain-text recovery failed",
+        );
+      }
+    }
+    if (parsed.recovered || parsed.say === PABLO_COMMAND_RESPONSE_FALLBACK) {
       requestLog.warn(
         {
           phase: "command-response-parse",
