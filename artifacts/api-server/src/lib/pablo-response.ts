@@ -128,7 +128,7 @@ export function parsePabloCommandResponse(raw: string): {
     try {
       const say: unknown = JSON.parse(sayLiteral);
       if (typeof say === "string" && say.trim()) {
-        return { say: say.trim().slice(0, 2000), action: null, recovered: true };
+        return { say: say.trim().slice(0, 12000), action: null, recovered: true };
       }
     } catch {
       // Fall through to the neutral response when the string itself is invalid.
