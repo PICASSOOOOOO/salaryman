@@ -1837,7 +1837,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
         body: JSON.stringify({ transcript: text, history: history.slice(-10) }),
       });
       if (!res.ok) {
-        if ([401, 402, 403, 429].includes(res.status)) {
+        if ([401, 402, 403, 413, 429].includes(res.status)) {
           const errorBody = await res.json().catch(() => null);
           setReply(pabloApiErrorMessage(errorBody, res.status));
           setStatus("idle");
