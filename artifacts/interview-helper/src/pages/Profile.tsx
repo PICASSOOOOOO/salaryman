@@ -341,6 +341,7 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
   const [savingMemory, setSavingMemory] = useState(false);
   const [memorySaved, setMemorySaved] = useState(false);
   const [conversationMemories, setConversationMemories] = useState<PabloChatMemory[]>([]);
+  const [conversationMemoriesOwner, setConversationMemoriesOwner] = useState<string | null>(null);
 
   const [nameDraft, setNameDraft] = useState('');
   const [savingName, setSavingName] = useState(false);
@@ -366,10 +367,6 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-    apiFetch('/api/pablo/memory?source=pablo-chat')
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setConversationMemories(Array.isArray(d.memories) ? d.memories : []); })
-      .catch(() => {});
     apiFetch('/api/stripe/donation-history')
       .then(r => r.json())
       .then(d => {
@@ -393,6 +390,26 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
       })
       .catch(() => {});
   }, [isAuthenticated]);
+
+  useEffect(() => {
+    setConversationMemories([]);
+    setConversationMemoriesOwner(privacyMode ? (user?.id ?? null) : null);
+    if (!isAuthenticated || !user?.id || !data || data.user.id !== user.id || privacyMode) return;
+    let cancelled = false;
+    apiFetch('/api/pablo/memory?source=pablo-chat')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (cancelled) return;
+        setConversationMemories(Array.isArray(d?.memories) ? d.memories : []);
+        setConversationMemoriesOwner(user.id);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setConversationMemories([]);
+        setConversationMemoriesOwner(user.id);
+      });
+    return () => { cancelled = true; };
+  }, [isAuthenticated, user?.id, privacyMode, data?.user.id]);
 
   const saveName = async () => {
     const v = nameDraft.trim();
@@ -429,7 +446,10 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
       if (res.ok) {
         setPrivacyMode(next);
         setData(prev => prev ? { ...prev, pabloPrivacyMode: next } : prev);
-        if (next) setConversationMemories([]);
+        if (next) {
+          setConversationMemories([]);
+          setConversationMemoriesOwner(user?.id ?? null);
+        }
       }
     } catch {}
     setPrivacyToggling(false);
@@ -468,6 +488,8 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
       if (scope === 'memory' || scope === 'all') {
         setMemoryDraft('');
         setData(prev => prev ? { ...prev, memory: '' } : prev);
+        setConversationMemories([]);
+        setConversationMemoriesOwner(user?.id ?? null);
       }
       if (scope === 'contacts' || scope === 'all') {
         setData(prev => prev ? { ...prev, contactCount: 0 } : prev);
@@ -743,7 +765,9 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
                   <p className="mt-1 mb-2 text-[10px] leading-relaxed text-black/60">
                     Durable facts, preferences, and decisions are saved while privacy is disabled.
                   </p>
-                  {conversationMemories.length ? (
+                  {conversationMemoriesOwner !== user?.id ? (
+                    <div className="text-[10px] font-mono text-black/45">Loading memories…</div>
+                  ) : conversationMemories.length ? (
                     <div className="max-h-48 space-y-2 overflow-y-auto">
                       {conversationMemories.slice(0, 20).map(memory => (
                         <div key={memory.id} className="flex items-start justify-between gap-2 border-l-2 border-emerald-600/40 pl-2">
