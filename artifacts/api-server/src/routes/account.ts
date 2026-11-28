@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, contactsTable, userMemoryTable, usersTable, chatChannelsTable, chatMessagesTable } from "@workspace/db";
+import { db, contactsTable, userMemoryTable, usersTable, chatChannelsTable, chatMessagesTable, pabloMemoriesTable } from "@workspace/db";
 import { eq, and, count } from "drizzle-orm";
 import { getAllUsage } from "../lib/usage-meter";
 import { getOrInitUsername, changeUsername } from "../lib/username";
@@ -295,6 +295,11 @@ router.put("/account/privacy", async (req, res) => {
       }
 
       await tx.delete(userMemoryTable).where(eq(userMemoryTable.userId, userId));
+      await tx.delete(pabloMemoriesTable)
+        .where(and(
+          eq(pabloMemoriesTable.userId, userId),
+          eq(pabloMemoriesTable.source, "pablo-chat"),
+        ));
     }
   });
 
