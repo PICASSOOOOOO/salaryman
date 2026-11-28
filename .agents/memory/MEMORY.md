@@ -24,6 +24,7 @@
 - [Onboarding-complete signal](onboarding-complete-signal.md) — game registration and browser intake use distinct server signals; never let local tutorial state bypass paid-feature onboarding.
 - [Onboarding-aware test fixtures](onboarding-test-fixtures.md) — Protected-route fixtures need the same completed-onboarding signal as real users.
 - [Pablo agent loop](pablo-agent-loop.md) — OpenAI tool-call threading MUST answer ALL tool_calls per turn (incl finish) or next call 400s; seed-on-first-read needs a per-user advisory lock.
+- [Pablo persistent chat memory](pablo-chat-memory-default.md) — keep full direct-chat history indefinitely by default, summarize durable details, and make Privacy Mode the opt-out.
 - [Auth routing](newuser-funnel-gate.md) — public routes stay open; see [protected-route gating](public-route-auth-gating.md) and [preview OIDC](replit-auth-preview-origin.md).
 - [Keep-alive ErrorBoundary + HMR](keepalive-errorboundary-hmr.md) — Hidden mounted subtrees can retain an ErrorBoundary fallback after HMR; reset it on vite:afterUpdate.
 - [Pablo nebula visuals](pablo-nebula-canonical.md) — Approved `/pablo` uses a painterly wave field; see [screenshot orb fallback](pablo-nebula-orb.md).
@@ -131,7 +132,7 @@
 - [Ecosystem condition + maintenance](asset-decay-scope.md) — differentiated survival and gradual maintenance needs span humans, replicants, pets, vehicles, buildings, and infrastructure.
 - [Native releases](desktop-release-packaging.md) — build targets natively; see [capture](godot-movie-capture-paths.md), [package](desktop-game-capture.md), [heap](release-build-heap-cap.md).
 - [Release and pledge-store roadmap](release-and-pledge-roadmap.md) — beta starts December 25, 2026; require a 30-day major-feature stability window and defer pledge offers until the asset catalog is decided.
-- [PTU/PU release flow](ptu-pu-release-flow.md) — work here, keep PTU newest for testing, and promote only stable releases to PU.
+- [PTU/PU release flow](ptu-pu-release-flow.md) — launch and publish PTU first; keep normal live publishing until PTU is stable and the user confirms cutover.
 - [Beta hosting capacity](beta-hosting-capacity.md) — deploy from GitHub to another host, support 1,000 concurrent users, and remind daily until the provider is chosen.
 - [FFmpeg still-tour frame rate](ffmpeg-still-tour-cfr.md) — chained `xfade` can produce an invalid frame rate; use an explicit concat manifest and constant-fps output for still tours.
 - [Replicant power lore](replicant-power-lore.md) — intrinsic power is replicant-only; unique recruit powers can be used by any player.
