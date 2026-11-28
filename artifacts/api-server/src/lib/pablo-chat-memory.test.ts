@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { getPabloHistorySearchTerms, shouldSearchPabloHistory } from "./pablo-chat-memory";
+
+describe("Pablo past-conversation lookup", () => {
+  it("recognizes direct questions about earlier chats", () => {
+    expect(shouldSearchPabloHistory("Where does he crash?")).toBe(true);
+    expect(shouldSearchPabloHistory("What did I tell you about my office?")).toBe(true);
+    expect(shouldSearchPabloHistory("What is the weather today?")).toBe(false);
+  });
+
+  it("extracts a small, unique set of meaningful search terms", () => {
+    expect(getPabloHistorySearchTerms("Where did he crash, and where?"))
+      .toEqual(["crash"]);
+    expect(getPabloHistorySearchTerms("Where he crashes"))
+      .toEqual(["crashes", "crash"]);
+    expect(getPabloHistorySearchTerms("we discussed the office twice"))
+      .toEqual(["discussed", "office", "twice"]);
+  });
+});
