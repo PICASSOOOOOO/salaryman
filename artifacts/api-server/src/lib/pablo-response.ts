@@ -13,6 +13,9 @@ const MEMORY_KINDS = new Set<PabloMemoryCandidate["kind"]>([
   "fact",
   "decision",
 ]);
+const WRITTEN_CONTENT_INTENT =
+  /\b(?:write|draft|compose|rewrite|summari[sz]e|create|make|generate|prepare|put together|give me|show me)\b/i;
+const BARE_CONFIRMATION = /^(?:here(?: it is| you go)|sure(?: thing)?|done|okay|all set)[.!…:,\s]*$/i;
 
 function parseMemoryCandidates(value: unknown): PabloMemoryCandidate[] {
   if (!Array.isArray(value)) return [];
@@ -43,10 +46,8 @@ function parseObject(candidate: string): {
     const parsed: unknown = JSON.parse(candidate);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     const response = parsed as { say?: unknown; action?: unknown };
-    const say =
-      typeof response.say === "string" && response.say.trim()
-        ? response.say.trim()
-        : "I'm here.";
+    if (typeof response.say !== "string" || !response.say.trim()) return null;
+    const say = response.say.trim();
     const memories = parseMemoryCandidates((parsed as { memories?: unknown }).memories);
     return {
       say,
@@ -138,4 +139,30 @@ export function parsePabloCommandResponse(raw: string): {
     say: PABLO_COMMAND_RESPONSE_FALLBACK,
     action: null,
   };
+}
+
+/** Retry when strict command formatting failed or content generation got only an acknowledgment. */
+export function shouldRetryPabloCommandResponse(
+  say: string,
+  transcript: string,
+  hasAction = false,
+): boolean {
+  if (say === PABLO_COMMAND_RESPONSE_FALLBACK) return true;
+  return !hasAction
+    && WRITTEN_CONTENT_INTENT.test(transcript)
+    && BARE_CONFIRMATION.test(say.trim());
+}
+
+/**
+ * Validate a plain-text recovery response. Actions are never recovered from
+ * free text; malformed JSON, provider analysis, and patch/diff output stay hidden.
+ */
+export function parsePabloPlainReply(raw: string): string | null {
+  const text = raw.trim();
+  if (!text || text.length > 12000 || text === PABLO_COMMAND_RESPONSE_FALLBACK) return null;
+  if (/^(?:analysis|reasoning|assistant|system|developer)\s*:/i.test(text)) return null;
+  if (/^```(?:json|diff|patch)\b/i.test(text)) return null;
+  if (/^(?:diff --git|index [0-9a-f]{6,}|--- a\/|\+\+\+ b\/)/m.test(text)) return null;
+  if (/^\s*\{\s*"say"\s*:/s.test(text)) return null;
+  return text;
 }
