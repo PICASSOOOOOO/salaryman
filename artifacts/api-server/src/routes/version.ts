@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { createRequire } from "node:module";
 
-const require = createRequire(import.meta.url);
 declare const __BUILD_VERSION__: string;
 declare const __BUILD_CHANNEL__: string;
 declare const __BUILD_REVISION__: string;
@@ -22,6 +21,10 @@ function getBuildMetadata() {
     };
   }
   try {
+    // Keep this lazy: the production API is bundled as CommonJS, where
+    // esbuild replaces import.meta.url with undefined. Production builds use
+    // the constants above; this loader is only needed by the dev fallback.
+    const require = createRequire(import.meta.url);
     const versionUtils = require("../../../../version-utils.cjs");
     return versionUtils.getBuildIdentity({
       defaultChannel: process.env.NODE_ENV === "production" ? "PU" : "DEV",
