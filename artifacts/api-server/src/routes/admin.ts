@@ -41,7 +41,13 @@ import {
   RevokeTowerShopStaffResponse,
   TOWER_BUSINESS_STOCK_LINES,
 } from "@workspace/api-zod";
-import { isOwnerEmail, isPlatformAdminEmail, isPicassoOrgMemberEmail, isPicassoOrgOwner } from "../lib/plan";
+import {
+  isOwnerEmail,
+  isPlatformAdminEmail,
+  isPicassoOrgEmployeeEmail,
+  isPicassoOrgMemberEmail,
+  isPicassoOrgOwner,
+} from "../lib/plan";
 import { invalidateBlockedDomainsCache, screenEmail, getBuiltinBlockedDomainCount } from "../lib/email-security";
 import { captureLegacyRecoverySnapshots } from "../lib/legacy-recovery";
 import { SERVER_CITY_ID, SERVER_REGION, MAX_PLAYERS, getOnlinePlayers } from "../worldServer";
@@ -144,6 +150,7 @@ async function requirePicassoStaff(req: Request, res: Response): Promise<boolean
   if (!requireAuth(req, res)) return false;
   const user = req.user!;
   if (isPicassoOrgMemberEmail(user.email ?? undefined)) return true;
+  if (isPicassoOrgEmployeeEmail(user.email ?? undefined)) return true;
   if (await isPicassoOrgOwner(user.id)) return true;
   res.status(403).json({ error: "Picasso staff access required" });
   return false;

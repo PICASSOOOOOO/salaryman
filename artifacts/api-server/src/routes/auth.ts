@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import * as oidc from "openid-client";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, accountIdentitiesTable, usersTable } from "@workspace/db";
 import {
   clearSession,
@@ -32,6 +32,8 @@ import {
 const router: IRouter = Router();
 const OAUTH_COOKIE_TTL = 10 * 60 * 1000;
 const OIDC_COOKIE_TTL = 10 * 60 * 1000;
+const REPLIT_IDENTITY_PROVIDER = "replit";
+const MAX_REPLIT_SIGN_IN_EMAILS = 3;
 
 function getVisibleHost(req: Request): string {
   const forwardedHost = ((req.headers["x-forwarded-host"] as string) || "").split(",")[0].trim();
@@ -91,37 +93,90 @@ function getSafeOidcReturnTo(value: unknown): string {
 
 async function upsertReplitUser(claims: Record<string, unknown>) {
   const id = typeof claims.sub === "string" ? claims.sub : "";
-  const email = typeof claims.email === "string" ? claims.email.trim().toLowerCase() : null;
+  const email = claims.email_verified === true && typeof claims.email === "string"
+    ? claims.email.trim().toLowerCase()
+    : null;
   if (!id) throw new Error("Replit Auth did not provide a subject");
 
-  let [user] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
-  if (!user && email) {
-    [user] = await db.select().from(usersTable)
-      .where(sql`lower(${usersTable.email}) = ${email}`)
-      .limit(1);
-  }
+  return db.transaction(async (tx) => {
+    if (email) await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${email}))`);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"replit-subject:" + id}))`);
 
-  const profile = {
-    email,
-    firstName: typeof claims.first_name === "string" ? claims.first_name : null,
-    lastName: typeof claims.last_name === "string" ? claims.last_name : null,
-    profileImageUrl: typeof claims.profile_image_url === "string"
-      ? claims.profile_image_url
-      : typeof claims.picture === "string" ? claims.picture : null,
-    updatedAt: new Date(),
-  };
+    let [user] = await tx.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
+    if (!user) {
+      const [linkedIdentity] = await tx.select().from(accountIdentitiesTable).where(and(
+        eq(accountIdentitiesTable.provider, REPLIT_IDENTITY_PROVIDER),
+        eq(accountIdentitiesTable.providerUserId, id),
+      )).limit(1);
+      if (linkedIdentity) {
+        const [linkedUser] = await tx.select().from(usersTable)
+          .where(eq(usersTable.id, linkedIdentity.userId)).limit(1);
+        if (!linkedUser) throw new Error("Linked Replit account is no longer available");
+        if (email && claims.email_verified === true && email !== linkedIdentity.providerEmail) {
+          const [primaryOwner] = await tx.select({ id: usersTable.id }).from(usersTable)
+            .where(sql`lower(${usersTable.email}) = ${email}`)
+            .limit(1);
+          const [otherLinkedEmail] = await tx.select({ id: accountIdentitiesTable.id })
+            .from(accountIdentitiesTable)
+            .where(sql`lower(${accountIdentitiesTable.providerEmail}) = ${email} AND ${accountIdentitiesTable.id} <> ${linkedIdentity.id}`)
+            .limit(1);
+          if (!primaryOwner && !otherLinkedEmail) {
+            await tx.update(accountIdentitiesTable)
+              .set({ providerEmail: email, updatedAt: new Date() })
+              .where(eq(accountIdentitiesTable.id, linkedIdentity.id));
+          }
+        }
+        return { user: linkedUser, isNew: false, linkedIdentity: true };
+      }
+    }
 
-  if (user) {
-    [user] = await db.update(usersTable).set(profile).where(eq(usersTable.id, user.id)).returning();
-    return { user, isNew: false };
-  }
+    if (!user && email) {
+      const [linkedEmail] = await tx.select({ userId: accountIdentitiesTable.userId })
+        .from(accountIdentitiesTable)
+        .where(sql`lower(${accountIdentitiesTable.providerEmail}) = ${email}`)
+        .limit(1);
+      if (linkedEmail) {
+        throw new Error("This sign-in email is linked to another SALARYMAN account");
+      }
+      [user] = await tx.select().from(usersTable)
+        .where(sql`lower(${usersTable.email}) = ${email}`)
+        .limit(1);
+    }
 
-  [user] = await db.insert(usersTable).values({ id, ...profile }).onConflictDoNothing().returning();
-  if (!user) {
-    [user] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
-  }
-  if (!user) throw new Error("Unable to create local user record");
-  return { user, isNew: true };
+    const profile = {
+      email: email ?? user?.email ?? null,
+      firstName: typeof claims.first_name === "string" ? claims.first_name : null,
+      lastName: typeof claims.last_name === "string" ? claims.last_name : null,
+      profileImageUrl: typeof claims.profile_image_url === "string"
+        ? claims.profile_image_url
+        : typeof claims.picture === "string" ? claims.picture : null,
+      updatedAt: new Date(),
+    };
+
+    if (user) {
+      if (email) {
+        const [otherPrimary] = await tx.select({ id: usersTable.id }).from(usersTable)
+          .where(sql`lower(${usersTable.email}) = ${email} AND ${usersTable.id} <> ${user.id}`)
+          .limit(1);
+        const [alreadyLinked] = await tx.select({ userId: accountIdentitiesTable.userId })
+          .from(accountIdentitiesTable)
+          .where(sql`lower(${accountIdentitiesTable.providerEmail}) = ${email}`)
+          .limit(1);
+        if (otherPrimary || alreadyLinked) {
+          throw new Error("This sign-in email is already attached to another SALARYMAN account");
+        }
+      }
+      [user] = await tx.update(usersTable).set(profile).where(eq(usersTable.id, user.id)).returning();
+      return { user, isNew: false, linkedIdentity: false };
+    }
+
+    [user] = await tx.insert(usersTable).values({ id, ...profile }).onConflictDoNothing().returning();
+    if (!user) {
+      [user] = await tx.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
+    }
+    if (!user) throw new Error("Unable to create local user record");
+    return { user, isNew: true, linkedIdentity: false };
+  });
 }
 
 router.get("/auth/user", (req, res) => {
@@ -213,7 +268,7 @@ router.get("/callback", async (req: Request, res: Response) => {
     res.clearCookie(name, { path: "/" });
   }
 
-  const { user, isNew } = await upsertReplitUser(claims as unknown as Record<string, unknown>);
+  const { user, isNew, linkedIdentity } = await upsertReplitUser(claims as unknown as Record<string, unknown>);
   const now = Math.floor(Date.now() / 1000);
   const sessionData: SessionData = {
     user: {
@@ -227,6 +282,7 @@ router.get("/callback", async (req: Request, res: Response) => {
     access_token: tokens.access_token,
     refresh_token: tokens.refresh_token,
     expires_at: tokens.expiresIn() ? now + tokens.expiresIn()! : claims.exp,
+    ...(linkedIdentity && typeof claims.sub === "string" ? { linkedReplitSubject: claims.sub } : {}),
   };
   const sid = await createSession(sessionData);
   setSessionCookie(res, sid);
@@ -258,6 +314,283 @@ function requireCurrentUser(req: Request, res: Response): string | undefined {
   if (!id) res.status(401).json({ error: "Login required" });
   return id;
 }
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function redirectReplitEmailResult(
+  res: Response,
+  returnTo: string,
+  key: string,
+  value: string,
+): void {
+  const destination = new URL(returnTo, "https://salaryman.invalid");
+  destination.searchParams.set(key, value);
+  res.redirect(`${destination.pathname}${destination.search}${destination.hash}`);
+}
+
+function safeReplitLinkError(error: unknown): string {
+  const allowed = new Set([
+    "account_unavailable",
+    "email_unverified",
+    "email_already_linked",
+    "email_in_use",
+    "identity_in_use",
+    "limit_reached",
+    "login_required",
+    "same_identity",
+    "session_expired",
+    "state",
+  ]);
+  const message = error instanceof Error ? error.message : "";
+  if (allowed.has(message)) return message;
+  const dbError = error as { code?: string; constraint?: string } | null;
+  if (dbError?.code === "23505" && dbError.constraint === "account_identities_provider_email_unique_idx") {
+    return "email_in_use";
+  }
+  if (dbError?.code === "23505") return "identity_in_use";
+  return "unavailable";
+}
+
+async function attachReplitIdentity(
+  userId: string,
+  subject: string,
+  email: string,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${email}))`);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"replit-subject:" + subject}))`);
+    const [user] = await tx.select({ id: usersTable.id, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .for("update")
+      .limit(1);
+    if (!user) throw new Error("account_unavailable");
+    if (!user.email) throw new Error("account_unavailable");
+    if (normalizeEmail(user.email) === email) throw new Error("email_already_linked");
+
+    const [primaryIdentityOwner] = await tx.select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.id, subject))
+      .limit(1);
+    if (primaryIdentityOwner) {
+      throw new Error(primaryIdentityOwner.id === userId ? "same_identity" : "identity_in_use");
+    }
+
+    const [identity] = await tx.select().from(accountIdentitiesTable).where(and(
+      eq(accountIdentitiesTable.provider, REPLIT_IDENTITY_PROVIDER),
+      eq(accountIdentitiesTable.providerUserId, subject),
+    )).limit(1);
+    if (identity && identity.userId !== userId) throw new Error("identity_in_use");
+
+    const [primaryOwner] = await tx.select({ id: usersTable.id }).from(usersTable)
+      .where(sql`lower(${usersTable.email}) = ${email}`)
+      .limit(1);
+    if (primaryOwner && primaryOwner.id !== userId) throw new Error("email_in_use");
+
+    const [linkedEmail] = await tx.select({
+      id: accountIdentitiesTable.id,
+      userId: accountIdentitiesTable.userId,
+      providerUserId: accountIdentitiesTable.providerUserId,
+    }).from(accountIdentitiesTable)
+      .where(sql`lower(${accountIdentitiesTable.providerEmail}) = ${email}`)
+      .limit(1);
+    if (linkedEmail && linkedEmail.userId !== userId) throw new Error("email_in_use");
+    if (linkedEmail && linkedEmail.providerUserId !== subject) throw new Error("email_already_linked");
+
+    if (identity) {
+      await tx.update(accountIdentitiesTable)
+        .set({ providerEmail: email, updatedAt: new Date() })
+        .where(eq(accountIdentitiesTable.id, identity.id));
+      return;
+    }
+
+    const linkedIdentities = await tx.select({ id: accountIdentitiesTable.id })
+      .from(accountIdentitiesTable)
+      .where(and(
+        eq(accountIdentitiesTable.userId, userId),
+        eq(accountIdentitiesTable.provider, REPLIT_IDENTITY_PROVIDER),
+        isNotNull(accountIdentitiesTable.providerEmail),
+      ));
+    if (linkedIdentities.length >= MAX_REPLIT_SIGN_IN_EMAILS - 1) {
+      throw new Error("limit_reached");
+    }
+
+    await tx.insert(accountIdentitiesTable).values({
+      userId,
+      provider: REPLIT_IDENTITY_PROVIDER,
+      providerUserId: subject,
+      providerEmail: email,
+    });
+  });
+}
+
+router.get("/auth/replit/emails", async (req, res) => {
+  const userId = requireCurrentUser(req, res);
+  if (!userId) return;
+  const [user] = await db.select({ email: usersTable.email }).from(usersTable)
+    .where(eq(usersTable.id, userId)).limit(1);
+  if (!user) {
+    res.status(404).json({ error: "Account not found" });
+    return;
+  }
+  const linked = await db.select({
+    id: accountIdentitiesTable.id,
+    email: accountIdentitiesTable.providerEmail,
+    createdAt: accountIdentitiesTable.createdAt,
+  }).from(accountIdentitiesTable).where(and(
+    eq(accountIdentitiesTable.userId, userId),
+    eq(accountIdentitiesTable.provider, REPLIT_IDENTITY_PROVIDER),
+    isNotNull(accountIdentitiesTable.providerEmail),
+  ));
+  const linkedEmails = linked.flatMap((identity) => identity.email
+    ? [{ id: identity.id, email: identity.email, createdAt: identity.createdAt }]
+    : []);
+  const remainingSlots = user.email
+    ? Math.max(0, MAX_REPLIT_SIGN_IN_EMAILS - 1 - linkedEmails.length)
+    : 0;
+  res.json({
+    primaryEmail: user.email,
+    linkedEmails,
+    maxEmails: MAX_REPLIT_SIGN_IN_EMAILS,
+    remainingSlots,
+  });
+});
+
+router.get("/auth/replit/connect", async (req, res) => {
+  const returnTo = getSafeReturnTo(req.query.returnTo);
+  const userId = currentUser(req);
+  if (!userId) {
+    redirectReplitEmailResult(res, returnTo, "replit_email_error", "login_required");
+    return;
+  }
+  try {
+    const [user] = await db.select({ email: usersTable.email }).from(usersTable)
+      .where(eq(usersTable.id, userId)).limit(1);
+    const linked = await db.select({ id: accountIdentitiesTable.id })
+      .from(accountIdentitiesTable)
+      .where(and(
+        eq(accountIdentitiesTable.userId, userId),
+        eq(accountIdentitiesTable.provider, REPLIT_IDENTITY_PROVIDER),
+        isNotNull(accountIdentitiesTable.providerEmail),
+      ));
+    if (!user?.email) {
+      redirectReplitEmailResult(res, returnTo, "replit_email_error", "account_unavailable");
+      return;
+    }
+    if (linked.length >= MAX_REPLIT_SIGN_IN_EMAILS - 1) {
+      redirectReplitEmailResult(res, returnTo, "replit_email_error", "limit_reached");
+      return;
+    }
+
+    const config = await getOidcConfig();
+    const callbackUrl = `${getOrigin(req)}/api/auth/replit/callback`;
+    const state = oidc.randomState();
+    const nonce = oidc.randomNonce();
+    const codeVerifier = oidc.randomPKCECodeVerifier();
+    const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier);
+    setOidcCookie(res, "replit_link_user", userId);
+    setOidcCookie(res, "replit_link_return_to", returnTo);
+    setOidcCookie(res, "replit_link_state", state);
+    setOidcCookie(res, "replit_link_nonce", nonce);
+    setOidcCookie(res, "replit_link_code_verifier", codeVerifier);
+    const authorizationUrl = oidc.buildAuthorizationUrl(config, {
+      redirect_uri: callbackUrl,
+      scope: "openid email profile offline_access",
+      code_challenge: codeChallenge,
+      code_challenge_method: "S256",
+      prompt: "login consent",
+      state,
+      nonce,
+    });
+    res.redirect(authorizationUrl.href);
+  } catch {
+    redirectReplitEmailResult(res, returnTo, "replit_email_error", "unavailable");
+  }
+});
+
+router.get("/auth/replit/callback", async (req, res) => {
+  const returnTo = getSafeOidcReturnTo(req.cookies?.replit_link_return_to);
+  const expectedState = req.cookies?.replit_link_state;
+  const nonce = req.cookies?.replit_link_nonce;
+  const codeVerifier = req.cookies?.replit_link_code_verifier;
+  const userId = req.cookies?.replit_link_user as string | undefined;
+  const cookieNames = [
+    "replit_link_user",
+    "replit_link_return_to",
+    "replit_link_state",
+    "replit_link_nonce",
+    "replit_link_code_verifier",
+  ];
+  for (const name of cookieNames) res.clearCookie(name, { path: "/" });
+
+  const { code, state, error } = req.query;
+  if (error || typeof code !== "string" || !expectedState || state !== expectedState || !nonce || !codeVerifier) {
+    redirectReplitEmailResult(res, returnTo, "replit_email_error", "state");
+    return;
+  }
+  if (!userId || currentUser(req) !== userId) {
+    redirectReplitEmailResult(res, returnTo, "replit_email_error", "session_expired");
+    return;
+  }
+
+  try {
+    const config = await getOidcConfig();
+    const callbackUrl = `${getOrigin(req)}/api/auth/replit/callback`;
+    const callbackUrlWithParams = new URL(`${callbackUrl}?${new URL(req.url, callbackUrl).searchParams}`);
+    const tokens = await oidc.authorizationCodeGrant(config, callbackUrlWithParams, {
+      pkceCodeVerifier: codeVerifier,
+      expectedNonce: nonce,
+      expectedState,
+      idTokenExpected: true,
+    });
+    const claims = tokens.claims();
+    const subject = typeof claims?.sub === "string" ? claims.sub : "";
+    const email = typeof claims?.email === "string" ? normalizeEmail(claims.email) : "";
+    if (!subject || !email || claims?.email_verified !== true) {
+      redirectReplitEmailResult(res, returnTo, "replit_email_error", "email_unverified");
+      return;
+    }
+    if (subject === userId) {
+      redirectReplitEmailResult(res, returnTo, "replit_email_error", "same_identity");
+      return;
+    }
+    await attachReplitIdentity(userId, subject, email);
+    redirectReplitEmailResult(res, returnTo, "replit_email_linked", "1");
+  } catch (linkError) {
+    redirectReplitEmailResult(res, returnTo, "replit_email_error", safeReplitLinkError(linkError));
+  }
+});
+
+router.delete("/auth/replit/emails/:identityId", async (req, res) => {
+  const userId = requireCurrentUser(req, res);
+  if (!userId) return;
+  const [identity] = await db.select({
+    id: accountIdentitiesTable.id,
+    providerUserId: accountIdentitiesTable.providerUserId,
+  })
+    .from(accountIdentitiesTable)
+    .where(and(
+      eq(accountIdentitiesTable.id, req.params.identityId),
+      eq(accountIdentitiesTable.userId, userId),
+      eq(accountIdentitiesTable.provider, REPLIT_IDENTITY_PROVIDER),
+      isNotNull(accountIdentitiesTable.providerEmail),
+    ))
+    .limit(1);
+  if (!identity) {
+    res.status(404).json({ error: "Linked sign-in not found" });
+    return;
+  }
+  await db.delete(accountIdentitiesTable).where(and(
+    eq(accountIdentitiesTable.id, identity.id),
+    eq(accountIdentitiesTable.userId, userId),
+    eq(accountIdentitiesTable.provider, REPLIT_IDENTITY_PROVIDER),
+  ));
+  const sessionEnded = req.linkedReplitSubject === identity.providerUserId;
+  if (sessionEnded) await clearSession(res, getSessionId(req));
+  res.json({ success: true, sessionEnded });
+});
 
 router.get("/auth/providers", (req, res) => {
   const host = new URL(getOrigin(req)).host;

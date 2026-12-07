@@ -94,11 +94,9 @@ const WriterStudio = lazy(() => import("@/pages/WriterStudio"));
 const Classroom = lazy(() => import("@/pages/Classroom"));
 const VideoStudio = lazy(() => import("@/pages/VideoStudio"));
 const SchematicDecoder = lazy(() => import("@/pages/SchematicDecoder"));
-const SoundLab = lazy(() => import("@/pages/SoundLab"));
 const TerrenceStudio = lazy(() => import("@/pages/TerrenceStudio"));
 const MusicJukebox = lazy(() => import("@/pages/MusicJukebox"));
 const Campaigns = lazy(() => import("@/pages/Campaigns"));
-const Marketing = lazy(() => import("@/pages/Marketing"));
 const PabloAutomationWorkspace = lazy(() => import("@/pages/PabloAutomationWorkspace"));
 const PhoneSecretaryPage = lazy(() => import("@/pages/phone/PhoneSecretaryPage"));
 const Armory = lazy(() => import("@/pages/Armory"));
@@ -179,11 +177,9 @@ const MeetLaunchPage = lazy(() => import("@/pages/MeetLaunchPage"));
 const AdminTickets = lazy(() => import("@/pages/AdminTickets"));
 const FeedbackAdmin = lazy(() => import("@/pages/FeedbackAdmin"));
 const ArtLibrary = lazy(() => import("@/pages/ArtLibrary"));
-const BotFactory = lazy(() => import("@/pages/BotFactory"));
 const CutscenePage = lazy(() => import("@/pages/CutscenePage"));
 const BotVendingMachine = lazy(() => import("@/pages/BotVendingMachine"));
 const RealtyStore = lazy(() => import("@/pages/RealtyStore"));
-const BusinessMarketplace = lazy(() => import("@/pages/BusinessMarketplace"));
 const BusinessFloorPlanner = lazy(() => import("@/pages/BusinessFloorPlanner"));
 const Marketplace = lazy(() => import("@/pages/Marketplace"));
 const BusinessServices = lazy(() => import("@/pages/BusinessServices"));
@@ -513,6 +509,11 @@ function AppShell() {
     };
   }, [isLightWorkspace]);
 
+  useEffect(() => {
+    document.body.classList.toggle("pablo-immersive", isPabloRoute);
+    return () => document.body.classList.remove("pablo-immersive");
+  }, [isPabloRoute]);
+
   return (
     <>
       <DeviceControlBridge />
@@ -662,7 +663,7 @@ function AppShell() {
             <Route path="/meet/:code">{(params) => <MeetPage params={params} />}</Route>
 
             {/* BUSINESS module */}
-            <Route path="/business/marketplace" component={BusinessMarketplace} />
+            <Route path="/business/marketplace">{() => <Redirect to="/pledge" />}</Route>
             <Route path="/business/floor-plans">{() => <GameLock><BusinessFloorPlanner /></GameLock>}</Route>
             <Route path="/marketplace">{() => <GameLock><Marketplace /></GameLock>}</Route>
             <Route path="/business/services" component={BusinessServices} />
@@ -712,7 +713,7 @@ function AppShell() {
             <Route path="/creative/scene">{() => <SceneComposer />}</Route>
             <Route path="/creative/studio">{() => <Redirect to="/creative/design" />}</Route>
             <Route path="/creative/production">{() => <Redirect to="/creative/darkroom" />}</Route>
-            <Route path="/creative/lab">{() => <SoundLab />}</Route>
+            <Route path="/creative/lab">{() => <Redirect to="/1999" />}</Route>
             <Route path="/hummingbird" component={MusicJukebox} />
             <Route path="/creative/music">{() => <Redirect to="/hummingbird" />}</Route>
             <Route path="/creative/jukebox">{() => <Redirect to="/hummingbird" />}</Route>
@@ -826,15 +827,11 @@ function AppShell() {
             <Route path="/platform">{() => <PlatformAPI />}</Route>
 
             {/* BOTS module */}
-            <Route path="/bots/ad-studio">{() => (
-              <FeatureAuthGate context="Sign in to use the PABLO PRIME ad creative team.">
-                <Marketing />
-              </FeatureAuthGate>
-            )}</Route>
+            <Route path="/bots/ad-studio">{() => <Redirect to="/business/autopilot?cap=ads" />}</Route>
             {/* Job Command Center moved into BUSINESS — redirect old bookmarks. */}
             <Route path="/bots/jobs">{() => <Redirect to="/business/job-command" />}</Route>
-            <Route path="/bots/templates">{() => <Redirect to="/pablo" />}</Route>
-            <Route path="/bots/prompt-sensei">{() => <Redirect to="/pablo" />}</Route>
+            <Route path="/bots/templates">{() => <Redirect to="/business/autopilot?cap=agents" />}</Route>
+            <Route path="/bots/prompt-sensei">{() => <Redirect to="/business/autopilot?cap=agents" />}</Route>
             {/* The isometric "android factory" office was a divergent, no-exit
                 dead-end with its own renderer. It now folds into the single
                 walkable pixel office (same artwork, live + surveillance). */}
@@ -850,7 +847,7 @@ function AppShell() {
                 VendingMachine "homebase" tab was a non-persisting V1 stub. */}
             <Route path="/store/realty">{() => <GameLock><RealtyStore /></GameLock>}</Route>
             <Route path="/cutscene">{() => <GameLock><CutscenePage /></GameLock>}</Route>
-            <Route path="/bots/factory">{() => <BotFactory />}</Route>
+            <Route path="/bots/factory">{() => <Redirect to="/business/autopilot?cap=agents" />}</Route>
             <Route path="/bots">{() => <Redirect to="/business/autopilot" />}</Route>
             <Route path="/bots/:rest*">{() => <Redirect to="/business/autopilot" />}</Route>
 

@@ -8,7 +8,7 @@ import {
   type SetStateAction,
 } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Expand, GripVertical, Plus, Search, X,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Expand, GripVertical, Plus, X,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useAlpha } from "@/hooks/use-alpha";
@@ -23,6 +23,7 @@ import {
 import {
   consumeQueuedWorkspaceFeatureOpen,
   queueWorkspaceFeatureOpen,
+  requestStartWorkMenuOpen,
   WORKSPACE_FEATURE_ASSIGN_EVENT,
   WORKSPACE_FEATURE_OPEN_EVENT,
 } from "@/lib/workspace-events";
@@ -190,14 +191,10 @@ export default function WorkspaceHome() {
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
   const [transientFeaturePath, setTransientFeaturePath] = useState<string | null>(null);
   const [mobileSlot, setMobileSlot] = useState(0);
-  const [featurePickerOpen, setFeaturePickerOpen] = useState(false);
-  const [featurePickerTarget, setFeaturePickerTarget] = useState<number | null>(null);
-  const [featureSearch, setFeatureSearch] = useState("");
+  const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
   const [isMobile, setIsMobile] = useState(() => window.matchMedia("(max-width: 767px)").matches);
-  const featurePickerRef = useRef<HTMLElement | null>(null);
-  const featurePickerButtonRef = useRef<HTMLButtonElement | null>(null);
   const slotsRef = useRef(slots);
   const localDirtyRef = useRef(false);
   const canEditLayout = !isLoading && (!accountAuthenticated || serverReadyKey === key);
@@ -309,10 +306,6 @@ export default function WorkspaceHome() {
       controller.abort();
     };
   }, [key, accountAuthenticated, syncAttempt]);
-
-  useEffect(() => {
-    setTransientFeaturePath(null);
-  }, [key]);
 
   useEffect(() => {
     if (readyKey !== key) return;
@@ -447,10 +440,13 @@ export default function WorkspaceHome() {
 
   const openFeaturePickerFor = useCallback((index: number) => {
     if (!canEditLayout) return;
-    setFeaturePickerTarget(index);
-    setFeatureSearch("");
-    setFeaturePickerOpen(true);
-  }, [canEditLayout]);
+    const currentPath = slots[index];
+    const groupId = currentPath
+      ? featureGroups.find((group) => group.features.some((feature) => feature.path === currentPath))?.id ?? null
+      : null;
+    setAssignmentNotice(null);
+    requestStartWorkMenuOpen(index, groupId);
+  }, [canEditLayout, featureGroups, slots]);
 
   const editSlots = useCallback((update: SetStateAction<Slot[]>) => {
     localDirtyRef.current = true;
@@ -461,7 +457,10 @@ export default function WorkspaceHome() {
     if (!canEditLayout || path === "/workspace" || !featureByPath.has(path)) return;
     let target = requestedSlot ?? slots.findIndex((slot) => slot === null);
     if (target < 0) target = slots.length < SLOT_LIMIT ? slots.length : -1;
-    if (target < 0 || target >= SLOT_LIMIT) return;
+    if (target < 0 || target >= SLOT_LIMIT) {
+      setAssignmentNotice("Remove a widget before adding another feature.");
+      return;
+    }
     editSlots((current) => {
       const next = [...current];
       while (next.length <= target && next.length < SLOT_LIMIT) next.push(null);
@@ -469,46 +468,29 @@ export default function WorkspaceHome() {
       return next;
     });
     setMobileSlot(target);
+    setAssignmentNotice(null);
   }, [canEditLayout, editSlots, featureByPath, slots]);
 
-  const openFeatureInWorkspace = useCallback((path: string) => {
-    if (!canEditLayout || path === "/workspace" || !featureByPath.has(path)) return;
-    const existingSlot = slots.findIndex((slot) => slot === path);
-    if (existingSlot >= 0) {
-      setTransientFeaturePath(null);
-      setActiveSlot(existingSlot);
-      return;
-    }
-
-    const emptySlot = slots.findIndex((slot) => slot === null);
-    const target = emptySlot >= 0 ? emptySlot : slots.length < SLOT_LIMIT ? slots.length : -1;
-    if (target < 0) {
-      // Open full workspaces without replacing or discarding a saved widget.
-      setActiveSlot(null);
-      setTransientFeaturePath(path);
-      return;
-    }
-
-    setTransientFeaturePath(null);
-    assignFeature(path, target);
-    setActiveSlot(target);
-  }, [assignFeature, canEditLayout, featureByPath, slots]);
-
   useEffect(() => {
-    const getPath = (event: Event) =>
-      (event as CustomEvent<{ path?: unknown }>).detail?.path;
+    const getDetail = (event: Event) =>
+      (event as CustomEvent<{ path?: unknown; targetSlot?: unknown }>).detail;
     const onAssign = (event: Event) => {
-      const path = getPath(event);
-      if (typeof path === "string") assignFeature(path);
+      const detail = getDetail(event);
+      if (typeof detail?.path !== "string") return;
+      const slot = detail.targetSlot;
+      assignFeature(
+        detail.path,
+        typeof slot === "number" && Number.isInteger(slot) && slot >= 0 ? slot : null,
+      );
     };
     const onOpen = (event: Event) => {
-      const path = getPath(event);
-      if (typeof path !== "string") return;
+      const detail = getDetail(event);
+      if (typeof detail?.path !== "string") return;
       if (!canEditLayout) {
-        queueWorkspaceFeatureOpen(path);
+        queueWorkspaceFeatureOpen(detail.path);
         return;
       }
-      openFeatureInWorkspace(path);
+      assignFeature(detail.path);
     };
     window.addEventListener(WORKSPACE_FEATURE_ASSIGN_EVENT, onAssign);
     window.addEventListener(WORKSPACE_FEATURE_OPEN_EVENT, onOpen);
@@ -516,27 +498,23 @@ export default function WorkspaceHome() {
       window.removeEventListener(WORKSPACE_FEATURE_ASSIGN_EVENT, onAssign);
       window.removeEventListener(WORKSPACE_FEATURE_OPEN_EVENT, onOpen);
     };
-  }, [assignFeature, canEditLayout, openFeatureInWorkspace]);
+  }, [assignFeature, canEditLayout]);
 
   useEffect(() => {
     if (!canEditLayout) return;
     const pendingPath = consumeQueuedWorkspaceFeatureOpen();
-    if (pendingPath) openFeatureInWorkspace(pendingPath);
-  }, [canEditLayout, openFeatureInWorkspace]);
+    if (pendingPath) assignFeature(pendingPath);
+  }, [assignFeature, canEditLayout]);
 
   const openFeaturePicker = () => {
     if (!canEditLayout) return;
-    if (featurePickerOpen) {
-      setFeaturePickerOpen(false);
-      setFeaturePickerTarget(null);
-      return;
-    }
     let target = slots.findIndex((slot) => slot === null);
     if (target < 0 && slots.length < SLOT_LIMIT) {
       target = slots.length;
       editSlots((current) => current.length < SLOT_LIMIT ? [...current, null] : current);
     }
     if (target < 0) return;
+    setAssignmentNotice(null);
     openFeaturePickerFor(target);
   };
 
@@ -560,20 +538,12 @@ export default function WorkspaceHome() {
     setMobileSlot((current) => Math.max(0, Math.min(current > index ? current - 1 : current, slots.length - 2)));
   };
 
-  const handleFeaturePick = (path: string) => {
-    assignFeature(path, featurePickerTarget);
-    setFeaturePickerOpen(false);
-    setFeaturePickerTarget(null);
-  };
-
   const handleDrop = (event: ReactDragEvent<HTMLElement>, target: number) => {
     event.preventDefault();
     if (!canEditLayout) return;
     const featurePath = event.dataTransfer.getData(FEATURE_DRAG_TYPE);
     if (featurePath && featureByPath.has(featurePath)) {
       assignFeature(featurePath, target);
-      setFeaturePickerOpen(false);
-      setFeaturePickerTarget(null);
     } else {
       const sourceValue = event.dataTransfer.getData(WIDGET_DRAG_TYPE);
       const source = sourceValue === "" ? dragging : Number(sourceValue);
@@ -613,88 +583,20 @@ export default function WorkspaceHome() {
           type="button"
           className="workspace-toolbar-button workspace-toolbar-button--labeled"
           onClick={openFeaturePicker}
-          aria-label={featurePickerOpen ? "Close feature choices" : "Add a feature"}
-          aria-expanded={featurePickerOpen}
-          aria-controls="workspace-feature-picker"
-          disabled={!canEditLayout || (!slots.some((slot) => slot === null) && slots.length >= SLOT_LIMIT && !featurePickerOpen)}
+          aria-label="Add a feature to the workspace"
+          aria-haspopup="dialog"
+          disabled={!canEditLayout || (!slots.some((slot) => slot === null) && slots.length >= SLOT_LIMIT)}
           data-testid="add-workspace-feature"
         >
           <Plus aria-hidden="true" />
-          <span>{featurePickerOpen ? "Close" : "Add feature"}</span>
+          <span>Add feature</span>
         </button>
       </header>
 
-      {featurePickerOpen && (
-        <section
-          ref={featurePickerRef}
-          id="workspace-feature-picker"
-          className="workspace-feature-picker"
-          role="region"
-          aria-label="Choose a feature for the workspace"
-          data-testid="workspace-feature-picker"
-        >
-          <div className="workspace-feature-picker-header">
-            <div>
-              <h2>ADD A FEATURE</h2>
-            </div>
-            <button
-              type="button"
-              className="workspace-icon-button"
-              onClick={() => { setFeaturePickerOpen(false); setFeaturePickerTarget(null); }}
-              aria-label="Close feature choices"
-              data-testid="close-workspace-feature-picker"
-            >
-              <X aria-hidden="true" />
-            </button>
-          </div>
-          <label className="workspace-feature-search">
-            <Search aria-hidden="true" />
-            <input
-              type="search"
-              value={featureSearch}
-              onChange={(event) => setFeatureSearch(event.target.value)}
-              aria-label="Search features"
-              placeholder="Search features"
-              data-testid="workspace-feature-search"
-            />
-          </label>
-          {visibleFeatureGroups.length === 0 ? (
-            <p className="workspace-feature-empty">No matching features.</p>
-          ) : visibleFeatureGroups.map((group) => (
-            <section
-              key={group.id}
-              className="workspace-feature-group"
-              aria-label={group.label}
-              data-testid={`workspace-feature-group-${group.id}`}
-            >
-              <h3>{group.label}</h3>
-              <div className="workspace-feature-picker-grid">
-                {group.features.map((feature) => {
-                  const Icon = feature.icon;
-                  return (
-                    <button
-                      key={feature.path}
-                      type="button"
-                      className="workspace-feature-option"
-                      draggable
-                      onClick={() => handleFeaturePick(feature.path)}
-                      onDragStart={(event) => {
-                        event.dataTransfer.effectAllowed = "copy";
-                        event.dataTransfer.setData(FEATURE_DRAG_TYPE, feature.path);
-                        event.dataTransfer.setData("text/plain", feature.path);
-                      }}
-                      aria-label={`Add ${feature.label} to a widget`}
-                      data-testid={`workspace-feature-option-${feature.id}`}
-                    >
-                      <Icon aria-hidden="true" />
-                      <span>{feature.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </section>
+      {assignmentNotice && (
+        <p className="workspace-action-notice" role="status" aria-live="polite" data-testid="workspace-assignment-notice">
+          {assignmentNotice}
+        </p>
       )}
 
       <section
@@ -841,7 +743,7 @@ export default function WorkspaceHome() {
             <button
               type="button"
               className="workspace-focus-close"
-              onClick={() => { setActiveSlot(null); setTransientFeaturePath(null); }}
+              onClick={() => setActiveSlot(null)}
               aria-label="Close expanded widget"
               data-testid="close-focused-workspace"
             >

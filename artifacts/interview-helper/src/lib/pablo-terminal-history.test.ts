@@ -12,22 +12,27 @@ const startWorkMenu = readFileSync(
   resolve(process.cwd(), "src/components/StartWorkMenu.tsx"),
   "utf8",
 );
+const globalNavigation = readFileSync(
+  resolve(process.cwd(), "src/components/MobileBottomBar.tsx"),
+  "utf8",
+);
 const swipe = readFileSync(
   resolve(process.cwd(), "src/hooks/useSwipeNavigation.ts"),
   "utf8",
 );
 
 describe("Pablo terminal physical-world navigation", () => {
-  it("offers the grouped Start Work menu to authenticated terminal visitors", () => {
-    expect(terminal).toContain('import { StartWorkMenu } from "@/components/StartWorkMenu";');
-    expect(terminal).toContain("{!isLoading && isAuthenticated && <StartWorkMenu />}");
+  it("offers one shared Start Work menu in the global app navigation", () => {
+    expect(globalNavigation).toContain("import { StartWorkMenu } from './StartWorkMenu';");
+    expect(globalNavigation).toContain("<StartWorkMenu />");
+    expect(terminal).not.toContain("StartWorkMenu");
     expect(startWorkMenu).toContain("<span>START WORK</span>");
     expect(startWorkMenu).toContain('data-testid="start-work-menu-trigger"');
     expect(startWorkMenu).toContain("aria-expanded={open}");
-    expect(startWorkMenu).toContain("href={WORKSPACE_MENU_OFFICE.path}");
-    expect(startWorkMenu).toContain("WORKSPACE_MENU_SECTIONS.map");
+    expect(startWorkMenu).toContain("WORKSPACE_MENU_SECTIONS.flatMap");
+    expect(startWorkMenu).toContain("workspace-menu-destinations");
     expect(startWorkMenu).toContain("isGameReleaseLocked");
-    expect(startWorkMenu).toContain("{!osIsLocked && (");
+    expect(startWorkMenu).toContain("!osIsLocked ? [WORKSPACE_MENU_OS] : []");
     expect(terminal).not.toContain('navigate(hasFinishedOnboarding ? "/office" : "/tower")');
     expect(terminal).not.toContain('{hasFinishedOnboarding ? "OFFICE" : "ENTER TOWER"}');
     expect(terminal).not.toContain('window.history.back()');

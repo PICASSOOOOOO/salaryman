@@ -33,10 +33,17 @@ import {
   consumeQueuedWorkspaceFeatureOpen,
   queueWorkspaceFeatureOpen,
   WORKSPACE_FEATURE_ASSIGN_EVENT,
+  WORKSPACE_START_WORK_MENU_OPEN_EVENT,
 } from "@/lib/workspace-events";
 import { WORKSPACE_STARTER_PATHS } from "@/lib/workspace-widget-catalog";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+function assignFeature(path: string, targetSlot: number | null = null) {
+  window.dispatchEvent(new CustomEvent(WORKSPACE_FEATURE_ASSIGN_EVENT, {
+    detail: { path, targetSlot },
+  }));
+}
 
 describe("The Office workspace", () => {
   let container: HTMLDivElement;
@@ -82,14 +89,21 @@ describe("The Office workspace", () => {
     expect(container.querySelector('[data-testid="workspace-home"]')).not.toBeNull();
 
     const addButton = container.querySelector<HTMLButtonElement>('[data-testid="add-workspace-feature"]')!;
+    const menuRequests: Array<{ targetSlot: number | null; groupId: string | null }> = [];
+    const onMenuRequest = (event: Event) => {
+      menuRequests.push((event as CustomEvent<{ targetSlot: number | null; groupId: string | null }>).detail);
+    };
+    window.addEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onMenuRequest);
     for (let index = WORKSPACE_STARTER_PATHS.length; index < 9; index += 1) {
       act(() => addButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-      act(() => container.querySelector<HTMLButtonElement>('[data-testid="workspace-feature-option-pablo-main"]')!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      const targetSlot = menuRequests.at(-1)?.targetSlot;
+      act(() => assignFeature("/pablo", targetSlot));
     }
+    window.removeEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onMenuRequest);
 
     expect(container.querySelectorAll(".workspace-slot")).toHaveLength(9);
     expect(addButton.disabled).toBe(true);
+    expect(menuRequests.map(({ targetSlot }) => targetSlot)).toEqual([4, 5, 6, 7, 8]);
   });
 
   it("loads nine features, replaces a widget, and swaps widget positions", () => {
@@ -132,24 +146,12 @@ describe("The Office workspace", () => {
       .toContain("repeat(3, minmax(24rem, 1fr))");
     paths.forEach((path, index) => expect(framePath(index + 1)).toBe(path));
 
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-testid="change-feature-5"]')!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-testid="workspace-feature-option-phone-main"]')!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="change-feature-5"]')!.click());
+    act(() => assignFeature("/phone", 4));
     expect(framePath(5)).toBe("/phone");
 
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-testid="change-feature-5"]')!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-testid="workspace-feature-option-bots-main"]')!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="change-feature-5"]')!.click());
+    act(() => assignFeature("/business/autopilot", 4));
     expect(framePath(5)).toBe("/business/autopilot");
 
     act(() => {
@@ -223,42 +225,39 @@ describe("The Office workspace", () => {
     expect(container.querySelectorAll(".workspace-slot")).toHaveLength(WORKSPACE_STARTER_PATHS.length + 2);
   });
 
-  it("shows all feature groups in a dropdown without a horizontal scroller", () => {
+  it("opens the shared Start Work menu instead of rendering a second picker", () => {
     act(() => root.render(<WorkspaceHome />));
     const addFeature = container.querySelector<HTMLButtonElement>('[data-testid="add-workspace-feature"]');
     if (!addFeature) throw new Error("Missing Add a feature control");
+    const requests: Array<{ targetSlot: number | null; groupId: string | null }> = [];
+    const onMenuRequest = (event: Event) => {
+      requests.push((event as CustomEvent<{ targetSlot: number | null; groupId: string | null }>).detail);
+    };
+    window.addEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onMenuRequest);
 
     act(() => addFeature.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
-    expect(container.querySelector('[data-testid="workspace-feature-picker"]')?.getAttribute("role")).toBe("region");
+    expect(requests).toEqual([{ targetSlot: WORKSPACE_STARTER_PATHS.length, groupId: null }]);
+    expect(container.querySelector('[data-testid="workspace-feature-picker"]')).toBeNull();
     expect(container.querySelector('[role="dialog"]')).toBeNull();
-    expect(container.querySelector('[data-testid="workspace-feature-option-pablo-main"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="workspace-feature-group-business"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="workspace-feature-group-hemingway"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="workspace-feature-group-settings"]')).not.toBeNull();
-    expect(container.querySelector(".workspace-feature-groups")).toBeNull();
-    expect(container.querySelector('[data-testid="workspace-feature-option-armory-main"]')).toBeNull();
-    expect(container.querySelector('[data-testid="workspace-feature-option-marketplace-main"]')).toBeNull();
-    expect(container.textContent).not.toContain("/workspace/");
-    expect(container.textContent).not.toContain("WORKSPACE / TOOLS");
+    window.removeEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onMenuRequest);
   });
 
-  it("closes the feature dropdown with Escape and an outside click", () => {
+  it("opens the same feature submenu from a widget and targets that widget", () => {
     act(() => root.render(<WorkspaceHome />));
-    const addFeature = container.querySelector<HTMLButtonElement>('[data-testid="add-workspace-feature"]')!;
-    act(() => addFeature.click());
-    expect(container.querySelector('[data-testid="workspace-feature-picker"]')).not.toBeNull();
+    const requests: Array<{ targetSlot: number | null; groupId: string | null }> = [];
+    const onMenuRequest = (event: Event) => {
+      requests.push((event as CustomEvent<{ targetSlot: number | null; groupId: string | null }>).detail);
+    };
+    window.addEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onMenuRequest);
 
-    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(container.querySelector('[data-testid="workspace-feature-picker"]')).toBeNull();
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="change-feature-2"]')!.click());
 
-    act(() => addFeature.click());
-    expect(container.querySelector('[data-testid="workspace-feature-picker"]')).not.toBeNull();
-    act(() => container.querySelector(".workspace-grid")?.dispatchEvent(new Event("pointerdown", { bubbles: true })));
-    expect(container.querySelector('[data-testid="workspace-feature-picker"]')).toBeNull();
+    expect(requests).toEqual([{ targetSlot: 1, groupId: "phone" }]);
+    window.removeEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onMenuRequest);
   });
 
-  it("opens feature choices from an empty widget tile and fills that widget", () => {
+  it("assigns a selected menu feature to an empty widget without opening fullscreen", () => {
     window.localStorage.setItem(
       "salaryman-workspace-slots:workspace-test-user",
       JSON.stringify({ version: 2, slots: [null] }),
@@ -269,42 +268,49 @@ describe("The Office workspace", () => {
     expect(tilePlus).not.toBeNull();
     expect(tilePlus?.disabled).toBe(false);
     act(() => tilePlus?.click());
-
-    expect(container.querySelector('[data-testid="workspace-feature-picker"]')).not.toBeNull();
-    act(() => container.querySelector<HTMLButtonElement>('[data-testid="workspace-feature-option-pablo-main"]')?.click());
+    act(() => assignFeature("/pablo", 0));
 
     expect(container.querySelector(".workspace-feature-name")?.textContent).toBe("PABLO AI");
-    expect(container.querySelector('[data-testid="workspace-feature-picker"]')).toBeNull();
+    expect(container.querySelector('[data-testid="focused-feature-frame"]')).toBeNull();
   });
 
-  it("adds a queued menu feature to The Office workspace", () => {
+  it("adds a queued menu feature to an empty widget instead of opening fullscreen", () => {
     window.localStorage.setItem(
       "salaryman-workspace-slots:workspace-test-user",
       JSON.stringify({
         version: 2,
-        slots: [
-          "/pablo",
-          "/workspace/notepad",
-          "/workspace/calculator",
-          "/business/crm",
-          "/business/autopilot",
-          "/comms",
-          "/creative/classroom",
-          "/1999",
-          "/creative/media",
-        ],
+        slots: ["/pablo", null],
       }),
     );
     queueWorkspaceFeatureOpen("/hummingbird");
 
     act(() => root.render(<WorkspaceHome />));
 
-    const focusedFrame = container.querySelector<HTMLIFrameElement>(
-      '[data-testid="focused-feature-frame"]',
+    const widgetFrame = container.querySelector<HTMLIFrameElement>('[data-testid="widget-frame-2"]');
+    expect(widgetFrame?.getAttribute("src")).toContain("hummingbird");
+    expect(container.querySelector('[data-testid="focused-feature-frame"]')).toBeNull();
+    expect(consumeQueuedWorkspaceFeatureOpen()).toBeNull();
+  });
+
+  it("preserves a full widget layout and explains when there is no room", () => {
+    const fullLayout = Array.from({ length: 9 }, (_, index) =>
+      index % 2 === 0 ? "/pablo" : "/business",
     );
-    expect(focusedFrame?.getAttribute("src")).toContain("hummingbird");
-    expect(container.querySelectorAll(".workspace-slot")).toHaveLength(9);
-    expect(container.querySelector('[data-testid="close-focused-workspace"]')).not.toBeNull();
+    window.localStorage.setItem(
+      "salaryman-workspace-slots:workspace-test-user",
+      JSON.stringify({ version: 2, slots: fullLayout }),
+    );
+    queueWorkspaceFeatureOpen("/hummingbird");
+
+    act(() => root.render(<WorkspaceHome />));
+
+    expect(container.querySelector('[data-testid="focused-feature-frame"]')).toBeNull();
+    expect(container.querySelector('[data-testid="workspace-assignment-notice"]')?.textContent)
+      .toContain("Remove a widget");
+    const saved = JSON.parse(
+      window.localStorage.getItem("salaryman-workspace-slots:workspace-test-user")!,
+    );
+    expect(saved.slots).toEqual(fullLayout);
     expect(consumeQueuedWorkspaceFeatureOpen()).toBeNull();
   });
 
@@ -320,7 +326,7 @@ describe("The Office workspace", () => {
     state.isLoading = false;
     act(() => root.render(<WorkspaceHome />));
 
-    expect(container.querySelector<HTMLIFrameElement>('[data-testid="focused-feature-frame"]')?.getAttribute("src"))
+    expect(container.querySelector<HTMLIFrameElement>('[data-testid="widget-frame-5"]')?.getAttribute("src"))
       .toContain("hummingbird");
   });
 
@@ -373,44 +379,15 @@ describe("The Office workspace", () => {
       .toBe("17");
   });
 
-  it("shows admin and moderator destinations only to the matching staff roles", () => {
-    state.isApprovedTester = true;
-    act(() => root.render(<WorkspaceHome />));
-    act(() => container.querySelector<HTMLButtonElement>('[data-testid="add-workspace-feature"]')!
-      .dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(container.querySelector('[data-testid="workspace-feature-option-profile-profile-moderator"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="workspace-feature-option-profile-profile-admin"]')).toBeNull();
-
-    act(() => root.unmount());
-    container.innerHTML = "";
-    root = createRoot(container);
-    state.isApprovedTester = false;
-    state.isAdmin = true;
-    act(() => root.render(<WorkspaceHome />));
-    act(() => container.querySelector<HTMLButtonElement>('[data-testid="add-workspace-feature"]')!
-      .dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(container.querySelector('[data-testid="workspace-feature-option-profile-profile-admin"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="workspace-feature-option-profile-profile-moderator"]')).not.toBeNull();
-  });
-
   it("places a dragged subfeature into the dropped widget", () => {
     act(() => root.render(<WorkspaceHome />));
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-testid="change-feature-1"]')!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    const feature = container.querySelector<HTMLButtonElement>(
-      '[data-testid="workspace-feature-option-creative-scene"]',
-    )!;
     const values = new Map<string, string>();
     const dataTransfer = {
       effectAllowed: "",
       setData: (type: string, value: string) => values.set(type, value),
       getData: (type: string) => values.get(type) ?? "",
     };
-    const dragStart = new Event("dragstart", { bubbles: true });
-    Object.defineProperty(dragStart, "dataTransfer", { value: dataTransfer });
-    act(() => feature.dispatchEvent(dragStart));
+    dataTransfer.setData("application/x-salaryman-feature-path", "/creative/scene");
 
     const drop = new Event("drop", { bubbles: true });
     Object.defineProperty(drop, "dataTransfer", { value: dataTransfer });

@@ -4,7 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   consumeQueuedWorkspaceFeatureOpen,
-  WORKSPACE_FEATURE_OPEN_EVENT,
+  WORKSPACE_FEATURE_ASSIGN_EVENT,
+  WORKSPACE_START_WORK_MENU_OPEN_EVENT,
 } from "@/lib/workspace-events";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -82,23 +83,23 @@ describe("minimal global navigation", () => {
     expect(mocks.navigate).toHaveBeenCalledWith("/workspace");
   });
 
-  it("adds a feature as a widget when selected from the workspace menu", () => {
+  it("assigns a selected feature to a widget instead of opening it fullscreen", () => {
     act(() => root.render(<MobileModuleNav />));
-    const assignedPaths: string[] = [];
+    const assignments: Array<{ path: string; targetSlot: number | null }> = [];
     const onAssign = (event: Event) => {
-      assignedPaths.push((event as CustomEvent<{ path: string }>).detail.path);
+      assignments.push((event as CustomEvent<{ path: string; targetSlot: number | null }>).detail);
     };
-    window.addEventListener(WORKSPACE_FEATURE_OPEN_EVENT, onAssign);
+    window.addEventListener(WORKSPACE_FEATURE_ASSIGN_EVENT, onAssign);
 
     const startWork = container.querySelector<HTMLButtonElement>('[data-testid="start-work-menu-trigger"]');
     if (!startWork) throw new Error("Missing Start Work menu button");
     act(() => startWork.click());
-    const phoneLink = document.body.querySelector<HTMLAnchorElement>('.workspace-menu-link[href="/phone"]');
-    if (!phoneLink) throw new Error("Missing CALLL HOME feature link");
-    act(() => phoneLink.click());
+    const crmLink = document.body.querySelector<HTMLAnchorElement>('.workspace-menu-link[href="/business/crm"]');
+    if (!crmLink) throw new Error("Missing CRM feature link");
+    act(() => crmLink.click());
 
-    window.removeEventListener(WORKSPACE_FEATURE_OPEN_EVENT, onAssign);
-    expect(assignedPaths).toEqual(["/phone"]);
+    window.removeEventListener(WORKSPACE_FEATURE_ASSIGN_EVENT, onAssign);
+    expect(assignments).toEqual([{ path: "/business/crm", targetSlot: null }]);
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
@@ -117,66 +118,65 @@ describe("minimal global navigation", () => {
     expect(consumeQueuedWorkspaceFeatureOpen()).toBe("/phone");
   });
 
-  it("keeps the established office card and shows seven groups in priority and size order", () => {
+  it("shows the simplified feature list without game-only browser destinations", () => {
     act(() => root.render(<MobileModuleNav />));
     const startWork = container.querySelector<HTMLButtonElement>('[data-testid="start-work-menu-trigger"]');
     if (!startWork) throw new Error("Missing Start Work menu button");
     act(() => startWork.click());
 
-    const officeCard = document.body.querySelector<HTMLAnchorElement>(".workspace-menu-office");
-    expect(officeCard?.textContent).toContain("THE OFFICE");
-    expect(officeCard?.textContent).toContain("Your tools and shared workspace");
-    expect(document.body.querySelector(".workspace-menu-featured")).toBeNull();
-
-    const pabloGroup = document.body.querySelector('[data-testid="workspace-menu-group-pablo-ai"]');
-    expect(Array.from(pabloGroup?.querySelectorAll("a") ?? []).map((link) => [
-      link.textContent?.trim(),
-      link.getAttribute("href"),
-    ])).toEqual([
-      ["PABLO AI", "/pablo"],
-      ["PABLO DECK", "/pablo/deck"],
-    ]);
-
-    const groups = Array.from(document.body.querySelectorAll(".workspace-menu-group h3"))
-      .map((heading) => heading.textContent);
-    expect(groups).toEqual([
-      "PABLO AI",
-      "PAID FEATURES",
-      "RUN YOUR BUSINESS",
-      "MAKE & BUILD",
-      "ACCOUNT",
-      "REACH & GROW",
-      "OFFICE",
-    ]);
-    const creativeGroup = document.body.querySelector('[data-testid="workspace-menu-group-creative"]');
-    expect(Array.from(creativeGroup?.querySelectorAll("a") ?? []).map((link) => [
-      link.textContent?.trim(),
-      link.getAttribute("href"),
-    ])).toEqual([
-      ["PISE", "/creative/design"],
-      ["HEMINGWAY", "/creative/writer"],
-      ["1999", "/1999"],
-      ["HUMMINGBIRD", "/hummingbird"],
-    ]);
-    const businessGroup = document.body.querySelector('[data-testid="workspace-menu-group-business"]');
-    expect(Array.from(businessGroup?.querySelectorAll("a") ?? []).map((link) => link.getAttribute("href")))
-      .toEqual(["/business", "/organizations", "/workspace/calculator", "/workspace/notepad"]);
+    const menu = document.body.querySelector<HTMLElement>('[data-testid="workspace-navigation-menu"]');
+    expect(menu?.querySelector('[data-testid="workspace-menu-office"]')?.textContent).toContain("THE OFFICE");
+    expect(menu?.querySelector('.workspace-menu-link[href="/creative/video"]')?.textContent).toContain("PISE");
+    expect(menu?.querySelector('.workspace-menu-link[href="/1999"]')?.textContent).toContain("1999");
+    expect(menu?.querySelector('.workspace-menu-link[href="/business/autopilot"]')?.textContent).toContain("PABLO PRIME");
+    expect(menu?.querySelector('.workspace-menu-link[href="/business/crm"]')?.textContent).toContain("CRM");
+    expect(menu?.querySelector('.workspace-menu-link[href="/platform"]')?.textContent).toContain("DEVELOPER SETTINGS");
+    expect(menu?.querySelector('.workspace-menu-link[href="/pledge"]')?.textContent).toContain("PLEDGE STORE");
+    expect(menu?.querySelector('.workspace-menu-link[href="/business/marketplace"]')).toBeNull();
+    expect(menu?.querySelector('.workspace-menu-link[href="/armory"]')).toBeNull();
+    expect(menu?.querySelector('.workspace-menu-link[href="/marketplace"]')).toBeNull();
+    expect(menu?.querySelector(".workspace-menu-groups")).toBeNull();
     const destinations = Array.from(document.body.querySelectorAll(".workspace-navigation-menu a"))
       .map((link) => link.getAttribute("href"));
     expect(new Set(destinations).size).toBe(destinations.length);
   });
 
-  it("opens SALARYMAN OS directly instead of trying to make it a widget", () => {
+  it("opens the selected feature's submenu from a widget request and assigns to that cell", () => {
+    act(() => root.render(<MobileModuleNav />));
+    const menuRequests: Array<{ targetSlot: number | null; groupId: string | null }> = [];
+    const assignments: Array<{ path: string; targetSlot: number | null }> = [];
+    const onMenuRequest = (event: Event) => {
+      menuRequests.push((event as CustomEvent<{ targetSlot: number | null; groupId: string | null }>).detail);
+    };
+    const onAssign = (event: Event) => {
+      assignments.push((event as CustomEvent<{ path: string; targetSlot: number | null }>).detail);
+    };
+    window.addEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onMenuRequest);
+    window.addEventListener(WORKSPACE_FEATURE_ASSIGN_EVENT, onAssign);
+    act(() => window.dispatchEvent(new CustomEvent(WORKSPACE_START_WORK_MENU_OPEN_EVENT, {
+      detail: { targetSlot: 2, groupId: "phone" },
+    })));
+
+    const submenu = document.body.querySelector<HTMLElement>('[data-testid="workspace-menu-widget-submenu-phone"]');
+    expect(submenu).not.toBeNull();
+    const contactsLink = submenu?.querySelector<HTMLAnchorElement>('.workspace-menu-link[href="/phone/contacts"]');
+    if (!contactsLink) throw new Error("Missing CALLL HOME contacts subfeature");
+    act(() => contactsLink.click());
+
+    window.removeEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onMenuRequest);
+    window.removeEventListener(WORKSPACE_FEATURE_ASSIGN_EVENT, onAssign);
+    expect(menuRequests).toEqual([{ targetSlot: 2, groupId: "phone" }]);
+    expect(assignments).toEqual([{ path: "/phone/contacts", targetSlot: 2 }]);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+  it("keeps the locked SALARYMAN OS out of the browser feature menu", () => {
     act(() => root.render(<MobileModuleNav />));
     const startWork = container.querySelector<HTMLButtonElement>('[data-testid="start-work-menu-trigger"]');
     if (!startWork) throw new Error("Missing Start Work menu button");
     act(() => startWork.click());
 
     const osLink = document.body.querySelector<HTMLAnchorElement>('[data-testid="workspace-menu-salaryman-os"]');
-    if (!osLink) throw new Error("Missing SALARYMAN OS link");
-    act(() => osLink.click());
-
-    expect(mocks.navigate).toHaveBeenCalledWith("/desktop");
+    expect(osLink).toBeNull();
     expect(consumeQueuedWorkspaceFeatureOpen()).toBeNull();
   });
 

@@ -29,6 +29,16 @@ mandate), so any path that doesn't call `/api/tts` is just silence.
 **How to apply:** never gate Pablo/Mila spoken OUTPUT behind the input `mode`.
 If you add a true mute control, gate speech on that, not on text-vs-voice input.
 
+The user has requested a visible quiet control because Pablo currently speaks
+automatically and they cannot silence him. Keep this control separate from the
+text/voice input toggle; quiet mode must stop active speech and suppress automatic
+spoken replies until the user turns it back on.
+
+**Why:** the user explicitly asked to be able to make Pablo quiet.
+
+**How to apply:** show an accessible mute/quiet control on the Nebula chat and
+apply it to greetings and replies without disabling text chat or microphone input.
+
 **Not the cause (verified):** backend is healthy — dev + live `/api/tts` return
 valid mp3 for PABLO/MILA; direct ElevenLabs concurrent calls 200; client TTS
 playback path (tts.ts) is robust with retry/decode. The voice/TTS code is

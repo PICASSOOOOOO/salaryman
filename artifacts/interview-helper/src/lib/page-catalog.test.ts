@@ -27,6 +27,6 @@ describe("Pablo navigation catalog", () => {
     for (const hiddenPath of ["/armory", "/business/floor-plans", "/cutscene", "/desktop", "/game/settings", "/marketplace", "/office", "/settings/os", "/tower", "/vending"]) {
       expect(paths, hiddenPath).not.toContain(hiddenPath);
     }
-    expect(paths).toContain("/business/marketplace");
+    expect(paths).not.toContain("/business/marketplace");
   });
 });

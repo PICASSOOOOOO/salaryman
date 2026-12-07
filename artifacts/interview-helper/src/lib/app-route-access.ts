@@ -5,6 +5,8 @@ const PUBLIC_EXACT_PATHS = new Set([
   "/sign-up",
   "/pricing",
   "/alpha",
+  "/pablo",
+  "/pablo/",
   "/pablo/promo",
   "/legal",
   "/sms-opt-in",

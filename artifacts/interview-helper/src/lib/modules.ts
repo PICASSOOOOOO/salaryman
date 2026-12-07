@@ -116,7 +116,7 @@ export const MODULES: Module[] = [
     defaultPath: '/business',
     subs: [
       { id: 'office', path: '/office', label: 'OFFICE', boomerLabel: 'THE OFFICE', codename: 'HQ-VIEW', icon: Building2 },
-      { id: 'marketplace', path: '/business/marketplace', label: 'MARKETPLACE', boomerLabel: 'BUSINESS MARKETPLACE', codename: 'BIZ-MART', icon: Store },
+      { id: 'pledge-store', path: '/pledge', label: 'PLEDGE STORE', boomerLabel: 'PLEDGE STORE', codename: 'PLEDGE', icon: Store },
       { id: 'team', path: '/business/team', label: 'TEAM', boomerLabel: 'TEAM DIRECTORY', codename: 'ROSTER-X', icon: Users },
       { id: 'hiring', path: '/business/hiring', label: 'HIRING', boomerLabel: 'HIRING & HR', codename: 'RECRUIT-8', icon: Briefcase },
       { id: 'org', path: '/organizations', label: 'ORGANIZATION', boomerLabel: 'ORGANIZATION', codename: 'ORG-CORE', icon: Network },

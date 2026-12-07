@@ -2670,6 +2670,63 @@ body.workspace-light .pablo-control-rail .pablo-action:focus-visible {
     padding-inline: 0.65rem;
   }
 }
+
+/* /pablo is an immersive full-screen surface. The route-entry animation
+   transforms its wrapper, which otherwise makes fixed children start below
+   the padded app root instead of at the device viewport. */
+html:has(body.pablo-immersive),
+body.pablo-immersive {
+  height: var(--app-viewport-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.workspace-light.pablo-immersive #root {
+  height: var(--app-viewport-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 !important;
+}
+
+body.pablo-immersive .app-route-surface {
+  animation: none !important;
+  transform: none !important;
+}
+
+body.workspace-light.pablo-immersive .mobile-app-nav-top,
+body.workspace-light.pablo-immersive .pablo-control-rail {
+  color: #fff !important;
+  background: rgb(8 5 18 / 42%) !important;
+  border-color: rgb(255 255 255 / 16%) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+body.workspace-light.pablo-immersive .app-brand {
+  color: #fff !important;
+}
+
+body.workspace-light.pablo-immersive .app-alpha-badge {
+  border-color: rgb(255 255 255 / 70%);
+}
+
+body.workspace-light.pablo-immersive .app-powered-by {
+  color: rgb(255 255 255 / 72%);
+}
+
+body.workspace-light.pablo-immersive .mobile-app-nav-top .start-work-button,
+body.workspace-light.pablo-immersive .mobile-app-nav-top .start-work-login {
+  color: #fff;
+  background: rgb(8 5 18 / 58%);
+  border-color: rgb(255 255 255 / 36%);
+}
+
+body.workspace-light.pablo-immersive .pablo-control-rail .pablo-action {
+  color: #fff !important;
+  background-color: rgb(8 5 18 / 64%) !important;
+  border-color: rgb(255 255 255 / 24%) !important;
+}
 /* ── Large-text terminal mode ─────────────────────────────────────────────── */
 .boomer-terminal {
   font-family: var(--font-sans) !important;

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { useLocation } from "wouter";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Mic, MicOff, Send, Keyboard, GraduationCap, Volume2, RotateCcw, Paperclip, X } from "lucide-react";
+import { Mic, MicOff, Send, Keyboard, GraduationCap, Volume2, VolumeX, RotateCcw, Paperclip, X } from "lucide-react";
 import { PabloControlsMenu } from "@/components/PabloControlsMenu";
 import { apiFetch } from "@/lib/api-client";
 import { trackEvent } from "@/lib/analytics";
 import { sanitizeReturnPath } from "@/lib/safe-path";
-import { speakWithTTS, armAudioAutoUnlock, whenAudioUnlocked } from "@/lib/tts";
+import { speakWithTTS as speakWithTTSRaw, armAudioAutoUnlock, whenAudioUnlocked } from "@/lib/tts";
 import { useAuth } from "@/hooks/use-auth";
 import { Component as ReactComponent, type ReactNode as RNode } from "react";
 import { PabloNebula3D, PABLO_VARIANT } from "@/components/PabloNebula3D";
@@ -20,9 +20,23 @@ import {
 import { isReadyToEnter, isCostCurious } from "@/lib/signup-intent";
 import { formatSpeechName } from "@/lib/speech-name";
 import { TIMEZONE_CITIES } from "@/gameSystems";
+import {
+  getPabloAttachmentError,
+  getPabloAttachmentName,
+  getPastedPabloFile,
+} from "@/lib/pablo-attachments";
 
 const PABLO_TTS_OPTIONS = { character: "PABLO" } as const;
 const PABLO_CHAT_TIMEOUT_MS = 45_000;
+const PABLO_QUIET_STORAGE_KEY = "pablo.quiet-mode.v1";
+
+function readPabloQuietPreference(): boolean {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(PABLO_QUIET_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function pabloApiErrorMessage(payload: unknown, status: number): string {
   const body = payload && typeof payload === "object"
@@ -830,6 +844,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
   // high-contrast, spacious interface with accessibility-friendly sizing.
   // glass). Defaults ON for everyone, so this is the common look.
   const [boomerMode] = useBoomerMode();
+  const [isQuiet, setIsQuiet] = useState(readPabloQuietPreference);
   const [status, setStatus] = useState<Status>("idle");
   const [transcript, setTranscript] = useState<string>("");
   const [reply, setReply] = useState<string>(() =>
@@ -846,10 +861,18 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
   const [historyHasMore, setHistoryHasMore] = useState(false);
   const [loadingEarlierHistory, setLoadingEarlierHistory] = useState(false);
   useEffect(() => {
-    if (hydratedHistoryKey.current !== pabloHistoryKey) return;
+    if (!isAuthenticated || hydratedHistoryKey.current !== pabloHistoryKey) return;
     try { sessionStorage.setItem(pabloHistoryKey, JSON.stringify(history.slice(-40))); } catch {}
-  }, [history, pabloHistoryKey]);
+  }, [history, isAuthenticated, pabloHistoryKey]);
   useEffect(() => {
+    if (!isAuthenticated) {
+      setHistory([]);
+      setHistoryCursor(null);
+      setHistoryHasMore(false);
+      try { sessionStorage.removeItem(pabloHistoryKey); } catch {}
+      hydratedHistoryKey.current = pabloHistoryKey;
+      return;
+    }
     try {
       const saved = JSON.parse(sessionStorage.getItem(pabloHistoryKey) ?? "[]");
       setHistory(Array.isArray(saved) ? saved.filter((item): item is { role: "user" | "assistant"; content: string } =>
@@ -857,7 +880,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       ).slice(-40) : []);
     } catch { setHistory([]); }
     hydratedHistoryKey.current = pabloHistoryKey;
-  }, [pabloHistoryKey]);
+  }, [isAuthenticated, pabloHistoryKey]);
   useEffect(() => {
     if (!isAuthenticated || hydratedHistoryKey.current !== pabloHistoryKey) return;
     let active = true;
@@ -930,6 +953,37 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     }
   };
   useEffect(() => {
+    if (!isAuthenticated || hydratedHistoryKey.current !== pabloHistoryKey) return;
+    let active = true;
+    void apiFetch("/api/chat/pablo/history?limit=40")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json() as {
+          privacyMode?: boolean;
+          messages?: Array<{ role?: unknown; content?: unknown }>;
+          hasMore?: boolean;
+          nextCursor?: number | null;
+        };
+        if (!active) return;
+        if (data.privacyMode) {
+          setHistoryCursor(null);
+          setHistoryHasMore(false);
+          return;
+        }
+        const saved = (Array.isArray(data.messages) ? data.messages : [])
+          .filter((message): message is { role: "user" | "assistant"; content: string } =>
+            (message.role === "user" || message.role === "assistant") &&
+            typeof message.content === "string",
+          );
+        if (saved.length) setHistory(saved);
+        setHistoryCursor(typeof data.nextCursor === "number" ? data.nextCursor : null);
+        setHistoryHasMore(data.hasMore === true);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isAuthenticated, pabloHistoryKey]);
+  const loadEarlierHistory = async () => {
+    if (!isAuthenticated || !historyHasMore || historyCursor === null || loadingEarlierHistory) return;
     const region = conversationScrollRef.current;
     if (region && conversationPinnedToBottomRef.current) {
       region.scrollTop = region.scrollHeight;
@@ -1010,6 +1064,58 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const ttsRef = useRef<{ cancel: () => void } | null>(null);
+  const quietRef = useRef(isQuiet);
+  quietRef.current = isQuiet;
+  const quietSpeechCancelRef = useRef<(() => void) | null>(null);
+  const startPabloSpeech = useCallback((
+    text: string,
+    onEnd: () => void,
+    onError?: (err: Error) => void,
+    options?: { endpoint?: string; character?: string; volume?: number },
+  ): ReturnType<typeof speakWithTTSRaw> => {
+    if (quietRef.current) {
+      onEnd();
+      return { cancel: () => {} };
+    }
+
+    let active = true;
+    let rawHandle: ReturnType<typeof speakWithTTSRaw>;
+    const finish = () => {
+      if (!active) return;
+      active = false;
+      if (quietSpeechCancelRef.current === cancelForQuiet) quietSpeechCancelRef.current = null;
+      onEnd();
+    };
+    const cancelForQuiet = () => {
+      rawHandle.cancel();
+      finish();
+    };
+    rawHandle = speakWithTTSRaw(text, finish, onError, options);
+    if (active) quietSpeechCancelRef.current = cancelForQuiet;
+    return {
+      cancel: () => {
+        if (!active) return;
+        active = false;
+        if (quietSpeechCancelRef.current === cancelForQuiet) quietSpeechCancelRef.current = null;
+        rawHandle.cancel();
+      },
+    };
+  }, []);
+  const toggleQuietMode = useCallback(() => {
+    const next = !quietRef.current;
+    quietRef.current = next;
+    setIsQuiet(next);
+    try {
+      window.localStorage.setItem(PABLO_QUIET_STORAGE_KEY, next ? "1" : "0");
+    } catch {}
+    if (next) {
+      quietSpeechCancelRef.current?.();
+      ttsRef.current = null;
+      setIsReplyReplaying(false);
+      setVoiceNotice("");
+      setStatus("idle");
+    }
+  }, []);
   const silenceTimerRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -1063,14 +1169,14 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
           ttsRef.current?.cancel();
           await new Promise<void>((resolve) => {
             const done = () => { ttsRef.current = null; resolve(); };
-            ttsRef.current = speakWithTTS(line, done, done, PABLO_TTS_OPTIONS);
+            ttsRef.current = startPabloSpeech(line, done, done, PABLO_TTS_OPTIONS);
           });
           const followUp = "If you have another address, let's hear it.";
           setReply(followUp);
           setStatus("speaking");
           await new Promise<void>((resolve) => {
             const done = () => { ttsRef.current = null; setStatus("idle"); resolve(); };
-            ttsRef.current = speakWithTTS(followUp, done, done, PABLO_TTS_OPTIONS);
+            ttsRef.current = startPabloSpeech(followUp, done, done, PABLO_TTS_OPTIONS);
           });
           return false;
         }
@@ -1081,8 +1187,8 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     };
   });
 
-  // Camera/file/URL-vision UI is available only after authentication and the
-  // onboarding desk has completed.
+  // Camera and URL-vision actions remain gated to signed-in users; ordinary
+  // chat attachments are available in the public free-chat flow.
   const hasFinishedOnboarding = isAuthenticated && isTutorialDone();
   const enterFromHomepage = useCallback(() => {
     navigate("/console");
@@ -1097,6 +1203,10 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
 
   useEffect(() => {
     if (!shouldSpeakInitialGreetingRef.current) return;
+    if (isQuiet) {
+      shouldSpeakInitialGreetingRef.current = false;
+      return;
+    }
     let cancelled = false;
     const cancelWait = whenAudioUnlocked(() => {
       if (cancelled) return;
@@ -1105,19 +1215,20 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       try {
         window.sessionStorage.setItem(PABLO_GREETING_SESSION_KEY, "1");
       } catch {}
+      shouldSpeakInitialGreetingRef.current = false;
       setStatus("speaking");
       const done = () => {
         ttsRef.current = null;
         setStatus("idle");
       };
       ttsRef.current?.cancel();
-      ttsRef.current = speakWithTTS(PABLO_INITIAL_GREETING, done, done, PABLO_TTS_OPTIONS);
+      ttsRef.current = startPabloSpeech(PABLO_INITIAL_GREETING, done, done, PABLO_TTS_OPTIONS);
     });
     return () => {
       cancelled = true;
       cancelWait();
     };
-  }, []);
+  }, [isQuiet, startPabloSpeech]);
 
   const speakLine = useCallback((text: string, after?: () => void) => {
     setStatus("speaking");
@@ -1128,8 +1239,8 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       setStatus("idle");
       after?.();
     };
-    ttsRef.current = speakWithTTS(text, done, done, PABLO_TTS_OPTIONS);
-  }, []);
+    ttsRef.current = startPabloSpeech(text, done, done, PABLO_TTS_OPTIONS);
+  }, [startPabloSpeech]);
 
   // Start the pre-auth intake when the visitor chooses to enter. The remaining
   // race/gender/biz/appearance/location onboarding lives in Onboarding and
@@ -1147,8 +1258,8 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     setMode('text');
     autoListenRef.current = false;
     ttsRef.current?.cancel();
-    ttsRef.current = speakWithTTS(line, () => { ttsRef.current = null; setStatus("idle"); }, () => { ttsRef.current = null; setStatus("idle"); }, PABLO_TTS_OPTIONS);
-  }, [bumpInterview]);
+    ttsRef.current = startPabloSpeech(line, () => { ttsRef.current = null; setStatus("idle"); }, () => { ttsRef.current = null; setStatus("idle"); }, PABLO_TTS_OPTIONS);
+  }, [bumpInterview, startPabloSpeech]);
 
   // Start the inline intake. The first message itself is preserved and
   // continues through the normal chatting/readiness/name/email pipeline.
@@ -1197,7 +1308,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
             if (ok) setAuthChoice({ dest, hint: cachedEmail });
           });
         };
-        ttsRef.current = speakWithTTS(ack, openModal, openModal, PABLO_TTS_OPTIONS);
+        ttsRef.current = startPabloSpeech(ack, openModal, openModal, PABLO_TTS_OPTIONS);
         // Hard timeout in case TTS stalls.
         window.setTimeout(openModal, 1800);
         return true;
@@ -1220,7 +1331,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     bumpInterview();
 
     return false;
-  }, [bumpInterview, isAuthenticated]);
+  }, [bumpInterview, isAuthenticated, startPabloSpeech]);
 
   // A deep link from a gated destination still resumes authentication
   // immediately when this browser already has a complete cached identity.
@@ -1247,10 +1358,11 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     ttsRef.current?.cancel();
     const voice = character ?? "PABLO";
     const done = () => { ttsRef.current = null; resolve(); };
-    ttsRef.current = speakWithTTS(text, done, done, voice ? { character: voice } : undefined);
-  }), []);
+    ttsRef.current = startPabloSpeech(text, done, done, voice ? { character: voice } : undefined);
+  }), [startPabloSpeech]);
 
   const replayReply = useCallback(() => {
+    if (quietRef.current) return;
     const text = reply.trim();
     if (!text) return;
 
@@ -1282,42 +1394,58 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     };
 
     try {
-      ttsRef.current = speakWithTTS(text, finish, handleError, { character });
+      ttsRef.current = startPabloSpeech(text, finish, handleError, { character });
     } catch {
       handleError(new Error("voice playback failed"));
       finish();
     }
-  }, [reply, isAuthenticated, mode]);
+  }, [reply, isAuthenticated, mode, startPabloSpeech]);
 
   const sendToPablo = useCallback(async (text: string, file?: File) => {
     setRetryPrompt(null);
     setVoiceNotice("");
     setIsReplyReplaying(false);
     if (file) {
-      if (!isAuthenticated) {
-        setReply("Sign in to share a file with Pablo.");
-        return;
-      }
       setStatus("thinking");
       setReply("");
       try {
         const form = new FormData();
-        form.append("content", text);
-        form.append("context", JSON.stringify(history.slice(-20)));
-        form.append("file", file, file.name);
-        const res = await fetchPabloWithTimeout("api/chat/pablo/message", {
-          method: "POST",
-          credentials: "include",
-          body: form,
-        });
+        const filename = getPabloAttachmentName(file);
+        let res: Response;
+        if (isAuthenticated) {
+          form.append("content", text);
+          form.append("context", JSON.stringify(history.slice(-20)));
+          form.append("file", file, filename);
+          res = await fetchPabloWithTimeout("api/chat/pablo/message", {
+            method: "POST",
+            credentials: "include",
+            body: form,
+          });
+        } else {
+          form.append("transcript", text);
+          form.append("history", JSON.stringify(history.slice(-6)));
+          form.append("context", JSON.stringify({
+            intakePhase: interviewPhaseRef.current,
+            pendingDestination: pendingDestinationRef.current,
+            currentPath: typeof window !== "undefined" ? window.location.pathname : null,
+            userCity: deriveUserCityName(),
+          }));
+          form.append("file", file, filename);
+          res = await fetchPabloWithTimeout("api/chat/pablo/public", {
+            method: "POST",
+            credentials: "omit",
+            body: form,
+          });
+        }
         if (!res.ok) {
           const errorBody = await res.json().catch(() => null);
           setReply(pabloApiErrorMessage(errorBody, res.status));
+          setStatus("idle");
           return;
         }
-        const data = await res.json() as { pabloMessage?: { content?: string } };
-        const say = data.pabloMessage?.content?.trim() || "I couldn't complete that request.";
-        const filename = file.name.replace(/[\r\n]/g, " ").slice(0, 180);
+        const data = await res.json() as { pabloMessage?: { content?: string }; say?: string };
+        const say = (isAuthenticated ? data.pabloMessage?.content : data.say)?.trim()
+          || "I couldn't complete that request.";
         setReply(say);
         setHistory((items) => [
           ...items,
@@ -1326,12 +1454,21 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
         ]);
         setUploadFile(null);
         setUploadError("");
-        trackEvent("pablo_message_replied", { surface: "terminal", response_route: "crm_attachment" });
-        await speak(say, "PABLO");
+        trackEvent("pablo_message_replied", {
+          surface: "terminal",
+          response_route: isAuthenticated ? "crm_attachment" : "public_attachment",
+        });
+        setStatus("speaking");
+        const done = () => {
+          ttsRef.current = null;
+          setStatus("idle");
+          if (mode === "voice") autoListenRef.current = true;
+        };
+        ttsRef.current?.cancel();
+        ttsRef.current = startPabloSpeech(say, done, done, PABLO_TTS_OPTIONS);
       } catch (err) {
         setReply("I couldn't send that file. Please try again.");
-        setError(err instanceof Error ? err.message : "File upload failed");
-      } finally {
+        setUploadError(err instanceof Error ? err.message : "File upload failed");
         setStatus("idle");
       }
       return;
@@ -1361,7 +1498,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       ttsRef.current?.cancel();
       const dest = sanitizeReturnPath(pendingDestinationRef.current) ?? '/tower';
       pendingDestinationRef.current = null;
-      ttsRef.current = speakWithTTS(
+      ttsRef.current = startPabloSpeech(
         closingLine,
         () => { ttsRef.current = null; setStatus("idle"); },
         () => { ttsRef.current = null; setStatus("idle"); },
@@ -1402,7 +1539,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       setReply(ack);
       setStatus("speaking");
       setAuthChoice({ dest, hint });
-      ttsRef.current = speakWithTTS(
+      ttsRef.current = startPabloSpeech(
         ack,
         () => { ttsRef.current = null; setStatus("idle"); },
         () => { ttsRef.current = null; setStatus("idle"); },
@@ -1572,7 +1709,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
           setStatus("speaking");
           ttsRef.current?.cancel();
           const done = () => { ttsRef.current = null; setStatus("idle"); if (mode === 'voice') autoListenRef.current = true; };
-          ttsRef.current = speakWithTTS(said, done, done, PABLO_TTS_OPTIONS);
+          ttsRef.current = startPabloSpeech(said, done, done, PABLO_TTS_OPTIONS);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           console.error("[Pablo] public chat failed:", msg);
@@ -1632,7 +1769,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
         setStatus("speaking");
         ttsRef.current?.cancel();
         const done = () => { ttsRef.current = null; setStatus("idle"); if (mode === 'voice') autoListenRef.current = true; };
-        ttsRef.current = speakWithTTS(combined, done, done, PABLO_TTS_OPTIONS);
+        ttsRef.current = startPabloSpeech(combined, done, done, PABLO_TTS_OPTIONS);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         console.error("[Pablo] gatekeeper-question failed:", msg);
@@ -1728,7 +1865,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
           ttsRef.current = null;
           setAuthChoice({ dest, hint: inlineEmail });
         };
-        ttsRef.current = speakWithTTS(line, goLogin, goLogin, PABLO_TTS_OPTIONS);
+        ttsRef.current = startPabloSpeech(line, goLogin, goLogin, PABLO_TTS_OPTIONS);
         timerId = window.setTimeout(goLogin, 2200);
         return;
       }
@@ -1744,7 +1881,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       setReply(ack);
       setStatus("speaking");
       ttsRef.current?.cancel();
-      ttsRef.current = speakWithTTS(ack, () => { ttsRef.current = null; askEmailNow(); }, () => { ttsRef.current = null; askEmailNow(); }, PABLO_TTS_OPTIONS);
+      ttsRef.current = startPabloSpeech(ack, () => { ttsRef.current = null; askEmailNow(); }, () => { ttsRef.current = null; askEmailNow(); }, PABLO_TTS_OPTIONS);
       return;
     }
     if (interviewPhaseRef.current === 'asking-email') {
@@ -1790,7 +1927,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       const dest = sanitizeReturnPath(pendingDestinationRef.current) ?? '/tower';
       pendingDestinationRef.current = null;
       setAuthChoice({ dest, hint: email });
-      ttsRef.current = speakWithTTS(
+      ttsRef.current = startPabloSpeech(
         line,
         () => { ttsRef.current = null; setStatus("idle"); },
         () => { ttsRef.current = null; setStatus("idle"); },
@@ -1952,7 +2089,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       setStatus("idle");
       if (mode === "voice") autoListenRef.current = true;
     }
-  }, [history, navigate, speak, speakLine, mode, chooseTextMode, logout, beginIntake, askEmailNow, isAuthenticated, hasFinishedOnboarding, enterFromHomepage]);
+  }, [history, navigate, speak, speakLine, startPabloSpeech, mode, chooseTextMode, logout, beginIntake, askEmailNow, isAuthenticated, hasFinishedOnboarding, enterFromHomepage]);
 
   const retryLastMessage = useCallback(() => {
     const text = retryPrompt;
@@ -1961,9 +2098,20 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     void sendToPablo(text);
   }, [retryPrompt, sendToPablo]);
 
+  const selectAttachment = useCallback((file: File | null) => {
+    if (!file) {
+      setUploadFile(null);
+      setUploadError("");
+      return;
+    }
+    const validationError = getPabloAttachmentError(file);
+    setUploadFile(validationError ? null : file);
+    setUploadError(validationError ?? "");
+  }, []);
+
   const submitText = useCallback(() => {
     const t = textInput.trim();
-    if (!t) return;
+    if (!t && !uploadFile) return;
     setTextInput("");
     setTranscript(t);
     void sendToPablo(t, uploadFile ?? undefined);
@@ -2116,6 +2264,18 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
         <PabloControlsMenu showHummingbird={hasFinishedOnboarding} />
         <button
           type="button"
+          onClick={(event) => { event.stopPropagation(); toggleQuietMode(); }}
+          data-testid="pablo-quiet-toggle"
+          aria-pressed={isQuiet}
+          className="pablo-action app-action pablo-header-action app-control mobile-tap-target border-pink-400/40 bg-black/60 text-pink-200 hover:bg-pink-500/15"
+          title={isQuiet ? "Turn Pablo's voice on" : "Make Pablo quiet"}
+          aria-label={isQuiet ? "Turn Pablo's voice on" : "Make Pablo quiet"}
+        >
+          {isQuiet ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+          <span className="pablo-mode-label">{isQuiet ? "QUIET" : "MUTE"}</span>
+        </button>
+        <button
+          type="button"
           onClick={(e) => { e.stopPropagation(); mode === "text" ? switchToVoice() : switchToText(); }}
           data-testid="pablo-mode-toggle"
           className="pablo-action app-action pablo-header-action app-control mobile-tap-target border-pink-400/40 bg-black/60 text-pink-200 hover:bg-pink-500/15"
@@ -2150,7 +2310,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
         top: home ? "3.5rem" : 0,
          height: home
            ? "calc(var(--app-viewport-height, 100dvh) - 3.5rem)"
-           : "calc(var(--app-viewport-height, 100dvh) - var(--pablo-shell-bottom-space, 7rem) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))",
+           : "var(--app-viewport-height, 100dvh)",
         transform: "translateY(var(--app-viewport-top, 0px))",
         zIndex: home ? 0 : 30,
       }}
@@ -2278,7 +2438,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-[9px] font-mono tracking-[0.3em] text-pink-200">{personaLabel}</span>
                 <div className="flex items-center justify-end gap-2">
-                  {reply && (
+                  {reply && !isQuiet && (
                     <button
                       type="button"
                       onClick={(event) => { event.stopPropagation(); replayReply(); }}
@@ -2375,26 +2535,19 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
             onChange={(event) => {
               const file = event.currentTarget.files?.[0] ?? null;
               event.currentTarget.value = "";
-              setUploadError("");
-              if (!file) return;
-              if (file.size > 10 * 1024 * 1024) {
-                setUploadFile(null);
-                 setUploadError("Files must be 10 MB or smaller.");
-                return;
-              }
-              setUploadFile(file);
+              selectAttachment(file);
             }}
             data-testid="pablo-crm-file-input"
           />
           {(uploadFile || uploadError) && (
             <div className="absolute bottom-full left-4 right-4 mb-2 flex items-center justify-between gap-2 rounded-md border border-zinc-700 bg-zinc-950/90 px-3 py-2 text-xs text-zinc-200">
               <span className="min-w-0 truncate" role={uploadError ? "alert" : undefined}>
-                {uploadError || `Attached: ${uploadFile?.name}`}
+                {uploadError || `Attached: ${uploadFile ? getPabloAttachmentName(uploadFile) : ""}`}
               </span>
               {uploadFile && (
                 <button
                   type="button"
-                  onClick={() => { setUploadFile(null); setUploadError(""); }}
+                  onClick={() => selectAttachment(null)}
                   className="shrink-0 text-zinc-400 hover:text-white"
                   aria-label="Remove attached file"
                 >
@@ -2403,7 +2556,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
               )}
             </div>
           )}
-          {isAuthenticated && interviewPhaseRef.current === "idle" && (
+          {(!isAuthenticated || interviewPhaseRef.current === "idle") && (
             <button
               type="button"
               onClick={() => uploadRef.current?.click()}
@@ -2420,6 +2573,12 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
             type="text"
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}
+            onPaste={(event) => {
+              const file = getPastedPabloFile(event.clipboardData);
+              if (!file) return;
+              event.preventDefault();
+              selectAttachment(file);
+            }}
             placeholder={
               interviewPhaseRef.current === 'asking-name' ? "Type your name"
                 : interviewPhaseRef.current === 'asking-email' ? "Type your email"
@@ -2432,7 +2591,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
           />
           <button
             type="submit"
-            disabled={!textInput.trim() || status === "thinking"}
+            disabled={(!textInput.trim() && !uploadFile) || status === "thinking"}
             className="pablo-send-button mobile-tap-target w-11 shrink-0 px-2 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white transition-colors"
             aria-label="Send"
             data-testid="pablo-text-send"

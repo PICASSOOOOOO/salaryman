@@ -1,19 +1,20 @@
 import {
+  ArrowLeft,
   ArrowUpRight,
-  Building2,
   ChevronDown,
   LogIn,
   Menu,
-  Monitor,
   X,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { useAlpha } from "@/hooks/use-alpha";
 import {
   queueWorkspaceFeatureOpen,
-  requestWorkspaceFeatureOpen,
+  requestWorkspaceFeatureAssignment,
+  WORKSPACE_START_WORK_MENU_OPEN_EVENT,
 } from "@/lib/workspace-events";
 import { isGameReleaseLocked } from "@/lib/game-release";
 import {
@@ -22,6 +23,7 @@ import {
   WORKSPACE_MENU_SECTIONS,
   type WorkspaceMenuEntry,
 } from "@/lib/navigation-menu";
+import { WORKSPACE_WIDGET_GROUPS, type WorkspaceWidgetGroup } from "@/lib/workspace-widget-catalog";
 import { NotificationBell } from "./NotificationBell";
 import "./AppHeader.css";
 
@@ -45,7 +47,10 @@ function WorkspaceMenuEntryLink({
       data-testid={entry.id === "workspace" ? "workspace-menu-office" : `workspace-menu-link-${entry.id}`}
     >
       <Icon aria-hidden="true" />
-      <span>{entry.label}</span>
+      <span className="workspace-menu-destination-copy">
+        <strong>{entry.label}</strong>
+        {entry.hint && <small>{entry.hint}</small>}
+      </span>
       <ArrowUpRight aria-hidden="true" />
     </a>
   );
@@ -54,6 +59,7 @@ function WorkspaceMenuEntryLink({
 export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }) {
   const [location, navigate] = useLocation();
   const { isAuthenticated } = useAuth();
+  const { isAdmin, isApprovedDev, isApprovedTester } = useAlpha();
   const env = (import.meta as any).env ?? {};
   const osIsLocked = isGameReleaseLocked({
     production: Boolean(env.PROD),
@@ -61,18 +67,73 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
     trailerReady: env.VITE_GAME_TRAILER_READY,
   });
   const [open, setOpen] = useState(false);
+  const [targetSlot, setTargetSlot] = useState<number | null>(null);
+  const [targetGroupId, setTargetGroupId] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const menuId = `start-work-menu-${useId().replace(/:/g, "")}`;
+  const canAccessAdmin = isAdmin || isApprovedDev;
+  const canAccessModerator = canAccessAdmin || isApprovedTester;
+  const visibleWidgetGroups = useMemo(
+    () => WORKSPACE_WIDGET_GROUPS
+      .map((group) => ({
+        ...group,
+        features: group.features.filter((feature) =>
+          !feature.restrictedTo
+          || (feature.restrictedTo === "admin" && canAccessAdmin)
+          || (feature.restrictedTo === "moderator" && canAccessModerator),
+        ),
+      }))
+      .filter((group) => group.features.length > 0),
+    [canAccessAdmin, canAccessModerator],
+  );
+  const selectedWidgetGroup = visibleWidgetGroups.find((group) => group.id === targetGroupId) ?? null;
+  const mainMenuEntries = useMemo(
+    () => WORKSPACE_MENU_SECTIONS.flatMap((section) =>
+      section.entries.map((entry) => ({ ...entry, hint: entry.hint ?? section.label })),
+    ),
+    [],
+  );
+  const menuEntries: WorkspaceMenuEntry[] = selectedWidgetGroup
+    ? selectedWidgetGroup.features.map((feature) => ({
+        id: feature.id,
+        path: feature.path,
+        label: feature.label,
+        hint: selectedWidgetGroup.label,
+        icon: feature.icon,
+      }))
+    : [
+        WORKSPACE_MENU_OFFICE,
+        ...mainMenuEntries,
+        ...(!osIsLocked ? [WORKSPACE_MENU_OS] : []),
+      ];
+
+  const focusReturnTarget = () => {
+    if (targetSlot !== null) {
+      const index = targetSlot + 1;
+      const target = document.querySelector<HTMLButtonElement>(
+        `[data-testid="change-feature-${index}"], [data-testid="add-feature-${index}"]`,
+      );
+      target?.focus();
+      return;
+    }
+    triggerRef.current?.focus();
+  };
+
+  const closeMenu = () => {
+    setOpen(false);
+    setTargetSlot(null);
+    setTargetGroupId(null);
+    focusReturnTarget();
+  };
 
   useEffect(() => {
     if (!open) return;
     closeButtonRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
+        closeMenu();
         return;
       }
       if (event.key !== "Tab") return;
@@ -92,10 +153,25 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [open, targetSlot]);
+
+  useEffect(() => {
+    const onOpenRequest = (event: Event) => {
+      const detail = (event as CustomEvent<{ targetSlot?: unknown; groupId?: unknown }>).detail;
+      const slot = detail?.targetSlot;
+      const groupId = detail?.groupId;
+      setTargetSlot(typeof slot === "number" && Number.isInteger(slot) && slot >= 0 ? slot : null);
+      setTargetGroupId(typeof groupId === "string" ? groupId : null);
+      setOpen(true);
+    };
+    window.addEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onOpenRequest);
+    return () => window.removeEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onOpenRequest);
+  }, []);
 
   useEffect(() => {
     setOpen(false);
+    setTargetSlot(null);
+    setTargetGroupId(null);
   }, [location]);
 
   const selectDestination = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
@@ -113,12 +189,24 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
     if (href === "/workspace" || href === "/desktop") {
       navigate(href);
     } else if (currentPath === "/workspace") {
-      requestWorkspaceFeatureOpen(href);
+      requestWorkspaceFeatureAssignment(href, targetSlot);
     } else {
       queueWorkspaceFeatureOpen(href);
       navigate("/workspace");
     }
     setOpen(false);
+    setTargetSlot(null);
+    setTargetGroupId(null);
+  };
+
+  const openMainMenu = () => {
+    if (open) {
+      closeMenu();
+      return;
+    }
+    setTargetSlot(null);
+    setTargetGroupId(null);
+    setOpen(true);
   };
 
   return (
@@ -129,7 +217,7 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
             ref={triggerRef}
             type="button"
             className={`start-work-button${open ? " is-open" : ""}`}
-            onClick={() => setOpen((current) => !current)}
+            onClick={openMainMenu}
             aria-label="Open Start Work menu"
             aria-haspopup="dialog"
             aria-expanded={open}
@@ -151,7 +239,7 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
                 type="button"
                 className="workspace-menu-scrim"
                 aria-label="Close Start Work menu"
-                onClick={() => setOpen(false)}
+                onClick={closeMenu}
               />
               <section
                 id={menuId}
@@ -163,9 +251,23 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
                 data-testid="workspace-navigation-menu"
               >
                 <header className="workspace-menu-header">
+                  {selectedWidgetGroup && (
+                    <button
+                      type="button"
+                      className="workspace-menu-back"
+                      aria-label="Back to Start Work features"
+                      onClick={() => setTargetGroupId(null)}
+                    >
+                      <ArrowLeft aria-hidden="true" />
+                    </button>
+                  )}
                   <div>
-                    <p className="workspace-menu-eyebrow">SALARYMAN WORKSPACE</p>
-                    <h2 id={`${menuId}-title`}>START WORK</h2>
+                    <p className="workspace-menu-eyebrow">
+                      {selectedWidgetGroup ? `WIDGET ${String((targetSlot ?? 0) + 1).padStart(2, "0")}` : "SALARYMAN WORKSPACE"}
+                    </p>
+                    <h2 id={`${menuId}-title`}>
+                      {selectedWidgetGroup ? selectedWidgetGroup.label : "START WORK"}
+                    </h2>
                   </div>
                   <button
                     ref={closeButtonRef}
@@ -173,60 +275,33 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
                     className="workspace-menu-close"
                     aria-label="Close Start Work menu"
                     onClick={() => {
-                      setOpen(false);
-                      triggerRef.current?.focus();
+                      closeMenu();
                     }}
                     data-testid="close-start-work-menu"
                   >
                     <X aria-hidden="true" />
                   </button>
                 </header>
-
-                <a
-                  href={WORKSPACE_MENU_OFFICE.path}
-                  className="workspace-menu-office"
-                  onClick={selectDestination(WORKSPACE_MENU_OFFICE.path)}
-                  data-testid="workspace-menu-office"
+                <nav
+                  className={`workspace-menu-destinations${selectedWidgetGroup ? " is-widget-submenu" : ""}`}
+                  aria-label={selectedWidgetGroup ? `${selectedWidgetGroup.label} widget features` : "SALARYMAN features"}
+                  data-testid={selectedWidgetGroup ? `workspace-menu-widget-submenu-${selectedWidgetGroup.id}` : "workspace-menu-destinations"}
                 >
-                  <Building2 aria-hidden="true" />
-                  <span>
-                    <strong>{WORKSPACE_MENU_OFFICE.label}</strong>
-                    <small>{WORKSPACE_MENU_OFFICE.hint}</small>
-                  </span>
-                  <ArrowUpRight aria-hidden="true" />
-                </a>
-
-                <nav className="workspace-menu-groups" aria-label="SALARYMAN features">
-                  {WORKSPACE_MENU_SECTIONS.map((section) => (
-                    <section className="workspace-menu-group" key={section.id} data-testid={`workspace-menu-group-${section.id}`}>
-                      <h3>{section.label}</h3>
-                      <div className="workspace-menu-group-links">
-                        {section.entries.map((entry) => (
-                          <WorkspaceMenuEntryLink
-                            key={entry.id}
-                            entry={entry}
-                            onSelect={selectDestination}
-                          />
-                        ))}
-                      </div>
-                    </section>
+                  {menuEntries.map((entry) => (
+                    <WorkspaceMenuEntryLink
+                      key={`${entry.id}-${entry.path}`}
+                      entry={entry}
+                      onSelect={selectDestination}
+                      className={
+                        entry.path === WORKSPACE_MENU_OFFICE.path
+                          ? "workspace-menu-link workspace-menu-link--office"
+                          : entry.path === WORKSPACE_MENU_OS.path
+                            ? "workspace-menu-link workspace-menu-link--os"
+                            : "workspace-menu-link"
+                      }
+                    />
                   ))}
                 </nav>
-
-                {!osIsLocked && (
-                  <footer className="workspace-menu-footer">
-                    <a
-                      href={WORKSPACE_MENU_OS.path}
-                      className="workspace-menu-os-link"
-                      onClick={selectDestination(WORKSPACE_MENU_OS.path)}
-                      data-testid="workspace-menu-salaryman-os"
-                    >
-                      <Monitor aria-hidden="true" />
-                      <span>{WORKSPACE_MENU_OS.label}</span>
-                      <ArrowUpRight aria-hidden="true" />
-                    </a>
-                  </footer>
-                )}
               </section>
             </div>,
             document.body,

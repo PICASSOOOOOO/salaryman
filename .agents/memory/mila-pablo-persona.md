@@ -8,15 +8,18 @@ description: The canonical assistant and antagonist identities after retiring vi
 Pablo Prime is SALARYMAN's only user-facing assistant in the browser app; all
 AI Agents, AD BOTS, and AI Secretary are capabilities of one assistant, surfaced
 together as PABLO AUTOMATION rather than separate agents.
-All Pixel Agents are consolidated into Pablo Prime. Mila is a game character tied to
+All Pixel Agents, including the legacy console and its management controls, are
+consolidated into Pablo Prime. Mila is a game character tied to
 the downloadable game, which the user says currently does not work; she is not a
 phone-system assistant. Mr. Shadow is the antagonist; Pablo is helpful and on the
 user's side.
 
-**Why:** The user stated that Pixel Agents were combined into Pablo and clarified
-that Mila belongs to the game, not the phone system.
+**Why:** The user stated that Pixel Agents were combined into Pablo and recently
+reiterated that anything from the old Pixel Agents experience belongs in Prime;
+the user also clarified that Mila belongs to the game, not the phone system.
 
-**How to apply:** Keep one PABLO PRIME assistant destination at `/pablo`; use
+**How to apply:** Keep one PABLO PRIME assistant destination at `/pablo`; do not
+expose the old Pixel Agents console as a separate browser destination. Use
 PABLO AUTOMATION for its automation capabilities. Do not offer separate browser
 agents for AI Agents, AD BOTS, or AI Secretary. Keep Voice Coach under CALLL HOME.
 In the game, several

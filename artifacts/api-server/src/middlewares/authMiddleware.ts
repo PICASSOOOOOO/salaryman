@@ -1,7 +1,7 @@
 import { type NextFunction, type Request, type Response } from "express";
 import * as oidc from "openid-client";
 import { and, eq, sql } from "drizzle-orm";
-import { db, orgMembersTable, usersTable, type User as DbUser } from "@workspace/db";
+import { accountIdentitiesTable, db, orgMembersTable, usersTable, type User as DbUser } from "@workspace/db";
 import {
   clearSession,
   getOidcConfig,
@@ -20,6 +20,7 @@ declare global {
       isAuthenticated(): this is AuthedRequest;
       user?: User | undefined;
       dbUser?: User | undefined;
+      linkedReplitSubject?: string | undefined;
     }
 
     export interface AuthedRequest {
@@ -105,6 +106,23 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
       return;
     }
 
+    if (refreshed.linkedReplitSubject) {
+      const [linkedIdentity] = await db
+        .select({ id: accountIdentitiesTable.id })
+        .from(accountIdentitiesTable)
+        .where(and(
+          eq(accountIdentitiesTable.provider, "replit"),
+          eq(accountIdentitiesTable.providerUserId, refreshed.linkedReplitSubject),
+          eq(accountIdentitiesTable.userId, refreshed.user.id),
+        ))
+        .limit(1);
+      if (!linkedIdentity) {
+        await clearSession(res, sid);
+        next();
+        return;
+      }
+    }
+
     const user = await resolveLocalUser(refreshed);
     if (!user) {
       await clearSession(res, sid);
@@ -114,6 +132,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 
     req.dbUser = user;
     req.user = user;
+    req.linkedReplitSubject = refreshed.linkedReplitSubject;
     void reconcilePendingMembers(user).catch(() => {});
     void reconcileReferralInvites(user, { isNew: false }).catch(() => {});
     next();

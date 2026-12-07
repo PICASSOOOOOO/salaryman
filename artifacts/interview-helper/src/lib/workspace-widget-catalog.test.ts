@@ -55,16 +55,21 @@ describe("workspace widget feature coverage", () => {
     expect(features.every((feature) => !feature.label.includes("/"))).toBe(true);
   });
 
-  it("keeps requested tools in the correct groups and settings last", () => {
+  it("keeps requested tools in the intended widget submenus", () => {
     const groupForPath = (path: string) => features.find((feature) => feature.path === path)?.groupId;
 
     expect(groupForPath("/workspace/calculator")).toBe("business");
     expect(groupForPath("/workspace/notepad")).toBe("hemingway");
     expect(groupForPath("/business/documents")).toBe("hemingway");
-    expect(groupForPath("/creative/classroom")).toBe("comms");
+    expect(groupForPath("/creative/classroom")).toBe("office");
     expect(groupForPath("/creative/media")).toBe("settings");
+    expect(groupForPath("/creative/video")).toBe("creative");
+    expect(groupForPath("/creative/terrence-studio")).toBe("creative");
+    expect(groupForPath("/phone/secretary")).toBe("phone");
+    expect(groupForPath("/1999/stems")).toBe("audio");
     expect(groupForPath("/desktop")).toBeUndefined();
-    expect(WORKSPACE_WIDGET_GROUPS.at(-1)).toMatchObject({ id: "settings", label: "THE OFFICE" });
+    expect(WORKSPACE_WIDGET_GROUPS.find(({ id }) => id === "settings"))
+      .toMatchObject({ id: "settings", label: "SETTINGS" });
     expect(WORKSPACE_STARTER_PATHS).toEqual(["/pablo", "/phone", "/business", "/business/autopilot"]);
   });
 

@@ -90,6 +90,7 @@ const rawGroups: WorkspaceWidgetGroup[] = [
     features: [
       moduleFeature("phone", "CALLL HOME"),
       ...moduleSubfeatures("phone", ["secretary"]),
+      standalone("phone-call-handling", "/phone/secretary", "CALL HANDLING", getModule("phone").icon),
     ],
   },
   {
@@ -108,7 +109,6 @@ const rawGroups: WorkspaceWidgetGroup[] = [
         label,
         Bot,
       )),
-      standalone("pablo-prime-call-handling", "/phone/secretary", "CALL HANDLING", Bot),
     ],
   },
   {
@@ -119,7 +119,7 @@ const rawGroups: WorkspaceWidgetGroup[] = [
       standalone("workspace-calculator", "/workspace/calculator", "CALCULATOR", Calculator),
       ...moduleSubfeatures("business", [
         "office",
-        "marketplace",
+        "pledge-store",
         "org",
         "documents",
         "deals",
@@ -146,19 +146,25 @@ const rawGroups: WorkspaceWidgetGroup[] = [
   },
   {
     id: "creative",
-    label: "CREATIVE",
+    label: "PISE",
     features: [
-      moduleFeature("creative", "PISE"),
-      ...moduleSubfeatures("creative", ["writer", "classroom", "media", "design", "brand"]),
+      moduleFeature("creative", "PISE", "/creative/video"),
+      ...moduleSubfeatures("creative", ["writer", "classroom", "media", "lab", "stems"]),
       ...[
         ["creative-scene", "/creative/scene", "SCENE COMPOSER"],
-        ["creative-sound-lab", "/creative/lab", "SOUND LAB"],
-        ["creative-video", "/creative/video", "VIDEO STUDIO"],
         ["creative-terrence", "/creative/terrence-studio", "TERRENCE STUDIO"],
-        ["creative-hummingbird", "/hummingbird", "HUMMINGBIRD"],
         ["creative-media-center", "/tools/media-center", "MEDIA CENTER"],
         ["creative-cyber-deck", "/cyber-deck", "CYBER DECK"],
       ].map(([id, path, label]) => standalone(id, path, label, getModule("creative").icon)),
+    ],
+  },
+  {
+    id: "audio",
+    label: "1999",
+    features: [
+      moduleFeature("creative", "1999", "/1999"),
+      standalone("audio-stems", "/1999/stems", "STEM PLAYER", getModule("creative").icon),
+      standalone("audio-hummingbird", "/hummingbird", "HUMMINGBIRD", getModule("creative").icon),
     ],
   },
   {
@@ -168,14 +174,6 @@ const rawGroups: WorkspaceWidgetGroup[] = [
       moduleFeature("creative", "HEMINGWAY", "/creative/writer"),
       standalone("workspace-notes", "/workspace/notepad", "NOTES", FileText),
       standalone("workspace-documents", "/business/documents", "DOCUMENTS", FileText),
-    ],
-  },
-  {
-    id: "comms",
-    label: "COMMS",
-    features: [
-      standalone("comms", "/comms", "COMMS", MessageSquare),
-      standalone("meeting-room", "/creative/classroom", "START A MEETING", MessageSquare),
     ],
   },
   {
@@ -197,23 +195,23 @@ const rawGroups: WorkspaceWidgetGroup[] = [
   },
   {
     id: "marketplace",
-    label: "MARKETPLACE",
+    label: "PLEDGE STORE",
     features: [
-      moduleFeature("marketplace", "MARKETPLACE"),
-      ...moduleSubfeatures("marketplace", ["marketplace-home"]),
-      standalone("business-marketplace", "/business/marketplace", "BUSINESS MARKETPLACE", getModule("marketplace").icon),
+      standalone("pledge-store", "/pledge", "PLEDGE STORE", getModule("marketplace").icon),
     ],
   },
   {
-    id: "organization",
-    label: "ORGANIZATION",
+    id: "office",
+    label: "OFFICE",
     features: [
       standalone("organization", "/organizations", "ORGANIZATION", Network),
+      standalone("office-comms", "/comms", "COMMS", MessageSquare),
+      standalone("office-meetings", "/creative/classroom", "START A MEETING", MessageSquare),
     ],
   },
   {
     id: "settings",
-    label: "THE OFFICE",
+    label: "SETTINGS",
     icon: Settings,
     features: [
       standalone("settings", "/settings", "SETTINGS", Settings),
@@ -228,6 +226,7 @@ const rawGroups: WorkspaceWidgetGroup[] = [
       ...SETTINGS_MODULES
         .filter((item) => item.id !== "plat-overview")
         .map((item) => subfeature("settings", item)),
+      standalone("developer-settings", "/platform", "DEVELOPER SETTINGS", Settings),
       ...ADMIN_SUBS
         .filter((item) => item.id !== "admin-users")
         .map((item) => subfeature("admin", item, item.boomerLabel, "admin")),

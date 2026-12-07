@@ -1,14 +1,12 @@
 import {
   Bot,
   FileText,
-  Layers,
-  User,
+  Store,
 } from "lucide-react";
 import HummingbirdIcon from "@/components/HummingbirdIcon";
 import {
   MORE_NAV_ITEMS,
   PRIMARY_NAV_ITEMS,
-  type AppNavItem,
 } from "./app-navigation";
 import { getBoomerAppLabel } from "./vocabulary";
 import { MODULES } from "./modules";
@@ -112,17 +110,9 @@ export const WORKSPACE_MENU_FEATURED = {
   hint: "CONVERSATIONAL ASSISTANT",
 };
 
-const pabloDeck = {
-  id: "pablo-deck-ai",
-  path: "/pablo/deck",
-  label: "PABLO DECK",
-  icon: Layers,
-  hint: "USE AN AGENT WITH PABLO AI",
-} satisfies WorkspaceMenuEntry;
-
 export const WORKSPACE_MENU_OFFICE = appEntry("workspace", {
   label: "THE OFFICE",
-  hint: "Your tools and shared workspace",
+  hint: "WORKSPACE",
 });
 
 function entryFromModule(
@@ -135,12 +125,10 @@ function entryFromModule(
   return { ...historicSubEntry(sub), ...overrides };
 }
 
-const hemingway = entryFromModule(creativeModule, "writer", {
-  hint: "WRITING & DOCUMENTS",
-});
+const hemingway = entryFromModule(creativeModule, "writer", { hint: "CREATIVE · WRITING" });
 const creative1999 = entryFromModule(creativeModule, "lab", {
   label: "1999",
-  hint: "MUSIC WORKSTATION",
+  hint: "CREATIVE · AUDIO",
 });
 const hummingbird = {
   id: "hummingbird",
@@ -152,41 +140,53 @@ const hummingbird = {
 
 export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMenuSections([
   {
-    id: "pablo-ai",
-    label: "PABLO AI",
+    id: "pablo",
+    label: "PABLO",
     priority: 200,
-    entries: [WORKSPACE_MENU_FEATURED, pabloDeck],
+    entries: [
+      { ...WORKSPACE_MENU_FEATURED, hint: "NEBULA CHAT" },
+      {
+        id: "pablo-prime",
+        path: "/business/autopilot",
+        label: "PABLO PRIME",
+        icon: Bot,
+        hint: "PASSIVE AUTOMATION",
+      },
+    ],
   },
   {
-    id: "paid-features",
-    label: "PAID FEATURES",
-    priority: 100,
+    id: "call-home",
+    label: "CALLL HOME",
+    priority: 180,
     entries: [
-      appEntry("phone", {
-        hint: "CALLING & SMS",
-      }),
-      {
-        id: "pablo-automation",
-        path: "/business/autopilot",
-        label: "PABLO AUTOMATION",
-        icon: Bot,
-      } satisfies WorkspaceMenuEntry,
+      appEntry("phone", { label: "CALLL HOME", hint: "CALLING & DIALER" }),
+      appEntry("crm", { label: "CRM", hint: "CALLL HOME · CONTACTS" }),
     ],
   },
   {
     id: "business",
-    label: "RUN YOUR BUSINESS",
+    label: "BUSINESS",
+    priority: 0,
+    entries: [appEntry("business", { hint: "OPERATIONS" })],
+  },
+  {
+    id: "creative",
+    label: "CREATIVE",
     priority: 0,
     entries: [
-      appEntry("business"),
-      appEntry("org", { label: "ORGANIZATION" }),
-      appEntry("calculator"),
-      {
-        id: "workspace-notes",
-        path: "/workspace/notepad",
-        label: "NOTES",
-        icon: FileText,
-      },
+      appEntry("creative", { path: "/creative/video", label: "PISE", hint: "VIDEO STUDIO" }),
+      hemingway,
+      creative1999,
+      hummingbird,
+    ],
+  },
+  {
+    id: "office",
+    label: "OFFICE",
+    priority: 0,
+    entries: [
+      appEntry("org", { label: "ORGANIZATION", hint: "OFFICE" }),
+      appEntry("comms", { label: "COMMS", hint: "OFFICE · MESSAGING" }),
     ],
   },
   {
@@ -208,18 +208,36 @@ export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMen
   },
   {
     id: "settings",
-    label: "ACCOUNT",
+    label: "SETTINGS",
     priority: 0,
     entries: [
-      appEntry("profile", { icon: User }),
-      appEntry("settings"),
+      appEntry("settings", { hint: "ACCOUNT & PREFERENCES" }),
+      {
+        id: "platform-api",
+        path: "/platform",
+        label: "DEVELOPER SETTINGS",
+        icon: FileText,
+        hint: "API KEYS · WEBHOOKS · ENDPOINTS",
+      },
     ],
   },
   {
-    id: "office",
-    label: "OFFICE",
+    id: "marketing",
+    label: "MARKETING",
     priority: 0,
-    entries: [appEntry("comms", { hint: "MESSAGING" })],
+    entries: [appEntry("marketing", { path: "/marketing/command", hint: "CAMPAIGNS & SOCIAL" })],
+  },
+  {
+    id: "pledge-store",
+    label: "PLEDGE STORE",
+    priority: 0,
+    entries: [{
+      id: "pledge-store",
+      path: "/pledge",
+      label: "PLEDGE STORE",
+      icon: Store,
+      hint: "OFFICIAL STORE",
+    }],
   },
 ]);
 

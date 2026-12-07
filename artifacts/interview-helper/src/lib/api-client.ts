@@ -141,7 +141,7 @@ export function apiFetch(path: string, opts?: ApiFetchOptions): Promise<Response
   const method = (requestInit.method ?? 'GET').toUpperCase();
   const isMutating = method !== 'GET' && method !== 'HEAD';
   const shouldRedirectOnUnauthorized = redirectOnUnauthorized ?? isMutating;
-  const p = fetch(fullPath, { ...requestInit, credentials: 'include' });
+  const p = fetch(fullPath, { ...requestInit, credentials: requestInit.credentials ?? 'include' });
 
   // A rejected background read is not consent to sign in. Writes default to a
   // sign-in redirect because they represent a user-initiated save/action; read
