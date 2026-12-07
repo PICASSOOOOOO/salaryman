@@ -45,7 +45,7 @@ vi.mock("@/hooks/use-auth", () => ({
 // Public Pablo endpoint answers free chat (no auth, no modal). The persona
 // probe and any other stray call resolve cleanly. We assert below that a
 // plain chat message routes here — proof the visitor was NOT pushed to login.
-const { authState, apiFetchMock, speakWithTTSMock, playbackFailure } = vi.hoisted(() => ({
+const { authState, apiFetchMock, speakWithTTSMock, playbackFailure, playbackPending, cancelSpeechMock } = vi.hoisted(() => ({
   authState: { isAuthenticated: false },
   apiFetchMock: vi.fn(async (url: string, _init?: unknown) => {
     if (typeof url === "string" && url.includes("pablo/public")) {
@@ -59,6 +59,8 @@ const { authState, apiFetchMock, speakWithTTSMock, playbackFailure } = vi.hoiste
   }),
   speakWithTTSMock: vi.fn(),
   playbackFailure: { current: null as unknown },
+  playbackPending: { current: false },
+  cancelSpeechMock: vi.fn(),
 }));
 vi.mock("@/lib/api-client", () => ({ apiFetch: apiFetchMock }));
 
@@ -68,8 +70,8 @@ vi.mock("@/lib/tts", () => ({
   speakWithTTS: (text: string, onDone?: () => void, onError?: (err: Error) => void, options?: unknown) => {
     speakWithTTSMock(text, options);
     if (playbackFailure.current) onError?.(playbackFailure.current as Error);
-    if (onDone) onDone();
-    return { cancel: () => {} };
+    if (onDone && !playbackPending.current) onDone();
+    return { cancel: cancelSpeechMock };
   },
   whenAudioUnlocked: (callback: () => void) => {
     callback();
@@ -146,6 +148,8 @@ beforeEach(() => {
   apiFetchMock.mockClear();
   speakWithTTSMock.mockClear();
   playbackFailure.current = null;
+  playbackPending.current = false;
+  cancelSpeechMock.mockClear();
   try {
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -189,6 +193,116 @@ describe("Pablo front-door: returning visitors aren't pushed to log in unless th
     await typeAndSend("what is a salaryman?");
 
     expect(qs("canonical-pablo-nebula")).not.toBeNull();
+  });
+
+  it("keeps the full-height conversation scroll position when the user reads older messages", async () => {
+    await mount();
+    await typeAndSend("First question");
+    await typeAndSend("Second question");
+
+    const conversation = qs("pablo-conversation") as HTMLDivElement | null;
+    expect(conversation).not.toBeNull();
+    expect(conversation?.className).not.toContain("max-h-[42dvh]");
+    Object.defineProperty(conversation, "scrollHeight", { configurable: true, value: 1200 });
+    Object.defineProperty(conversation, "clientHeight", { configurable: true, value: 700 });
+    conversation!.scrollTop = 180;
+    await act(async () => {
+      conversation!.dispatchEvent(new Event("scroll", { bubbles: true }));
+    });
+
+    await typeAndSend("Can you help me?");
+
+    expect(conversation!.scrollTop).toBe(180);
+    expect(window.sessionStorage.getItem("pablo-conversation:guest")).toBeNull();
+  });
+
+  it("pastes an image into the free guest chat and sends it without saving guest history", async () => {
+    await mount();
+    const input = qs("pablo-text-input") as HTMLInputElement;
+    const image = new File(["pixels"], "", { type: "image/png" });
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", {
+      value: {
+        items: [{ kind: "file", getAsFile: () => image }],
+        files: [],
+      },
+    });
+
+    await act(async () => {
+      input.dispatchEvent(event);
+    });
+    expect(qs("pablo-text-form")?.textContent).toContain("Attached: clipboard-image.png");
+    expect((qs("pablo-text-send") as HTMLButtonElement).disabled).toBe(false);
+
+    await act(async () => {
+      (qs("pablo-text-form") as HTMLFormElement).dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    });
+    await flush();
+
+    const publicCall = apiFetchMock.mock.calls.find(
+      ([url]) => typeof url === "string" && url.includes("pablo/public"),
+    );
+    expect(publicCall).toBeDefined();
+    const init = publicCall?.[1] as RequestInit;
+    expect(init.credentials).toBe("omit");
+    expect(init.body).toBeInstanceOf(FormData);
+    expect((init.body as FormData).get("file")).toBeInstanceOf(File);
+    expect((init.body as FormData).get("history")).toBe("[]");
+    expect(window.sessionStorage.getItem("pablo-conversation:guest")).toBeNull();
+  });
+
+  it("keeps Quiet separate from text and voice mode and cancels current speech", async () => {
+    playbackPending.current = true;
+    await mount();
+
+    const quietButton = qs("pablo-quiet-toggle") as HTMLButtonElement;
+    expect(quietButton).not.toBeNull();
+    expect(quietButton.getAttribute("aria-pressed")).toBe("false");
+    expect(speakWithTTSMock).toHaveBeenCalled();
+
+    await act(async () => quietButton.click());
+
+    expect(quietButton.getAttribute("aria-pressed")).toBe("true");
+    expect(cancelSpeechMock).toHaveBeenCalled();
+    expect(window.localStorage.getItem("pablo.quiet-mode.v1")).toBe("1");
+    expect(qs("pablo-mode-toggle")).not.toBeNull();
+
+    await act(async () => {
+      (qs("pablo-mode-toggle") as HTMLButtonElement).click();
+    });
+    expect(qs("pablo-talk-button-main")).not.toBeNull();
+  });
+
+  it("keeps guest text chat usable while Quiet suppresses automatic speech", async () => {
+    window.localStorage.setItem("pablo.quiet-mode.v1", "1");
+    await mount();
+    expect((qs("pablo-quiet-toggle") as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
+    expect(speakWithTTSMock).not.toHaveBeenCalled();
+
+    await typeAndSend("what is a salaryman?");
+
+    expect(qs("pablo-reply-bubble")?.textContent).toContain(
+      "A salaryman is a corporate worker grinding the daily shift.",
+    );
+    expect(speakWithTTSMock).not.toHaveBeenCalled();
+  });
+
+  it("turns Quiet back off and resumes speech on the next reply", async () => {
+    window.localStorage.setItem("pablo.quiet-mode.v1", "1");
+    await mount();
+    const quietButton = qs("pablo-quiet-toggle") as HTMLButtonElement;
+
+    await act(async () => quietButton.click());
+    expect(quietButton.getAttribute("aria-pressed")).toBe("false");
+    expect(window.localStorage.getItem("pablo.quiet-mode.v1")).toBe("0");
+
+    await typeAndSend("what is a salaryman?");
+    expect(speakWithTTSMock).toHaveBeenCalledWith(
+      "A salaryman is a corporate worker grinding the daily shift.",
+      { character: "PABLO" },
+    );
   });
 
   it("keeps the mode toggle without restoring a separate COMMS shortcut", async () => {

@@ -52,6 +52,7 @@ export function isUsdPaidFeature(feature: FeatureKey): boolean {
 // Only these addresses are stitched into the Picasso org as active owners.
 // Feature-only testers must use SALARYMAN_FREE_FEATURE_EMAILS instead.
 const PICASSO_ORG_MEMBER_EMAILS: string[] = [];
+const PICASSO_ORG_EMPLOYEE_EMAILS = ["pamw.innerlighthealth@gmail.com"];
 const OWNER_BYPASS_ONLY_EMAILS = new Set(["dcmthree86@gmail.com"]);
 
 // Owner bypass addresses retain existing product perks. Do not use this broad
@@ -65,6 +66,7 @@ const HARDCODED_OWNER_EMAILS: string[] = [
   "chiphanlien@gmail.com",
   "kozzy2k11@gmail.com",
   "pamwarrenhealth@gmail.com",
+  "pamw.innerlighthealth@gmail.com",
   // Tester-only owner-bypass perks. isPlatformAdminEmail deliberately excludes
   // this entry, so it does not imply platform administration.
   "dcmthree86@gmail.com",
@@ -83,6 +85,11 @@ export function picassoOrgMemberEmails(): string[] {
 export function isPicassoOrgMemberEmail(email: string | undefined | null): boolean {
   if (!email || isFreeFeatureTesterEmail(email)) return false;
   return picassoOrgMemberEmails().includes(email.trim().toLowerCase());
+}
+
+export function isPicassoOrgEmployeeEmail(email: string | undefined | null): boolean {
+  if (!email) return false;
+  return PICASSO_ORG_EMPLOYEE_EMAILS.includes(email.trim().toLowerCase());
 }
 
 // Picasso-org members start onboarding with a near-bottomless spendable ƒ

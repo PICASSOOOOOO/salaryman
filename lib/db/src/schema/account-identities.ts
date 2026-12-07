@@ -17,6 +17,9 @@ export const accountIdentitiesTable = pgTable("account_identities", {
   provider: varchar("provider", { length: 32 }).notNull(),
   // The provider's stable user id (GitHub numeric id stored as a string).
   providerUserId: varchar("provider_user_id", { length: 128 }).notNull(),
+  // Verified sign-in email for providers that authenticate users by email.
+  // Null for linked providers whose username is not an email address.
+  providerEmail: varchar("provider_email", { length: 320 }),
   // Human-friendly handle for display (GitHub login). Best-effort.
   providerUsername: varchar("provider_username", { length: 255 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -26,6 +29,9 @@ export const accountIdentitiesTable = pgTable("account_identities", {
     .$onUpdate(() => new Date()),
 }, (t) => [
   uniqueIndex("account_identities_provider_user_idx").on(t.provider, t.providerUserId),
+  uniqueIndex("account_identities_provider_email_unique_idx")
+    .on(sql`lower(${t.providerEmail})`)
+    .where(sql`${t.providerEmail} IS NOT NULL`),
   index("account_identities_user_idx").on(t.userId),
 ]);
 

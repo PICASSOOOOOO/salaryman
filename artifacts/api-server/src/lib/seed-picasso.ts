@@ -1,6 +1,12 @@
 import { db, organizationsTable, orgMembersTable, usersTable, salarymanSavesTable, adminAuditLogTable } from "@workspace/db";
 import { eq, sql, and, inArray } from "drizzle-orm";
-import { isFeatureOnlyTesterUser, isFreeFeatureTesterEmail, isPicassoOrgMemberEmail } from "./plan";
+import {
+  isFeatureOnlyTesterUser,
+  isFreeFeatureTesterEmail,
+  isPicassoOrgEmployeeEmail,
+  isPicassoOrgMemberEmail,
+  isPlatformAdminEmail,
+} from "./plan";
 import { assignGuildRole, removeGuildRole } from "./discord-auth";
 
 const PICASSO_ORG_NAME = "PICASSO";
@@ -58,6 +64,7 @@ export async function seedPicassoOrg(): Promise<void> {
 
   await removeFeatureOnlyTesterMemberships(orgId);
   await ensureAdminMemberships(orgId);
+  await ensureEmployeeMemberships(orgId);
 
   // Apply perks (one-time fiat + Discord admin role) to ALL active PICASSO org
   // owners — not just those reconciled from the hardcoded email list. This
@@ -79,7 +86,9 @@ async function removeFeatureOnlyTesterMemberships(orgId: number): Promise<void> 
   const users = await db
     .select({ id: usersTable.id, email: usersTable.email })
     .from(usersTable);
-  const testerIds = users.filter(user => isFreeFeatureTesterEmail(user.email)).map(user => user.id);
+  const testerIds = users
+    .filter(user => isFreeFeatureTesterEmail(user.email) && !isPlatformAdminEmail(user.email))
+    .map(user => user.id);
   if (testerIds.length === 0) return;
 
   const memberships = await db
@@ -129,6 +138,69 @@ async function removeFeatureOnlyTesterMemberships(orgId: number): Promise<void> 
 
   if (memberships.length > 0) {
     console.log(`[Picasso Seed] Removed ${memberships.length} stale feature-only tester membership(s).`);
+  }
+}
+
+/**
+ * Add listed Picasso employees as ordinary active organization employees.
+ * Unlike the admin-owner seeder, this does not grant in-game currency or
+ * Discord admin roles.
+ */
+async function ensureEmployeeMemberships(orgId: number): Promise<void> {
+  const allUsers = await db
+    .select({ id: usersTable.id, email: usersTable.email })
+    .from(usersTable);
+  const employees = allUsers.filter(user => isPicassoOrgEmployeeEmail(user.email));
+  if (employees.length === 0) return;
+
+  const employeeIds = employees.map(user => user.id);
+  const existingRows = await db
+    .select({
+      userId: orgMembersTable.userId,
+      status: orgMembersTable.status,
+      memberType: orgMembersTable.memberType,
+    })
+    .from(orgMembersTable)
+    .where(and(
+      eq(orgMembersTable.orgId, orgId),
+      inArray(orgMembersTable.userId, employeeIds),
+    ));
+  const existingByUserId = new Map(existingRows.map(row => [row.userId, row]));
+
+  let inserted = 0;
+  let activated = 0;
+  for (const employee of employees) {
+    const existing = existingByUserId.get(employee.id);
+    if (!existing) {
+      await db
+        .insert(orgMembersTable)
+        .values({
+          orgId,
+          userId: employee.id,
+          role: "specialist",
+          status: "active",
+          memberType: "employee",
+          joinedAt: new Date(),
+        })
+        .onConflictDoNothing();
+      inserted++;
+      continue;
+    }
+
+    if (existing.status !== "active" || existing.memberType !== "employee") {
+      await db
+        .update(orgMembersTable)
+        .set({ status: "active", memberType: "employee" })
+        .where(and(
+          eq(orgMembersTable.orgId, orgId),
+          eq(orgMembersTable.userId, employee.id),
+        ));
+      activated++;
+    }
+  }
+
+  if (inserted > 0 || activated > 0) {
+    console.log(`[Picasso Seed] Employee memberships reconciled: ${inserted} added, ${activated} activated.`);
   }
 }
 

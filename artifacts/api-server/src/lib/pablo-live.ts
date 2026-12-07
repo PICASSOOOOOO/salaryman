@@ -42,11 +42,19 @@ export function liveDateLine(now: Date = new Date()): string {
  * false negative just falls back to the model's own knowledge + the date line.
  */
 const LIVE_SIGNAL =
-  /\b(today|tonight|tomorrow|yesterday|right now|currently|current|latest|recent|news|headline|happening|this (?:week|month|year|morning|afternoon|evening)|as of|up to date|price|prices|cost of|stock|stocks|share price|market|crypto|bitcoin|ethereum|exchange rate|weather|forecast|temperature|rain|raining|snow|wind|humid(?:ity)?|sunny|cloudy|thunderstorm|score|who won|winner|election|released?|launch(?:ed|ing)?|announced?|update|version|202[4-9]|203\d|who is the|what year|how old is)\b/i;
+  /\b(today|tonight|tomorrow|yesterday|right now|currently|current|latest|recent|news|headline|happening|this (?:week|month|year|morning|afternoon|evening)|as of|up to date|price|prices|cost of|stock|stocks|share price|market|crypto|bitcoin|ethereum|exchange rate|weather|forecast|temperature|rain|raining|snow|wind|humid(?:ity)?|sunny|cloudy|thunderstorm|score|who won|winner|election|202[4-9]|203\d|who is the|what year|how old is)\b/i;
 const WEATHER_SIGNAL =
   /\b(weather|forecast|temperature|rain|raining|snow|wind|humid(?:ity)?|sunny|cloudy|thunderstorm)\b/i;
+const DRAFTING_INTENT =
+  /\b(?:write|draft|compose|rewrite|proofread|polish|edit|summari[sz]e|translate|format|create|generate|prepare|turn this into)\b/i;
+const EXPLICIT_LIVE_LOOKUP =
+  /\b(?:what(?:'s| is| are| was| were)|who (?:is|won)|where (?:is|are)|when (?:is|does|did)|how much|look up|search|research|find out|latest|recent|news|current(?:ly)?|price|stock|weather|forecast|score|election|exchange rate)\b/i;
 
 export function needsLiveSearch(text: string): boolean {
+  // A date mentioned inside requested copy (e.g. "write an email about
+  // today's meeting") is not a request for live facts. Keep explicit research
+  // and current-information requests live even when they ask for a draft.
+  if (DRAFTING_INTENT.test(text) && !EXPLICIT_LIVE_LOOKUP.test(text)) return false;
   return LIVE_SIGNAL.test(text);
 }
 

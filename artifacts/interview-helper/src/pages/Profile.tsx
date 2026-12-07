@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import GoogleLinkSection from '@/components/GoogleLinkSection';
 import GithubLinkSection from '@/components/GithubLinkSection';
 import DiscordLinkSection from '@/components/DiscordLinkSection';
+import ReplitSignInEmails from '@/components/ReplitSignInEmails';
 import { ReferralPanel } from '@/components/ReferralPanel';
 import { getActiveCityName, hydrateActiveCityFromSave } from '@/lib/city-defs';
 import { AppInstallCard } from '@/components/AppInstallCard';
@@ -25,6 +26,7 @@ interface LaborHistoryEntry { id: string; source: 'task' | 'construction'; kind:
 interface LaborHistory { history: LaborHistoryEntry[]; totalPayoff: number; count: number; }
 const LABOR_KIND_LABEL: Record<string, string> = { ad: 'Ad Viewing', sponsor: 'Sponsor Click', label: 'Data Labelling', bug: 'Bug Report', feature: 'Feature Idea', build: 'World Build Task', construction: 'Construction Shift', service_listing: 'Service Gig' };
 interface AccountData { user: { id: string; email?: string; firstName?: string; lastName?: string; profileImageUrl?: string; createdAt: string }; contactCount: number; memory: string; memoryUpdatedAt: string | null; pabloPrivacyMode: boolean; }
+interface PabloChatMemory { id: number; kind: string; content: string; weight: number; createdAt: string; }
 interface OrgAffiliation { membership: { orgId: number; userId: string; role: string; department: string | null; title: string | null; salary: string | null; joinedAt: string | null; }; organization: { id: number; name: string; industry: string | null; size: string | null; } | null; }
 interface VisaRow { id: number; cityId: string; status: string; grantedAt: string; updatedAt: string; }
 interface MiniProfile { id: string; playerName: string; avatarColor: string; }
@@ -339,6 +341,8 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
   const [memoryDraft, setMemoryDraft] = useState('');
   const [savingMemory, setSavingMemory] = useState(false);
   const [memorySaved, setMemorySaved] = useState(false);
+  const [conversationMemories, setConversationMemories] = useState<PabloChatMemory[]>([]);
+  const [conversationMemoriesOwner, setConversationMemoriesOwner] = useState<string | null>(null);
 
   const [nameDraft, setNameDraft] = useState('');
   const [savingName, setSavingName] = useState(false);
@@ -388,6 +392,26 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
       .catch(() => {});
   }, [isAuthenticated]);
 
+  useEffect(() => {
+    setConversationMemories([]);
+    setConversationMemoriesOwner(privacyMode ? (user?.id ?? null) : null);
+    if (!isAuthenticated || !user?.id || !data || data.user.id !== user.id || privacyMode) return;
+    let cancelled = false;
+    apiFetch('/api/pablo/memory?source=pablo-chat')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (cancelled) return;
+        setConversationMemories(Array.isArray(d?.memories) ? d.memories : []);
+        setConversationMemoriesOwner(user.id);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setConversationMemories([]);
+        setConversationMemoriesOwner(user.id);
+      });
+    return () => { cancelled = true; };
+  }, [isAuthenticated, user?.id, privacyMode, data?.user.id]);
+
   const saveName = async () => {
     const v = nameDraft.trim();
     if (!v || savingName) return;
@@ -410,7 +434,7 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
   const togglePrivacyMode = async () => {
     if (privacyToggling) return;
     const next = !privacyMode;
-    if (next && !confirm('Turn on direct-chat privacy? This permanently deletes your saved Pablo conversations and the personal knowledge bank shown here. Future direct chats and this knowledge bank will not be saved. Scheduled organization automations remain active.')) {
+    if (next && !confirm('Turn on direct-chat privacy? This permanently deletes your saved Pablo conversations, automatic direct-chat memories, and the personal knowledge bank shown here. Future direct chats and this knowledge bank will not be saved. Scheduled organization automations and separate agent records remain active.')) {
       return;
     }
     setPrivacyToggling(true);
@@ -423,6 +447,10 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
       if (res.ok) {
         setPrivacyMode(next);
         setData(prev => prev ? { ...prev, pabloPrivacyMode: next } : prev);
+        if (next) {
+          setConversationMemories([]);
+          setConversationMemoriesOwner(user?.id ?? null);
+        }
       }
     } catch {}
     setPrivacyToggling(false);
@@ -443,6 +471,15 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
     setSavingMemory(false);
   };
 
+  const deleteConversationMemory = async (id: number) => {
+    try {
+      const response = await apiFetch(`/api/pablo/memory/${id}`, { method: 'DELETE' });
+      if (response.ok) {
+        setConversationMemories(current => current.filter(memory => memory.id !== id));
+      }
+    } catch {}
+  };
+
   const deleteData = async (scope: 'memory' | 'contacts' | 'all') => {
     setDeleting(true);
     try {
@@ -452,6 +489,8 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
       if (scope === 'memory' || scope === 'all') {
         setMemoryDraft('');
         setData(prev => prev ? { ...prev, memory: '' } : prev);
+        setConversationMemories([]);
+        setConversationMemoriesOwner(user?.id ?? null);
       }
       if (scope === 'contacts' || scope === 'all') {
         setData(prev => prev ? { ...prev, contactCount: 0 } : prev);
@@ -505,6 +544,7 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-base truncate">{displayName}</div>
                   <div className="text-[10px] font-mono text-black/60 truncate">{user?.email}</div>
+                  <ReplitSignInEmails />
                   <button onClick={() => logout()} className="mt-2 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-red-600 hover:bg-red-600/10 border border-red-600/20 px-2.5 py-1 transition-colors">
                     <LogOut className="w-3 h-3" /> Terminate Session
                   </button>
@@ -701,7 +741,7 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
                   </button>
                 </div>
                 <p data-testid="text-direct-chat-privacy-scope" className="mb-3 text-[10px] leading-relaxed text-black/60">
-                  This controls saved direct Pablo chats and the personal knowledge bank shown here. It does not pause scheduled organization automations or change separate Pixel Agent records.
+                  With privacy disabled, Pablo saves direct chats and creates account-scoped memory from durable facts, preferences, and decisions. Turning privacy on permanently deletes those chats and memories. It does not pause scheduled organization automations or change separate agent records.
                 </p>
                 <textarea
                   value={memoryDraft}
@@ -721,6 +761,36 @@ function AccountTab({ view }: { view: 'profile' | 'settings' }) {
                       {savingMemory ? 'Saving...' : memorySaved ? 'Saved' : 'Commit'}
                     </button>
                   </div>
+                </div>
+                <div className="mt-4 border-t border-black/10 pt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-widest text-black">Auto-recalled from conversations</div>
+                  <p className="mt-1 mb-2 text-[10px] leading-relaxed text-black/60">
+                    Durable facts, preferences, and decisions are saved while privacy is disabled.
+                  </p>
+                  {conversationMemoriesOwner !== user?.id ? (
+                    <div className="text-[10px] font-mono text-black/45">Loading memories…</div>
+                  ) : conversationMemories.length ? (
+                    <div className="max-h-48 space-y-2 overflow-y-auto">
+                      {conversationMemories.slice(0, 20).map(memory => (
+                        <div key={memory.id} className="flex items-start justify-between gap-2 border-l-2 border-emerald-600/40 pl-2">
+                          <div className="min-w-0">
+                            <div className="text-[8px] font-bold uppercase tracking-widest text-emerald-700">{memory.kind}</div>
+                            <p className="text-[10px] leading-relaxed text-black/80">{memory.content}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void deleteConversationMemory(memory.id)}
+                            className="shrink-0 text-[8px] font-bold uppercase tracking-widest text-red-600 hover:text-red-800"
+                            aria-label="Remove remembered detail"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-[10px] font-mono text-black/45">No conversation memories yet.</div>
+                  )}
                 </div>
               </Panel>
 

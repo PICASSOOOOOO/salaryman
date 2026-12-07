@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, pabloMemoriesTable } from "@workspace/db";
+import { db, pabloMemoriesTable, usersTable } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -17,8 +17,19 @@ const KINDS = new Set(["lesson", "preference", "fact", "decision"]);
 router.get("/pablo/memory", async (req, res) => {
   const userId = requireAuth(req, res); if (!userId) return;
   try {
+    const source = typeof req.query.source === "string" ? req.query.source.slice(0, 40) : null;
+    if (source === "pablo-chat") {
+      const [user] = await db.select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
+        .from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+      if (!user || user.pabloPrivacyMode) {
+        res.json({ memories: [] });
+        return;
+      }
+    }
     const rows = await db.select().from(pabloMemoriesTable)
-      .where(eq(pabloMemoriesTable.userId, userId))
+      .where(source
+        ? and(eq(pabloMemoriesTable.userId, userId), eq(pabloMemoriesTable.source, source))
+        : eq(pabloMemoriesTable.userId, userId))
       .orderBy(sql`${pabloMemoriesTable.weight} DESC`, sql`${pabloMemoriesTable.createdAt} DESC`)
       .limit(200);
     res.json({ memories: rows });
@@ -32,6 +43,16 @@ router.post("/pablo/memory", async (req, res) => {
     res.status(400).json({ error: "content required" }); return;
   }
   try {
+    if (source === "pablo-chat") {
+      const [user] = await db.select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
+        .from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+      if (!user || user.pabloPrivacyMode) {
+        res.status(403).json({ error: "Direct-chat memory is disabled by Privacy Mode" });
+        return;
+      }
+      res.status(400).json({ error: "Direct-chat memory is managed by Pablo" });
+      return;
+    }
     const [row] = await db.insert(pabloMemoriesTable).values({
       userId,
       content: content.trim().slice(0, 2000),

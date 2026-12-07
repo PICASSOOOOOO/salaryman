@@ -46,6 +46,17 @@ afterEach(() => {
 });
 
 describe("apiFetch FIAT_CHANGED_EVENT dispatch", () => {
+  it("respects an explicit credential mode while keeping include as the default", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(okResponse(true)));
+    global.fetch = fetchMock;
+
+    await settle(apiFetch("api/chat/pablo/public", { method: "POST", credentials: "omit" }));
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ credentials: "omit" });
+
+    await settle(apiFetch("api/chat/pablo/public", { method: "POST" }));
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ credentials: "include" });
+  });
+
   it("fires once after a successful mutating money-affecting request", async () => {
     global.fetch = vi.fn(() => Promise.resolve(okResponse(true)));
     await settle(apiFetch("/api/economy/bank/transfer", { method: "POST" }));

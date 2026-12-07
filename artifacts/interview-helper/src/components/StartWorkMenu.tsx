@@ -1,48 +1,312 @@
-import { LogIn, Menu, X } from "lucide-react";
-import { useCallback, useState } from "react";
-import { useLocation, Link } from "wouter";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ChevronDown,
+  LogIn,
+  Menu,
+  X,
+} from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
-import { usePlan } from "@/hooks/use-plan";
-import { requestWorkspaceFeatureAssignment } from "@/lib/workspace-events";
+import { useAlpha } from "@/hooks/use-alpha";
+import {
+  queueWorkspaceFeatureOpen,
+  requestWorkspaceFeatureAssignment,
+  WORKSPACE_START_WORK_MENU_OPEN_EVENT,
+} from "@/lib/workspace-events";
+import { isGameReleaseLocked } from "@/lib/game-release";
+import {
+  WORKSPACE_MENU_OFFICE,
+  WORKSPACE_MENU_OS,
+  WORKSPACE_MENU_SECTIONS,
+  type WorkspaceMenuEntry,
+} from "@/lib/navigation-menu";
+import { WORKSPACE_WIDGET_GROUPS, type WorkspaceWidgetGroup } from "@/lib/workspace-widget-catalog";
+import { NotificationBell } from "./NotificationBell";
 import "./AppHeader.css";
-import { WorkspaceMenuOverlay } from "./WorkspaceMenuOverlay";
+
+type SelectDestination = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => void;
+
+function WorkspaceMenuEntryLink({
+  entry,
+  onSelect,
+  className = "workspace-menu-link",
+}: {
+  entry: WorkspaceMenuEntry;
+  onSelect: SelectDestination;
+  className?: string;
+}) {
+  const Icon = entry.icon;
+  return (
+    <a
+      href={entry.path}
+      className={className}
+      onClick={onSelect(entry.path)}
+      data-testid={entry.id === "workspace" ? "workspace-menu-office" : `workspace-menu-link-${entry.id}`}
+    >
+      <Icon aria-hidden="true" />
+      <span className="workspace-menu-destination-copy">
+        <strong>{entry.label}</strong>
+        {entry.hint && <small>{entry.hint}</small>}
+      </span>
+      <ArrowUpRight aria-hidden="true" />
+    </a>
+  );
+}
 
 export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }) {
   const [location, navigate] = useLocation();
-  const { isAuthenticated, logout } = useAuth();
-  const { isOwner } = usePlan();
-  const [menuOpen, setMenuOpen] = useState(previewMode && isAuthenticated);
+  const { isAuthenticated } = useAuth();
+  const { isAdmin, isApprovedDev, isApprovedTester } = useAlpha();
+  const env = (import.meta as any).env ?? {};
+  const osIsLocked = isGameReleaseLocked({
+    production: Boolean(env.PROD),
+    releaseChannel: env.VITE_GAME_RELEASE_CHANNEL,
+    trailerReady: env.VITE_GAME_TRAILER_READY,
+  });
+  const [open, setOpen] = useState(false);
+  const [targetSlot, setTargetSlot] = useState<number | null>(null);
+  const [targetGroupId, setTargetGroupId] = useState<string | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const menuId = `start-work-menu-${useId().replace(/:/g, "")}`;
+  const canAccessAdmin = isAdmin || isApprovedDev;
+  const canAccessModerator = canAccessAdmin || isApprovedTester;
+  const visibleWidgetGroups = useMemo(
+    () => WORKSPACE_WIDGET_GROUPS
+      .map((group) => ({
+        ...group,
+        features: group.features.filter((feature) =>
+          !feature.restrictedTo
+          || (feature.restrictedTo === "admin" && canAccessAdmin)
+          || (feature.restrictedTo === "moderator" && canAccessModerator),
+        ),
+      }))
+      .filter((group) => group.features.length > 0),
+    [canAccessAdmin, canAccessModerator],
+  );
+  const selectedWidgetGroup = visibleWidgetGroups.find((group) => group.id === targetGroupId) ?? null;
+  const mainMenuEntries = useMemo(
+    () => WORKSPACE_MENU_SECTIONS.flatMap((section) =>
+      section.entries.map((entry) => ({ ...entry, hint: entry.hint ?? section.label })),
+    ),
+    [],
+  );
+  const menuEntries: WorkspaceMenuEntry[] = selectedWidgetGroup
+    ? selectedWidgetGroup.features.map((feature) => ({
+        id: feature.id,
+        path: feature.path,
+        label: feature.label,
+        hint: selectedWidgetGroup.label,
+        icon: feature.icon,
+      }))
+    : [
+        WORKSPACE_MENU_OFFICE,
+        ...mainMenuEntries,
+        ...(!osIsLocked ? [WORKSPACE_MENU_OS] : []),
+      ];
 
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
-  const go = useCallback((path: string) => {
-    if (!previewMode) {
-      if (location.split("?")[0] === "/workspace" && path !== "/workspace") {
-        requestWorkspaceFeatureAssignment(path);
-      } else {
-        navigate(path);
-      }
+  const focusReturnTarget = () => {
+    if (targetSlot !== null) {
+      const index = targetSlot + 1;
+      const target = document.querySelector<HTMLButtonElement>(
+        `[data-testid="change-feature-${index}"], [data-testid="add-feature-${index}"]`,
+      );
+      target?.focus();
+      return;
     }
-    setMenuOpen(false);
-  }, [location, previewMode, navigate]);
-  const signOut = useCallback(() => {
-    if (!previewMode) void logout();
-    setMenuOpen(false);
-  }, [logout, previewMode]);
+    triggerRef.current?.focus();
+  };
+
+  const closeMenu = () => {
+    setOpen(false);
+    setTargetSlot(null);
+    setTargetGroupId(null);
+    focusReturnTarget();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    closeButtonRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeMenu();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = panelRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, targetSlot]);
+
+  useEffect(() => {
+    const onOpenRequest = (event: Event) => {
+      const detail = (event as CustomEvent<{ targetSlot?: unknown; groupId?: unknown }>).detail;
+      const slot = detail?.targetSlot;
+      const groupId = detail?.groupId;
+      setTargetSlot(typeof slot === "number" && Number.isInteger(slot) && slot >= 0 ? slot : null);
+      setTargetGroupId(typeof groupId === "string" ? groupId : null);
+      setOpen(true);
+    };
+    window.addEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onOpenRequest);
+    return () => window.removeEventListener(WORKSPACE_START_WORK_MENU_OPEN_EVENT, onOpenRequest);
+  }, []);
+
+  useEffect(() => {
+    setOpen(false);
+    setTargetSlot(null);
+    setTargetGroupId(null);
+  }, [location]);
+
+  const selectDestination = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+    const modifiedClick = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
+    if (modifiedClick) {
+      setOpen(false);
+      return;
+    }
+    event.preventDefault();
+    if (previewMode) {
+      setOpen(false);
+      return;
+    }
+    const currentPath = location.split("?")[0];
+    if (href === "/workspace" || href === "/desktop") {
+      navigate(href);
+    } else if (currentPath === "/workspace") {
+      requestWorkspaceFeatureAssignment(href, targetSlot);
+    } else {
+      queueWorkspaceFeatureOpen(href);
+      navigate("/workspace");
+    }
+    setOpen(false);
+    setTargetSlot(null);
+    setTargetGroupId(null);
+  };
+
+  const openMainMenu = () => {
+    if (open) {
+      closeMenu();
+      return;
+    }
+    setTargetSlot(null);
+    setTargetGroupId(null);
+    setOpen(true);
+  };
 
   return (
-    <div className="start-work-control">
+    <div className="start-work-control" data-testid="start-work-control">
       {isAuthenticated ? (
-        <button
-          type="button"
-          className={`start-work-button${menuOpen ? " is-open" : ""}`}
-          onClick={() => setMenuOpen(open => !open)}
-          aria-expanded={menuOpen}
-          aria-controls="workspace-navigation-menu"
-          aria-label={menuOpen ? "Close start work" : "Open start work"}
-        >
-          {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
-           <span>START WORK</span>
-        </button>
+        <>
+          <button
+            ref={triggerRef}
+            type="button"
+            className={`start-work-button${open ? " is-open" : ""}`}
+            onClick={openMainMenu}
+            aria-label="Open Start Work menu"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-controls={menuId}
+            title="Open Start Work menu"
+            data-testid="start-work-menu-trigger"
+          >
+            <Menu aria-hidden="true" />
+            <span>START WORK</span>
+            <ChevronDown aria-hidden="true" />
+          </button>
+          <NotificationBell
+            buttonClassName="relative inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded border border-black/15 bg-white px-1.5 text-black transition-colors hover:bg-black/5"
+            iconClassName="h-4 w-4"
+          />
+          {open && createPortal(
+            <div className="workspace-menu-layer" data-testid="workspace-navigation-menu-layer">
+              <button
+                type="button"
+                className="workspace-menu-scrim"
+                aria-label="Close Start Work menu"
+                onClick={closeMenu}
+              />
+              <section
+                id={menuId}
+                ref={panelRef}
+                className="workspace-navigation-menu"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={`${menuId}-title`}
+                data-testid="workspace-navigation-menu"
+              >
+                <header className="workspace-menu-header">
+                  {selectedWidgetGroup && (
+                    <button
+                      type="button"
+                      className="workspace-menu-back"
+                      aria-label="Back to Start Work features"
+                      onClick={() => setTargetGroupId(null)}
+                    >
+                      <ArrowLeft aria-hidden="true" />
+                    </button>
+                  )}
+                  <div>
+                    <p className="workspace-menu-eyebrow">
+                      {selectedWidgetGroup ? `WIDGET ${String((targetSlot ?? 0) + 1).padStart(2, "0")}` : "SALARYMAN WORKSPACE"}
+                    </p>
+                    <h2 id={`${menuId}-title`}>
+                      {selectedWidgetGroup ? selectedWidgetGroup.label : "START WORK"}
+                    </h2>
+                  </div>
+                  <button
+                    ref={closeButtonRef}
+                    type="button"
+                    className="workspace-menu-close"
+                    aria-label="Close Start Work menu"
+                    onClick={() => {
+                      closeMenu();
+                    }}
+                    data-testid="close-start-work-menu"
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </header>
+                <nav
+                  className={`workspace-menu-destinations${selectedWidgetGroup ? " is-widget-submenu" : ""}`}
+                  aria-label={selectedWidgetGroup ? `${selectedWidgetGroup.label} widget features` : "SALARYMAN features"}
+                  data-testid={selectedWidgetGroup ? `workspace-menu-widget-submenu-${selectedWidgetGroup.id}` : "workspace-menu-destinations"}
+                >
+                  {menuEntries.map((entry) => (
+                    <WorkspaceMenuEntryLink
+                      key={`${entry.id}-${entry.path}`}
+                      entry={entry}
+                      onSelect={selectDestination}
+                      className={
+                        entry.path === WORKSPACE_MENU_OFFICE.path
+                          ? "workspace-menu-link workspace-menu-link--office"
+                          : entry.path === WORKSPACE_MENU_OS.path
+                            ? "workspace-menu-link workspace-menu-link--os"
+                            : "workspace-menu-link"
+                      }
+                    />
+                  ))}
+                </nav>
+              </section>
+            </div>,
+            document.body,
+          )}
+        </>
       ) : (
         <Link
           href="/sign-in?returnTo=%2F"
@@ -53,15 +317,6 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
           <span>LOG IN</span>
         </Link>
       )}
-
-      <WorkspaceMenuOverlay
-        open={isAuthenticated && menuOpen}
-        pathname={location.split("?")[0]}
-        canAccessStaff={isOwner}
-        onClose={closeMenu}
-        onNavigate={go}
-        onSignOut={signOut}
-      />
     </div>
   );
 }

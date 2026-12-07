@@ -19,6 +19,17 @@ describe("Pablo live context", () => {
     vi.unstubAllGlobals();
   });
 
+  it("does not trigger live search for ordinary settings or version questions", async () => {
+    const { needsLiveSearch } = await import("./pablo-live");
+
+    expect(needsLiveSearch("Can you update my phone settings?")).toBe(false);
+    expect(needsLiveSearch("What version is installed?")).toBe(false);
+    expect(needsLiveSearch("What's the latest version of Node?")).toBe(true);
+    expect(needsLiveSearch("Write a short email saying today's standup moved to Friday.")).toBe(false);
+    expect(needsLiveSearch("Can you draft a short email saying today's meeting moved?")).toBe(false);
+    expect(needsLiveSearch("Draft an email with the latest weather forecast.")).toBe(true);
+  });
+
   it("uses live weather data for an explicitly named city without waiting on web search", async () => {
     fetchMock
       .mockResolvedValueOnce(new Response(JSON.stringify({
@@ -71,6 +82,6 @@ describe("Pablo live context", () => {
     const { pabloWebSearch } = await import("./pablo-live");
 
     await expect(pabloWebSearch("latest news")).resolves.toBe("Current result.");
-    expect(responsesCreate.mock.calls[0][1]).toEqual({ timeout: 6000, maxRetries: 0 });
+    expect(responsesCreate.mock.calls[0][1]).toEqual({ timeout: 3000, maxRetries: 0 });
   });
 });
