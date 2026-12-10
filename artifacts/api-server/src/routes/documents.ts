@@ -3,6 +3,7 @@ import { db, invoicesTable, contractsTable, filesFoldersTable } from "@workspace
 import { eq, and, isNull, sql, asc } from "drizzle-orm";
 import { randomBytes } from "crypto";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { isUserScopedObjectPath, userUploadScope } from "../lib/object-access";
 import { creditOrgAccount } from "./org-accounts";
 import { resolveCurrentOrgId } from "../lib/org-permissions";
 
@@ -27,6 +28,26 @@ async function requirePro(req: Request, res: Response): Promise<boolean> {
 
 const objectStorage = new ObjectStorageService();
 
+function rejectInvalidTextFields(
+  res: Response,
+  body: Record<string, unknown>,
+  limits: Record<string, number>,
+): boolean {
+  for (const [field, maxLength] of Object.entries(limits)) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (typeof value !== "string") {
+      res.status(400).json({ error: `${field} must be text` });
+      return true;
+    }
+    if (value.length > maxLength) {
+      res.status(400).json({ error: `${field} must be ${maxLength} characters or fewer` });
+      return true;
+    }
+  }
+  return false;
+}
+
 router.get("/tools/documents/invoices", async (req, res) => {
   if (!(await requirePro(req, res))) return;
   const rows = await db.select().from(invoicesTable)
@@ -37,6 +58,7 @@ router.get("/tools/documents/invoices", async (req, res) => {
 
 router.post("/tools/documents/invoices", async (req, res) => {
   if (!(await requirePro(req, res))) return;
+  if (rejectInvalidTextFields(res, req.body, { clientName: 300, clientEmail: 300, invoiceNumber: 100 })) return;
   const body = req.body as {
     clientName?: string; clientEmail?: string; clientAddress?: string;
     invoiceNumber?: string; issueDate?: string; dueDate?: string;
@@ -44,6 +66,8 @@ router.post("/tools/documents/invoices", async (req, res) => {
   };
   if (!body.clientName?.trim()) { res.status(400).json({ error: "Client name required" }); return; }
   if (!body.invoiceNumber?.trim()) { res.status(400).json({ error: "Invoice number required" }); return; }
+  const lineItems = body.lineItems ?? [];
+  if (!Array.isArray(lineItems)) { res.status(400).json({ error: "lineItems must be an array" }); return; }
   const [record] = await db.insert(invoicesTable).values({
     userId: req.user!.id,
     clientName: body.clientName.trim(),
@@ -52,7 +76,7 @@ router.post("/tools/documents/invoices", async (req, res) => {
     invoiceNumber: body.invoiceNumber.trim(),
     issueDate: body.issueDate ?? "",
     dueDate: body.dueDate ?? "",
-    lineItems: body.lineItems ?? [],
+    lineItems,
     taxRate: body.taxRate ?? 0,
     notes: body.notes ?? "",
     terms: body.terms ?? "",
@@ -63,6 +87,7 @@ router.post("/tools/documents/invoices", async (req, res) => {
 
 router.put("/tools/documents/invoices/:id", async (req, res) => {
   if (!(await requirePro(req, res))) return;
+  if (rejectInvalidTextFields(res, req.body, { clientName: 300, clientEmail: 300, invoiceNumber: 100 })) return;
   const userId = req.user!.id;
   const id = Number(req.params.id);
   const body = req.body as Partial<{
@@ -70,6 +95,10 @@ router.put("/tools/documents/invoices/:id", async (req, res) => {
     invoiceNumber: string; issueDate: string; dueDate: string;
     lineItems: unknown; taxRate: number; notes: string; terms: string; status: string;
   }>;
+  if (body.lineItems !== undefined && !Array.isArray(body.lineItems)) {
+    res.status(400).json({ error: "lineItems must be an array" });
+    return;
+  }
 
   const [before] = await db.select().from(invoicesTable)
     .where(and(eq(invoicesTable.id, id), eq(invoicesTable.userId, userId)));
@@ -82,7 +111,7 @@ router.put("/tools/documents/invoices/:id", async (req, res) => {
   if (body.invoiceNumber !== undefined) updates.invoiceNumber = body.invoiceNumber;
   if (body.issueDate !== undefined) updates.issueDate = body.issueDate;
   if (body.dueDate !== undefined) updates.dueDate = body.dueDate;
-  if (body.lineItems !== undefined) updates.lineItems = body.lineItems;
+  if (body.lineItems !== undefined) updates.lineItems = body.lineItems as unknown[];
   if (body.taxRate !== undefined) updates.taxRate = body.taxRate;
   if (body.notes !== undefined) updates.notes = body.notes;
   if (body.terms !== undefined) updates.terms = body.terms;
@@ -137,6 +166,7 @@ router.get("/tools/documents/contracts", async (req, res) => {
 
 router.post("/tools/documents/contracts", async (req, res) => {
   if (!(await requirePro(req, res))) return;
+  if (rejectInvalidTextFields(res, req.body, { partyA: 300, partyB: 300, compensation: 500, jurisdiction: 200 })) return;
   const body = req.body as {
     templateType?: string; partyA?: string; partyB?: string; startDate?: string;
     endDate?: string; terms?: string; scope?: string; compensation?: string;
@@ -163,6 +193,7 @@ router.post("/tools/documents/contracts", async (req, res) => {
 
 router.put("/tools/documents/contracts/:id", async (req, res) => {
   if (!(await requirePro(req, res))) return;
+  if (rejectInvalidTextFields(res, req.body, { partyA: 300, partyB: 300, compensation: 500, jurisdiction: 200 })) return;
   const id = Number(req.params.id);
   const body = req.body as Partial<{
     templateType: string; partyA: string; partyB: string; startDate: string;
@@ -220,7 +251,10 @@ router.post("/tools/documents/files/register", async (req, res) => {
     mimeType?: string; fileSize?: number;
   };
   if (!body.name?.trim()) { res.status(400).json({ error: "File name required" }); return; }
-  if (!body.objectPath) { res.status(400).json({ error: "Object path required" }); return; }
+  if (!body.objectPath || !isUserScopedObjectPath(body.objectPath, req.user!.id)) {
+    res.status(400).json({ error: "A private upload from this account is required" });
+    return;
+  }
   const [record] = await db.insert(filesFoldersTable).values({
     userId: req.user!.id,
     name: body.name.trim(),
@@ -276,6 +310,7 @@ router.get("/tools/documents/files/shared/:token", async (req, res) => {
     const response = await objectStorage.downloadObject(file);
     const headers = response.headers;
     headers.forEach((value, name) => { res.setHeader(name, value); });
+    res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Content-Disposition", `attachment; filename="${item.name}"`);
     if (response.body) {
       const { Readable } = await import("stream");
@@ -301,6 +336,7 @@ router.get("/tools/documents/files/:id/download", async (req, res) => {
     const response = await objectStorage.downloadObject(file);
     const headers = response.headers;
     headers.forEach((value, name) => { res.setHeader(name, value); });
+    res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Content-Disposition", `attachment; filename="${item.name}"`);
     if (response.body) {
       const { Readable } = await import("stream");
@@ -319,7 +355,10 @@ router.post("/tools/documents/uploads/request-url", async (req, res) => {
   if (!body.name || !body.contentType) {
     res.status(400).json({ error: "name and contentType required" }); return;
   }
-  const uploadURL = await objectStorage.getObjectEntityUploadURL();
+  const uploadURL = await objectStorage.getObjectEntityUploadURL(
+    undefined,
+    `user-uploads/${userUploadScope(req.user!.id)}`,
+  );
   const normalizedPath = objectStorage.normalizeObjectEntityPath(uploadURL);
   res.json({ uploadURL, objectPath: normalizedPath });
 });

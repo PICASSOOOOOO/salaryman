@@ -5,6 +5,8 @@ import { checkSpelling, SpellMatch } from '@/lib/spellcheck';
 import { speakWithTTS } from '@/lib/tts';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Terminal, Bot, ArrowRight, Clock, X, Globe, Brain, Loader2, Send, MessageSquare, Mic, MicOff, Volume2, Layers, Radio } from 'lucide-react';
+import { GlyphChart, GlyphKeyboard, GlyphText } from '@/components/GlyphLanguage';
+import { GLYPH_LANGUAGES, getGlyphLanguage } from '@/languages';
 import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/use-auth';
 import { useAdvisorChat } from '@/hooks/use-interview';
@@ -436,6 +438,8 @@ export default function Home() {
   const [translatorTo, setTranslatorTo] = useState(() => localStorage.getItem('sm_xlat_to') ?? 'en');
   const [translatorResult, setTranslatorResult] = useState('');
   const [translatorListening, setTranslatorListening] = useState(false);
+  // Language the current result is in (glyph languages render as glyphs).
+  const [translatorResultLang, setTranslatorResultLang] = useState('');
   const translatorRecRef = useRef<{ stop: () => void } | null>(null);
 
   const [dictWord, setDictWord] = useState('');
@@ -827,7 +831,32 @@ export default function Home() {
     sendChat(transcript);
   }, [sendChat]);
 
-  const LANGUAGES = [['en','English'],['es','Spanish'],['fr','French'],['de','German'],['pt','Portuguese'],['ja','Japanese'],['ko','Korean'],['zh','Chinese'],['vi','Vietnamese'],['th','Thai'],['km','Khmer'],['tl','Filipino'],['id','Indonesian'],['ms','Malay'],['ar','Arabic'],['ru','Russian'],['hi','Hindi'],['it','Italian'],['nl','Dutch'],['sv','Swedish'],['pl','Polish'],['tr','Turkish']];
+  const LANGUAGES = [['en','English'],['es','Spanish'],['fr','French'],['de','German'],['pt','Portuguese'],['ja','Japanese'],['ko','Korean'],['zh','Chinese'],['vi','Vietnamese'],['th','Thai'],['km','Khmer'],['tl','Filipino'],['id','Indonesian'],['ms','Malay'],['ar','Arabic'],['ru','Russian'],['hi','Hindi'],['it','Italian'],['nl','Dutch'],['sv','Swedish'],['pl','Polish'],['tr','Turkish'], ...GLYPH_LANGUAGES.map((g) => [g.code, g.name])];
+  // Glyph languages (Grey, …) have no translation service of their own:
+  // they're spelled from English, so translation goes through English.
+  const translatorFromGlyph = getGlyphLanguage(translatorFrom);
+  const translatorToGlyph = getGlyphLanguage(translatorTo);
+  const translatorResultGlyph = getGlyphLanguage(translatorResultLang);
+  const runTranslator = async () => {
+    if (!translatorText.trim()) return;
+    const src = translatorFromGlyph ? 'en' : translatorFrom;
+    const dst = translatorToGlyph ? 'en' : translatorTo;
+    setTranslatorResult('Translating...');
+    setTranslatorResultLang(translatorTo);
+    try {
+      let out = translatorText;
+      if (src !== dst) {
+        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(translatorText)}&langpair=${src}|${dst}`);
+        const data = await res.json();
+        out = data.responseData?.translatedText ?? '';
+      }
+      if (!out) { setTranslatorResult('Translation unavailable.'); setTranslatorResultLang(''); return; }
+      setTranslatorResult(out);
+    } catch {
+      setTranslatorResult('Translation service unavailable. Try again.');
+      setTranslatorResultLang('');
+    }
+  };
 
   return (
     <div className="flex flex-col bg-background relative">
@@ -952,6 +981,11 @@ export default function Home() {
                   {LANGUAGES.map(([code,name]) => <option key={code} value={code}>{name}</option>)}
                 </select>
               </div>
+              {translatorFromGlyph ? (
+                <div className="mb-2">
+                  <GlyphKeyboard language={translatorFromGlyph} value={translatorText} onChange={setTranslatorText} />
+                </div>
+              ) : (<>
               <div className="flex items-center gap-1.5 mb-2">
                 <button onClick={() => {
                   if (translatorListening) {
@@ -962,7 +996,7 @@ export default function Home() {
                   }
                   const W = window as unknown as Record<string, unknown>;
                   const SRCtor = (W.SpeechRecognition ?? W.webkitSpeechRecognition) as (new () => { continuous: boolean; interimResults: boolean; lang: string; onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start: () => void; stop: () => void }) | undefined;
-                  if (!SRCtor) { setTranslatorResult('Speech recognition not supported.'); return; }
+                  if (!SRCtor) { setTranslatorResult('Speech recognition not supported.'); setTranslatorResultLang(''); return; }
                   setTranslatorListening(true);
                   const rec = new SRCtor();
                   translatorRecRef.current = rec;
@@ -982,20 +1016,18 @@ export default function Home() {
                 placeholder="Type or speak text to translate..."
                 className="w-full bg-background border border-border rounded-md px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 outline-none resize-none mb-2"
                 style={{ fontFamily: "var(--font-sans)", minHeight: 48 }} />
-              <button onClick={async () => {
-                if (!translatorText.trim()) return;
-                setTranslatorResult('Translating...');
-                try {
-                  const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(translatorText)}&langpair=${translatorFrom}|${translatorTo}`);
-                  const data = await res.json();
-                  setTranslatorResult(data.responseData?.translatedText ?? 'Translation unavailable.');
-                } catch { setTranslatorResult('Translation service unavailable. Try again.'); }
-              }}
+              </>)}
+              <button onClick={() => { void runTranslator(); }}
                 className={`w-full flex items-center justify-center gap-2 px-3 ${boomerMode ? 'py-2.5 text-sm' : 'py-1.5 text-xs'} font-bold rounded-md bg-pink-500/10 text-pink-400 border border-pink-500/30 hover:bg-pink-500/20 transition-colors mb-2`}
                 style={{ fontFamily: "var(--font-sans)" }}>
                 <ArrowRight className="w-3 h-3" /> TRANSLATE
               </button>
-              {translatorResult && translatorResult !== 'Translating...' && (
+              {translatorResult && translatorResult !== 'Translating...' && translatorResultGlyph && (
+                <div className="space-y-1.5">
+                  <GlyphText language={translatorResultGlyph} text={translatorResult} actions size={boomerMode ? 22 : 18} />
+                </div>
+              )}
+              {translatorResult && translatorResult !== 'Translating...' && !translatorResultGlyph && (
                 <div className="rounded-md border border-pink-500/20 bg-pink-500/5 px-3 py-2 flex items-start gap-2">
                   <p className={`${boomerMode ? 'text-sm' : 'text-xs'} text-pink-300 flex-1`} style={{ fontFamily: "var(--font-sans)", lineHeight: 1.6 }}>{translatorResult}</p>
                   <button onClick={() => {
@@ -1011,6 +1043,9 @@ export default function Home() {
                 <div className="rounded-md border border-pink-500/20 bg-pink-500/5 px-3 py-2">
                   <p className={`${boomerMode ? 'text-sm' : 'text-xs'} text-pink-300`} style={{ fontFamily: "var(--font-sans)", lineHeight: 1.6 }}>{translatorResult}</p>
                 </div>
+              )}
+              {(translatorFromGlyph ?? translatorToGlyph) && (
+                <div className="mt-2"><GlyphChart language={(translatorFromGlyph ?? translatorToGlyph)!} /></div>
               )}
             </div>
 

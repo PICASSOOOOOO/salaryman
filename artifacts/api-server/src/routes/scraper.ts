@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import * as cheerio from "cheerio";
+import { safeFetch } from "../lib/site-proxy";
 
 const router = Router();
 
@@ -49,18 +50,18 @@ function isValidUrl(url: string): boolean {
   }
 }
 
-function isPrivateIp(hostname: string): boolean {
-  const parts = hostname.split(".");
-  if (parts.length === 4) {
-    const a = parseInt(parts[0]);
-    if (a === 10) return true;
-    if (a === 172 && parseInt(parts[1]) >= 16 && parseInt(parts[1]) <= 31) return true;
-    if (a === 192 && parseInt(parts[1]) === 168) return true;
-    if (a === 127) return true;
-    if (a === 0) return true;
+function normalizeScraperUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password) return null;
+    for (const key of [...url.searchParams.keys()]) {
+      if (/token|key|secret|auth|session|password|code|email/i.test(key)) url.searchParams.delete(key);
+    }
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return null;
   }
-  if (hostname === "localhost" || hostname === "::1") return true;
-  return false;
 }
 
 async function fetchOembed(url: string): Promise<any> {
@@ -68,13 +69,14 @@ async function fetchOembed(url: string): Promise<any> {
   if (!endpoint) return null;
 
   const oembedUrl = `${endpoint}?url=${encodeURIComponent(url)}&format=json`;
-  const resp = await fetch(oembedUrl, {
-    headers: { "User-Agent": "Salaryman/1.0 (Content Extractor)" },
-    signal: AbortSignal.timeout(10000),
+  const resp = await safeFetch(oembedUrl, {
+    headers: { "User-Agent": "Salaryman/1.0 (Content Extractor)", Accept: "application/json" },
+    timeoutMs: 10_000,
+    maxResponseBytes: 200_000,
   });
 
-  if (!resp.ok) return null;
-  return resp.json();
+  if (resp.status < 200 || resp.status >= 300) return null;
+  return JSON.parse(resp.body.toString("utf8"));
 }
 
 async function fetchAndParsePage(url: string): Promise<{
@@ -88,23 +90,23 @@ async function fetchAndParsePage(url: string): Promise<{
   links: { text: string; href: string }[];
   headings: string[];
 }> {
-  const resp = await fetch(url, {
+  const resp = await safeFetch(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (compatible; Salaryman/1.0; +https://salaryman.app)",
       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Accept-Language": "en-US,en;q=0.9",
     },
-    signal: AbortSignal.timeout(15000),
-    redirect: "follow",
+    timeoutMs: 15_000,
+    maxResponseBytes: 2_000_000,
   });
 
-  if (!resp.ok) {
-    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+  if (resp.status < 200 || resp.status >= 300) {
+    throw new Error("fetch_failed");
   }
 
   const contentType = resp.headers.get("content-type") || "";
   if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
-    const text = await resp.text();
+    const text = resp.body.toString("utf8");
     return {
       title: new URL(url).hostname,
       description: "",
@@ -118,7 +120,7 @@ async function fetchAndParsePage(url: string): Promise<{
     };
   }
 
-  const html = await resp.text();
+  const html = resp.body.toString("utf8");
   const $ = cheerio.load(html);
 
   $("script, style, noscript, iframe, svg, nav, footer, header, [role='navigation'], [role='banner']").remove();
@@ -253,22 +255,16 @@ router.post("/scraper/extract", async (req: Request, res: Response) => {
     return res.status(400).json({ error: "Invalid URL — must start with http:// or https://" });
   }
 
-  try {
-    const parsed = new URL(url);
-    if (isPrivateIp(parsed.hostname)) {
-      return res.status(400).json({ error: "Cannot scrape private/local addresses" });
-    }
-  } catch {
-    return res.status(400).json({ error: "Invalid URL" });
-  }
+  const normalizedUrl = normalizeScraperUrl(url);
+  if (!normalizedUrl) return res.status(400).json({ error: "Invalid URL" });
 
   try {
-    if (isSocialMediaUrl(url)) {
-      const oembed = await fetchOembed(url);
+    if (isSocialMediaUrl(normalizedUrl)) {
+      const oembed = await fetchOembed(normalizedUrl);
       if (oembed) {
         return res.json({
           source: "oembed",
-          url,
+          url: normalizedUrl,
           title: oembed.title || "",
           author: oembed.author_name || "",
           authorUrl: oembed.author_url || "",
@@ -283,18 +279,18 @@ router.post("/scraper/extract", async (req: Request, res: Response) => {
       }
     }
 
-    const data = await fetchAndParsePage(url);
+    const data = await fetchAndParsePage(normalizedUrl);
     return res.json({
       source: "scrape",
-      url,
+      url: normalizedUrl,
       ...data,
     });
-  } catch (err: any) {
-    const message = err.message || "Failed to extract content";
-    if (message.includes("timeout") || message.includes("abort")) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "";
+    if (message === "timeout" || message.toLowerCase().includes("timeout") || message.toLowerCase().includes("abort")) {
       return res.status(408).json({ error: "Request timed out — site may be blocking automated access" });
     }
-    return res.status(500).json({ error: message });
+    return res.status(502).json({ error: "Could not safely retrieve that page" });
   }
 });
 
@@ -311,8 +307,10 @@ router.post("/scraper/batch", async (req: Request, res: Response) => {
   }
 
   const results = await Promise.allSettled(
-    urls.filter((u: string) => isValidUrl(u) && !isPrivateIp(new URL(u).hostname)).map(async (url: string) => {
+    urls.filter((u: string) => typeof u === "string" && isValidUrl(u)).map(async (inputUrl: string) => {
       try {
+        const url = normalizeScraperUrl(inputUrl);
+        if (!url) return { source: "error" as const, url: "", error: "Invalid URL" };
         if (isSocialMediaUrl(url)) {
           const oembed = await fetchOembed(url);
           if (oembed) {
@@ -329,8 +327,8 @@ router.post("/scraper/batch", async (req: Request, res: Response) => {
         }
         const data = await fetchAndParsePage(url);
         return { source: "scrape" as const, url, ...data };
-      } catch (err: any) {
-        return { source: "error" as const, url, error: err.message };
+      } catch {
+        return { source: "error" as const, url: inputUrl, error: "Could not safely retrieve that page" };
       }
     })
   );

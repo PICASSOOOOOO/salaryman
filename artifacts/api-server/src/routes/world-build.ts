@@ -465,30 +465,6 @@ router.get("/world-build/plans/:id/labor-summary", async (req: Request, res: Res
 
     const totalDebtorLaborers = totals?.totalDebtorLaborers ?? 0;
 
-    // Optional name search over @username / first name. The breakdown rows are
-    // grouped per laborer, so the filter is applied in WHERE (pre-aggregation).
-    const searchCond = q
-      ? or(
-          ilike(usersTable.username, `%${q}%`),
-          ilike(usersTable.firstName, `%${q}%`),
-        )
-      : undefined;
-    const rowWhere = searchCond
-      ? and(eq(worldBuildContributionsTable.planId, planId), searchCond)
-      : eq(worldBuildContributionsTable.planId, planId);
-
-    // Count of laborers matching the search filter — drives pagination + header.
-    let matchedLaborers = totalDebtorLaborers;
-    if (q) {
-      const [matched] = await db
-        .select({ count: sql<number>`COUNT(DISTINCT ${worldBuildContributionsTable.userId})::int` })
-        .from(worldBuildContributionsTable)
-        .leftJoin(usersTable, eq(usersTable.id, worldBuildContributionsTable.userId))
-        .where(rowWhere);
-      matchedLaborers = matched?.count ?? 0;
-    }
-    const totalPages = Math.max(1, Math.ceil(matchedLaborers / limit));
-
     // Sort expression: by most recent shift (default), shift count, or debt forgiven.
     const order = (() => {
       if (sort === "shifts") return sql`COUNT(*)`;
@@ -497,27 +473,48 @@ router.get("/world-build/plans/:id/labor-summary", async (req: Request, res: Res
     })();
     const orderBy = dir === "asc" ? asc(order) : desc(order);
 
-    // Per-laborer breakdown, aggregated, with user display info.
-    const laborerRows = await db
-      .select({
+    const laborerProjection = {
         laborerId: worldBuildContributionsTable.userId,
         shifts: sql<number>`COUNT(*)::int`,
         totalReward: sql<number>`COALESCE(SUM(${worldBuildContributionsTable.payoff}),0)::int`,
         lastShiftAt: sql<string>`MAX(${worldBuildContributionsTable.createdAt})::text`,
         username: usersTable.username,
         firstName: usersTable.firstName,
-      })
+      };
+    const laborerQuery = () => db
+      .select(laborerProjection)
       .from(worldBuildContributionsTable)
       .leftJoin(usersTable, eq(usersTable.id, worldBuildContributionsTable.userId))
-      .where(rowWhere)
+      .where(eq(worldBuildContributionsTable.planId, planId))
       .groupBy(
         worldBuildContributionsTable.userId,
         usersTable.username,
         usersTable.firstName,
       )
-      .orderBy(orderBy, asc(worldBuildContributionsTable.userId))
-      .limit(limit)
-      .offset(offset);
+      .orderBy(orderBy, asc(worldBuildContributionsTable.userId));
+    const pageResult = await (async () => {
+      const query = laborerQuery();
+      if (q) {
+        // Profile names are encrypted in storage. Filter decrypted names after
+        // the plan-scoped aggregation so search still matches old behavior.
+        const normalizedQuery = q.toLocaleLowerCase();
+        const matchingRows = await query;
+        const filteredRows = matchingRows.filter((row) =>
+          (row.username ?? "").toLocaleLowerCase().includes(normalizedQuery)
+          || (row.firstName ?? "").toLocaleLowerCase().includes(normalizedQuery)
+        );
+        return {
+          rows: filteredRows.slice(offset, offset + limit),
+          matched: filteredRows.length,
+        };
+      }
+      return {
+        rows: await query.limit(limit).offset(offset),
+        matched: totalDebtorLaborers,
+      };
+    })();
+    const { rows: laborerRows, matched: matchedLaborers } = pageResult;
+    const totalPages = Math.max(1, Math.ceil(matchedLaborers / limit));
 
     // Build display names: prefer @username, then first name, then anonymized ID.
     const laborers = laborerRows.map((r) => ({

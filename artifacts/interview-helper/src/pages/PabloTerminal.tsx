@@ -9,8 +9,10 @@ import { trackEvent } from "@/lib/analytics";
 import { sanitizeReturnPath } from "@/lib/safe-path";
 import { speakWithTTS as speakWithTTSRaw, armAudioAutoUnlock, whenAudioUnlocked } from "@/lib/tts";
 import { useAuth } from "@/hooks/use-auth";
-import { Component as ReactComponent, type ReactNode as RNode } from "react";
-import { PabloNebula3D, PABLO_VARIANT } from "@/components/PabloNebula3D";
+import { Component as ReactComponent, Suspense, lazy, type ReactNode as RNode } from "react";
+const PabloNebula3D = lazy(() =>
+  import("@/components/PabloNebula3D").then((m) => ({ default: m.PabloNebula3D })),
+);
 import { useBoomerMode } from "@/hooks/use-mobile";
 import { VisionIntake } from "@/components/VisionIntake";
 import {
@@ -2312,7 +2314,9 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
             }}
           >
             <NebulaErrorBoundary fallback={<NebulaOrb2D status={status} size={nebulaSize} />}>
-              <PabloNebula3D status={status} size={nebulaSize} variant={PABLO_VARIANT} />
+              <Suspense fallback={<NebulaOrb2D status={status} size={nebulaSize} />}>
+                <PabloNebula3D status={status} size={nebulaSize} />
+              </Suspense>
             </NebulaErrorBoundary>
           </div>
         )}

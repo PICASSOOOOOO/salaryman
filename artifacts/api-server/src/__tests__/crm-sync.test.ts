@@ -1,21 +1,30 @@
 import express from "express";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   db,
+  callHistoryTable,
   crmCustomFieldsTable,
   crmSourceConnectionsTable,
   crmSyncChangesTable,
   crmSyncConflictsTable,
   crmSyncRunsTable,
+  contactsTable,
   leadNotesTable,
   leadRecordsTable,
   orgMembersTable,
   organizationsTable,
   usersTable,
 } from "@workspace/db";
+import {
+  contactPhoneIndexCandidates,
+  leadEmailIndexCandidates,
+  withContactIndexes,
+  withLeadIndexes,
+} from "../lib/crm-data-indexes";
+import { callHistoryPhoneIndexCandidates, withCallHistoryIndexes } from "../lib/phone-data-indexes";
 
 const { safeFetchMock } = vi.hoisted(() => ({ safeFetchMock: vi.fn() }));
 vi.mock("../lib/site-proxy", () => ({ safeFetch: safeFetchMock }));
@@ -88,7 +97,7 @@ async function createRestSource(options: {
 }
 
 async function insertLead(input: { name: string; email: string }) {
-  const [lead] = await db.insert(leadRecordsTable).values({
+  const [lead] = await db.insert(leadRecordsTable).values(withLeadIndexes({
     orgId: primaryOrgId,
     createdByUserId: ownerUserId,
     source: "manual",
@@ -99,7 +108,7 @@ async function insertLead(input: { name: string; email: string }) {
     company: "",
     jobTitle: "",
     customFieldsJson: {},
-  }).returning();
+  })).returning();
   return lead;
 }
 
@@ -163,6 +172,86 @@ afterAll(async () => {
 });
 
 describe("organization CRM source sync", () => {
+  it("encrypts CRM fields at rest while keeping indexed lookups and legacy reads usable", async () => {
+    const [contact] = await db.insert(contactsTable).values(withContactIndexes({
+      userId: ownerUserId,
+      name: "Sensitive Contact",
+      email: "person@example.test",
+      phone: "+1 (415) 555-0199",
+    })).returning();
+    const storedContact = await db.execute(sql`
+      SELECT name, email, phone, phone_index
+      FROM contacts
+      WHERE id = ${contact.id}
+    `);
+    const rawContact = storedContact.rows[0] as Record<string, unknown>;
+    expect(String(rawContact.name)).toMatch(/^app:v2:/);
+    expect(String(rawContact.email)).toMatch(/^app:v2:/);
+    expect(String(rawContact.phone)).toMatch(/^app:v2:/);
+    expect(String(rawContact.phone_index)).toMatch(/^[A-Za-z0-9_-]+:[a-f0-9]{64}$/);
+    expect(contact.name).toBe("Sensitive Contact");
+    expect(contact.email).toBe("person@example.test");
+    expect(contact.phone).toBe("+1 (415) 555-0199");
+    const [indexedContact] = await db.select().from(contactsTable).where(and(
+      eq(contactsTable.userId, ownerUserId),
+      inArray(contactsTable.phoneIndex, contactPhoneIndexCandidates("+14155550199")),
+    ));
+    expect(indexedContact.id).toBe(contact.id);
+
+    const [call] = await db.insert(callHistoryTable).values(withCallHistoryIndexes({
+      userId: ownerUserId,
+      orgId: primaryOrgId,
+      recipientNumber: "+1 (415) 555-0177",
+      callerName: "Sensitive Caller",
+      transcript: "A private call transcript.",
+      summary: "A private call summary.",
+      notes: "A private call note.",
+    })).returning();
+    const storedCall = await db.execute(sql`
+      SELECT recipient_number, caller_name, transcript, summary, notes, recipient_number_index
+      FROM call_history
+      WHERE id = ${call.id}
+    `);
+    const rawCall = storedCall.rows[0] as Record<string, unknown>;
+    expect(String(rawCall.recipient_number)).toMatch(/^app:v2:/);
+    expect(String(rawCall.caller_name)).toMatch(/^app:v2:/);
+    expect(String(rawCall.transcript)).toMatch(/^app:v2:/);
+    expect(String(rawCall.summary)).toMatch(/^app:v2:/);
+    expect(String(rawCall.notes)).toMatch(/^app:v2:/);
+    expect(String(rawCall.recipient_number_index)).toMatch(/^[A-Za-z0-9_-]+:[a-f0-9]{64}$/);
+    const [indexedCall] = await db.select().from(callHistoryTable).where(and(
+      eq(callHistoryTable.userId, ownerUserId),
+      inArray(callHistoryTable.recipientNumberIndex, callHistoryPhoneIndexCandidates("14155550177")),
+    ));
+    expect(indexedCall.id).toBe(call.id);
+
+    const lead = await insertLead({
+      name: "Sensitive CRM Name",
+      email: "sensitive@example.test",
+    });
+    const stored = await db.execute(sql`
+      SELECT name, email, email_index, custom_fields_json
+      FROM lead_records
+      WHERE id = ${lead.id}
+    `);
+    const raw = stored.rows[0] as Record<string, unknown>;
+    expect(String(raw.name)).toMatch(/^app:v2:/);
+    expect(String(raw.email)).toMatch(/^app:v2:/);
+    expect(String(raw.custom_fields_json)).toMatch(/^app:v2:/);
+    expect(String(raw.email_index)).toMatch(/^[A-Za-z0-9_-]+:[a-f0-9]{64}$/);
+    expect(String(raw.email_index)).not.toContain("sensitive@example.test");
+    expect(lead.name).toBe("Sensitive CRM Name");
+    expect(lead.email).toBe("sensitive@example.test");
+    expect(lead.customFieldsJson).toEqual({});
+
+    await db.execute(sql`UPDATE lead_records SET name = 'Legacy CRM Name' WHERE id = ${lead.id}`);
+    const [legacy] = await db.select().from(leadRecordsTable).where(eq(leadRecordsTable.id, lead.id));
+    expect(legacy.name).toBe("Legacy CRM Name");
+    await db.delete(leadRecordsTable).where(eq(leadRecordsTable.id, lead.id));
+    await db.delete(callHistoryTable).where(eq(callHistoryTable.id, call.id));
+    await db.delete(contactsTable).where(eq(contactsTable.id, contact.id));
+  });
+
   it("keeps source credentials private and rejects non-HTTPS endpoints", async () => {
     const rejected = await request(app).post("/api/crm/sources").send({
       provider: "rest",
@@ -241,10 +330,10 @@ describe("organization CRM source sync", () => {
 
     const imported = await db.select().from(leadRecordsTable).where(and(
       eq(leadRecordsTable.orgId, primaryOrgId),
-      inArray(leadRecordsTable.email, [
-        "bad-status-import@example.test",
-        "bad-segment-import@example.test",
-        "valid-import@example.test",
+      inArray(leadRecordsTable.emailIndex, [
+        ...leadEmailIndexCandidates("bad-status-import@example.test"),
+        ...leadEmailIndexCandidates("bad-segment-import@example.test"),
+        ...leadEmailIndexCandidates("valid-import@example.test"),
       ]),
     ));
     expect(imported).toHaveLength(1);
@@ -301,7 +390,7 @@ describe("organization CRM source sync", () => {
 
     const [lead] = await db.select().from(leadRecordsTable).where(and(
       eq(leadRecordsTable.orgId, primaryOrgId),
-      eq(leadRecordsTable.email, "ada@example.test"),
+      inArray(leadRecordsTable.emailIndex, leadEmailIndexCandidates("ada@example.test")),
     ));
     expect(lead).toMatchObject({ name: "Ada Example", phone: "+1 555 0100", source: `rest:${source.id}` });
     const [snapshot] = await db.select().from(crmSyncChangesTable).where(and(
@@ -433,7 +522,7 @@ describe("organization CRM source sync", () => {
     }).returning();
     const crmWinnerLead = (await db.select().from(leadRecordsTable).where(and(
       eq(leadRecordsTable.orgId, primaryOrgId),
-      eq(leadRecordsTable.email, "crm-winner@example.test"),
+      inArray(leadRecordsTable.emailIndex, leadEmailIndexCandidates("crm-winner@example.test")),
     )))[0];
     await db.insert(crmSyncChangesTable).values({
       orgId: primaryOrgId,

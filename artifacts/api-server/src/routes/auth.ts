@@ -28,6 +28,7 @@ import {
   githubConfigured,
   resolveGithubCreds,
 } from "../lib/github-auth";
+import { linkedEmailLookupCondition, normalizeUserEmail, userEmailLookupCondition } from "../lib/user-email-index";
 
 const router: IRouter = Router();
 const OAUTH_COOKIE_TTL = 10 * 60 * 1000;
@@ -60,8 +61,7 @@ function getOrigin(req: Request): string {
 }
 
 function getSafeReturnTo(value: unknown): string {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
-    ? value : "/pablo";
+  return safeLocalReturnTo(value, "/pablo");
 }
 
 function setOAuthCookie(res: Response, name: string, value: string): void {
@@ -87,8 +87,20 @@ function setOidcCookie(res: Response, name: string, value: string): void {
 }
 
 function getSafeOidcReturnTo(value: unknown): string {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
-    ? value : "/";
+  return safeLocalReturnTo(value, "/");
+}
+
+function safeLocalReturnTo(value: unknown, fallback: string): string {
+  if (typeof value !== "string" || !value.startsWith("/")) return fallback;
+  const base = new URL("https://salaryman.invalid");
+  try {
+    const target = new URL(value, base);
+    return target.origin === base.origin
+      ? `${target.pathname}${target.search}${target.hash}`
+      : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 async function upsertReplitUser(claims: Record<string, unknown>) {
@@ -114,15 +126,18 @@ async function upsertReplitUser(claims: Record<string, unknown>) {
         if (!linkedUser) throw new Error("Linked Replit account is no longer available");
         if (email && claims.email_verified === true && email !== linkedIdentity.providerEmail) {
           const [primaryOwner] = await tx.select({ id: usersTable.id }).from(usersTable)
-            .where(sql`lower(${usersTable.email}) = ${email}`)
+            .where(userEmailLookupCondition(email))
             .limit(1);
           const [otherLinkedEmail] = await tx.select({ id: accountIdentitiesTable.id })
             .from(accountIdentitiesTable)
-            .where(sql`lower(${accountIdentitiesTable.providerEmail}) = ${email} AND ${accountIdentitiesTable.id} <> ${linkedIdentity.id}`)
+            .where(and(
+              linkedEmailLookupCondition(email),
+              sql`${accountIdentitiesTable.id} <> ${linkedIdentity.id}`,
+            ))
             .limit(1);
           if (!primaryOwner && !otherLinkedEmail) {
             await tx.update(accountIdentitiesTable)
-              .set({ providerEmail: email, updatedAt: new Date() })
+              .set({ providerEmail: email, providerEmailIndex: email, updatedAt: new Date() })
               .where(eq(accountIdentitiesTable.id, linkedIdentity.id));
           }
         }
@@ -133,18 +148,20 @@ async function upsertReplitUser(claims: Record<string, unknown>) {
     if (!user && email) {
       const [linkedEmail] = await tx.select({ userId: accountIdentitiesTable.userId })
         .from(accountIdentitiesTable)
-        .where(sql`lower(${accountIdentitiesTable.providerEmail}) = ${email}`)
+        .where(linkedEmailLookupCondition(email))
         .limit(1);
       if (linkedEmail) {
         throw new Error("This sign-in email is linked to another SALARYMAN account");
       }
       [user] = await tx.select().from(usersTable)
-        .where(sql`lower(${usersTable.email}) = ${email}`)
+        .where(userEmailLookupCondition(email))
         .limit(1);
     }
 
+    const profileEmail = normalizeUserEmail(email ?? user?.email ?? "") || null;
     const profile = {
-      email: email ?? user?.email ?? null,
+      email: profileEmail,
+      emailIndex: profileEmail,
       firstName: typeof claims.first_name === "string" ? claims.first_name : null,
       lastName: typeof claims.last_name === "string" ? claims.last_name : null,
       profileImageUrl: typeof claims.profile_image_url === "string"
@@ -156,11 +173,14 @@ async function upsertReplitUser(claims: Record<string, unknown>) {
     if (user) {
       if (email) {
         const [otherPrimary] = await tx.select({ id: usersTable.id }).from(usersTable)
-          .where(sql`lower(${usersTable.email}) = ${email} AND ${usersTable.id} <> ${user.id}`)
+          .where(and(
+            userEmailLookupCondition(email),
+            sql`${usersTable.id} <> ${user.id}`,
+          ))
           .limit(1);
         const [alreadyLinked] = await tx.select({ userId: accountIdentitiesTable.userId })
           .from(accountIdentitiesTable)
-          .where(sql`lower(${accountIdentitiesTable.providerEmail}) = ${email}`)
+          .where(linkedEmailLookupCondition(email))
           .limit(1);
         if (otherPrimary || alreadyLinked) {
           throw new Error("This sign-in email is already attached to another SALARYMAN account");
@@ -385,7 +405,7 @@ async function attachReplitIdentity(
     if (identity && identity.userId !== userId) throw new Error("identity_in_use");
 
     const [primaryOwner] = await tx.select({ id: usersTable.id }).from(usersTable)
-      .where(sql`lower(${usersTable.email}) = ${email}`)
+      .where(userEmailLookupCondition(email))
       .limit(1);
     if (primaryOwner && primaryOwner.id !== userId) throw new Error("email_in_use");
 
@@ -394,14 +414,14 @@ async function attachReplitIdentity(
       userId: accountIdentitiesTable.userId,
       providerUserId: accountIdentitiesTable.providerUserId,
     }).from(accountIdentitiesTable)
-      .where(sql`lower(${accountIdentitiesTable.providerEmail}) = ${email}`)
+      .where(linkedEmailLookupCondition(email))
       .limit(1);
     if (linkedEmail && linkedEmail.userId !== userId) throw new Error("email_in_use");
     if (linkedEmail && linkedEmail.providerUserId !== subject) throw new Error("email_already_linked");
 
     if (identity) {
       await tx.update(accountIdentitiesTable)
-        .set({ providerEmail: email, updatedAt: new Date() })
+        .set({ providerEmail: email, providerEmailIndex: email, updatedAt: new Date() })
         .where(eq(accountIdentitiesTable.id, identity.id));
       return;
     }
@@ -422,6 +442,7 @@ async function attachReplitIdentity(
       provider: REPLIT_IDENTITY_PROVIDER,
       providerUserId: subject,
       providerEmail: email,
+      providerEmailIndex: email,
     });
   });
 }

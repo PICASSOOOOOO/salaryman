@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { encryptedIntegerColumn, encryptedJsonColumn, encryptedTextColumn } from "../encrypted-column";
 
 // Per-user Plaid API credentials (bring-your-own, like the trading system's
 // per-user broker keys). Each user supplies their OWN Plaid client_id + secret
@@ -66,17 +67,23 @@ export const realBankConnectionsTable = pgTable(
     userId: varchar("user_id").notNull(),
     provider: varchar("provider", { length: 20 }).default("plaid").notNull(),
     // Provider-side identifier for the linked institution session (Plaid item_id).
-    itemId: text("item_id"),
+    itemId: encryptedTextColumn("item_id", "real_bank_connections.item_id"),
     encryptedAccessToken: text("encrypted_access_token").notNull(),
-    institutionId: text("institution_id"),
-    institutionName: text("institution_name"),
+    institutionId: encryptedTextColumn("institution_id", "real_bank_connections.institution_id"),
+    institutionName: encryptedTextColumn("institution_name", "real_bank_connections.institution_name"),
     // Per-account balance snapshots (RealBankAccountSnapshot[]).
-    accounts: jsonb("accounts").$type<RealBankAccountSnapshot[]>().default([]).notNull(),
+    accounts: encryptedJsonColumn<RealBankAccountSnapshot[]>(
+      "accounts",
+      "real_bank_connections.accounts",
+    ).default([]).notNull(),
     // Cached sum of all account current balances converted to USD, in cents,
     // for quick overview rendering without re-hitting the provider.
-    cachedTotalUsdCents: integer("cached_total_usd_cents").default(0).notNull(),
+    cachedTotalUsdCents: encryptedIntegerColumn(
+      "cached_total_usd_cents",
+      "real_bank_connections.cached_total_usd_cents",
+    ).default(0).notNull(),
     status: varchar("status", { length: 20 }).default("connected").notNull(),
-    lastError: text("last_error"),
+    lastError: encryptedTextColumn("last_error", "real_bank_connections.last_error"),
     lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

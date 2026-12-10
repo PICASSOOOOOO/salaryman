@@ -2,21 +2,15 @@ import { Router } from "express";
 import { createRequire } from "node:module";
 
 declare const __BUILD_VERSION__: string;
-declare const __BUILD_CHANNEL__: string;
-declare const __BUILD_REVISION__: string;
 declare const __BUILD_LABEL__: string;
 
 function getBuildMetadata() {
   if (
     typeof __BUILD_VERSION__ !== "undefined" &&
-    typeof __BUILD_CHANNEL__ !== "undefined" &&
-    typeof __BUILD_REVISION__ !== "undefined" &&
     typeof __BUILD_LABEL__ !== "undefined"
   ) {
     return {
       version: __BUILD_VERSION__,
-      channel: __BUILD_CHANNEL__,
-      revision: __BUILD_REVISION__,
       label: __BUILD_LABEL__,
     };
   }
@@ -26,11 +20,12 @@ function getBuildMetadata() {
     // the constants above; this loader is only needed by the dev fallback.
     const require = createRequire(import.meta.url);
     const versionUtils = require("../../../../version-utils.cjs");
-    return versionUtils.getBuildIdentity({
+    const identity = versionUtils.getBuildIdentity({
       defaultChannel: process.env.NODE_ENV === "production" ? "PU" : "DEV",
     });
+    return { version: identity.version, label: identity.label };
   } catch {
-    return { version: "dev", channel: "DEV", revision: "local", label: "dev DEV local" };
+    return { version: "dev", label: "DEV" };
   }
 }
 

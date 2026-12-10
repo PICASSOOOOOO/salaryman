@@ -1,6 +1,7 @@
 import { db, usersTable, alphaApplicationsTable } from "@workspace/db";
-import { inArray, and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ownerEmails } from "./plan";
+import { userEmailsLookupCondition } from "./user-email-index";
 
 /**
  * Idempotent boot job: every Picasso owner / tester email (HARDCODED_OWNER_EMAILS
@@ -25,7 +26,7 @@ export async function ensureOwnersAreApprovedAlphaTesters(): Promise<void> {
     const users = await db
       .select({ id: usersTable.id, email: usersTable.email })
       .from(usersTable)
-      .where(inArray(sql`LOWER(${usersTable.email})`, emails));
+      .where(userEmailsLookupCondition(emails));
 
     if (users.length === 0) {
       console.log(`[Alpha Seed] No signed-up owners yet (${emails.length} emails on list).`);
@@ -61,9 +62,9 @@ export async function ensureOwnersAreApprovedAlphaTesters(): Promise<void> {
           },
         });
         granted++;
-      } catch (err) {
+      } catch {
         failed++;
-        console.error(`[Alpha Seed] Failed to approve ${u.email}:`, err instanceof Error ? err.message : err);
+        console.error("[Alpha Seed] Failed to approve a tester account");
       }
     }
 

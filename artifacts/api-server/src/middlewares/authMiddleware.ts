@@ -1,6 +1,6 @@
 import { type NextFunction, type Request, type Response } from "express";
 import * as oidc from "openid-client";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { accountIdentitiesTable, db, orgMembersTable, usersTable, type User as DbUser } from "@workspace/db";
 import {
   clearSession,
@@ -10,7 +10,10 @@ import {
   updateSession,
   type SessionData,
 } from "../lib/replit-auth";
+import { SessionTokenDecryptionError } from "../lib/session-token-crypto";
 import { reconcileReferralInvites } from "../routes/referrals";
+import { userEmailLookupCondition } from "../lib/user-email-index";
+import { orgMemberInviteEmailLookupCondition } from "../lib/org-invite-email-index";
 
 declare global {
   namespace Express {
@@ -32,7 +35,7 @@ declare global {
 async function reconcilePendingMembers(user: DbUser): Promise<void> {
   if (!user.email) return;
   const pending = await db.select().from(orgMembersTable).where(and(
-    eq(orgMembersTable.inviteEmail, user.email.toLowerCase()),
+    orgMemberInviteEmailLookupCondition(user.email),
     eq(orgMembersTable.status, "invited"),
   ));
   for (const member of pending) {
@@ -47,7 +50,11 @@ async function reconcilePendingMembers(user: DbUser): Promise<void> {
       eq(orgMembersTable.userId, member.userId),
     ));
     await db.insert(orgMembersTable).values({
-      ...member, userId: user.id, status: "active", joinedAt: new Date(),
+      ...member,
+      userId: user.id,
+      status: "active",
+      joinedAt: new Date(),
+      inviteEmailIndex: member.inviteEmail,
     });
   }
 }
@@ -58,7 +65,7 @@ async function resolveLocalUser(session: SessionData): Promise<DbUser | undefine
   if (byId) return byId;
   if (!email) return undefined;
   const [byEmail] = await db.select().from(usersTable)
-    .where(sql`lower(${usersTable.email}) = ${email}`)
+    .where(userEmailLookupCondition(email))
     .limit(1);
   return byEmail;
 }
@@ -92,7 +99,15 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   }
 
   try {
-    const session = await getSession(sid);
+    let session: SessionData | null;
+    try {
+      session = await getSession(sid);
+    } catch (error) {
+      if (!(error instanceof SessionTokenDecryptionError)) throw error;
+      await clearSession(res, sid);
+      next();
+      return;
+    }
     if (!session?.user?.id) {
       await clearSession(res, sid);
       next();

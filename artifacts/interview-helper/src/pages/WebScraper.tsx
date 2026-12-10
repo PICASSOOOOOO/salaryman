@@ -105,41 +105,32 @@ export default function WebScraper() {
 
   const saveToVault = async (item: ScrapeResult) => {
     setSavingToVault(true);
+    setError(null);
     try {
-      const content = buildVaultContent(item);
-      const resp = await apiFetch('/api/vault/entries', {
+      const sourceUrl = new URL(item.url);
+      const resp = await apiFetch('/api/vault/protected-records', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: item.title || new URL(item.url).hostname,
-          content,
-          entryType: 'reference',
-          tags: ['scraped', item.provider || item.siteName || new URL(item.url).hostname].filter(Boolean),
-          folder: '/scraped',
-          frontmatter: {
-            source_url: item.url,
-            scraped_at: new Date().toISOString(),
-            author: item.author || '',
-          },
+          recordType: 'scraped_data',
+          label: item.title || sourceUrl.hostname,
+          title: item.title || 'Untitled page',
+          sourceUrl: item.url,
+          description: item.description || '',
+          content: item.content || item.description || '',
+          author: item.author || '',
         }),
       });
       if (resp.ok) {
         setSavedToVault(true);
         setTimeout(() => setSavedToVault(false), 3000);
+      } else {
+        setError('Could not save this page to your encrypted Data Vault.');
       }
-    } catch {}
+    } catch {
+      setError('Could not save this page to your encrypted Data Vault.');
+    }
     setSavingToVault(false);
-  };
-
-  const buildVaultContent = (item: ScrapeResult): string => {
-    const parts: string[] = [];
-    parts.push(`# ${item.title || 'Untitled'}\n`);
-    parts.push(`**Source:** [${item.url}](${item.url})`);
-    if (item.author) parts.push(`**Author:** ${item.author}`);
-    if (item.publishedDate) parts.push(`**Published:** ${item.publishedDate}`);
-    if (item.description) parts.push(`\n> ${item.description}`);
-    if (item.content) parts.push(`\n---\n\n${item.content}`);
-    return parts.join('\n');
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

@@ -2076,5 +2076,17 @@
       "Implement 1999 project persistence and UI features",
       "Implement recording loop persistence for the 1999 interview page"
     ]
+  },
+  {
+    "version": "v24.6",
+    "date": "2026-12-11",
+    "changes": [
+      "Encrypt protected Data Vault credentials, browser sessions, and scraped records with owner-bound AAD and metadata-only access audits",
+      "Filter credential-like text from Pablo memory and audit Pablo memory reads and writes; keep dialing session PII out of sessionStorage and add private no-store headers",
+      "Show unified stage and version badge (ALPHA v24.6) from RELEASE_STAGE without PU/PTU or dirty hashes, and block release builds from uncommitted worktrees",
+      "Hide AdSense banner and Advertisement label until Google fills the slot, prevent duplicate pushes, and verify root /ads.txt",
+      "Strip Replit telemetry script tags before render and lighten the homepage by deferring PabloTerminal, PabloNebula3D, and soundEngine, dropping the unused Inter font request, and deduplicating /api/auth/user",
+      "Add Grey glyph language to Home and Classroom translators"
+    ]
   }
 ]

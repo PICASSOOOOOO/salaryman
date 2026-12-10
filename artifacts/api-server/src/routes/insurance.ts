@@ -9,6 +9,7 @@ import {
   INSURANCE_CARRIERS_SEED,
 } from "@workspace/db";
 import { eq, and, desc, sql } from "drizzle-orm";
+import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 
 const router = Router();
 
@@ -18,6 +19,35 @@ function requireAuth(req: Request, res: Response): req is Request & { user: Expr
     return false;
   }
   return true;
+}
+
+function validateTextFieldLengths(
+  body: unknown,
+  limits: Record<string, number>,
+): string | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return "request body";
+  const record = body as Record<string, unknown>;
+  for (const [field, maxLength] of Object.entries(limits)) {
+    const value = record[field];
+    if (value !== undefined && value !== null && (typeof value !== "string" || value.length > maxLength)) {
+      return field;
+    }
+  }
+  return null;
+}
+
+function rejectInvalidTextFields(res: Response, field: string | null): boolean {
+  if (!field) return false;
+  res.status(400).json({ error: `${field} has an invalid type or exceeds its supported length` });
+  return true;
+}
+
+function insuranceTokenContext(userId: string, orgId: number | null, carrierId: number): string {
+  return `insurance-api-token:${userId}:${orgId ?? "personal"}:${carrierId}`;
+}
+
+function encryptInsuranceToken(userId: string, orgId: number | null, carrierId: number, token: string): string {
+  return encryptStoredUserText(token, insuranceTokenContext(userId, orgId, carrierId));
 }
 
 router.get("/insurance/carriers", async (_req: Request, res: Response): Promise<void> => {
@@ -36,12 +66,26 @@ router.get("/insurance/connections", async (req: Request, res: Response): Promis
     .from(insuranceAgencyConnectionsTable)
     .innerJoin(insuranceCarriersTable, eq(insuranceAgencyConnectionsTable.carrierId, insuranceCarriersTable.id))
     .where(and(eq(insuranceAgencyConnectionsTable.userId, userId), eq(insuranceAgencyConnectionsTable.isActive, true)));
-  const masked = connections.map(c => ({
-    ...c,
-    connection: {
-      ...c.connection,
-      apiToken: c.connection.apiToken ? "••••" + c.connection.apiToken.slice(-8) : null,
-    },
+  const masked = await Promise.all(connections.map(async (c) => {
+    let apiToken: string | null = null;
+    if (c.connection.apiToken) {
+      const token = decryptStoredUserText(
+        c.connection.apiToken,
+        insuranceTokenContext(userId, c.connection.orgId, c.connection.carrierId),
+      );
+      apiToken = token.text ? `••••${token.text.slice(-8)}` : null;
+      if (token.needsReEncryption) {
+        await db.update(insuranceAgencyConnectionsTable)
+          .set({
+            apiToken: encryptInsuranceToken(userId, c.connection.orgId, c.connection.carrierId, token.text),
+          })
+          .where(and(
+            eq(insuranceAgencyConnectionsTable.id, c.connection.id),
+            eq(insuranceAgencyConnectionsTable.userId, userId),
+          ));
+      }
+    }
+    return { ...c, connection: { ...c.connection, apiToken } };
   }));
   res.json(masked);
 });
@@ -49,6 +93,7 @@ router.get("/insurance/connections", async (req: Request, res: Response): Promis
 router.post("/insurance/connections", async (req: Request, res: Response): Promise<void> => {
   if (!requireAuth(req, res)) return;
   const userId = (req.user as any).id;
+  if (rejectInvalidTextFields(res, validateTextFieldLengths(req.body, { agencyName: 200, npn: 20 }))) return;
   const { carrierId, agencyName, npn, apiToken, apiConfig, orgId } = req.body;
   if (!carrierId) {
     res.status(400).json({ error: "carrierId required" });
@@ -60,21 +105,40 @@ router.post("/insurance/connections", async (req: Request, res: Response): Promi
     carrierId,
     agencyName: agencyName || null,
     npn: npn || null,
-    apiToken: apiToken || null,
+    apiToken: apiToken ? encryptInsuranceToken(userId, orgId || null, Number(carrierId), String(apiToken)) : null,
     apiConfig: apiConfig || null,
   }).returning();
-  res.json(conn);
+  res.json({
+    ...conn,
+    apiToken: apiToken ? `••••${String(apiToken).slice(-8)}` : null,
+  });
 });
 
 router.put("/insurance/connections/:id", async (req: Request, res: Response): Promise<void> => {
   if (!requireAuth(req, res)) return;
   const userId = (req.user as any).id;
   const connId = parseInt(req.params.id as string);
+  if (rejectInvalidTextFields(res, validateTextFieldLengths(req.body, { agencyName: 200, npn: 20 }))) return;
   const { agencyName, npn, apiToken, apiConfig, isActive } = req.body;
   const updates: Record<string, any> = {};
   if (agencyName !== undefined) updates.agencyName = agencyName;
   if (npn !== undefined) updates.npn = npn;
-  if (apiToken !== undefined) updates.apiToken = apiToken;
+  if (apiToken !== undefined) {
+    const [existing] = await db.select({
+      orgId: insuranceAgencyConnectionsTable.orgId,
+      carrierId: insuranceAgencyConnectionsTable.carrierId,
+    }).from(insuranceAgencyConnectionsTable).where(and(
+      eq(insuranceAgencyConnectionsTable.id, connId),
+      eq(insuranceAgencyConnectionsTable.userId, userId),
+    ));
+    if (!existing) {
+      res.status(404).json({ error: "Connection not found" });
+      return;
+    }
+    updates.apiToken = apiToken
+      ? encryptInsuranceToken(userId, existing.orgId, existing.carrierId, String(apiToken))
+      : null;
+  }
   if (apiConfig !== undefined) updates.apiConfig = apiConfig;
   if (isActive !== undefined) updates.isActive = isActive;
   const [updated] = await db
@@ -86,7 +150,20 @@ router.put("/insurance/connections/:id", async (req: Request, res: Response): Pr
     res.status(404).json({ error: "Connection not found" });
     return;
   }
-  res.json(updated);
+  let maskedApiToken: string | null = null;
+  if (updated.apiToken) {
+    const token = decryptStoredUserText(
+      updated.apiToken,
+      insuranceTokenContext(userId, updated.orgId, updated.carrierId),
+    );
+    maskedApiToken = token.text ? `••••${token.text.slice(-8)}` : null;
+    if (token.needsReEncryption) {
+      await db.update(insuranceAgencyConnectionsTable)
+        .set({ apiToken: encryptInsuranceToken(userId, updated.orgId, updated.carrierId, token.text) })
+        .where(eq(insuranceAgencyConnectionsTable.id, updated.id));
+    }
+  }
+  res.json({ ...updated, apiToken: maskedApiToken });
 });
 
 router.delete("/insurance/connections/:id", async (req: Request, res: Response): Promise<void> => {
@@ -114,8 +191,17 @@ router.get("/insurance/clients", async (req: Request, res: Response): Promise<vo
 router.post("/insurance/clients", async (req: Request, res: Response): Promise<void> => {
   if (!requireAuth(req, res)) return;
   const userId = (req.user as any).id;
+  if (rejectInvalidTextFields(res, validateTextFieldLengths(req.body, {
+    firstName: 100,
+    lastName: 100,
+    email: 255,
+    phone: 30,
+    dateOfBirth: 10,
+    state: 2,
+    zipCode: 10,
+  }))) return;
   const { firstName, lastName, email, phone, dateOfBirth, state, zipCode, connectionId, orgId, source } = req.body;
-  if (!firstName || !lastName) {
+  if (typeof firstName !== "string" || !firstName || typeof lastName !== "string" || !lastName) {
     res.status(400).json({ error: "firstName and lastName required" });
     return;
   }
@@ -139,6 +225,15 @@ router.put("/insurance/clients/:id", async (req: Request, res: Response): Promis
   if (!requireAuth(req, res)) return;
   const userId = (req.user as any).id;
   const clientId = parseInt(req.params.id as string);
+  if (rejectInvalidTextFields(res, validateTextFieldLengths(req.body, {
+    firstName: 100,
+    lastName: 100,
+    email: 255,
+    phone: 30,
+    dateOfBirth: 10,
+    state: 2,
+    zipCode: 10,
+  }))) return;
   const { firstName, lastName, email, phone, dateOfBirth, state, zipCode } = req.body;
   const updates: Record<string, any> = { updatedAt: new Date() };
   if (firstName !== undefined) updates.firstName = firstName;
@@ -181,6 +276,13 @@ router.get("/insurance/policies", async (req: Request, res: Response): Promise<v
 router.post("/insurance/policies", async (req: Request, res: Response): Promise<void> => {
   if (!requireAuth(req, res)) return;
   const userId = (req.user as any).id;
+  if (rejectInvalidTextFields(res, validateTextFieldLengths(req.body, {
+    policyNumber: 60,
+    planName: 200,
+    planType: 40,
+    effectiveDate: 10,
+    terminationDate: 10,
+  }))) return;
   const { clientId, carrierId, connectionId, orgId, policyNumber, planName, planType, status, premiumMonthly, effectiveDate, terminationDate, notes } = req.body;
   if (!clientId || !carrierId) {
     res.status(400).json({ error: "clientId and carrierId required" });
@@ -208,6 +310,13 @@ router.put("/insurance/policies/:id", async (req: Request, res: Response): Promi
   if (!requireAuth(req, res)) return;
   const userId = (req.user as any).id;
   const policyId = parseInt(req.params.id as string);
+  if (rejectInvalidTextFields(res, validateTextFieldLengths(req.body, {
+    policyNumber: 60,
+    planName: 200,
+    planType: 40,
+    effectiveDate: 10,
+    terminationDate: 10,
+  }))) return;
   const { policyNumber, planName, planType, status, premiumMonthly, effectiveDate, terminationDate, cancelReason, notes } = req.body;
   const updates: Record<string, any> = { updatedAt: new Date() };
   if (policyNumber !== undefined) updates.policyNumber = policyNumber;
@@ -265,7 +374,15 @@ router.get("/insurance/call-logs", async (req: Request, res: Response): Promise<
 router.post("/insurance/call-logs", async (req: Request, res: Response): Promise<void> => {
   if (!requireAuth(req, res)) return;
   const userId = (req.user as any).id;
+  if (rejectInvalidTextFields(res, validateTextFieldLengths(req.body, {
+    callSid: 100,
+    callerPhone: 30,
+  }))) return;
   const { clientId, callSid, direction, callType, callerPhone, duration, outcome, transcript, extractedInfo } = req.body;
+  if (transcript !== undefined && transcript !== null && typeof transcript !== "string") {
+    res.status(400).json({ error: "transcript must be text" });
+    return;
+  }
   const [log] = await db.insert(insuranceCallLogsTable).values({
     userId,
     clientId: clientId || null,
@@ -305,6 +422,17 @@ router.post("/insurance/carrier/test", async (req: Request, res: Response): Prom
     res.json({ status: "no_token", message: "NO API TOKEN CONFIGURED. ADD YOUR TOKEN IN CONNECTION SETTINGS." });
     return;
   }
+  const decryptedToken = decryptStoredUserText(
+    conn.connection.apiToken,
+    insuranceTokenContext(userId, conn.connection.orgId, conn.connection.carrierId),
+  );
+  if (decryptedToken.needsReEncryption) {
+    await db.update(insuranceAgencyConnectionsTable)
+      .set({
+        apiToken: encryptInsuranceToken(userId, conn.connection.orgId, conn.connection.carrierId, decryptedToken.text),
+      })
+      .where(eq(insuranceAgencyConnectionsTable.id, conn.connection.id));
+  }
   if (!conn.carrier.apiBaseUrl) {
     res.json({ status: "no_endpoint", message: `${conn.carrier.name} API ENDPOINT NOT YET CONFIGURED. PLACEHOLDER INTEGRATION READY.` });
     return;
@@ -314,7 +442,7 @@ router.post("/insurance/carrier/test", async (req: Request, res: Response): Prom
     const resp = await fetch(testUrl, {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${conn.connection.apiToken}`,
+        Authorization: `Bearer ${decryptedToken.text}`,
         "Content-Type": "application/json",
       },
       signal: AbortSignal.timeout(5000),

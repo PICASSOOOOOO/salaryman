@@ -91,6 +91,59 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "500":
           description: Workspace layout could not be saved
+  /account/private-resume:
+    get:
+      operationId: getPrivateResumeData
+      tags: [workspace]
+      summary: Get the authenticated user's encrypted resume data
+      responses:
+        "200":
+          description: Resume data, or null values before first save
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivateResumeDataResponse"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: Resume data could not be loaded
+    put:
+      operationId: updatePrivateResumeData
+      tags: [workspace]
+      summary: Save authenticated user resume data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+                $ref: "#/components/schemas/PrivateResumeDataUpdate"
+      responses:
+        "200":
+          description: Saved resume data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivateResumeDataResponse"
+        "400":
+          description: Invalid resume data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: Resume data exceeds the allowed size
+        "500":
+          description: Resume data could not be saved
   /world/online:
     get:
       operationId: getWorldMonitoringOnline
@@ -1478,6 +1531,27 @@ components:
           anyOf:
             - $ref: "#/components/schemas/WorkspaceLayout"
             - type: "null"
+    PrivateResumeDataResponse:
+      type: object
+      required: [resumeBuilderData, jobCommandResume]
+      properties:
+        resumeBuilderData:
+          type: ["object", "null"]
+          additionalProperties: true
+        jobCommandResume:
+          type: ["string", "null"]
+    PrivateResumeDataUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        resumeBuilderData:
+          type: object
+          maxProperties: 100
+          additionalProperties: true
+        jobCommandResume:
+          type: string
+          maxLength: 30000
     BrowserOnboardingStatusResponse:
       type: object
       required: [completed]

@@ -108,10 +108,16 @@ export class ObjectStorageService {
 
   async getObjectEntityUploadURL(
     objectId: string = randomUUID(),
-    namespace: "uploads" | "organization-document-staging" | "1999-emulator-saves" = "uploads",
+    namespace: "uploads" | "organization-document-staging" | "1999-emulator-saves" | `user-uploads/${string}` = "uploads",
   ): Promise<string> {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(objectId)) {
       throw new Error("Invalid object ID");
+    }
+    if (
+      namespace.startsWith("user-uploads/")
+      && !/^user-uploads\/[0-9a-f]{32}$/.test(namespace)
+    ) {
+      throw new Error("Invalid user upload namespace");
     }
     const privateObjectDir = this.getPrivateObjectDir();
     if (!privateObjectDir) {

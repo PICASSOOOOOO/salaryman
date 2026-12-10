@@ -3,6 +3,7 @@ import { Readable } from "stream";
 import { eq, and, asc, sql } from "drizzle-orm";
 import { db, musicTracksTable, filesFoldersTable, type MusicTrack } from "@workspace/db";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
+import { isUserScopedObjectPath } from "../lib/object-access";
 
 const router = Router();
 const storage = new ObjectStorageService();
@@ -42,8 +43,8 @@ router.post("/music/tracks", requireAuth, async (req: Request, res: Response) =>
       title, artist, album, mimeType, sizeBytes, durationSec, objectPath, source,
     } = req.body ?? {};
 
-    if (!objectPath || typeof objectPath !== "string" || !objectPath.startsWith("/objects/")) {
-      res.status(400).json({ error: "objectPath required (from upload response)" });
+    if (!objectPath || typeof objectPath !== "string" || !isUserScopedObjectPath(objectPath, userId)) {
+      res.status(400).json({ error: "A private upload from this account is required" });
       return;
     }
     if (!title || typeof title !== "string") {

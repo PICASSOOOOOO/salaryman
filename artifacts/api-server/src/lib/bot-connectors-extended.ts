@@ -1,5 +1,6 @@
 import type { PlatformConnector, IncomingMessage, OutgoingMessage } from "./bot-connector-types";
 import { decryptCredentials } from "./bot-crypto";
+import { decryptStoredUserText } from "./user-data-text-crypto";
 
 const activeDiscordBots = new Map<number, { stop: () => void; token: string }>();
 
@@ -216,7 +217,12 @@ export const facebookConnector: PlatformConnector = {
           .from(botPlatformConnectionsTable)
           .where(and(eq(botPlatformConnectionsTable.botId, botId), eq(botPlatformConnectionsTable.platform, "facebook")));
 
-        const verifyToken = conn?.webhookSecret || "";
+        const verifyToken = conn?.webhookSecret
+          ? decryptStoredUserText(
+              conn.webhookSecret,
+              `bot-platform-webhook:${botId}:facebook:secret`,
+            ).text
+          : "";
 
         const subscribeRes = await fetch(
           `https://graph.facebook.com/v19.0/${creds.appId}/subscriptions`,

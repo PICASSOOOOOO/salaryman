@@ -46,6 +46,10 @@ export interface ActiveCall {
   onHold?: boolean;
   direction?: string;
   signalLevel?: number;
+  contactId?: number;
+  leadId?: number;
+  leadStatus?: string;
+  company?: string;
   conferenceName?: string;
   liveTranscript?: string;
   recordingActive?: boolean;
@@ -223,12 +227,33 @@ export const accent = (opacity: number) => `rgba(180,0,255,${opacity})`;
 
 const ACTIVE_CALLS_KEY = 'phone_active_calls';
 
+export function sanitizeActiveCallSnapshots(value: unknown): ActiveCall[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry): ActiveCall[] => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+    const call = entry as Record<string, unknown>;
+    if (typeof call.callSid !== "string" || call.callSid.length === 0 || call.callSid.length > 64) return [];
+    return [{
+      callSid: call.callSid,
+      phone: "",
+      name: "",
+      status: typeof call.status === "string" ? call.status.slice(0, 32) : "unknown",
+      startTime: typeof call.startTime === "number" && Number.isFinite(call.startTime) ? call.startTime : 0,
+      elapsed: typeof call.elapsed === "number" && Number.isFinite(call.elapsed) ? Math.max(0, call.elapsed) : 0,
+      ...(typeof call.direction === "string" ? { direction: call.direction.slice(0, 16) } : {}),
+      ...(typeof call.signalLevel === "number" && Number.isFinite(call.signalLevel) ? { signalLevel: call.signalLevel } : {}),
+      ...(typeof call.muted === "boolean" ? { muted: call.muted } : {}),
+      ...(typeof call.onHold === "boolean" ? { onHold: call.onHold } : {}),
+    }];
+  });
+}
+
 export function loadActiveCalls(): ActiveCall[] {
-  try { return JSON.parse(sessionStorage.getItem(ACTIVE_CALLS_KEY) ?? '[]'); } catch { return []; }
+  try { return sanitizeActiveCallSnapshots(JSON.parse(sessionStorage.getItem(ACTIVE_CALLS_KEY) ?? '[]')); } catch { return []; }
 }
 
 export function saveActiveCalls(calls: ActiveCall[]) {
-  try { sessionStorage.setItem(ACTIVE_CALLS_KEY, JSON.stringify(calls)); } catch {}
+  try { sessionStorage.setItem(ACTIVE_CALLS_KEY, JSON.stringify(sanitizeActiveCallSnapshots(calls))); } catch {}
 }
 
 export function addActiveCall(call: ActiveCall) {

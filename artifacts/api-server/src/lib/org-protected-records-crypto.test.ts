@@ -10,6 +10,10 @@ const originalRecordsKey = process.env.ORG_RECORDS_ENCRYPTION_KEY;
 
 beforeEach(() => {
   process.env.SESSION_SECRET = "org-record-test-session-secret";
+  process.env.APP_DATA_ENCRYPTION_KEYRING = JSON.stringify({
+    k1: Buffer.alloc(32, 12).toString("base64"),
+  });
+  delete process.env.APP_DATA_ENCRYPTION_ACTIVE_KEY_ID;
   delete process.env.ORG_RECORDS_ENCRYPTION_KEY;
 });
 
@@ -23,6 +27,7 @@ afterEach(() => {
 describe("organization protected-record encryption", () => {
   it("round-trips only inside the same organization context", () => {
     const encrypted = encryptProtectedRecord("98-7654321", 42);
+    expect(encrypted).toMatch(/^app:v2:k1:/);
     expect(encrypted).not.toContain("98-7654321");
     expect(decryptProtectedRecord(encrypted, 42)).toBe("98-7654321");
     expect(() => decryptProtectedRecord(encrypted, 43)).toThrow();

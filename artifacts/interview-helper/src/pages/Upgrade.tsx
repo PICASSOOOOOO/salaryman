@@ -239,7 +239,7 @@ export default function Upgrade({ embedded = false, onPrimeCheckout, primeChecko
 
         <div className="mb-4 text-center">
           <span className="text-[9px] font-mono text-sky-500/70 tracking-widest uppercase border border-sky-500/25 bg-sky-500/8 px-2.5 py-1 rounded">
-            ALPHA {__BUILD_VERSION__} · early supporter pricing
+            {typeof __BUILD_LABEL__ !== "undefined" ? __BUILD_LABEL__ : "DEV"} · early supporter pricing
           </span>
         </div>
 

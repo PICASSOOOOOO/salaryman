@@ -3,6 +3,7 @@ import { openai } from "@workspace/integrations-openai-ai-server";
 import { db, dealsTable, pabloMemoriesTable, pabloAgentRunsTable, type PabloAgentStep } from "@workspace/db";
 import { and, eq, ilike, sql } from "drizzle-orm";
 import { getOpenAiTextModel } from "../lib/openai-models";
+import { decryptPabloMemory, encryptPabloMemory } from "../lib/user-data-text-crypto";
 
 const router: IRouter = Router();
 
@@ -146,17 +147,28 @@ async function execTool(userId: string, name: string, args: Record<string, unkno
       return `Moved "${target.title}" to ${stage}.`;
     }
     case "recall_memory": {
-      const rows = await db.select({ kind: pabloMemoriesTable.kind, content: pabloMemoriesTable.content })
+      const rows = await db.select({
+        kind: pabloMemoriesTable.kind,
+        content: pabloMemoriesTable.content,
+        source: pabloMemoriesTable.source,
+      })
         .from(pabloMemoriesTable).where(eq(pabloMemoriesTable.userId, userId))
         .orderBy(sql`${pabloMemoriesTable.weight} DESC`, sql`${pabloMemoriesTable.createdAt} DESC`).limit(30);
       if (rows.length === 0) return "Nothing remembered yet.";
-      return rows.map((m) => `- (${m.kind}) ${m.content}`).join("\n");
+      return rows.map((m) =>
+        `- (${m.kind}) ${decryptPabloMemory(userId, m.source, m.content)}`
+      ).join("\n");
     }
     case "save_memory": {
       const content = String(args.content ?? "").trim();
       if (!content) return "Failed: content required.";
       const kind = ["lesson", "preference", "fact", "decision"].includes(String(args.kind)) ? String(args.kind) : "lesson";
-      await db.insert(pabloMemoriesTable).values({ userId, content: content.slice(0, 2000), kind, source: "agent" });
+      await db.insert(pabloMemoriesTable).values({
+        userId,
+        content: encryptPabloMemory(userId, "agent", content.slice(0, 2000)),
+        kind,
+        source: "agent",
+      });
       return `Remembered: ${content}`;
     }
     default:

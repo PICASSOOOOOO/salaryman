@@ -8,6 +8,7 @@
  * transitively imports it. It is used by both the API server (for the admin
  * status endpoint) and the standalone scheduled health-check script.
  */
+import { validateOpenClawGatewayUrl } from "./openclaw-transport";
 
 export type ProbeStatus = "PASS" | "WARN" | "FAIL";
 
@@ -154,14 +155,25 @@ export async function probeResend(): Promise<ProbeResult> {
 }
 
 export async function probeOpenClaw(): Promise<ProbeResult> {
-  const OPENCLAW_WS_URL = (process.env.OPENCLAW_GATEWAY_URL || "").trim();
+  const rawUrl = (process.env.OPENCLAW_GATEWAY_URL || "").trim();
   const start = Date.now();
-  if (!OPENCLAW_WS_URL) {
+  if (!rawUrl) {
     return makeResult(
       "OpenClaw Gateway",
       "PASS",
       "Not configured; Claude/GPT fallback is active",
       0,
+    );
+  }
+  let gatewayUrl: string;
+  try {
+    gatewayUrl = validateOpenClawGatewayUrl(rawUrl);
+  } catch (error) {
+    return makeResult(
+      "OpenClaw Gateway",
+      "FAIL",
+      error instanceof Error ? error.message : "Invalid or insecure gateway URL",
+      Date.now() - start,
     );
   }
   return new Promise<ProbeResult>((resolve) => {
@@ -178,7 +190,7 @@ export async function probeOpenClaw(): Promise<ProbeResult> {
 
     import("ws")
       .then(({ default: WebSocket }) => {
-        const ws = new WebSocket(OPENCLAW_WS_URL);
+        const ws = new WebSocket(gatewayUrl);
         ws.on("open", () => {
           clearTimeout(timer);
           ws.close();

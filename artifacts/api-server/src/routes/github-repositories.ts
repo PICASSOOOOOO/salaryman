@@ -10,6 +10,7 @@ import {
   fetchGithubProfile,
   GITHUB_REPOSITORY_SCOPES,
   resolveGithubRepositoryCreds,
+  safeGithubCallbackOrigin,
 } from "../lib/github-auth";
 import {
   approveGithubRepositoryChange,
@@ -48,12 +49,19 @@ function requestHost(req: Request): string {
 }
 
 function requestOrigin(req: Request): string {
-  const protocol = (req.get("x-forwarded-proto") || req.protocol || "https").split(",")[0].trim();
   const host = requestHost(req);
-  if (!host || !/^[A-Za-z0-9.-]+(?::\d+)?$/.test(host)) {
+  const forwardedProtocol = (req.get("x-forwarded-proto") || req.protocol || "https").split(",")[0].trim();
+  const configuredOrigins = [
+    process.env.APP_BASE_URL,
+    process.env.REPLIT_DEV_DOMAIN,
+    ...(process.env.REPLIT_DOMAINS?.split(",") ?? []),
+    ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost", "http://127.0.0.1", "http://[::1]"]),
+  ].filter((value): value is string => Boolean(value?.trim()));
+  const origin = safeGithubCallbackOrigin(host, forwardedProtocol, configuredOrigins);
+  if (!origin) {
     throw new PabloGithubError("Could not determine the app's secure GitHub callback URL.", 400);
   }
-  return `${protocol === "http" ? "http" : "https"}://${host}`;
+  return origin;
 }
 
 function cookieOptions(req: Request) {

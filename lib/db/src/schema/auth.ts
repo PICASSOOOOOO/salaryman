@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, jsonb, pgTable, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { blindIndexColumn, encryptedTextColumn } from "../encrypted-column";
 
 // (IMPORTANT) This table is the app-local identity and Replit Auth session store.
 export const sessionsTable = pgTable(
@@ -18,9 +19,10 @@ export const usersTable = pgTable("users", {
   // Immutable account-level identity for economy/banking records. Unlike a
   // profile id, this never changes when the user creates or switches characters.
   economicId: uuid("economic_id").notNull().defaultRandom(),
-  email: varchar("email").unique(),
-  firstName: varchar("first_name"),
-  lastName: varchar("last_name"),
+  email: encryptedTextColumn("email", "users.email").unique(),
+  emailIndex: blindIndexColumn("email_index", "users.email.index"),
+  firstName: encryptedTextColumn("first_name", "users.first_name"),
+  lastName: encryptedTextColumn("last_name", "users.last_name"),
   profileImageUrl: varchar("profile_image_url"),
   stripeConnectAccountId: varchar("stripe_connect_account_id", { length: 255 }),
   stripeConnectPayoutsEnabled: boolean("stripe_connect_payouts_enabled").notNull().default(false),
@@ -60,6 +62,7 @@ export const usersTable = pgTable("users", {
 }, (t) => [
   uniqueIndex("users_username_unique_idx").on(sql`lower(${t.username})`),
   uniqueIndex("users_economic_id_unique_idx").on(t.economicId),
+  uniqueIndex("users_email_index_unique_idx").on(t.emailIndex).where(sql`${t.emailIndex} IS NOT NULL`),
 ]);
 
 export type UpsertUser = typeof usersTable.$inferInsert;

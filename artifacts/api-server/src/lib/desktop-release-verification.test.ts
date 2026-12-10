@@ -1,55 +1,73 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { vi } from "vitest";
 import { verifyDesktopRelease } from "./desktop-release-verification";
 
 let directory: string;
-let archive: string;
 const bytes = Buffer.from("native release test fixture");
+const archiveNames = {
+  windows: "salaryman-office-windows-x86_64.zip",
+  macos: "salaryman-office-macos-arm64.zip",
+  linux: "salaryman-office-linux-x86_64.tar.gz",
+} as const;
+const archiveFor = (platform: keyof typeof archiveNames) =>
+  path.join(directory, "dist", "releases", archiveNames[platform]);
+
 beforeEach(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "desktop-release-"));
-  archive = path.join(directory, "game.zip");
-  await writeFile(archive, bytes);
+  vi.spyOn(process, "cwd").mockReturnValue(directory);
+  await mkdir(path.join(directory, "dist", "releases"), { recursive: true });
 });
-afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
-async function receipt(overrides: Record<string, unknown> = {}) {
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await rm(directory, { recursive: true, force: true });
+});
+async function addArchive(platform: keyof typeof archiveNames, overrides: Record<string, unknown> = {}) {
+  const archive = archiveFor(platform);
+  await writeFile(archive, bytes);
   await writeFile(`${archive}.verified.json`, JSON.stringify({
-    schema: 1, client: "godot", platform: "windows", pairedSmokePassed: true,
+    schema: 1, client: "godot", platform, pairedSmokePassed: true,
     bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
-    developerIdSigned: false, notarized: false, ...overrides,
+    developerIdSigned: platform === "macos", notarized: platform === "macos", ...overrides,
   }));
 }
 describe("desktop release verification", () => {
   it("rejects legacy archives without a receipt", async () => {
-    expect(await verifyDesktopRelease(archive, "windows")).toBe(false);
+    await writeFile(archiveFor("windows"), bytes);
+    expect(await verifyDesktopRelease("windows")).toBeNull();
   });
   it("accepts an exact verified archive", async () => {
-    await receipt();
-    expect(await verifyDesktopRelease(archive, "windows")).toBe(true);
+    await addArchive("windows");
+    expect(await verifyDesktopRelease("windows")).toBe(archiveFor("windows"));
   });
   it("rejects a replaced archive even when its size matches", async () => {
-    await receipt();
-    await writeFile(archive, Buffer.alloc(bytes.length));
-    expect(await verifyDesktopRelease(archive, "windows")).toBe(false);
+    await addArchive("windows");
+    await writeFile(archiveFor("windows"), Buffer.alloc(bytes.length));
+    expect(await verifyDesktopRelease("windows")).toBeNull();
   });
   it("rejects a receipt for another platform or failed smoke test", async () => {
-    await receipt();
-    expect(await verifyDesktopRelease(archive, "linux")).toBe(false);
-    await receipt({ pairedSmokePassed: false });
-    expect(await verifyDesktopRelease(archive, "windows")).toBe(false);
+    await addArchive("windows");
+    expect(await verifyDesktopRelease("linux")).toBeNull();
+    await addArchive("windows", { pairedSmokePassed: false });
+    expect(await verifyDesktopRelease("windows")).toBeNull();
   });
   it("requires both Mac signing and notarization", async () => {
-    await receipt({ platform: "macos" });
-    expect(await verifyDesktopRelease(archive, "macos")).toBe(false);
-    await receipt({ platform: "macos", developerIdSigned: true });
-    expect(await verifyDesktopRelease(archive, "macos")).toBe(false);
-    await receipt({ platform: "macos", developerIdSigned: true, notarized: true });
-    expect(await verifyDesktopRelease(archive, "macos")).toBe(true);
+    await addArchive("macos", { developerIdSigned: false, notarized: false });
+    expect(await verifyDesktopRelease("macos")).toBeNull();
+    await addArchive("macos", { developerIdSigned: true, notarized: false });
+    expect(await verifyDesktopRelease("macos")).toBeNull();
+    await addArchive("macos", { developerIdSigned: true, notarized: true });
+    expect(await verifyDesktopRelease("macos")).toBe(archiveFor("macos"));
   });
   it("fails closed on malformed receipts", async () => {
+    const archive = archiveFor("windows");
     await writeFile(`${archive}.verified.json`, "not json");
-    expect(await verifyDesktopRelease(archive, "windows")).toBe(false);
+    expect(await verifyDesktopRelease("windows")).toBeNull();
+  });
+  it("rejects unknown platforms before resolving a file path", async () => {
+    expect(await verifyDesktopRelease("../../etc/passwd" as never)).toBeNull();
   });
 });

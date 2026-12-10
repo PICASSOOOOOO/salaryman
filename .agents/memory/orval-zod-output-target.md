@@ -3,8 +3,8 @@ name: Orval Zod output target
 description: Keep generated validators compatible with the workspace's Zod runtime.
 ---
 
-Pin Orval's Zod output to version 3 while `@workspace/api-zod` uses Zod 3.
+Pin Orval's Zod output to version 4 while `@workspace/api-zod` uses Zod 4.
 
-**Why:** Orval 8.28 emitted Zod 4-only calls such as `zod.int()` and `zod.looseObject()` when it selected the output target automatically. Zod 3 does not provide those runtime methods, so importing generated validators crashed the API server before it could listen.
+**Why:** Zod 3 had a high-severity denial-of-service advisory with no patched Zod 3 release. The workspace intentionally migrated to Zod 4; leaving Orval's target on 3 makes generated coercion schemas incompatible with Zod 4, while relying on auto-selection can emit output that does not match the installed runtime.
 
-**How to apply:** Keep the explicit Zod 3 version in the Orval config. After changing the OpenAPI spec, regenerate the clients and smoke-start the API server. Only switch the target as part of an intentional Zod dependency migration.
+**How to apply:** Keep the explicit Zod 4 version in the Orval config. After changing the OpenAPI spec, regenerate the clients, run workspace typecheck and API-Zod tests, then smoke-start the API server.

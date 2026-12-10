@@ -29,6 +29,7 @@ import { DeviceControlBridge } from "@/components/DeviceControlBridge";
 import { DeferredChatPanel } from "@/components/DeferredChatPanel";
 import { SignInPage } from "@/components/SignInPrompt";
 import { PHONE_ROUTE_TO_TAB } from "@/pages/phone/CalllHomeContext";
+import { stopLoadedEngineAudio } from "@/lib/audio-bus";
 
 import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
@@ -378,46 +379,11 @@ function AppShell() {
   }, []);
 
   const pathname = location.split("?")[0];
-  useEffect(() => {
-    // Warm Pablo's optional route only when the browser is idle and the
-    // connection is suitable. Avoid spending mobile data on users who may
-    // never open it, especially on data-saver and slower networks.
-    if (pathname !== "/") return;
-    const connection = (navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string };
-    }).connection;
-    if (connection?.saveData || (connection?.effectiveType && connection.effectiveType !== "4g")) return;
-
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    if (idleWindow.requestIdleCallback) {
-      const handle = idleWindow.requestIdleCallback(() => { void loadPabloTerminal(); }, { timeout: 2500 });
-      return () => idleWindow.cancelIdleCallback?.(handle);
-    }
-
-    const timer = window.setTimeout(() => { void loadPabloTerminal(); }, 1500);
-    return () => window.clearTimeout(timer);
-  }, [pathname]);
   // ── Route-change audio backstop ────────────────────────────────────────────
-  // Pages own starting their background audio and stopping it on unmount, but a
-  // page that forgets to clean up would leak its procedural score/bed (module
-  // singletons in soundEngine survive route changes) into the next route. On
-  // every navigation, force-stop the engine background tiers the DESTINATION
-  // route does not legitimately run. The destination's own mount effects restart
-  // whatever it needs, and soundEngine's running-flag guards make a redundant
-  // stop a no-op, so this never fights the page that owns the route. The radio /
-  // Hummingbird and the global Shadow Radio HTMLAudio tiers self-clean through
-  // the background coordinator, so
-  // they are handled by the coordinator's claim/release, not stopped here.
+  // Stop any procedural soundEngine audio that was already loaded on a prior
+  // route without eagerly importing the soundEngine chunk on initial load.
   useEffect(() => {
-    let cancelled = false;
-    void import("@/soundEngine").then(({ stopAllBackgroundAudio }) => {
-      if (cancelled) return;
-      stopAllBackgroundAudio();
-    });
-    return () => { cancelled = true; };
+    stopLoadedEngineAudio();
   }, [pathname]);
 
   const isRootRoute = pathname === "/";
@@ -949,7 +915,7 @@ function ReplitAuthPage() {
         />
         <span className="font-mono text-sm tracking-[0.2em] text-black">SALARYMAN</span>
         <span className="border border-black px-1.5 py-0.5 font-mono text-[8px] tracking-[0.12em] text-black">
-          ALPHA {typeof __BUILD_LABEL__ !== 'undefined' ? __BUILD_LABEL__ : 'DEV'}
+          {typeof __BUILD_LABEL__ !== 'undefined' ? __BUILD_LABEL__ : 'DEV'}
         </span>
       </div>
     </header>

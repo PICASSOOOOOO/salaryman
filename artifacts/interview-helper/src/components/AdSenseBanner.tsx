@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const PUBLISHER_ID = "ca-pub-5927169933397652";
 const ADSENSE_SCRIPT_ID = "salaryman-adsense-script";
@@ -9,6 +9,18 @@ declare global {
   interface Window {
     adsbygoogle?: Array<Record<string, unknown>>;
   }
+}
+
+export type AdSlotFillStatus = "pending" | "filled" | "unfilled";
+
+export function readAdSlotFillStatus(insElement: HTMLElement | null): AdSlotFillStatus {
+  if (!insElement) return "pending";
+  const status = insElement.getAttribute("data-ad-status");
+  if (status === "filled") return "filled";
+  if (status === "unfilled") return "unfilled";
+  const frame = insElement.querySelector("iframe");
+  if (frame && frame.getBoundingClientRect().height > 0) return "filled";
+  return "pending";
 }
 
 function isPabloNebulaRoute(pathname: string): boolean {
@@ -42,6 +54,7 @@ export default function AdSenseBanner({
 }: AdSenseBannerProps) {
   const slotId = (import.meta.env.VITE_ADSENSE_SLOT_ID ?? "").trim();
   const adRef = useRef<HTMLModElement | null>(null);
+  const [fillStatus, setFillStatus] = useState<AdSlotFillStatus>("pending");
   const eligible = !isAuthLoading && !isAuthenticated && !isEmbed && isAdEligiblePath(pathname) && Boolean(slotId);
 
   useLayoutEffect(() => {
@@ -55,17 +68,45 @@ export default function AdSenseBanner({
   }, [pathname]);
 
   useEffect(() => {
+    setFillStatus("pending");
+  }, [eligible, pathname, slotId]);
+
+  useEffect(() => {
     if (!eligible) return;
+    const adNode = adRef.current;
+    if (!adNode) return;
 
     let script = document.querySelector<HTMLScriptElement>(ADSENSE_SCRIPT_SELECTOR);
     let active = true;
 
+    const syncFillStatus = () => {
+      if (!active) return;
+      const next = readAdSlotFillStatus(adRef.current);
+      setFillStatus((prev) => (prev === next ? prev : next));
+    };
+
+    const observer = typeof MutationObserver !== "undefined"
+      ? new MutationObserver(syncFillStatus)
+      : null;
+    observer?.observe(adNode, {
+      attributes: true,
+      attributeFilter: ["data-ad-status"],
+      childList: true,
+      subtree: true,
+    });
+
     const requestAd = () => {
       if (!active || !adRef.current) return;
+      // Avoid pushing twice into the same <ins> node (which triggers AdSense 400/TagError).
+      if (adRef.current.getAttribute("data-adsbygoogle-status")) {
+        syncFillStatus();
+        return;
+      }
       try {
         (window.adsbygoogle ??= []).push({});
       } catch (error) {
         console.warn("[AdSense] Ad slot could not be initialized.", error);
+        if (active) setFillStatus("unfilled");
       }
     };
     const onLoad = () => {
@@ -74,6 +115,7 @@ export default function AdSenseBanner({
     };
     const onError = () => {
       if (script) script.remove();
+      if (active) setFillStatus("unfilled");
     };
 
     if (!script) {
@@ -94,6 +136,7 @@ export default function AdSenseBanner({
 
     return () => {
       active = false;
+      observer?.disconnect();
       script?.removeEventListener("load", onLoad);
       script?.removeEventListener("error", onError);
       // A failed script is removed above; successful scripts remain cached so
@@ -101,11 +144,18 @@ export default function AdSenseBanner({
     };
   }, [eligible, pathname, slotId]);
 
-  if (!eligible) return null;
+  if (!eligible || fillStatus === "unfilled") return null;
+
+  const isFilled = fillStatus === "filled";
 
   return (
-    <aside className="adsense-banner" aria-label="Advertisement">
+    <aside
+      className={isFilled ? "adsense-banner" : "adsense-banner adsense-banner--pending"}
+      aria-label="Advertisement"
+      aria-hidden={!isFilled}
+    >
       <ins
+        key={`${pathname}:${slotId}`}
         ref={adRef}
         className="adsbygoogle"
         style={{ display: "block", width: "100%" }}
@@ -114,7 +164,7 @@ export default function AdSenseBanner({
         data-ad-format="auto"
         data-full-width-responsive="true"
       />
-      <span className="adsense-banner-label">Advertisement</span>
+      {isFilled && <span className="adsense-banner-label">Advertisement</span>}
     </aside>
   );
 }

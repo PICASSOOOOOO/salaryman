@@ -15,6 +15,8 @@ import {
   type MarketDataProviderId,
 } from "@workspace/db";
 import { encryptCredentials, decryptCredentials } from "../lib/bot-crypto";
+import { CUSTOM_STRATEGY_TYPE, parseCustomStrategyParams } from "../lib/custom-strategy";
+import { DAY_TRADER_STRATEGY_TYPE, parseDayTraderConfig } from "../lib/day-trader";
 import { buildAuthUrl, exchangeCodeForTokens, getAccounts, generatePkce, type SchwabPosition } from "../lib/schwab-api";
 import { activateKillSwitch, deactivateKillSwitch, convertPortfolioTotalUsd } from "../lib/trade-risk-manager";
 import { startBot } from "../lib/bot-engine";
@@ -119,6 +121,18 @@ router.put("/bots/:id/trading/account", requireAuth, async (req, res) => {
     if (!bot) { res.status(404).json({ error: "Bot not found" }); return; }
 
     const { isPaperMode } = req.body;
+    if (!hasTradingPermission(bot, "trading_paper", "trading_execute")) {
+      res.status(403).json({ error: "Bot does not have trading permissions" });
+      return;
+    }
+    if (isPaperMode !== undefined && typeof isPaperMode !== "boolean") {
+      res.status(400).json({ error: "isPaperMode must be a boolean" });
+      return;
+    }
+    if (isPaperMode === false && !bot.permissions.includes("trading_execute")) {
+      res.status(403).json({ error: "Live trading requires the trading_execute permission" });
+      return;
+    }
 
     const [existing] = await db
       .select()
@@ -161,6 +175,14 @@ router.post("/bots/:id/trading/account/paper-mode", requireAuth, async (req, res
     }
 
     const { isPaperMode } = req.body;
+    if (typeof isPaperMode !== "boolean") {
+      res.status(400).json({ error: "isPaperMode must be a boolean" });
+      return;
+    }
+    if (isPaperMode === false && !bot.permissions.includes("trading_execute")) {
+      res.status(403).json({ error: "Live trading requires the trading_execute permission" });
+      return;
+    }
 
     const [existingAccount] = await db
       .select()
@@ -358,6 +380,10 @@ router.post("/bots/:id/trading/strategies", requireAuth, async (req, res) => {
     const botId = parseInt(parseParam(req.params.id), 10);
     const bot = await getOwnedBot(botId, userId);
     if (!bot) { res.status(404).json({ error: "Bot not found" }); return; }
+    if (!hasTradingPermission(bot, "trading_paper", "trading_execute")) {
+      res.status(403).json({ error: "Bot does not have trading permissions" });
+      return;
+    }
 
     const {
       strategyType, enabled, parameters,
@@ -366,6 +392,18 @@ router.post("/bots/:id/trading/strategies", requireAuth, async (req, res) => {
     } = req.body;
 
     if (!strategyType) { res.status(400).json({ error: "strategyType is required" }); return; }
+
+    let savedParameters = parameters;
+    if (strategyType === CUSTOM_STRATEGY_TYPE && parameters !== undefined) {
+      const parsed = parseCustomStrategyParams(parameters);
+      if (!parsed.ok) { res.status(400).json({ error: parsed.error }); return; }
+      savedParameters = parsed.params;
+    }
+    if (strategyType === DAY_TRADER_STRATEGY_TYPE) {
+      const parsed = parseDayTraderConfig(parameters ?? {});
+      if (!parsed.ok) { res.status(400).json({ error: parsed.error }); return; }
+      savedParameters = parsed.config;
+    }
 
     const existing = await db
       .select()
@@ -377,7 +415,7 @@ router.post("/bots/:id/trading/strategies", requireAuth, async (req, res) => {
         .update(botTradeStrategiesTable)
         .set({
           enabled: enabled ?? existing[0].enabled,
-          parameters: parameters ?? existing[0].parameters,
+          parameters: savedParameters ?? existing[0].parameters,
           maxDailyLoss: maxDailyLoss ?? existing[0].maxDailyLoss,
           maxDailyLossPercent: maxDailyLossPercent ?? existing[0].maxDailyLossPercent,
           maxPositionSize: maxPositionSize ?? existing[0].maxPositionSize,
@@ -395,7 +433,7 @@ router.post("/bots/:id/trading/strategies", requireAuth, async (req, res) => {
           botId,
           strategyType,
           enabled: enabled ?? false,
-          parameters: parameters ?? {},
+          parameters: savedParameters ?? {},
           maxDailyLoss: maxDailyLoss ?? 500,
           maxDailyLossPercent: maxDailyLossPercent ?? 5,
           maxPositionSize: maxPositionSize ?? 1000,
@@ -419,12 +457,33 @@ router.put("/bots/:id/trading/strategies/:strategyId", requireAuth, async (req, 
     const strategyId = parseInt(parseParam(req.params.strategyId), 10);
     const bot = await getOwnedBot(botId, userId);
     if (!bot) { res.status(404).json({ error: "Bot not found" }); return; }
+    if (!hasTradingPermission(bot, "trading_paper", "trading_execute")) {
+      res.status(403).json({ error: "Bot does not have trading permissions" });
+      return;
+    }
 
     const updates: Record<string, unknown> = {};
     const allowed = ["enabled", "parameters", "maxDailyLoss", "maxDailyLossPercent", "maxPositionSize",
       "maxConcurrentTrades", "stopLossPercent", "trailingStopPercent", "killSwitch"];
     for (const key of allowed) {
       if (req.body[key] !== undefined) updates[key] = req.body[key];
+    }
+
+    if (updates.parameters !== undefined) {
+      const [current] = await db
+        .select({ strategyType: botTradeStrategiesTable.strategyType })
+        .from(botTradeStrategiesTable)
+        .where(and(eq(botTradeStrategiesTable.id, strategyId), eq(botTradeStrategiesTable.botId, botId)));
+      if (current?.strategyType === CUSTOM_STRATEGY_TYPE) {
+        const parsed = parseCustomStrategyParams(updates.parameters);
+        if (!parsed.ok) { res.status(400).json({ error: parsed.error }); return; }
+        updates.parameters = parsed.params;
+      }
+      if (current?.strategyType === DAY_TRADER_STRATEGY_TYPE) {
+        const parsed = parseDayTraderConfig(updates.parameters);
+        if (!parsed.ok) { res.status(400).json({ error: parsed.error }); return; }
+        updates.parameters = parsed.config;
+      }
     }
 
     const [updated] = await db
@@ -565,6 +624,12 @@ router.get("/trading/markets", (_req: Request, res: Response) => {
 
 router.post("/bots/:id/trading/risk-profile", requireAuth, async (req: Request, res: Response) => {
   const botId = Number(req.params.id);
+  const bot = await getOwnedBot(botId, getUserId(req));
+  if (!bot) { res.status(404).json({ error: "Bot not found" }); return; }
+  if (!hasTradingPermission(bot, "trading_paper", "trading_execute")) {
+    res.status(403).json({ error: "Bot does not have trading permissions" });
+    return;
+  }
   const { profile } = req.body;
   if (!profile || !RISK_PROFILES[profile as keyof typeof RISK_PROFILES]) {
     res.status(400).json({ error: "Invalid risk profile. Must be conservative, moderate, or aggressive." });
@@ -741,7 +806,15 @@ router.post("/bots/:id/trading/brokers", requireAuth, async (req, res) => {
 
     const entry = getBrokerCatalogEntry(broker as BrokerId);
     // Paper-only brokers can never go live.
+    if (isPaperMode !== undefined && typeof isPaperMode !== "boolean") {
+      res.status(400).json({ error: "isPaperMode must be a boolean" });
+      return;
+    }
     const paperMode = entry.paperOnly ? true : (isPaperMode ?? true);
+    if (!paperMode && !bot.permissions.includes("trading_execute")) {
+      res.status(403).json({ error: "Live trading requires the trading_execute permission" });
+      return;
+    }
 
     // Validate required setup fields.
     for (const field of entry.setupFields) {

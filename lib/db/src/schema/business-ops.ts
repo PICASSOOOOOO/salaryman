@@ -1,19 +1,20 @@
 import { pgTable, serial, varchar, text, integer, timestamp, index, numeric, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { encryptedTextColumn } from "../encrypted-column";
 
 export const timeEntriesTable = pgTable("time_entries", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull(),
   employeeId: integer("employee_id"),
-  employeeName: varchar("employee_name", { length: 200 }).notNull().default(""),
+  employeeName: encryptedTextColumn("employee_name", "time_entries.employee_name").notNull().default(""),
   date: varchar("date", { length: 20 }).notNull(),
   clockIn: varchar("clock_in", { length: 10 }).notNull(),
   clockOut: varchar("clock_out", { length: 10 }),
   hoursWorked: numeric("hours_worked", { precision: 6, scale: 2 }).default("0"),
   hourlyRate: numeric("hourly_rate", { precision: 10, scale: 2 }).default("0"),
-  project: varchar("project", { length: 200 }).notNull().default(""),
-  description: text("description").notNull().default(""),
+  project: encryptedTextColumn("project", "time_entries.project").notNull().default(""),
+  description: encryptedTextColumn("description", "time_entries.description").notNull().default(""),
   billable: boolean("billable").notNull().default(true),
   status: varchar("status", { length: 20 }).notNull().default("active"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -31,21 +32,20 @@ export type TimeEntry = typeof timeEntriesTable.$inferSelect;
 export const businessTasksTable = pgTable("business_tasks", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull(),
-  title: varchar("title", { length: 300 }).notNull(),
-  description: text("description").notNull().default(""),
+  title: encryptedTextColumn("title", "business_tasks.title").notNull(),
+  description: encryptedTextColumn("description", "business_tasks.description").notNull().default(""),
   status: varchar("status", { length: 30 }).notNull().default("todo"),
   priority: varchar("priority", { length: 20 }).notNull().default("medium"),
-  assignee: varchar("assignee", { length: 200 }).notNull().default(""),
+  assignee: encryptedTextColumn("assignee", "business_tasks.assignee").notNull().default(""),
   dueDate: varchar("due_date", { length: 20 }),
-  project: varchar("project", { length: 200 }).notNull().default(""),
-  tags: varchar("tags", { length: 500 }).notNull().default(""),
+  project: encryptedTextColumn("project", "business_tasks.project").notNull().default(""),
+  tags: encryptedTextColumn("tags", "business_tasks.tags").notNull().default(""),
   completedAt: timestamp("completed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (t) => [
   index("business_tasks_user_id_idx").on(t.userId),
   index("business_tasks_status_idx").on(t.status),
-  index("business_tasks_assignee_idx").on(t.assignee),
   index("business_tasks_due_date_idx").on(t.dueDate),
 ]);
 
@@ -56,9 +56,9 @@ export type BusinessTask = typeof businessTasksTable.$inferSelect;
 export const announcementsTable = pgTable("announcements", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull(),
-  authorName: varchar("author_name", { length: 200 }).notNull().default(""),
-  title: varchar("title", { length: 300 }).notNull(),
-  content: text("content").notNull().default(""),
+  authorName: encryptedTextColumn("author_name", "announcements.author_name").notNull().default(""),
+  title: encryptedTextColumn("title", "announcements.title").notNull(),
+  content: encryptedTextColumn("content", "announcements.content").notNull().default(""),
   category: varchar("category", { length: 50 }).notNull().default("general"),
   pinned: boolean("pinned").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -75,8 +75,8 @@ export type Announcement = typeof announcementsTable.$inferSelect;
 export const estimatesTable = pgTable("estimates", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull(),
-  clientName: varchar("client_name", { length: 200 }).notNull(),
-  clientEmail: varchar("client_email", { length: 300 }).notNull().default(""),
+  clientName: encryptedTextColumn("client_name", "estimates.client_name").notNull(),
+  clientEmail: encryptedTextColumn("client_email", "estimates.client_email").notNull().default(""),
   estimateNumber: varchar("estimate_number", { length: 50 }).notNull().default(""),
   status: varchar("status", { length: 20 }).notNull().default("draft"),
   issueDate: varchar("issue_date", { length: 20 }).notNull(),
@@ -84,15 +84,14 @@ export const estimatesTable = pgTable("estimates", {
   subtotal: numeric("subtotal", { precision: 12, scale: 2 }).notNull().default("0"),
   taxRate: numeric("tax_rate", { precision: 5, scale: 2 }).notNull().default("0"),
   total: numeric("total", { precision: 12, scale: 2 }).notNull().default("0"),
-  notes: text("notes").notNull().default(""),
-  lineItems: text("line_items").notNull().default("[]"),
+  notes: encryptedTextColumn("notes", "estimates.notes").notNull().default(""),
+  lineItems: encryptedTextColumn("line_items", "estimates.line_items").notNull().default("[]"),
   convertedToInvoiceId: integer("converted_to_invoice_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (t) => [
   index("estimates_user_id_idx").on(t.userId),
   index("estimates_status_idx").on(t.status),
-  index("estimates_client_idx").on(t.clientName),
 ]);
 
 export const insertEstimateSchema = createInsertSchema(estimatesTable).omit({ id: true, createdAt: true, updatedAt: true });
@@ -102,16 +101,16 @@ export type Estimate = typeof estimatesTable.$inferSelect;
 export const vendorsTable = pgTable("vendors", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull(),
-  name: varchar("name", { length: 200 }).notNull(),
-  contactName: varchar("contact_name", { length: 200 }).notNull().default(""),
-  email: varchar("email", { length: 300 }).notNull().default(""),
-  phone: varchar("phone", { length: 50 }).notNull().default(""),
-  address: text("address").notNull().default(""),
+  name: encryptedTextColumn("name", "vendors.name").notNull(),
+  contactName: encryptedTextColumn("contact_name", "vendors.contact_name").notNull().default(""),
+  email: encryptedTextColumn("email", "vendors.email").notNull().default(""),
+  phone: encryptedTextColumn("phone", "vendors.phone").notNull().default(""),
+  address: encryptedTextColumn("address", "vendors.address").notNull().default(""),
   category: varchar("category", { length: 80 }).notNull().default("general"),
-  website: varchar("website", { length: 500 }).notNull().default(""),
-  taxId: varchar("tax_id", { length: 50 }).notNull().default(""),
+  website: encryptedTextColumn("website", "vendors.website").notNull().default(""),
+  taxId: encryptedTextColumn("tax_id", "vendors.tax_id").notNull().default(""),
   paymentTerms: varchar("payment_terms", { length: 50 }).notNull().default("net-30"),
-  notes: text("notes").notNull().default(""),
+  notes: encryptedTextColumn("notes", "vendors.notes").notNull().default(""),
   status: varchar("status", { length: 20 }).notNull().default("active"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

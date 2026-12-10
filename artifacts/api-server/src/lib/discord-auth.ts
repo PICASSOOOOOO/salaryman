@@ -193,8 +193,7 @@ export async function assignGuildRole(params: {
       { method: "PUT", headers: { Authorization: `Bot ${botToken}` } },
     );
     if (res.status === 204) return "assigned";
-    const text = await res.text();
-    console.error(`[Auth] Discord role assign failed: ${res.status} ${text}`);
+    console.error(`[Auth] Discord role assign failed: ${res.status}`);
     return "failed";
   } catch (err) {
     console.error(
@@ -234,8 +233,7 @@ export async function removeGuildRole(params: {
     if (res.status === 204) return "removed";
     // 404 = the user isn't a guild member (already left) — nothing to do.
     if (res.status === 404) return "not_member";
-    const text = await res.text();
-    console.error(`[Auth] Discord role remove failed: ${res.status} ${text}`);
+    console.error(`[Auth] Discord role remove failed: ${res.status}`);
     return "failed";
   } catch (err) {
     console.error(

@@ -785,40 +785,15 @@ router.get("/construction/:id/labor-summary", async (req: Request, res: Response
       .from(constructionLaborLogTable)
       .where(eq(constructionLaborLogTable.projectId, projectId));
 
-    // Optional name search over @username / first name. The breakdown rows are
-    // grouped per laborer, so the filter is applied in WHERE (pre-aggregation).
     const baseCond = and(
       eq(constructionLaborLogTable.projectId, projectId),
       eq(constructionLaborLogTable.wasDebtor, true),
     );
-    const rowWhere = q
-      ? and(
-          baseCond,
-          or(
-            ilike(usersTable.username, `%${q}%`),
-            ilike(usersTable.firstName, `%${q}%`),
-          ),
-        )
-      : baseCond;
-
-    // Count of debtor laborers matching the filter — drives pagination + header.
     const [debtorLaborerCount] = await db
       .select({ count: sql<number>`COUNT(DISTINCT ${constructionLaborLogTable.laborerId})::int` })
       .from(constructionLaborLogTable)
-      .leftJoin(usersTable, eq(usersTable.id, constructionLaborLogTable.laborerId))
-      .where(rowWhere);
-    const matchedLaborers = debtorLaborerCount?.count ?? 0;
-
-    // Unfiltered distinct-debtor count for the stat tiles / breakdown header.
-    let totalDebtorLaborers = matchedLaborers;
-    if (q) {
-      const [allCount] = await db
-        .select({ count: sql<number>`COUNT(DISTINCT ${constructionLaborLogTable.laborerId})::int` })
-        .from(constructionLaborLogTable)
-        .where(baseCond);
-      totalDebtorLaborers = allCount?.count ?? 0;
-    }
-    const totalPages = Math.max(1, Math.ceil(matchedLaborers / limit));
+      .where(baseCond);
+    const totalDebtorLaborers = debtorLaborerCount?.count ?? 0;
 
     // Sort expression: by most recent shift (default), shift count, or debt forgiven.
     const order = (() => {
@@ -828,9 +803,7 @@ router.get("/construction/:id/labor-summary", async (req: Request, res: Response
     })();
     const orderBy = dir === "asc" ? asc(order) : desc(order);
 
-    // Per-laborer breakdown for debtor shifts, aggregated, with user display info
-    const laborerRows = await db
-      .select({
+    const laborerProjection = {
         laborerId: constructionLaborLogTable.laborerId,
         shifts: sql<number>`COUNT(*)::int`,
         totalUnits: sql<number>`COALESCE(SUM(${constructionLaborLogTable.units}),0)::int`,
@@ -838,18 +811,43 @@ router.get("/construction/:id/labor-summary", async (req: Request, res: Response
         lastShiftAt: sql<string>`MAX(${constructionLaborLogTable.createdAt})::text`,
         username: usersTable.username,
         firstName: usersTable.firstName,
-      })
+      };
+    const laborerQuery = () => db
+      .select(laborerProjection)
       .from(constructionLaborLogTable)
       .leftJoin(usersTable, eq(usersTable.id, constructionLaborLogTable.laborerId))
-      .where(rowWhere)
+      .where(baseCond);
+    const laborerGroup = () => laborerQuery()
       .groupBy(
         constructionLaborLogTable.laborerId,
         usersTable.username,
         usersTable.firstName,
       )
-      .orderBy(orderBy, asc(constructionLaborLogTable.laborerId))
-      .limit(limit)
-      .offset(offset);
+      .orderBy(orderBy, asc(constructionLaborLogTable.laborerId));
+
+    const pageResult = await (async () => {
+      const query = laborerGroup();
+      if (q) {
+        // Profile names are encrypted in storage. Filter decrypted names after
+        // the project-scoped aggregation so search still matches old behavior.
+        const normalizedQuery = q.toLocaleLowerCase();
+        const matchingRows = await query;
+        const filteredRows = matchingRows.filter((row) =>
+          (row.username ?? "").toLocaleLowerCase().includes(normalizedQuery)
+          || (row.firstName ?? "").toLocaleLowerCase().includes(normalizedQuery)
+        );
+        return {
+          rows: filteredRows.slice(offset, offset + limit),
+          matched: filteredRows.length,
+        };
+      }
+      return {
+        rows: await query.limit(limit).offset(offset),
+        matched: totalDebtorLaborers,
+      };
+    })();
+    const { rows: laborerRows, matched: matchedLaborers } = pageResult;
+    const totalPages = Math.max(1, Math.ceil(matchedLaborers / limit));
 
     // Build display names: prefer @username, then first name, then anonymized ID
     const laborers = laborerRows.map((r) => ({

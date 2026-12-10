@@ -9,9 +9,14 @@ import {
   usersTable,
   type ReferralInvite,
 } from "@workspace/db";
-import { eq, and, or, desc, sql } from "drizzle-orm";
+import { eq, and, or, desc, sql, inArray } from "drizzle-orm";
 import { getUncachableResendClient } from "../lib/resend";
 import { screenEmail } from "../lib/email-security";
+import {
+  hashReferralToken,
+  referralEmailIndexCandidates,
+  referralPhoneIndexCandidates,
+} from "../lib/referral-security";
 import twilio from "twilio";
 
 const router = Router();
@@ -66,6 +71,18 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function inviterDisplayName(user: { firstName?: string | null; email?: string | null }): string {
   return (user.firstName?.trim() || user.email?.split("@")[0] || "A friend").slice(0, 60);
+}
+
+function publicInvite(invite: ReferralInvite) {
+  return {
+    id: invite.id,
+    channel: invite.channel,
+    recipient: invite.targetEmail ?? invite.targetPhone,
+    status: invite.status,
+    note: invite.note,
+    createdAt: invite.createdAt,
+    acceptedAt: invite.acceptedAt,
+  };
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -174,6 +191,8 @@ async function convertInvite(inviteId: number, invitedUserId: string): Promise<C
         .set({
           status: "accepted",
           invitedUserId,
+          tokenHash: row.tokenHash ?? (row.token ? hashReferralToken(row.token) : null),
+          token: null,
           inviterRewardGranted: true,
           inviteeRewardGranted: true,
           acceptedAt: new Date(),
@@ -220,7 +239,10 @@ export async function reconcileReferralInvites(
       .where(
         and(
           eq(referralInvitesTable.channel, "email"),
-          eq(referralInvitesTable.targetEmail, email),
+          or(
+            inArray(referralInvitesTable.targetEmailIndex, referralEmailIndexCandidates(email)),
+            sql`${referralInvitesTable.targetEmail} = ${email}`,
+          ),
           eq(referralInvitesTable.status, "sent"),
         ),
       )
@@ -287,19 +309,27 @@ router.post("/referrals/send", async (req, res) => {
 
   // Dedupe: don't re-send (or re-create) an invite to an address this user has
   // already invited — re-inviting a converted address grants nothing extra.
-  const targetCol = ch === "email" ? referralInvitesTable.targetEmail : referralInvitesTable.targetPhone;
   const targetVal = ch === "email" ? targetEmail! : targetPhone!;
+  const targetMatch = ch === "email"
+    ? or(
+      inArray(referralInvitesTable.targetEmailIndex, referralEmailIndexCandidates(targetVal)),
+      sql`${referralInvitesTable.targetEmail} = ${targetVal}`,
+    )
+    : or(
+      inArray(referralInvitesTable.targetPhoneIndex, referralPhoneIndexCandidates(targetVal)),
+      sql`${referralInvitesTable.targetPhone} = ${targetVal}`,
+    );
   const [existing] = await db
     .select()
     .from(referralInvitesTable)
-    .where(and(eq(referralInvitesTable.inviterUserId, userId), eq(targetCol, targetVal)))
+    .where(and(eq(referralInvitesTable.inviterUserId, userId), targetMatch))
     .limit(1);
   if (existing) {
     if (existing.status === "accepted") {
       res.status(409).json({ error: "That contact already joined from your invite." });
       return;
     }
-    res.status(409).json({ error: "You've already invited that contact.", invite: existing });
+      res.status(409).json({ error: "You've already invited that contact.", invite: publicInvite(existing) });
     return;
   }
 
@@ -312,8 +342,11 @@ router.post("/referrals/send", async (req, res) => {
         inviterUserId: userId,
         channel: ch,
         targetEmail,
+        targetEmailIndex: targetEmail,
         targetPhone,
-        token,
+        targetPhoneIndex: targetPhone,
+        token: null,
+        tokenHash: hashReferralToken(token),
         note: cleanNote,
         status: "sent",
       })
@@ -362,11 +395,11 @@ router.post("/referrals/send", async (req, res) => {
       await sms.messages.create({
         from: fromNumber,
         to: targetPhone!,
-        body: `${inviterName} invited you to play SALARYMAN free — you both earn a reward when you join.${personal}\n${inviteUrl}`,
+        body: `Someone invited you to play SALARYMAN free — you both earn a reward when you join.${personal}\n${inviteUrl}`,
       });
     }
   } catch (err: any) {
-    console.error("[Referrals] send failed:", err?.message ?? err);
+    console.error("[Referrals] send failed:", err?.name ?? "Unknown error");
     // Roll back the invite record so the user can retry cleanly.
     await db.delete(referralInvitesTable).where(eq(referralInvitesTable.id, invite.id));
     const msg = ch === "sms" && /not configured/i.test(err?.message ?? "")
@@ -376,7 +409,7 @@ router.post("/referrals/send", async (req, res) => {
     return;
   }
 
-  res.json({ ok: true, invite, inviteUrl });
+  res.json({ ok: true, invite: publicInvite(invite), inviteUrl });
 });
 
 // GET /api/referrals/mine — the caller's sent invites + reward summary.
@@ -393,15 +426,7 @@ router.get("/referrals/mine", async (req, res) => {
   const accepted = invites.filter((i) => i.status === "accepted");
   const rewardsEarned = accepted.filter((i) => i.inviterRewardGranted).length;
   res.json({
-    invites: invites.map((i) => ({
-      id: i.id,
-      channel: i.channel,
-      recipient: i.targetEmail ?? i.targetPhone,
-      status: i.status,
-      note: i.note,
-      createdAt: i.createdAt,
-      acceptedAt: i.acceptedAt,
-    })),
+    invites: invites.map(publicInvite),
     counts: {
       sent: invites.length,
       accepted: accepted.length,
@@ -419,7 +444,7 @@ router.post("/referrals/accept", async (req, res) => {
   if (!requireAuth(req, res)) return;
   const userId = req.user.id;
   const { token } = (req.body ?? {}) as { token?: string };
-  if (!token) {
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token)) {
     res.status(400).json({ error: "token required" });
     return;
   }
@@ -427,7 +452,10 @@ router.post("/referrals/accept", async (req, res) => {
   const [invite] = await db
     .select()
     .from(referralInvitesTable)
-    .where(eq(referralInvitesTable.token, String(token)))
+    .where(or(
+      eq(referralInvitesTable.tokenHash, hashReferralToken(token)),
+      eq(referralInvitesTable.token, token),
+    ))
     .limit(1);
   if (!invite) {
     res.status(404).json({ error: "Invite not found" });

@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { eq, desc, and, inArray, or, sql } from "drizzle-orm";
+import { eq, desc, and, inArray, isNull, or, sql } from "drizzle-orm";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { getOpenAiTextModel } from "../lib/openai-models";
 import {
@@ -24,6 +24,12 @@ import { resolveUserCountry } from "../lib/phone-context";
 import { canUsePlatformTwilio } from "../lib/platform-twilio-access";
 import { hasRecordedSmsMarketingPermission } from "../lib/campaign-consent";
 import { verifyEmailOptOut } from "../lib/email-opt-out";
+import {
+  contactEmailIndexCandidates,
+  contactPhoneIndexCandidates,
+  normalizedEmailLookup,
+  normalizedPhoneLookup,
+} from "../lib/crm-data-indexes";
 
 const router = Router();
 
@@ -274,8 +280,8 @@ router.post("/campaigns/email/:id/send", async (req: Request, res: Response) => 
             resendMessageId: (result as any)?.data?.id || null,
           });
           sent++;
-        } catch (e: any) {
-          console.error("[campaigns] email send error for", contact.email, e.message);
+        } catch {
+          console.error("[campaigns] email send failed");
           await db.insert(emailCampaignRecipientsTable).values({
             campaignId: campaign.id,
             contactId: contact.id,
@@ -348,13 +354,27 @@ async function handleEmailUnsubscribe(req: Request, res: Response): Promise<void
         ));
     }
 
-    const contacts = await db
-      .select({ id: contactsTable.id })
-      .from(contactsTable)
-      .where(and(
-        eq(contactsTable.userId, ownerId),
-        sql`lower(trim(${contactsTable.email})) = ${normalizedEmail}`,
-      ));
+    const emailCandidates = contactEmailIndexCandidates(normalizedEmail);
+    const indexedContacts = emailCandidates.length
+      ? await db.select({ id: contactsTable.id }).from(contactsTable).where(and(
+          eq(contactsTable.userId, ownerId),
+          inArray(contactsTable.emailIndex, emailCandidates),
+        ))
+      : [];
+    const legacyContacts = indexedContacts.length
+      ? []
+      : await db.select({ id: contactsTable.id, email: contactsTable.email })
+          .from(contactsTable)
+          .where(and(
+            eq(contactsTable.userId, ownerId),
+            isNull(contactsTable.emailIndex),
+          ));
+    const contacts = [
+      ...indexedContacts,
+      ...legacyContacts.filter((contact) =>
+        normalizedEmailLookup(contact.email) === normalizedEmail,
+      ),
+    ];
     const contactIds = contacts.map((contact) => contact.id);
     if (contactIds.length) {
       const now = new Date();
@@ -694,8 +714,8 @@ router.post("/campaigns/sms/:id/send", async (req: Request, res: Response) => {
             twilioMessageSid: sentSms.message.twilioMessageSid,
           });
           sent++;
-        } catch (e: any) {
-          console.error("[campaigns] sms send error for", contact.phone, e.message);
+        } catch {
+          console.error("[campaigns] SMS send failed");
           await db.insert(smsCampaignRecipientsTable).values({
             campaignId: campaign.id,
             contactId: contact.id,
@@ -840,14 +860,25 @@ router.post("/sms/webhook/inbound", async (req: Request, res: Response) => {
     const owner = await resolveTelephonyOwner({ destinationNumber: toPhone });
     const ownerUserId = owner?.userId ?? null;
     const ownerOrgId = owner?.orgId ?? (ownerUserId ? (await resolveOrgForUser(ownerUserId))?.orgId ?? null : null);
-    const contacts = await db
-      .select()
-      .from(contactsTable)
-      .where(and(
-        eq(contactsTable.phone, fromPhone),
-        ...(ownerUserId ? [eq(contactsTable.userId, ownerUserId)] : []),
-      ))
-      .limit(1);
+    const phoneCandidates = contactPhoneIndexCandidates(fromPhone);
+    const contactOwnerFilter = ownerUserId ? [eq(contactsTable.userId, ownerUserId)] : [];
+    const indexedContacts = phoneCandidates.length
+      ? await db.select().from(contactsTable).where(and(
+          ...contactOwnerFilter,
+          inArray(contactsTable.phoneIndex, phoneCandidates),
+        )).limit(1)
+      : [];
+    const legacyContacts = indexedContacts.length
+      ? []
+      : await db.select().from(contactsTable).where(and(
+          ...contactOwnerFilter,
+          isNull(contactsTable.phoneIndex),
+        ));
+    const contacts = indexedContacts.length
+      ? indexedContacts
+      : legacyContacts.filter((contact) =>
+          normalizedPhoneLookup(contact.phone) === normalizedPhoneLookup(fromPhone),
+        ).slice(0, 1);
 
     const contact = contacts[0];
     const conversationUserId = ownerUserId ?? contact?.userId ?? null;

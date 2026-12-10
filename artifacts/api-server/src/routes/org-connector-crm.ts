@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import {
   db,
   crmCustomFieldsTable,
@@ -13,6 +13,7 @@ import {
   parseOrgConnectorBearer,
 } from "../lib/org-connector-auth";
 import { hasOrgConnectorScope } from "../lib/org-connectors";
+import { withLeadIndexes } from "../lib/crm-data-indexes";
 
 const router = Router();
 
@@ -148,16 +149,6 @@ router.get("/connectors/v1/crm/leads", async (req, res) => {
   const conditions = [eq(leadRecordsTable.orgId, principal.orgId)];
   const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 120) : "";
   const status = typeof req.query.status === "string" ? req.query.status : "";
-  if (search) {
-    const pattern = `%${search}%`;
-    conditions.push(or(
-      ilike(leadRecordsTable.name, pattern),
-      ilike(leadRecordsTable.email, pattern),
-      ilike(leadRecordsTable.phone, pattern),
-      ilike(leadRecordsTable.company, pattern),
-      ilike(leadRecordsTable.jobTitle, pattern),
-    )!);
-  }
   if (status) {
     if (!(LEAD_STATUSES as readonly string[]).includes(status)) {
       res.status(400).json({ error: `status must be one of: ${LEAD_STATUSES.join(", ")}` });
@@ -169,11 +160,19 @@ router.get("/connectors/v1/crm/leads", async (req, res) => {
   const offsetInput = Number.parseInt(String(req.query.offset ?? "0"), 10);
   const limit = Number.isFinite(limitInput) ? Math.min(Math.max(limitInput, 1), 200) : 100;
   const offset = Number.isFinite(offsetInput) ? Math.min(Math.max(offsetInput, 0), 10_000) : 0;
-  const leads = await db.select(PUBLIC_LEAD_FIELDS).from(leadRecordsTable)
+  const allLeads = await db.select(PUBLIC_LEAD_FIELDS).from(leadRecordsTable)
     .where(and(...conditions))
-    .orderBy(desc(leadRecordsTable.updatedAt))
-    .limit(limit)
-    .offset(offset);
+    .orderBy(desc(leadRecordsTable.updatedAt));
+  const matchingLeads = search
+    ? allLeads.filter((lead) => [
+        lead.name,
+        lead.phone,
+        lead.email,
+        lead.company,
+        lead.jobTitle,
+      ].some((value) => value.toLowerCase().includes(search.toLowerCase())))
+    : allLeads;
+  const leads = matchingLeads.slice(offset, offset + limit);
   res.json({ leads, limit, offset });
 });
 
@@ -216,7 +215,7 @@ router.post("/connectors/v1/crm/leads", async (req, res) => {
   }
 
   const lead = await db.transaction(async (tx) => {
-    const [created] = await tx.insert(leadRecordsTable).values({
+    const [created] = await tx.insert(leadRecordsTable).values(withLeadIndexes({
       orgId: principal.orgId,
       name: core.values!.name,
       phone: core.values!.phone ?? "",
@@ -227,7 +226,7 @@ router.post("/connectors/v1/crm/leads", async (req, res) => {
       source: `connector:${principal.appId}`,
       createdByUserId: `connector:${principal.appId}`,
       customFieldsJson: custom.value!,
-    }).returning(PUBLIC_LEAD_FIELDS);
+    })).returning(PUBLIC_LEAD_FIELDS);
     await tx.insert(orgConnectorActivityTable).values({
       orgId: principal.orgId,
       connectionId: principal.connectionId,
@@ -282,7 +281,7 @@ router.patch("/connectors/v1/crm/leads/:id", async (req, res) => {
   }
 
   const lead = await db.transaction(async (tx) => {
-    const [updated] = await tx.update(leadRecordsTable).set(updates)
+    const [updated] = await tx.update(leadRecordsTable).set(withLeadIndexes(updates))
       .where(and(eq(leadRecordsTable.id, id), eq(leadRecordsTable.orgId, principal.orgId)))
       .returning(PUBLIC_LEAD_FIELDS);
     if (!updated) return null;

@@ -46,7 +46,7 @@ function buildApp(): Express {
 }
 
 async function createUser(email: string): Promise<string> {
-  const [row] = await db.insert(usersTable).values({ email }).returning({ id: usersTable.id });
+  const [row] = await db.insert(usersTable).values({ email, emailIndex: email }).returning({ id: usersTable.id });
   createdUserIds.push(row.id);
   return row.id;
 }

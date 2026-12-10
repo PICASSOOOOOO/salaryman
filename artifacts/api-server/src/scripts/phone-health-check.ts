@@ -9,16 +9,19 @@
  * Run: pnpm --filter @workspace/api-server run health:phone
  *
  * Optional env overrides:
- *   HEALTH_CHECK_BASE_URL    - base URL to probe (default https://picassoo.app)
+ *   HEALTH_CHECK_BASE_URL    - base URL to probe (default https://salaryman.io)
  *   PHONE_HEALTH_ALERT_EMAIL - recipient for the report (default: first owner)
  *   PHONE_HEALTH_MIN_BALANCE - low-balance warning threshold (default 5)
  *   PHONE_HEALTH_ALWAYS_EMAIL - "1" to email on PASS too (default: email always)
+ *   PHONE_HEALTH_REPAIR_UNREADABLE_API_KEY=1
+ *   PHONE_HEALTH_REPAIR_SCOPE=development - explicitly allow replacing an unreadable key in dev only
  */
 import twilio from "twilio";
 import { db, systemConfigTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { getUncachableResendClient } from "../lib/resend";
 import { classifyTollfreeVerificationStatus } from "../lib/phone-health-status";
+import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 
 type CheckResult = {
   name: string;
@@ -206,12 +209,23 @@ async function checkBrowserVoiceApiKey(client: twilio.Twilio, accountSid: string
     .from(systemConfigTable)
     .where(eq(systemConfigTable.key, "twilio_api_key_secret"))
     .limit(1);
+  const storedSecretValue = storedSecret[0]?.value;
+  let dbSecret: string | null = null;
+  let storedSecretUnavailable = false;
+  if (storedSecretValue) {
+    try {
+      const decrypted = decryptStoredUserText(storedSecretValue, "system-config:twilio_api_key_secret");
+      dbSecret = decrypted.text;
+    } catch {
+      storedSecretUnavailable = true;
+    }
+  }
   const candidates = [
     process.env.TWILIO_API_KEY_SID && process.env.TWILIO_API_KEY_SECRET
       ? { sid: process.env.TWILIO_API_KEY_SID, secret: process.env.TWILIO_API_KEY_SECRET }
       : null,
-    storedSid[0]?.value && storedSecret[0]?.value
-      ? { sid: storedSid[0].value, secret: storedSecret[0].value }
+    storedSid[0]?.value && dbSecret
+      ? { sid: storedSid[0].value, secret: dbSecret }
       : null,
   ].filter((candidate): candidate is { sid: string; secret: string } => Boolean(candidate));
 
@@ -223,11 +237,116 @@ async function checkBrowserVoiceApiKey(client: twilio.Twilio, accountSid: string
         OP_TIMEOUT_MS,
         "Browser Voice API key authentication",
       );
-      results.push({ name: "Browser Voice API key", status: "PASS", detail: "Authenticated against the Voice Calls API" });
+      results.push({
+        name: "Browser Voice API key",
+        status: "PASS",
+        detail: storedSecretUnavailable
+          ? "Environment key authenticated; stored key was not readable in this environment"
+          : "Authenticated against the Voice Calls API",
+      });
       return;
     } catch {
       // Try the persisted key when a stale environment key is still present.
     }
+  }
+
+  if (storedSecretUnavailable) {
+    if (process.env.PHONE_HEALTH_REPAIR_UNREADABLE_API_KEY === "1") {
+      if (
+        process.env.PHONE_HEALTH_REPAIR_SCOPE !== "development" ||
+        process.env.NODE_ENV === "production" ||
+        ["1", "true"].includes((process.env.REPLIT_DEPLOYMENT ?? "").toLowerCase()) ||
+        !process.env.APP_DATA_ENCRYPTION_KEYRING
+      ) {
+        results.push({
+          name: "Browser Voice API key",
+          status: "FAIL",
+          detail: "Key repair refused: explicit development scope and a non-production keyring are required.",
+        });
+        return;
+      }
+
+      try {
+        const key = await withTimeout(
+          client.newKeys.create({ friendlyName: "Salaryman Voice Key - Development" }),
+          OP_TIMEOUT_MS,
+          "Development Browser Voice API key provisioning",
+        );
+        if (!key.secret) throw new Error("Twilio returned a key without a secret");
+
+        const keyClient = twilio(key.sid, key.secret, { accountSid });
+        await withTimeout(
+          keyClient.calls.list({ limit: 1 }),
+          OP_TIMEOUT_MS,
+          "Development Browser Voice API key authentication",
+        );
+
+        const encryptedSecret = encryptStoredUserText(
+          key.secret,
+          "system-config:twilio_api_key_secret",
+        );
+        if (
+          decryptStoredUserText(encryptedSecret, "system-config:twilio_api_key_secret").text !==
+          key.secret
+        ) {
+          throw new Error("New key encryption verification failed");
+        }
+
+        await db.transaction(async (tx) => {
+          await tx.insert(systemConfigTable)
+            .values({
+              key: "twilio_api_key_sid",
+              value: key.sid,
+              category: "twilio",
+              description: "Development Browser Voice API key",
+            })
+            .onConflictDoUpdate({
+              target: systemConfigTable.key,
+              set: {
+                value: key.sid,
+                updatedAt: new Date(),
+              },
+            });
+          await tx.insert(systemConfigTable)
+            .values({
+              key: "twilio_api_key_secret",
+              value: encryptedSecret,
+              category: "twilio",
+              description: "Development Browser Voice API key",
+            })
+            .onConflictDoUpdate({
+              target: systemConfigTable.key,
+              set: {
+                value: encryptedSecret,
+                updatedAt: new Date(),
+              },
+            });
+        });
+
+        process.env.TWILIO_API_KEY_SID = key.sid;
+        process.env.TWILIO_API_KEY_SECRET = key.secret;
+        results.push({
+          name: "Browser Voice API key",
+          status: "PASS",
+          detail: "New development key authenticated and saved with the current keyring.",
+        });
+        return;
+      } catch (error) {
+        results.push({
+          name: "Browser Voice API key",
+          status: "FAIL",
+          detail: `Development key repair failed (${error instanceof Error ? error.name : "unknown error"}); no existing key was revoked.`,
+        });
+        return;
+      }
+    }
+
+    results.push({
+      name: "Browser Voice API key",
+      status: "FAIL",
+      detail: "Stored key could not be decrypted in this environment; no replacement key was created.",
+    });
+    return;
   }
 
   // Keep scheduled repair aligned with the live /twilio/token route. Twilio
@@ -243,8 +362,19 @@ async function checkBrowserVoiceApiKey(client: twilio.Twilio, accountSid: string
       .values({ key: "twilio_api_key_sid", value: key.sid, category: "twilio", description: "Auto-repaired by phone health" })
       .onConflictDoUpdate({ target: systemConfigTable.key, set: { value: key.sid, updatedAt: new Date() } });
     await db.insert(systemConfigTable)
-      .values({ key: "twilio_api_key_secret", value: key.secret, category: "twilio", description: "Auto-repaired by phone health" })
-      .onConflictDoUpdate({ target: systemConfigTable.key, set: { value: key.secret, updatedAt: new Date() } });
+      .values({
+        key: "twilio_api_key_secret",
+        value: encryptStoredUserText(key.secret, "system-config:twilio_api_key_secret"),
+        category: "twilio",
+        description: "Auto-repaired by phone health",
+      })
+      .onConflictDoUpdate({
+        target: systemConfigTable.key,
+        set: {
+          value: encryptStoredUserText(key.secret, "system-config:twilio_api_key_secret"),
+          updatedAt: new Date(),
+        },
+      });
     process.env.TWILIO_API_KEY_SID = key.sid;
     process.env.TWILIO_API_KEY_SECRET = key.secret;
     results.push({
@@ -471,7 +601,7 @@ async function main() {
   console.log(`\n=== Phone health: ${overall} ===`);
   for (const r of results) {
     const tag = r.status === "PASS" ? "PASS" : r.status === "WARN" ? "WARN" : "FAIL";
-    console.log(`[${tag}] ${r.name}: ${r.detail}`);
+    console.log(`[${tag}] ${r.name}`);
   }
 
   const alwaysEmail = (process.env.PHONE_HEALTH_ALWAYS_EMAIL ?? "1") !== "0";

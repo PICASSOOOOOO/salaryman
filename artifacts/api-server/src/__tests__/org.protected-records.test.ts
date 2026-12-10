@@ -155,7 +155,7 @@ describe("organization settings and protected records", () => {
       eq(orgProtectedRecordsTable.orgId, orgA.id),
     ));
     expect(stored.encryptedValue).not.toContain("98-7654321");
-    expect(stored.encryptedValue.startsWith("v1:")).toBe(true);
+    expect(stored.encryptedValue).toMatch(/^app:v2:k1:/);
 
     const list = await request(app).get(`/api/orgs/${orgA.id}/protected-records`);
     expect(list.status).toBe(200);

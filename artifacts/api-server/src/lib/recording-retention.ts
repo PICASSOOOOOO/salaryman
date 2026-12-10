@@ -3,8 +3,39 @@ import { and, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import twilio from "twilio";
 import { ObjectStorageService } from "./objectStorage";
 import { getUncachableResendClient } from "./resend";
+import {
+  callHistoryRecordingUrlIndexCandidates,
+  withCallHistoryIndexes,
+} from "./phone-data-indexes";
 
 const WARNING_DAYS = 30;
+
+async function findRecordingUrlReferences(recordingUrl: string) {
+  const candidates = callHistoryRecordingUrlIndexCandidates(recordingUrl);
+  const [indexed, legacy] = await Promise.all([
+    candidates.length
+      ? db.select({
+          id: callHistoryTable.id,
+          recordingRetainUntil: callHistoryTable.recordingRetainUntil,
+        }).from(callHistoryTable)
+          .where(inArray(callHistoryTable.recordingUrlIndex, candidates))
+      : Promise.resolve([]),
+    db.select({
+      id: callHistoryTable.id,
+      recordingUrl: callHistoryTable.recordingUrl,
+      recordingRetainUntil: callHistoryTable.recordingRetainUntil,
+    }).from(callHistoryTable).where(and(
+      isNull(callHistoryTable.recordingUrlIndex),
+      isNotNull(callHistoryTable.recordingUrl),
+    )),
+  ]);
+  return [
+    ...indexed,
+    ...legacy
+      .filter((row) => row.recordingUrl === recordingUrl)
+      .map(({ id, recordingRetainUntil }) => ({ id, recordingRetainUntil })),
+  ].filter((row, index, all) => all.findIndex((other) => other.id === row.id) === index);
+}
 
 type ExpiringCall = {
   id: number;
@@ -98,18 +129,15 @@ async function deleteExpiredRecordings(now: Date): Promise<number> {
   for (const row of rows) {
     if (row.recordingUrl?.startsWith("/objects/")) {
       if (processedObjects.has(row.recordingUrl)) continue;
-      const references = await db.select({
-        id: callHistoryTable.id,
-        recordingRetainUntil: callHistoryTable.recordingRetainUntil,
-      }).from(callHistoryTable).where(eq(callHistoryTable.recordingUrl, row.recordingUrl));
+      const references = await findRecordingUrlReferences(row.recordingUrl);
       if (references.some((reference) =>
         !reference.recordingRetainUntil || reference.recordingRetainUntil > now,
       )) continue;
       const removed = await objectStorage.deleteObject(row.recordingUrl);
       if (!removed) continue;
       await db.update(callHistoryTable)
-        .set({ recordingUrl: null, recordingSid: null })
-        .where(eq(callHistoryTable.recordingUrl, row.recordingUrl));
+        .set(withCallHistoryIndexes({ recordingUrl: null, recordingSid: null }))
+        .where(inArray(callHistoryTable.id, references.map((reference) => reference.id)));
       processedObjects.add(row.recordingUrl);
     } else if (row.recordingSid && twilioClient) {
       if (processedTwilioRecordings.has(row.recordingSid)) continue;
@@ -122,7 +150,7 @@ async function deleteExpiredRecordings(now: Date): Promise<number> {
       )) continue;
       await twilioClient.recordings(row.recordingSid).remove();
       await db.update(callHistoryTable)
-        .set({ recordingUrl: null, recordingSid: null })
+        .set(withCallHistoryIndexes({ recordingUrl: null, recordingSid: null }))
         .where(eq(callHistoryTable.recordingSid, row.recordingSid));
       processedTwilioRecordings.add(row.recordingSid);
     } else {

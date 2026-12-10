@@ -1,6 +1,7 @@
 import { pgTable, serial, text, timestamp, integer, boolean, jsonb, varchar, primaryKey, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { encryptedIntegerColumn, encryptedTextColumn } from "../encrypted-column";
 
 export const BOT_STATUSES = ["active", "paused", "error"] as const;
 export type BotStatus = (typeof BOT_STATUSES)[number];
@@ -78,15 +79,15 @@ export type InsertBotTradeLog = ReturnType<typeof insertBotTradeLogSchema.parse>
 export const botTradingAccountsTable = pgTable("bot_trading_accounts", {
   id: serial("id").primaryKey(),
   botId: integer("bot_id").notNull().references(() => botsTable.id, { onDelete: "cascade" }).unique(),
-  schwabAccountHash: text("schwab_account_hash"),
-  schwabAccountNumber: text("schwab_account_number"),
+  schwabAccountHash: encryptedTextColumn("schwab_account_hash", "bot_trading_accounts.schwab_account_hash"),
+  schwabAccountNumber: encryptedTextColumn("schwab_account_number", "bot_trading_accounts.schwab_account_number"),
   encryptedAccessToken: text("encrypted_access_token"),
   encryptedRefreshToken: text("encrypted_refresh_token"),
   tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
   isPaperMode: boolean("is_paper_mode").notNull().default(true),
-  cachedBalance: integer("cached_balance"),
-  cachedEquity: integer("cached_equity"),
-  dailyPnl: integer("daily_pnl").notNull().default(0),
+  cachedBalance: encryptedIntegerColumn("cached_balance", "bot_trading_accounts.cached_balance"),
+  cachedEquity: encryptedIntegerColumn("cached_equity", "bot_trading_accounts.cached_equity"),
+  dailyPnl: encryptedIntegerColumn("daily_pnl", "bot_trading_accounts.daily_pnl").notNull().default(0),
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull().$onUpdate(() => new Date()),
@@ -121,12 +122,12 @@ export const botBrokerConnectionsTable = pgTable(
     isPaperMode: boolean("is_paper_mode").notNull().default(true),
     // ISO 4217 native account currency (USD, JPY, EUR, GBP, VND, ...).
     currency: varchar("currency", { length: 8 }).notNull().default("USD"),
-    accountIdentifier: text("account_identifier"),
+    accountIdentifier: encryptedTextColumn("account_identifier", "bot_broker_connections.account_identifier"),
     // Cached balances expressed in the native currency's minor unit × 100
     // (same "cents" convention used elsewhere), so JPY/VND stay integer-safe.
-    cachedBalanceNative: integer("cached_balance_native"),
-    cachedEquityNative: integer("cached_equity_native"),
-    dailyPnlNative: integer("daily_pnl_native").notNull().default(0),
+    cachedBalanceNative: encryptedIntegerColumn("cached_balance_native", "bot_broker_connections.cached_balance_native"),
+    cachedEquityNative: encryptedIntegerColumn("cached_equity_native", "bot_broker_connections.cached_equity_native"),
+    dailyPnlNative: encryptedIntegerColumn("daily_pnl_native", "bot_broker_connections.daily_pnl_native").notNull().default(0),
     status: varchar("status", { length: 20 }).notNull().default("connected"),
     isDefault: boolean("is_default").notNull().default(false),
     lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),

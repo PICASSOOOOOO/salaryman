@@ -12,6 +12,7 @@ import {
 import { eq, and, sql } from "drizzle-orm";
 import { fireWebhook } from "./webhook";
 import { fireDiscordWebhook } from "./discord-webhook";
+import { userEmailLookupCondition } from "./user-email-index";
 
 // ─── Hiring service ──────────────────────────────────────────────────────────
 // Callable service functions extracted from routes/hiring.ts so BOTH the manual
@@ -228,6 +229,6 @@ export async function findLinkedUserId(email: string): Promise<string | null> {
   const [u] = await db
     .select({ id: usersTable.id })
     .from(usersTable)
-    .where(sql`lower(${usersTable.email}) = ${cleaned}`);
+    .where(userEmailLookupCondition(cleaned));
   return u?.id ?? null;
 }

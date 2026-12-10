@@ -20,6 +20,7 @@ import {
 import { eq, desc, and, inArray, sql, gte } from "drizzle-orm";
 import { getPabloTaxSnapshot, FIAT_PER_USD, GOLD_OZ_PER_USD } from "../lib/pablo-tax";
 import { ensureFiatAccounts } from "../lib/fiat-wallet";
+import { decryptPabloMemory } from "../lib/user-data-text-crypto";
 
 type SaveBlob = Record<string, unknown>;
 const num = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
@@ -245,7 +246,11 @@ router.get("/wallet/snapshot", async (req: Request, res: Response) => {
     projects,
     bio: {
       summary: bioParts.join(" "),
-      memories: memoryRows.map((m) => ({ content: m.content, kind: m.kind, weight: m.weight })),
+      memories: memoryRows.map((m) => ({
+        content: decryptPabloMemory(m.userId, m.source, m.content),
+        kind: m.kind,
+        weight: m.weight,
+      })),
     },
     bank: {
       accounts: accounts.map((a) => ({ id: a.id, kind: a.kind, label: a.label, balance: a.balance, currency: a.currency })),

@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { usePlan } from '@/hooks/use-plan';
 import { SignInPage } from '@/components/SignInPrompt';
 import { apiFetch } from '@/lib/api-client';
+import { readPrivateResumeData, writePrivateResumeData } from '@/lib/private-resume-data';
 import { useLocation } from 'wouter';
 
 type Tab = 'pipeline' | 'tracker' | 'resume' | 'prep';
@@ -76,10 +77,95 @@ function useTrackedJobs() {
   return { jobs, add, update, remove };
 }
 
-function useUserResume() {
-  const [resume, setResume] = useState(() => localStorage.getItem('jcc-resume') ?? '');
-  const save = useCallback((r: string) => { setResume(r); localStorage.setItem('jcc-resume', r); }, []);
-  return [resume, save] as const;
+function useUserResume(isAuthenticated: boolean, userId?: string) {
+  const [resume, setResume] = useState('');
+  const [ready, setReady] = useState(false);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const resumeRef = useRef(resume);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const saveRevision = useRef(0);
+
+  useEffect(() => {
+    if (!isAuthenticated || !userId) return;
+    let active = true;
+    setReady(false);
+    setError(false);
+    setSaveState('idle');
+    resumeRef.current = '';
+    setResume('');
+    void (async () => {
+      try {
+        const legacy = localStorage.getItem('jcc-resume');
+        const remote = await readPrivateResumeData();
+        let next = remote.jobCommandResume;
+        if (next === null) {
+          next = legacy ?? '';
+          if (legacy !== null) await writePrivateResumeData({ jobCommandResume: next });
+        }
+        if (legacy !== null) localStorage.removeItem('jcc-resume');
+        if (active) {
+          resumeRef.current = next;
+          setResume(next);
+          setReady(true);
+          setLoadedUserId(userId);
+        }
+      } catch {
+        if (active) {
+          setError(true);
+          setReady(true);
+          setLoadedUserId(userId);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [isAuthenticated, userId, attempt]);
+
+  const readyForCurrentUser = ready && loadedUserId === userId;
+  const errorForCurrentUser = readyForCurrentUser && error;
+
+  const save = useCallback((value: string) => {
+    resumeRef.current = value;
+    setResume(value);
+    if (!readyForCurrentUser) return;
+    const revision = ++saveRevision.current;
+    setSaveState('saving');
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      saveQueue.current = saveQueue.current
+        .catch(() => {})
+        .then(async () => {
+          if (revision !== saveRevision.current) return;
+          await writePrivateResumeData({ jobCommandResume: value });
+        })
+        .then(() => {
+          if (revision === saveRevision.current) setSaveState('saved');
+        })
+        .catch(() => {
+          if (revision === saveRevision.current) setSaveState('error');
+        });
+    }, 600);
+  }, [readyForCurrentUser]);
+
+  useEffect(() => () => {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveQueue.current = saveQueue.current
+        .catch(() => {})
+        .then(async () => {
+          await writePrivateResumeData({ jobCommandResume: resumeRef.current });
+        });
+    }
+  }, []);
+
+  return [resume, save, readyForCurrentUser, errorForCurrentUser, () => {
+    setReady(false);
+    setAttempt(value => value + 1);
+  }, saveState] as const;
 }
 
 async function streamEndpoint(
@@ -127,14 +213,15 @@ async function streamEndpoint(
 
 export default function JobCommandCenter() {
   const [boomerMode] = useBoomerMode();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const plan = usePlan();
   const [, navigate] = useLocation();
   const hasAccess = plan.isOwner || plan.features.has('claw_bot');
 
   const [tab, setTab] = useState<Tab>('pipeline');
   const { jobs, add, update, remove } = useTrackedJobs();
-  const [userResume, setUserResume] = useUserResume();
+  const [userResume, setUserResume, resumeReady, resumeError, retryResume, resumeSaveState] =
+    useUserResume(isAuthenticated, user?.id);
 
   const [jobDesc, setJobDesc] = useState('');
   const [jobUrl, setJobUrl] = useState('');
@@ -608,15 +695,33 @@ export default function JobCommandCenter() {
                     {boomerMode ? 'YOUR BASE RESUME' : 'BASE CV // SOURCE DOCUMENT'}
                   </span>
                   <div className="flex-1" />
-                  {userResume && <span className="text-[9px] text-emerald-400/60">SAVED</span>}
+                  {resumeSaveState === 'saving' && <span className="text-[9px] text-sky-400/70">SAVING</span>}
+                  {resumeSaveState === 'saved' && <span className="text-[9px] text-emerald-400/60">SAVED</span>}
+                  {resumeSaveState === 'error' && (
+                    <button
+                      type="button"
+                      onClick={() => setUserResume(userResume)}
+                      role="alert"
+                      className="text-[9px] text-red-400"
+                    >
+                      SAVE FAILED — RETRY
+                    </button>
+                  )}
                 </div>
+                {resumeError && (
+                  <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">
+                    <span>Resume storage is unavailable. The previous browser copy was kept unchanged.</span>
+                    <button type="button" onClick={retryResume} className="shrink-0 underline">RETRY</button>
+                  </div>
+                )}
                 <textarea
-                  value={userResume}
+                  value={resumeReady ? userResume : ''}
                   onChange={e => setUserResume(e.target.value)}
                   placeholder={boomerMode ? 'Paste your current resume/CV here. This will be used as the base for all tailored versions and for personalized job scoring.' : 'PASTE BASE CV HERE. USED FOR ALL TAILORED VERSIONS + PERSONALIZED SCORING.'}
                   className="w-full px-4 py-3 rounded-xl bg-muted/50 border border-border text-sm text-foreground placeholder:text-muted-foreground/30 focus:outline-none focus:border-sky-500/40 transition-colors resize-none"
                   style={boomerMode ? {} : { fontFamily: "var(--font-sans)" }}
                   rows={6}
+                  disabled={!resumeReady || resumeError}
                 />
               </div>
 

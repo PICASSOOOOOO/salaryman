@@ -43,6 +43,11 @@ import { isPabloNavPath } from "../lib/pablo-navigation";
 import { getOpenAiTextModel, isAstraRequested, isAstraVerified } from "../lib/openai-models";
 import { logger } from "../lib/logger";
 import { canDoInOrg } from "../lib/org-permissions";
+import {
+  decryptChatMessage,
+  decryptUserMemory,
+  encryptChatMessage,
+} from "../lib/user-data-text-crypto";
 import { safePabloErrorFields } from "../lib/pablo-chat-diagnostics";
 import { getPabloSheetsAccess, listPabloSheetSources, readPabloSheet, writePabloSheet, type SheetsToolAccess } from "../lib/pablo-google-sheets";
 import { importPabloCrmFile } from "../lib/crm-lead-import";
@@ -655,6 +660,7 @@ router.get("/chat/channels/:channelId/messages", async (req, res) => {
         const u = m.senderUserId ? senderMap.get(m.senderUserId) : null;
         return {
           ...m,
+          content: decryptChatMessage(channelId, m.content),
           senderName: u
             ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || u.email || "User"
             : m.senderName ?? "System",
@@ -794,7 +800,7 @@ router.post("/chat/channels/:channelId/send", async (req, res) => {
     senderUsername,
     senderCity,
     isBot: false,
-    content: channel.type === "pablo" ? trimmed : trimmed.slice(0, 2000),
+    content: encryptChatMessage(channelId, channel.type === "pablo" ? trimmed : trimmed.slice(0, 2000)),
     attachmentFileId: attachment?.attachmentFileId ?? null,
     attachmentObjectPath: attachment?.attachmentObjectPath ?? null,
     attachmentName: attachment?.attachmentName ?? null,
@@ -811,7 +817,7 @@ router.post("/chat/channels/:channelId/send", async (req, res) => {
     senderProfileImageUrl: sender?.profileImageUrl ?? null,
     senderCity: msg.senderCity,
     isBot: false,
-    content: msg.content,
+    content: channel.type === "pablo" ? trimmed : trimmed.slice(0, 2000),
     attachmentFileId: msg.attachmentFileId,
     attachmentObjectPath: msg.attachmentObjectPath,
     attachmentName: msg.attachmentName,
@@ -1947,7 +1953,7 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
         senderUserId: userId,
         senderName: (req.user as any).firstName ?? "User",
         isBot: false,
-        content: userVisibleContent,
+        content: encryptChatMessage(pabloChannelId, userVisibleContent),
       }).returning();
       userMsgPayload = {
         id: inserted.id,
@@ -1955,7 +1961,7 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
         senderUserId: inserted.senderUserId,
         senderName: inserted.senderName,
         isBot: false,
-        content: inserted.content,
+        content: userVisibleContent,
         createdAt: inserted.createdAt,
       };
     }
@@ -2011,7 +2017,7 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
       for (const m of history) {
         messages.push({
           role: m.isBot ? "assistant" : "user",
-          content: m.content.slice(0, PABLO_HISTORY_CONTEXT_CHARS),
+          content: decryptChatMessage(pabloChannelId, m.content).slice(0, PABLO_HISTORY_CONTEXT_CHARS),
         });
       }
     }
@@ -2145,7 +2151,7 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
         senderUserId: null,
         senderName: botSenderName,
         isBot: true,
-        content: reply,
+        content: encryptChatMessage(pabloChannelId, reply),
       }).returning();
       botMsgPayload = {
         id: inserted.id,
@@ -2153,7 +2159,7 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
         senderUserId: null,
         senderName: botSenderName,
         isBot: true,
-        content: inserted.content,
+        content: reply,
         createdAt: inserted.createdAt,
       };
     }
@@ -2307,7 +2313,7 @@ router.get("/chat/pablo/history", async (req, res) => {
       messages: page.map((message) => ({
         id: message.id,
         role: message.isBot ? "assistant" : "user",
-        content: message.content,
+        content: decryptChatMessage(channel.id, message.content),
         createdAt: message.createdAt,
       })),
       hasMore,
@@ -2460,7 +2466,7 @@ router.post("/chat/pablo/command", async (req, res) => {
         .from(userMemoryTable)
         .where(eq(userMemoryTable.userId, uid));
       userFirstName = userRow?.firstName ?? null;
-      const memoryNote = (memoryRow?.memory ?? "").trim().slice(0, 4000);
+      const memoryNote = decryptUserMemory(uid, memoryRow?.memory ?? "").trim().slice(0, 4000);
       const fullName = [userRow?.firstName, userRow?.lastName]
         .filter((p): p is string => Boolean(p && p.trim()))
         .join(" ")
@@ -2559,7 +2565,7 @@ ${liveContext}`;
     for (const m of dbHistory) {
       messages.push({
         role: m.isBot ? "assistant" : "user",
-        content: m.content.slice(0, PABLO_HISTORY_CONTEXT_CHARS),
+        content: decryptChatMessage(pabloChannelId, m.content).slice(0, PABLO_HISTORY_CONTEXT_CHARS),
       });
     }
   } else if (Array.isArray(history)) {
@@ -2584,14 +2590,14 @@ ${liveContext}`;
           senderUserId: req.user!.id,
           senderName: userFirstName ?? "User",
           isBot: false,
-          content: transcript,
+          content: encryptChatMessage(pabloChannelId, transcript),
         },
         {
           channelId: pabloChannelId,
           senderUserId: null,
           senderName: "PABLO",
           isBot: true,
-          content: pabloSay,
+          content: encryptChatMessage(pabloChannelId, pabloSay),
         },
       ]);
     } catch (err) {
@@ -2829,7 +2835,7 @@ export async function postSystemMessage(channelId: number, content: string) {
     senderUserId: null,
     senderName: "SYSTEM",
     isBot: true,
-    content,
+    content: encryptChatMessage(channelId, content),
   });
 }
 

@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { and, eq, desc, sql, or } from "drizzle-orm";
+import { and, eq, desc, sql, or, inArray, isNull } from "drizzle-orm";
 import {
   db,
   crmActivitiesTable,
@@ -19,6 +19,10 @@ import { hasFeature } from "../lib/plan";
 import { sendSmsMessage } from "../lib/telephony-service";
 import { recordCommsActivity } from "../lib/crm-recorder";
 import { postBotMessageToCompanyChannel, postBotMessageToPrivateChannel } from "./chat";
+import {
+  activityPhoneIndexCandidates,
+  normalizedPhoneLookup,
+} from "../lib/crm-data-indexes";
 
 const router = Router();
 
@@ -78,17 +82,43 @@ router.get("/crm/activities", async (req: Request, res: Response) => {
   if (leadId && /^\d+$/.test(leadId)) conditions.push(eq(crmActivitiesTable.leadId, parseInt(leadId, 10)));
   if (channel) conditions.push(eq(crmActivitiesTable.channel, channel));
   if (direction) conditions.push(eq(crmActivitiesTable.direction, direction));
+  let activities;
   if (phone) {
-    const last10 = phone.replace(/\D/g, "").slice(-10);
-    if (last10) conditions.push(sql`right(regexp_replace(${crmActivitiesTable.phone}, '\\D', '', 'g'), 10) = ${last10}`);
+    const last10 = normalizedPhoneLookup(phone).slice(-10);
+    const candidates = activityPhoneIndexCandidates(phone);
+    if (!last10) {
+      activities = [];
+    } else {
+      const [indexed, legacy] = await Promise.all([
+        candidates.length
+          ? db.select().from(crmActivitiesTable).where(and(
+              ...conditions,
+              inArray(crmActivitiesTable.phoneIndex, candidates),
+            ))
+          : Promise.resolve([]),
+        db.select().from(crmActivitiesTable).where(and(
+          ...conditions,
+          isNull(crmActivitiesTable.phoneIndex),
+        )),
+      ]);
+      activities = [
+        ...indexed,
+        ...legacy.filter((activity) =>
+          normalizedPhoneLookup(activity.phone).slice(-10) === last10,
+        ),
+      ]
+        .filter((activity, index, all) => all.findIndex((other) => other.id === activity.id) === index)
+        .sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime())
+        .slice(0, limit);
+    }
+  } else {
+    activities = await db
+      .select()
+      .from(crmActivitiesTable)
+      .where(and(...conditions))
+      .orderBy(desc(crmActivitiesTable.occurredAt))
+      .limit(limit);
   }
-
-  const activities = await db
-    .select()
-    .from(crmActivitiesTable)
-    .where(and(...conditions))
-    .orderBy(desc(crmActivitiesTable.occurredAt))
-    .limit(limit);
 
   res.json({ activities, orgId: orgId });
 });

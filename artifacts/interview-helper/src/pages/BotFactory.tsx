@@ -1,5 +1,5 @@
 import { apiFetch } from '@/lib/api-client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bot, Plus, Trash2, Power, PowerOff, MessageSquare, Brain, Building2,
@@ -19,6 +19,8 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'wouter';
 import BotCommandCenter from './BotCommandCenter';
 import FinancialOverview from '@/components/FinancialOverview';
+// THE FIELD: the trading workspace, loaded only when its tab is opened.
+const TheField = lazy(() => import('@/components/the-field/TheField'));
 
 function BotNameDisplay({ name, className, style }: { name: string; className?: string; style?: React.CSSProperties }) {
   const upper = name.toUpperCase();
@@ -1233,7 +1235,7 @@ function ConnectPlatformModal({ bot, onClose, onConnected, boomer, t }: { bot: B
 }
 
 function TradingConsole({ bot, boomer }: { bot: BotData; boomer: boolean }) {
-  const [tradingTab, setTradingTab] = useState<'dashboard' | 'finances' | 'brokers' | 'analysis' | 'screener' | 'strategies' | 'trades' | 'risk'>('dashboard');
+  const [tradingTab, setTradingTab] = useState<'field' | 'dashboard' | 'finances' | 'brokers' | 'analysis' | 'screener' | 'strategies' | 'trades' | 'risk'>('field');
   const [account, setAccount] = useState<TradingAccount | null>(null);
   const [strategies, setStrategies] = useState<TradingStrategy[]>([]);
   const [trades, setTrades] = useState<TradeLog[]>([]);
@@ -1522,11 +1524,12 @@ function TradingConsole({ bot, boomer }: { bot: BotData; boomer: boolean }) {
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-1 overflow-x-auto scrollbar-hide -mx-1 px-1 sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0">
-          {(['dashboard', 'finances', 'brokers', 'analysis', 'screener', 'strategies', 'trades', 'risk'] as const).map(t => (
+          {(['field', 'dashboard', 'finances', 'brokers', 'analysis', 'screener', 'strategies', 'trades', 'risk'] as const).map(t => (
             <button key={t} onClick={() => setTradingTab(t)}
               className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded text-[10px] font-bold border transition-colors ${tradingTab === t ? 'bg-green-500/15 text-green-400 border-green-500/30' : 'bg-muted/10 text-muted-foreground border-border hover:border-green-500/20'}`}
               style={boomer ? {} : { fontFamily: "var(--font-sans)" }}>
-              {t === 'dashboard' ? 'DASHBOARD' :
+              {t === 'field' ? '◉ THE FIELD' :
+               t === 'dashboard' ? 'DASHBOARD' :
                t === 'finances' ? (boomer ? 'MY FINANCES' : 'NET WORTH') :
                t === 'brokers' ? (boomer ? 'BROKERS' : 'BROKERS') :
                t === 'analysis' ? (boomer ? 'ANALYSIS' : 'DEEP ANALYSIS') :
@@ -1550,6 +1553,12 @@ function TradingConsole({ bot, boomer }: { bot: BotData; boomer: boolean }) {
           )}
         </div>
       </div>
+
+      {tradingTab === 'field' && (
+        <Suspense fallback={<div className="py-12 text-center text-xs text-muted-foreground">LOADING THE FIELD...</div>}>
+          <TheField bot={bot} boomer={boomer} />
+        </Suspense>
+      )}
 
       {tradingTab === 'finances' && (
         <FinancialOverview boomer={boomer} />
@@ -3026,7 +3035,7 @@ export function BotDetailModal({ bot, onClose, onRefresh, onSaved, boomer, t, in
                tabKey === 'logs' ? (boomer ? t('botFactory.detailTabLogs') : t('botFactory.detailTabLogsCodename')) :
                tabKey === 'memory' ? (boomer ? t('botFactory.detailTabMemory') : t('botFactory.detailTabMemoryCodename')) :
                tabKey === 'tasks' ? (boomer ? t('botFactory.detailTabTasks') : t('botFactory.detailTabTasksCodename')) :
-               tabKey === 'trading' ? (boomer ? 'Trading' : 'TRADING') :
+               tabKey === 'trading' ? (boomer ? 'The Field' : 'THE FIELD') :
                tabKey === 'prospecting' ? (boomer ? 'Prospecting' : 'PROSPECTING') :
                tabKey === 'team' ? 'TEAM' :
                (boomer ? t('botFactory.detailTabSettings') : t('botFactory.detailTabSettingsCodename'))}

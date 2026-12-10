@@ -9,6 +9,7 @@ import {
   botMarketplaceTable,
 } from "@workspace/db";
 import { runLinkedInProspecting, runFacebookProspecting, type ProspectingCriteria, type DiscoveredContact } from "../lib/social-scraper";
+import { withContactIndexes } from "../lib/crm-data-indexes";
 
 const router = Router();
 
@@ -326,7 +327,7 @@ async function importContactToCRM(
   try {
     const [contact] = await db
       .insert(contactsTable)
-      .values({
+      .values(withContactIndexes({
         userId,
         name: prospect.name,
         email: prospect.email || "",
@@ -345,7 +346,7 @@ async function importContactToCRM(
         age: "",
         ethnicity: "",
         kids: "",
-      })
+      }))
       .returning();
 
     if (contact) {

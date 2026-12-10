@@ -28,8 +28,16 @@ function getOrigin(req: Request): string {
 }
 
 function getSafeReturnTo(value: unknown): string {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
-    ? value : "/pablo";
+  if (typeof value !== "string" || !value.startsWith("/")) return "/pablo";
+  const base = new URL("https://salaryman.invalid");
+  try {
+    const target = new URL(value, base);
+    return target.origin === base.origin
+      ? `${target.pathname}${target.search}${target.hash}`
+      : "/pablo";
+  } catch {
+    return "/pablo";
+  }
 }
 
 function setOAuthCookie(res: Response, name: string, value: string): void {

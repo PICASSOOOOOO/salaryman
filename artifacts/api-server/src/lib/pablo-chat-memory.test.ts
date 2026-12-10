@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPabloHistorySearchTerms, shouldSearchPabloHistory } from "./pablo-chat-memory";
+import { getPabloHistorySearchTerms, isSensitivePabloMemory, shouldSearchPabloHistory } from "./pablo-chat-memory";
 
 describe("Pablo past-conversation lookup", () => {
   it("recognizes direct questions about earlier chats", () => {
@@ -15,5 +15,11 @@ describe("Pablo past-conversation lookup", () => {
       .toEqual(["crashes", "crash"]);
     expect(getPabloHistorySearchTerms("we discussed the office twice"))
       .toEqual(["discussed", "office", "twice"]);
+  });
+
+  it("keeps credential-like content out of saved and recalled AI memory", () => {
+    expect(isSensitivePabloMemory("password is example-only")).toBe(true);
+    expect(isSensitivePabloMemory("access_token: example-only")).toBe(true);
+    expect(isSensitivePabloMemory("A harmless note about the office")).toBe(false);
   });
 });

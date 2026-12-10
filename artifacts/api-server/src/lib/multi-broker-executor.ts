@@ -134,7 +134,7 @@ export async function executeMultiBrokerSignals(
 
         try {
           const candles = await adapter.getPriceHistory(ctx, symbol);
-          const signal = runner(candles, quote, strategy.maxPositionSize * 100);
+          const signal = runner(candles, quote, strategy.maxPositionSize * 100, undefined, strategy.parameters as Record<string, unknown>);
           if (signal.action === "HOLD" || signal.confidence < 0.6) continue;
 
           const riskResult = await checkRiskCurrencyAware(botId, strategy.id, signal, {

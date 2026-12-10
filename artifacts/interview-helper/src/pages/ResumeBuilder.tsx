@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { SignInPage } from '@/components/SignInPrompt';
+import { readPrivateResumeData, writePrivateResumeData } from '@/lib/private-resume-data';
 
 const UI: React.CSSProperties = { fontFamily: "'Inter', sans-serif" };
 const MONO: React.CSSProperties = { fontFamily: "'Fira Code', monospace" };
@@ -74,6 +75,7 @@ interface ResumeData {
 }
 
 const STORAGE_KEY = 'sm_resume_data';
+const RESUME_TEMPLATES = new Set<TemplateId>(['professional', 'modern', 'minimal', 'executive']);
 
 function uid() { return Math.random().toString(36).slice(2, 10); }
 
@@ -91,16 +93,53 @@ function emptyResume(): ResumeData {
   };
 }
 
-function loadFromStorage(): ResumeData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...emptyResume(), ...JSON.parse(raw) };
-  } catch {}
-  return emptyResume();
+function normalizeResumeData(value: unknown): ResumeData {
+  const source = value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+  const empty = emptyResume();
+  const contact = source.contact && typeof source.contact === 'object' && !Array.isArray(source.contact)
+    ? source.contact as Partial<ContactInfo>
+    : {};
+  const contactText = (value: unknown) => typeof value === 'string' ? value : '';
+  const normalizedContact: ContactInfo = {
+    fullName: contactText(contact.fullName),
+    email: contactText(contact.email),
+    phone: contactText(contact.phone),
+    location: contactText(contact.location),
+    linkedin: contactText(contact.linkedin),
+    website: contactText(contact.website),
+    title: contactText(contact.title),
+  };
+  const isStringArray = (input: unknown): input is string[] =>
+    Array.isArray(input) && input.every(item => typeof item === 'string');
+  const isObjectArray = <T extends object>(input: unknown): input is T[] =>
+    Array.isArray(input) && input.every(item => item !== null && typeof item === 'object' && !Array.isArray(item));
+  return {
+    ...empty,
+    ...source,
+    contact: normalizedContact,
+    summary: typeof source.summary === 'string' ? source.summary : '',
+    experience: isObjectArray<ExperienceEntry>(source.experience) ? source.experience : [],
+    education: isObjectArray<EducationEntry>(source.education) ? source.education : [],
+    skills: isStringArray(source.skills) ? source.skills : [],
+    certifications: isObjectArray<CertEntry>(source.certifications) ? source.certifications : [],
+    projects: isObjectArray<ProjectEntry>(source.projects) ? source.projects : [],
+    languages: isStringArray(source.languages) ? source.languages : [],
+    template: typeof source.template === 'string' && RESUME_TEMPLATES.has(source.template as TemplateId)
+      ? source.template as TemplateId
+      : 'professional',
+  };
 }
 
-function saveToStorage(data: ResumeData) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+function readLegacyResume(): { raw: string | null; data: ResumeData | null } {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw === null) return { raw: null, data: null };
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('The existing browser draft is not a valid resume document');
+  }
+  return { raw, data: normalizeResumeData(parsed) };
 }
 
 type Section = 'contact' | 'summary' | 'experience' | 'education' | 'skills' | 'certifications' | 'projects' | 'languages';
@@ -751,25 +790,98 @@ async function generatePdf(data: ResumeData) {
 
 export default function ResumeBuilder() {
   const { isAuthenticated, user } = useAuth();
-  const [data, setData] = useState<ResumeData>(loadFromStorage);
+  const [data, setData] = useState<ResumeData>(emptyResume);
+  const dataRef = useRef(data);
+  const [storageReady, setStorageReady] = useState(false);
+  const [storageUserId, setStorageUserId] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [activeSection, setActiveSection] = useState<Section>('contact');
   const [showPreview, setShowPreview] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const saveRevision = useRef(0);
 
   useEffect(() => {
-    return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
+    if (!isAuthenticated || !user?.id) return;
+    let active = true;
+    setStorageReady(false);
+    setStorageError(null);
+
+    void (async () => {
+      try {
+        const legacy = readLegacyResume();
+        const remote = await readPrivateResumeData();
+        let next: ResumeData;
+        if (remote.resumeBuilderData) {
+          next = normalizeResumeData(remote.resumeBuilderData);
+        } else if (legacy.data) {
+          next = legacy.data;
+          await writePrivateResumeData({
+            resumeBuilderData: next as unknown as Record<string, unknown>,
+          });
+        } else {
+          next = emptyResume();
+        }
+
+        if (legacy.raw !== null) localStorage.removeItem(STORAGE_KEY);
+        if (active) {
+          dataRef.current = next;
+          setData(next);
+          setStorageReady(true);
+          setStorageUserId(user.id);
+        }
+      } catch {
+        if (active) {
+          setStorageError('Resume data could not be loaded or migrated securely. Your existing browser draft has been kept.');
+          setStorageReady(true);
+          setStorageUserId(user.id);
+        }
+      }
+    })();
+
+    return () => { active = false; };
+  }, [isAuthenticated, user?.id, loadAttempt]);
+
+  const persistResume = useCallback((snapshot: ResumeData) => {
+    const revision = ++saveRevision.current;
+    setSaved(false);
+    setSaveError(false);
+    saveQueue.current = saveQueue.current
+      .catch(() => {})
+      .then(async () => {
+        if (revision !== saveRevision.current) return;
+        await writePrivateResumeData({
+          resumeBuilderData: snapshot as unknown as Record<string, unknown>,
+        });
+      })
+      .then(() => {
+        if (revision === saveRevision.current) setSaved(true);
+      })
+      .catch(() => {
+        if (revision === saveRevision.current) setSaveError(true);
+      });
   }, []);
 
+  useEffect(() => () => {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      persistResume(dataRef.current);
+    }
+  }, [persistResume]);
+
   const updateData = useCallback((patch: Partial<ResumeData>) => {
-    setData(prev => {
-      const next = { ...prev, ...patch };
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => { saveToStorage(next); setSaved(true); setTimeout(() => setSaved(false), 1500); }, 600);
-      return next;
-    });
-  }, []);
+    const next = { ...dataRef.current, ...patch };
+    dataRef.current = next;
+    setData(next);
+    setSaved(false);
+    setSaveError(false);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => persistResume(next), 600);
+  }, [persistResume]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -780,11 +892,33 @@ export default function ResumeBuilder() {
   const handleReset = () => {
     if (!confirm('Clear all resume data? This cannot be undone.')) return;
     const fresh = emptyResume();
-    setData(fresh);
-    saveToStorage(fresh);
+    updateData(fresh);
   };
 
   if (!isAuthenticated || !user) return <SignInPage context="resume builder" />;
+  if (!storageReady || storageUserId !== user.id || storageError) {
+    return (
+      <div style={{ ...UI, minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '1.5rem', background: bg, color: '#e2e8f0' }}>
+        <div style={{ maxWidth: '28rem', textAlign: 'center' }}>
+          <Loader2 className="animate-spin" size={24} color={accent} style={{ margin: '0 auto 1rem' }} />
+          <div style={{ color: accent, fontWeight: 700, letterSpacing: '.08em' }}>
+            {storageError ? 'RESUME STORAGE NEEDS A RETRY' : 'LOADING SECURE RESUME'}
+          </div>
+          {storageError && (
+            <>
+              <p role="alert" style={{ margin: '.75rem 0', color: '#cbd5e1', fontSize: '.9rem' }}>{storageError}</p>
+              <button
+                onClick={() => setLoadAttempt(value => value + 1)}
+                style={{ padding: '.5rem 1rem', border: `1px solid ${accent}`, borderRadius: '6px', background: 'transparent', color: accent, cursor: 'pointer' }}
+              >
+                RETRY
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: bg, color: '#e2e8f0' }}>
@@ -800,6 +934,16 @@ export default function ResumeBuilder() {
               style={{ fontSize: '.65rem', color: '#22c55e', ...MONO, letterSpacing: '.08em' }}>
               SAVED
             </motion.span>
+          )}
+          {saveError && (
+            <button
+              type="button"
+              onClick={() => persistResume(dataRef.current)}
+              role="alert"
+              style={{ fontSize: '.65rem', color: '#ef4444', ...MONO, border: 0, background: 'transparent', cursor: 'pointer' }}
+            >
+              SAVE FAILED — RETRY
+            </button>
           )}
         </div>
         <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>

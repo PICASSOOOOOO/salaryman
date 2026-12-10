@@ -11,6 +11,7 @@ import {
 } from "@workspace/db";
 import githubRepositoriesRouter from "../routes/github-repositories";
 import { readGithubRepositoryFile, proposeGithubRepositoryChange } from "../lib/pablo-github";
+import { safeGithubCallbackOrigin } from "../lib/github-auth";
 
 const USER_A = { id: `github-repo-user-a-${randomUUID()}`, email: `repo-a-${randomUUID()}@example.test` };
 const USER_B = { id: `github-repo-user-b-${randomUUID()}`, email: `repo-b-${randomUUID()}@example.test` };
@@ -120,6 +121,40 @@ afterAll(async () => {
 });
 
 describe("GitHub repository access routes", () => {
+  it("accepts only configured hosts for GitHub callback origins", () => {
+    expect(safeGithubCallbackOrigin(
+      "workspace.replit.dev",
+      "https",
+      ["workspace.replit.dev", "salaryman.io"],
+    )).toBe("https://workspace.replit.dev");
+    expect(safeGithubCallbackOrigin(
+      "attacker.example",
+      "https",
+      ["workspace.replit.dev", "salaryman.io"],
+    )).toBeNull();
+  });
+
+  it("forces HTTPS for public GitHub callback origins", () => {
+    expect(safeGithubCallbackOrigin(
+      "salaryman.io",
+      "http",
+      ["https://salaryman.io"],
+    )).toBe("https://salaryman.io");
+  });
+
+  it("allows HTTP only for explicitly configured local development hosts", () => {
+    expect(safeGithubCallbackOrigin(
+      "localhost:3000",
+      "http",
+      ["http://localhost:3000"],
+    )).toBe("http://localhost:3000");
+    expect(safeGithubCallbackOrigin(
+      "localhost:3000",
+      "http",
+      [],
+    )).toBeNull();
+  });
+
   it("requires a signed-in session", async () => {
     authState.authenticated = false;
     const response = await request(app).get("/api/github-repositories/changes");

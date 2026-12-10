@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { db, userGoogleLinksTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { randomBytes } from "crypto";
+import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 
 const router = Router();
 
@@ -16,6 +17,19 @@ function requireAuth(req: Request, res: Response): req is Request & { user: Expr
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
+type GoogleSecretField = "clientSecret" | "accessToken" | "refreshToken";
+
+function googleSecretContext(userId: string, field: GoogleSecretField): string {
+  return `google-link:${userId}:${field}`;
+}
+
+function encryptGoogleSecret(userId: string, field: GoogleSecretField, value: string): string {
+  return encryptStoredUserText(value, googleSecretContext(userId, field));
+}
+
+function decryptGoogleSecret(userId: string, field: GoogleSecretField, stored: string) {
+  return decryptStoredUserText(stored, googleSecretContext(userId, field));
+}
 
 const DEFAULT_SCOPES = [
   "openid",
@@ -47,6 +61,19 @@ router.get("/me/google", async (req, res) => {
     res.json({ configured: false, linked: false });
     return;
   }
+  const migrated: Partial<Record<GoogleSecretField, string>> = {};
+  for (const field of ["clientSecret", "accessToken", "refreshToken"] as const) {
+    const stored = link[field];
+    if (!stored) continue;
+    const decrypted = decryptGoogleSecret(userId, field, stored);
+    if (decrypted.needsReEncryption) {
+      migrated[field] = encryptGoogleSecret(userId, field, decrypted.text);
+    }
+  }
+  if (Object.keys(migrated).length) {
+    await db.update(userGoogleLinksTable).set({ ...migrated, updatedAt: new Date() })
+      .where(eq(userGoogleLinksTable.userId, userId));
+  }
   res.json({
     configured: true,
     linked: !!link.refreshToken,
@@ -74,11 +101,12 @@ router.put("/me/google/credentials", async (req, res) => {
 
   const [existing] = await db.select().from(userGoogleLinksTable).where(eq(userGoogleLinksTable.userId, userId)).limit(1);
   if (existing) {
-    const credsChanged = existing.clientId !== cleanId || existing.clientSecret !== cleanSecret;
+    const currentClientSecret = decryptGoogleSecret(userId, "clientSecret", existing.clientSecret);
+    const credsChanged = existing.clientId !== cleanId || currentClientSecret.text !== cleanSecret;
     await db.update(userGoogleLinksTable)
       .set({
         clientId: cleanId,
-        clientSecret: cleanSecret,
+        clientSecret: encryptGoogleSecret(userId, "clientSecret", cleanSecret),
         updatedAt: new Date(),
         ...(credsChanged ? {
           accessToken: null,
@@ -94,7 +122,7 @@ router.put("/me/google/credentials", async (req, res) => {
     await db.insert(userGoogleLinksTable).values({
       userId,
       clientId: cleanId,
-      clientSecret: cleanSecret,
+      clientSecret: encryptGoogleSecret(userId, "clientSecret", cleanSecret),
     });
   }
   res.json({ ok: true });
@@ -107,6 +135,15 @@ router.get("/me/google/auth-url", async (req, res) => {
   if (!link) {
     res.status(400).json({ error: "Save your Google OAuth credentials first" });
     return;
+  }
+  const clientSecret = decryptGoogleSecret(userId, "clientSecret", link.clientSecret);
+  if (clientSecret.needsReEncryption) {
+    await db.update(userGoogleLinksTable)
+      .set({
+        clientSecret: encryptGoogleSecret(userId, "clientSecret", clientSecret.text),
+        updatedAt: new Date(),
+      })
+      .where(eq(userGoogleLinksTable.userId, userId));
   }
   purgeOldStates();
   const state = randomBytes(24).toString("hex");
@@ -157,15 +194,14 @@ router.get("/google/callback", async (req, res) => {
       body: new URLSearchParams({
         code,
         client_id: link.clientId,
-        client_secret: link.clientSecret,
+        client_secret: decryptGoogleSecret(pending.userId, "clientSecret", link.clientSecret).text,
         redirect_uri: redirectUri,
         grant_type: "authorization_code",
       }),
     });
     if (!tokenRes.ok) {
-      const errText = await tokenRes.text();
-      console.error("[Google OAuth] token exchange failed:", errText);
-      res.status(400).send(renderHtml(`Google rejected the token exchange. Check your client ID/secret and redirect URI.<br><pre>${escapeHtml(errText.slice(0, 500))}</pre>`, false));
+      console.warn("[Google OAuth] token exchange rejected", { status: tokenRes.status });
+      res.status(400).send(renderHtml("Google rejected the token exchange. Check your client ID/secret and redirect URI.", false));
       return;
     }
     const tokenJson = (await tokenRes.json()) as {
@@ -197,8 +233,12 @@ router.get("/google/callback", async (req, res) => {
 
     await db.update(userGoogleLinksTable)
       .set({
-        accessToken: tokenJson.access_token ?? null,
-        refreshToken: tokenJson.refresh_token ?? link.refreshToken,
+        accessToken: tokenJson.access_token
+          ? encryptGoogleSecret(pending.userId, "accessToken", tokenJson.access_token)
+          : null,
+        refreshToken: tokenJson.refresh_token
+          ? encryptGoogleSecret(pending.userId, "refreshToken", tokenJson.refresh_token)
+          : link.refreshToken,
         scope: tokenJson.scope ?? null,
         googleEmail,
         expiresAt,
@@ -209,8 +249,10 @@ router.get("/google/callback", async (req, res) => {
 
     res.send(renderHtml(`Successfully linked <b>${escapeHtml(googleEmail ?? "your Google account")}</b>. You can close this window.`, true));
   } catch (err: any) {
-    console.error("[Google OAuth] callback error:", err);
-    res.status(500).send(renderHtml(`Unexpected error: ${escapeHtml(err?.message ?? String(err))}`, false));
+    console.error("[Google OAuth] callback failed", {
+      errorType: err instanceof Error ? err.name : "unknown",
+    });
+    res.status(500).send(renderHtml("Google account linking failed. Please try again.", false));
   }
 });
 

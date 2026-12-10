@@ -1,4 +1,5 @@
 import type { SchwabCandle, SchwabQuote } from "./schwab-api";
+import { customRulesSignal } from "./custom-strategy";
 
 export interface TradeSignal {
   action: "BUY" | "SELL" | "HOLD";
@@ -541,7 +542,9 @@ export type StrategyRunner = (
   candles: SchwabCandle[],
   quote: SchwabQuote,
   maxPositionSizeCents: number,
-  greeks?: OptionsGreeks
+  greeks?: OptionsGreeks,
+  /** The strategy's saved per-bot settings (bot_trade_strategies.parameters). */
+  params?: Record<string, unknown>
 ) => TradeSignal | OptionsSignal;
 
 export const STRATEGY_RUNNERS: Record<string, StrategyRunner> = {
@@ -554,6 +557,14 @@ export const STRATEGY_RUNNERS: Record<string, StrategyRunner> = {
   iron_condors: (c, q, _max, g) => ironCondorSignal(c, q, g),
   vertical_spreads: (c, q, _max, g) => verticalSpreadSignal(c, q, g),
   straddles: (c, q, _max, g) => straddleSignal(c, q, g),
+  // User-configurable strategy: each bot's own watchlist + entry/exit rules.
+  custom_rules: (c, q, max, _g, params) => customRulesSignal(c, q, max, params),
+  // The day trader runs its own pipeline (day-trader-runner.ts); here it never signals,
+  // so brokers without that pipeline don't trade it blindly.
+  day_trader: (_c, q) => ({
+    action: "HOLD", symbol: q.symbol, confidence: 0, suggestedQuantity: 0, suggestedPrice: q.lastPrice,
+    reason: "Day trader runs on Schwab-connected bots only", strategyType: "day_trader", indicators: {},
+  }),
 };
 
 export type RiskProfile = "conservative" | "moderate" | "aggressive";
@@ -592,7 +603,7 @@ export const RISK_PROFILES: Record<RiskProfile, RiskProfileConfig> = {
     maxConcurrentTrades: 5,
     stopLossPercent: 4,
     trailingStopPercent: 3,
-    allowedStrategies: ["swing_trading", "day_trading", "volume_trading", "momentum_trading", "covered_calls", "vertical_spreads"],
+    allowedStrategies: ["swing_trading", "day_trading", "volume_trading", "momentum_trading", "covered_calls", "vertical_spreads", "custom_rules", "day_trader"],
     confidenceThreshold: 0.65,
     positionSizeFactor: 1.0,
   },

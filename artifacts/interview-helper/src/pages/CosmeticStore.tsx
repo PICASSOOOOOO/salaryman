@@ -234,7 +234,7 @@ export default function CosmeticStore({ onClose, onEquipChange }: Props) {
           <div style={{ ...VT, fontSize: '1.6rem', color: '#38bdf8', letterSpacing: '.2em', textShadow: '0 0 16px rgba(56,189,248,.4)' }}>
             COSMETIC STORE
           </div>
-          <div style={{ fontSize: '.45rem', color: 'rgba(56,189,248,.25)', letterSpacing: '.12em' }}>PABLO CORP COSMETIC EXCHANGE ALPHA {__BUILD_VERSION__}</div>
+          <div style={{ fontSize: '.45rem', color: 'rgba(56,189,248,.25)', letterSpacing: '.12em' }}>PABLO CORP COSMETIC EXCHANGE</div>
         </div>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <div style={{ textAlign: 'right' }}>

@@ -2,6 +2,7 @@ import {
   BG_OWNERS,
   claimBackgroundAudio,
   registerBackgroundAudio,
+  registerEngineStopper,
   releaseBackgroundAudio,
 } from "./lib/audio-bus";
 
@@ -1841,6 +1842,7 @@ export function stopCrowdMurmur() {
 // here at module load is safe.
 registerBackgroundAudio(BG_OWNERS.worldScore, () => stopAmbient());
 registerBackgroundAudio(BG_OWNERS.officeAmbient, () => stopOfficeAmbient());
+registerEngineStopper(() => stopAllBackgroundAudio());
 
 // Force-stop every procedural background source the engine owns: world score,
 // office bed, crowd murmur, and the muted-mode anxiety drone. Used by the

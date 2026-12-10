@@ -16,6 +16,7 @@ import {
   type LegacyRecoveryProperty,
 } from "@workspace/db";
 import { ensureFiatAccounts } from "./fiat-wallet";
+import { userEmailLookupCondition } from "./user-email-index";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -187,7 +188,7 @@ export async function restoreLegacyRecoveryForUser(
     const sameEmailUsers = await tx
       .select({ id: usersTable.id })
       .from(usersTable)
-      .where(sql`lower(trim(${usersTable.email})) = ${emailKey}`);
+      .where(userEmailLookupCondition(emailKey));
     const identitySafe = (sourceUserId: string, sourceEconomicId: string | null) =>
       sourceUserId === userId
       || (!!sourceEconomicId && sourceEconomicId === currentUser.economicId)

@@ -3,22 +3,16 @@ name: Beta hosting capacity
 description: SALARYMAN's GitHub-based deployment move and minimum concurrent signed-in user capacity for beta.
 ---
 
-The user plans to deploy SALARYMAN from GitHub onto other server systems rather
-than host it on Replit. GitHub is the source for deployment, not the hosting
-platform. The destination system has not yet been selected.
+The user selected Cloudflare for DNS, SSL, and R2 object storage, with Render for
+always-on Node hosting and managed PostgreSQL. PTU and PU must run as separate
+Render services. Do not target Cloudflare Workers or Cloudflare Containers.
 
-After migrating hosting, the user requires a container image/layer limit above
-Replit's 8 GiB ceiling.
+**Why:** the user explicitly chose Cloudflare plus Render as the final hosting
+layout.
 
-**Why:** the user specified that the layer limit must increase once hosting is
-migrated after the current publish exceeded Replit's limit.
-
-**How to apply:** when comparing hosting providers, verify their image-size limit
-exceeds 8 GiB and has headroom for SALARYMAN's growing assets and dependencies.
-
-The user has not chosen the beta hosting provider and wants a daily reminder
-through the same phone-health email channel at 9:00 AM Da Nang time
-(Asia/Ho_Chi_Minh). Stop reminders when the provider is chosen.
+**How to apply:** prepare Render web services and isolated PTU/PU databases,
+Cloudflare DNS/SSL/R2 integrations, and a safe Replit fallback. Do not change DNS,
+Twilio settings, or production data without separate approval.
 
 The app must be prepared to support at least 1,000 concurrent signed-in users.
 This is an application capacity target, not a count of organization members or a
@@ -32,18 +26,12 @@ Each city is its own server.
 the 1,000-user minimum means people must be able to sign in and use the app
 concurrently, not that they are literal organization members.
 
-**Why:** The user asked to be reminded daily until they select the hosting
-provider.
-
 **How to apply:** Evaluate deployment and scaling work against a minimum of
 1,000 concurrent authenticated app users across sign-in, sessions, API, database,
-and realtime services. Treat GitHub as the code source and deployment origin;
-ask which destination server systems they choose before platform-specific work.
-Account for each city having its own server when reasoning about game-server
-capacity and isolation.
-Require a container startup smoke test in addition to image construction; pass
+and realtime services. Treat GitHub as the code source; use Render for Node
+hosting and Cloudflare for DNS, SSL, and R2. Account for each city having its own
+server when reasoning about game-server capacity and isolation.
+Require a Render startup smoke test in addition to image construction; pass
 the eagerly imported AI provider settings even when the smoke test uses dummy
 values and exercises only health/static routes.
 
-For beta-host selection, send one daily reminder through the phone-health email
-channel at 9:00 AM Asia/Ho_Chi_Minh; stop once they choose the provider.

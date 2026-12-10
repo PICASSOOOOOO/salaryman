@@ -1,6 +1,7 @@
 - [Account settings cross-device sync](account-settings-sync.md) — Authenticated display preferences sync to users.gameSettings; logged-out settings remain local.
 - [Frontend API path prefix](frontend-api-path-prefix.md) — apiFetch does not add `/api` to slash-prefixed paths; browser callers must use `/api/...` or they request the SPA route.
 - [OpenAPI date strings](openapi-date-strings.md) — API JSON dates stay strings; avoid generated `Date` types unless the client revives them at runtime.
+- [Encrypted account email lookups](user-email-index-query-scope.md) — use keyed email-index queries for known accounts; broad scans can decrypt unrelated legacy records and fail.
 - [Office onboarding and story gates](office-first-restructure.md) — Onboard to /office; see [receptionist flow](onboarding-immigration-flow.md) and [discovery cues](office-discovery-onboarding.md).
 - [Browser onboarding work paths](browser-onboarding-work-path.md) — web onboarding offers real business or “LOOKING FOR WORK”; fictional business/immigration stays in the downloadable game.
 - [Site-wide popup boundary](site-wide-popup-boundary.md) — keep alerts opt-in; offer COMMS as a page and user-opened desktop dock, with badges and intentional dialogs preserved.
@@ -124,7 +125,7 @@
 - [Development reset boundaries](development-reset.md) — PostgreSQL app rows and managed Clerk development identities are separate reset surfaces; preserve boot catalogs, then reseed and verify.
 - [Drizzle array filters](drizzle-array-filters.md) — interpolated JavaScript arrays become SQL tuples; use parameterized `IN` lists for dynamic membership.
 - [AdSense verification](adsense-verification.md) — keep ownership static, gate scripts by route, and use a clean document for strict ad-free routes after SPA AdSense loading.
-- [Orval Zod output target](orval-zod-output-target.md) — Keep generated validators on Zod 3; Orval's automatic Zod 4 output crashes API startup.
+- [Orval Zod output target](orval-zod-output-target.md) — Pin the generator to the installed Zod major and regenerate clients after version changes.
 - [Marketing SMS consent boundary](marketing-sms-consent.md) — explicit per-contact SMS permission and an active user/org-owned Twilio sender; campaigns remain explicitly started.
 - [Organization custom pages](org-custom-apps.md) — custom pages use typed fields, active-org records, and published SALARYMAN views; do not run user-authored code or arbitrary remote calls.
 - [SALARYMAN company + support](salaryman-legal-entity.md) — Picasso AI, LLC is the legal entity; see [support routing](salaryman-support-routing.md).
@@ -153,3 +154,4 @@
 - [Failed patch recovery](agent-patch-recovery.md) — reread target files after a failed multi-hunk patch; earlier hunks may already have applied.
 - [Workspace iframe drag targets](workspace-iframe-drag-targets.md) — disable embedded-frame pointer events during drag so native drops reach slot handlers.
 - [Production game release gate](game-production-release.md) — keep game routes locked in production until the official trailer is ready; the PTU remains playable.
+- [Post-quantum security goal](post-quantum-security-goal.md) — treat transport, chat, databases, identity, and connected providers as in scope for user-data security.

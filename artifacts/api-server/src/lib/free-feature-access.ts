@@ -5,11 +5,16 @@ export function isFreeFeatureTesterEmail(
   if (!email) return false;
   const normalizedEmail = email.trim().toLowerCase();
   if (!normalizedEmail) return false;
-  return rawAllowlist
+  return freeFeatureTesterEmails(rawAllowlist).includes(normalizedEmail);
+}
+
+export function freeFeatureTesterEmails(
+  rawAllowlist = process.env.SALARYMAN_FREE_FEATURE_EMAILS ?? "",
+): string[] {
+  return [...new Set(rawAllowlist
     .split(",")
     .map(value => value.trim().toLowerCase())
-    .filter(Boolean)
-    .includes(normalizedEmail);
+    .filter(Boolean))];
 }
 
 export function isOwnerEmailAddress(

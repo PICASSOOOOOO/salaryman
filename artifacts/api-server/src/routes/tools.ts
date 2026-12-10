@@ -3,7 +3,7 @@ import multer from "multer";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { getOpenAiTextModel } from "../lib/openai-models";
 import { getUncachableResendClient } from "../lib/resend";
-import { db, contactsTable, contactInteractionsTable, userMemoryTable } from "@workspace/db";
+import { db, contactsTable, contactInteractionsTable, userMemoryTable, usersTable } from "@workspace/db";
 import { eq, and, sql, inArray, desc } from "drizzle-orm";
 import { parseContactImportFile } from "../lib/contact-import";
 import { fireWebhook } from "../lib/webhook";
@@ -11,6 +11,8 @@ import { fireDiscordWebhook } from "../lib/discord-webhook";
 import { safeFetch, SafeFetchError } from "../lib/safe-fetch";
 import { getSkillCatalog } from "../lib/ai-skills";
 import { requireFeature } from "../middlewares/requirePro";
+import { decryptUserMemory, encryptUserMemory } from "../lib/user-data-text-crypto";
+import { withContactIndexes } from "../lib/crm-data-indexes";
 
 const router: IRouter = Router();
 const contactImportUpload = multer({
@@ -302,7 +304,7 @@ router.post("/tools/contacts", async (req, res) => {
   if (!name?.trim()) { res.status(400).json({ error: "Name required" }); return; }
   const [record] = await db
     .insert(contactsTable)
-    .values({ userId: req.user.id, name, email, phone, address, age, ethnicity, hometown, timezone, kids, bio, tag, dealStage, dealValue: dealValue != null ? Number(dealValue) : null, company })
+    .values(withContactIndexes({ userId: req.user.id, name, email, phone, address, age, ethnicity, hometown, timezone, kids, bio, tag, dealStage, dealValue: dealValue != null ? Number(dealValue) : null, company }))
     .returning();
 
   void fireWebhook(req.user.id, "new_contact", {
@@ -432,7 +434,9 @@ router.post(
     if (accepted.length > 0) {
       await db.transaction(async tx => {
         for (let index = 0; index < accepted.length; index += 250) {
-          await tx.insert(contactsTable).values(accepted.slice(index, index + 250));
+          await tx.insert(contactsTable).values(
+            accepted.slice(index, index + 250).map(withContactIndexes),
+          );
         }
       });
     }
@@ -463,7 +467,7 @@ router.put("/tools/contacts/:id", async (req, res) => {
 
   const [updated] = await db
     .update(contactsTable)
-    .set(updates)
+    .set(withContactIndexes(updates))
     .where(and(eq(contactsTable.id, id), eq(contactsTable.userId, req.user.id)))
     .returning();
   if (!updated) { res.status(404).json({ error: "Not found" }); return; }
@@ -578,20 +582,32 @@ router.delete("/tools/contacts/interactions/:interactionId", async (req, res) =>
 
 router.get("/tools/memory", async (req, res) => {
   if (!req.isAuthenticated()) { res.json({ memory: "" }); return; }
+  const [user] = await db.select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
+    .from(usersTable).where(eq(usersTable.id, req.user.id)).limit(1);
+  if (!user || user.pabloPrivacyMode) { res.json({ memory: "" }); return; }
   const [row] = await db
     .select()
     .from(userMemoryTable)
     .where(eq(userMemoryTable.userId, req.user.id));
-  res.json({ memory: row?.memory ?? "" });
+  res.json({ memory: decryptUserMemory(req.user.id, row?.memory ?? "") });
 });
 
 router.put("/tools/memory", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const [user] = await db.select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
+    .from(usersTable).where(eq(usersTable.id, req.user.id)).limit(1);
+  if (!user || user.pabloPrivacyMode) {
+    res.status(403).json({ error: "Memory cannot be saved while Pablo privacy mode is on" });
+    return;
+  }
   const { memory } = req.body as { memory: string };
   await db
     .insert(userMemoryTable)
-    .values({ userId: req.user.id, memory: memory ?? "" })
-    .onConflictDoUpdate({ target: userMemoryTable.userId, set: { memory: memory ?? "" } });
+    .values({ userId: req.user.id, memory: encryptUserMemory(req.user.id, memory ?? "") })
+    .onConflictDoUpdate({
+      target: userMemoryTable.userId,
+      set: { memory: encryptUserMemory(req.user.id, memory ?? "") },
+    });
   res.json({ ok: true });
 });
 

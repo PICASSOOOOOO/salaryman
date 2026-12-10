@@ -1,6 +1,8 @@
 import { db, userTiersTable, userFeaturesTable, featureTrialsTable, type FeatureKey, FEATURE_KEYS, orgMembersTable, organizationsTable, pledgePurchasesTable, usersTable } from "@workspace/db";
+import { featureTrialEmailCondition } from "./email-data-index";
 import { eq, and, gt, sql as sqlFn } from "drizzle-orm";
-import { isFreeFeatureTesterEmail, isOwnerEmailAddress } from "./free-feature-access";
+import { freeFeatureTesterEmails, isFreeFeatureTesterEmail, isOwnerEmailAddress } from "./free-feature-access";
+import { userEmailsLookupCondition } from "./user-email-index";
 export { isFreeFeatureTesterEmail } from "./free-feature-access";
 
 // Pablo AI and its subscription entitlement historically used several
@@ -82,6 +84,10 @@ export function picassoOrgMemberEmails(): string[] {
   return PICASSO_ORG_MEMBER_EMAILS.map(e => e.toLowerCase());
 }
 
+export function picassoOrgEmployeeEmails(): string[] {
+  return PICASSO_ORG_EMPLOYEE_EMAILS.map(e => e.toLowerCase());
+}
+
 export function isPicassoOrgMemberEmail(email: string | undefined | null): boolean {
   if (!email || isFreeFeatureTesterEmail(email)) return false;
   return picassoOrgMemberEmails().includes(email.trim().toLowerCase());
@@ -89,7 +95,7 @@ export function isPicassoOrgMemberEmail(email: string | undefined | null): boole
 
 export function isPicassoOrgEmployeeEmail(email: string | undefined | null): boolean {
   if (!email) return false;
-  return PICASSO_ORG_EMPLOYEE_EMAILS.includes(email.trim().toLowerCase());
+  return picassoOrgEmployeeEmails().includes(email.trim().toLowerCase());
 }
 
 // Picasso-org members start onboarding with a near-bottomless spendable ƒ
@@ -113,9 +119,18 @@ export function isPlatformAdminEmail(email: string | undefined | null): boolean 
 }
 
 export async function getPicassoAdminUserIds(): Promise<string[]> {
-  const rows = await db.select({ id: usersTable.id, email: usersTable.email }).from(usersTable);
-  const byEmail = rows.filter(r => isPlatformAdminEmail(r.email)).map(r => r.id);
-  const featureOnlyIds = new Set(rows.filter(r => isFreeFeatureTesterEmail(r.email)).map(r => r.id));
+  const featureOnlyEmails = freeFeatureTesterEmails();
+  const adminEmails = ownerEmails().filter(isPlatformAdminEmail);
+  const [adminRows, featureOnlyRows] = await Promise.all([
+    adminEmails.length
+      ? db.select({ id: usersTable.id }).from(usersTable).where(userEmailsLookupCondition(adminEmails))
+      : Promise.resolve([]),
+    featureOnlyEmails.length
+      ? db.select({ id: usersTable.id }).from(usersTable).where(userEmailsLookupCondition(featureOnlyEmails))
+      : Promise.resolve([]),
+  ]);
+  const byEmail = adminRows.map(row => row.id);
+  const featureOnlyIds = new Set(featureOnlyRows.map(row => row.id));
   // Also include any user who is an active owner-role member of the PICASSO
   // developer org specifically, even if their email isn't on the hardcoded list.
   const orgOwnerRows = await db
@@ -277,7 +292,7 @@ export async function hasActiveTrial(userId: string, email: string | undefined |
         .from(featureTrialsTable)
         .where(
           and(
-            eq(featureTrialsTable.email, email.toLowerCase()),
+            featureTrialEmailCondition(email),
             eq(featureTrialsTable.featureKey, key),
             gt(featureTrialsTable.trialExpiresAt, now)
           )

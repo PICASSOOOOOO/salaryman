@@ -1,7 +1,8 @@
-import { pgTable, serial, varchar, text, boolean, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, boolean, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { blindIndexColumn, encryptedTextColumn } from "../encrypted-column";
 
 /**
  * Recipient-addressed referral invites. An existing player invites someone
@@ -26,11 +27,16 @@ export const referralInvitesTable = pgTable(
     // "email" or "sms"
     channel: varchar("channel", { length: 8 }).notNull(),
     // Normalized lowercase email (email channel) — null for sms invites.
-    targetEmail: varchar("target_email", { length: 200 }),
+    targetEmail: encryptedTextColumn("target_email", "referral_invites.target_email"),
+    targetEmailIndex: blindIndexColumn("target_email_index", "referral_invites.target_email.index"),
     // E.164 phone (sms channel) — null for email invites.
-    targetPhone: varchar("target_phone", { length: 24 }),
-    token: varchar("token", { length: 64 }).notNull().unique(),
-    note: text("note"),
+    targetPhone: encryptedTextColumn("target_phone", "referral_invites.target_phone"),
+    targetPhoneIndex: blindIndexColumn("target_phone_index", "referral_invites.target_phone.index"),
+    // New bearer tokens are stored only as SHA-256 digests. `token` is a
+    // nullable legacy field retained only for links issued before this change.
+    token: varchar("token", { length: 64 }),
+    tokenHash: varchar("token_hash", { length: 64 }),
+    note: encryptedTextColumn("note", "referral_invites.note"),
     // "sent" | "accepted"
     status: varchar("status", { length: 16 }).notNull().default("sent"),
     // The user who accepted this invite (set on conversion).
@@ -46,18 +52,20 @@ export const referralInvitesTable = pgTable(
   },
   (t) => ({
     inviterIdx: index("referral_invites_inviter_idx").on(t.inviterUserId),
-    tokenIdx: index("referral_invites_token_idx").on(t.token),
-    targetEmailIdx: index("referral_invites_target_email_idx").on(t.targetEmail),
-    targetPhoneIdx: index("referral_invites_target_phone_idx").on(t.targetPhone),
+    tokenHashUnique: uniqueIndex("referral_invites_token_hash_unique")
+      .on(t.tokenHash)
+      .where(sql`${t.tokenHash} IS NOT NULL`),
+    targetEmailIdx: index("referral_invites_target_email_index_idx").on(t.targetEmailIndex),
+    targetPhoneIdx: index("referral_invites_target_phone_index_idx").on(t.targetPhoneIndex),
     invitedUserIdx: index("referral_invites_invited_user_idx").on(t.invitedUserId),
     // One invite per (inviter, email/phone) — DB-level dedupe so an inviter is
     // rewarded at most once per unique invited address even under concurrency.
     uniqInviterEmail: uniqueIndex("referral_invites_uniq_inviter_email")
-      .on(t.inviterUserId, t.targetEmail)
-      .where(sql`${t.targetEmail} IS NOT NULL`),
+      .on(t.inviterUserId, t.targetEmailIndex)
+      .where(sql`${t.targetEmailIndex} IS NOT NULL`),
     uniqInviterPhone: uniqueIndex("referral_invites_uniq_inviter_phone")
-      .on(t.inviterUserId, t.targetPhone)
-      .where(sql`${t.targetPhone} IS NOT NULL`),
+      .on(t.inviterUserId, t.targetPhoneIndex)
+      .where(sql`${t.targetPhoneIndex} IS NOT NULL`),
     // A person can only ever be attributed as one inviter's referral — DB-level
     // backstop for the application's one-attribution-per-user guarantee.
     uniqInvitedUser: uniqueIndex("referral_invites_uniq_invited_user")

@@ -148,13 +148,18 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>
       globalThis.process = globalThis.process || {
         version: "browser",
         env: {},
         cwd: function () { return ""; }
       };
+      (function () {
+        var strip = function () {
+          document.querySelectorAll('script[src*="i.replit.com"],script[src*="replit-cdn.com/feedback-widget/"]').forEach(function (n) { n.remove(); });
+        };
+        strip();
+      })();
     </script>
   </head>
   <body>

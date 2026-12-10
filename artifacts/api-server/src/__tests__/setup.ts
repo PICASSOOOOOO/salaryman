@@ -15,6 +15,12 @@ process.env.TWILIO_API_KEY_SID = "SKtest00000000000000000000000000000";
 process.env.TWILIO_API_KEY_SECRET = "test_api_key_secret";
 process.env.TWILIO_TWIML_APP_SID = "APtest00000000000000000000000000000";
 
+// Test-only app-data key; never reuse this value in any deployed environment.
+process.env.APP_DATA_ENCRYPTION_KEYRING = JSON.stringify({
+  k1: Buffer.alloc(32, 1).toString("base64"),
+});
+delete process.env.APP_DATA_ENCRYPTION_ACTIVE_KEY_ID;
+
 // Keep the app host empty so handlers skip building absolute webhook URLs;
 // this keeps the mocked Twilio call payloads small and predictable.
 delete process.env.APP_DOMAIN;

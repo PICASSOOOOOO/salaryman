@@ -69,6 +69,32 @@ export function resolveGithubRepositoryCreds(host: string): GithubCreds | null {
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
 
+export function safeGithubCallbackOrigin(
+  requestHost: string,
+  forwardedProtocol: string,
+  configuredOrigins: string[],
+): string | null {
+  const normalizeHost = (value: string): string | null => {
+    try {
+      const trimmed = value.trim();
+      if (!trimmed) return null;
+      const url = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
+      return url.username || url.password ? null : url.host.toLowerCase();
+    } catch {
+      return null;
+    }
+  };
+
+  const host = normalizeHost(requestHost);
+  if (!host) return null;
+  const trustedHosts = new Set(configuredOrigins.map(normalizeHost).filter((value): value is string => value !== null));
+  if (!trustedHosts.has(host)) return null;
+
+  const isLoopback = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?$/i.test(host);
+  const protocol = isLoopback && forwardedProtocol.toLowerCase() === "http" ? "http" : "https";
+  return `${protocol}://${host}`;
+}
+
 export function githubConfigured(host: string): boolean {
   return !!resolveGithubCreds(host);
 }

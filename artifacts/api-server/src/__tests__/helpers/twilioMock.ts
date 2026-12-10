@@ -55,6 +55,7 @@ export function makeTwilioMock() {
   }));
   const callUpdate = vi.fn().mockResolvedValue({ sid: mockState.callSid, status: "completed" });
   const callsCallable: any = vi.fn(() => ({ fetch: callFetch, update: callUpdate }));
+  callsCallable.list = vi.fn(async () => []);
   // A real Twilio account returns a fresh CallSid for every create. Keep the
   // latest SID in shared state so webhook tests can exercise the matching call.
   callsCallable.create = vi.fn(async () => {

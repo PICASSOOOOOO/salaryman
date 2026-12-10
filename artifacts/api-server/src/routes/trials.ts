@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
-import { db, subscribersTable, featureTrialsTable, type FeatureKey, FEATURE_KEYS } from "@workspace/db";
-import { eq, and, gt, or } from "drizzle-orm";
+import { db, subscribersTable, featureTrialsTable, FEATURE_KEYS } from "@workspace/db";
+import { eq, and, gt, or, sql } from "drizzle-orm";
 import { FEATURE_CATALOG, resolveFeatureKey } from "../lib/plan";
+import { featureTrialEmailCondition, subscriberEmailCondition } from "../lib/email-data-index";
 
 const router: IRouter = Router();
 
@@ -32,36 +33,57 @@ router.post("/trials", async (req, res) => {
 
   const userId = req.isAuthenticated?.() ? req.user.id : null;
 
-  const identityConditions = [eq(featureTrialsTable.email, normalized)];
-  if (userId) {
-    identityConditions.push(eq(featureTrialsTable.userId, userId));
-  }
-
-  const allExisting = await db
-    .select()
-    .from(featureTrialsTable)
-    .where(
-      and(
-        or(...identityConditions),
-        eq(featureTrialsTable.featureKey, fk)
-      )
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+  const decision = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${normalized}))`);
+    const identityConditions = [featureTrialEmailCondition(normalized)];
+    if (userId) identityConditions.push(eq(featureTrialsTable.userId, userId));
+    const allExisting = await tx.select().from(featureTrialsTable).where(
+      and(or(...identityConditions), eq(featureTrialsTable.featureKey, fk)),
     );
+    const activeTrial = allExisting.find((t) => t.trialExpiresAt.getTime() > now.getTime());
+    if (activeTrial) return { kind: "active" as const, expiresAt: activeTrial.trialExpiresAt };
+    if (allExisting.length > 0) return { kind: "used" as const };
 
-  const activeTrial = allExisting.find((t) => t.trialExpiresAt.getTime() > Date.now());
-  if (activeTrial) {
-    const daysLeft = Math.max(0, Math.ceil((activeTrial.trialExpiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+    const [existingSubscriber] = await tx.select({ id: subscribersTable.id })
+      .from(subscribersTable)
+      .where(subscriberEmailCondition(normalized))
+      .limit(1);
+    if (!existingSubscriber) {
+      await tx.insert(subscribersTable).values({
+        email: normalized,
+        emailIndex: normalized,
+        source: `trial:${fk}`,
+      });
+    }
+    await tx.insert(featureTrialsTable).values({
+      email: normalized,
+      emailIndex: normalized,
+      featureKey: fk,
+      userId,
+      trialStartedAt: now,
+      trialExpiresAt: expiresAt,
+      trialDays: TRIAL_DAYS,
+      source: `feature_trial:${fk}`,
+    });
+    return { kind: "created" as const, expiresAt };
+  });
+
+  if (decision.kind === "active") {
+    const daysLeft = Math.max(0, Math.ceil((decision.expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
     res.json({
       ok: true,
       alreadyActive: true,
       featureKey: fk,
       featureName: catalog.name,
-      trialExpiresAt: activeTrial.trialExpiresAt.toISOString(),
+      trialExpiresAt: decision.expiresAt.toISOString(),
       daysLeft,
     });
     return;
   }
 
-  if (allExisting.length > 0) {
+  if (decision.kind === "used") {
     res.status(403).json({
       error: "Trial already used",
       message: `You've already used your free trial for ${catalog.name}. Subscribe to continue access.`,
@@ -71,37 +93,12 @@ router.post("/trials", async (req, res) => {
     return;
   }
 
-  try {
-    await db.insert(subscribersTable).values({
-      email: normalized,
-      source: `trial:${fk}`,
-    });
-  } catch (err) {
-    const pgCode = (err as { code?: string })?.code;
-    if (pgCode !== "23505") {
-      console.error("trial subscriber insert error:", err);
-    }
-  }
-
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
-
-  await db.insert(featureTrialsTable).values({
-    email: normalized,
-    featureKey: fk,
-    userId,
-    trialStartedAt: now,
-    trialExpiresAt: expiresAt,
-    trialDays: TRIAL_DAYS,
-    source: `feature_trial:${fk}`,
-  });
-
   res.json({
     ok: true,
     alreadyActive: false,
     featureKey: fk,
     featureName: catalog.name,
-    trialExpiresAt: expiresAt.toISOString(),
+    trialExpiresAt: decision.expiresAt.toISOString(),
     daysLeft: TRIAL_DAYS,
   });
 });
@@ -118,7 +115,7 @@ router.get("/trials", async (req, res) => {
 
   const identityConditions = [eq(featureTrialsTable.userId, userId)];
   if (email) {
-    identityConditions.push(eq(featureTrialsTable.email, email));
+    identityConditions.push(featureTrialEmailCondition(email));
   }
 
   const trials = await db

@@ -1985,8 +1985,8 @@ router.post("/twilio/pablo/campaigns/:id/start", requireAuth, requireFeature("ph
           recordingRetainUntil: getRetentionDate(),
         });
         dialed++;
-      } catch (e: unknown) {
-        console.error(`[Pablo] campaign dial error for ${lead.phone}:`, e instanceof Error ? e.message : "Unknown");
+      } catch {
+        console.error("[Pablo] campaign dial failed");
       }
     }
 

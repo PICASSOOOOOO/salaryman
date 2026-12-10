@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAdEligiblePath, shouldReloadToKeepPabloAdFree } from "./AdSenseBanner";
+import { isAdEligiblePath, readAdSlotFillStatus, shouldReloadToKeepPabloAdFree } from "./AdSenseBanner";
 
 describe("AdSense route boundaries", () => {
   it("keeps Pablo's nebula and its subroutes ad-free", () => {
@@ -19,5 +19,17 @@ describe("AdSense route boundaries", () => {
     expect(shouldReloadToKeepPabloAdFree("/pablo", true)).toBe(true);
     expect(shouldReloadToKeepPabloAdFree("/pablo", false)).toBe(false);
     expect(shouldReloadToKeepPabloAdFree("/", true)).toBe(false);
+  });
+
+  it("keeps the banner hidden until Google marks the slot filled", () => {
+    const makeSlot = (status: string | null) => ({
+      getAttribute: (name: string) => (name === "data-ad-status" ? status : null),
+      querySelector: () => null,
+    }) as unknown as HTMLElement;
+
+    expect(readAdSlotFillStatus(null)).toBe("pending");
+    expect(readAdSlotFillStatus(makeSlot(null))).toBe("pending");
+    expect(readAdSlotFillStatus(makeSlot("unfilled"))).toBe("unfilled");
+    expect(readAdSlotFillStatus(makeSlot("filled"))).toBe("filled");
   });
 });

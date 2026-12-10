@@ -1,5 +1,6 @@
 import { pgTable, varchar, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { blindIndexColumn, encryptedTextColumn } from "../encrypted-column";
 import { usersTable } from "./auth";
 
 // Linked external OAuth identities for an account. Lets a signed-in user attach
@@ -19,7 +20,8 @@ export const accountIdentitiesTable = pgTable("account_identities", {
   providerUserId: varchar("provider_user_id", { length: 128 }).notNull(),
   // Verified sign-in email for providers that authenticate users by email.
   // Null for linked providers whose username is not an email address.
-  providerEmail: varchar("provider_email", { length: 320 }),
+  providerEmail: encryptedTextColumn("provider_email", "account_identities.provider_email"),
+  providerEmailIndex: blindIndexColumn("provider_email_index", "account_identities.provider_email.index"),
   // Human-friendly handle for display (GitHub login). Best-effort.
   providerUsername: varchar("provider_username", { length: 255 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -30,8 +32,8 @@ export const accountIdentitiesTable = pgTable("account_identities", {
 }, (t) => [
   uniqueIndex("account_identities_provider_user_idx").on(t.provider, t.providerUserId),
   uniqueIndex("account_identities_provider_email_unique_idx")
-    .on(sql`lower(${t.providerEmail})`)
-    .where(sql`${t.providerEmail} IS NOT NULL`),
+    .on(t.providerEmailIndex)
+    .where(sql`${t.providerEmailIndex} IS NOT NULL`),
   index("account_identities_user_idx").on(t.userId),
 ]);
 

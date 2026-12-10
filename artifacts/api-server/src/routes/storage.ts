@@ -5,7 +5,7 @@ import {
   RequestUploadUrlResponse,
 } from "@workspace/api-zod";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
-import { ObjectPermission } from "../lib/objectAcl";
+import { canReadPrivateObject, userUploadScope } from "../lib/object-access";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -28,7 +28,10 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response) 
   try {
     const { name, size, contentType } = parsed.data;
 
-    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+    const uploadURL = await objectStorageService.getObjectEntityUploadURL(
+      undefined,
+      `user-uploads/${userUploadScope(req.user.id)}`,
+    );
     const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
 
     res.json(
@@ -82,15 +85,15 @@ router.get("/storage/public-objects/*filePath", async (req: Request, res: Respon
  * GET /storage/objects/*
  *
  * Serve object entities from PRIVATE_OBJECT_DIR.
- * These are served from a separate path from /public-objects and can optionally
- * be protected with authentication or ACL checks based on the use case.
+ * Private object reads require an explicit ACL or an application record that
+ * grants the current user access. Public assets use /public-objects instead.
  */
 router.get("/storage/objects/*path", async (req: Request, res: Response) => {
   try {
     const raw = req.params.path;
     const wildcardPath = Array.isArray(raw) ? raw.join("/") : raw;
-    // Organization documents are served only through the connector route that
-    // checks the live organization grant. This generic object route is public.
+    // These namespaces are served only through their purpose-built,
+    // authorization-checked routes.
     if (
       wildcardPath === "organization-documents" ||
       wildcardPath.startsWith("organization-documents/") ||
@@ -104,26 +107,18 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
     }
     const objectPath = `/objects/${wildcardPath}`;
     const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
-
-    // --- Protected route example (uncomment when using replit-auth) ---
-    // if (!req.isAuthenticated()) {
-    //   res.status(401).json({ error: "Unauthorized" });
-    //   return;
-    // }
-    // const canAccess = await objectStorageService.canAccessObjectEntity({
-    //   userId: req.user.id,
-    //   objectFile,
-    //   requestedPermission: ObjectPermission.READ,
-    // });
-    // if (!canAccess) {
-    //   res.status(403).json({ error: "Forbidden" });
-    //   return;
-    // }
+    const userId = req.isAuthenticated?.() ? req.user?.id : undefined;
+    const allowed = await canReadPrivateObject({ objectPath, objectFile, userId });
+    if (!allowed) {
+      res.status(404).json({ error: "Object not found" });
+      return;
+    }
 
     const response = await objectStorageService.downloadObject(objectFile);
 
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));
+    res.setHeader("Cache-Control", "private, no-store");
 
     if (response.body) {
       const nodeStream = Readable.fromWeb(response.body as ReadableStream<Uint8Array>);

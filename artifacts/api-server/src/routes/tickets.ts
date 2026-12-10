@@ -100,8 +100,19 @@ router.post("/tickets", async (req, res) => {
     res.status(400).json({ error: "Subject is required (min 3 characters)" });
     return;
   }
+  if (subject.trim().length > 300) {
+    res.status(400).json({ error: "Subject must be 300 characters or fewer" });
+    return;
+  }
   if (!description || typeof description !== "string" || description.trim().length < 5) {
     res.status(400).json({ error: "Description is required (min 5 characters)" });
+    return;
+  }
+  if (
+    (submittedByEmail != null && (typeof submittedByEmail !== "string" || submittedByEmail.length > 320))
+    || (submittedByName != null && (typeof submittedByName !== "string" || submittedByName.length > 200))
+  ) {
+    res.status(400).json({ error: "Submitter contact details exceed supported length limits" });
     return;
   }
   if (category && !TICKET_CATEGORIES.includes(category as TicketCategory)) {
@@ -174,7 +185,7 @@ router.post("/tickets", async (req, res) => {
       });
     }
   } catch (err) {
-    console.error("[Tickets] Failed to send email notification:", err);
+    console.error("[Tickets] Email notification failed", err instanceof Error ? err.name : "UnknownError");
   }
 
   res.json({ ticket });
@@ -338,7 +349,7 @@ router.patch("/tickets/:ticketId", async (req, res) => {
         link: `/business/tickets`,
       });
     } catch (err) {
-      console.error("[Tickets] notification error:", err);
+      console.error("[Tickets] Notification creation failed", err instanceof Error ? err.name : "UnknownError");
     }
   }
 
@@ -390,7 +401,7 @@ router.post("/tickets/:ticketId/comments", async (req, res) => {
         link: `/business/tickets`,
       });
     } catch (err) {
-      console.error("[Tickets] comment notification error:", err);
+      console.error("[Tickets] Comment notification creation failed", err instanceof Error ? err.name : "UnknownError");
     }
   }
 

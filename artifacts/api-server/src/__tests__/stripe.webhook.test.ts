@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import express, { type Express } from "express";
 import request from "supertest";
+import { randomUUID } from "node:crypto";
 import { db, fiatTopupsTable, phoneNumberPurchasesTable, usersTable, bankAccountsTable, bankTransactionsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 
@@ -141,8 +142,11 @@ function sendWebhook(app: Express, event: unknown) {
     .send(body);
 }
 
-const TEST_USER = "user_webhook_test_001";
-const TEST_SUB  = "sub_webhook_test_001";
+const TEST_RUN_ID = randomUUID();
+const TEST_USER = `user_webhook_test_${TEST_RUN_ID}`;
+const TEST_SUB  = `sub_webhook_test_${TEST_RUN_ID}`;
+const TEST_PHONE_SUFFIX = parseInt(TEST_RUN_ID.replaceAll("-", "").slice(0, 4), 16).toString().padStart(4, "0");
+const TEST_PHONE_NUMBER = `+1555888${TEST_PHONE_SUFFIX}`;
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
@@ -157,7 +161,8 @@ describe("POST /stripe/webhook", () => {
     process.env.STRIPE_PRICE_CLAW_BOT     = "price_test_claw_bot";
     process.env.STRIPE_PRICE_PHONE_SYSTEM = "price_test_phone_system";
     process.env.STRIPE_PRICE_LIVE_LISTEN  = "price_test_live_listen";
-    await db.insert(usersTable).values({ id: TEST_USER, email: "stripe-phone-test@example.invalid" }).onConflictDoNothing();
+    const email = `stripe-phone-test-${TEST_RUN_ID}@example.invalid`;
+    await db.insert(usersTable).values({ id: TEST_USER, email, emailIndex: email });
     app = buildApp();
   });
 
@@ -170,11 +175,11 @@ describe("POST /stripe/webhook", () => {
     mocks.handleMerchWebhookEvent.mockResolvedValue(undefined);
     mocks.handleSeasonPassWebhookEvent.mockResolvedValue(undefined);
     mocks.handleItemWebhookEvent.mockResolvedValue(undefined);
-    mocks.provisionPaidPhoneNumber.mockResolvedValue({ sid: "PNpaid", phoneNumber: "+15558881111" });
+    mocks.provisionPaidPhoneNumber.mockResolvedValue({ sid: "PNpaid", phoneNumber: TEST_PHONE_NUMBER });
     mocks.hasFeature.mockResolvedValue(true);
     mocks.canUsePlatformTwilio.mockResolvedValue(true);
     mocks.autoActivatePrimeWorkflows.mockResolvedValue(null);
-    mocks.checkoutCreate.mockResolvedValue({ id: `cs_checkout_${Date.now()}`, url: "https://checkout.example/session" });
+    mocks.checkoutCreate.mockResolvedValue({ id: `cs_checkout_${TEST_RUN_ID}`, url: "https://checkout.example/session" });
     // Default: constructEvent succeeds and returns a minimal no-op event so
     // tests that don't need a specific event still get a 200.
     mocks.constructEvent.mockReturnValue(makeEvent("unknown.event", {}));
@@ -211,29 +216,29 @@ describe("POST /stripe/webhook", () => {
   // ── Subscription feature grant ───────────────────────────────────────────────
 
   it("creates a one-time USD checkout for an available custom number", async () => {
-    mocks.checkoutCreate.mockResolvedValueOnce({ id: "cs_phone_checkout", url: "https://checkout.example/phone" });
+    mocks.checkoutCreate.mockResolvedValueOnce({ id: `cs_phone_checkout_${TEST_RUN_ID}`, url: "https://checkout.example/phone" });
     const res = await request(app).post("/api/stripe/create-phone-number-session").send({
-      phoneNumber: "+15558881111",
+      phoneNumber: TEST_PHONE_NUMBER,
       countryCode: "US",
-      requestId: "request-phone-001",
+      requestId: `request-phone-001-${TEST_RUN_ID}`,
     });
-    expect(res.status).toBe(200);
+    expect(res.status, res.body?.error).toBe(200);
     expect(res.body.url).toBe("https://checkout.example/phone");
-    expect(mocks.assertPhoneNumberAvailable).toHaveBeenCalledWith("+15558881111", "US");
+    expect(mocks.assertPhoneNumberAvailable).toHaveBeenCalledWith(TEST_PHONE_NUMBER, "US");
     expect(mocks.checkoutCreate).toHaveBeenCalledWith(expect.objectContaining({
       mode: "payment",
       client_reference_id: TEST_USER,
-      metadata: expect.objectContaining({ type: "phone_number", phoneNumber: "+15558881111" }),
-    }), { idempotencyKey: `phone-number:${TEST_USER}:request-phone-001` });
+      metadata: expect.objectContaining({ type: "phone_number", phoneNumber: TEST_PHONE_NUMBER }),
+    }), { idempotencyKey: `phone-number:${TEST_USER}:request-phone-001-${TEST_RUN_ID}` });
     const duplicate = await request(app).post("/api/stripe/create-phone-number-session").send({
-      phoneNumber: "+15558881111",
+      phoneNumber: TEST_PHONE_NUMBER,
       countryCode: "US",
       requestId: "request-phone-002",
     });
     expect(duplicate.status).toBe(409);
     expect(mocks.checkoutCreate).toHaveBeenCalledTimes(1);
     await db.delete(phoneNumberPurchasesTable)
-      .where(eq(phoneNumberPurchasesTable.stripeSessionId, "cs_phone_checkout"));
+      .where(eq(phoneNumberPurchasesTable.stripeSessionId, `cs_phone_checkout_${TEST_RUN_ID}`));
   });
 
   it("fulfils a paid custom number exactly once across duplicate webhooks", async () => {

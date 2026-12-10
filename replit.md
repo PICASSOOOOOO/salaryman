@@ -8,6 +8,10 @@ SALARYMAN is the central component of THE PICASSO PLATFORM, an AI-powered execut
 
 **Current roadmap gate:** Prioritize the practical platform in this order: (1) organization data, CRM, files, documents, contacts, leads, and auditability; (2) phone numbers, calls, SMS, recordings, and communications workflows; (3) Pixel Agent and Pablo Prime automation hooks; (4) office/game presentation and economy. Game work must not delay or weaken the first three layers.
 
+**Game development pause:** Game development is paused until funding is secured. The browser app must not show game-version labels, game settings, or game-only navigation and launch points. Preserve game source files and stored data; do not delete them without separate approval. PABLO DECK is the developer workspace for coding interviews, tests, and stack verification, not a game surface.
+
+**Build badge:** Show the shared `RELEASE_STAGE` setting and deployment version (for example, `ALPHA v24.6`) on both deployments. Pin versions independently with `SALARYMAN_VERSION`; keep PU/PTU channel names and commit hashes internal. The version differentiates deployments: hold the stable version on PU while PTU advances. Refuse release builds from an uncommitted or unidentified Git tree; commit before every publish.
+
 **Physical access and payment rules:** Regular users access Comms only through public payphones or physical terminals. Remote/mobile terminals are issued only to ADMIN and MOD staff. Digital payments require an issued debit/credit card or an authorized mobile terminal; otherwise the transaction must be handled as physical cash.
 
 ## User Preferences

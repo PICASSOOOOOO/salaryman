@@ -8,6 +8,8 @@ import {
   UpdateAccountWorkspaceLayoutBody,
   UpdateAccountWorkspaceLayoutResponse,
 } from "@workspace/api-zod";
+import { isUserScopedObjectPath } from "../lib/object-access";
+import { decryptUserMemory, encryptUserMemory } from "../lib/user-data-text-crypto";
 
 const router: IRouter = Router();
 
@@ -46,6 +48,10 @@ router.post("/account/avatar", async (req, res) => {
     return;
   }
   try {
+    if (!isUserScopedObjectPath(objectPath, req.user.id)) {
+      res.status(403).json({ error: "Profile photos must be uploaded by this account" });
+      return;
+    }
     await db.update(usersTable).set({ profileImageUrl: objectPath }).where(eq(usersTable.id, req.user.id));
     res.json({ profileImageUrl: objectPath });
   } catch (err) {
@@ -261,7 +267,9 @@ router.get("/account", async (req, res) => {
   res.json({
     user: req.user,
     contactCount: contactCountRow?.count ?? 0,
-    memory: memoryRow?.memory ?? "",
+    memory: userRow?.pabloPrivacyMode
+      ? ""
+      : decryptUserMemory(req.user.id, memoryRow?.memory ?? ""),
     memoryUpdatedAt: memoryRow?.updatedAt ?? null,
     pabloPrivacyMode: userRow?.pabloPrivacyMode ?? false,
   });
@@ -325,10 +333,10 @@ router.put("/account/memory", async (req, res) => {
 
   await db
     .insert(userMemoryTable)
-    .values({ userId: req.user.id, memory: memory ?? "" })
+    .values({ userId: req.user.id, memory: encryptUserMemory(req.user.id, memory ?? "") })
     .onConflictDoUpdate({
       target: userMemoryTable.userId,
-      set: { memory: memory ?? "" },
+      set: { memory: encryptUserMemory(req.user.id, memory ?? "") },
     });
 
   res.json({ ok: true });

@@ -71,7 +71,7 @@ export async function analyzePabloAttachment(file: PabloAttachmentInput): Promis
     const mammoth = await import("mammoth");
     text = (await mammoth.extractRawText({ buffer: file.buffer })).value ?? "";
   } else if (/\.(xlsx|xls|xlsm)$/i.test(name)) {
-    const XLSX = await import("xlsx");
+    const XLSX = await import("@e965/xlsx");
     const workbook = XLSX.read(file.buffer, { type: "buffer" });
     text = workbook.SheetNames.slice(0, 5).map(sheet =>
       `Sheet: ${sheet}\n${XLSX.utils.sheet_to_csv(workbook.Sheets[sheet]).slice(0, 12000)}`,

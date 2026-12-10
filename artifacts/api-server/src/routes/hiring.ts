@@ -7,6 +7,7 @@ import {
   updateApplicant,
   isServiceError,
 } from "../lib/hiring-service";
+import { userEmailLookupCondition } from "../lib/user-email-index";
 
 const router: IRouter = Router();
 
@@ -136,7 +137,7 @@ async function findLinkedUserId(email: string): Promise<string | null> {
   const cleaned = email.trim().toLowerCase();
   if (!cleaned) return null;
   const [u] = await db.select({ id: usersTable.id }).from(usersTable)
-    .where(sql`lower(${usersTable.email}) = ${cleaned}`);
+    .where(userEmailLookupCondition(cleaned));
   return u?.id ?? null;
 }
 

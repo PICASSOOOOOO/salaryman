@@ -641,7 +641,7 @@ export function PhoneDialer({
         <span className="calll-home-mark-box">
           <img src="/brand/callhome/calll-home-logo-2.png" alt="CALLL HOME" />
         </span>
-        <span style={{ fontSize: '0.4rem', color: slate(0.55), marginLeft: 'auto', letterSpacing: '0.08em' }}>ALPHA {__BUILD_VERSION__}</span>
+        <span style={{ fontSize: '0.4rem', color: slate(0.55), marginLeft: 'auto', letterSpacing: '0.08em' }}>{typeof __BUILD_LABEL__ !== 'undefined' ? __BUILD_LABEL__ : 'DEV'}</span>
       </div>
 
       {error && (
@@ -1267,7 +1267,7 @@ export function PhoneDialer({
       </div>
 
       <div style={{ padding: '3px 8px', borderTop: `1px solid ${slate(0.1)}`, display: 'flex', justifyContent: 'space-between', fontSize: '0.38rem', color: slate(0.55), letterSpacing: '0.06em' }}>
-        <span>TTC ALPHA {__BUILD_VERSION__}</span>
+        <span>TTC {typeof __BUILD_LABEL__ !== 'undefined' ? __BUILD_LABEL__ : 'DEV'}</span>
         <span>TWILIO PSTN · AI POWERED</span>
       </div>
     </div>

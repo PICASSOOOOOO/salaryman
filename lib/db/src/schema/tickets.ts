@@ -1,6 +1,7 @@
 import { pgTable, serial, varchar, text, timestamp, integer, boolean, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { encryptedTextColumn } from "../encrypted-column";
 import { organizationsTable } from "./organizations";
 
 export const TICKET_CATEGORIES = ["bug", "support", "feature_request", "billing", "other"] as const;
@@ -15,14 +16,14 @@ export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export const ticketsTable = pgTable("tickets", {
   id: serial("id").primaryKey(),
   orgId: integer("org_id").notNull().references(() => organizationsTable.id, { onDelete: "cascade" }),
-  subject: varchar("subject", { length: 300 }).notNull(),
+  subject: encryptedTextColumn("subject", "tickets.subject").notNull(),
   category: varchar("category", { length: 40 }).notNull().default("support"),
   priority: varchar("priority", { length: 20 }).notNull().default("medium"),
-  description: text("description").notNull().default(""),
+  description: encryptedTextColumn("description", "tickets.description").notNull().default(""),
   status: varchar("status", { length: 20 }).notNull().default("open"),
   assignedToUserId: varchar("assigned_to_user_id"),
-  submittedByEmail: varchar("submitted_by_email", { length: 320 }),
-  submittedByName: varchar("submitted_by_name", { length: 200 }),
+  submittedByEmail: encryptedTextColumn("submitted_by_email", "tickets.submitted_by_email"),
+  submittedByName: encryptedTextColumn("submitted_by_name", "tickets.submitted_by_name"),
   submittedByUserId: varchar("submitted_by_user_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
@@ -40,7 +41,7 @@ export const ticketCommentsTable = pgTable("ticket_comments", {
   id: serial("id").primaryKey(),
   ticketId: integer("ticket_id").notNull().references(() => ticketsTable.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull(),
-  body: text("body").notNull(),
+  body: encryptedTextColumn("body", "ticket_comments.body").notNull(),
   isInternal: boolean("is_internal").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -56,8 +57,8 @@ export const notificationsTable = pgTable("notifications", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull(),
   type: varchar("type", { length: 80 }).notNull().default("info"),
-  title: varchar("title", { length: 300 }).notNull(),
-  body: text("body").notNull().default(""),
+  title: encryptedTextColumn("title", "notifications.title").notNull(),
+  body: encryptedTextColumn("body", "notifications.body").notNull().default(""),
   link: varchar("link", { length: 500 }),
   read: boolean("read").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

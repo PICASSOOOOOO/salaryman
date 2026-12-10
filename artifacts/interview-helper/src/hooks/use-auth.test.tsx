@@ -77,6 +77,22 @@ describe("Replit-backed useAuth adapter", () => {
     });
   });
 
+  it("deduplicates /api/auth/user across subsequent mounts", async () => {
+    render();
+    await act(async () => {});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const secondContainer = document.createElement("div");
+    document.body.appendChild(secondContainer);
+    const secondRoot = createRoot(secondContainer);
+    act(() => secondRoot.render(<Probe />));
+    await act(async () => {});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    act(() => secondRoot.unmount());
+    secondContainer.remove();
+  });
+
   it("opens preview sign-in in a detached tab without redirecting the preview frame", () => {
     Object.defineProperty(window, "top", { configurable: true, value: {} });
     const childLocation = { replace: vi.fn() };

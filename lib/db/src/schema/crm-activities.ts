@@ -1,5 +1,6 @@
-import { pgTable, serial, varchar, integer, timestamp, text, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { blindIndexColumn, encryptedTextColumn } from "../encrypted-column";
 
 // Unified, ORG-SCOPED record of every CRM interaction (calls, voicemail,
 // SMS, email, and internal COMMS) so the whole organization shares one timeline. Each row
@@ -20,11 +21,12 @@ export const crmActivitiesTable = pgTable("crm_activities", {
   contactId: integer("contact_id"),
   channel: varchar("channel", { length: 16 }).notNull(),
   direction: varchar("direction", { length: 16 }).notNull().default("outbound"),
-  phone: varchar("phone", { length: 64 }).notNull().default(""),
-  contactName: varchar("contact_name", { length: 256 }),
-  body: text("body"),
-  summary: text("summary"),
-  recordingUrl: varchar("recording_url", { length: 512 }),
+  phone: encryptedTextColumn("phone", "crm_activities.phone").notNull().default(""),
+  phoneIndex: blindIndexColumn("phone_index", "crm_activities.phone.index"),
+  contactName: encryptedTextColumn("contact_name", "crm_activities.contact_name"),
+  body: encryptedTextColumn("body", "crm_activities.body"),
+  summary: encryptedTextColumn("summary", "crm_activities.summary"),
+  recordingUrl: encryptedTextColumn("recording_url", "crm_activities.recording_url"),
   durationSeconds: integer("duration_seconds").default(0),
   status: varchar("status", { length: 32 }),
   industry: varchar("industry", { length: 80 }),
@@ -34,7 +36,7 @@ export const crmActivitiesTable = pgTable("crm_activities", {
 }, (t) => [
   index("crm_activities_org_id_idx").on(t.orgId),
   index("crm_activities_lead_id_idx").on(t.leadId),
-  index("crm_activities_phone_idx").on(t.phone),
+  index("crm_activities_org_phone_index_idx").on(t.orgId, t.phoneIndex),
   index("crm_activities_channel_idx").on(t.channel),
   index("crm_activities_twilio_sid_idx").on(t.twilioSid),
   index("crm_activities_occurred_at_idx").on(t.occurredAt),

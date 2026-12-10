@@ -1,18 +1,18 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { Brain, FolderOpen, Loader2 } from "lucide-react";
+import { Brain, FolderOpen, Loader2, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { SignInPage } from "@/components/SignInPrompt";
 
 const MediaLibrary = lazy(() => import("@/pages/MediaLibrary"));
 const KnowledgeVault = lazy(() => import("@/pages/KnowledgeVault"));
+const ProtectedVault = lazy(() => import("@/components/vault/ProtectedVault"));
 
-type VaultTab = "files" | "knowledge";
+type VaultTab = "files" | "knowledge" | "secure";
 
 function readTabFromUrl(): VaultTab {
-  return new URLSearchParams(window.location.search).get("tab") === "knowledge"
-    ? "knowledge"
-    : "files";
+  const requested = new URLSearchParams(window.location.search).get("tab");
+  return requested === "knowledge" || requested === "secure" ? requested : "files";
 }
 
 export default function DataVault() {
@@ -26,7 +26,7 @@ export default function DataVault() {
 
   const selectTab = (nextTab: VaultTab) => {
     setTab(nextTab);
-    navigate(nextTab === "knowledge" ? "/creative/media?tab=knowledge" : "/creative/media");
+    navigate(nextTab === "files" ? "/creative/media" : `/creative/media?tab=${nextTab}`);
   };
 
   if (isLoading) {
@@ -91,10 +91,34 @@ export default function DataVault() {
             <Brain aria-hidden="true" size={15} />
             KNOWLEDGE
           </button>
+          <button
+            type="button"
+            role="tab"
+            data-testid="button-data-vault-secure"
+            aria-selected={tab === "secure"}
+            onClick={() => selectTab("secure")}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              padding: "9px 12px",
+              border: 0,
+              borderBottom: tab === "secure" ? "2px solid #111" : "2px solid transparent",
+              background: "transparent",
+              color: tab === "secure" ? "#111" : "#686258",
+              cursor: "pointer",
+              font: "inherit",
+              fontSize: 12,
+              letterSpacing: "0.06em",
+            }}
+          >
+            <ShieldCheck aria-hidden="true" size={15} />
+            SECURE
+          </button>
         </div>
       </div>
       <Suspense fallback={<div role="status" style={{ display: "flex", justifyContent: "center", padding: 40 }}><Loader2 className="animate-spin" size={20} /></div>}>
-        {tab === "files" ? <MediaLibrary /> : <KnowledgeVault />}
+        {tab === "files" ? <MediaLibrary /> : tab === "knowledge" ? <KnowledgeVault /> : <ProtectedVault />}
       </Suspense>
     </main>
   );

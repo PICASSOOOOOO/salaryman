@@ -9,6 +9,7 @@ import {
   notificationsTable,
 } from "@workspace/db";
 import { normalizeUsername, resolveUserByUsername } from "../lib/username";
+import { userEmailLookupCondition } from "../lib/user-email-index";
 
 const router = Router();
 
@@ -202,7 +203,7 @@ router.post("/colleagues/request", requireAuth, async (req, res) => {
     target = await resolveUserByUsername(handle);
     if (!target) { res.status(404).json({ error: `No Salaryman user with the handle @${handle}` }); return; }
   } else {
-    const [byEmail] = await db.select({ id: usersTable.id }).from(usersTable).where(sql`lower(${usersTable.email}) = ${email}`).limit(1);
+    const [byEmail] = await db.select({ id: usersTable.id }).from(usersTable).where(userEmailLookupCondition(email)).limit(1);
     if (!byEmail) { res.status(404).json({ error: "No Salaryman user with that email" }); return; }
     target = byEmail;
   }

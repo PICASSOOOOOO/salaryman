@@ -66,8 +66,18 @@ function navigateTopLevel(url: string): void {
 }
 
 let authBootstrap: Promise<AuthUser | null> | null = null;
+let cachedAuthState: { fetchRef: typeof fetch; user: AuthUser | null } | null = null;
+
+function clearAuthCache(): void {
+  cachedAuthState = null;
+  authBootstrap = null;
+}
 
 async function loadAuthUser(): Promise<AuthUser | null> {
+  const currentFetch = globalThis.fetch;
+  if (cachedAuthState && cachedAuthState.fetchRef === currentFetch) {
+    return cachedAuthState.user;
+  }
   if (authBootstrap) return authBootstrap;
 
   const request = (async () => {
@@ -82,7 +92,9 @@ async function loadAuthUser(): Promise<AuthUser | null> {
         const res = await fetch(apiPath("/api/auth/user"), { credentials: "include" });
         if (res.ok) {
           const data = (await res.json()) as { user: AuthUser | null };
-          return data.user ?? null;
+          const user = data.user ?? null;
+          cachedAuthState = { fetchRef: currentFetch, user };
+          return user;
         }
         lastError = new Error(`HTTP ${res.status}`);
       } catch (error) {
@@ -102,10 +114,19 @@ async function loadAuthUser(): Promise<AuthUser | null> {
 }
 
 export function useAuth(): AuthState {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const initialCached =
+    cachedAuthState && cachedAuthState.fetchRef === globalThis.fetch
+      ? cachedAuthState
+      : null;
+  const [user, setUser] = useState<AuthUser | null>(initialCached ? initialCached.user : null);
+  const [isLoading, setIsLoading] = useState(!initialCached);
 
   useEffect(() => {
+    if (cachedAuthState && cachedAuthState.fetchRef === globalThis.fetch) {
+      setUser(cachedAuthState.user);
+      setIsLoading(false);
+      return;
+    }
     let cancelled = false;
     loadAuthUser()
       .then((nextUser) => {
@@ -126,12 +147,14 @@ export function useAuth(): AuthState {
   }, []);
 
   const login = useCallback((returnTo?: string) => {
+    clearAuthCache();
     navigateTopLevel(
       `${apiPath("/api/login")}?returnTo=${encodeURIComponent(safeReturnTo(returnTo))}`,
     );
   }, []);
 
   const logout = useCallback((returnTo?: string) => {
+    clearAuthCache();
     navigateTopLevel(
       `${apiPath("/api/logout")}?returnTo=${encodeURIComponent(safeReturnTo(returnTo))}`,
     );

@@ -39,6 +39,7 @@ import twilio from "twilio";
 import { speechToText } from "@workspace/integrations-openai-ai-server/audio";
 import { db, callHistoryTable, dialingSessionsTable, usersTable, phoneNumbersTable, smsConversationsTable, smsMessagesTable, conferenceRoomsTable, contactsTable, contactChannelPrefsTable, contactInteractionsTable, systemConfigTable, sharedMediaTable, worldBusinessesTable } from "@workspace/db";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { contactPhoneIndexCandidates } from "../lib/crm-data-indexes";
 import { mockState } from "./helpers/twilioMock";
 import { checkAndEnforce, recordUsage } from "../lib/usage-meter";
 import { runRecordingRetentionSweep } from "../lib/recording-retention";
@@ -1144,11 +1145,10 @@ describe("webhook/sms shared-number reply routing", () => {
     process.env.TWILIO_PHONE_NUMBER = defaultDid;
     await db.delete(smsMessagesTable).where(eq(smsMessagesTable.toPhone, contactPhone));
     await db.delete(smsConversationsTable).where(eq(smsConversationsTable.contactPhone, contactPhone));
-    const staleContacts = await db.select({ id: contactsTable.id }).from(contactsTable).where(and(
+    const staleContacts = await db.select({ id: contactsTable.id, phone: contactsTable.phone }).from(contactsTable).where(and(
       eq(contactsTable.userId, TEST_USER.id),
-      eq(contactsTable.phone, contactPhone),
     ));
-    for (const contact of staleContacts) {
+    for (const contact of staleContacts.filter((row) => row.phone === contactPhone)) {
       await db.delete(contactInteractionsTable).where(and(
         eq(contactInteractionsTable.userId, TEST_USER.id),
         eq(contactInteractionsTable.contactId, contact.id),
@@ -1219,7 +1219,7 @@ describe("webhook/sms shared-number reply routing", () => {
 
     const [contact] = await db.select().from(contactsTable).where(and(
       eq(contactsTable.userId, TEST_USER.id),
-      eq(contactsTable.phone, contactPhone),
+      inArray(contactsTable.phoneIndex, contactPhoneIndexCandidates(contactPhone)),
     ));
     expect(contact).toBeDefined();
     const [preference] = await db.select().from(contactChannelPrefsTable).where(and(

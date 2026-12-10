@@ -6,6 +6,7 @@ import { canDoInOrg, resolveCurrentOrgId } from "../lib/org-permissions";
 import { encryptProtectedRecord, decryptProtectedRecord } from "../lib/org-protected-records-crypto";
 import { publicCrmSource } from "../lib/crm-source-public";
 import { safeFetch } from "../lib/site-proxy";
+import { withLeadIndexes } from "../lib/crm-data-indexes";
 
 const router = Router();
 async function access(req: any, res: any, permission: "crm.view" | "crm.edit") {
@@ -316,7 +317,7 @@ router.post("/crm/sources/:id/sync", async (req, res) => {
           let lead = leadByKey.get(remote.key);
           if (!lead) {
             const updates = applyMappedValues(null, remote.mapped);
-            const [inserted] = await db.insert(leadRecordsTable).values({
+            const [inserted] = await db.insert(leadRecordsTable).values(withLeadIndexes({
               orgId: a.orgId,
               createdByUserId: a.userId,
               source: `google_sheets:${source.id}`,
@@ -327,7 +328,7 @@ router.post("/crm/sources/:id/sync", async (req, res) => {
               company: String(updates.company ?? ""),
               jobTitle: String(updates.jobTitle ?? ""),
               customFieldsJson: (updates.customFieldsJson ?? {}) as Record<string, unknown>,
-            }).returning();
+            })).returning();
             lead = inserted;
             leadByKey.set(remote.key, lead);
             created++;
@@ -360,7 +361,7 @@ router.post("/crm/sources/:id/sync", async (req, res) => {
           }
           if (sourceChanged && !crmChanged) {
             const updates = applyMappedValues(lead, remote.mapped);
-            const [updated] = await db.update(leadRecordsTable).set(updates).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
+            const [updated] = await db.update(leadRecordsTable).set(withLeadIndexes(updates)).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
             lead = updated ?? { ...lead, ...updates };
           } else if (crmChanged && !sourceChanged && source.direction === "bidirectional" && differs) {
             for (const [field, value] of Object.entries(crmValues)) {
@@ -369,7 +370,7 @@ router.post("/crm/sources/:id/sync", async (req, res) => {
             }
           } else if (!previous && source.direction === "pull" && differs) {
             const updates = applyMappedValues(lead, remote.mapped);
-            const [updated] = await db.update(leadRecordsTable).set(updates).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
+            const [updated] = await db.update(leadRecordsTable).set(withLeadIndexes(updates)).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
             lead = updated ?? { ...lead, ...updates };
           } else if (previous && crmChanged && !sourceChanged && source.direction === "pull" && differs) {
             await createConflict(lead, remote.key, remote.mapped, crmValues);
@@ -502,25 +503,25 @@ router.post("/crm/sources/:id/sync", async (req, res) => {
         if (!lead) {
           if (source.direction === "bidirectional") {
             const updates = applyMappedValues(null, mapped);
-            const [inserted] = await db.insert(leadRecordsTable).values({
+            const [inserted] = await db.insert(leadRecordsTable).values(withLeadIndexes({
               orgId: a.orgId, createdByUserId: a.userId, source: `rest:${source.id}`,
               name: String(updates.name || mapped[keyField] || key), email: String(updates.email ?? ""),
               phone: String(updates.phone ?? ""), company: String(updates.company ?? ""),
               jobTitle: String(updates.jobTitle ?? ""), status: String(updates.status || "new"),
               customFieldsJson: (updates.customFieldsJson ?? {}) as Record<string, unknown>,
-            }).returning();
+            })).returning();
             lead = inserted;
             leadByKey.set(key, lead);
             created++;
           } else {
             const updates = applyMappedValues(null, mapped);
-            const [inserted] = await db.insert(leadRecordsTable).values({
+            const [inserted] = await db.insert(leadRecordsTable).values(withLeadIndexes({
               orgId: a.orgId, createdByUserId: a.userId, source: `rest:${source.id}`,
               name: String(updates.name || mapped[keyField] || key), email: String(updates.email ?? ""),
               phone: String(updates.phone ?? ""), company: String(updates.company ?? ""),
               jobTitle: String(updates.jobTitle ?? ""), status: String(updates.status || "new"),
               customFieldsJson: (updates.customFieldsJson ?? {}) as Record<string, unknown>,
-            }).returning();
+            })).returning();
             lead = inserted;
             leadByKey.set(key, lead);
             created++;
@@ -565,13 +566,13 @@ router.post("/crm/sources/:id/sync", async (req, res) => {
         }
         if (sourceChanged && !crmChanged) {
           const updates = applyMappedValues(lead, mapped);
-          const [updated] = await db.update(leadRecordsTable).set(updates).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
+          const [updated] = await db.update(leadRecordsTable).set(withLeadIndexes(updates)).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
           lead = updated ?? { ...lead, ...updates };
         } else if (crmChanged && !sourceChanged && differs) {
           if (source.direction !== "bidirectional") { await makeConflict(); continue; }
         } else if (!previous && source.direction === "pull" && differs) {
           const updates = applyMappedValues(lead, mapped);
-          const [updated] = await db.update(leadRecordsTable).set(updates).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
+          const [updated] = await db.update(leadRecordsTable).set(withLeadIndexes(updates)).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
           lead = updated ?? { ...lead, ...updates };
         }
         const nextCrm = valuesFromLead(lead, mapping);
@@ -633,7 +634,7 @@ router.post("/crm/sync/conflicts/:id/resolve", async (req, res) => {
     let finalCrmValues: Record<string, unknown>;
     if (resolution === "source") {
       const updates = applyMappedValues(lead, sourceValues);
-      const [updated] = await db.update(leadRecordsTable).set(updates).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
+      const [updated] = await db.update(leadRecordsTable).set(withLeadIndexes(updates)).where(and(eq(leadRecordsTable.id, lead.id), eq(leadRecordsTable.orgId, a.orgId))).returning();
       resolvedLead = updated ?? { ...lead, ...updates };
       finalSourceValues = sourceValues;
       finalCrmValues = source ? valuesFromLead(resolvedLead, mapping) : sourceValues;

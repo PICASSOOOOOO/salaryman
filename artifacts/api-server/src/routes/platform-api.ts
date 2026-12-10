@@ -5,6 +5,7 @@ import { createHash, randomBytes } from "crypto";
 import { generateMusic, checkTrackStatus, isMusicConfigured, parseMusicGenerateBlock } from "../lib/suno-connector";
 import { hasFeature } from "../lib/plan";
 import { requireFeature } from "../middlewares/requirePro";
+import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 
 const router = Router();
 router.use("/platform", requireFeature("claw_bot"));
@@ -19,6 +20,10 @@ function generateApiKey(): string {
 
 function generateWebhookSecret(): string {
   return `whsec_${randomBytes(24).toString("hex")}`;
+}
+
+function webhookSecretContext(orgId: string, webhookId: number): string {
+  return `platform-webhook:${orgId}:${webhookId}:secret`;
 }
 
 router.get("/platform/api-keys", async (req, res) => {
@@ -94,9 +99,24 @@ router.get("/platform/webhooks", async (req, res) => {
     .where(eq(platformWebhooksTable.orgId, orgId))
     .orderBy(desc(platformWebhooksTable.createdAt));
 
-  const masked = webhooks.map(w => ({
-    ...w,
-    secret: w.secret ? w.secret.substring(0, 10) + "..." : null,
+  const masked = await Promise.all(webhooks.map(async (webhook) => {
+    if (!webhook.secret) return { ...webhook, secret: null };
+    const secret = decryptStoredUserText(
+      webhook.secret,
+      webhookSecretContext(webhook.orgId, webhook.id),
+    );
+    if (secret.needsReEncryption) {
+      await db.update(platformWebhooksTable)
+        .set({ secret: encryptStoredUserText(secret.text, webhookSecretContext(webhook.orgId, webhook.id)) })
+        .where(and(
+          eq(platformWebhooksTable.id, webhook.id),
+          eq(platformWebhooksTable.orgId, orgId),
+        ));
+    }
+    return {
+      ...webhook,
+      secret: secret.text ? `${secret.text.substring(0, 10)}...` : null,
+    };
   }));
 
   res.json(masked);
@@ -112,15 +132,24 @@ router.post("/platform/webhooks", async (req, res) => {
 
   const secret = generateWebhookSecret();
 
-  const [webhook] = await db.insert(platformWebhooksTable).values({
-    orgId,
-    userId,
-    name,
-    url,
-    events,
-    secret,
-    active: true,
-  }).returning();
+  const webhook = await db.transaction(async (tx) => {
+    const [created] = await tx.insert(platformWebhooksTable).values({
+      orgId,
+      userId,
+      name,
+      url,
+      events,
+      secret: null,
+      active: true,
+    }).returning();
+    const [secured] = await tx.update(platformWebhooksTable)
+      .set({
+        secret: encryptStoredUserText(secret, webhookSecretContext(orgId, created.id)),
+      })
+      .where(eq(platformWebhooksTable.id, created.id))
+      .returning();
+    return secured;
+  });
 
   res.json({ ...webhook, secret });
 });

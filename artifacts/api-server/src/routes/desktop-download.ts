@@ -1,9 +1,8 @@
-import path from "node:path";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, alphaApplicationsTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { isPlatformAdminEmail, isPicassoOrgOwner } from "../lib/plan";
-import { verifyDesktopRelease } from "../lib/desktop-release-verification";
+import { verifyDesktopRelease, type DesktopReleasePlatform } from "../lib/desktop-release-verification";
 
 const router: IRouter = Router();
 const DESKTOP_RELEASES = {
@@ -15,18 +14,17 @@ const DESKTOP_RELEASES = {
 type DesktopPlatform = keyof typeof DESKTOP_RELEASES;
 const DESKTOP_PLATFORMS = Object.keys(DESKTOP_RELEASES) as DesktopPlatform[];
 
-function archivePaths(archiveName: string): string[] {
-  return [
-    path.resolve(process.cwd(), "dist", "releases", archiveName),
-    path.resolve(process.cwd(), "..", "..", "dist", "releases", archiveName),
-  ];
+function parseDesktopPlatform(value: unknown): DesktopPlatform | null {
+  switch (value) {
+    case "windows": return "windows";
+    case "macos": return "macos";
+    case "linux": return "linux";
+    default: return null;
+  }
 }
 
 async function verifiedArchive(platform: DesktopPlatform): Promise<string | undefined> {
-  for (const candidate of archivePaths(DESKTOP_RELEASES[platform].archiveName)) {
-    if (await verifyDesktopRelease(candidate, platform)) return candidate;
-  }
-  return undefined;
+  return (await verifyDesktopRelease(platform)) ?? undefined;
 }
 
 async function availableDesktopPlatforms(): Promise<DesktopPlatform[]> {
@@ -75,8 +73,8 @@ router.get("/desktop/access", async (req, res) => {
 });
 
 router.get("/desktop/download", async (req, res) => {
-  const platform = req.query.platform;
-  if (typeof platform !== "string" || !DESKTOP_PLATFORMS.includes(platform as DesktopPlatform)) {
+  const platform = parseDesktopPlatform(req.query.platform);
+  if (!platform) {
     res.status(400).json({
       error: "Choose an operating-system-specific desktop package.",
       availablePlatforms: DESKTOP_PLATFORMS,
@@ -92,8 +90,8 @@ router.get("/desktop/download", async (req, res) => {
     return;
   }
 
-  const release = DESKTOP_RELEASES[platform as DesktopPlatform];
-  const archivePath = await verifiedArchive(platform as DesktopPlatform);
+  const release = DESKTOP_RELEASES[platform];
+  const archivePath = await verifiedArchive(platform as DesktopReleasePlatform);
   if (!archivePath) {
     res.status(503).json({
       error: `The ${release.label} desktop release is awaiting build verification${platform === "macos" ? ", signing, and notarization" : ""}.`,

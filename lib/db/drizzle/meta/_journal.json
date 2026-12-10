@@ -680,6 +680,125 @@
       "when": 1796688000000,
       "tag": "0096_replit_sign_in_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796774400000,
+      "tag": "0097_trading_orders_conditional_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796774400001,
+      "tag": "0098_sensitive_support_text_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796774400002,
+      "tag": "0099_encrypt_insurance_sensitive_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796774400003,
+      "tag": "0100_encrypt_business_operations_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796774400004,
+      "tag": "0101_encrypt_business_tasks_and_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796774400005,
+      "tag": "0102_protect_referral_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796774400006,
+      "tag": "0103_encrypt_user_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796774400007,
+      "tag": "0104_encrypt_linked_identity_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796774400008,
+      "tag": "0105_encrypt_subscription_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796774400009,
+      "tag": "0106_encrypt_organization_invite_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796774400010,
+      "tag": "0107_encrypt_hiring_personal_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796774400011,
+      "tag": "0108_encrypt_organization_contact_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796774400012,
+      "tag": "0109_encrypt_account_profile_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796774400013,
+      "tag": "0110_encrypt_financial_caches",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796774400014,
+      "tag": "0111_encrypt_secretary_phone_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796774400015,
+      "tag": "0112_protected_vault_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796774400016,
+      "tag": "0113_encrypt_phone_session_data",
+      "breakpoints": true
     }
   ]
 }

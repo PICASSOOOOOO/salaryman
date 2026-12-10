@@ -36,8 +36,11 @@ import { setupGodotRenderBridge } from './godot-render-bridge';
 import { setupDeviceControlBridge } from './device-control-bridge';
 import { startPhoneHealthScheduler } from './lib/phone-health-scheduler';
 import { startTowerShopLogisticsScheduler } from './routes/items';
+import { validateAppDataKeyring } from './lib/app-data-crypto';
 
 const rawPort = process.env["PORT"];
+
+validateAppDataKeyring();
 
 if (!rawPort) {
   throw new Error("PORT environment variable is required but was not provided.");

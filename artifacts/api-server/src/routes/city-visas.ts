@@ -8,8 +8,8 @@
 // PATCH /api/admin/citizenship/:userId/:cityId     — admin approve/deny citizenship
 
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, playerCityVisasTable, worldBusinessesTable } from "@workspace/db";
-import { eq, and, sql } from "drizzle-orm";
+import { db, playerCityVisasTable, usersTable, worldBusinessesTable } from "@workspace/db";
+import { eq, and, desc, sql } from "drizzle-orm";
 import { isPlatformAdminEmail } from "../lib/plan";
 
 const router: IRouter = Router();
@@ -220,39 +220,27 @@ router.get("/admin/citizenship/applications", async (req, res) => {
   }
 
   const { cityId } = req.query;
-  const rows = await db.execute<{
-    id: number;
-    user_id: string;
-    city_id: string;
-    status: string;
-    granted_at: string;
-    updated_at: string;
-    email: string | null;
-    first_name: string | null;
-    last_name: string | null;
-  }>(
-    cityId && typeof cityId === "string"
-      ? sql`
-          SELECT v.id, v.user_id, v.city_id, v.status, v.granted_at, v.updated_at,
-                 u.email, u.first_name, u.last_name
-          FROM player_city_visas v
-          LEFT JOIN users u ON u.id = v.user_id
-          WHERE v.status = 'applicant' AND v.city_id = ${cityId}
-          ORDER BY v.updated_at DESC
-          LIMIT 200
-        `
-      : sql`
-          SELECT v.id, v.user_id, v.city_id, v.status, v.granted_at, v.updated_at,
-                 u.email, u.first_name, u.last_name
-          FROM player_city_visas v
-          LEFT JOIN users u ON u.id = v.user_id
-          WHERE v.status = 'applicant'
-          ORDER BY v.updated_at DESC
-          LIMIT 200
-        `
-  );
+  const conditions = [eq(playerCityVisasTable.status, "applicant")];
+  if (typeof cityId === "string" && cityId) {
+    conditions.push(eq(playerCityVisasTable.cityId, cityId));
+  }
+  const rows = await db.select({
+    id: playerCityVisasTable.id,
+    user_id: playerCityVisasTable.userId,
+    city_id: playerCityVisasTable.cityId,
+    status: playerCityVisasTable.status,
+    granted_at: playerCityVisasTable.grantedAt,
+    updated_at: playerCityVisasTable.updatedAt,
+    email: usersTable.email,
+    first_name: usersTable.firstName,
+    last_name: usersTable.lastName,
+  }).from(playerCityVisasTable)
+    .leftJoin(usersTable, eq(usersTable.id, playerCityVisasTable.userId))
+    .where(and(...conditions))
+    .orderBy(desc(playerCityVisasTable.updatedAt))
+    .limit(200);
 
-  res.json({ applications: rows.rows });
+  res.json({ applications: rows });
 });
 
 export default router;

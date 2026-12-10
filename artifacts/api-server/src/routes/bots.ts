@@ -32,6 +32,7 @@ import { hasFeature, isOwnerEmail, isPicassoOrgMember } from "../lib/plan";
 import { canDoInOrg } from "../lib/org-permissions";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { getOpenAiTextModel, OPENAI_FALLBACK_TEXT_MODEL } from "../lib/openai-models";
+import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 
 const router = Router();
 
@@ -45,6 +46,14 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
 
 function getUserId(req: Request): string {
   return (req as Request & { user?: { id?: string } }).user?.id ?? "";
+}
+
+function botWebhookSecretContext(botId: number, platform: string): string {
+  return `bot-platform-webhook:${botId}:${platform}:secret`;
+}
+
+function decryptBotWebhookSecret(botId: number, platform: string, stored: string): string {
+  return decryptStoredUserText(stored, botWebhookSecretContext(botId, platform)).text;
 }
 
 function getUserEmail(req: Request): string | undefined {
@@ -479,6 +488,7 @@ router.get("/bots/:id", requireBotAuth, async (req, res) => {
     const connections = rawConnections.map(c => ({
       ...c,
       credentials: undefined,
+      webhookSecret: isOwner && c.webhookSecret ? "••••••••" : undefined,
       ...(!isOwner ? { webhookSecret: undefined, webhookUrl: undefined } : {}),
     }));
 
@@ -746,6 +756,10 @@ router.post("/bots/:id/connect", requireBotWrite, async (req, res) => {
     }
 
     const encryptedCreds = encryptCredentials(finalCredentials);
+    const encryptedWebhookSecret = encryptStoredUserText(
+      webhookSecret,
+      botWebhookSecretContext(botId, platform),
+    );
 
     const existing = await db
       .select()
@@ -760,7 +774,7 @@ router.post("/bots/:id/connect", requireBotWrite, async (req, res) => {
     if (existing.length > 0) {
       const [updated] = await db
         .update(botPlatformConnectionsTable)
-        .set({ credentials: encryptedCreds, webhookSecret, webhookUrl, status: "connected" })
+        .set({ credentials: encryptedCreds, webhookSecret: encryptedWebhookSecret, webhookUrl, status: "connected" })
         .where(eq(botPlatformConnectionsTable.id, existing[0].id))
         .returning();
       const { credentials: _, webhookSecret: __, ...safeConn } = updated;
@@ -772,7 +786,7 @@ router.post("/bots/:id/connect", requireBotWrite, async (req, res) => {
           botId,
           platform,
           credentials: encryptedCreds,
-          webhookSecret,
+          webhookSecret: encryptedWebhookSecret,
           webhookUrl,
           status: "connected",
         })
@@ -1648,7 +1662,10 @@ async function verifyWebhookAuth(platform: string, botId: number, req: Request):
   if (platform === "telegram") {
     const secretToken = req.headers["x-telegram-bot-api-secret-token"] as string | undefined;
     if (conn.webhookSecret) {
-      return verifyTelegramWebhook(secretToken, conn.webhookSecret);
+      return verifyTelegramWebhook(
+        secretToken,
+        decryptBotWebhookSecret(botId, platform, conn.webhookSecret),
+      );
     }
     return false;
   }
@@ -1724,7 +1741,7 @@ router.get("/bots/webhook/facebook/:botId", async (req, res) => {
       return;
     }
 
-    if (token !== conn.webhookSecret) {
+    if (token !== decryptBotWebhookSecret(botId, "facebook", conn.webhookSecret ?? "")) {
       res.status(403).json({ error: "Verify token mismatch" });
       return;
     }

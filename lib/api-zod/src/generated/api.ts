@@ -54,6 +54,33 @@ export const UpdateAccountWorkspaceLayoutResponse = zod.object({
 
 
 /**
+ * @summary Get the authenticated user's encrypted resume data
+ */
+export const GetPrivateResumeDataResponse = zod.object({
+  "resumeBuilderData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "jobCommandResume": zod.string().nullable()
+})
+
+
+/**
+ * @summary Save authenticated user resume data
+ */
+export const updatePrivateResumeDataBodyJobCommandResumeMax = 30000;
+
+
+
+export const UpdatePrivateResumeDataBody = zod.object({
+  "resumeBuilderData": zod.record(zod.string(), zod.unknown()).optional(),
+  "jobCommandResume": zod.string().max(updatePrivateResumeDataBodyJobCommandResumeMax).optional()
+})
+
+export const UpdatePrivateResumeDataResponse = zod.object({
+  "resumeBuilderData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "jobCommandResume": zod.string().nullable()
+})
+
+
+/**
  * Platform admins receive the full live snapshot, moderators receive identity visuals and status without admin accounts, and organization owners receive only their active employees.
  * @summary List live players within the caller's monitoring scope
  */
@@ -74,8 +101,8 @@ export const GetWorldMonitoringOnlineResponse = zod.object({
   "speaking": zod.boolean().optional(),
   "lastAction": zod.string().nullish()
 })),
-  "count": zod.number().int(),
-  "ts": zod.number().int(),
+  "count": zod.int(),
+  "ts": zod.int(),
   "scope": zod.enum(['platform', 'moderator', 'organization']),
   "canSeeAdmins": zod.boolean()
 })
@@ -91,11 +118,11 @@ export const GetWorldMonitoringSecuritySummaryResponse = zod.object({
   "windowHours": zod.literal(24),
   "detailAccess": zod.boolean(),
   "security": zod.object({
-  "activeFlags": zod.number().int(),
-  "activeBans": zod.number().int(),
-  "openReports": zod.number().int(),
-  "loginAttempts24h": zod.number().int(),
-  "blockedLogins24h": zod.number().int()
+  "activeFlags": zod.int(),
+  "activeBans": zod.int(),
+  "openReports": zod.int(),
+  "loginAttempts24h": zod.int(),
+  "blockedLogins24h": zod.int()
 })
 })
 
@@ -125,15 +152,15 @@ export const GenerateWorkspaceProjectDraftBody = zod.object({
 
 export const GenerateWorkspaceProjectDraftResponse = zod.object({
   "plan": zod.object({
-  "id": zod.number().int(),
-  "projectId": zod.number().int(),
+  "id": zod.int(),
+  "projectId": zod.int(),
   "title": zod.string(),
   "content": zod.string(),
   "category": zod.string()
 }),
   "prototype": zod.object({
-  "id": zod.number().int(),
-  "projectId": zod.number().int(),
+  "id": zod.int(),
+  "projectId": zod.int(),
   "title": zod.string(),
   "content": zod.string(),
   "category": zod.string()
@@ -154,7 +181,7 @@ export const HealthCheckResponse = zod.object({
  * @summary List all conversations
  */
 export const ListOpenaiConversationsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "title": zod.string(),
   "createdAt": zod.date()
 })
@@ -169,7 +196,7 @@ export const CreateOpenaiConversationBody = zod.object({
 })
 
 export const CreateOpenaiConversationResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "title": zod.string(),
   "createdAt": zod.date()
 })
@@ -183,12 +210,12 @@ export const GetOpenaiConversationParams = zod.object({
 })
 
 export const GetOpenaiConversationResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "title": zod.string(),
   "createdAt": zod.date(),
   "messages": zod.array(zod.object({
-  "id": zod.number().int(),
-  "conversationId": zod.number().int(),
+  "id": zod.int(),
+  "conversationId": zod.int(),
   "role": zod.string(),
   "content": zod.string(),
   "createdAt": zod.date()
@@ -214,8 +241,8 @@ export const ListOpenaiMessagesParams = zod.object({
 })
 
 export const ListOpenaiMessagesResponseItem = zod.object({
-  "id": zod.number().int(),
-  "conversationId": zod.number().int(),
+  "id": zod.int(),
+  "conversationId": zod.int(),
   "role": zod.string(),
   "content": zod.string(),
   "createdAt": zod.date()
@@ -275,7 +302,7 @@ export const GetMyOrganizationsResponse = zod.object({
 
 
 export const SwitchOrganizationBody = zod.object({
-  "orgId": zod.number().int().nullable()
+  "orgId": zod.int().nullable()
 })
 
 export const SwitchOrganizationResponse = zod.object({
@@ -302,24 +329,24 @@ export const getOrganizationPaymentsResponsePaymentsItemRefundedMinorMin = 0;
 
 
 export const GetOrganizationPaymentsResponse = zod.object({
-  "organizationId": zod.number().int(),
+  "organizationId": zod.int(),
   "organizationName": zod.string(),
   "connected": zod.boolean(),
   "chargesEnabled": zod.boolean(),
   "payoutsEnabled": zod.boolean(),
   "currency": zod.enum(['usd']),
   "summary": zod.object({
-  "confirmedMinor": zod.number().int().min(getOrganizationPaymentsResponseSummaryConfirmedMinorMin),
-  "refundedMinor": zod.number().int().min(getOrganizationPaymentsResponseSummaryRefundedMinorMin),
-  "settledCount": zod.number().int().min(getOrganizationPaymentsResponseSummarySettledCountMin),
-  "disputedCount": zod.number().int().min(getOrganizationPaymentsResponseSummaryDisputedCountMin)
+  "confirmedMinor": zod.int().min(getOrganizationPaymentsResponseSummaryConfirmedMinorMin),
+  "refundedMinor": zod.int().min(getOrganizationPaymentsResponseSummaryRefundedMinorMin),
+  "settledCount": zod.int().min(getOrganizationPaymentsResponseSummarySettledCountMin),
+  "disputedCount": zod.int().min(getOrganizationPaymentsResponseSummaryDisputedCountMin)
 }),
   "payments": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "provider": zod.enum(['stripe']),
   "description": zod.string(),
-  "amountMinor": zod.number().int().min(getOrganizationPaymentsResponsePaymentsItemAmountMinorMin),
-  "refundedMinor": zod.number().int().min(getOrganizationPaymentsResponsePaymentsItemRefundedMinorMin),
+  "amountMinor": zod.int().min(getOrganizationPaymentsResponsePaymentsItemAmountMinorMin),
+  "refundedMinor": zod.int().min(getOrganizationPaymentsResponsePaymentsItemRefundedMinorMin),
   "currency": zod.enum(['usd']),
   "status": zod.enum(['pending', 'paid', 'failed', 'expired', 'partially_refunded', 'refunded', 'disputed', 'dispute_won', 'dispute_lost']),
   "createdAt": zod.date(),
@@ -332,7 +359,7 @@ export const GetOrganizationPaymentsResponse = zod.object({
  * @summary Create or resume Stripe onboarding for the active organization
  */
 export const BeginOrganizationStripeOnboardingResponse = zod.object({
-  "url": zod.string().url()
+  "url": zod.url()
 })
 
 
@@ -352,7 +379,7 @@ export const createOrganizationPaymentCheckoutBodyRequestKeyRegExp = new RegExp(
 
 
 export const CreateOrganizationPaymentCheckoutBody = zod.object({
-  "amountMinor": zod.number().int().min(createOrganizationPaymentCheckoutBodyAmountMinorMin).max(createOrganizationPaymentCheckoutBodyAmountMinorMax),
+  "amountMinor": zod.int().min(createOrganizationPaymentCheckoutBodyAmountMinorMin).max(createOrganizationPaymentCheckoutBodyAmountMinorMax),
   "description": zod.string().min(1).max(createOrganizationPaymentCheckoutBodyDescriptionMax),
   "requestKey": zod.string().min(createOrganizationPaymentCheckoutBodyRequestKeyMin).max(createOrganizationPaymentCheckoutBodyRequestKeyMax).regex(createOrganizationPaymentCheckoutBodyRequestKeyRegExp)
 })
@@ -365,17 +392,17 @@ export const createOrganizationPaymentCheckoutResponsePaymentRefundedMinorMin = 
 
 export const CreateOrganizationPaymentCheckoutResponse = zod.object({
   "payment": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "provider": zod.enum(['stripe']),
   "description": zod.string(),
-  "amountMinor": zod.number().int().min(createOrganizationPaymentCheckoutResponsePaymentAmountMinorMin),
-  "refundedMinor": zod.number().int().min(createOrganizationPaymentCheckoutResponsePaymentRefundedMinorMin),
+  "amountMinor": zod.int().min(createOrganizationPaymentCheckoutResponsePaymentAmountMinorMin),
+  "refundedMinor": zod.int().min(createOrganizationPaymentCheckoutResponsePaymentRefundedMinorMin),
   "currency": zod.enum(['usd']),
   "status": zod.enum(['pending', 'paid', 'failed', 'expired', 'partially_refunded', 'refunded', 'disputed', 'dispute_won', 'dispute_lost']),
   "createdAt": zod.date(),
   "settledAt": zod.date().nullable()
 }),
-  "checkoutUrl": zod.string().url(),
+  "checkoutUrl": zod.url(),
   "expiresAt": zod.date().nullable()
 })
 
@@ -749,7 +776,7 @@ export const ListOrganizationCustomAppRecordsParams = zod.object({
 
 export const ListOrganizationCustomAppRecordsResponse = zod.object({
   "items": zod.array(zod.object({
-  "id": zod.string().uuid(),
+  "id": zod.uuid(),
   "data": zod.record(zod.string(), zod.unknown()),
   "createdByUserId": zod.string(),
   "updatedByUserId": zod.string(),
@@ -776,7 +803,7 @@ export const CreateOrganizationCustomAppRecordBody = zod.object({
 })
 
 export const CreateOrganizationCustomAppRecordResponse = zod.object({
-  "id": zod.string().uuid(),
+  "id": zod.uuid(),
   "data": zod.record(zod.string(), zod.unknown()),
   "createdByUserId": zod.string(),
   "updatedByUserId": zod.string(),
@@ -794,7 +821,7 @@ export const updateOrganizationCustomAppRecordPathAppSlugMax = 100;
 
 export const UpdateOrganizationCustomAppRecordParams = zod.object({
   "appSlug": zod.coerce.string().min(1).max(updateOrganizationCustomAppRecordPathAppSlugMax),
-  "recordId": zod.coerce.string().uuid()
+  "recordId": zod.uuid()
 })
 
 export const UpdateOrganizationCustomAppRecordBody = zod.object({
@@ -802,7 +829,7 @@ export const UpdateOrganizationCustomAppRecordBody = zod.object({
 })
 
 export const UpdateOrganizationCustomAppRecordResponse = zod.object({
-  "id": zod.string().uuid(),
+  "id": zod.uuid(),
   "data": zod.record(zod.string(), zod.unknown()),
   "createdByUserId": zod.string(),
   "updatedByUserId": zod.string(),
@@ -820,7 +847,7 @@ export const deleteOrganizationCustomAppRecordPathAppSlugMax = 100;
 
 export const DeleteOrganizationCustomAppRecordParams = zod.object({
   "appSlug": zod.coerce.string().min(1).max(deleteOrganizationCustomAppRecordPathAppSlugMax),
-  "recordId": zod.coerce.string().uuid()
+  "recordId": zod.uuid()
 })
 
 export const DeleteOrganizationCustomAppRecordResponse = zod.void()
@@ -842,8 +869,8 @@ export const listOrganizationTimeOffRequestsResponseRequestsItemEndDateRegExp = 
 
 export const ListOrganizationTimeOffRequestsResponse = zod.object({
   "requests": zod.array(zod.object({
-  "id": zod.number().int(),
-  "orgId": zod.number().int(),
+  "id": zod.int(),
+  "orgId": zod.int(),
   "requesterUserId": zod.string(),
   "requesterName": zod.string(),
   "startDate": zod.string().regex(listOrganizationTimeOffRequestsResponseRequestsItemStartDateRegExp),
@@ -888,8 +915,8 @@ export const createOrganizationTimeOffRequestResponseRequestEndDateRegExp = new 
 
 export const CreateOrganizationTimeOffRequestResponse = zod.object({
   "request": zod.object({
-  "id": zod.number().int(),
-  "orgId": zod.number().int(),
+  "id": zod.int(),
+  "orgId": zod.int(),
   "requesterUserId": zod.string(),
   "requesterName": zod.string(),
   "startDate": zod.string().regex(createOrganizationTimeOffRequestResponseRequestStartDateRegExp),
@@ -926,8 +953,8 @@ export const updateOrganizationTimeOffRequestResponseRequestEndDateRegExp = new 
 
 export const UpdateOrganizationTimeOffRequestResponse = zod.object({
   "request": zod.object({
-  "id": zod.number().int(),
-  "orgId": zod.number().int(),
+  "id": zod.int(),
+  "orgId": zod.int(),
   "requesterUserId": zod.string(),
   "requesterName": zod.string(),
   "startDate": zod.string().regex(updateOrganizationTimeOffRequestResponseRequestStartDateRegExp),
@@ -943,15 +970,15 @@ export const UpdateOrganizationTimeOffRequestResponse = zod.object({
 
 
 export const ListCrmCustomFieldsResponseItem = zod.object({
-  "id": zod.number().int(),
-  "orgId": zod.number().int(),
+  "id": zod.int(),
+  "orgId": zod.int(),
   "fieldKey": zod.string(),
   "label": zod.string(),
   "fieldType": zod.enum(['text', 'number', 'boolean', 'date', 'select']),
   "optionsJson": zod.array(zod.string()),
   "required": zod.boolean(),
   "archived": zod.boolean(),
-  "position": zod.number().int()
+  "position": zod.int()
 })
 export const ListCrmCustomFieldsResponse = zod.array(ListCrmCustomFieldsResponseItem)
 
@@ -962,19 +989,19 @@ export const CreateCrmCustomFieldBody = zod.object({
   "fieldType": zod.enum(['text', 'number', 'boolean', 'date', 'select']),
   "optionsJson": zod.array(zod.string()).optional(),
   "required": zod.boolean().optional(),
-  "position": zod.number().int().optional()
+  "position": zod.int().optional()
 })
 
 export const CreateCrmCustomFieldResponse = zod.object({
-  "id": zod.number().int(),
-  "orgId": zod.number().int(),
+  "id": zod.int(),
+  "orgId": zod.int(),
   "fieldKey": zod.string(),
   "label": zod.string(),
   "fieldType": zod.enum(['text', 'number', 'boolean', 'date', 'select']),
   "optionsJson": zod.array(zod.string()),
   "required": zod.boolean(),
   "archived": zod.boolean(),
-  "position": zod.number().int()
+  "position": zod.int()
 })
 
 
@@ -987,19 +1014,19 @@ export const UpdateCrmCustomFieldBody = zod.object({
   "optionsJson": zod.array(zod.string()).optional(),
   "required": zod.boolean().optional(),
   "archived": zod.boolean().optional(),
-  "position": zod.number().int().optional()
+  "position": zod.int().optional()
 })
 
 export const UpdateCrmCustomFieldResponse = zod.object({
-  "id": zod.number().int(),
-  "orgId": zod.number().int(),
+  "id": zod.int(),
+  "orgId": zod.int(),
   "fieldKey": zod.string(),
   "label": zod.string(),
   "fieldType": zod.enum(['text', 'number', 'boolean', 'date', 'select']),
   "optionsJson": zod.array(zod.string()),
   "required": zod.boolean(),
   "archived": zod.boolean(),
-  "position": zod.number().int()
+  "position": zod.int()
 })
 
 
@@ -1010,7 +1037,7 @@ export const PreviewCrmLeadImportBody = zod.object({
 export const PreviewCrmLeadImportResponse = zod.object({
   "headers": zod.array(zod.string()),
   "sampleRows": zod.array(zod.array(zod.string())),
-  "rowCount": zod.number().int(),
+  "rowCount": zod.int(),
   "candidates": zod.array(zod.record(zod.string(), zod.unknown())),
   "rows": zod.array(zod.array(zod.string())).optional()
 })
@@ -1045,8 +1072,8 @@ export const ReviewCrmLeadNoteBody = zod.object({
 
 export const ReviewCrmLeadNoteResponse = zod.object({
   "note": zod.object({
-  "id": zod.number().int(),
-  "leadId": zod.number().int(),
+  "id": zod.int(),
+  "leadId": zod.int(),
   "userId": zod.string(),
   "userName": zod.string().nullable(),
   "note": zod.string(),
@@ -1061,34 +1088,34 @@ export const ReviewCrmLeadNoteResponse = zod.object({
 export const ExportCrmArchiveResponse = zod.record(zod.string(), zod.unknown())
 
 
-export const ListCrmSourcesResponse = zod.object({
+export const ListCrmSourcesResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const CreateCrmSourceBody = zod.record(zod.string(), zod.unknown())
 
-export const CreateCrmSourceResponse = zod.object({
+export const CreateCrmSourceResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const DeleteCrmSourceParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
-export const DeleteCrmSourceResponse = zod.object({
+export const DeleteCrmSourceResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const ConnectCrmGoogleSheetsQueryParams = zod.object({
   "sourceId": zod.coerce.number().int()
 })
 
-export const ConnectCrmGoogleSheetsResponse = zod.object({
+export const ConnectCrmGoogleSheetsResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const CompleteCrmGoogleSheetsQueryParams = zod.object({
@@ -1104,14 +1131,14 @@ export const SyncCrmSourceParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
-export const SyncCrmSourceResponse = zod.object({
+export const SyncCrmSourceResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
-export const ListCrmSyncConflictsResponse = zod.object({
+export const ListCrmSyncConflictsResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const ResolveCrmSyncConflictParams = zod.object({
@@ -1122,9 +1149,9 @@ export const ResolveCrmSyncConflictBody = zod.object({
   "resolution": zod.enum(['crm', 'source'])
 })
 
-export const ResolveCrmSyncConflictResponse = zod.object({
+export const ResolveCrmSyncConflictResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 /**
@@ -1172,8 +1199,8 @@ export const SaveCallRecordingExcerptsBody = zod.object({
   "excerpts": zod.array(zod.object({
   "id": zod.string().min(1).max(saveCallRecordingExcerptsBodyExcerptsItemIdMax),
   "label": zod.string().min(1).max(saveCallRecordingExcerptsBodyExcerptsItemLabelMax),
-  "startMs": zod.number().int().min(saveCallRecordingExcerptsBodyExcerptsItemStartMsMin),
-  "endMs": zod.number().int().min(1),
+  "startMs": zod.int().min(saveCallRecordingExcerptsBodyExcerptsItemStartMsMin),
+  "endMs": zod.int().min(1),
   "transcriptText": zod.string().max(saveCallRecordingExcerptsBodyExcerptsItemTranscriptTextMax),
   "createdAt": zod.date(),
   "updatedAt": zod.date()
@@ -1195,8 +1222,8 @@ export const SaveCallRecordingExcerptsResponse = zod.object({
   "excerpts": zod.array(zod.object({
   "id": zod.string().min(1).max(saveCallRecordingExcerptsResponseExcerptsItemIdMax),
   "label": zod.string().min(1).max(saveCallRecordingExcerptsResponseExcerptsItemLabelMax),
-  "startMs": zod.number().int().min(saveCallRecordingExcerptsResponseExcerptsItemStartMsMin),
-  "endMs": zod.number().int().min(1),
+  "startMs": zod.int().min(saveCallRecordingExcerptsResponseExcerptsItemStartMsMin),
+  "endMs": zod.int().min(1),
   "transcriptText": zod.string().max(saveCallRecordingExcerptsResponseExcerptsItemTranscriptTextMax),
   "createdAt": zod.date(),
   "updatedAt": zod.date()
@@ -1208,7 +1235,7 @@ export const SaveCallRecordingExcerptsResponse = zod.object({
  * @summary List eligible CALLL HOME employees and office lines in the active organization
  */
 export const GetPhoneInternalDirectoryResponse = zod.object({
-  "organizationId": zod.number().int().nullable(),
+  "organizationId": zod.int().nullable(),
   "canManageLines": zod.boolean(),
   "members": zod.array(zod.object({
   "userId": zod.string(),
@@ -1219,7 +1246,7 @@ export const GetPhoneInternalDirectoryResponse = zod.object({
   "isSelf": zod.boolean()
 })),
   "lines": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "number": zod.string(),
   "label": zod.string(),
   "assignedUserId": zod.string().nullable(),
@@ -1267,7 +1294,7 @@ export const SendPabloInternalDeliveryBody = zod.object({
 
 export const SendPabloInternalDeliveryResponse = zod.object({
   "ok": zod.boolean(),
-  "notificationId": zod.number().int()
+  "notificationId": zod.int()
 })
 
 
@@ -1292,15 +1319,15 @@ export const listDesktopBuildingObjectsResponseObjectsItemConditionMax = 100;
 
 
 export const ListDesktopBuildingObjectsResponse = zod.object({
-  "floorNumber": zod.number().int().min(1).max(listDesktopBuildingObjectsResponseFloorNumberMax),
+  "floorNumber": zod.int().min(1).max(listDesktopBuildingObjectsResponseFloorNumberMax),
   "room": zod.string(),
   "objects": zod.array(zod.object({
   "objectId": zod.string(),
   "room": zod.string(),
   "label": zod.string(),
-  "floorNumber": zod.number().int().min(1).max(listDesktopBuildingObjectsResponseObjectsItemFloorNumberMax),
-  "cleanliness": zod.number().int().min(listDesktopBuildingObjectsResponseObjectsItemCleanlinessMin).max(listDesktopBuildingObjectsResponseObjectsItemCleanlinessMax),
-  "condition": zod.number().int().min(listDesktopBuildingObjectsResponseObjectsItemConditionMin).max(listDesktopBuildingObjectsResponseObjectsItemConditionMax),
+  "floorNumber": zod.int().min(1).max(listDesktopBuildingObjectsResponseObjectsItemFloorNumberMax),
+  "cleanliness": zod.int().min(listDesktopBuildingObjectsResponseObjectsItemCleanlinessMin).max(listDesktopBuildingObjectsResponseObjectsItemCleanlinessMax),
+  "condition": zod.int().min(listDesktopBuildingObjectsResponseObjectsItemConditionMin).max(listDesktopBuildingObjectsResponseObjectsItemConditionMax),
   "updatedAt": zod.date().nullable()
 })),
   "observedAt": zod.date()
@@ -1341,9 +1368,9 @@ export const MaintainDesktopBuildingObjectResponse = zod.object({
   "objectId": zod.string(),
   "room": zod.string(),
   "label": zod.string(),
-  "floorNumber": zod.number().int().min(1).max(maintainDesktopBuildingObjectResponseStateFloorNumberMax),
-  "cleanliness": zod.number().int().min(maintainDesktopBuildingObjectResponseStateCleanlinessMin).max(maintainDesktopBuildingObjectResponseStateCleanlinessMax),
-  "condition": zod.number().int().min(maintainDesktopBuildingObjectResponseStateConditionMin).max(maintainDesktopBuildingObjectResponseStateConditionMax),
+  "floorNumber": zod.int().min(1).max(maintainDesktopBuildingObjectResponseStateFloorNumberMax),
+  "cleanliness": zod.int().min(maintainDesktopBuildingObjectResponseStateCleanlinessMin).max(maintainDesktopBuildingObjectResponseStateCleanlinessMax),
+  "condition": zod.int().min(maintainDesktopBuildingObjectResponseStateConditionMin).max(maintainDesktopBuildingObjectResponseStateConditionMax),
   "updatedAt": zod.date().nullable()
 })
 })
@@ -1355,23 +1382,23 @@ export const MaintainDesktopBuildingObjectResponse = zod.object({
 export const GetAutopilotBriefResponse = zod.object({
   "generatedAt": zod.date(),
   "windowStart": zod.date(),
-  "newLeads": zod.number().int(),
-  "activeLeads": zod.number().int(),
+  "newLeads": zod.int(),
+  "activeLeads": zod.int(),
   "calls": zod.object({
-  "total": zod.number().int(),
-  "inbound": zod.number().int(),
-  "outbound": zod.number().int()
+  "total": zod.int(),
+  "inbound": zod.int(),
+  "outbound": zod.int()
 }),
-  "pendingApprovals": zod.number().int(),
+  "pendingApprovals": zod.int(),
   "automationRuns": zod.object({
-  "success": zod.number().int(),
-  "noop": zod.number().int(),
-  "blocked": zod.number().int(),
-  "error": zod.number().int(),
-  "skipped": zod.number().int()
+  "success": zod.int(),
+  "noop": zod.int(),
+  "blocked": zod.int(),
+  "error": zod.int(),
+  "skipped": zod.int()
 }),
   "recentCalls": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "leadName": zod.string(),
   "startedAt": zod.date(),
   "summary": zod.string(),
@@ -1386,9 +1413,9 @@ export const GetAutopilotBriefResponse = zod.object({
  */
 export const GetAutopilotApprovalQueueResponse = zod.object({
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "callHistoryId": zod.number().int(),
-  "sourceLeadId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "callHistoryId": zod.int(),
+  "sourceLeadId": zod.int().nullable(),
   "sourceLeadName": zod.string(),
   "sourceCallAt": zod.date(),
   "sourceSummary": zod.string(),
@@ -1407,14 +1434,14 @@ export const GetAutopilotApprovalQueueResponse = zod.object({
 
 
 export const CreateAutopilotFollowUpSuggestionBody = zod.object({
-  "callHistoryId": zod.number().int().min(1)
+  "callHistoryId": zod.int().min(1)
 })
 
 export const CreateAutopilotFollowUpSuggestionResponse = zod.object({
   "item": zod.object({
-  "id": zod.number().int(),
-  "callHistoryId": zod.number().int(),
-  "sourceLeadId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "callHistoryId": zod.int(),
+  "sourceLeadId": zod.int().nullable(),
   "sourceLeadName": zod.string(),
   "sourceCallAt": zod.date(),
   "sourceSummary": zod.string(),
@@ -1443,9 +1470,9 @@ export const DecideAutopilotApprovalBody = zod.object({
 
 export const DecideAutopilotApprovalResponse = zod.object({
   "item": zod.object({
-  "id": zod.number().int(),
-  "callHistoryId": zod.number().int(),
-  "sourceLeadId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "callHistoryId": zod.int(),
+  "sourceLeadId": zod.int().nullable(),
   "sourceLeadName": zod.string(),
   "sourceCallAt": zod.date(),
   "sourceSummary": zod.string(),
@@ -1454,7 +1481,7 @@ export const DecideAutopilotApprovalResponse = zod.object({
   "status": zod.enum(['pending', 'approved', 'dismissed']),
   "createdAt": zod.date()
 }),
-  "businessTaskId": zod.number().int().nullable()
+  "businessTaskId": zod.int().nullable()
 })
 
 
@@ -1549,14 +1576,14 @@ export const DisconnectGithubRepositoriesResponse = zod.object({
  */
 export const ListGithubRepositoryChangesResponse = zod.object({
   "items": zod.array(zod.object({
-  "id": zod.string().uuid(),
+  "id": zod.uuid(),
   "repositoryFullName": zod.string(),
   "title": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['pending', 'opened', 'rejected', 'failed']),
   "diffHash": zod.string(),
   "branchName": zod.string().nullable(),
-  "pullRequestUrl": zod.string().url().nullable(),
+  "pullRequestUrl": zod.url().nullable(),
   "createdAt": zod.date()
 }))
 })
@@ -1566,19 +1593,19 @@ export const ListGithubRepositoryChangesResponse = zod.object({
  * @summary Read a proposed diff for review
  */
 export const GetGithubRepositoryChangeParams = zod.object({
-  "id": zod.coerce.string().uuid()
+  "id": zod.uuid()
 })
 
 export const GetGithubRepositoryChangeResponse = zod.object({
   "change": zod.object({
-  "id": zod.string().uuid(),
+  "id": zod.uuid(),
   "repositoryFullName": zod.string(),
   "title": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['pending', 'opened', 'rejected', 'failed']),
   "diffHash": zod.string(),
   "branchName": zod.string().nullable(),
-  "pullRequestUrl": zod.string().url().nullable(),
+  "pullRequestUrl": zod.url().nullable(),
   "createdAt": zod.date()
 }),
   "diff": zod.string()
@@ -1589,7 +1616,7 @@ export const GetGithubRepositoryChangeResponse = zod.object({
  * @summary Approve the exact reviewed diff and open a draft pull request
  */
 export const ApproveGithubRepositoryChangeParams = zod.object({
-  "id": zod.coerce.string().uuid()
+  "id": zod.uuid()
 })
 
 export const approveGithubRepositoryChangeBodyDiffHashMin = 64;
@@ -1605,14 +1632,14 @@ export const ApproveGithubRepositoryChangeBody = zod.object({
 
 export const ApproveGithubRepositoryChangeResponse = zod.object({
   "change": zod.object({
-  "id": zod.string().uuid(),
+  "id": zod.uuid(),
   "repositoryFullName": zod.string(),
   "title": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['pending', 'opened', 'rejected', 'failed']),
   "diffHash": zod.string(),
   "branchName": zod.string().nullable(),
-  "pullRequestUrl": zod.string().url().nullable(),
+  "pullRequestUrl": zod.url().nullable(),
   "createdAt": zod.date()
 })
 })
@@ -1622,19 +1649,19 @@ export const ApproveGithubRepositoryChangeResponse = zod.object({
  * @summary Reject a pending repository diff
  */
 export const RejectGithubRepositoryChangeParams = zod.object({
-  "id": zod.coerce.string().uuid()
+  "id": zod.uuid()
 })
 
 export const RejectGithubRepositoryChangeResponse = zod.object({
   "change": zod.object({
-  "id": zod.string().uuid(),
+  "id": zod.uuid(),
   "repositoryFullName": zod.string(),
   "title": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['pending', 'opened', 'rejected', 'failed']),
   "diffHash": zod.string(),
   "branchName": zod.string().nullable(),
-  "pullRequestUrl": zod.string().url().nullable(),
+  "pullRequestUrl": zod.url().nullable(),
   "createdAt": zod.date()
 })
 })
@@ -1652,7 +1679,7 @@ export const ListTowerShopStaffResponse = zod.object({
   "assignments": zod.array(zod.object({
   "businessKey": zod.string(),
   "userId": zod.string(),
-  "email": zod.string().email().nullable(),
+  "email": zod.email().nullable(),
   "firstName": zod.string().nullable(),
   "lastName": zod.string().nullable(),
   "assignedByUserId": zod.string().nullable(),
@@ -1672,7 +1699,7 @@ export const assignTowerShopStaffBodyEmailMax = 254;
 
 export const AssignTowerShopStaffBody = zod.object({
   "businessKey": zod.string().min(1).max(assignTowerShopStaffBodyBusinessKeyMax),
-  "email": zod.string().email().max(assignTowerShopStaffBodyEmailMax)
+  "email": zod.email().max(assignTowerShopStaffBodyEmailMax)
 })
 
 export const AssignTowerShopStaffResponse = zod.object({
@@ -1680,7 +1707,7 @@ export const AssignTowerShopStaffResponse = zod.object({
   "assignment": zod.object({
   "businessKey": zod.string(),
   "userId": zod.string(),
-  "email": zod.string().email().nullable(),
+  "email": zod.email().nullable(),
   "firstName": zod.string().nullable(),
   "lastName": zod.string().nullable(),
   "assignedByUserId": zod.string().nullable(),
@@ -1744,7 +1771,7 @@ export const ReviewClassroomSubmissionWritingResponse = zod.object({
   "conversationQuestions": zod.array(zod.string().max(reviewClassroomSubmissionWritingResponseFindingsConversationQuestionsItemMax)).max(reviewClassroomSubmissionWritingResponseFindingsConversationQuestionsMax)
 }),
   "limitations": zod.array(zod.string()),
-  "reviewedCharacters": zod.number().int().min(reviewClassroomSubmissionWritingResponseReviewedCharactersMin),
+  "reviewedCharacters": zod.int().min(reviewClassroomSubmissionWritingResponseReviewedCharactersMin),
   "truncated": zod.boolean()
 })
 
@@ -1768,7 +1795,7 @@ export const restockTowerBusinessItemBodyQuantityMax = 100;
 export const RestockTowerBusinessItemBody = zod.object({
   "businessKey": zod.string().min(1).max(restockTowerBusinessItemBodyBusinessKeyMax),
   "itemId": zod.string().min(1).max(restockTowerBusinessItemBodyItemIdMax),
-  "quantity": zod.number().int().min(1).max(restockTowerBusinessItemBodyQuantityMax)
+  "quantity": zod.int().min(1).max(restockTowerBusinessItemBodyQuantityMax)
 })
 
 export const RestockTowerBusinessItemResponse = zod.object({
@@ -1776,10 +1803,10 @@ export const RestockTowerBusinessItemResponse = zod.object({
   "stock": zod.object({
   "businessKey": zod.string(),
   "itemId": zod.string(),
-  "storedQuantity": zod.number().int(),
-  "shelfQuantity": zod.number().int(),
-  "storageCapacity": zod.number().int(),
-  "shelfCapacity": zod.number().int(),
+  "storedQuantity": zod.int(),
+  "shelfQuantity": zod.int(),
+  "storageCapacity": zod.int(),
+  "shelfCapacity": zod.int(),
   "updatedAt": zod.string()
 })
 })

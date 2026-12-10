@@ -9,8 +9,13 @@ import { STRATEGY_RUNNERS } from "./trading-strategies";
 import type { OptionsSignal, OptionsGreeks } from "./trading-strategies";
 import { checkRisk, updateDailyPnl, shouldStopLoss, enforceTrailingStop } from "./trade-risk-manager";
 import { executeMultiBrokerSignals } from "./multi-broker-executor";
+import { CUSTOM_STRATEGY_TYPE, watchlistFor, shouldExitByRules, takeProfitPercentFor } from "./custom-strategy";
+import { runOrderAutomation, placeProtectedEntry, getBracketState, releaseBracketExits } from "./order-automation";
+import type { BracketSummary } from "./broker-order-tree";
+import { DAY_TRADER_STRATEGY_TYPE, nyTime, fmtMin } from "./day-trader";
+import { runDayTrader, dayTradeExitLevels } from "./day-trader-runner";
 import {
-  db, botTradingAccountsTable, botTradeStrategiesTable, botTradeLogTable, botScheduledTasksTable,
+  db, botsTable, botTradingAccountsTable, botTradeStrategiesTable, botTradeLogTable, botScheduledTasksTable,
   type BotTradingAccount,
 } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
@@ -139,6 +144,18 @@ async function executeStrategySignals(
   account: BotTradingAccount,
   onMessage: (msg: IncomingMessage) => Promise<void>
 ): Promise<void> {
+  if (!account.isPaperMode) {
+    const [bot] = await db.select({ permissions: botsTable.permissions }).from(botsTable).where(eq(botsTable.id, botId));
+    if (!bot?.permissions.includes("trading_execute")) {
+      await onMessage({
+        platform: "thinkorswim",
+        externalUserId: "system",
+        text: "[TRADE_BLOCKED] Live trading is disabled because this bot lacks the trading_execute permission.",
+      });
+      return;
+    }
+  }
+
   const strategies = await db
     .select()
     .from(botTradeStrategiesTable)
@@ -151,17 +168,47 @@ async function executeStrategySignals(
 
   if (strategies.length === 0) return;
 
-  const watchlist = DEFAULT_WATCHLIST;
+  // Each strategy can carry its own watchlist in its saved parameters
+  // (custom_rules always does); the rest use the default list.
+  const symbolsFor = (strategy: typeof strategies[number]): string[] => {
+    if (strategy.strategyType === DAY_TRADER_STRATEGY_TYPE) return []; // runs its own scan
+    const params = strategy.parameters as Record<string, unknown>;
+    const own = watchlistFor(params);
+    if (own) return own;
+    return DEFAULT_WATCHLIST.slice(0, 3);
+  };
+  const watchlist = [...new Set(strategies.flatMap(symbolsFor))];
 
-  const quotes = await getQuotes(botId, creds.appKey, creds.appSecret, watchlist);
+  // Only day-trader strategies → nothing to quote here (they fetch their own data).
+  const quotes = watchlist.length > 0 ? await getQuotes(botId, creds.appKey, creds.appSecret, watchlist) : {};
+
+  // Symbols that already have an open custom_rules trade — don't stack entries.
+  const openCustomSymbols = new Set(
+    (await db
+      .select({ symbol: botTradeLogTable.symbol })
+      .from(botTradeLogTable)
+      .where(and(
+        eq(botTradeLogTable.botId, botId),
+        eq(botTradeLogTable.status, "open"),
+        eq(botTradeLogTable.strategyType, CUSTOM_STRATEGY_TYPE),
+      ))).map(r => r.symbol),
+  );
 
   for (const strategy of strategies) {
+    if (strategy.strategyType === DAY_TRADER_STRATEGY_TYPE) {
+      if (strategy.killSwitch) continue; // its own risk gate runs inside, but the kill switch always wins
+      await runDayTrader(botId, creds, account, strategy, onMessage);
+      continue;
+    }
     const runner = STRATEGY_RUNNERS[strategy.strategyType];
     if (!runner) continue;
 
-    for (const symbol of watchlist.slice(0, 3)) {
+    const isCustom = strategy.strategyType === CUSTOM_STRATEGY_TYPE;
+
+    for (const symbol of symbolsFor(strategy)) {
       const quote = quotes[symbol];
       if (!quote) continue;
+      if (isCustom && openCustomSymbols.has(symbol)) continue;
 
       try {
         const candles = await getPriceHistory(botId, creds.appKey, creds.appSecret, symbol, "day", 1, "minute", 5);
@@ -188,7 +235,7 @@ async function executeStrategySignals(
           }
         }
 
-        const signal = runner(candles, quote, strategy.maxPositionSize * 100, atmGreeks);
+        const signal = runner(candles, quote, strategy.maxPositionSize * 100, atmGreeks, strategy.parameters as Record<string, unknown>);
         if (signal.action === "HOLD" || signal.confidence < 0.6) continue;
 
         const riskResult = await checkRisk(botId, strategy.id, signal);
@@ -201,6 +248,7 @@ async function executeStrategySignals(
         let executedSymbol = symbol;
         let executedPrice = signal.suggestedPrice;
         let openLegs: OptionsOrderLeg[] | undefined;
+        let brokerProtected = false;
 
         const MULTILEG_STRATEGIES = new Set(["iron_condors", "vertical_spreads", "straddles"]);
         let tradeAssetType: "EQUITY" | "OPTION" = isOptionsStrategy ? "OPTION" : "EQUITY";
@@ -303,14 +351,32 @@ async function executeStrategySignals(
         } else {
           if (!account.isPaperMode && account.schwabAccountHash) {
             try {
-              const result = await placeOrder(botId, creds.appKey, creds.appSecret, account.schwabAccountHash, {
-                symbol,
-                side: signal.action as "BUY" | "SELL",
-                quantity: signal.suggestedQuantity,
-                orderType: "MARKET",
-                assetType: "EQUITY",
-              });
-              orderId = result.orderId;
+              // "Both" stops: long entries carry a Schwab-side OCO (take-profit + stop/trailing)
+              // unless the strategy sets parameters.brokerProtection = false.
+              const params = (strategy.parameters ?? {}) as Record<string, unknown>;
+              if (signal.action === "BUY" && params.brokerProtection !== false) {
+                orderId = await placeProtectedEntry({
+                  botId, creds, accountHash: account.schwabAccountHash,
+                  symbol, quantity: signal.suggestedQuantity, referencePrice: quote.lastPrice,
+                  stopLossPercent: strategy.stopLossPercent,
+                  trailingStopPercent: strategy.trailingStopPercent,
+                  takeProfitPercent: takeProfitPercentFor(params),
+                });
+                brokerProtected = true;
+                if (!orderId) {
+                  await onMessage({ platform: "thinkorswim", externalUserId: "system",
+                    text: `[TRADE_WARNING] ${symbol} bracket placed at Schwab but its order ID wasn't returned. Schwab's stop and target will manage this position; the bot won't close it itself. Check thinkorswim.` });
+                }
+              } else {
+                const result = await placeOrder(botId, creds.appKey, creds.appSecret, account.schwabAccountHash, {
+                  symbol,
+                  side: signal.action as "BUY" | "SELL",
+                  quantity: signal.suggestedQuantity,
+                  orderType: "MARKET",
+                  assetType: "EQUITY",
+                });
+                orderId = result.orderId;
+              }
             } catch (err) {
               console.error(`[ThinkorSwim Bot ${botId}] Equity order placement failed:`, err);
               await onMessage({
@@ -328,6 +394,7 @@ async function executeStrategySignals(
         const entryPriceCents = Math.round(executedPrice * 100);
         const signalData: Record<string, unknown> = { ...(signal as unknown as Record<string, unknown>) };
         if (openLegs) signalData._openLegs = openLegs;
+        if (brokerProtected) signalData._brokerProtection = true;
 
         await db.insert(botTradeLogTable).values({
           botId,
@@ -342,6 +409,7 @@ async function executeStrategySignals(
           assetType: tradeAssetType,
           signal: signalData,
         });
+        if (isCustom) openCustomSymbols.add(symbol);
 
         const modeTag = account.isPaperMode ? "[PAPER]" : "[LIVE]";
         const assetTag = isOptionsStrategy ? `[OPTION]` : `[EQUITY]`;
@@ -441,6 +509,36 @@ async function checkOpenPositions(
 
     const currentPriceCents = Math.round(currentPrice * 100);
 
+    // Broker-protected trade: Schwab may already have closed it (stop / target filled),
+    // or the entry never filled.
+    const hasBrokerExits = !account.isPaperMode && !!account.schwabAccountHash
+      && (trade.signal as Record<string, unknown>)?._brokerProtection === true;
+    if (hasBrokerExits && !trade.orderId) {
+      // Exits are working at Schwab but we can't see or cancel them — let Schwab close it.
+      continue;
+    }
+    const isProtected = hasBrokerExits && !!trade.orderId;
+    if (isProtected) {
+      let bracket: BracketSummary;
+      try {
+        bracket = await getBracketState(botId, creds, account.schwabAccountHash!, trade.orderId!);
+      } catch (err) {
+        console.warn(`[ThinkorSwim Bot ${botId}] Bracket check failed for trade ${trade.id}:`, err);
+        continue; // don't act on a position whose broker state is unknown
+      }
+      if (bracket.entryDead) {
+        await db.update(botTradeLogTable).set({ status: "cancelled", closedAt: new Date() }).where(eq(botTradeLogTable.id, trade.id));
+        await onMessage({ platform: "thinkorswim", externalUserId: "system",
+          text: `[TRADE_CANCELLED] [LIVE] Entry ${trade.side} ${trade.quantity}x ${trade.symbol} was ${bracket.entry?.status.toLowerCase()} by Schwab — no position opened.` });
+        continue;
+      }
+      if (bracket.exitFilled) {
+        await recordBrokerClose(botId, trade, bracket, currentPrice, onMessage);
+        continue;
+      }
+      if (bracket.entry && bracket.entry.status !== "FILLED") continue; // entry still working
+    }
+
     if (trailingStopPct > 0) {
       const isBuy = trade.side === "BUY";
       const existingPeak = trade.peakPrice ?? trade.entryPrice;
@@ -455,9 +553,16 @@ async function checkOpenPositions(
       }
     }
 
-    const hitStop = shouldStopLoss(entryPrice, currentPrice, stopLossPct, trade.side as "BUY" | "SELL");
+    // Day-trader trades exit on their own plan: exact stop, exact target, flat by the cutoff.
+    const dayPlan = trade.strategyType === DAY_TRADER_STRATEGY_TYPE
+      ? dayTradeExitLevels(trade.signal as Record<string, unknown>) : null;
+    const flatByHit = !!dayPlan && nyTime(new Date()).minutes >= dayPlan.flatByMin;
 
-    const hitTrailing = trailingStopPct > 0
+    const hitStop = dayPlan
+      ? currentPrice <= dayPlan.stop
+      : shouldStopLoss(entryPrice, currentPrice, stopLossPct, trade.side as "BUY" | "SELL");
+
+    const hitTrailing = !dayPlan && trailingStopPct > 0
       ? enforceTrailingStop(trade, currentPrice, trailingStopPct)
       : false;
 
@@ -466,10 +571,30 @@ async function checkOpenPositions(
       ? Math.round((currentPrice - entryPrice) * trade.quantity * contractMultiplier * 100)
       : Math.round((entryPrice - currentPrice) * trade.quantity * contractMultiplier * 100);
 
-    const takeProfitHit = pnlCents > 0 && pnlCents >= (trade.entryPrice * trade.quantity * contractMultiplier * 0.02);
+    const strategyParams = strategy?.parameters as Record<string, unknown> | undefined;
+    const takeProfitPct = takeProfitPercentFor(strategyParams);
+    const takeProfitHit = dayPlan
+      ? currentPrice >= dayPlan.target
+      : pnlCents > 0 && pnlCents >= (trade.entryPrice * trade.quantity * contractMultiplier * takeProfitPct / 100);
 
-    if (hitStop || hitTrailing || takeProfitHit) {
-      const closeReason = hitStop ? "STOP-LOSS" : hitTrailing ? "TRAILING-STOP" : "TAKE-PROFIT";
+    // User-defined exit rules (custom_rules equity trades only).
+    let exitRuleHit = false;
+    let exitRuleReason = "";
+    if (!hitStop && !hitTrailing && !takeProfitHit
+        && trade.strategyType === CUSTOM_STRATEGY_TYPE && trade.assetType !== "OPTION") {
+      try {
+        const candles = await getPriceHistory(botId, creds.appKey, creds.appSecret, trade.symbol, "day", 1, "minute", 5);
+        const r = shouldExitByRules(strategyParams, candles);
+        exitRuleHit = r.exit;
+        exitRuleReason = r.reason;
+      } catch (err) {
+        console.warn(`[ThinkorSwim Bot ${botId}] Exit-rule check failed for ${trade.symbol}:`, err);
+      }
+    }
+
+    if (hitStop || hitTrailing || takeProfitHit || exitRuleHit || flatByHit) {
+      const closeReason = hitStop ? "STOP-LOSS" : hitTrailing ? "TRAILING-STOP" : takeProfitHit ? "TAKE-PROFIT"
+        : exitRuleHit ? `EXIT-RULE (${exitRuleReason})` : `FLAT-BY ${fmtMin(dayPlan!.flatByMin)} ET`;
       let closedSuccessfully = account.isPaperMode;
 
       if (!account.isPaperMode && account.schwabAccountHash) {
@@ -496,6 +621,18 @@ async function checkOpenPositions(
               );
             }
           } else {
+            if (isProtected) {
+              // Pull the Schwab-side exits first so the position isn't sold twice.
+              const after = await releaseBracketExits(botId, creds, account.schwabAccountHash, trade.orderId!);
+              if (after.exitFilled) {
+                await recordBrokerClose(botId, trade, after, currentPrice, onMessage);
+                continue;
+              }
+              if (after.workingExitIds.length > 0) {
+                console.log(`[ThinkorSwim Bot ${botId}] ${closeReason} for ${trade.symbol}: waiting for Schwab to confirm exit cancels; retrying next scan.`);
+                continue;
+              }
+            }
             const closeSide = trade.side === "BUY" ? "SELL" : "BUY";
             await placeOrder(botId, creds.appKey, creds.appSecret, account.schwabAccountHash, {
               symbol: trade.symbol,
@@ -535,6 +672,34 @@ async function checkOpenPositions(
       }
     }
   }
+}
+
+/** Records a position that Schwab closed through its attached stop / take-profit order. */
+async function recordBrokerClose(
+  botId: number,
+  trade: typeof botTradeLogTable.$inferSelect,
+  bracket: BracketSummary,
+  fallbackPrice: number,
+  onMessage: (msg: IncomingMessage) => Promise<void>,
+): Promise<void> {
+  const exit = bracket.exitFilled!;
+  const exitPrice = exit.avgFillPrice ?? fallbackPrice;
+  const entryPrice = bracket.entry?.avgFillPrice ?? trade.entryPrice / 100;
+  const pnlCents = Math.round((trade.side === "BUY" ? exitPrice - entryPrice : entryPrice - exitPrice) * trade.quantity * 100);
+  await db.update(botTradeLogTable).set({
+    status: "closed",
+    entryPrice: Math.round(entryPrice * 100),
+    exitPrice: Math.round(exitPrice * 100),
+    pnl: pnlCents,
+    closedAt: new Date(),
+  }).where(eq(botTradeLogTable.id, trade.id));
+  await updateDailyPnl(botId);
+  const reason = exit.orderType === "LIMIT" ? "TAKE-PROFIT (Schwab)" : exit.orderType.startsWith("TRAILING") ? "TRAILING-STOP (Schwab)" : "STOP-LOSS (Schwab)";
+  await onMessage({
+    platform: "thinkorswim",
+    externalUserId: "system",
+    text: `[TRADE_CLOSED] [LIVE] ${reason}: ${trade.side} ${trade.quantity}x ${trade.symbol} | Entry: $${entryPrice.toFixed(2)} | Exit: $${exitPrice.toFixed(2)} | P&L: ${pnlCents >= 0 ? '+' : ''}$${(pnlCents / 100).toFixed(2)}`,
+  });
 }
 
 export const thinkorswimConnector: PlatformConnector = {
@@ -615,6 +780,8 @@ export const thinkorswimConnector: PlatformConnector = {
 
       await executeStrategySignals(botId, entry.creds, freshAccount, entry.onMessage);
       await checkOpenPositions(botId, entry.creds, freshAccount, entry.onMessage);
+      // Order tickets, conditional orders and alerts.
+      await runOrderAutomation(botId, entry.creds, freshAccount, entry.onMessage);
     }
   },
 

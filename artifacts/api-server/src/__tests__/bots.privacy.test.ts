@@ -132,7 +132,7 @@ describe("organization Pixel Agent privacy boundaries", () => {
     const ownerBot = await request(app).get(`/api/bots/${bot.id}`);
     expect(ownerBot.status).toBe(200);
     expect(ownerBot.body.bot.memories).toHaveLength(1);
-    expect(ownerBot.body.bot.connections[0].webhookSecret).toBe("private-webhook-secret");
+    expect(ownerBot.body.bot.connections[0].webhookSecret).toBe("••••••••");
     expect((await request(app).get(`/api/bots/${bot.id}/memory`)).status).toBe(200);
     expect((await request(app).get(`/api/bots/${bot.id}/logs`)).status).toBe(200);
   });

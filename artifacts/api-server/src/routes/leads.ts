@@ -11,13 +11,15 @@ import {
   crmCustomFieldsTable,
   type LeadRecord,
 } from "@workspace/db";
-import { eq, and, or, ilike, desc } from "drizzle-orm";
+import { eq, and, desc, inArray, isNull } from "drizzle-orm";
 import { broadcastLeadEvent } from "../chatServer";
 import { canDoInOrg, resolveCurrentOrgId } from "../lib/org-permissions";
 import { createLeadNote } from "../lib/crm-lead-notes";
 import multer from "multer";
 import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
+import { withLeadIndexes } from "../lib/crm-data-indexes";
+import { callHistoryPhoneIndexCandidates } from "../lib/phone-data-indexes";
 
 const router = Router();
 
@@ -245,17 +247,17 @@ export async function createOrUpdateLeadFromScreening(
       const newStatus = statusMap[outcome] || existingLead.status;
       const existingNotes: string[] = existingLead.pabloNotesJson ? JSON.parse(existingLead.pabloNotesJson) : [];
       if (extracted?.reason) existingNotes.push(`[Screening] ${extracted.reason}`);
-      const [updated] = await db.update(leadRecordsTable).set({
+      const [updated] = await db.update(leadRecordsTable).set(withLeadIndexes({
         status: newStatus,
         callCount: existingLead.callCount + 1,
         lastCalledAt: new Date(),
         pabloNotesJson: JSON.stringify(existingNotes),
-      }).where(eq(leadRecordsTable.id, existingLead.id)).returning();
+      })).where(eq(leadRecordsTable.id, existingLead.id)).returning();
       if (updated) broadcastLeadEvent(membership.orgId, { type: 'lead_updated', lead: updated });
     } else {
       const e164Phone = normalizedPhone.length === 10 ? `+1${normalizedPhone}` : normalizedPhone.startsWith("1") && normalizedPhone.length === 11 ? `+${normalizedPhone}` : `+${normalizedPhone}`;
       const notesArr = extracted?.reason ? [`[Screening] ${extracted.reason}`] : [];
-      const [newLead] = await db.insert(leadRecordsTable).values({
+      const [newLead] = await db.insert(leadRecordsTable).values(withLeadIndexes({
         orgId: membership.orgId,
         createdByUserId: userId,
         name: extracted?.callerName || callerNumber,
@@ -268,7 +270,7 @@ export async function createOrUpdateLeadFromScreening(
         callCount: 1,
         lastCalledAt: new Date(),
         pabloNotesJson: JSON.stringify(notesArr),
-      }).returning();
+      })).returning();
       if (newLead) broadcastLeadEvent(membership.orgId, { type: 'lead_created', lead: newLead });
     }
   } catch (e: unknown) {
@@ -304,12 +306,12 @@ export async function updateLeadFromPabloCall(
     if (pabloNotes) existingNotes.push(pabloNotes);
     if (transcript) existingNotes.push(`[Transcript] ${transcript.slice(0, 500)}`);
 
-    const [updated] = await db.update(leadRecordsTable).set({
+    const [updated] = await db.update(leadRecordsTable).set(withLeadIndexes({
       status: newStatus === "new" ? lead.status : newStatus,
       callCount: lead.callCount + 1,
       lastCalledAt: new Date(),
       pabloNotesJson: JSON.stringify(existingNotes),
-    }).where(eq(leadRecordsTable.id, lead.id)).returning();
+    })).where(eq(leadRecordsTable.id, lead.id)).returning();
     if (updated) broadcastLeadEvent(membership.orgId, { type: 'lead_updated', lead: updated });
   } catch (e: unknown) {
     console.error("[Leads] Pablo call update error:", e instanceof Error ? e.message : "Unknown");
@@ -329,9 +331,12 @@ router.get("/leads/export/csv", async (req: Request, res: Response) => {
   // business at a time. Matches the `company` field exactly (case-insensitive).
   const businessFilter = typeof req.query.business === "string" ? req.query.business.trim() : "";
   const baseWhere = eq(leadRecordsTable.orgId, membership.orgId);
-  const leads = await db.select().from(leadRecordsTable)
-    .where(businessFilter ? and(baseWhere, ilike(leadRecordsTable.company, businessFilter))! : baseWhere)
+  const allLeads = await db.select().from(leadRecordsTable)
+    .where(baseWhere)
     .orderBy(desc(leadRecordsTable.createdAt));
+  const leads = businessFilter
+    ? allLeads.filter((lead) => lead.company.trim().toLowerCase() === businessFilter.toLowerCase())
+    : allLeads;
 
   const rows = leads.map(l => buildExportRow(l));
   const csv = [LEAD_FIELDS.map(f => f.header).join(","), ...rows.map(r => r.map(csvCell).join(","))].join("\n");
@@ -355,9 +360,12 @@ router.get("/leads/export/xlsx", async (req: Request, res: Response) => {
 
   const businessFilter = typeof req.query.business === "string" ? req.query.business.trim() : "";
   const baseWhere = eq(leadRecordsTable.orgId, membership.orgId);
-  const leads = await db.select().from(leadRecordsTable)
-    .where(businessFilter ? and(baseWhere, ilike(leadRecordsTable.company, businessFilter))! : baseWhere)
+  const allLeads = await db.select().from(leadRecordsTable)
+    .where(baseWhere)
     .orderBy(desc(leadRecordsTable.createdAt));
+  const leads = businessFilter
+    ? allLeads.filter((lead) => lead.company.trim().toLowerCase() === businessFilter.toLowerCase())
+    : allLeads;
 
   // Apply the same formula-injection guard to XLSX cells so opening the
   // download in Excel can't execute attacker-controlled values.
@@ -449,22 +457,19 @@ router.get("/leads", async (req: Request, res: Response) => {
   if (assignedTo && typeof assignedTo === "string") {
     conditions.push(eq(leadRecordsTable.assignedUserId, assignedTo));
   }
-  if (search && typeof search === "string" && search.trim()) {
-    const q = `%${search.trim().toLowerCase()}%`;
-    conditions.push(
-      or(
-        ilike(leadRecordsTable.name, q),
-        ilike(leadRecordsTable.phone, q),
-        ilike(leadRecordsTable.email, q),
-        ilike(leadRecordsTable.company, q),
-        ilike(leadRecordsTable.jobTitle, q),
-      )!
-    );
-  }
-
-  const leads = await db.select().from(leadRecordsTable)
+  const searchTerm = typeof search === "string" ? search.trim().toLowerCase() : "";
+  const allLeads = await db.select().from(leadRecordsTable)
     .where(and(...conditions))
     .orderBy(desc(leadRecordsTable.updatedAt));
+  const leads = searchTerm
+    ? allLeads.filter((lead) => [
+        lead.name,
+        lead.phone,
+        lead.email,
+        lead.company,
+        lead.jobTitle,
+      ].some((field) => field.toLowerCase().includes(searchTerm)))
+    : allLeads;
 
   const members = await db.select({
     userId: orgMembersTable.userId,
@@ -527,12 +532,32 @@ router.get("/leads/:id", async (req: Request, res: Response) => {
     phoneVariants.push(`+1${normalizedPhone.slice(-10)}`);
     phoneVariants.push(normalizedPhone.slice(-10));
   }
-  const callHistory = lead.phone ? await db.select().from(callHistoryTable).where(
-    and(
-      eq(callHistoryTable.orgId, membership.orgId),
-      or(...phoneVariants.map(p => eq(callHistoryTable.recipientNumber, p))),
-    )
-  ).orderBy(desc(callHistoryTable.startedAt)).limit(20) : [];
+  const phoneIndexCandidates = callHistoryPhoneIndexCandidates(lead.phone);
+  const callHistory = lead.phone
+    ? await (async () => {
+        const [indexed, legacy] = await Promise.all([
+          phoneIndexCandidates.length
+            ? db.select().from(callHistoryTable).where(and(
+                eq(callHistoryTable.orgId, membership.orgId),
+                inArray(callHistoryTable.recipientNumberIndex, phoneIndexCandidates),
+              ))
+            : Promise.resolve([]),
+          db.select().from(callHistoryTable).where(and(
+            eq(callHistoryTable.orgId, membership.orgId),
+            isNull(callHistoryTable.recipientNumberIndex),
+          )),
+        ]);
+        const matchingLegacy = legacy.filter((call) => {
+          const digits = call.recipientNumber.replace(/\D/g, "");
+          return phoneVariants.includes(call.recipientNumber)
+            || (digits.length >= 10 && digits.slice(-10) === normalizedPhone.slice(-10));
+        });
+        return [...indexed, ...matchingLegacy]
+          .filter((call, index, all) => all.findIndex((other) => other.id === call.id) === index)
+          .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+          .slice(0, 20);
+      })()
+    : [];
 
   res.json({ lead, notes, callHistory, role: membership.role });
 });
@@ -552,7 +577,7 @@ router.post("/leads", async (req: Request, res: Response) => {
 
   const customFields = await validateCustomFields(membership.orgId, customFieldsJson);
   if (customFields.error) { res.status(400).json({ error: customFields.error }); return; }
-  const [lead] = await db.insert(leadRecordsTable).values({
+  const [lead] = await db.insert(leadRecordsTable).values(withLeadIndexes({
     orgId: membership.orgId,
     name: String(name).trim(),
     phone: phone ? String(phone).trim() : "",
@@ -565,7 +590,7 @@ router.post("/leads", async (req: Request, res: Response) => {
     createdByUserId: userId,
     isLocked: false,
     customFieldsJson: customFields.value,
-  }).returning();
+  })).returning();
 
   broadcastLeadEvent(membership.orgId, { type: 'lead_created', lead });
   res.json({ lead });
@@ -623,7 +648,7 @@ router.patch("/leads/:id", async (req: Request, res: Response) => {
     res.status(400).json({ error: "No valid fields to update" }); return;
   }
 
-  const [updated] = await db.update(leadRecordsTable).set(updates).where(eq(leadRecordsTable.id, leadId)).returning();
+  const [updated] = await db.update(leadRecordsTable).set(withLeadIndexes(updates)).where(eq(leadRecordsTable.id, leadId)).returning();
   broadcastLeadEvent(membership.orgId, { type: 'lead_updated', lead: updated });
   res.json({ lead: updated });
 });
@@ -804,7 +829,7 @@ async function insertLeadsForOrg(args: { orgId: number; userId: string; fileName
       continue;
     }
     try {
-      await db.insert(leadRecordsTable).values({
+      await db.insert(leadRecordsTable).values(withLeadIndexes({
         orgId,
         importId: importRecord.id,
         isLocked: true,
@@ -816,7 +841,7 @@ async function insertLeadsForOrg(args: { orgId: number; userId: string; fileName
         source: "csv_import",
         status: "new",
         createdByUserId: userId,
-      });
+      }));
       successCount++;
     } catch (e: unknown) {
       errorCount++;

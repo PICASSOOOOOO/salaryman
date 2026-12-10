@@ -408,6 +408,179 @@ describe("Pablo campaign consent and voice gates", () => {
     }
   });
 
+  it("builds an org-scoped CRM queue, blocks missing voice permission, and records the selected lead outcome", async () => {
+    const consentedContact = await createContact(true);
+    const queuedContact = await createContact(true);
+    const unconsentedContact = await createContact(false);
+    const unique = randomUUID().slice(0, 8);
+    const [organization] = await db.insert(organizationsTable).values({
+      name: `CRM Autodialer ${unique}`,
+      ownerUserId: TEST_USER.id,
+    }).returning();
+    const [foreignOrganization] = await db.insert(organizationsTable).values({
+      name: `Foreign CRM ${unique}`,
+      ownerUserId: `other-${TEST_USER.id}`,
+    }).returning();
+    const [existingUser] = await db.select({ currentOrgId: usersTable.currentOrgId })
+      .from(usersTable).where(eq(usersTable.id, TEST_USER.id)).limit(1);
+    if (!existingUser) await db.insert(usersTable).values({ id: TEST_USER.id, email: TEST_USER.email });
+    const previousCurrentOrgId = existingUser?.currentOrgId ?? null;
+    let consentedLeadId: number | undefined;
+    let queuedLeadId: number | undefined;
+    let unconsentedLeadId: number | undefined;
+    let foreignLeadId: number | undefined;
+    try {
+      await db.insert(orgMembersTable).values({
+        orgId: organization.id,
+        userId: TEST_USER.id,
+        role: "owner",
+        status: "active",
+      });
+      await db.update(usersTable).set({ currentOrgId: String(organization.id) })
+        .where(eq(usersTable.id, TEST_USER.id));
+      const [consentedLead] = await db.insert(leadRecordsTable).values({
+        orgId: organization.id,
+        name: "Consented CRM lead",
+        phone: consentedContact.phone,
+        company: "Northstar",
+        status: "qualified",
+        createdByUserId: TEST_USER.id,
+      }).returning();
+      consentedLeadId = consentedLead.id;
+      const [queuedLead] = await db.insert(leadRecordsTable).values({
+        orgId: organization.id,
+        name: "Next CRM lead",
+        phone: queuedContact.phone,
+        createdByUserId: TEST_USER.id,
+      }).returning();
+      queuedLeadId = queuedLead.id;
+      const [unconsentedLead] = await db.insert(leadRecordsTable).values({
+        orgId: organization.id,
+        name: "Unconsented CRM lead",
+        phone: unconsentedContact.phone,
+        createdByUserId: TEST_USER.id,
+      }).returning();
+      unconsentedLeadId = unconsentedLead.id;
+      const [foreignLead] = await db.insert(leadRecordsTable).values({
+        orgId: foreignOrganization.id,
+        name: "Foreign organization lead",
+        phone: consentedContact.phone,
+        createdByUserId: `other-${TEST_USER.id}`,
+      }).returning();
+      foreignLeadId = foreignLead.id;
+
+      const queue = await request(app).get("/api/twilio/dialing/queue?countryCode=US");
+      expect(queue.status).toBe(200);
+      expect(queue.body.queue).toHaveLength(3);
+      expect(queue.body.queue).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          leadId: consentedLead.id,
+          contactId: consentedContact.id,
+          leadStatus: "qualified",
+          dialable: true,
+          phoneCallPermission: true,
+        }),
+        expect.objectContaining({
+          leadId: unconsentedLead.id,
+          dialable: false,
+          phoneCallPermission: false,
+        }),
+      ]));
+      expect(queue.body.queue.some((entry: { leadId: number }) => entry.leadId === foreignLead.id)).toBe(false);
+
+      const blocked = await request(app).post("/api/twilio/dialing/start").send({
+        mode: "power",
+        leadIds: [unconsentedLead.id],
+        countryCode: "US",
+      });
+      expect(blocked.status).toBe(409);
+      expect(spies.callsCreate).not.toHaveBeenCalled();
+
+      const foreign = await request(app).post("/api/twilio/dialing/start").send({
+        mode: "power",
+        leadIds: [foreignLead.id],
+        countryCode: "US",
+      });
+      expect(foreign.status).toBe(400);
+      expect(spies.callsCreate).not.toHaveBeenCalled();
+
+      const started = await request(app).post("/api/twilio/dialing/start").send({
+        mode: "power",
+        leadIds: [consentedLead.id, queuedLead.id],
+        countryCode: "US",
+      });
+      expect(started.status).toBe(200);
+      expect(started.body.calls[0]).toMatchObject({
+        ok: true,
+        leadId: consentedLead.id,
+        contactId: consentedContact.id,
+        leadStatus: "qualified",
+      });
+      expect(spies.callsCreate).toHaveBeenCalledTimes(1);
+      const callOptions = spies.callsCreate.mock.calls[0][0] as { statusCallback: string };
+      expect(callOptions.statusCallback).toContain(`leadId=${consentedLead.id}`);
+
+      const [history] = await db.select().from(callHistoryTable)
+        .where(eq(callHistoryTable.twilioCallSid, started.body.calls[0].callSid));
+      expect(history).toMatchObject({
+        userId: TEST_USER.id,
+        orgId: organization.id,
+        contactId: consentedContact.id,
+        consentGiven: true,
+      });
+
+      const completed = await request(app)
+        .post(`/api/twilio/webhook/status?userId=${encodeURIComponent(TEST_USER.id)}&callType=power_dialing&dialingSessionId=${started.body.sessionId}&dialingQueueIndex=0&contactId=${consentedContact.id}`)
+        .set("x-twilio-signature", "sig")
+        .send({
+          CallSid: started.body.calls[0].callSid,
+          CallStatus: "completed",
+          CallDuration: "37",
+          Direction: "outbound-api",
+          From: "+15550001111",
+          To: consentedContact.phone,
+        });
+      expect(completed.status).toBe(204);
+      const [activity] = await db.select().from(crmActivitiesTable).where(and(
+        eq(crmActivitiesTable.orgId, organization.id),
+        eq(crmActivitiesTable.twilioSid, started.body.calls[0].callSid),
+      ));
+      expect(activity).toMatchObject({
+        leadId: consentedLead.id,
+        contactId: consentedContact.id,
+        status: "completed",
+        durationSeconds: 37,
+      });
+
+      await db.update(contactChannelPrefsTable).set({
+        phoneCallOptIn: false,
+        phoneCallOptedOutAt: new Date(),
+        updatedAt: new Date(),
+      }).where(and(
+        eq(contactChannelPrefsTable.userId, TEST_USER.id),
+        eq(contactChannelPrefsTable.contactId, queuedContact.id),
+      ));
+      const next = await request(app).post(`/api/twilio/dialing/${started.body.sessionId}/next`);
+      expect(next.status).toBe(409);
+      expect(next.body.paused).toBe(true);
+      expect(spies.callsCreate).toHaveBeenCalledTimes(1);
+    } finally {
+      const orgIds = [organization.id, foreignOrganization.id];
+      if (consentedLeadId) await db.delete(leadRecordsTable).where(eq(leadRecordsTable.id, consentedLeadId));
+      if (queuedLeadId) await db.delete(leadRecordsTable).where(eq(leadRecordsTable.id, queuedLeadId));
+      if (unconsentedLeadId) await db.delete(leadRecordsTable).where(eq(leadRecordsTable.id, unconsentedLeadId));
+      if (foreignLeadId) await db.delete(leadRecordsTable).where(eq(leadRecordsTable.id, foreignLeadId));
+      await db.delete(crmActivitiesTable).where(inArray(crmActivitiesTable.orgId, orgIds));
+      await db.delete(organizationsTable).where(inArray(organizationsTable.id, orgIds));
+      if (existingUser) {
+        await db.update(usersTable).set({ currentOrgId: previousCurrentOrgId })
+          .where(eq(usersTable.id, TEST_USER.id));
+      } else {
+        await db.delete(usersTable).where(eq(usersTable.id, TEST_USER.id));
+      }
+    }
+  });
+
   it("rechecks contact permission after Pablo voice preflight before consuming usage or dialing", async () => {
     const contact = await createContact(true);
     vi.stubGlobal("fetch", vi.fn(async () => {

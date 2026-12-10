@@ -4,6 +4,10 @@ import { decryptSocialCredentials, encryptSocialCredentials } from "./social-cre
 describe("social credential encryption", () => {
   beforeEach(() => {
     process.env.SESSION_SECRET = "test-session-secret-with-enough-entropy";
+    process.env.APP_DATA_ENCRYPTION_KEYRING = JSON.stringify({
+      k1: Buffer.alloc(32, 13).toString("base64"),
+    });
+    delete process.env.APP_DATA_ENCRYPTION_ACTIVE_KEY_ID;
     delete process.env.SOCIAL_CREDENTIALS_ENCRYPTION_KEY;
   });
 
@@ -11,7 +15,7 @@ describe("social credential encryption", () => {
     const credentials = { clientId: "client-id", clientSecret: "private-value" };
     const stored = encryptSocialCredentials(credentials, "user-1", "threads");
 
-    expect(stored.__socialCredentials).toBe("v1");
+    expect(stored.__socialCredentials).toBe("v2");
     expect(JSON.stringify(stored)).not.toContain("private-value");
     expect(decryptSocialCredentials(stored, "user-1", "threads")).toEqual({
       credentials,

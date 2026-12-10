@@ -121,8 +121,7 @@ router.post("/investors", async (req: Request, res: Response) => {
 
     res.json({ ok: true, message: "Thank you for your interest. We will be in touch." });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    console.error("[Investors] form error:", msg);
+    console.error("[Investors] Form submission failed", err instanceof Error ? err.name : "UnknownError");
     res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 });

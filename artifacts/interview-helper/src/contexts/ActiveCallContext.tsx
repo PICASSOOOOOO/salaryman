@@ -113,6 +113,38 @@ export function ActiveCallProvider({ children }: { children: ReactNode }) {
     setActiveCalls([]);
   }, [authLoading, isAuthenticated, stopPolling]);
 
+  useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
+    const callSids = activeCallsRef.current.map((call) => call.callSid).filter(Boolean);
+    if (callSids.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await apiFetch("/api/twilio/call-details-batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ callSids }),
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (cancelled || !Array.isArray(data.calls)) return;
+        const detailsBySid = new Map<string, Partial<ActiveCall>>(
+          data.calls
+            .filter((call: unknown): call is ActiveCall => Boolean(call && typeof call === "object" && "callSid" in call && typeof (call as { callSid?: unknown }).callSid === "string"))
+            .map((call: ActiveCall) => [call.callSid, call]),
+        );
+        setActiveCalls((current) => current.map((call) => ({
+          ...call,
+          ...(detailsBySid.get(call.callSid) ?? {}),
+        })));
+      } catch {
+        // Retain the opaque local call state when the authorized restore request is unavailable.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [authLoading, isAuthenticated]);
+
   // Phone takes precedence over the media player. Whenever any call is live,
   // tell the global phone-busy bus so the music player pauses.
   useEffect(() => {

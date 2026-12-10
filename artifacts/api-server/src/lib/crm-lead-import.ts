@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import ExcelJS from "exceljs";
-import XLSX from "xlsx";
+import XLSX from "@e965/xlsx";
 import { and, eq } from "drizzle-orm";
 import {
   db,
@@ -10,6 +10,7 @@ import {
   LEAD_STATUSES,
 } from "@workspace/db";
 import { canDoInOrg, resolveCurrentOrgId } from "./org-permissions";
+import { withLeadIndexes } from "./crm-data-indexes";
 
 const CORE_KEYS = new Set([
   "id", "orgId", "name", "phone", "email", "company", "business", "jobTitle",
@@ -233,7 +234,7 @@ export async function applyCrmLeadImport(args: {
       for (const key of ["name", "phone", "email", "company", "jobTitle", "status"]) {
         if (data[key] !== undefined) updates[key] = data[key];
       }
-      const [updated] = await db.update(leadRecordsTable).set(updates).where(and(
+      const [updated] = await db.update(leadRecordsTable).set(withLeadIndexes(updates)).where(and(
         eq(leadRecordsTable.id, existing.id),
         eq(leadRecordsTable.orgId, orgId),
       )).returning();
@@ -242,7 +243,7 @@ export async function applyCrmLeadImport(args: {
       continue;
     }
 
-    const [created] = await db.insert(leadRecordsTable).values({
+    const [created] = await db.insert(leadRecordsTable).values(withLeadIndexes({
       orgId,
       name: data.name,
       phone: data.phone ?? "",
@@ -253,7 +254,7 @@ export async function applyCrmLeadImport(args: {
       status: data.status ?? "new",
       createdByUserId: userId,
       customFieldsJson: custom,
-    }).returning();
+    })).returning();
     if (created) {
       result.created++;
       leads.push(created);

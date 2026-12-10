@@ -93,6 +93,8 @@ import type {
   PabloInternalDeliveryResult,
   PhoneInternalDirectory,
   PhoneInternalLineAssignment,
+  PrivateResumeDataResponse,
+  PrivateResumeDataUpdate,
   RecordingExcerptSaveInput,
   RecordingExcerptSaveResponse,
   ResolveCrmSyncConflict200,
@@ -292,6 +294,163 @@ export const useUpdateAccountWorkspaceLayout = <TError = ErrorType<ErrorEnvelope
         TContext
       > => {
       return useMutation(getUpdateAccountWorkspaceLayoutMutationOptions(options));
+    }
+
+export const getGetPrivateResumeDataUrl = () => {
+
+
+
+
+  return `/api/account/private-resume`
+}
+
+/**
+ * @summary Get the authenticated user's encrypted resume data
+ */
+export const getPrivateResumeData = async ( options?: Parameters<typeof customFetch>[1]): Promise<PrivateResumeDataResponse> => {
+
+  return customFetch<PrivateResumeDataResponse>(getGetPrivateResumeDataUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPrivateResumeDataQueryKey = () => {
+    return [
+    `/api/account/private-resume`
+    ] as const;
+    }
+
+
+export const getGetPrivateResumeDataQueryOptions = <TData = Awaited<ReturnType<typeof getPrivateResumeData>>, TError = ErrorType<ErrorEnvelope | void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPrivateResumeData>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPrivateResumeDataQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPrivateResumeData>>> = ({ signal }) => getPrivateResumeData({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPrivateResumeData>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPrivateResumeDataQueryResult = NonNullable<Awaited<ReturnType<typeof getPrivateResumeData>>>
+export type GetPrivateResumeDataQueryError = ErrorType<ErrorEnvelope | void>
+
+
+/**
+ * @summary Get the authenticated user's encrypted resume data
+ */
+
+export function useGetPrivateResumeData<TData = Awaited<ReturnType<typeof getPrivateResumeData>>, TError = ErrorType<ErrorEnvelope | void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPrivateResumeData>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPrivateResumeDataQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdatePrivateResumeDataUrl = () => {
+
+
+
+
+  return `/api/account/private-resume`
+}
+
+/**
+ * @summary Save authenticated user resume data
+ */
+export const updatePrivateResumeData = async (privateResumeDataUpdate: PrivateResumeDataUpdate, options?: Parameters<typeof customFetch>[1]): Promise<PrivateResumeDataResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<PrivateResumeDataResponse>(getUpdatePrivateResumeDataUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(privateResumeDataUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdatePrivateResumeDataMutationKey = () => ['updatePrivateResumeData'] as const;
+
+export const getUpdatePrivateResumeDataMutationOptions = <TError = ErrorType<ErrorEnvelope | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePrivateResumeData>>, TError,UpdatePrivateResumeDataMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePrivateResumeData>>, TError,UpdatePrivateResumeDataMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePrivateResumeDataMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePrivateResumeData>>, UpdatePrivateResumeDataMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updatePrivateResumeData(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePrivateResumeDataMutationResult = NonNullable<Awaited<ReturnType<typeof updatePrivateResumeData>>>
+    export type UpdatePrivateResumeDataMutationBody = BodyType<PrivateResumeDataUpdate>
+    export type UpdatePrivateResumeDataMutationError = ErrorType<ErrorEnvelope | void>
+    export type UpdatePrivateResumeDataMutationVariables = {data: BodyType<PrivateResumeDataUpdate>}
+
+    /**
+ * @summary Save authenticated user resume data
+ */
+export const useUpdatePrivateResumeData = <TError = ErrorType<ErrorEnvelope | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePrivateResumeData>>, TError,UpdatePrivateResumeDataMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePrivateResumeData>>,
+        TError,
+        UpdatePrivateResumeDataMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePrivateResumeDataMutationOptions(options));
     }
 
 export const getGetWorldMonitoringOnlineUrl = () => {

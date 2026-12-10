@@ -33,6 +33,8 @@ import {
 } from "@workspace/db";
 import { eq, and, desc, sql, ilike, or, count, gte, gt, inArray } from "drizzle-orm";
 import twilio from "twilio";
+import { normalizeUserEmail, userEmailLookupCondition } from "../lib/user-email-index";
+import { featureTrialEmailCondition } from "../lib/email-data-index";
 import {
   AssignTowerShopStaffBody,
   AssignTowerShopStaffResponse,
@@ -52,6 +54,11 @@ import { invalidateBlockedDomainsCache, screenEmail, getBuiltinBlockedDomainCoun
 import { captureLegacyRecoverySnapshots } from "../lib/legacy-recovery";
 import { SERVER_CITY_ID, SERVER_REGION, MAX_PLAYERS, getOnlinePlayers } from "../worldServer";
 import { runUnpaidAlphaReset } from "../lib/user-data-retention";
+import {
+  CRM_PHONE_BACKFILL_CONFIRMATION,
+  getCrmPhoneBackfillStatus,
+  runCrmPhoneBackfillBatch,
+} from "../lib/crm-phone-data-backfill";
 
 // Estimated USD unit cost of each metered, money-costing action. These are
 // deliberate estimates (Twilio voice/SMS + LLM/TTS spend) surfaced to Picasso
@@ -156,11 +163,70 @@ async function requirePicassoStaff(req: Request, res: Response): Promise<boolean
   return false;
 }
 
+async function requireProductionBackfillAdmin(req: Request, res: Response): Promise<boolean> {
+  if (!requireAuth(req, res)) return false;
+  if (!isPlatformAdminEmail(req.user?.email ?? undefined)) {
+    res.status(403).json({ error: "Platform admin access required" });
+    return false;
+  }
+  if (
+    process.env.NODE_ENV !== "production" ||
+    process.env.CRM_PHONE_BACKFILL_ENABLED !== "1"
+  ) {
+    res.status(404).json({ error: "Not found" });
+    return false;
+  }
+  return true;
+}
+
 async function logAudit(adminId: string, action: string, targetType: string, targetId?: string, details?: string) {
   try {
     await db.insert(adminAuditLogTable).values({ adminId, action, targetType, targetId, details });
   } catch {}
 }
+
+router.get("/admin/security/crm-phone-backfill", async (req, res): Promise<void> => {
+  if (!(await requireProductionBackfillAdmin(req, res))) return;
+  try {
+    const status = await getCrmPhoneBackfillStatus();
+    res.status(status.ready ? 200 : 409).json(status);
+  } catch {
+    res.status(503).json({ error: "Backfill status unavailable; verify keyring and published schema." });
+  }
+});
+
+router.post("/admin/security/crm-phone-backfill", async (req, res): Promise<void> => {
+  if (!(await requireProductionBackfillAdmin(req, res))) return;
+  if (req.body?.confirmation !== CRM_PHONE_BACKFILL_CONFIRMATION) {
+    res.status(400).json({ error: "Exact production backfill confirmation required." });
+    return;
+  }
+  try {
+    const status = await getCrmPhoneBackfillStatus();
+    if (!status.ready) {
+      res.status(409).json({
+        error: "Published CRM/phone schema is not ready for backfill.",
+        missingColumns: status.missingColumns,
+      });
+      return;
+    }
+    const result = await runCrmPhoneBackfillBatch();
+    await logAudit(
+      req.user!.id,
+      "crm_phone_data_backfill_batch",
+      "crm_phone_data",
+      undefined,
+      JSON.stringify({
+        processedTotal: result.processedTotal,
+        processedByTable: result.processedByTable,
+        remainingByTable: result.remainingByTable,
+      }),
+    );
+    res.json(result);
+  } catch {
+    res.status(503).json({ error: "Backfill batch failed safely; check logs and rerun status." });
+  }
+});
 
 router.get("/admin/tower-shop-staff", async (req: Request, res: Response): Promise<void> => {
   if (!(await requirePicassoAdmin(req, res))) return;
@@ -175,7 +241,7 @@ router.get("/admin/tower-shop-staff", async (req: Request, res: Response): Promi
       assignedAt: towerShopStaffAssignmentsTable.assignedAt,
     }).from(towerShopStaffAssignmentsTable)
       .innerJoin(usersTable, eq(usersTable.id, towerShopStaffAssignmentsTable.userId))
-      .orderBy(towerShopStaffAssignmentsTable.businessKey, usersTable.email);
+      .orderBy(towerShopStaffAssignmentsTable.businessKey, usersTable.id);
     const response = {
       shops: TOWER_SHOP_STAFF_SHOPS,
       assignments: rows.map((row) => ({
@@ -210,7 +276,7 @@ router.post("/admin/tower-shop-staff", async (req: Request, res: Response): Prom
       email: usersTable.email,
       firstName: usersTable.firstName,
       lastName: usersTable.lastName,
-    }).from(usersTable).where(ilike(usersTable.email, email)).limit(1);
+    }).from(usersTable).where(userEmailLookupCondition(email)).limit(1);
     if (!user) {
       res.status(404).json({ error: "No SALARYMAN account uses that email." });
       return;
@@ -379,17 +445,43 @@ router.get("/admin/users", async (req: Request, res: Response) => {
   const limit = Math.min(100, parseInt(req.query.limit as string) || 50);
   const offset = (page - 1) * limit;
 
-  let query = db.select().from(usersTable);
+  let users;
   if (search) {
-    query = query.where(
-      or(
-        ilike(usersTable.email, `%${search}%`),
-        ilike(usersTable.firstName, `%${search}%`),
-        ilike(usersTable.lastName, `%${search}%`)
-      )
-    ) as typeof query;
+    // Name columns are encrypted at rest, so substring matching runs in this
+    // admin-only path after ORM decryption rather than against ciphertext.
+    const nameRows = await db.select({
+      id: usersTable.id,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      createdAt: usersTable.createdAt,
+    }).from(usersTable).orderBy(desc(usersTable.createdAt));
+    const emailRows = search.includes("@")
+      ? await db.select({ id: usersTable.id })
+        .from(usersTable)
+        .where(userEmailLookupCondition(search))
+      : [];
+    const emailIds = new Set(emailRows.map((row) => row.id));
+    const normalizedSearch = search.toLocaleLowerCase();
+    const matchingIds = nameRows.filter((row) =>
+      (row.firstName ?? "").toLocaleLowerCase().includes(normalizedSearch)
+      || (row.lastName ?? "").toLocaleLowerCase().includes(normalizedSearch)
+      || emailIds.has(row.id)
+    ).map((row) => row.id);
+    const pageIds = matchingIds.slice(offset, offset + limit);
+    const pageRows = pageIds.length
+      ? await db.select().from(usersTable).where(inArray(usersTable.id, pageIds))
+      : [];
+    const pageRowsById = new Map(pageRows.map((row) => [row.id, row]));
+    users = pageIds.flatMap((id) => {
+      const row = pageRowsById.get(id);
+      return row ? [row] : [];
+    });
+  } else {
+    users = await db.select().from(usersTable)
+      .orderBy(desc(usersTable.createdAt))
+      .limit(limit)
+      .offset(offset);
   }
-  const users = await query.orderBy(desc(usersTable.createdAt)).limit(limit).offset(offset);
 
   const [{ value: total }] = await db
     .select({ value: count() })
@@ -845,27 +937,33 @@ router.post("/admin/email-grants", async (req: Request, res: Response) => {
   if (!ALL_FEATURE_KEYS.includes(featureKey as any)) return res.status(400).json({ error: "Unknown featureKey" });
 
   // Skip if an active grant already exists.
-  const existing = await db
-    .select({ id: featureTrialsTable.id })
-    .from(featureTrialsTable)
-    .where(and(
-      eq(featureTrialsTable.email, email),
-      eq(featureTrialsTable.featureKey, featureKey),
-      gt(featureTrialsTable.trialExpiresAt, new Date()),
-    ));
-  if (existing.length > 0) return res.json({ ok: true, alreadyGranted: true });
-
   const now = new Date();
   const expires = new Date(now.getTime() + 100 * 365 * 24 * 60 * 60 * 1000);
-  await db.insert(featureTrialsTable).values({
-    email,
-    featureKey,
-    trialStartedAt: now,
-    trialExpiresAt: expires,
-    trialDays: 36500,
-    source: `admin_grant_by_${req.user!.email ?? req.user!.id}`,
+  const alreadyGranted = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${email}))`);
+    const [existing] = await tx
+      .select({ id: featureTrialsTable.id })
+      .from(featureTrialsTable)
+      .where(and(
+        featureTrialEmailCondition(email),
+        eq(featureTrialsTable.featureKey, featureKey),
+        gt(featureTrialsTable.trialExpiresAt, now),
+      ))
+      .limit(1);
+    if (existing) return true;
+    await tx.insert(featureTrialsTable).values({
+      email,
+      emailIndex: email,
+      featureKey,
+      trialStartedAt: now,
+      trialExpiresAt: expires,
+      trialDays: 36500,
+      source: "admin_grant",
+    });
+    return false;
   });
-  await logAudit(req.user!.id, "email_grant_add", "email", email, `Feature: ${featureKey}`);
+  if (alreadyGranted) return res.json({ ok: true, alreadyGranted: true });
+  await logAudit(req.user!.id, "email_grant_add", "feature_trial", String(featureKey), "Email-based feature access granted");
   return res.json({ ok: true });
 });
 
@@ -875,7 +973,7 @@ router.delete("/admin/email-grants/:id", async (req: Request, res: Response) => 
   if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
   const [row] = await db.delete(featureTrialsTable).where(eq(featureTrialsTable.id, id)).returning();
   if (!row) return res.status(404).json({ error: "Not found" });
-  await logAudit(req.user!.id, "email_grant_revoke", "email", row.email, `Feature: ${row.featureKey}`);
+  await logAudit(req.user!.id, "email_grant_revoke", "feature_trial", String(row.id), `Feature: ${row.featureKey}`);
   return res.json({ ok: true });
 });
 

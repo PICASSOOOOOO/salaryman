@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, createHmac } from "crypto";
+import { createCipheriv, createDecipheriv, randomBytes, createHmac, timingSafeEqual } from "crypto";
 
 const ALGORITHM = "aes-256-gcm";
 
@@ -58,6 +58,11 @@ export function verifyTwilioSignature(
   for (const key of sortedKeys) {
     data += key + params[key];
   }
+  // Twilio requires HMAC-SHA1 for its webhook signature protocol. Keep this
+  // algorithm only at this provider boundary; compare the result in constant time.
   const computed = createHmac("sha1", authToken).update(data).digest("base64");
-  return computed === signature;
+  if (signature.length !== computed.length) return false;
+  const received = Buffer.from(signature, "ascii");
+  const expected = Buffer.from(computed, "ascii");
+  return received.length === expected.length && timingSafeEqual(received, expected);
 }

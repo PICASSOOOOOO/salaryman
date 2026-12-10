@@ -21,7 +21,13 @@ import {
   organizationsTable,
   type CrmActivityChannel,
 } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import {
+  leadPhoneIndexCandidates,
+  normalizedPhoneLookup,
+  withActivityPhoneIndex,
+  withLeadIndexes,
+} from "./crm-data-indexes";
 
 function normalizePhone(phone: string): string {
   return (phone || "").replace(/\D/g, "");
@@ -133,7 +139,9 @@ async function findOrCreateOrgLead(opts: {
       if (email && !existing.email) update.email = email.slice(0, 256);
       if (company && !existing.company) update.company = company.slice(0, 256);
       if (Object.keys(update).length) {
-        await db.update(leadRecordsTable).set(update).where(eq(leadRecordsTable.id, existing.id));
+        await db.update(leadRecordsTable)
+          .set(withLeadIndexes(update))
+          .where(eq(leadRecordsTable.id, existing.id));
       }
       return existing.id;
     }
@@ -146,7 +154,7 @@ async function findOrCreateOrgLead(opts: {
     if (dateOfBirth) customFields.dateOfBirth = dateOfBirth;
     const [created] = await db
       .insert(leadRecordsTable)
-      .values({
+      .values(withLeadIndexes({
         orgId,
         createdByUserId: userId,
         assignedUserId: userId,
@@ -157,7 +165,7 @@ async function findOrCreateOrgLead(opts: {
         customFieldsJson: customFields,
         source,
         status: "new",
-      })
+      }))
       .returning();
     return created?.id ?? null;
   } catch (e: unknown) {
@@ -302,15 +310,26 @@ export async function recordTelephonyActivity(opts: RecordTelephonyOpts): Promis
         if (ownedLead) membership.push({ orgId });
       }
       if (!membership[0]) {
-        const [ownedLead] = await db
-          .select({ id: leadRecordsTable.id })
-          .from(leadRecordsTable)
-          .where(and(
-            eq(leadRecordsTable.orgId, orgId),
-            eq(leadRecordsTable.assignedUserId, opts.userId),
-            eq(leadRecordsTable.phone, opts.phone),
-          ))
-          .limit(1);
+        const phoneCandidates = leadPhoneIndexCandidates(opts.phone);
+        const indexedLeads = phoneCandidates.length
+          ? await db.select({ id: leadRecordsTable.id }).from(leadRecordsTable).where(and(
+              eq(leadRecordsTable.orgId, orgId),
+              eq(leadRecordsTable.assignedUserId, opts.userId),
+              inArray(leadRecordsTable.phoneIndex, phoneCandidates),
+            )).limit(1)
+          : [];
+        const legacyLeads = indexedLeads.length
+          ? []
+          : await db.select({ id: leadRecordsTable.id, phone: leadRecordsTable.phone })
+              .from(leadRecordsTable)
+              .where(and(
+                eq(leadRecordsTable.orgId, orgId),
+                eq(leadRecordsTable.assignedUserId, opts.userId),
+                isNull(leadRecordsTable.phoneIndex),
+              ));
+        const ownedLead = indexedLeads[0] ?? legacyLeads.find((lead) =>
+          normalizedPhoneLookup(lead.phone) === normalizedPhoneLookup(opts.phone),
+        );
         if (ownedLead) membership.push({ orgId });
       }
       if (!membership[0]) orgId = null;
@@ -347,7 +366,7 @@ export async function recordTelephonyActivity(opts: RecordTelephonyOpts): Promis
       source: sourceMap[opts.channel],
     });
 
-    const setFields = {
+    const setFields = withActivityPhoneIndex({
       orgId,
       userId: opts.userId,
       leadId: leadId ?? undefined,
@@ -363,7 +382,7 @@ export async function recordTelephonyActivity(opts: RecordTelephonyOpts): Promis
       status: opts.status ?? undefined,
       industry: industry ?? undefined,
       twilioSid: opts.twilioSid ?? undefined,
-    };
+    });
 
     // Dedupe on (org, twilioSid, channel): Twilio fires status/recording/
     // transcription callbacks for one call, each enriching the same activity.

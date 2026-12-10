@@ -253,8 +253,8 @@ router.post("/campaigns/email/:id/send", async (req: Request, res: Response) => 
             resendMessageId: (result as any)?.data?.id || null,
           });
           sent++;
-        } catch (e: any) {
-          console.error("[campaigns] email send error for", contact.email, e.message);
+        } catch {
+          console.error("[campaigns] email send failed");
           await db.insert(emailCampaignRecipientsTable).values({
             campaignId: campaign.id,
             contactId: contact.id,
@@ -506,8 +506,8 @@ router.post("/campaigns/sms/:id/send", async (req: Request, res: Response) => {
             twilioMessageSid: sentSms.message.twilioMessageSid,
           });
           sent++;
-        } catch (e: any) {
-          console.error("[campaigns] sms send error for", contact.phone, e.message);
+        } catch {
+          console.error("[campaigns] SMS send failed");
           await db.insert(smsCampaignRecipientsTable).values({
             campaignId: campaign.id,
             contactId: contact.id,

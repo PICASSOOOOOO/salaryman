@@ -15,9 +15,13 @@ import {
   leadRecordsTable,
   crmActivitiesTable,
 } from "@workspace/db";
-import { and, eq, inArray, desc, sql } from "drizzle-orm";
+import { and, eq, inArray, desc, sql, isNull } from "drizzle-orm";
 import type { AutopilotContext, AutopilotHandler } from "./types";
 import { readCrmPrefs, resolveCrmLeadStatuses } from "./crm-prefs";
+import {
+  contactEmailIndexCandidates,
+  normalizedEmailLookup,
+} from "../crm-data-indexes";
 import { getUncachableResendClient } from "../resend";
 import { recordEmailActivity } from "../crm-recorder";
 import { buildEmailOptOutUrl } from "../email-opt-out";
@@ -130,19 +134,38 @@ async function getEmailOptedOutAddresses(userId: string): Promise<Set<string>> {
 }
 
 async function isEmailOptedOut(userId: string, email: string): Promise<boolean> {
+  const normalizedEmail = normalizedEmailLookup(email);
+  const indexCandidates = contactEmailIndexCandidates(normalizedEmail);
+  const indexedContacts = indexCandidates.length
+    ? await db.select({ id: contactsTable.id }).from(contactsTable).where(and(
+        eq(contactsTable.userId, userId),
+        inArray(contactsTable.emailIndex, indexCandidates),
+      ))
+    : [];
+  const legacyContacts = indexedContacts.length
+    ? []
+    : await db.select({ id: contactsTable.id, email: contactsTable.email })
+        .from(contactsTable)
+        .where(and(
+          eq(contactsTable.userId, userId),
+          isNull(contactsTable.emailIndex),
+        ));
+  const contactIds = [
+    ...indexedContacts.map((contact) => contact.id),
+    ...legacyContacts
+      .filter((contact) => normalizedEmailLookup(contact.email) === normalizedEmail)
+      .map((contact) => contact.id),
+  ];
+  if (!contactIds.length) return false;
   const [preference] = await db
     .select({
       emailOptIn: contactChannelPrefsTable.emailOptIn,
       emailOptedOutAt: contactChannelPrefsTable.emailOptedOutAt,
     })
-    .from(contactsTable)
-    .innerJoin(contactChannelPrefsTable, and(
-      eq(contactChannelPrefsTable.contactId, contactsTable.id),
-      eq(contactChannelPrefsTable.userId, userId),
-    ))
+    .from(contactChannelPrefsTable)
     .where(and(
-      eq(contactsTable.userId, userId),
-      sql`lower(trim(${contactsTable.email})) = ${normalizedEmailKey(email)}`,
+      eq(contactChannelPrefsTable.userId, userId),
+      inArray(contactChannelPrefsTable.contactId, contactIds),
     ))
     .orderBy(desc(contactChannelPrefsTable.updatedAt), desc(contactChannelPrefsTable.id))
     .limit(1);

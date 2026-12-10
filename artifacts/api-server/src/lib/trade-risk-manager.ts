@@ -1,4 +1,4 @@
-import { db, botTradeStrategiesTable, botTradeLogTable, botTradingAccountsTable } from "@workspace/db";
+import { db, botTradeStrategiesTable, botTradeLogTable, botTradingAccountsTable, botConditionalOrdersTable, botOrdersTable } from "@workspace/db";
 import { eq, and, gte, sum } from "drizzle-orm";
 import { cancelOrder, getOrders } from "./schwab-api";
 import type { TradeSignal } from "./trading-strategies";
@@ -172,6 +172,18 @@ export async function activateKillSwitch(
     .update(botTradeStrategiesTable)
     .set({ killSwitch: true })
     .where(eq(botTradeStrategiesTable.botId, botId));
+
+  // Nothing new may fire: pending conditional orders and paper tickets stop too.
+  // (Live tickets are cancelled at Schwab below; broker-side stops on positions
+  // that are already open stay in place to protect them.)
+  await db
+    .update(botConditionalOrdersTable)
+    .set({ status: "CANCELED", lastResult: "Cancelled by kill switch" })
+    .where(and(eq(botConditionalOrdersTable.botId, botId), eq(botConditionalOrdersTable.status, "PENDING")));
+  await db
+    .update(botOrdersTable)
+    .set({ status: "CANCELED", closedAt: new Date() })
+    .where(and(eq(botOrdersTable.botId, botId), eq(botOrdersTable.status, "WORKING"), eq(botOrdersTable.isPaper, true)));
 
   const [account] = await db
     .select()

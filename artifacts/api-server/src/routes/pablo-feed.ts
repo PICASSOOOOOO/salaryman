@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { db, orgInvitesTable, organizationsTable, appointmentsTable, chatChannelsTable } from "@workspace/db";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { orgInviteEmailLookupCondition } from "../lib/org-invite-email-index";
 
 const router = Router();
 
@@ -46,7 +47,7 @@ router.get("/me/pablo-feed", async (req: Request, res: Response) => {
         eq(orgInvitesTable.status, "pending"),
         isNull(orgInvitesTable.decidedAt),
         userEmail
-          ? sql`(${orgInvitesTable.inviteEmail} = ${userEmail})`
+          ? orgInviteEmailLookupCondition(userEmail)
           : sql`false`,
         gt(orgInvitesTable.expiresAt, new Date()),
       ))

@@ -62,6 +62,9 @@ vi.mock("./PhoneContactsPage", () => ({
 vi.mock("./PhoneDialerPage", () => ({
   default: () => <div data-testid="phone-dialer">PHONE DIALER</div>,
 }));
+vi.mock("./PhoneSessionsPage", () => ({
+  default: () => <div data-testid="phone-autodialer">CRM AUTODIALER</div>,
+}));
 
 import CalllHomePage from "./CalllHomePage";
 
@@ -152,6 +155,20 @@ describe("CALLL HOME page", () => {
     expect(window.location.search).toContain("tab=dial");
     expect(container.querySelector('[data-testid="phone-dialer"]')).not.toBeNull();
     expect(mocks.ensureDeviceReady).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the autodialer by default without starting a call", async () => {
+    window.history.replaceState(null, "", "/phone");
+    mocks.apiFetch.mockResolvedValue(response(200));
+
+    await act(async () => {
+      root.render(<CalllHomePage />);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(container.querySelector('[data-testid="phone-autodialer"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="tab-auto"]')?.textContent).toContain("AUTODIALER");
+    expect(mocks.apiFetch.mock.calls.some(([url]) => String(url).includes("/twilio/dialing/start"))).toBe(false);
   });
 
   it("shows CALLL HOME features directly without a MORE dropdown", async () => {

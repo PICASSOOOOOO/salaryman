@@ -81,7 +81,7 @@ export function PhonePageLayout({
               <img src={`${BASE}brand/callhome/calll-home-logo-2.png`} alt="CALLL HOME" />
             </span>
             <span style={{ color: slate(0.55) }}>│</span>
-            <span>ALPHA {__BUILD_VERSION__}</span>
+            <span>{typeof __BUILD_LABEL__ !== "undefined" ? __BUILD_LABEL__ : "DEV"}</span>
             <span style={{ color: slate(0.55) }}>│</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               <div style={{ width: 4, height: 4, borderRadius: '50%', background: slate(0.6),  animation: 'pulse 2s infinite' }} />

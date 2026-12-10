@@ -199,7 +199,7 @@ export default function InvestorsPage() {
         <div className="mb-4">
           <span className="inline-flex items-center gap-2 text-[9px] font-mono tracking-widest uppercase text-sky-500/70 border border-sky-500/25 bg-sky-500/8 px-2.5 py-1 rounded">
             <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse" />
-            ALPHA {__BUILD_VERSION__} · Alpha Stage
+            {typeof __BUILD_LABEL__ !== "undefined" ? __BUILD_LABEL__ : "DEV"} · {typeof __BUILD_STAGE__ !== "undefined" ? __BUILD_STAGE__ : "ALPHA"} Stage
           </span>
         </div>
         <h1 className="text-4xl sm:text-5xl font-black text-zinc-100 tracking-tight mb-3 leading-tight">

@@ -7,6 +7,8 @@ import {
   Users, ChevronRight, ArrowLeft, ShieldCheck, PenTool, Music2, Image as ImageIcon,
   FolderOpen, Palette, Send, FileText, UserCog, Languages, StickyNote,
 } from 'lucide-react';
+import { GlyphTranslatorPanel } from '@/components/GlyphLanguage';
+import { GREY } from '@/languages/grey';
 import LiveLesson from '@/components/classroom/LiveLesson';
 import TutorPanel from '@/components/classroom/TutorPanel';
 import PlagiarismChecker from '@/components/classroom/PlagiarismChecker';
@@ -471,6 +473,7 @@ function LessonsReadonly({ lessons }: { lessons: Lesson[] }) {
 
 // Free-form translation scratchpad. Singleton in the split (never two at once).
 function TranslatorScratch() {
+  const [mode, setMode] = useState<'language' | 'grey'>('language');
   const [src, setSrc] = useState('');
   const [out, setOut] = useState('');
   const [busy, setBusy] = useState(false);
@@ -488,8 +491,19 @@ function TranslatorScratch() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span style={{ color: CRT, fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Languages size={14} /> TRANSLATOR</span>
-        <LanguageSelector compact />
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ display: 'inline-flex', border: '1px solid rgba(56,189,248,0.25)', borderRadius: 6, overflow: 'hidden' }}>
+            {([['language', 'LANGUAGE'], ['grey', GREY.name.toUpperCase()]] as const).map(([m, label]) => (
+              <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
+                style={{ padding: '2px 8px', fontSize: '0.62rem', fontWeight: 700, color: mode === m ? '#0b1020' : CRT, background: mode === m ? CRT : 'transparent', border: 'none', cursor: 'pointer' }}>
+                {label}
+              </button>
+            ))}
+          </span>
+          {mode === 'language' && <LanguageSelector compact />}
+        </span>
       </div>
+      {mode === 'grey' ? <div style={{ overflow: 'auto' }}><GlyphTranslatorPanel language={GREY} /></div> : (<>
       <textarea
         value={src}
         onChange={(e) => setSrc(e.target.value)}
@@ -503,6 +517,7 @@ function TranslatorScratch() {
       {out && (
         <div style={{ border: '1px solid rgba(56,189,248,0.18)', borderRadius: 6, background: 'rgba(56,189,248,0.03)', padding: 12, fontSize: '0.82rem', lineHeight: 1.5, whiteSpace: 'pre-wrap', overflow: 'auto' }}>{out}</div>
       )}
+      </>)}
     </div>
   );
 }

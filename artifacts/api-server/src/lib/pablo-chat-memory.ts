@@ -1,13 +1,18 @@
-import { and, desc, eq, ilike, or } from "drizzle-orm";
-import { db, chatChannelsTable, chatMessagesTable, pabloMemoriesTable, usersTable } from "@workspace/db";
+import { and, desc, eq, lt } from "drizzle-orm";
+import { db, chatChannelsTable, chatMessagesTable, pabloMemoriesTable, usersTable, vaultAccessEventsTable } from "@workspace/db";
 import type { PabloMemoryCandidate } from "./pablo-response";
 import { logger } from "./logger";
+import {
+  decryptChatMessage,
+  decryptPabloMemory,
+  encryptPabloMemory,
+} from "./user-data-text-crypto";
 
 const MEMORY_SOURCE = "pablo-chat";
 const MEMORY_LIMIT = 30;
 const MEMORY_CONTEXT_MAX_CHARS = 6000;
 const PAST_CHAT_CONTEXT_MAX_CHARS = 4000;
-const SECRET_LIKE_TEXT = /\b(?:api[_ -]?key|password|passwd|client secret|access token|refresh token|bearer)\b\s*[:=]\s*\S+/i;
+const SECRET_LIKE_TEXT = /(?:\b(?:api[_ -]?key|password|passwd|client[_ -]?secret|access[_ -]?token|refresh[_ -]?token|bearer|authorization|session(?:[_ -]?(?:token|id))?|cookie|private[_ -]?key)\b\s*(?:is|was|[:=])\s*\S+|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|AKIA[A-Z0-9]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})\b|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/i;
 const PAST_CHAT_CUE = /\b(?:remember|recall|previous(?:ly)?|earlier|last\s+(?:time|chat|conversation)|before\s+we|we\s+(?:talked|discussed|said)|what\s+did\s+(?:i|we|you)|where\s+(?:did|does|was|were|i|we|he|she|it|they)|you\s+(?:said|told\s+me))\b/i;
 const SEARCH_STOPWORDS = new Set([
   "about", "after", "again", "and", "are", "but", "did", "does", "for", "from",
@@ -39,6 +44,10 @@ export function shouldSearchPabloHistory(query: string): boolean {
   return PAST_CHAT_CUE.test(query) && getPabloHistorySearchTerms(query).length > 0;
 }
 
+export function isSensitivePabloMemory(content: string): boolean {
+  return SECRET_LIKE_TEXT.test(content);
+}
+
 export async function getPabloChatMemoryContext(userId: string, query = ""): Promise<string> {
   const [user] = await db
     .select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
@@ -46,6 +55,13 @@ export async function getPabloChatMemoryContext(userId: string, query = ""): Pro
     .where(eq(usersTable.id, userId))
     .limit(1);
   if (!user || user.pabloPrivacyMode) return "";
+
+  await db.insert(vaultAccessEventsTable).values({
+    ownerUserId: userId,
+    actorUserId: userId,
+    recordType: "pablo_memory",
+    action: "ai_prompt_read",
+  });
 
   const memories = await db
     .select({ kind: pabloMemoriesTable.kind, content: pabloMemoriesTable.content })
@@ -60,7 +76,9 @@ export async function getPabloChatMemoryContext(userId: string, query = ""): Pro
   let remaining = MEMORY_CONTEXT_MAX_CHARS;
   const lines: string[] = [];
   for (const memory of memories) {
-    const line = `- (${memory.kind}) ${memory.content}`.slice(0, remaining);
+    const content = decryptPabloMemory(userId, MEMORY_SOURCE, memory.content);
+    if (isSensitivePabloMemory(content)) continue;
+    const line = `- (${memory.kind}) ${content}`.slice(0, remaining);
     if (!line.trim()) break;
     lines.push(line);
     remaining -= line.length + 1;
@@ -87,18 +105,39 @@ export async function getPabloChatMemoryContext(userId: string, query = ""): Pro
       .limit(1);
     if (channel) {
       try {
-        const matches = await db
-          .select({
-            isBot: chatMessagesTable.isBot,
-            content: chatMessagesTable.content,
-          })
-          .from(chatMessagesTable)
-          .where(and(
-            eq(chatMessagesTable.channelId, channel.id),
-            or(...terms.map((term) => ilike(chatMessagesTable.content, `%${term}%`))),
-          ))
-          .orderBy(desc(chatMessagesTable.id))
-          .limit(8);
+        await db.insert(vaultAccessEventsTable).values({
+          ownerUserId: userId,
+          actorUserId: userId,
+          recordType: "pablo_chat_history",
+          action: "ai_prompt_recall",
+        });
+        const matches: Array<{ isBot: boolean; content: string }> = [];
+        let beforeId: number | null = null;
+        while (matches.length < 8) {
+          const conditions = [eq(chatMessagesTable.channelId, channel.id)];
+          if (beforeId !== null) conditions.push(lt(chatMessagesTable.id, beforeId));
+          const batch = await db
+            .select({
+              id: chatMessagesTable.id,
+              isBot: chatMessagesTable.isBot,
+              content: chatMessagesTable.content,
+            })
+            .from(chatMessagesTable)
+            .where(and(...conditions))
+            .orderBy(desc(chatMessagesTable.id))
+            .limit(250);
+          if (batch.length === 0) break;
+          for (const message of batch) {
+            const content = decryptChatMessage(channel.id, message.content);
+            if (isSensitivePabloMemory(content)) continue;
+            if (terms.some((term) => content.toLocaleLowerCase().includes(term))) {
+              matches.push({ isBot: message.isBot, content });
+              if (matches.length >= 8) break;
+            }
+          }
+          beforeId = batch[batch.length - 1].id;
+          if (batch.length < 250) break;
+        }
         let pastRemaining = PAST_CHAT_CONTEXT_MAX_CHARS;
         const pastLines = matches.reverse().flatMap((message) => {
           const line = `- ${message.isBot ? "Pablo" : "User"}: ${message.content}`.slice(0, pastRemaining);
@@ -133,7 +172,7 @@ export async function savePabloChatMemories(
     .filter((candidate) =>
       candidate.content.trim() &&
       candidate.content.length <= 500 &&
-      !SECRET_LIKE_TEXT.test(candidate.content),
+      !isSensitivePabloMemory(candidate.content),
     )
     .slice(0, 3);
   if (!cleaned.length) return 0;
@@ -149,6 +188,13 @@ export async function savePabloChatMemories(
       .limit(1);
     if (!user || user.pabloPrivacyMode) return 0;
 
+    await tx.insert(vaultAccessEventsTable).values({
+      ownerUserId: userId,
+      actorUserId: userId,
+      recordType: "pablo_memory",
+      action: "ai_memory_check",
+    });
+
     const existingRows = await tx
       .select({ content: pabloMemoriesTable.content })
       .from(pabloMemoriesTable)
@@ -156,19 +202,28 @@ export async function savePabloChatMemories(
         eq(pabloMemoriesTable.userId, userId),
         eq(pabloMemoriesTable.source, MEMORY_SOURCE),
       ));
-    const seen = new Set(existingRows.map((row) => row.content.trim().toLocaleLowerCase()));
+    const seen = new Set(existingRows.map((row) =>
+      decryptPabloMemory(userId, MEMORY_SOURCE, row.content).trim().toLocaleLowerCase()
+    ));
     let saved = 0;
 
     for (const candidate of cleaned) {
       const content = candidate.content.trim();
       const normalized = content.toLocaleLowerCase();
       if (seen.has(normalized)) continue;
-      await tx.insert(pabloMemoriesTable).values({
+      const [created] = await tx.insert(pabloMemoriesTable).values({
         userId,
         kind: candidate.kind,
-        content,
+        content: encryptPabloMemory(userId, MEMORY_SOURCE, content),
         source: MEMORY_SOURCE,
         weight: Math.max(1, Math.min(10, Math.round(candidate.weight))),
+      }).returning({ id: pabloMemoriesTable.id });
+      await tx.insert(vaultAccessEventsTable).values({
+        ownerUserId: userId,
+        actorUserId: userId,
+        recordId: String(created.id),
+        recordType: "pablo_memory",
+        action: "ai_memory_write",
       });
       seen.add(normalized);
       saved += 1;

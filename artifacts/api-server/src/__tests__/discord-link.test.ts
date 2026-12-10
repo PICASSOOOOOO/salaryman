@@ -51,10 +51,8 @@ let app: Express;
 
 beforeAll(async () => {
   app = buildApp();
-  // users.email is unique, so a leftover row from a prior aborted run would make
-  // the onConflictDoNothing seed below silently skip (id never inserted) and the
-  // FK insert tests would fail. Clear by email first, then seed.
-  await db.delete(usersTable).where(eq(usersTable.email, TEST_USER.email));
+  // Remove this fixed fixture by id so a prior aborted run cannot affect the seed.
+  await db.delete(usersTable).where(eq(usersTable.id, TEST_USER.id));
   // account_identities.user_id has a real FK to users, so seed a row.
   await db
     .insert(usersTable)

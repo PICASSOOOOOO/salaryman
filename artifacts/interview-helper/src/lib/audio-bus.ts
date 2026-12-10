@@ -106,3 +106,17 @@ export function stopBackgroundAudioExcept(keep?: string): void {
   }
   bgOwner = keep ?? null;
 }
+
+// Optional engine-wide stopper registered by soundEngine only after that chunk
+// is actually loaded. Lets App.tsx stop procedural background audio on route
+// changes without eagerly downloading soundEngine.ts on the homepage.
+let engineStopper: BgStop | null = null;
+
+export function registerEngineStopper(stop: BgStop): void {
+  engineStopper = stop;
+}
+
+export function stopLoadedEngineAudio(): void {
+  if (!engineStopper) return;
+  try { engineStopper(); } catch { /* swallow */ }
+}

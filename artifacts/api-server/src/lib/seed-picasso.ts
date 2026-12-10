@@ -1,13 +1,14 @@
 import { db, organizationsTable, orgMembersTable, usersTable, salarymanSavesTable, adminAuditLogTable } from "@workspace/db";
 import { eq, sql, and, inArray } from "drizzle-orm";
 import {
+  picassoOrgEmployeeEmails,
+  picassoOrgMemberEmails,
   isFeatureOnlyTesterUser,
-  isFreeFeatureTesterEmail,
-  isPicassoOrgEmployeeEmail,
-  isPicassoOrgMemberEmail,
   isPlatformAdminEmail,
 } from "./plan";
 import { assignGuildRole, removeGuildRole } from "./discord-auth";
+import { freeFeatureTesterEmails } from "./free-feature-access";
+import { userEmailsLookupCondition } from "./user-email-index";
 
 const PICASSO_ORG_NAME = "PICASSO";
 const SHADOW_TOWER = "Shadow Tower";
@@ -83,12 +84,11 @@ export async function seedPicassoOrg(): Promise<void> {
  * pending admin-fiats; already-settled game balances are left untouched.
  */
 async function removeFeatureOnlyTesterMemberships(orgId: number): Promise<void> {
-  const users = await db
-    .select({ id: usersTable.id, email: usersTable.email })
-    .from(usersTable);
-  const testerIds = users
-    .filter(user => isFreeFeatureTesterEmail(user.email) && !isPlatformAdminEmail(user.email))
-    .map(user => user.id);
+  const testerEmails = freeFeatureTesterEmails().filter(email => !isPlatformAdminEmail(email));
+  const testerIds = testerEmails.length
+    ? (await db.select({ id: usersTable.id }).from(usersTable).where(userEmailsLookupCondition(testerEmails)))
+      .map(user => user.id)
+    : [];
   if (testerIds.length === 0) return;
 
   const memberships = await db
@@ -147,10 +147,10 @@ async function removeFeatureOnlyTesterMemberships(orgId: number): Promise<void> 
  * Discord admin roles.
  */
 async function ensureEmployeeMemberships(orgId: number): Promise<void> {
-  const allUsers = await db
-    .select({ id: usersTable.id, email: usersTable.email })
-    .from(usersTable);
-  const employees = allUsers.filter(user => isPicassoOrgEmployeeEmail(user.email));
+  const employeeEmails = picassoOrgEmployeeEmails();
+  const employees = employeeEmails.length
+    ? await db.select({ id: usersTable.id }).from(usersTable).where(userEmailsLookupCondition(employeeEmails))
+    : [];
   if (employees.length === 0) return;
 
   const employeeIds = employees.map(user => user.id);
@@ -239,12 +239,10 @@ async function applyPerksToAllPicassoOrgOwners(orgId: number): Promise<void> {
  *  - Assigns the Discord admin role (best-effort, silent when unconfigured).
  */
 async function ensureAdminMemberships(orgId: number): Promise<void> {
-  // Pull every user — the hardcoded list is tiny (<10), so this is cheaper
-  // than `lower(email) IN (...)` against an unindexed lowered column.
-  const allUsers = await db
-    .select({ id: usersTable.id, email: usersTable.email })
-    .from(usersTable);
-  const orgMemberUsers = allUsers.filter(u => isPicassoOrgMemberEmail(u.email));
+  const orgMemberEmails = picassoOrgMemberEmails();
+  const orgMemberUsers = orgMemberEmails.length
+    ? await db.select({ id: usersTable.id }).from(usersTable).where(userEmailsLookupCondition(orgMemberEmails))
+    : [];
 
   if (orgMemberUsers.length === 0) {
     console.log("[Picasso Seed] No Picasso-member-email users registered yet — nothing to stitch.");
@@ -374,7 +372,7 @@ async function grantAdminFiat(userId: string): Promise<void> {
         targetId: userId,
         details: "pending",
       });
-      console.log(`[Picasso Seed] Admin fiat grant pending (no save yet) for user ${userId}.`);
+      console.log("[Picasso Seed] Admin grant pending until a save exists.");
     }
     return;
   }
@@ -403,7 +401,7 @@ async function grantAdminFiat(userId: string): Promise<void> {
     });
   }
 
-  console.log(`[Picasso Seed] Granted ${PICASSO_ADMIN_FIAT} fiat to Picasso admin ${userId} (new salary: ${newSalary}).`);
+  console.log("[Picasso Seed] Admin grant completed.");
 }
 
 /**
@@ -462,7 +460,7 @@ async function flushPendingAdminFiatGrants(): Promise<void> {
       .set({ details: "granted" })
       .where(eq(adminAuditLogTable.id, row.id));
 
-    console.log(`[Picasso Seed] Flushed pending admin fiat grant: ${PICASSO_ADMIN_FIAT} fiat → user ${row.targetId} (new salary: ${newSalary}).`);
+    console.log("[Picasso Seed] Pending admin grant completed.");
   }
 }
 
@@ -475,8 +473,8 @@ async function assignAdminDiscordRole(userId: string): Promise<void> {
   if (!userId.startsWith("discord:")) return;
   const discordId = userId.slice("discord:".length);
   assignGuildRole({ userId: discordId, role: "admin" })
-    .then((r) => { if (r !== "skipped") console.log(`[Picasso Seed] Admin Discord role for ${discordId}: ${r}`); })
-    .catch((e) => console.error("[Picasso Seed] Admin Discord role assign error:", e));
+    .then((r) => { if (r !== "skipped") console.log(`[Picasso Seed] Admin Discord role assignment: ${r}`); })
+    .catch((e) => console.error("[Picasso Seed] Admin Discord role assignment failed:", e instanceof Error ? e.name : "UnknownError"));
 }
 
 /**
@@ -487,6 +485,6 @@ export async function removeAdminDiscordRole(userId: string): Promise<void> {
   if (!userId.startsWith("discord:")) return;
   const discordId = userId.slice("discord:".length);
   removeGuildRole({ userId: discordId, role: "admin" })
-    .then((r) => { if (r !== "skipped") console.log(`[Picasso Seed] Admin Discord role removed for ${discordId}: ${r}`); })
-    .catch((e) => console.error("[Picasso Seed] Admin Discord role removal error:", e));
+    .then((r) => { if (r !== "skipped") console.log(`[Picasso Seed] Admin Discord role removal: ${r}`); })
+    .catch((e) => console.error("[Picasso Seed] Admin Discord role removal failed:", e instanceof Error ? e.name : "UnknownError"));
 }

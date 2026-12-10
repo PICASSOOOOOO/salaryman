@@ -631,6 +631,69 @@ export async function cancelOrder(
   }
 }
 
+/**
+ * Sends a complete Schwab order body (any type, including OCO / TRIGGER trees
+ * built by order-ticket.ts). Returns the top-level order ID.
+ */
+export async function placeRawOrder(
+  botId: number,
+  appKey: string,
+  appSecret: string,
+  accountHash: string,
+  orderBody: Record<string, unknown>
+): Promise<PlaceOrderResult> {
+  if (!checkRateLimit(`orders-${botId}`, 60)) throw new Error("Rate limit exceeded");
+  const token = await getValidAccessToken(botId, appKey, appSecret);
+  const res = await schwabFetch(`${SCHWAB_TRADER_BASE}/accounts/${accountHash}/orders`, token, {
+    method: "POST",
+    body: JSON.stringify(orderBody),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Schwab rejected the order: ${res.status} - ${err}`);
+  }
+  // Schwab can omit the Location header (e.g. instant fills). The order WAS
+  // placed, so never throw here — callers recover the ID from recent orders.
+  const location = res.headers.get("Location") || "";
+  const orderId = location.split("/").pop() || "";
+  return { orderId, status: orderId ? "WORKING" : "ACCEPTED_NO_ID" };
+}
+
+/** Raw recent orders (top level, children nested), newest first. */
+export async function getRecentOrdersRaw(
+  botId: number,
+  appKey: string,
+  appSecret: string,
+  accountHash: string,
+  sinceMs = 24 * 60 * 60 * 1000
+): Promise<import("./broker-order-tree").SchwabOrderResponse[]> {
+  if (!checkRateLimit(`get-orders-${botId}`, 120)) throw new Error("Rate limit exceeded");
+  const token = await getValidAccessToken(botId, appKey, appSecret);
+  const from = new Date(Date.now() - sinceMs).toISOString();
+  const to = new Date(Date.now() + 60_000).toISOString();
+  const res = await schwabFetch(
+    `${SCHWAB_TRADER_BASE}/accounts/${accountHash}/orders?fromEnteredTime=${encodeURIComponent(from)}&toEnteredTime=${encodeURIComponent(to)}`,
+    token
+  );
+  if (!res.ok) throw new Error(`Failed to fetch orders: ${res.status}`);
+  return await res.json() as import("./broker-order-tree").SchwabOrderResponse[];
+}
+
+/** Full order (with nested childOrderStrategies) by ID. */
+export async function getOrder(
+  botId: number,
+  appKey: string,
+  appSecret: string,
+  accountHash: string,
+  orderId: string
+): Promise<import("./broker-order-tree").SchwabOrderResponse> {
+  if (!checkRateLimit(`get-orders-${botId}`, 120)) throw new Error("Rate limit exceeded");
+  const token = await getValidAccessToken(botId, appKey, appSecret);
+  const res = await schwabFetch(`${SCHWAB_TRADER_BASE}/accounts/${accountHash}/orders/${orderId}`, token);
+  if (!res.ok) throw new Error(`Failed to fetch order ${orderId}: ${res.status}`);
+  return await res.json() as import("./broker-order-tree").SchwabOrderResponse;
+}
+
 export function isMarketOpen(): boolean {
   const now = new Date();
   const nyParts = new Intl.DateTimeFormat("en-US", {

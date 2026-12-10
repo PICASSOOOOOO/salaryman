@@ -49,6 +49,9 @@ beforeAll(() => {
   });
   app.use("/api", worldRouter);
   app.use("/api", adminRouter);
+  app.use((error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    res.status(500).json({ error: error.message });
+  });
 });
 
 beforeEach(() => {
@@ -75,7 +78,7 @@ afterAll(async () => {
 async function createUser(label: string) {
   const id = `monitor-${label}-${randomUUID()}`;
   const email = `${id}@example.test`;
-  const [user] = await db.insert(usersTable).values({ id, email, firstName: label }).returning();
+  const [user] = await db.insert(usersTable).values({ id, email, emailIndex: email, firstName: label }).returning();
   userIds.push(user.id);
   return { id: user.id, email: user.email! };
 }
@@ -170,7 +173,7 @@ describe("world monitoring scope and security metadata", () => {
 
     auth.user = owner;
     const ownerPresence = await request(app).get("/api/world/online");
-    expect(ownerPresence.status).toBe(200);
+    expect(ownerPresence.status, JSON.stringify(ownerPresence.body)).toBe(200);
     expect(ownerPresence.body.scope).toBe("organization");
     expect(ownerPresence.body.players.map((player: { userId: string }) => player.userId).sort())
       .toEqual([employee.id]);

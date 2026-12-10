@@ -138,4 +138,19 @@ describe("GET /api/auth/github/connect redirect picks the OAuth App per host", (
     expect(res.headers.location).not.toContain("github.com");
     expect(res.headers.location).toContain("github_link_error=unavailable");
   });
+
+  it("rejects a backslash-based external return URL for an unauthenticated request", async () => {
+    const publicApp = express();
+    publicApp.use(cookieParser());
+    publicApp.use("/api", authRouter);
+
+    const res = await request(publicApp)
+      .get("/api/auth/github/connect")
+      .query({ returnTo: "/\\\\evil.example" })
+      .set("Host", PROD_HOST)
+      .set("x-forwarded-proto", "https");
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe("/pablo?github_link_error=login_required");
+  });
 });

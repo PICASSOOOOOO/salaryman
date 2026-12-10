@@ -13,6 +13,7 @@ import {
 } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import accountRouter from "../../routes/account";
+import privateResumeDataRouter from "../../routes/private-resume-data";
 import colleaguesRouter from "../../routes/colleagues";
 import chatRouter from "../../routes/chat";
 import { requireOnboardingForMutation } from "../../middlewares/requireOnboarding";
@@ -54,6 +55,7 @@ export function buildApp(options: { onboardingMutationGate?: boolean } = {}): Ex
     app.use("/api", requireOnboardingForMutation);
   }
   app.use("/api", accountRouter);
+  app.use("/api", privateResumeDataRouter);
   app.use("/api", colleaguesRouter);
   app.use("/api", chatRouter);
   return app;
@@ -71,6 +73,7 @@ export async function createUser(opts: {
     .insert(usersTable)
     .values({
       email,
+      emailIndex: email,
       firstName: opts.firstName ?? null,
       lastName: opts.lastName ?? null,
       username: opts.username ?? null,

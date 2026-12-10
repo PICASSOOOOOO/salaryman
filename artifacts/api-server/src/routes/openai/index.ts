@@ -377,7 +377,7 @@ router.post("/transcribe", async (req, res) => {
 
   try {
     const audioBuffer = Buffer.from(audio, "base64");
-    console.log(`[Transcribe] Received ${audioBuffer.length} bytes, mimeType: ${mimeType || 'not specified'}, first bytes: ${audioBuffer.slice(0, 8).toString('hex')}`);
+    console.log(`[Transcribe] Received ${audioBuffer.length} bytes, mimeType: ${mimeType || "not specified"}`);
 
     if (isSonioxConfigured()) {
       try {
@@ -387,7 +387,7 @@ router.post("/transcribe", async (req, res) => {
           mimeType,
           translationTo,
         });
-        console.log(`[Transcribe] Soniox result: "${soniox.text}" (${soniox.text.length} chars)`);
+        console.log(`[Transcribe] Soniox returned ${soniox.text.length} characters`);
         res.json({
           text: soniox.text,
           provider: "soniox",
@@ -399,7 +399,7 @@ router.post("/transcribe", async (req, res) => {
         return;
       } catch (sonioxError) {
         console.warn(
-          `[Transcribe] Soniox failed; falling back to OpenAI: ${sonioxError instanceof Error ? sonioxError.message : "unknown error"}`,
+          `[Transcribe] Soniox failed; falling back to OpenAI (${sonioxError instanceof Error ? sonioxError.name : "unknown error"})`,
         );
       }
     }
@@ -422,7 +422,7 @@ router.post("/transcribe", async (req, res) => {
         finalFormat = "wav";
         console.log(`[Transcribe] Converted to WAV: ${finalBuffer.length} bytes`);
       } catch (convErr: any) {
-        console.error(`[Transcribe] ffmpeg conversion failed: ${convErr?.message}`);
+        console.error(`[Transcribe] ffmpeg conversion failed (${convErr instanceof Error ? convErr.name : "unknown error"})`);
         if (detected === "webm" || detected === "ogg") {
           finalFormat = "webm";
         } else {
@@ -458,17 +458,17 @@ router.post("/transcribe", async (req, res) => {
           finalBuffer = await convertToWav(audioBuffer, true) as Buffer<ArrayBuffer>;
           console.log(`[Transcribe] Normalized WAV: ${finalBuffer.length} bytes`);
         } catch (normErr: any) {
-          console.error(`[Transcribe] Normalization failed: ${normErr?.message}`);
+          console.error(`[Transcribe] Normalization failed (${normErr instanceof Error ? normErr.name : "unknown error"})`);
         }
       }
     }
 
     const text = await speechToText(finalBuffer, finalFormat);
-    console.log(`[Transcribe] Result: "${text}" (${text.length} chars)`);
+    console.log(`[Transcribe] Completed with ${text.length} characters`);
     res.json({ text: text || "", provider: "openai" });
   } catch (err: any) {
-    console.error("Transcription error:", err?.message || err);
-    res.status(500).json({ error: `Transcription failed: ${err?.message || "unknown"}` });
+    console.error("Transcription failed:", err instanceof Error ? err.name : "unknown error");
+    res.status(500).json({ error: "Transcription failed. Try again shortly." });
   }
 });
 

@@ -2,10 +2,18 @@ const { readFileSync, writeFileSync, existsSync } = require("fs");
 const path = require("path");
 
 const VERSION_FILE = path.resolve(__dirname, "VERSION");
+const RELEASE_STAGE_FILE = path.resolve(__dirname, "RELEASE_STAGE");
 const CHANGELOG_FILE = path.resolve(__dirname, "CHANGELOG.json");
 const CHANGELOG_MIRROR = path.resolve(__dirname, "artifacts/interview-helper/src/changelog.json");
 
 function readVersion() {
+  const configuredVersion = process.env.SALARYMAN_VERSION?.trim();
+  if (configuredVersion) {
+    if (!parseVersion(configuredVersion)) {
+      throw new Error(`Invalid SALARYMAN_VERSION "${configuredVersion}". Use major.minor with an optional letter suffix.`);
+    }
+    return configuredVersion;
+  }
   try {
     return readFileSync(VERSION_FILE, "utf-8").trim();
   } catch {
@@ -27,6 +35,14 @@ function getFormattedVersion() {
   const raw = readVersion();
   const parsed = parseVersion(raw);
   return parsed ? formatVersion(parsed) : `v${raw}`;
+}
+
+function readReleaseStage() {
+  const stage = readFileSync(RELEASE_STAGE_FILE, "utf-8").trim().toUpperCase();
+  if (!["ALPHA", "BETA"].includes(stage)) {
+    throw new Error(`Invalid release stage "${stage}". Use ALPHA or BETA.`);
+  }
+  return stage;
 }
 
 function normalizeBuildChannel(value, fallback = "DEV") {
@@ -80,14 +96,29 @@ function getBuildIdentity(options = {}) {
   const dirty = Object.prototype.hasOwnProperty.call(options, "dirty")
     ? options.dirty
     : isWorkingTreeDirty();
+  const stage = readReleaseStage();
   const version = getFormattedVersion();
   const revision = `${commitHash ? String(commitHash).slice(0, 8) : "local"}${dirty ? "-dirty" : ""}`;
   return {
     version,
+    stage,
     channel,
     revision,
-    label: `${version} ${channel} ${revision}`,
+    commitHash: commitHash ? String(commitHash) : null,
+    dirty,
+    label: `${stage} ${version}`,
   };
+}
+
+function assertCleanReleaseBuild(identity) {
+  if (identity.channel === "DEV") return identity;
+  if (!identity.commitHash) {
+    throw new Error(`Refusing ${identity.channel} release build without a Git commit. Commit before publishing.`);
+  }
+  if (identity.dirty) {
+    throw new Error(`Refusing ${identity.channel} release build from a dirty worktree. Commit before publishing.`);
+  }
+  return identity;
 }
 
 const NOISE_PATTERNS = [
@@ -189,7 +220,9 @@ module.exports = {
   parseVersion,
   formatVersion,
   getFormattedVersion,
+  readReleaseStage,
   getBuildIdentity,
+  assertCleanReleaseBuild,
   getNextVersion,
   bumpVersion,
   readChangelog,

@@ -5,25 +5,7 @@ import {
 } from "lucide-react";
 import { useObs } from "@/hooks/use-obs";
 
-// Device-local store for the OBS WebSocket password. Deliberately NOT part of
-// the synced settings blob — it is a local secret used only by this browser to
-// reach localhost OBS, so it never leaves the device.
 const OBS_PW_KEY = "sm_obs_password";
-
-function loadPassword(): string {
-  try {
-    return localStorage.getItem(OBS_PW_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function savePassword(pw: string) {
-  try {
-    if (pw) localStorage.setItem(OBS_PW_KEY, pw);
-    else localStorage.removeItem(OBS_PW_KEY);
-  } catch {}
-}
 
 const Sec = ({ icon: Icon, title, children }: any) => (
   <section className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-4">
@@ -56,13 +38,16 @@ interface Props {
 
 export default function StreamingTab({ host, port, streamerMode, onChange }: Props) {
   const { status, connect, disconnect, startRecording, stopRecording, startStreaming, stopStreaming } = useObs();
-  const [password, setPassword] = useState<string>(loadPassword);
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<null | string>(null);
 
-  // Persist the password to the device whenever it changes.
   useEffect(() => {
-    savePassword(password);
-  }, [password]);
+    try {
+      localStorage.removeItem(OBS_PW_KEY);
+    } catch {
+      // Storage can be unavailable in hardened browser contexts.
+    }
+  }, []);
 
   const connecting = status.connState === "connecting";
   const connected = status.connState === "connected";
@@ -126,7 +111,7 @@ export default function StreamingTab({ host, port, streamerMode, onChange }: Pro
             className={`${inputCls} w-24 disabled:opacity-50`}
           />
         </Row>
-        <Row label="Password" hint="Your local OBS WebSocket password. Stays on this device only.">
+        <Row label="Password" hint="Used only while this page is open; it is not saved.">
           <input
             type="password"
             value={password}

@@ -15,7 +15,7 @@ export function AppBrand() {
       <span className="app-brand-name">SALARYMAN</span>
       <span className="app-brand-meta">
         <span className="app-alpha-badge" data-testid="app-version-badge">
-          ALPHA {typeof __BUILD_LABEL__ !== "undefined" ? __BUILD_LABEL__ : "DEV"}
+          {typeof __BUILD_LABEL__ !== "undefined" ? __BUILD_LABEL__ : "DEV"}
         </span>
         <span className="app-powered-by">Powered by Picasso Artificial Intelligence</span>
       </span>

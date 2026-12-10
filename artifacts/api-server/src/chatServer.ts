@@ -4,6 +4,7 @@ import { db, chatChannelsTable, chatMessagesTable, chatReadCursorsTable, orgMemb
 import { eq, and, sql, asc } from 'drizzle-orm';
 import { resolveChatAttachment, type ResolvedAttachment } from './lib/chat-attachments';
 import { resolveWebSocketUser } from './lib/replit-websocket-auth';
+import { encryptChatMessage } from './lib/user-data-text-crypto';
 async function resolveSessionUserId(req: IncomingMessage): Promise<string | null> {
   return (await resolveWebSocketUser(req))?.id ?? null;
 }
@@ -211,7 +212,7 @@ async function handleSendMessage(
       senderUsername: client.username,
       senderCity: client.cityId,
       isBot: false,
-      content: content.slice(0, 2000),
+      content: encryptChatMessage(channelId, content.slice(0, 2000)),
       attachmentFileId: attachment?.attachmentFileId ?? null,
       attachmentObjectPath: attachment?.attachmentObjectPath ?? null,
       attachmentName: attachment?.attachmentName ?? null,
@@ -232,7 +233,7 @@ async function handleSendMessage(
       senderProfileImageUrl: client.profileImageUrl,
       senderCity: msg.senderCity,
       isBot: false,
-      content: msg.content,
+      content: content.slice(0, 2000),
       attachmentFileId: msg.attachmentFileId,
       attachmentObjectPath: msg.attachmentObjectPath,
       attachmentName: msg.attachmentName,

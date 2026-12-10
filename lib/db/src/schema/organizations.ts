@@ -2,6 +2,7 @@ import { pgTable, serial, varchar, text, timestamp, primaryKey, index, boolean, 
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { sql } from "drizzle-orm";
+import { blindIndexColumn, encryptedTextColumn } from "../encrypted-column";
 
 // Business names are user-selectable. Normalization and the existing
 // case-insensitive uniqueness check prevent accidental duplicates without
@@ -30,9 +31,9 @@ export const organizationsTable = pgTable("organizations", {
   size: varchar("size", { length: 40 }),
   description: text("description"),
   website: varchar("website", { length: 500 }),
-  businessAddress: text("business_address"),
-  contactEmail: varchar("contact_email", { length: 254 }),
-  contactPhone: varchar("contact_phone", { length: 50 }),
+  businessAddress: encryptedTextColumn("business_address", "organizations.business_address"),
+  contactEmail: encryptedTextColumn("contact_email", "organizations.contact_email"),
+  contactPhone: encryptedTextColumn("contact_phone", "organizations.contact_phone"),
   legalEntityName: varchar("legal_entity_name", { length: 160 }),
   entityType: varchar("entity_type", { length: 80 }),
   ownerUserId: varchar("owner_user_id").notNull(),
@@ -133,7 +134,8 @@ export const orgMembersTable = pgTable(
     invitedByUserId: varchar("invited_by_user_id"),
     title: varchar("title", { length: 200 }),
     salary: numeric("salary", { precision: 12, scale: 2 }),
-    inviteEmail: varchar("invite_email", { length: 200 }),
+    inviteEmail: encryptedTextColumn("invite_email", "org_members.invite_email"),
+    inviteEmailIndex: blindIndexColumn("invite_email_index", "org_members.invite_email.index"),
     memberType: varchar("member_type", { length: 20 }).notNull().default("employee"),
     joinedAt: timestamp("joined_at", { withTimezone: true }),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
@@ -144,6 +146,7 @@ export const orgMembersTable = pgTable(
     primaryKey({ columns: [t.orgId, t.userId] }),
     index("org_members_user_id_idx").on(t.userId),
     index("org_members_org_id_idx").on(t.orgId),
+    index("org_members_invite_email_index_idx").on(t.inviteEmailIndex),
   ]
 );
 
@@ -169,7 +172,8 @@ export const orgInvitesTable = pgTable("org_invites", {
   id: serial("id").primaryKey(),
   orgId: integer("org_id").notNull().references(() => organizationsTable.id, { onDelete: "cascade" }),
   invitedByUserId: varchar("invited_by_user_id").notNull(),
-  inviteEmail: varchar("invite_email", { length: 200 }),
+  inviteEmail: encryptedTextColumn("invite_email", "org_invites.invite_email"),
+  inviteEmailIndex: blindIndexColumn("invite_email_index", "org_invites.invite_email.index"),
   inviteUsername: varchar("invite_username", { length: 80 }),
   token: varchar("token", { length: 64 }).notNull().unique(),
   status: varchar("status", { length: 20 }).notNull().default("pending"),
@@ -187,6 +191,7 @@ export const orgInvitesTable = pgTable("org_invites", {
   index("org_invites_token_idx").on(t.token),
   index("org_invites_org_id_idx").on(t.orgId),
   index("org_invites_status_idx").on(t.status),
+  index("org_invites_invite_email_index_idx").on(t.inviteEmailIndex),
 ]);
 
 export type OrgInvite = typeof orgInvitesTable.$inferSelect;

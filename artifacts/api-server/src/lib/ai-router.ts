@@ -2,6 +2,7 @@ import { openai } from "@workspace/integrations-openai-ai-server";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import WebSocket from "ws";
 import { getOpenAiTextModel, OPENAI_FALLBACK_TEXT_MODEL } from "./openai-models";
+import { validateOpenClawGatewayUrl } from "./openclaw-transport";
 
 export type RequestType = "code" | "chat" | "analysis" | "creative" | "general";
 export type ModelProvider = "claude" | "gpt" | "openclaw";
@@ -14,9 +15,12 @@ export interface RouterResult {
   requestType: RequestType;
 }
 
-const OPENCLAW_WS_URL =
-  process.env.OPENCLAW_GATEWAY_URL?.trim() ||
-  (process.env.OPENCLAW_GATEWAY_TOKEN ? "ws://127.0.0.1:18789" : "");
+const configuredOpenClawUrl = process.env.OPENCLAW_GATEWAY_URL?.trim();
+const OPENCLAW_WS_URL = configuredOpenClawUrl
+  ? validateOpenClawGatewayUrl(configuredOpenClawUrl)
+  : process.env.OPENCLAW_GATEWAY_TOKEN
+    ? validateOpenClawGatewayUrl("ws://127.0.0.1:18789")
+    : "";
 
 // Bounded retry helper — wraps a single provider attempt so a transient error
 // gets one retry with a short back-off before the cascade falls to the next

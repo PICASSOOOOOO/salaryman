@@ -28,7 +28,7 @@ const removeReplitInjectedUi = () => {
     "[class*='replit-badge' i]",
     "[aria-label*='Replit' i]",
     'script[src*="replit-cdn.com/feedback-widget/"]',
-    'script[src="https://i.replit.com/script.js"]',
+    'script[src*="i.replit.com"]',
     "iframe[src*='replit.com']",
     "iframe[src*='feedback']",
   ];

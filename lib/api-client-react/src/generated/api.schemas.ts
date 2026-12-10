@@ -27,6 +27,26 @@ export interface AccountWorkspaceResponse {
   layout: WorkspaceLayout | null;
 }
 
+/**
+ * @nullable
+ */
+export type PrivateResumeDataResponseResumeBuilderData = { [key: string]: unknown } | null;
+
+export interface PrivateResumeDataResponse {
+  /** @nullable */
+  resumeBuilderData: PrivateResumeDataResponseResumeBuilderData;
+  /** @nullable */
+  jobCommandResume: string | null;
+}
+
+export type PrivateResumeDataUpdateResumeBuilderData = { [key: string]: unknown };
+
+export interface PrivateResumeDataUpdate {
+  resumeBuilderData?: PrivateResumeDataUpdateResumeBuilderData;
+  /** @maxLength 30000 */
+  jobCommandResume?: string;
+}
+
 export interface BrowserOnboardingStatusResponse {
   completed: boolean;
 }

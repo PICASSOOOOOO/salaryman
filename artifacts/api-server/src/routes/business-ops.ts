@@ -29,6 +29,26 @@ function uid(req: Request): string {
   return (req.user as { id: string }).id;
 }
 
+function rejectInvalidTextFields(
+  res: Response,
+  body: Record<string, unknown>,
+  limits: Record<string, number>,
+): boolean {
+  for (const [field, maxLength] of Object.entries(limits)) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (typeof value !== "string") {
+      res.status(400).json({ error: `${field} must be text` });
+      return true;
+    }
+    if (value.length > maxLength) {
+      res.status(400).json({ error: `${field} must be ${maxLength} characters or fewer` });
+      return true;
+    }
+  }
+  return false;
+}
+
 router.get("/business/time-entries", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   const rows = await db.select().from(timeEntriesTable).where(eq(timeEntriesTable.userId, uid(req))).orderBy(desc(timeEntriesTable.date), desc(timeEntriesTable.clockIn));
@@ -37,6 +57,7 @@ router.get("/business/time-entries", async (req: Request, res: Response) => {
 
 router.post("/business/time-entries", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, { employeeName: 200, project: 200 })) return;
   const { employeeName, date, clockIn, clockOut, hoursWorked, hourlyRate, project, description, billable } = req.body;
   if (!employeeName || !date || !clockIn) return res.status(400).json({ error: "Missing required fields" });
   const [row] = await db.insert(timeEntriesTable).values({
@@ -49,6 +70,7 @@ router.post("/business/time-entries", async (req: Request, res: Response) => {
 
 router.put("/business/time-entries/:id", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, { employeeName: 200, project: 200 })) return;
   const row = await updateTimeEntry(uid(req), Number(req.params.id), req.body);
   res.json({ entry: row });
 });
@@ -67,6 +89,7 @@ router.get("/business/tasks", async (req: Request, res: Response) => {
 
 router.post("/business/tasks", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, { title: 300, assignee: 200, project: 200, tags: 500 })) return;
   const { title, description, status, priority, assignee, dueDate, project, tags } = req.body;
   if (!title?.trim()) return res.status(400).json({ error: "Title required" });
   const task = await createBusinessTask(uid(req), {
@@ -77,6 +100,7 @@ router.post("/business/tasks", async (req: Request, res: Response) => {
 
 router.put("/business/tasks/:id", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, { title: 300, assignee: 200, project: 200, tags: 500 })) return;
   const row = await updateBusinessTask(uid(req), Number(req.params.id), req.body);
   res.json({ task: row });
 });
@@ -95,6 +119,7 @@ router.get("/business/announcements", async (req: Request, res: Response) => {
 
 router.post("/business/announcements", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, { title: 300, authorName: 200 })) return;
   const { title, content, category, pinned, authorName } = req.body;
   if (!title?.trim()) return res.status(400).json({ error: "Title required" });
   const row = await createAnnouncement(uid(req), { title, content, category, pinned, authorName });
@@ -103,6 +128,7 @@ router.post("/business/announcements", async (req: Request, res: Response) => {
 
 router.put("/business/announcements/:id", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, { title: 300, authorName: 200 })) return;
   const id = Number(req.params.id);
   const updates: Record<string, unknown> = {};
   for (const k of ["title", "content", "category", "pinned", "authorName"]) {
@@ -126,6 +152,7 @@ router.get("/business/estimates", async (req: Request, res: Response) => {
 
 router.post("/business/estimates", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, { clientName: 200, clientEmail: 300 })) return;
   const { clientName, clientEmail, estimateNumber, status, issueDate, expiryDate, subtotal, taxRate, total, notes, lineItems } = req.body;
   if (!clientName?.trim() || !issueDate) return res.status(400).json({ error: "Client name and issue date required" });
   const [row] = await db.insert(estimatesTable).values({
@@ -139,6 +166,7 @@ router.post("/business/estimates", async (req: Request, res: Response) => {
 
 router.put("/business/estimates/:id", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, { clientName: 200, clientEmail: 300 })) return;
   const id = Number(req.params.id);
   const updates: Record<string, unknown> = {};
   for (const k of ["clientName", "clientEmail", "estimateNumber", "status", "issueDate", "expiryDate", "subtotal", "taxRate", "total", "notes", "lineItems"]) {
@@ -162,6 +190,10 @@ router.get("/business/vendors", async (req: Request, res: Response) => {
 
 router.post("/business/vendors", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, {
+    name: 200, contactName: 200, email: 300, phone: 50,
+    category: 80, website: 500, taxId: 50, paymentTerms: 50,
+  })) return;
   const { name, contactName, email, phone, address, category, website, taxId, paymentTerms, notes } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: "Vendor name required" });
   const [row] = await db.insert(vendorsTable).values({
@@ -174,6 +206,10 @@ router.post("/business/vendors", async (req: Request, res: Response) => {
 
 router.put("/business/vendors/:id", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (rejectInvalidTextFields(res, req.body, {
+    name: 200, contactName: 200, email: 300, phone: 50,
+    category: 80, website: 500, taxId: 50, paymentTerms: 50, status: 20,
+  })) return;
   const id = Number(req.params.id);
   const updates: Record<string, unknown> = {};
   for (const k of ["name", "contactName", "email", "phone", "address", "category", "website", "taxId", "paymentTerms", "notes", "status"]) {

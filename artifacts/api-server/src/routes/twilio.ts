@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { spawn } from "child_process";
-import { eq, desc, and, asc, sql, gte, inArray, isNull } from "drizzle-orm";
+import { eq, desc, and, asc, sql, gte, inArray } from "drizzle-orm";
 import {
   db,
   callHistoryTable,
@@ -55,6 +55,9 @@ import { getUncachableResendClient } from "../lib/resend";
 import { hasFeature } from "../lib/plan";
 import { requireFeature } from "../middlewares/requirePro";
 import { processPabloTurn, generateCallSummaryForSession, getOrCreateSession } from "../lib/pablo-call-agent";
+import { encryptChatMessage } from "../lib/user-data-text-crypto";
+import { withContactIndexes } from "../lib/crm-data-indexes";
+import { withCallHistoryIndexes } from "../lib/phone-data-indexes";
 import { updateLeadFromPabloCall, createOrUpdateLeadFromScreening } from "./leads";
 import { recordTelephonyActivity } from "../lib/crm-recorder";
 import { extractCallerIdentityEvidence } from "../lib/crm-recorder";
@@ -68,6 +71,7 @@ import { toE164, SUPPORTED_COUNTRIES, regulatoryRequirement, getCountryInfo, isS
 import { resolveUserCountry, resolveUserCity, resolveOwningNumberCountry } from "../lib/phone-context";
 import { getUserOutboundNumber } from "../lib/phone-number-service";
 import { canUsePlatformTwilio } from "../lib/platform-twilio-access";
+import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { resolveTelephonyOwner } from "../lib/telephony-owner";
 import { broadcastChatMessage } from "../chatServer";
@@ -673,8 +677,9 @@ type CallHistoryInsert = typeof callHistoryTable.$inferInsert;
  * Serialize by CallSid and merge creator details into any callback-first row.
  */
 async function persistCallHistory(values: CallHistoryInsert) {
+  const indexedValues = withCallHistoryIndexes(values);
   if (!values.twilioCallSid) {
-    const [row] = await db.insert(callHistoryTable).values(values).returning();
+    const [row] = await db.insert(callHistoryTable).values(indexedValues).returning();
     return row;
   }
 
@@ -686,7 +691,7 @@ async function persistCallHistory(values: CallHistoryInsert) {
       .limit(1);
 
     if (!existing) {
-      const [inserted] = await tx.insert(callHistoryTable).values(values).onConflictDoNothing().returning();
+      const [inserted] = await tx.insert(callHistoryTable).values(indexedValues).onConflictDoNothing().returning();
       if (inserted) return inserted;
       const [raced] = await tx.select()
         .from(callHistoryTable)
@@ -730,7 +735,7 @@ async function persistCallHistory(values: CallHistoryInsert) {
 
     if (Object.keys(patch).length === 0) return existing;
     const [merged] = await tx.update(callHistoryTable)
-      .set(patch)
+      .set(withCallHistoryIndexes(patch))
       .where(eq(callHistoryTable.id, existing.id))
       .returning();
     return merged;
@@ -799,20 +804,16 @@ async function saveCampaignContactCapture(
     }
     if (currentValue === value) return "unchanged";
 
-    const baselinePredicate = baselineValue == null
-      ? isNull(contactsTable[field])
-      : eq(contactsTable[field], baselineValue);
     const changes = field === "email"
       ? { email: value }
       : field === "company"
         ? { company: value }
         : { timezone: value };
     const updated = await tx.update(contactsTable)
-      .set(changes)
+      .set(withContactIndexes(changes))
       .where(and(
         eq(contactsTable.userId, userId),
         eq(contactsTable.id, contactId),
-        baselinePredicate,
       ))
       .returning({ id: contactsTable.id });
     if (!updated.length) {
@@ -1073,15 +1074,25 @@ let _cachedTwimlAppSid: string | null = null;
 
 async function getSystemConfig(key: string): Promise<string | null> {
   const rows = await db.select().from(systemConfigTable).where(eq(systemConfigTable.key, key)).limit(1);
-  return rows[0]?.value ?? null;
+  const stored = rows[0]?.value;
+  if (!stored) return null;
+  if (key !== "twilio_api_key_secret") return stored;
+  const decrypted = decryptStoredUserText(stored, "system-config:twilio_api_key_secret");
+  if (decrypted.needsReEncryption) {
+    await setSystemConfig(key, decrypted.text);
+  }
+  return decrypted.text;
 }
 
 async function setSystemConfig(key: string, value: string): Promise<void> {
+  const storedValue = key === "twilio_api_key_secret"
+    ? encryptStoredUserText(value, "system-config:twilio_api_key_secret")
+    : value;
   const existing = await db.select().from(systemConfigTable).where(eq(systemConfigTable.key, key)).limit(1);
   if (existing.length > 0) {
-    await db.update(systemConfigTable).set({ value, updatedAt: new Date() }).where(eq(systemConfigTable.key, key));
+    await db.update(systemConfigTable).set({ value: storedValue, updatedAt: new Date() }).where(eq(systemConfigTable.key, key));
   } else {
-    await db.insert(systemConfigTable).values({ key, value, category: "twilio", description: "Auto-provisioned by Salaryman" });
+    await db.insert(systemConfigTable).values({ key, value: storedValue, category: "twilio", description: "Auto-provisioned by Salaryman" });
   }
 }
 
@@ -1108,23 +1119,23 @@ async function resolveTwilioApiKey(): Promise<{ sid: string; secret: string }> {
   if (_cachedApiKey) return _cachedApiKey;
   const envSid = process.env.TWILIO_API_KEY_SID;
   const envSecret = process.env.TWILIO_API_KEY_SECRET;
+  if (envSid && envSecret) {
+    const envCandidate = { sid: envSid, secret: envSecret };
+    if (await isValidTwilioApiKey(envCandidate)) {
+      _cachedApiKey = envCandidate;
+      return envCandidate;
+    }
+  }
+
   const dbSid = await getSystemConfig("twilio_api_key_sid");
   const dbSecret = await getSystemConfig("twilio_api_key_secret");
-  const candidates = [
-    envSid && envSecret ? { sid: envSid, secret: envSecret } : null,
-    dbSid && dbSecret ? { sid: dbSid, secret: dbSecret } : null,
-  ].filter((candidate): candidate is { sid: string; secret: string } => Boolean(candidate));
-
-  for (const candidate of candidates) {
-    if (await isValidTwilioApiKey(candidate)) {
-      _cachedApiKey = candidate;
-      process.env.TWILIO_API_KEY_SID = candidate.sid;
-      process.env.TWILIO_API_KEY_SECRET = candidate.secret;
-      if (dbSid !== candidate.sid || dbSecret !== candidate.secret) {
-        await setSystemConfig("twilio_api_key_sid", candidate.sid);
-        await setSystemConfig("twilio_api_key_secret", candidate.secret);
-      }
-      return candidate;
+  if (dbSid && dbSecret) {
+    const dbCandidate = { sid: dbSid, secret: dbSecret };
+    if (await isValidTwilioApiKey(dbCandidate)) {
+      _cachedApiKey = dbCandidate;
+      process.env.TWILIO_API_KEY_SID = dbCandidate.sid;
+      process.env.TWILIO_API_KEY_SECRET = dbCandidate.secret;
+      return dbCandidate;
     }
   }
 
@@ -1870,10 +1881,151 @@ router.post("/twilio/dialing/voice", async (req, res) => {
   }
 });
 
+type DialingQueueEntry = {
+  phone: string;
+  name?: string;
+  company?: string;
+  contactId?: number;
+  leadId?: number;
+  leadStatus?: string;
+  consentGiven: boolean;
+};
+
+async function resolveDialingSessionLead(
+  userId: string,
+  sessionId: number | null | undefined,
+  queueIndex: number | null | undefined,
+  contactId: number | null | undefined,
+  phone: string,
+): Promise<{ leadId: number; orgId: number } | null> {
+  if (!Number.isInteger(sessionId) || !Number.isInteger(queueIndex) || (queueIndex ?? -1) < 0) return null;
+  const [session] = await db.select()
+    .from(dialingSessionsTable)
+    .where(and(eq(dialingSessionsTable.id, sessionId!), eq(dialingSessionsTable.userId, userId)))
+    .limit(1);
+  if (!session) return null;
+  try {
+    const settings = JSON.parse(session.settingsJson ?? "{}") as { crmOrgId?: unknown; countryCode?: unknown };
+    const orgId = Number(settings.crmOrgId);
+    const country = typeof settings.countryCode === "string" && /^[A-Za-z]{2}$/.test(settings.countryCode)
+      ? settings.countryCode.toUpperCase()
+      : DEFAULT_COUNTRY;
+    const queue = JSON.parse(session.queueJson ?? "[]") as DialingQueueEntry[];
+    const entry = queue[queueIndex!];
+    if (!entry) return null;
+    const leadId = Number(entry?.leadId);
+    if (!Number.isInteger(orgId) || orgId <= 0 || !Number.isInteger(leadId) || leadId <= 0) return null;
+    if (contactId && entry.contactId !== contactId) return null;
+    if (toE164(entry.phone, country) !== toE164(phone, country)) return null;
+    const [lead] = await db.select({ id: leadRecordsTable.id })
+      .from(leadRecordsTable)
+      .where(and(eq(leadRecordsTable.id, leadId), eq(leadRecordsTable.orgId, orgId)))
+      .limit(1);
+    return lead ? { leadId: lead.id, orgId } : null;
+  } catch {
+    return null;
+  }
+}
+
+router.get("/twilio/dialing/queue", requireAuth, requireFeature("phone_system"), async (req, res) => {
+  try {
+    const userId = getAuthUserId(req);
+    const orgId = await resolveCurrentOrgId(userId);
+    if (!orgId || !(await canDoInOrg(userId, orgId, "crm.view")).allowed) {
+      res.status(403).json({ error: "Access to the current organization CRM is required." });
+      return;
+    }
+    const dialCountry = typeof req.query.countryCode === "string" && /^[A-Za-z]{2}$/.test(req.query.countryCode)
+      ? req.query.countryCode.toUpperCase()
+      : await resolveUserCountry(userId);
+    const [canEditLeadStatus, leads, contacts] = await Promise.all([
+      canDoInOrg(userId, orgId, "crm.edit"),
+      db.select({
+        id: leadRecordsTable.id,
+        name: leadRecordsTable.name,
+        phone: leadRecordsTable.phone,
+        company: leadRecordsTable.company,
+        status: leadRecordsTable.status,
+        updatedAt: leadRecordsTable.updatedAt,
+      }).from(leadRecordsTable)
+        .where(eq(leadRecordsTable.orgId, orgId))
+        .orderBy(desc(leadRecordsTable.updatedAt)),
+      db.select({
+        id: contactsTable.id,
+        name: contactsTable.name,
+        phone: contactsTable.phone,
+        company: contactsTable.company,
+      }).from(contactsTable).where(eq(contactsTable.userId, userId)),
+    ]);
+    const contactIds = contacts.map((contact) => contact.id);
+    const preferences = contactIds.length
+      ? await db.select().from(contactChannelPrefsTable).where(and(
+        eq(contactChannelPrefsTable.userId, userId),
+        inArray(contactChannelPrefsTable.contactId, contactIds),
+      )).orderBy(desc(contactChannelPrefsTable.updatedAt))
+      : [];
+    const consentByContactId = new Map<number, boolean>();
+    for (const preference of preferences) {
+      if (!consentByContactId.has(preference.contactId)) {
+        consentByContactId.set(preference.contactId, Boolean(
+          preference.phoneCallOptIn
+          && preference.phoneCallConsentedAt
+          && !preference.phoneCallOptedOutAt,
+        ));
+      }
+    }
+    const contactsByPhone = new Map<string, typeof contacts>();
+    for (const contact of contacts) {
+      const phone = toE164(contact.phone, dialCountry);
+      if (!phone) continue;
+      contactsByPhone.set(phone, [...(contactsByPhone.get(phone) ?? []), contact]);
+    }
+    const leadsByPhone = new Map<string, number>();
+    for (const lead of leads) {
+      const phone = toE164(lead.phone, dialCountry);
+      if (phone) leadsByPhone.set(phone, (leadsByPhone.get(phone) ?? 0) + 1);
+    }
+    const canEdit = canEditLeadStatus.allowed;
+    const queue = leads.map((lead) => {
+      const phone = toE164(lead.phone, dialCountry);
+      const matchingContacts = phone ? contactsByPhone.get(phone) ?? [] : [];
+      const contact = matchingContacts.length === 1 ? matchingContacts[0] : undefined;
+      const phoneCallPermission = contact ? consentByContactId.get(contact.id) === true : false;
+      const ambiguousLeadPhone = phone ? (leadsByPhone.get(phone) ?? 0) > 1 : false;
+      const unavailableReason = !phone
+        ? "Add a valid phone number to this lead."
+        : ambiguousLeadPhone
+          ? "More than one CRM lead uses this phone number."
+          : matchingContacts.length > 1
+            ? "More than one saved contact matches this phone number."
+            : !contact
+              ? "A matching saved contact is required."
+              : !phoneCallPermission
+                ? "Recorded phone-call permission is required."
+                : null;
+      return {
+        id: lead.id,
+        leadId: lead.id,
+        contactId: contact?.id ?? null,
+        name: lead.name,
+        phone: phone ?? lead.phone,
+        company: lead.company,
+        leadStatus: lead.status,
+        phoneCallPermission,
+        dialable: !unavailableReason,
+        unavailableReason,
+      };
+    });
+    res.json({ orgId, canEditLeadStatus: canEdit, queue });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : "Failed to load the CRM dialing queue." });
+  }
+});
+
 router.post("/twilio/dialing/start", requireAuth, requireFeature("phone_system"), async (req, res) => {
   try {
     const userId = getAuthUserId(req);
-    const { mode, numbers, contactIds, settings } = req.body;
+    const { mode, numbers, contactIds, leadIds, settings } = req.body;
     if (!["power", "auto", "predictive"].includes(mode)) {
       res.status(400).json({ error: "mode must be power, auto, or predictive" });
       return;
@@ -1882,15 +2034,118 @@ router.post("/twilio/dialing/start", requireAuth, requireFeature("phone_system")
       res.status(403).json({ error: "Automated and predictive dialing require a Custom CALLL HOME plan.", feature: "phone_advanced", upgrade: "/pricing" });
       return;
     }
+    const isCrmQueue = leadIds !== undefined;
+    const crmOrgId = isCrmQueue ? await resolveCurrentOrgId(userId) : null;
+    const crmAccess = isCrmQueue && crmOrgId
+      ? await canDoInOrg(userId, crmOrgId, "crm.view")
+      : null;
+    if (isCrmQueue && (!crmOrgId || !crmAccess?.allowed)) {
+      res.status(403).json({ error: "Access to the current organization CRM is required." });
+      return;
+    }
+    const crmCanEditLeadStatus = isCrmQueue && crmOrgId
+      ? (await canDoInOrg(userId, crmOrgId, "crm.edit")).allowed
+      : false;
     const orgContext = await getPhoneOrgContext(userId);
-    const policy = await getPhoneDialingPolicy(orgContext.orgId);
+    const dialingOrgId = crmOrgId ?? orgContext.orgId;
+    const policy = await getPhoneDialingPolicy(dialingOrgId);
     const dialCountry = typeof req.body?.countryCode === "string" && /^[A-Za-z]{2}$/.test(req.body.countryCode)
       ? req.body.countryCode.toUpperCase()
       : DEFAULT_COUNTRY;
-    const requiresContactConsent = mode === "auto" || mode === "predictive";
-    type DialingQueueEntry = { phone: string; name?: string; contactId?: number; consentGiven: boolean };
+    const requiresContactConsent = mode === "auto" || mode === "predictive" || isCrmQueue;
     let queue: DialingQueueEntry[] = [];
-    if (contactIds !== undefined) {
+    if (isCrmQueue) {
+      if (contactIds !== undefined || !Array.isArray(leadIds) || leadIds.length === 0 ||
+        leadIds.some((id: unknown) => !Number.isInteger(id) || Number(id) <= 0) ||
+        new Set(leadIds).size !== leadIds.length) {
+        res.status(400).json({ error: "Choose unique CRM leads for the dialing queue." });
+        return;
+      }
+      const ids = leadIds as number[];
+      const [orgLeads, contacts] = await Promise.all([
+        db.select({
+          id: leadRecordsTable.id,
+          name: leadRecordsTable.name,
+          phone: leadRecordsTable.phone,
+          company: leadRecordsTable.company,
+          status: leadRecordsTable.status,
+        }).from(leadRecordsTable).where(eq(leadRecordsTable.orgId, crmOrgId!)),
+        db.select({
+          id: contactsTable.id,
+          phone: contactsTable.phone,
+        }).from(contactsTable).where(eq(contactsTable.userId, userId)),
+      ]);
+      const leadsById = new Map(orgLeads.map((lead) => [lead.id, lead]));
+      const leadCountByPhone = new Map<string, number>();
+      for (const lead of orgLeads) {
+        const phone = toE164(lead.phone, dialCountry);
+        if (phone) leadCountByPhone.set(phone, (leadCountByPhone.get(phone) ?? 0) + 1);
+      }
+      if (ids.some((id) => !leadsById.has(id))) {
+        res.status(400).json({ error: "A selected CRM lead is not available in the current organization." });
+        return;
+      }
+      const preferences = contacts.length
+        ? await db.select().from(contactChannelPrefsTable).where(and(
+          eq(contactChannelPrefsTable.userId, userId),
+          inArray(contactChannelPrefsTable.contactId, contacts.map((contact) => contact.id)),
+        )).orderBy(desc(contactChannelPrefsTable.updatedAt))
+        : [];
+      const consentByContactId = new Map<number, boolean>();
+      for (const preference of preferences) {
+        if (!consentByContactId.has(preference.contactId)) {
+          consentByContactId.set(preference.contactId, Boolean(
+            preference.phoneCallOptIn
+            && preference.phoneCallConsentedAt
+            && !preference.phoneCallOptedOutAt,
+          ));
+        }
+      }
+      const contactsByPhone = new Map<string, typeof contacts>();
+      for (const contact of contacts) {
+        const phone = toE164(contact.phone, dialCountry);
+        if (phone) contactsByPhone.set(phone, [...(contactsByPhone.get(phone) ?? []), contact]);
+      }
+      const selectedPhones = new Set<string>();
+      queue = ids.map((leadId) => {
+        const lead = leadsById.get(leadId)!;
+        const phone = toE164(lead.phone, dialCountry);
+        const matchingContacts = phone ? contactsByPhone.get(phone) ?? [] : [];
+        const contact = matchingContacts.length === 1 ? matchingContacts[0] : undefined;
+        const consentGiven = contact ? consentByContactId.get(contact.id) === true : false;
+        if (
+          !phone
+          || (leadCountByPhone.get(phone) ?? 0) > 1
+          || matchingContacts.length !== 1
+          || !consentGiven
+          || selectedPhones.has(phone)
+        ) {
+          return {
+            phone: phone ?? "",
+            name: lead.name?.slice(0, 128),
+            company: lead.company?.slice(0, 128),
+            leadId,
+            leadStatus: lead.status,
+            contactId: contact?.id,
+            consentGiven: false,
+          };
+        }
+        selectedPhones.add(phone);
+        return {
+          phone,
+          name: lead.name?.slice(0, 128),
+          company: lead.company?.slice(0, 128),
+          leadId,
+          leadStatus: lead.status,
+          contactId: contact!.id,
+          consentGiven,
+        };
+      });
+      if (queue.some((entry) => !entry.phone || !entry.contactId || !entry.consentGiven)) {
+        res.status(409).json({ error: "Every selected CRM lead must map to one saved contact with current recorded phone-call permission and a unique phone number." });
+        return;
+      }
+    } else if (contactIds !== undefined) {
       if (!Array.isArray(contactIds) || contactIds.length === 0 ||
         contactIds.some((id: unknown) => !Number.isInteger(id) || Number(id) <= 0) ||
         new Set(contactIds).size !== contactIds.length) {
@@ -1967,7 +2222,8 @@ router.post("/twilio/dialing/start", requireAuth, requireFeature("phone_system")
       concurrency: mode === "predictive" ? 1 : Math.min(policy.maxConcurrency, Math.max(1, requestedConcurrency)),
       delayBetweenCalls: Math.max(policy.minDelaySeconds, Number.isFinite(requestedDelay) ? requestedDelay : 5),
       countryCode: dialCountry,
-      recording: await isCallRecordingEnabled(userId, orgContext.orgId),
+      recording: await isCallRecordingEnabled(userId, dialingOrgId),
+      ...(isCrmQueue && { crmOrgId, crmCanEditLeadStatus }),
     };
     const client = getTwilioClient();
     const fromNumber = await getUserOutboundNumber(userId);
@@ -1986,7 +2242,19 @@ router.post("/twilio/dialing/start", requireAuth, requireFeature("phone_system")
     const callerName = getAuthUserId(req);
     const settingsConcurrency = effectiveSettings.concurrency;
     let dialCount = mode === "predictive" ? Math.min(settingsConcurrency, queue.length) : 1;
-    const results: Array<{ ok: boolean; phone: string; name?: string; callSid?: string; error?: string; status?: string; conferenceName?: string }> = [];
+    const results: Array<{
+      ok: boolean;
+      phone: string;
+      name?: string;
+      callSid?: string;
+      error?: string;
+      status?: string;
+      conferenceName?: string;
+      contactId?: number;
+      leadId?: number;
+      leadStatus?: string;
+      company?: string;
+    }> = [];
     let pauseReason: string | undefined;
 
     const { consumeUsage, throttleResponse: throttleResp } = await import("../lib/usage-meter");
@@ -1997,6 +2265,19 @@ router.post("/twilio/dialing/start", requireAuth, requireFeature("phone_system")
         pauseReason = "A queued number is invalid. The dialing session was stopped.";
         results.push({ ok: false, phone: entry.phone, error: "Invalid number" });
         break;
+      }
+      if (entry.leadId) {
+        const [lead] = await db.select({ phone: leadRecordsTable.phone })
+          .from(leadRecordsTable)
+          .where(and(
+            eq(leadRecordsTable.id, entry.leadId),
+            crmOrgId ? eq(leadRecordsTable.orgId, crmOrgId) : sql`false`,
+          )).limit(1);
+        if (!lead || toE164(lead.phone, dialCountry) !== e164) {
+          pauseReason = "A CRM lead changed or is no longer available. The session stopped before dialing.";
+          results.push({ ok: false, phone: e164, name: entry.name, error: pauseReason });
+          break;
+        }
       }
       const dialCrmMatch = entry.contactId
         ? { contactId: entry.contactId }
@@ -2027,6 +2308,7 @@ router.post("/twilio/dialing/start", requireAuth, requireFeature("phone_system")
           dialingQueueIndex: String(i),
         });
         if (dialCrmMatch?.contactId) callbackParams.set("contactId", String(dialCrmMatch.contactId));
+        if (entry.leadId) callbackParams.set("leadId", String(entry.leadId));
         const callbackQuery = callbackParams.toString();
         const call = await client.calls.create({
           to: e164,
@@ -2040,7 +2322,7 @@ router.post("/twilio/dialing/start", requireAuth, requireFeature("phone_system")
           statusCallbackMethod: "POST",
         });
         createdCallSid = call.sid;
-        const dialOrgId = await getUserOrgId(userId);
+        const dialOrgId = crmOrgId ?? await getUserOrgId(userId);
         await persistCallHistory({
           userId,
           orgId: dialOrgId ?? undefined,
@@ -2065,10 +2347,22 @@ router.post("/twilio/dialing/start", requireAuth, requireFeature("phone_system")
           phone: e164,
           contactName: (entry.name || callerName || "").slice(0, 64) || undefined,
           contactId: dialCrmMatch?.contactId,
+          leadId: entry.leadId,
           status: call.status ?? "initiated",
           twilioSid: call.sid,
         }).catch(() => {});
-        results.push({ ok: true, phone: e164, name: entry.name, callSid: call.sid, conferenceName: confName });
+        results.push({
+          ok: true,
+          phone: e164,
+          name: entry.name,
+          callSid: call.sid,
+          conferenceName: confName,
+          contactId: dialCrmMatch?.contactId,
+          leadId: entry.leadId,
+          leadStatus: entry.leadStatus,
+          company: entry.company,
+          status: call.status ?? "initiated",
+        });
       } catch (e: unknown) {
         if (createdCallSid) {
           await client.calls(createdCallSid).update({ status: "completed" }).catch(() => {});
@@ -2168,12 +2462,14 @@ router.post("/twilio/dialing/:sessionId/next", requireAuth, requireFeature("phon
       res.status(409).json({ paused: true, error: "The dialing session is no longer running." });
       return;
     }
-    const queue: Array<{ phone: string; name?: string; contactId?: number; consentGiven?: boolean }> = JSON.parse(session.queueJson ?? "[]");
+    const queue: Array<DialingQueueEntry> = JSON.parse(session.queueJson ?? "[]");
     const sessionSettings = JSON.parse(session.settingsJson ?? "{}");
     const dialCountry = typeof sessionSettings.countryCode === "string" && /^[A-Za-z]{2}$/.test(sessionSettings.countryCode)
       ? sessionSettings.countryCode.toUpperCase()
       : DEFAULT_COUNTRY;
-    const requiresContactConsent = session.mode === "auto" || session.mode === "predictive";
+    const requiresContactConsent = session.mode === "auto"
+      || session.mode === "predictive"
+      || queue.some((entry) => Boolean(entry.leadId));
     const dialed = claim.index;
     if (dialed >= queue.length) {
       await db.update(dialingSessionsTable).set({ status: "completed", endedAt: new Date() }).where(eq(dialingSessionsTable.id, sessionId));
@@ -2186,6 +2482,23 @@ router.post("/twilio/dialing/:sessionId/next", requireAuth, requireFeature("phon
       await stopClaimedSession();
       res.status(409).json({ paused: true, error: "The queued number is invalid. The dialing session was stopped." });
       return;
+    }
+    const crmOrgId = Number(sessionSettings.crmOrgId);
+    if (entry.leadId) {
+      const crmPermission = Number.isInteger(crmOrgId) && crmOrgId > 0
+        ? await canDoInOrg(userId, crmOrgId, "crm.view")
+        : { allowed: false };
+      const [lead] = crmPermission.allowed
+        ? await db.select({ phone: leadRecordsTable.phone })
+          .from(leadRecordsTable)
+          .where(and(eq(leadRecordsTable.id, entry.leadId), eq(leadRecordsTable.orgId, crmOrgId)))
+          .limit(1)
+        : [];
+      if (!entry.contactId || !lead || toE164(lead.phone, dialCountry) !== e164) {
+        await stopClaimedSession();
+        res.status(409).json({ paused: true, error: "A CRM lead changed or is no longer available. The session was stopped." });
+        return;
+      }
     }
     let contactId = entry.contactId;
     if (contactId) {
@@ -2232,7 +2545,9 @@ router.post("/twilio/dialing/:sessionId/next", requireAuth, requireFeature("phon
       return;
     }
     const confName = `conf-${userId}-${Date.now()}`;
-    const nextOrgId = await getUserOrgId(userId);
+    const nextOrgId = Number.isInteger(crmOrgId) && crmOrgId > 0
+      ? crmOrgId
+      : await getUserOrgId(userId);
     const callbackParams = new URLSearchParams({
       userId,
       callType: `${session.mode}_dialing`,
@@ -2241,6 +2556,7 @@ router.post("/twilio/dialing/:sessionId/next", requireAuth, requireFeature("phon
       dialingQueueIndex: String(dialed),
     });
     if (nextCrmMatch?.contactId) callbackParams.set("contactId", String(nextCrmMatch.contactId));
+    if (entry.leadId) callbackParams.set("leadId", String(entry.leadId));
     const callbackQuery = callbackParams.toString();
     try {
       const call = await client.calls.create({
@@ -2270,12 +2586,26 @@ router.post("/twilio/dialing/:sessionId/next", requireAuth, requireFeature("phon
         phone: e164,
         contactName: entry.name,
         contactId: nextCrmMatch?.contactId,
+        leadId: entry.leadId,
         status: call.status ?? "initiated",
         twilioSid: call.sid,
       }).catch(() => {});
       const rawDelay = typeof sessionSettings.delayBetweenCalls === "number" ? sessionSettings.delayBetweenCalls : 5;
       const delayBetweenCalls = Math.min(Math.max(rawDelay, 0), 30);
-      res.json({ ok: true, callSid: call.sid, phone: e164, name: entry.name, remaining: queue.length - dialed - 1, conferenceName: confName, delayBetweenCalls });
+      res.json({
+        ok: true,
+        callSid: call.sid,
+        phone: e164,
+        name: entry.name,
+        contactId: nextCrmMatch?.contactId,
+        leadId: entry.leadId,
+        leadStatus: entry.leadStatus,
+        company: entry.company,
+        status: call.status ?? "initiated",
+        remaining: queue.length - dialed - 1,
+        conferenceName: confName,
+        delayBetweenCalls,
+      });
     } catch {
       if (createdCallSid) await client.calls(createdCallSid).update({ status: "completed" }).catch(() => {});
       await stopClaimedSession();
@@ -2338,6 +2668,8 @@ router.post("/twilio/dialing/:sessionId/stop", requireAuth, requireFeature("phon
 });
 
 router.get("/twilio/dialing/sessions", requireAuth, requireFeature("phone_system"), async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store, max-age=0");
+  res.setHeader("Pragma", "no-cache");
   try {
     const userId = getAuthUserId(req);
     const actor = await getPhoneOrgContext(userId);
@@ -2361,6 +2693,8 @@ router.get("/twilio/dialing/sessions", requireAuth, requireFeature("phone_system
 });
 
 router.get("/twilio/dialing/:sessionId/attempts", requireAuth, requireFeature("phone_system"), async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store, max-age=0");
+  res.setHeader("Pragma", "no-cache");
   try {
     const actorId = getAuthUserId(req);
     const sessionId = Number(req.params.sessionId);
@@ -2386,8 +2720,8 @@ router.get("/twilio/dialing/:sessionId/attempts", requireAuth, requireFeature("p
       .where(eq(callHistoryTable.dialingSessionId, sessionId))
       .orderBy(asc(callHistoryTable.dialingQueueIndex));
     res.json({ session, attempts });
-  } catch (error) {
-    res.status(500).json({ error: error instanceof Error ? error.message : "Failed to fetch session attempts" });
+  } catch {
+    res.status(500).json({ error: "Failed to fetch session attempts" });
   }
 });
 
@@ -4107,12 +4441,12 @@ async function upsertScreeningContact(userId: string, callerPhone: string, extra
       return match.id;
     }
     const name = extracted?.callerName || callerPhone;
-    const [newContact] = await db.insert(contactsTable).values({
+    const [newContact] = await db.insert(contactsTable).values(withContactIndexes({
       userId,
       name,
       phone: e164,
       company: extracted?.company || "",
-    }).returning();
+    })).returning();
     if (newContact?.id) {
       await db.insert(contactInteractionsTable).values({
         contactId: newContact.id,
@@ -4425,7 +4759,7 @@ router.post("/twilio/pablo/internal-delivery", requireAuth, requireFeature("phon
     senderName: "Pablo PRIME",
     senderUsername: sender?.username ?? null,
     isBot: true,
-    content,
+    content: encryptChatMessage(channelId, content),
   }).returning();
   broadcastChatMessage(channelId, {
     id: message.id,
@@ -4435,7 +4769,7 @@ router.post("/twilio/pablo/internal-delivery", requireAuth, requireFeature("phon
     senderUsername: sender?.username ?? null,
     senderProfileImageUrl: null,
     isBot: true,
-    content: message.content,
+    content,
     createdAt: message.createdAt,
   });
   const label = parsed.data.category === "report" ? "report" : "message";
@@ -4828,6 +5162,60 @@ router.get("/twilio/call-status/:callSid", requireAuth, requireFeature("phone_sy
     const _msg = err instanceof Error ? err.message : "Unknown error";
     console.error("[CalllHome] status error:", _msg);
     res.status(500).json({ error: "Failed to fetch call status" });
+  }
+});
+
+router.post("/twilio/call-details-batch", requireAuth, requireFeature("phone_system"), async (req, res) => {
+  try {
+    const userId = getAuthUserId(req);
+    const input = req.body?.callSids;
+    if (!Array.isArray(input) || input.length === 0 || input.length > 50) {
+      res.status(400).json({ error: "callSids must contain 1 to 50 call IDs" });
+      return;
+    }
+    const callSids = [...new Set(input.filter((value): value is string =>
+      typeof value === "string" && /^CA[0-9a-fA-F]{32}$/.test(value),
+    ))];
+    if (callSids.length === 0) {
+      res.status(400).json({ error: "No valid call IDs" });
+      return;
+    }
+    const rows = await db.select({
+      callSid: callHistoryTable.twilioCallSid,
+      phone: callHistoryTable.recipientNumber,
+      name: callHistoryTable.callerName,
+      status: callHistoryTable.status,
+      direction: callHistoryTable.direction,
+      durationSeconds: callHistoryTable.durationSeconds,
+      conferenceName: callHistoryTable.conferenceName,
+    })
+      .from(callHistoryTable)
+      .where(and(
+        eq(callHistoryTable.userId, userId),
+        inArray(callHistoryTable.twilioCallSid, callSids),
+      ));
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
+    res.setHeader("Pragma", "no-cache");
+    res.json({
+      calls: rows
+        .filter((row) => row.callSid)
+        .map((row) => {
+          const elapsed = Math.max(0, row.durationSeconds ?? 0);
+          return {
+            callSid: row.callSid!,
+            phone: row.phone,
+            name: row.name || "",
+            status: row.status,
+            direction: row.direction,
+            startTime: Date.now() - elapsed * 1000,
+            elapsed,
+            signalLevel: row.status === "in-progress" ? 5 : row.status === "ringing" ? 2 : 1,
+            conferenceName: row.conferenceName ?? undefined,
+          };
+        }),
+    });
+  } catch {
+    res.status(500).json({ error: "Failed to restore authorized call details" });
   }
 });
 
@@ -5674,7 +6062,7 @@ router.post("/twilio/webhook/status", async (req, res) => {
       );
       if (!before && callbackUserId) {
         const recipientNumber = (callDirection === "inbound" ? From : To) || "unknown";
-        const [inserted] = await tx.insert(callHistoryTable).values({
+        const [inserted] = await tx.insert(callHistoryTable).values(withCallHistoryIndexes({
           userId: callbackUserId,
           orgId: callbackOrgId ?? undefined,
           callerName: typeof req.query.contactName === "string" ? req.query.contactName.slice(0, 64) : null,
@@ -5691,7 +6079,7 @@ router.post("/twilio/webhook/status", async (req, res) => {
           ...(callbackConferenceName && { conferenceName: callbackConferenceName }),
           ...(Number.isFinite(parsedDuration) && parsedDuration >= 0 && { durationSeconds: parsedDuration }),
           ...(isTerminal && { endedAt: new Date() }),
-        }).onConflictDoNothing().returning();
+        })).onConflictDoNothing().returning();
         rows = inserted
           ? [inserted]
           : await tx.select().from(callHistoryTable)
@@ -5712,6 +6100,13 @@ router.post("/twilio/webhook/status", async (req, res) => {
 
     if (updated.rows[0]) {
       const c = updated.rows[0];
+      const dialingLead = await resolveDialingSessionLead(
+        c.userId,
+        c.dialingSessionId,
+        c.dialingQueueIndex,
+        c.contactId,
+        c.recipientNumber,
+      );
       if (c.callType.endsWith("_dialing")) {
         const normalizedStatus = String(CallStatus).toLowerCase();
         const outcome: DialerPhoneOutcome | null =
@@ -5731,12 +6126,13 @@ router.post("/twilio/webhook/status", async (req, res) => {
       }
       await recordTelephonyActivity({
         userId: c.userId,
-        orgId: c.orgId ?? null,
+        orgId: dialingLead?.orgId ?? c.orgId ?? null,
         channel: "call",
         direction: (c.direction === "inbound" ? "inbound" : "outbound"),
         phone: c.recipientNumber,
         contactName: c.callerName ?? undefined,
         contactId: c.contactId ?? undefined,
+        leadId: dialingLead?.leadId,
         durationSeconds: c.durationSeconds ?? (CallDuration ? parseInt(CallDuration, 10) : undefined),
           status: c.status,
         twilioSid: CallSid,
@@ -5923,7 +6319,7 @@ router.post("/twilio/webhook/recording", async (req, res) => {
 
       if (voicemailResult.created) {
         await sendMissedCallEmail(userId, fromNumber ?? "unknown", fromName, voicemailResult.vm.id, req);
-        console.log(`[CalllHome] webhook/recording: voicemail created id=${voicemailResult.vm.id} from=${fromNumber} orgId=${orgId}`);
+        console.log(`[CalllHome] webhook/recording: voicemail created id=${voicemailResult.vm.id} orgId=${orgId}`);
       }
       await recordTelephonyActivity({
         userId,
@@ -6015,12 +6411,12 @@ router.post("/twilio/webhook/recording", async (req, res) => {
         }
 
         for (const row of rows) {
-          await tx.update(callHistoryTable).set({
+          await tx.update(callHistoryTable).set(withCallHistoryIndexes({
             recordingUrl: storedRecordingUrl,
             recordingSid: RecordingSid ?? undefined,
             ...(!row.recordingRetainUntil && { recordingRetainUntil: getRetentionDate() }),
             ...(Number.isFinite(Number(RecordingDuration)) && { durationSeconds: Number(RecordingDuration) }),
-          }).where(eq(callHistoryTable.id, row.id));
+          })).where(eq(callHistoryTable.id, row.id));
         }
         const updatedRows = await tx.select().from(callHistoryTable)
           .where(inArray(callHistoryTable.id, rows.map((row) => row.id)));
@@ -6068,9 +6464,16 @@ router.post("/twilio/webhook/recording", async (req, res) => {
           if (transcript) {
             await saveRecordingAnalysis(call.id, contractHighlights, callerEvidence.name);
           }
+          const dialingLead = await resolveDialingSessionLead(
+            call.userId,
+            call.dialingSessionId,
+            call.dialingQueueIndex,
+            call.contactId,
+            call.recipientNumber,
+          );
           await recordTelephonyActivity({
             userId: call.userId,
-            orgId: call.orgId ?? null,
+            orgId: dialingLead?.orgId ?? call.orgId ?? null,
             channel: "call",
             direction: call.direction === "inbound" ? "inbound" : "outbound",
             phone: call.recipientNumber,
@@ -6079,6 +6482,7 @@ router.post("/twilio/webhook/recording", async (req, res) => {
             email: callerEvidence.email,
             company: callerEvidence.company,
             contactId: call.contactId ?? undefined,
+            leadId: dialingLead?.leadId,
             recordingUrl: finalized.storedRecordingUrl,
             body: transcript || undefined,
             summary: summary || undefined,
@@ -6378,11 +6782,11 @@ router.post("/twilio/webhook/sms", async (req, res) => {
         } else {
           const [newContact] = await db
             .insert(contactsTable)
-            .values({
+            .values(withContactIndexes({
               userId,
               name: From,
               phone: e164From,
-            })
+            }))
             .returning();
           contactId = newContact.id;
           fromName = From;
@@ -6475,10 +6879,10 @@ router.post("/twilio/webhook/sms", async (req, res) => {
         note: `Inbound SMS from ${fromName ?? From}: ${Body}`,
       });
     } else if (!userId) {
-      console.warn(`[CalllHome] webhook/sms: could not resolve an unambiguous owner for ${To}; SMS from ${From} not persisted`);
+      console.warn("[CalllHome] webhook/sms: could not resolve an unambiguous owner; inbound SMS not persisted");
     }
 
-    console.log(`[CalllHome] webhook/sms: inbound SMS from ${fromName ?? From} (${From}) to ${To}: ${Body.slice(0, 100)}`);
+    console.log("[CalllHome] webhook/sms: inbound message processed");
     if (isSmsConsentCommand) {
       res.type("text/xml").send("<Response></Response>");
       return;

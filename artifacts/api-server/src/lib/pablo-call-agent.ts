@@ -7,11 +7,16 @@ import {
   secretaryConfigTable,
   type SecretaryConfig,
 } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray, isNull } from "drizzle-orm";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { getOpenAiTextModel } from "./openai-models";
 import { buildPabloOrgIndustryContext, PABLO_CORE_PERSONA } from "./pablo-persona";
 import { resolvePabloOrgContext } from "./pablo-org-context";
+import {
+  contactPhoneIndexCandidates,
+  normalizedPhoneLookup,
+  withContactIndexes,
+} from "./crm-data-indexes";
 
 interface ConversationTurn {
   role: "caller" | "pablo";
@@ -399,11 +404,24 @@ async function createOrUpdateContact(
   info: ExtractedInfo,
   callSid: string,
 ) {
-  const existing = await db
-    .select()
-    .from(contactsTable)
-    .where(and(eq(contactsTable.userId, userId), eq(contactsTable.phone, callerNumber)))
-    .limit(1);
+  const phoneCandidates = contactPhoneIndexCandidates(callerNumber);
+  const indexedContacts = phoneCandidates.length
+    ? await db.select().from(contactsTable).where(and(
+        eq(contactsTable.userId, userId),
+        inArray(contactsTable.phoneIndex, phoneCandidates),
+      )).limit(1)
+    : [];
+  const legacyContacts = indexedContacts.length
+    ? []
+    : await db.select().from(contactsTable).where(and(
+        eq(contactsTable.userId, userId),
+        isNull(contactsTable.phoneIndex),
+      ));
+  const existing = indexedContacts.length
+    ? indexedContacts
+    : legacyContacts.filter((contact) =>
+        normalizedPhoneLookup(contact.phone) === normalizedPhoneLookup(callerNumber),
+      ).slice(0, 1);
 
   let contactId: number;
 
@@ -411,16 +429,16 @@ async function createOrUpdateContact(
     contactId = existing[0].id;
     await db
       .update(contactsTable)
-      .set({
+      .set(withContactIndexes({
         ...(info.callerName && { name: info.callerName }),
         ...(info.company && { company: info.company }),
         ...(info.email && { email: info.email }),
-      })
+      }))
       .where(eq(contactsTable.id, contactId));
   } else {
     const [contact] = await db
       .insert(contactsTable)
-      .values({
+      .values(withContactIndexes({
         userId,
         name: info.callerName || "Unknown Caller",
         phone: callerNumber,
@@ -428,7 +446,7 @@ async function createOrUpdateContact(
         company: info.company || "",
         tag: "pablo-lead",
         dealStage: info.urgency === "high" ? "qualified" : "new",
-      })
+      }))
       .returning();
     contactId = contact.id;
   }

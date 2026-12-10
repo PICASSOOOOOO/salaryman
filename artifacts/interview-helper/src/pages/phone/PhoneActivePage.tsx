@@ -18,13 +18,30 @@ import { cleanupOutboundCalls, selectPredictiveBridgeTarget } from '@/lib/phone-
 import { getTranslationLanguage, getTranslationPreferences, translateFreeText } from '@/lib/translate';
 
 const SESSION_KEY = 'phone_dialing_session';
+const LEAD_STAGE_OPTIONS = [
+  ['new', 'NEW'],
+  ['contacted', 'CONTACTED'],
+  ['qualified', 'QUALIFIED'],
+  ['proposal', 'PROPOSAL'],
+  ['closed_won', 'CLOSED WON'],
+  ['closed_lost', 'CLOSED LOST'],
+] as const;
 
 interface DialingSession {
   id: number;
   mode: string;
   total: number;
   dialed: number;
-  queue?: Array<{ phone: string; name?: string }>;
+  queue?: Array<{
+    phone: string;
+    name?: string;
+    company?: string;
+    contactId?: number;
+    leadId?: number;
+    leadStatus?: string;
+    consentGiven?: boolean;
+  }>;
+  canEditLeadStatus?: boolean;
   concurrency?: number;
   delayBetweenCalls?: number;
   winnerCallSid?: string;
@@ -45,12 +62,34 @@ interface DialingAttempt {
 }
 
 function loadSession(): DialingSession | null {
-  try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null'); } catch { return null; }
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null');
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const session = value as Partial<DialingSession>;
+    if (!Number.isSafeInteger(session.id) || !session.mode) return null;
+    return {
+      id: Number(session.id),
+      mode: String(session.mode).slice(0, 32),
+      total: Number.isSafeInteger(session.total) ? Number(session.total) : 0,
+      dialed: Number.isSafeInteger(session.dialed) ? Number(session.dialed) : 0,
+      canEditLeadStatus: Boolean(session.canEditLeadStatus),
+      concurrency: Number.isSafeInteger(session.concurrency) ? Number(session.concurrency) : undefined,
+      delayBetweenCalls: Number.isSafeInteger(session.delayBetweenCalls) ? Number(session.delayBetweenCalls) : undefined,
+      paused: Boolean(session.paused),
+    };
+  } catch {
+    return null;
+  }
 }
 
 function saveSession(s: DialingSession | null) {
   try {
-    if (s) sessionStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    if (s) {
+      const { id, mode, total, dialed, canEditLeadStatus, concurrency, delayBetweenCalls, paused } = s;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+        id, mode, total, dialed, canEditLeadStatus, concurrency, delayBetweenCalls, paused,
+      }));
+    }
     else sessionStorage.removeItem(SESSION_KEY);
   } catch {}
 }
@@ -143,6 +182,14 @@ export default function PhoneActivePage() {
         if (cancelled) return;
         setDialingAttempts(d.attempts ?? []);
         if (d.session) {
+          const queue = (() => {
+            try {
+              const parsed: unknown = JSON.parse(d.session.queueJson ?? "[]");
+              return Array.isArray(parsed) ? parsed as DialingSession["queue"] : undefined;
+            } catch {
+              return undefined;
+            }
+          })();
           const settings = (() => {
             try { return JSON.parse(d.session.settingsJson ?? '{}') as { winnerCallSid?: string }; }
             catch { return {}; }
@@ -156,6 +203,7 @@ export default function PhoneActivePage() {
             ...prev,
             dialed: d.session.dialedCount ?? prev.dialed,
             total: d.session.totalNumbers ?? prev.total,
+            queue: queue ?? prev.queue,
             winnerCallSid: settings.winnerCallSid,
             paused: prev.paused || sessionStopped,
             error: prev.error ?? (sessionStopped ? 'This dialing session is stopped. Review call history before restarting.' : undefined),
@@ -319,7 +367,20 @@ export default function PhoneActivePage() {
       } else if (d.completed) {
         setDialingSession(null);
       } else if (d.ok && d.callSid) {
-        const newCall: ActiveCall = { callSid: d.callSid, phone: d.phone, name: d.name || '', status: 'queued', startTime: Date.now(), elapsed: 0, direction: 'outbound', conferenceName: d.conferenceName };
+        const newCall: ActiveCall = {
+          callSid: d.callSid,
+          phone: d.phone,
+          name: d.name || '',
+          status: d.status ?? 'queued',
+          startTime: Date.now(),
+          elapsed: 0,
+          direction: 'outbound',
+          conferenceName: d.conferenceName,
+          contactId: d.contactId,
+          leadId: d.leadId,
+          leadStatus: d.leadStatus,
+          company: d.company,
+        };
         setActiveCalls(prev => [...prev, newCall]);
         setDialingSession(prev => prev ? { ...prev, dialed: prev.dialed + 1 } : null);
       } else if (d.skipped) {
@@ -376,6 +437,27 @@ export default function PhoneActivePage() {
       setDialingSession(null);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Could not stop session');
+    }
+  };
+
+  const updateLeadStatus = async (leadId: number, status: string) => {
+    try {
+      const response = await apiFetch(apiUrl(`leads/${leadId}`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || `Could not update CRM lead (${response.status})`);
+      setDialingSession((previous) => previous ? {
+        ...previous,
+        queue: previous.queue?.map((entry) => entry.leadId === leadId ? { ...entry, leadStatus: status } : entry),
+      } : null);
+      setActiveCalls((previous) => previous.map((call) => call.leadId === leadId ? { ...call, leadStatus: status } : call));
+      setError('');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not update CRM lead status');
     }
   };
 
@@ -540,32 +622,60 @@ export default function PhoneActivePage() {
       {dialingSession && dialingAttempts.length > 0 && (
         <PhoneCard style={{ marginBottom: 20 }}>
           <PhoneCardHeader>LIVE NUMBER TRACKING</PhoneCardHeader>
-          <div style={{ overflowX: 'auto' }}>
-            {dialingAttempts.map(attempt => (
-              <div
-                key={attempt.id}
-                style={{
-                  minWidth: 560,
-                  display: 'grid',
-                  gridTemplateColumns: '36px minmax(170px, 1fr) 110px 80px 90px',
-                  gap: 10,
-                  alignItems: 'center',
-                  padding: '10px 14px',
-                  borderBottom: `1px solid ${slate(0.08)}`,
-                  fontSize: '0.52rem',
-                }}
-              >
-                <span style={{ color: slate(0.45) }}>#{(attempt.queueIndex ?? 0) + 1}</span>
-                <span style={{ color: slate(0.85) }}>
-                  {attempt.name || 'Unknown'} · {formatPhone(attempt.phone)}
-                </span>
-                <span style={{ color: statusColor(attempt.status) }}>{statusLabel(attempt.status)}</span>
-                <span style={{ color: slate(0.6) }}>{formatDuration(attempt.durationSeconds ?? 0)}</span>
-                <span style={{ color: attempt.recordingSid || attempt.recordingUrl ? primary(0.9) : slate(0.4) }}>
-                  {attempt.recordingSid || attempt.recordingUrl ? 'RECORDED' : attempt.status === 'answered' || attempt.status === 'in-progress' ? 'RECORDING' : '—'}
-                </span>
-              </div>
-            ))}
+          <div style={{ overflowX: 'hidden' }}>
+            {dialingAttempts.map((attempt) => {
+              const crmLead = dialingSession.queue?.[attempt.queueIndex ?? -1];
+              const stage = crmLead?.leadStatus;
+              const recording = attempt.recordingSid || attempt.recordingUrl
+                ? 'RECORDED'
+                : attempt.status === 'answered' || attempt.status === 'in-progress'
+                  ? 'RECORDING'
+                  : '—';
+              return isMobile ? (
+                <div key={attempt.id} style={{ padding: 12, borderBottom: `1px solid ${slate(0.08)}`, display: 'grid', gap: 8 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '0.58rem', color: slate(0.85), overflowWrap: 'anywhere' }}>
+                      #{(attempt.queueIndex ?? 0) + 1} · {attempt.name || 'Unknown'}
+                    </div>
+                    <div style={{ marginTop: 3, fontSize: '0.46rem', color: slate(0.5), overflowWrap: 'anywhere' }}>{formatPhone(attempt.phone)}</div>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: '0.4rem' }}>
+                    <span style={{ color: statusColor(attempt.status), border: `1px solid ${statusColor(attempt.status)}`, borderRadius: 999, padding: '3px 7px' }}>
+                      {statusLabel(attempt.status)}
+                    </span>
+                    {stage && (
+                      <span style={{ color: primary(0.8), border: `1px solid ${primary(0.2)}`, borderRadius: 999, padding: '3px 7px' }}>
+                        LEAD · {stage.replace('_', ' ').toUpperCase()}
+                      </span>
+                    )}
+                    <span style={{ color: slate(0.55) }}>{formatDuration(attempt.durationSeconds ?? 0)}</span>
+                    <span style={{ color: attempt.recordingSid || attempt.recordingUrl ? primary(0.9) : slate(0.4) }}>{recording}</span>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  key={attempt.id}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '30px minmax(0, 1fr) 95px 105px 70px 80px',
+                    gap: 8,
+                    alignItems: 'center',
+                    padding: '10px 14px',
+                    borderBottom: `1px solid ${slate(0.08)}`,
+                    fontSize: '0.48rem',
+                  }}
+                >
+                  <span style={{ color: slate(0.45) }}>#{(attempt.queueIndex ?? 0) + 1}</span>
+                  <span style={{ color: slate(0.85), minWidth: 0, overflowWrap: 'anywhere' }}>
+                    {attempt.name || 'Unknown'} · {formatPhone(attempt.phone)}
+                  </span>
+                  <span style={{ color: statusColor(attempt.status) }}>{statusLabel(attempt.status)}</span>
+                  <span style={{ color: primary(0.7) }}>{stage ? stage.replace('_', ' ').toUpperCase() : '—'}</span>
+                  <span style={{ color: slate(0.6) }}>{formatDuration(attempt.durationSeconds ?? 0)}</span>
+                  <span style={{ color: attempt.recordingSid || attempt.recordingUrl ? primary(0.9) : slate(0.4) }}>{recording}</span>
+                </div>
+              );
+            })}
           </div>
         </PhoneCard>
       )}
@@ -606,6 +716,11 @@ export default function PhoneActivePage() {
               const isRinging = c.status === 'ringing';
               const showTransfer = transferTarget === c.callSid;
               const isExpanded = expandedCall === c.callSid;
+              const crmLead = dialingSession?.queue?.find((entry) =>
+                c.leadId ? entry.leadId === c.leadId : entry.phone === c.phone,
+              );
+              const leadId = c.leadId ?? crmLead?.leadId;
+              const leadStatus = crmLead?.leadStatus ?? c.leadStatus ?? 'new';
               return (
                 <div key={c.callSid || i} style={{
                   borderBottom: `1px solid ${slate(0.06)}`,
@@ -694,6 +809,43 @@ export default function PhoneActivePage() {
                         )}
                       </div>
                     </div>
+                    {leadId && (
+                      <div style={{
+                        marginLeft: isMobile ? 0 : 58,
+                        marginTop: 8,
+                        padding: '8px 10px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        border: `1px solid ${primary(0.16)}`,
+                        borderRadius: 6,
+                        background: primary(0.025),
+                      }}>
+                        <span style={{ fontSize: '0.38rem', letterSpacing: '0.12em', color: primary(0.7) }}>CRM LEAD</span>
+                        {c.company && <span style={{ fontSize: '0.45rem', color: slate(0.55) }}>{c.company}</span>}
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.4rem', color: slate(0.55) }}>
+                          STAGE
+                          <select
+                            aria-label={`CRM lead stage for ${c.name || c.phone}`}
+                            value={leadStatus}
+                            disabled={!dialingSession?.canEditLeadStatus}
+                            onChange={(event) => void updateLeadStatus(leadId, event.target.value)}
+                            style={{
+                              maxWidth: isMobile ? 150 : 180,
+                              padding: '5px 7px',
+                              border: `1px solid ${slate(0.18)}`,
+                              borderRadius: 4,
+                              background: 'white',
+                              color: slate(0.85),
+                              fontSize: '0.43rem',
+                            }}
+                          >
+                            {LEAD_STAGE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                    )}
                     {isLive && <CallWaveformVisualizer active={!c.muted && !c.onHold} color={c.onHold ? warning : slate} />}
 
                     {isExpanded && (

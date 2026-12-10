@@ -1,5 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { randomBytes } from "crypto";
+import { userEmailLookupCondition } from "../lib/user-email-index";
+import { orgInviteEmailLookupCondition, orgMemberInviteEmailLookupCondition } from "../lib/org-invite-email-index";
 import {
   db,
   organizationsTable,
@@ -260,7 +262,7 @@ router.get("/me/job-offers", async (req, res) => {
   const userFirstName = (req.user.firstName ?? "").toLowerCase();
 
   const candidateConds = [eq(orgInvitesTable.inviteUsername, userId)];
-  if (userEmail) candidateConds.push(eq(orgInvitesTable.inviteEmail, userEmail));
+  if (userEmail) candidateConds.push(orgInviteEmailLookupCondition(userEmail));
   if (userFirstName) candidateConds.push(eq(orgInvitesTable.inviteUsername, userFirstName));
 
   const now = new Date();
@@ -1032,6 +1034,7 @@ router.post("/orgs/:orgId/invite", async (req, res) => {
       orgId,
       invitedByUserId: userId,
       inviteEmail: email ? String(email).toLowerCase().trim() : null,
+      inviteEmailIndex: email ? String(email).toLowerCase().trim() : null,
       inviteUsername: username ? String(username).trim() : null,
       token,
       status: "pending",
@@ -1058,7 +1061,7 @@ router.post("/orgs/:orgId/invite", async (req, res) => {
     const lookupUsername = username ? String(username).trim() : null;
     let invitedUser: { id: string } | undefined;
     if (lookupEmail) {
-      [invitedUser] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, lookupEmail)).limit(1);
+      [invitedUser] = await db.select({ id: usersTable.id }).from(usersTable).where(userEmailLookupCondition(lookupEmail)).limit(1);
     }
     if (!invitedUser && lookupUsername) {
       [invitedUser] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, lookupUsername)).limit(1);
@@ -1189,6 +1192,7 @@ router.post("/orgs/invite/accept", async (req, res) => {
       status: "active",
       invitedByUserId: invite.invitedByUserId,
       inviteEmail: invite.inviteEmail,
+      inviteEmailIndex: invite.inviteEmail,
       joinedAt: new Date(),
       ...(invite.offeredTitle ? { title: invite.offeredTitle } : {}),
       ...(invite.offeredDepartment ? { department: invite.offeredDepartment } : {}),
@@ -1359,7 +1363,7 @@ router.post("/orgs/:orgId/members", async (req, res) => {
   const existingUser = await db
     .select({ id: usersTable.id })
     .from(usersTable)
-    .where(eq(usersTable.email, cleanEmail))
+    .where(userEmailLookupCondition(cleanEmail))
     .limit(1);
 
   const targetUserId = existingUser[0]?.id ?? `pending_${randomBytes(8).toString("hex")}`;
@@ -1376,7 +1380,7 @@ router.post("/orgs/:orgId/members", async (req, res) => {
   const emailMember = await db
     .select()
     .from(orgMembersTable)
-    .where(and(eq(orgMembersTable.orgId, orgId), eq(orgMembersTable.inviteEmail, cleanEmail)));
+    .where(and(eq(orgMembersTable.orgId, orgId), orgMemberInviteEmailLookupCondition(cleanEmail)));
 
   if (emailMember.length > 0) {
     res.status(409).json({ error: "A member with this email already exists in this organization" }); return;
@@ -1393,6 +1397,7 @@ router.post("/orgs/:orgId/members", async (req, res) => {
     salary: salaryVal,
     memberType: assignType,
     inviteEmail: cleanEmail,
+    inviteEmailIndex: cleanEmail,
     invitedByUserId: callerId,
     status: isRegistered ? "active" : "invited",
     joinedAt: isRegistered ? new Date() : null,

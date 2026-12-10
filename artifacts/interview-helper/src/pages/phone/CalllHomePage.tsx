@@ -35,8 +35,8 @@ const PhoneNumbersPage = lazy(() => import('./PhoneNumbersPage'));
 
 const TABS: { key: TabKey; label: string; icon: React.ReactNode; emphasized?: boolean }[] = [
   { key: 'cmd', label: 'PHONE', icon: <Phone size={12} />, emphasized: true },
-  { key: 'dial', label: 'AUTODIALER', icon: <Zap size={12} />, emphasized: true },
-  { key: 'auto', label: 'DIALING SESSIONS', icon: <Activity size={12} />, emphasized: true },
+  { key: 'dial', label: 'DIAL PAD', icon: <Zap size={12} />, emphasized: true },
+  { key: 'auto', label: 'AUTODIALER', icon: <Activity size={12} />, emphasized: true },
   { key: 'cc', label: 'OUTBOUND CENTER', icon: <Headphones size={12} />, emphasized: true },
   { key: 'contacts', label: 'CONTACTS', icon: <Users size={12} /> },
   { key: 'sms', label: 'SMS', icon: <MessageSquare size={12} /> },
@@ -80,7 +80,7 @@ const VALID_TABS = new Set<TabKey>(['cmd','contacts','dial','live','log','rec','
 function getInitialTab(): TabKey {
   const p = new URLSearchParams(window.location.search).get('tab');
   if (p === 'live') return 'cmd';
-  return p && VALID_TABS.has(p as TabKey) ? (p as TabKey) : 'cmd';
+  return p && VALID_TABS.has(p as TabKey) ? (p as TabKey) : 'auto';
 }
 
 export default function CalllHomePage() {

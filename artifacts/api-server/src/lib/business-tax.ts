@@ -195,15 +195,15 @@ export async function runBusinessIncomeTaxAudit(): Promise<{ period: string; ass
 
       assessed++;
       totalTax += taxAmount;
-      console.log(`[BusinessTax] ${userId} | city=${cityId} | profit=${netProfit} | tax=${taxAmount}`);
+      console.log("[BusinessTax] user assessment recorded");
     } catch (err) {
-      console.error(`[BusinessTax] Error auditing userId=${userId}:`, err instanceof Error ? err.message : err);
+      console.error("[BusinessTax] user assessment failed", err instanceof Error ? err.name : "UnknownError");
     }
   }
 
   // Record that this period has been audited.
   await setLastAuditPeriod(period);
-  console.log(`[BusinessTax] Audit complete: period=${period} assessed=${assessed} totalTax=${totalTax} skipped=${skipped}`);
+  console.log(`[BusinessTax] Audit complete: period=${period} assessed=${assessed} skipped=${skipped}`);
   return { period, assessed, totalTax, skipped };
 }
 
@@ -283,7 +283,7 @@ export async function flushPendingBusinessTax(
     if (salary >= tax) {
       // Full settlement: deduct from the salary blob. No debt written.
       salary -= tax;
-      console.log(`[BusinessTax] flush paid: userId=${userId} tax=${tax}`);
+      console.log("[BusinessTax] full flush completed");
     } else {
       // Partial settlement: drain salary to 0, write remainder as debt.
       const paid = salary;
@@ -299,7 +299,7 @@ export async function flushPendingBusinessTax(
           totalDebtAccrued: sql`${playerLedgerTable.totalDebtAccrued} + ${remainder}`,
         })
         .where(eq(playerLedgerTable.userId, userId));
-      console.log(`[BusinessTax] flush partial: userId=${userId} paid=${paid} debt=${remainder}`);
+      console.log("[BusinessTax] partial flush completed");
     }
   }
 

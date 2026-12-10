@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import express, { type Express } from "express";
 import cookieParser from "cookie-parser";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { accountIdentitiesTable, db, sessionsTable, usersTable } from "@workspace/db";
 import { authMiddleware } from "../middlewares/authMiddleware";
 
@@ -74,6 +74,11 @@ function buildApp(): Express {
 
 const app = buildApp();
 
+type IdentityInsert = Omit<typeof accountIdentitiesTable.$inferInsert, "providerEmailIndex">;
+function indexedIdentity(value: IdentityInsert) {
+  return { ...value, providerEmailIndex: value.providerEmail ?? null };
+}
+
 async function clearTestData() {
   await db.delete(accountIdentitiesTable).where(and(
     eq(accountIdentitiesTable.provider, "replit"),
@@ -117,8 +122,8 @@ async function completeLink(
 
 beforeAll(async () => {
   await db.insert(usersTable).values([
-    { id: TEST_USER.id, email: TEST_USER.email },
-    { id: OTHER_USER.id, email: OTHER_USER.email },
+    { id: TEST_USER.id, email: TEST_USER.email, emailIndex: TEST_USER.email },
+    { id: OTHER_USER.id, email: OTHER_USER.email, emailIndex: OTHER_USER.email },
   ]).onConflictDoNothing();
 });
 
@@ -153,12 +158,13 @@ describe("Replit sign-in email linking", () => {
 
   it("requires a second verified Replit identity and exposes it as one linked email", async () => {
     const email = `linked-${randomUUID()}@example.test`;
+    const subject = `replit-sub-${randomUUID()}`;
     const start = await beginLink();
     expect(start.location).toContain("https://replit.com/oidc/auth");
     expect(start.location).toContain("code_challenge=link-challenge");
     expect(start.cookies).toHaveLength(5);
 
-    oidcState.claims = { sub: `replit-sub-${randomUUID()}`, email, email_verified: true };
+    oidcState.claims = { sub: subject, email, email_verified: true };
     await request(app)
       .get("/api/auth/replit/callback?code=test-code&state=link-state")
       .set("Cookie", start.cookies)
@@ -169,6 +175,15 @@ describe("Replit sign-in email linking", () => {
     expect(status.body.linkedEmails).toHaveLength(1);
     expect(status.body.linkedEmails[0].email).toBe(email);
     expect(status.body.remainingSlots).toBe(1);
+
+    const raw = await db.execute(sql`
+      SELECT provider_email, provider_email_index
+      FROM account_identities WHERE provider_user_id = ${subject}
+    `);
+    const stored = raw.rows[0] as Record<string, unknown>;
+    expect(String(stored.provider_email)).toMatch(/^app:v2:/);
+    expect(String(stored.provider_email_index)).toMatch(/^[A-Za-z0-9_-]+:[a-f0-9]{64}$/);
+    expect(stored.provider_email).not.toBe(email);
   });
 
   it("rejects unverified email claims without attaching an identity", async () => {
@@ -206,12 +221,12 @@ describe("Replit sign-in email linking", () => {
 
   it("rejects an email already linked to another account without merging identities", async () => {
     const linkedEmail = `linked-elsewhere-${randomUUID()}@example.test`;
-    await db.insert(accountIdentitiesTable).values({
+    await db.insert(accountIdentitiesTable).values(indexedIdentity({
       userId: OTHER_USER.id,
       provider: "replit",
       providerUserId: `other-sub-${randomUUID()}`,
       providerEmail: linkedEmail,
-    });
+    }));
     const subject = `attempted-sub-${randomUUID()}`;
     const response = await completeLink(subject, linkedEmail);
     expect(response.headers.location).toContain("replit_email_error=email_in_use");
@@ -222,21 +237,32 @@ describe("Replit sign-in email linking", () => {
     expect(identities).toHaveLength(0);
   });
 
+  it("keeps legacy plaintext linked-email conflicts blocked during migration", async () => {
+    const legacyEmail = `legacy-linked-${randomUUID()}@example.test`;
+    await db.execute(sql`
+      INSERT INTO account_identities (user_id, provider, provider_user_id, provider_email)
+      VALUES (${OTHER_USER.id}, 'replit', ${`legacy-sub-${randomUUID()}`}, ${legacyEmail})
+    `);
+
+    const response = await completeLink(`legacy-conflict-${randomUUID()}`, legacyEmail);
+    expect(response.headers.location).toContain("replit_email_error=email_in_use");
+  });
+
   it("rejects a fourth email after the primary and two linked identities", async () => {
     const start = await beginLink();
     await db.insert(accountIdentitiesTable).values([
-      {
+      indexedIdentity({
         userId: TEST_USER.id,
         provider: "replit",
         providerUserId: `linked-one-${randomUUID()}`,
         providerEmail: `one-${randomUUID()}@example.test`,
-      },
-      {
+      }),
+      indexedIdentity({
         userId: TEST_USER.id,
         provider: "replit",
         providerUserId: `linked-two-${randomUUID()}`,
         providerEmail: `two-${randomUUID()}@example.test`,
-      },
+      }),
     ]);
     oidcState.claims = {
       sub: `fourth-${randomUUID()}`,
@@ -255,12 +281,12 @@ describe("Replit sign-in email linking", () => {
 
   it("rejects a Replit identity already linked to another SALARYMAN account", async () => {
     const subject = `owned-by-other-${randomUUID()}`;
-    await db.insert(accountIdentitiesTable).values({
+    await db.insert(accountIdentitiesTable).values(indexedIdentity({
       userId: OTHER_USER.id,
       provider: "replit",
       providerUserId: subject,
       providerEmail: `other-linked-${randomUUID()}@example.test`,
-    });
+    }));
     const response = await completeLink(subject, `new-email-${randomUUID()}@example.test`);
     expect(response.headers.location).toContain("replit_email_error=identity_in_use");
     const [identity] = await db.select().from(accountIdentitiesTable).where(and(
@@ -282,12 +308,12 @@ describe("Replit sign-in email linking", () => {
 
   it("routes a linked identity back to the original account and marks its sessions", async () => {
     const subject = `same-account-${randomUUID()}`;
-    await db.insert(accountIdentitiesTable).values({
+    await db.insert(accountIdentitiesTable).values(indexedIdentity({
       userId: TEST_USER.id,
       provider: "replit",
       providerUserId: subject,
       providerEmail: `same-account-${randomUUID()}@example.test`,
-    });
+    }));
     oidcState.claims = {
       sub: subject,
       email: `same-account-${randomUUID()}@example.test`,
@@ -330,19 +356,75 @@ describe("Replit sign-in email linking", () => {
     await db.delete(usersTable).where(eq(usersTable.id, subject));
   });
 
+  it("encrypts new primary emails and resolves later sign-ins through the blind index", async () => {
+    const subject = `encrypted-primary-${randomUUID()}`;
+    const linkedSubject = `encrypted-primary-link-${randomUUID()}`;
+    const email = `encrypted-primary-${randomUUID()}@example.test`;
+    oidcState.claims = { sub: subject, email, email_verified: true, exp: 1_900_000_000 };
+
+    await request(app)
+      .get("/api/callback?code=test-code&state=normal-state")
+      .set("Cookie", ["code_verifier=normal-verifier", "nonce=normal-nonce", "state=normal-state"])
+      .expect(302);
+    let [session] = vi.mocked(createSession).mock.calls.at(-1) ?? [];
+    expect(session?.user.id).toBe(subject);
+    expect(session?.user.email).toBe(email);
+
+    const raw = await db.execute(sql`
+      SELECT email, email_index FROM users WHERE id = ${subject}
+    `);
+    const stored = raw.rows[0] as Record<string, unknown>;
+    expect(String(stored.email)).toMatch(/^app:v2:/);
+    expect(String(stored.email_index)).toMatch(/^[A-Za-z0-9_-]+:[a-f0-9]{64}$/);
+    expect(stored.email).not.toBe(email);
+
+    oidcState.claims = { sub: linkedSubject, email, email_verified: true, exp: 1_900_000_000 };
+    await request(app)
+      .get("/api/callback?code=test-code&state=normal-state")
+      .set("Cookie", ["code_verifier=normal-verifier", "nonce=normal-nonce", "state=normal-state"])
+      .expect(302);
+    [session] = vi.mocked(createSession).mock.calls.at(-1) ?? [];
+    expect(session?.user.id).toBe(subject);
+
+    await db.delete(usersTable).where(eq(usersTable.id, subject));
+  });
+
+  it("converts a legacy plaintext primary email when its owner signs in", async () => {
+    const legacyUserId = `legacy-email-${randomUUID()}`;
+    const email = `legacy-primary-${randomUUID()}@example.test`;
+    await db.execute(sql`
+      INSERT INTO users (id, email) VALUES (${legacyUserId}, ${email})
+    `);
+    const subject = `legacy-email-signin-${randomUUID()}`;
+    oidcState.claims = { sub: subject, email, email_verified: true, exp: 1_900_000_000 };
+
+    await request(app)
+      .get("/api/callback?code=test-code&state=normal-state")
+      .set("Cookie", ["code_verifier=normal-verifier", "nonce=normal-nonce", "state=normal-state"])
+      .expect(302);
+
+    const raw = await db.execute(sql`
+      SELECT email, email_index FROM users WHERE id = ${legacyUserId}
+    `);
+    const stored = raw.rows[0] as Record<string, unknown>;
+    expect(String(stored.email)).toMatch(/^app:v2:/);
+    expect(String(stored.email_index)).toMatch(/^[A-Za-z0-9_-]+:[a-f0-9]{64}$/);
+    await db.delete(usersTable).where(eq(usersTable.id, legacyUserId));
+  });
+
   it("only removes a linked sign-in belonging to the current account", async () => {
-    const [ownLink] = await db.insert(accountIdentitiesTable).values({
+    const [ownLink] = await db.insert(accountIdentitiesTable).values(indexedIdentity({
       userId: TEST_USER.id,
       provider: "replit",
       providerUserId: `own-${randomUUID()}`,
       providerEmail: `own-${randomUUID()}@example.test`,
-    }).returning({ id: accountIdentitiesTable.id });
-    const [otherLink] = await db.insert(accountIdentitiesTable).values({
+    })).returning({ id: accountIdentitiesTable.id });
+    const [otherLink] = await db.insert(accountIdentitiesTable).values(indexedIdentity({
       userId: OTHER_USER.id,
       provider: "replit",
       providerUserId: `other-${randomUUID()}`,
       providerEmail: `other-${randomUUID()}@example.test`,
-    }).returning({ id: accountIdentitiesTable.id });
+    })).returning({ id: accountIdentitiesTable.id });
 
     await request(app).delete(`/api/auth/replit/emails/${otherLink.id}`).expect(404);
     await request(app).delete(`/api/auth/replit/emails/${ownLink.id}`).expect(200);
@@ -353,12 +435,12 @@ describe("Replit sign-in email linking", () => {
   it("ends the current app session when its linked identity is removed", async () => {
     const subject = `current-session-${randomUUID()}`;
     const sessionId = `linked-session-${TEST_USER.id}`;
-    const [link] = await db.insert(accountIdentitiesTable).values({
+    const [link] = await db.insert(accountIdentitiesTable).values(indexedIdentity({
       userId: TEST_USER.id,
       provider: "replit",
       providerUserId: subject,
       providerEmail: `current-session-${randomUUID()}@example.test`,
-    }).returning({ id: accountIdentitiesTable.id });
+    })).returning({ id: accountIdentitiesTable.id });
     await db.insert(sessionsTable).values({
       sid: sessionId,
       sess: { user: { id: TEST_USER.id, email: TEST_USER.email }, access_token: "test" },
@@ -377,12 +459,12 @@ describe("Replit sign-in email linking", () => {
   it("expires existing SALARYMAN sessions when their linked Replit sign-in is removed", async () => {
     const subject = `revoked-${randomUUID()}`;
     const sessionId = `linked-session-${TEST_USER.id}`;
-    await db.insert(accountIdentitiesTable).values({
+    await db.insert(accountIdentitiesTable).values(indexedIdentity({
       userId: TEST_USER.id,
       provider: "replit",
       providerUserId: subject,
       providerEmail: `revoked-${randomUUID()}@example.test`,
-    });
+    }));
     await db.insert(sessionsTable).values({
       sid: sessionId,
       sess: {

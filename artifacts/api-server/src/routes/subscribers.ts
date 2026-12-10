@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db, subscribersTable } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
 import { getUncachableResendClient } from "../lib/resend";
+import { subscriberEmailCondition, subscriberEmailIndex } from "../lib/email-data-index";
 
 const router: IRouter = Router();
 
@@ -18,19 +20,29 @@ router.post("/subscribers", async (req, res) => {
     return;
   }
 
+  let inserted = false;
   try {
-    await db.insert(subscribersTable).values({
-      email: normalized,
-      source: source ?? "cover",
+    inserted = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${normalized}))`);
+      const [existing] = await tx.select({ id: subscribersTable.id })
+        .from(subscribersTable)
+        .where(subscriberEmailCondition(normalized))
+        .limit(1);
+      if (existing) return false;
+      await tx.insert(subscribersTable).values({
+        email: normalized,
+        emailIndex: subscriberEmailIndex(normalized),
+        source: source ?? "cover",
+      });
+      return true;
     });
   } catch (err) {
-    const pgCode = (err as { code?: string })?.code;
-    if (pgCode === "23505") {
-      res.json({ ok: true, alreadySubscribed: true, message: "You're already on the list!" });
-      return;
-    }
-    console.error("subscribers insert error:", err);
+    console.error("subscribers insert error:", err instanceof Error ? err.name : "UnknownError");
     res.status(500).json({ error: "Something went wrong. Please try again." });
+    return;
+  }
+  if (!inserted) {
+    res.json({ ok: true, alreadySubscribed: true, message: "You're already on the list!" });
     return;
   }
 
@@ -53,7 +65,7 @@ router.post("/subscribers", async (req, res) => {
       `,
     });
   } catch (emailErr) {
-    console.warn("subscribers: welcome email failed for", normalized, emailErr);
+    console.warn("subscribers: welcome email failed", emailErr instanceof Error ? emailErr.name : "UnknownError");
   }
 
   res.json({ ok: true, alreadySubscribed: false, message: "You're on the list!" });
