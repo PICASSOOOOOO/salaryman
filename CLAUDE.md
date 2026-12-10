@@ -1,0 +1,66 @@
+# salaryman — project rules for Claude Code
+
+salaryman.io, by Picasso AI LLC. Read this before every task.
+
+## Deployments: PU and PTU
+- Two deployments: **PU** (live, stable only) and **PTU** (testing, next version).
+- New features land on **PTU first**. PU only gets a feature once it's stable.
+- Keep PU clean: anything experimental sits behind a PTU-only flag.
+- The site shows a version badge (e.g. `ALPHA v24.6`). The version number is what tells PU and PTU apart.
+  **Never show the letters "PU" or "PTU" anywhere on the site.**
+- Keep the version number in sync with deployments. Bump it with every update.
+- Goal: move from ALPHA to BETA by v30 (otherwise v40).
+
+## Priorities
+1. The post-quantum cryptography security upgrade comes before all other work.
+2. The main features are the feature priority:
+   - **CALLL HOME / CRM:** the dialer and CRM.
+   - **PABLO PRIME:** automation, with every bot consolidated into it.
+   - **PABLO AI:** the chat. Making PABLO smart is a priority: better answers, better use of context and tools.
+   - **SALARYMAN:** the office sim, on PTU only.
+3. Everything else comes after these.
+
+## Hosting
+Moving off Replit to Cloudflare + Render. Replit is a stopgap until the new host is tested.
+Don't add new Replit-only dependencies.
+
+## Main features
+- **THE OFFICE:** the homepage after the intro page. It's the workspace: 9-grid widgets, START WORK menu.
+  Its settings are the organization's settings.
+- **SALARYMAN:** a new widget, the office sim (below). Self-contained: its settings and features exist only inside it.
+- **CALLL HOME / CRM:** calling and CRM. Keep its professional look.
+- **PABLO PRIME:** the single automation bot. All bots consolidate here. Style it to the PABLO AI standard ("looks expensive").
+- **PABLO AI:** the chat. This is the style standard for the major features.
+- **PABLO DECK** (same as Cyber Deck): the app developer, where My Apps are built.
+- Show only current labels. Old codenames are archived in code, never shown on the site.
+- No duplicates: every feature has one home.
+
+## SALARYMAN — the office sim
+- **A new widget named SALARYMAN** in THE OFFICE. PTU only for now, behind a PTU-only flag. PU must not load it.
+- **Self-contained:** every SALARYMAN setting and feature lives inside the SALARYMAN widget and is found nowhere else
+  on the site: no menu entries, pages, settings or shortcuts for it outside the widget.
+- Web-only until salaryman is funded for a Steam version. Build it as the base code for that future game.
+- **Look:** 2D overhead, green-on-black monochrome ASCII. Simple shapes. Styled differently from every other widget.
+- **Player:** starts as a simple object, then picks girl or boy in formal dress. Keep it practical.
+- **NPCs:** each has an ASCII-art profile picture in the same style, shown beside their lines in a dialog box.
+- **Terminals:** in-sim terminals open the SALARYMAN widget's own settings and features, inside the widget.
+  The organization's settings stay in THE OFFICE; the sim doesn't copy them.
+- **No overlap:** nothing in the sim repeats a regular salaryman feature.
+- **What it simulates:** communications, meetings, supervision, hierarchy, privacy, education, mini games, break time,
+  order, direction, tips, training.
+- **Existing game work carries over, not restarted:** rules, hierarchy, room privacy, office access, real-time wages,
+  economy and wealth paths, story and replicant lore, solarpunk decay, the tower and Shadow Tower, floors, basement,
+  shops, lobby, the secretary NPC, rivalries. Sources: `.agents/memory/` (game notes), `pygame_sim/`,
+  `godot/office-client/`. Treat these as the design source and port them.
+- Old codenames (ECHO-7, RECALL-6, CORTEX-1 and so on) can be reused as names for terminals, rooms or clearance levels.
+
+### How to build it
+- **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
+  from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.
+- Build in thin vertical slices: get one working and tested on PTU before starting the next.
+- After each slice, open PTU in a browser (Playwright) and play it to confirm it works. Don't rely on reading the code.
+
+## Working rules
+- Ask before deleting files, changing deployment or DNS settings, or anything touching PU.
+- Commit each working step with a clear message.
+- Keep secrets out of the repo. No `.env` in commits.
