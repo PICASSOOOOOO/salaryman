@@ -1,0 +1,85 @@
+# SALARYMAN Render Cutover Runbook (Fast-Path)
+
+Branch: `hosting-move` (do not push cutover changes to `main` until verified).
+Keep Replit live as fallback throughout the switch.
+
+## Compatibility Reality Check (Before Switch Day)
+
+1. **Replit Object Storage will NOT work from Render.**
+   `object-storage-backends.ts` authenticates and signs URLs through the Replit container sidecar at `http://127.0.0.1:1106`, which does not exist on Render. Every file upload/download against Replit storage fails off Replit with `ECONNREFUSED`.
+   - Without Cloudflare R2 configured, the server still boots (`objectStorage=disabled`), but file storage endpoints will fail until R2 env vars (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`) are set and objects are copied.
+2. **Replit Auth (OIDC) on `salaryman.io` via Render has a strict caveat.**
+   - The OIDC flow uses PKCE (`ISSUER_URL=https://replit.com/oidc`, `client_id=REPL_ID`, `redirect_uri=https://salaryman.io/api/callback`) with no client secret or local sidecar.
+   - `replit.com/oidc` only accepts callback hosts registered/verified on that Repl. `salaryman-ptu.onrender.com` will be rejected by Replit Auth.
+   - For `salaryman.io` on Render PU, Replit Auth can only keep working while `salaryman.io` remains linked on the Repl and Replit continues to treat it as verified. Do not delete the Repl or remove `salaryman.io` from Replit until external Clerk is live. Test login immediately after DNS flip and keep Clerk migration next in queue.
+3. **Replit Connectors (Resend email) and Replit AI Proxy will NOT work on Render.**
+   - Replace Replit AI proxy vars with direct `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`.
+   - `artifacts/api-server/src/lib/resend.ts` relies on `REPLIT_CONNECTORS_HOSTNAME` + `REPL_IDENTITY`/`WEB_REPL_RENEWAL` and remains `disabled` on Render until direct Resend support is approved.
+
+## Render PU Environment Variables (Names Only)
+
+### Core (set in Render PU)
+- `DATABASE_URL` (Render PU PostgreSQL connection string — include `?sslmode=require` if using an External URL)
+- `PUBLIC_BASE_URL` (`https://salaryman.io`)
+- `SALARYMAN_CHANNEL` (`PU`)
+- `SALARYMAN_VERSION` (`24.6`)
+- `NODE_ENV` (`production`)
+- `PORT` (`8080`)
+- `REPL_ID` (copied from Replit environment — required for temporary Replit Auth OIDC)
+- `ISSUER_URL` (optional; defaults to `https://replit.com/oidc`)
+
+### Copy from Replit Secrets (Required for Existing Data & Sessions)
+- `APP_DATA_ENCRYPTION_KEYRING` (must match production so encrypted DB rows remain readable)
+- `APP_DATA_ENCRYPTION_ACTIVE_KEY_ID` (if set in Replit)
+- `SESSION_SECRET`
+- `OWNER_EMAILS`
+
+### Copy from Replit Secrets (Payments, Phone, Integrations)
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_PRO_PRICE_ID` (and any `STRIPE_PRICE_*` vars set in Replit)
+- `TWILIO_ACCOUNT_SID`
+- `TWILIO_AUTH_TOKEN`
+- `TWILIO_PHONE_NUMBER`
+- `TWILIO_API_KEY_SID`
+- `TWILIO_API_KEY_SECRET`
+- `TWILIO_TWIML_APP_SID`
+- `GITHUB_TOKEN` (or `GITHUB_PUSH_TOKEN`, for feedback issue sync)
+- `ELEVENLABS_API_KEY`
+- `REPLICATE_API_TOKEN`
+- `DISCORD_WEBHOOK_URL`
+- Any active feature secrets already in use (e.g. `GUEST_TOKEN_SECRET`, `BOT_ENCRYPTION_KEY`, `ORG_RECORDS_ENCRYPTION_KEY`, `SOCIAL_CREDENTIALS_ENCRYPTION_KEY`, `OAUTH_STATE_SECRET`, `DISCORD_OAUTH_CLIENT_ID`/`SECRET`, `GITHUB_OAUTH_CLIENT_ID_PROD`/`SECRET_PROD`, `GMAIL_OAUTH_CLIENT_ID`/`SECRET`, `LINKEDIN_OAUTH_CLIENT_ID`/`SECRET`, `NANO_BANANA_API_KEY`, `FAL_KEY`, `GUSTO_API_KEY`, `OPENCLAW_GATEWAY_URL`/`TOKEN`)
+
+### Direct Non-Replit Replacements (Add in Render)
+- `OPENAI_API_KEY` (replaces `AI_INTEGRATIONS_OPENAI_*`)
+- `ANTHROPIC_API_KEY` (replaces `AI_INTEGRATIONS_ANTHROPIC_*`)
+- When enabling file storage on Render: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PRIVATE_PREFIX` (`private`), `R2_PUBLIC_PREFIXES` (`public`)
+
+### Do NOT Copy (Replit-Only — Non-Functional on Render)
+- `AI_INTEGRATIONS_OPENAI_API_KEY`, `AI_INTEGRATIONS_OPENAI_BASE_URL`
+- `AI_INTEGRATIONS_ANTHROPIC_API_KEY`, `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`
+- `PRIVATE_OBJECT_DIR`, `PUBLIC_OBJECT_SEARCH_PATHS`, `DEFAULT_OBJECT_STORAGE_BUCKET_ID`
+- `REPLIT_CONNECTORS_HOSTNAME`, `REPL_IDENTITY`, `WEB_REPL_RENEWAL`
+- `REPLIT_DEV_DOMAIN`, `REPLIT_DOMAINS`, `REPLIT_DEPLOYMENT_URL`
+
+## Switch-Day Steps
+
+1. **Verify PTU first:** Confirm `salaryman-ptu` deploys cleanly from `hosting-move`, passes `/api/healthz`, and logs the expected `[Startup] Integrations: ...` line.
+2. **Prepare Render PU service:** Create `salaryman-pu` (Docker, branch `hosting-move`, Health Check Path `/api/healthz`, auto-deploy off) and its dedicated Render PostgreSQL database. Configure all Render PU env vars listed above.
+3. **Maintenance window:** Pause writes/deploys on Replit production so no rows change during dump/restore.
+4. **Migrate database:** From a shell with Replit production `DATABASE_URL` set (and `pg_dump`/`pg_restore`/`psql` available), run:
+   ```bash
+   ./scripts/migrate-db-to-render.sh "<RENDER_PU_EXTERNAL_DATABASE_URL>"
+   ```
+   Confirm the script exits 0 with `OK: Verified matching row counts across <N> public tables.`
+5. **Deploy Render PU:** Trigger a manual deploy of `salaryman-pu` from `hosting-move`. Confirm schema push succeeds, `[Startup] Integrations:` shows expected enabled services, and `GET /api/healthz` returns `{"status":"ok"}`.
+6. **Attach `salaryman.io` on Render PU & switch Cloudflare DNS:** Add `salaryman.io` as a custom domain in Render PU, then update Cloudflare DNS for `salaryman.io` to point to Render PU. Leave `salaryman.io` configured on Replit during the temporary Replit Auth window.
+7. **Post-switch smoke checks:**
+   - `https://salaryman.io/api/healthz` returns `{"status":"ok"}`
+   - Sign in and sign out at `https://salaryman.io` (verifies Replit Auth callback + encrypted session + `APP_DATA_ENCRYPTION_KEYRING`)
+   - Load existing encrypted user/org/CRM records
+   - Verify Stripe webhook delivery and Twilio voice/SMS webhooks still hit `https://salaryman.io` cleanly
+
+## Rollback
+
+If anything fails (especially Replit Auth callback on `salaryman.io`), point Cloudflare DNS for `salaryman.io` back to Replit immediately. Replit's deployment and database remain untouched as fallback.
