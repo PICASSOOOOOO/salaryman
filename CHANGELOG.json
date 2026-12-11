@@ -2084,5 +2084,14 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v24.7",
+    "date": "2026-12-11",
+    "commitHash": "dfc28ab6e5be5a0347930dea5e516b8aaffce314",
+    "changes": [
+      "1999: MIDI instrument input (play and record notes, CC and pitch bend into any lane)",
+      "1999: original engine packs — FM6, ANALOG, ACID, KIT 8, KIT 9, BREAKS — with presets"
+    ]
   }
 ]
