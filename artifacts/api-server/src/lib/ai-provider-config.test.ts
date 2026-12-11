@@ -10,7 +10,7 @@ import {
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { getObjectStorageStatus } from "./object-storage-backends";
-import { formatStartupIntegrationsLine } from "./startup-integrations";
+import { formatStartupIntegrationsLine, logStartupIntegrations } from "./startup-integrations";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -90,12 +90,30 @@ describe("provider configuration and off-Replit fallbacks", () => {
     vi.stubEnv("AI_INTEGRATIONS_ANTHROPIC_API_KEY", "");
     vi.stubEnv("AI_INTEGRATIONS_ANTHROPIC_BASE_URL", "");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("XAI_API_KEY", "");
     vi.stubEnv("STRIPE_SECRET_KEY", "");
 
     const line = formatStartupIntegrationsLine();
     expect(line).toContain("[Startup] Integrations:");
     expect(line).toContain("openai=enabled(direct)");
     expect(line).toContain("anthropic=disabled");
+    expect(line).toContain("xai=disabled");
     expect(line).toContain("stripe=disabled");
+  });
+
+  it("warns once at startup when xAI is disabled without printing secrets", () => {
+    vi.stubEnv("XAI_API_KEY", "");
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    logStartupIntegrations();
+    logStartupIntegrations();
+
+    const xaiWarnings = warning.mock.calls.filter(([message]) =>
+      String(message).includes("xAI disabled"),
+    );
+    expect(xaiWarnings).toHaveLength(1);
+    expect(String(xaiWarnings[0][0])).toContain("XAI_API_KEY");
+    expect(String(xaiWarnings[0][0])).not.toContain("secret-value");
+    warning.mockRestore();
   });
 });

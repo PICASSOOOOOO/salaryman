@@ -8,6 +8,7 @@ export interface IntegrationStatusSummary {
   auth: string;
   openai: string;
   anthropic: string;
+  xai: string;
   objectStorage: string;
   stripe: string;
   twilio: string;
@@ -19,9 +20,12 @@ export interface IntegrationStatusSummary {
   appDataKeyring: string;
 }
 
+let xaiDisabledWarningLogged = false;
+
 export function getIntegrationStatusSummary(): IntegrationStatusSummary {
   const openaiConfig = tryResolveOpenAIClientConfig();
   const anthropicConfig = tryResolveAnthropicClientConfig();
+  const xaiEnabled = Boolean(process.env.XAI_API_KEY?.trim());
   const storage = getObjectStorageStatus();
 
   const stripeEnabled = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
@@ -68,6 +72,7 @@ export function getIntegrationStatusSummary(): IntegrationStatusSummary {
     auth: authStatus,
     openai: openaiConfig ? `enabled(${openaiConfig.source})` : "disabled",
     anthropic: anthropicConfig ? `enabled(${anthropicConfig.source})` : "disabled",
+    xai: xaiEnabled ? "enabled" : "disabled",
     objectStorage: storage.enabled ? `enabled(${storage.provider})` : "disabled",
     stripe: stripeEnabled ? "enabled" : "disabled",
     twilio: twilioEnabled ? "enabled" : "disabled",
@@ -98,6 +103,10 @@ export function logStartupIntegrations(): IntegrationStatusSummary {
   }
   if (summary.anthropic === "disabled") {
     console.warn("[Startup] Anthropic disabled — set ANTHROPIC_API_KEY (or AI_INTEGRATIONS_ANTHROPIC_API_KEY + BASE_URL) to enable.");
+  }
+  if (summary.xai === "disabled" && !xaiDisabledWarningLogged) {
+    xaiDisabledWarningLogged = true;
+    console.warn("[Startup] xAI disabled — set XAI_API_KEY to enable live web/X search in PABLO PRIME.");
   }
   if (summary.resend === "enabled(misconfigured)") {
     console.warn("[Startup] Direct Resend requires RESEND_FROM_EMAIL when RESEND_API_KEY is set.");

@@ -5,7 +5,7 @@ import { getOpenAiTextModel, OPENAI_FALLBACK_TEXT_MODEL } from "./openai-models"
 import { validateOpenClawGatewayUrl } from "./openclaw-transport";
 
 export type RequestType = "code" | "chat" | "analysis" | "creative" | "general";
-export type ModelProvider = "claude" | "gpt" | "openclaw";
+export type ModelProvider = "claude" | "gpt" | "openclaw" | "grok";
 
 export interface RouterResult {
   provider: ModelProvider;
@@ -151,12 +151,109 @@ function selectModel(type: RequestType): RouterResult {
   }
 }
 
+const GROK_SEARCH_MODEL = "grok-4.7";
+const XAI_API_BASE_URL = "https://api.x.ai/v1";
+
+export function isLiveSearchRequest(text: string): boolean {
+  const liveSearchPatterns = [
+    /\b(?:search|look up|find|check)\b.{0,80}\b(?:web|internet|online|x|twitter|tweets?|posts?)\b/i,
+    /\b(?:web|internet|online|x|twitter)\b.{0,60}\b(?:search|posts?|tweets?|latest|current|live)\b/i,
+    /\b(?:latest|current|today|right now|breaking|live)\b.{0,60}\b(?:news|prices?|events?|updates?|releases?|polic(?:y|ies)|posts?|tweets?|trends?)\b/i,
+    /\b(?:news|prices?|events?|updates?|releases?|polic(?:y|ies)|posts?|tweets?|trends?)\b.{0,60}\b(?:latest|current|today|right now|breaking|live)\b/i,
+  ];
+  return liveSearchPatterns.some((pattern) => pattern.test(text));
+}
+
+function grokSearchRoute(type: RequestType): RouterResult {
+  return {
+    provider: "grok",
+    model: GROK_SEARCH_MODEL,
+    agentName: "PABLO PRIME",
+    agentShort: "PABLO PRIME",
+    requestType: type,
+  };
+}
+
+function xaiConfigured(): boolean {
+  return Boolean(process.env.XAI_API_KEY?.trim());
+}
+
 export function routeRequest(userText: string): RouterResult {
   const type = classifyRequest(userText);
+  if (xaiConfigured() && isLiveSearchRequest(userText)) {
+    return grokSearchRoute(type);
+  }
   return selectModel(type);
 }
 
 type StreamChunk = { content?: string; done?: boolean; error?: string; agent?: RouterResult };
+
+async function tryGrokLiveSearchStream(
+  userMessages: Array<{ role: "user" | "assistant" | "system"; content: string }>,
+  systemPrompt: string,
+  onChunk: (chunk: StreamChunk) => void,
+): Promise<void> {
+  const apiKey = process.env.XAI_API_KEY?.trim();
+  if (!apiKey) throw new Error("Grok live search is not configured");
+
+  const response = await fetch(`${XAI_API_BASE_URL}/responses`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: GROK_SEARCH_MODEL,
+      input: [
+        ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
+        ...userMessages.map(({ role, content }) => ({ role, content })),
+      ],
+      tools: [{ type: "web_search" }, { type: "x_search" }],
+      stream: true,
+    }),
+  });
+  if (!response.ok || !response.body) {
+    throw new Error("Grok live search request failed");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const processBlock = (block: string) => {
+    const payload = block.split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("\n");
+    if (!payload || payload === "[DONE]") return;
+    let event: { type?: string; delta?: unknown };
+    try {
+      event = JSON.parse(payload) as { type?: string; delta?: unknown };
+    } catch {
+      return;
+    }
+    if (event.type === "response.failed" || event.type === "error") {
+      throw new Error("Grok live search failed");
+    }
+    if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
+      onChunk({ content: event.delta });
+    }
+  };
+
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) processBlock(block);
+      if (done) break;
+    }
+    if (buffer.trim()) processBlock(buffer);
+  } finally {
+    reader.releaseLock();
+  }
+  onChunk({ done: true });
+}
 
 async function tryOpenclawStream(
   userMessages: Array<{ role: "user" | "assistant" | "system"; content: string }>,
@@ -258,16 +355,22 @@ export async function streamWithRouter(
   const route = routeRequest(lastUserMsg);
 
   if (options.preferProvider) {
-    route.provider = options.preferProvider;
-    if (options.preferProvider === "claude") {
+    if (options.preferProvider === "grok") {
+      if (xaiConfigured() && isLiveSearchRequest(lastUserMsg)) {
+        Object.assign(route, grokSearchRoute(route.requestType));
+      }
+    } else {
+      route.provider = options.preferProvider;
+    }
+    if (route.provider === "claude") {
       route.model = "claude-sonnet-4-6";
       route.agentName = "CORTEX-1";
       route.agentShort = "CORTEX-1";
-    } else if (options.preferProvider === "openclaw") {
+    } else if (route.provider === "openclaw") {
       route.model = "openclaw-gateway";
       route.agentName = "CLAW-7";
       route.agentShort = "CLAW-7";
-    } else {
+    } else if (route.provider === "gpt") {
       route.model = getOpenAiTextModel();
       route.agentName = "SWIFT-3";
       route.agentShort = "SWIFT-3";
@@ -277,7 +380,7 @@ export async function streamWithRouter(
   const maxTokens = options.maxTokens ?? 8192;
 
   const openclawUp = await isOpenclawAvailable();
-  if (openclawUp && route.provider !== "openclaw") {
+  if (openclawUp && route.provider !== "openclaw" && route.provider !== "grok") {
     route.provider = "openclaw";
     route.model = "openclaw-gateway";
     route.agentName = "CLAW-7";
@@ -349,7 +452,17 @@ export async function streamWithRouter(
   const RETRY_COUNT = 1;
   const RETRY_DELAY_MS = 500;
 
-  if (route.provider === "openclaw") {
+  if (route.provider === "grok") {
+    try {
+      await withRetry(
+        () => tryGrokLiveSearchStream(userMessages, systemPrompt, onChunk),
+        RETRY_COUNT, RETRY_DELAY_MS, "Grok live search",
+      );
+    } catch {
+      console.error("Grok live search failed after retry.");
+      onChunk({ error: "Live web and X search is temporarily unavailable. Please try again in a moment." });
+    }
+  } else if (route.provider === "openclaw") {
     try {
       await withRetry(
         () => tryOpenclawStream(userMessages, systemPrompt, maxTokens, onChunk),
