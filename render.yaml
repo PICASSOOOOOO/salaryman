@@ -36,6 +36,14 @@ services:
         fromDatabase:
           name: salaryman-ptu-db
           property: connectionString
+      - key: DATABASE_SSL_MODE
+        value: no-verify
+      - key: AUTH_PROVIDER
+        value: clerk
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
       - key: OBJECT_STORAGE_PROVIDER
         value: r2
       - key: R2_PRIVATE_PREFIX
@@ -123,6 +131,14 @@ services:
         fromDatabase:
           name: salaryman-pu-db
           property: connectionString
+      - key: DATABASE_SSL_MODE
+        value: no-verify
+      - key: AUTH_PROVIDER
+        value: clerk
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
       - key: OBJECT_STORAGE_PROVIDER
         value: r2
       - key: R2_PRIVATE_PREFIX

@@ -15,6 +15,13 @@ import {
   type SessionData,
 } from "../lib/replit-auth";
 import {
+  getClerkAuthConfig,
+  isClerkAuthConfigured,
+  resolveAuthProvider,
+  upsertClerkUser,
+  verifyClerkSessionToken,
+} from "../lib/clerk-auth";
+import {
   addUserToGuild,
   buildDiscordAuthUrl,
   discordConfigured,
@@ -190,6 +197,20 @@ async function upsertReplitUser(claims: Record<string, unknown>) {
   });
 }
 
+router.get("/auth/config", (_req, res) => {
+  try {
+    const provider = resolveAuthProvider();
+    if (provider === "clerk" && isClerkAuthConfigured()) {
+      const { publishableKey } = getClerkAuthConfig();
+      res.json({ provider: "clerk", clerkPublishableKey: publishableKey });
+      return;
+    }
+    res.json({ provider });
+  } catch {
+    res.json({ provider: "replit" });
+  }
+});
+
 router.get("/auth/user", (req, res) => {
   res.json({
     user: req.isAuthenticated()
@@ -205,8 +226,59 @@ router.get("/auth/user", (req, res) => {
   });
 });
 
+router.post("/auth/clerk/exchange", async (req: Request, res: Response) => {
+  if (resolveAuthProvider() !== "clerk" || !isClerkAuthConfigured()) {
+    res.status(404).json({ error: "External Clerk auth is not enabled on this deployment." });
+    return;
+  }
+
+  const authHeader = req.headers.authorization ?? "";
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const bodyToken = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+  const token = bodyToken || bearerToken;
+  if (!token) {
+    res.status(400).json({ error: "Missing Clerk session token." });
+    return;
+  }
+
+  try {
+    const profile = await verifyClerkSessionToken(token);
+    const { user } = await upsertClerkUser(profile);
+    const sessionData: SessionData = {
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        profileImageUrl: user.profileImageUrl,
+        username: user.username,
+      },
+      access_token: "clerk-session",
+    };
+    const sid = await createSession(sessionData);
+    setSessionCookie(res, sid);
+    res.json({
+      ok: true,
+      user: sessionData.user,
+      returnTo: getSafeOidcReturnTo(req.body?.returnTo),
+    });
+  } catch (error) {
+    console.warn(
+      "[Clerk Auth] Token exchange failed:",
+      error instanceof Error ? error.message : String(error),
+    );
+    res.status(401).json({ error: "Unable to verify Clerk sign-in." });
+  }
+});
+
 router.get("/login", async (req: Request, res: Response) => {
   try {
+    const returnTo = getSafeOidcReturnTo(req.query.returnTo);
+    if (resolveAuthProvider() === "clerk") {
+      res.redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+      return;
+    }
+
     // The local preview proxy can serve the iframe from loopback while the
     // browser-reachable OIDC callback is the public *.replit.dev host. Start
     // the flow on that public host so the PKCE cookies and callback share a
@@ -215,7 +287,7 @@ router.get("/login", async (req: Request, res: Response) => {
     const configuredPublicOrigin = getConfiguredPublicBaseUrl();
     if (isLoopbackHost(getVisibleHost(req)) && configuredPublicOrigin) {
       const publicLogin = new URL("/api/login", configuredPublicOrigin);
-      publicLogin.searchParams.set("returnTo", getSafeOidcReturnTo(req.query.returnTo));
+      publicLogin.searchParams.set("returnTo", returnTo);
       res.redirect(publicLogin.href);
       return;
     }
@@ -304,6 +376,10 @@ router.get("/callback", async (req: Request, res: Response) => {
 router.get("/logout", async (req: Request, res: Response) => {
   const returnTo = getSafeOidcReturnTo(req.query.returnTo);
   await clearSession(res, getSessionId(req));
+  if (resolveAuthProvider() === "clerk") {
+    res.redirect(`/sign-out?returnTo=${encodeURIComponent(returnTo)}`);
+    return;
+  }
   try {
     const config = await getOidcConfig();
     const postLogoutRedirectUrl = new URL(returnTo, `${getOrigin(req)}/`).href;

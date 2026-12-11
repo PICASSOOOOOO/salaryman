@@ -8,10 +8,9 @@ Keep Replit live as fallback throughout the switch.
 1. **Replit Object Storage will NOT work from Render.**
    `object-storage-backends.ts` authenticates and signs URLs through the Replit container sidecar at `http://127.0.0.1:1106`, which does not exist on Render. Every file upload/download against Replit storage fails off Replit with `ECONNREFUSED`.
    - Without Cloudflare R2 configured, the server still boots (`objectStorage=disabled`), but file storage endpoints will fail until R2 env vars (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`) are set and objects are copied.
-2. **Replit Auth (OIDC) on `salaryman.io` via Render has a strict caveat.**
-   - The OIDC flow uses PKCE (`ISSUER_URL=https://replit.com/oidc`, `client_id=REPL_ID`, `redirect_uri=https://salaryman.io/api/callback`) with no client secret or local sidecar.
-   - `replit.com/oidc` only accepts callback hosts registered/verified on that Repl. `salaryman-ptu.onrender.com` will be rejected by Replit Auth.
-   - For `salaryman.io` on Render PU, Replit Auth can only keep working while `salaryman.io` remains linked on the Repl and Replit continues to treat it as verified. Do not delete the Repl or remove `salaryman.io` from Replit until external Clerk is live. Test login immediately after DNS flip and keep Clerk migration next in queue.
+2. **Authentication on Render: External Clerk (recommended) or temporary Replit Auth.**
+   - **External Clerk (recommended for PTU and PU):** Set `AUTH_PROVIDER=clerk`, `CLERK_PUBLISHABLE_KEY`, and `CLERK_SECRET_KEY` from your own Clerk dashboard (do NOT copy Replit-managed Clerk keys). `/api/login` routes to `/sign-in`, verifies the Clerk session token server-side via `@clerk/backend`, matches existing SALARYMAN users by verified email (preserving `user.id`, orgs, roles, FIAT, CRM, and encrypted data), and mints the existing PostgreSQL `sid` cookie so all API routes and WebSockets work unchanged.
+   - **Temporary Replit Auth fallback (PU `salaryman.io` only):** `replit.com/oidc` rejects `salaryman-ptu.onrender.com`, and only works on `salaryman.io` while `salaryman.io` remains linked on the Repl. Do not delete the Repl or remove `salaryman.io` from Replit until external Clerk is live.
 3. **Replit Connectors (Resend email) and Replit AI Proxy will NOT work on Render.**
    - Replace Replit AI proxy vars with direct `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`.
    - `artifacts/api-server/src/lib/resend.ts` relies on `REPLIT_CONNECTORS_HOSTNAME` + `REPL_IDENTITY`/`WEB_REPL_RENEWAL` and remains `disabled` on Render until direct Resend support is approved.
@@ -27,7 +26,10 @@ Keep Replit live as fallback throughout the switch.
 - `SALARYMAN_VERSION` (`24.6`)
 - `NODE_ENV` (`production`)
 - `PORT` (`8080`)
-- `REPL_ID` (copied from Replit environment — required for temporary Replit Auth OIDC)
+- `AUTH_PROVIDER` (`clerk` for external Clerk — recommended; or `replit` for temporary Replit Auth fallback on `salaryman.io`)
+- `CLERK_PUBLISHABLE_KEY` (from your own Clerk application, when `AUTH_PROVIDER=clerk`)
+- `CLERK_SECRET_KEY` (from your own Clerk application, when `AUTH_PROVIDER=clerk`)
+- `REPL_ID` (only if using temporary Replit Auth fallback)
 - `ISSUER_URL` (optional; defaults to `https://replit.com/oidc`)
 
 ### Copy from Replit Secrets (Required for Existing Data & Sessions)

@@ -1,9 +1,11 @@
 import { tryResolveAnthropicClientConfig } from "@workspace/integrations-anthropic-ai/config";
 import { tryResolveOpenAIClientConfig } from "@workspace/integrations-openai-ai-server/config";
 import { validateAppDataKeyring } from "./app-data-crypto";
+import { isClerkAuthConfigured, resolveAuthProvider } from "./clerk-auth";
 import { getObjectStorageStatus } from "./object-storage-backends";
 
 export interface IntegrationStatusSummary {
+  auth: string;
   openai: string;
   anthropic: string;
   objectStorage: string;
@@ -37,6 +39,18 @@ export function getIntegrationStatusSummary(): IntegrationStatusSummary {
   const replicateEnabled = Boolean(process.env.REPLICATE_API_TOKEN?.trim());
   const replitAuthEnabled = Boolean(process.env.REPL_ID?.trim());
 
+  let authStatus = "disabled";
+  try {
+    const provider = resolveAuthProvider();
+    if (provider === "clerk") {
+      authStatus = isClerkAuthConfigured() ? "enabled(clerk)" : "disabled";
+    } else {
+      authStatus = replitAuthEnabled ? "enabled(replit)" : "disabled";
+    }
+  } catch {
+    authStatus = "disabled";
+  }
+
   let keyringEnabled = false;
   try {
     validateAppDataKeyring();
@@ -46,6 +60,7 @@ export function getIntegrationStatusSummary(): IntegrationStatusSummary {
   }
 
   return {
+    auth: authStatus,
     openai: openaiConfig ? `enabled(${openaiConfig.source})` : "disabled",
     anthropic: anthropicConfig ? `enabled(${anthropicConfig.source})` : "disabled",
     objectStorage: storage.enabled ? `enabled(${storage.provider})` : "disabled",
