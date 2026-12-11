@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { getOwnerEmailRecipients } from "../lib/owner-email-recipients";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 
 const router = Router();
 
