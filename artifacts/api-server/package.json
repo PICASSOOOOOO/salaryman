@@ -14,6 +14,7 @@
     "health:phone:daily": "PHONE_HEALTH_ALWAYS_EMAIL=1 tsx ./src/scripts/phone-health-check.ts",
     "health:all": "tsx ./src/scripts/connection-health-check.ts",
     "smoke:r2": "tsx ./src/scripts/r2-storage-smoke.ts",
+    "rotate:data-keys": "tsx ./src/scripts/rotate-app-data-keys.ts",
     "seed:org-seat-prices": "tsx ./src/scripts/seed-org-seat-prices.ts",
     "audit:site": "tsx ./src/scripts/site-audit-check.ts",
     "reset:development": "RESET_DEVELOPMENT=CONFIRM tsx ./src/scripts/reset-development.ts"
