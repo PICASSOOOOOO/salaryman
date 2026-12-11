@@ -338,10 +338,13 @@ export async function completeSocialOAuth(stateValue: string, code: string): Pro
       updatedAt: new Date(),
     }).where(eq(socialConnectionsTable.id, row.id));
   } catch (error) {
-    const message = error instanceof Error ? error.message.slice(0, 500) : "OAuth connection failed.";
-    await db.update(socialConnectionsTable).set({ status: "error", lastError: message, updatedAt: new Date() })
+    await db.update(socialConnectionsTable).set({
+      status: "error",
+      lastError: "OAuth connection failed.",
+      updatedAt: new Date(),
+    })
       .where(eq(socialConnectionsTable.id, row.id));
-    throw error;
+    throw new Error("OAuth connection failed.");
   }
   return { provider: state.provider, userId: state.userId };
 }

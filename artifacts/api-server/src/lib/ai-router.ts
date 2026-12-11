@@ -356,7 +356,7 @@ export async function streamWithRouter(
         RETRY_COUNT, RETRY_DELAY_MS, "OpenClaw"
       );
     } catch (err) {
-      console.error("OpenClaw gateway failed (after retry), falling back to Claude:", err);
+      console.error("OpenClaw gateway failed after retry; falling back to Claude.");
       route.provider = "claude";
       route.model = "claude-sonnet-4-6";
       route.agentName = "CORTEX-1";
@@ -365,7 +365,7 @@ export async function streamWithRouter(
       try {
         await withRetry(tryClaudeStream, RETRY_COUNT, RETRY_DELAY_MS, "Claude");
       } catch (claudeErr) {
-        console.error("Claude also failed (after retry), falling back to GPT:", claudeErr);
+        console.error("Claude failed after retry; falling back to GPT.");
         route.provider = "gpt";
         route.model = getOpenAiTextModel();
         route.agentName = "SWIFT-3";
@@ -374,7 +374,7 @@ export async function streamWithRouter(
         try {
           await withRetry(tryGptStream, RETRY_COUNT, RETRY_DELAY_MS, "GPT");
         } catch (gptErr) {
-          console.error("All providers failed (after retries):", gptErr);
+          console.error("All AI providers failed after retries.");
           onChunk({ error: "All AI services are temporarily unavailable. Please try again in a moment." });
         }
       }
@@ -383,7 +383,7 @@ export async function streamWithRouter(
     try {
       await withRetry(tryClaudeStream, RETRY_COUNT, RETRY_DELAY_MS, "Claude");
     } catch (err) {
-      console.error("Claude failed (after retry), falling back to GPT:", err);
+      console.error("Claude failed after retry; falling back to GPT.");
       route.provider = "gpt";
       route.model = getOpenAiTextModel();
       route.agentName = "SWIFT-3";
@@ -392,7 +392,7 @@ export async function streamWithRouter(
       try {
         await withRetry(tryGptStream, RETRY_COUNT, RETRY_DELAY_MS, "GPT");
       } catch (fallbackErr) {
-        console.error("GPT fallback also failed (after retry):", fallbackErr);
+        console.error("GPT fallback failed after retry.");
         onChunk({ error: "All AI services are temporarily unavailable. Please try again in a moment." });
       }
     }
@@ -400,7 +400,7 @@ export async function streamWithRouter(
     try {
       await withRetry(tryGptStream, RETRY_COUNT, RETRY_DELAY_MS, "GPT");
     } catch (err) {
-      console.error("GPT failed (after retry), falling back to Claude:", err);
+      console.error("GPT failed after retry; falling back to Claude.");
       route.provider = "claude";
       route.model = "claude-sonnet-4-6";
       route.agentName = "CORTEX-1";
@@ -409,7 +409,7 @@ export async function streamWithRouter(
       try {
         await withRetry(tryClaudeStream, RETRY_COUNT, RETRY_DELAY_MS, "Claude");
       } catch (fallbackErr) {
-        console.error("Claude fallback also failed (after retry):", fallbackErr);
+        console.error("Claude fallback failed after retry.");
         onChunk({ error: "All AI services are temporarily unavailable. Please try again in a moment." });
       }
     }

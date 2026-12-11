@@ -11,7 +11,7 @@ import {
 import { and, eq, ilike, sql } from "drizzle-orm";
 import { getOpenAiTextModel } from "../lib/openai-models";
 import { isSensitivePabloMemory } from "../lib/pablo-chat-memory";
-import { decryptPabloMemory, encryptPabloMemory } from "../lib/user-data-text-crypto";
+import { encryptPabloMemory } from "../lib/user-data-text-crypto";
 
 const router: IRouter = Router();
 
@@ -184,17 +184,7 @@ async function execTool(
       if (privacyMode) {
         return "Privacy mode is enabled; Pablo memory is disabled.";
       }
-      const rows = await db.select({
-        kind: pabloMemoriesTable.kind,
-        content: pabloMemoriesTable.content,
-        source: pabloMemoriesTable.source,
-      })
-        .from(pabloMemoriesTable).where(eq(pabloMemoriesTable.userId, userId))
-        .orderBy(sql`${pabloMemoriesTable.weight} DESC`, sql`${pabloMemoriesTable.createdAt} DESC`).limit(30);
-      if (rows.length === 0) return "Nothing remembered yet.";
-      return rows.map((m) =>
-        `- (${m.kind}) ${decryptPabloMemory(userId, m.source, m.content)}`
-      ).join("\n");
+      return "Stored memory is withheld from model context to protect personal data.";
     }
     case "save_memory": {
       if (privacyMode) {
@@ -212,7 +202,7 @@ async function execTool(
         kind,
         source: "agent",
       });
-      return `Remembered: ${content}`;
+      return "Memory saved.";
     }
     default:
       return `Unknown tool: ${name}`;

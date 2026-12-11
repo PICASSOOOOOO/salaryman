@@ -11,7 +11,6 @@ import {
   organizationsTable,
   balanceSheetTxTable,
   agentProjectsTable,
-  pabloMemoriesTable,
   salarymanSavesTable,
   worldBusinessesTable,
   playerNetWorthSnapshotsTable,
@@ -20,7 +19,6 @@ import {
 import { eq, desc, and, inArray, sql, gte } from "drizzle-orm";
 import { getPabloTaxSnapshot, FIAT_PER_USD, GOLD_OZ_PER_USD } from "../lib/pablo-tax";
 import { ensureFiatAccounts } from "../lib/fiat-wallet";
-import { decryptPabloMemory } from "../lib/user-data-text-crypto";
 
 type SaveBlob = Record<string, unknown>;
 const num = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
@@ -58,7 +56,6 @@ router.get("/wallet/snapshot", async (req: Request, res: Response) => {
     userRows,
     memberships,
     projectRows,
-    memoryRows,
     latestSaves,
     goldAccounts,
     netWorthRows,
@@ -94,10 +91,6 @@ router.get("/wallet/snapshot", async (req: Request, res: Response) => {
       .where(eq(agentProjectsTable.userId, userId))
       .orderBy(desc(agentProjectsTable.updatedAt))
       .limit(12),
-    db.select().from(pabloMemoriesTable)
-      .where(eq(pabloMemoriesTable.userId, userId))
-      .orderBy(sql`${pabloMemoriesTable.weight} DESC`, desc(pabloMemoriesTable.createdAt))
-      .limit(8),
     db.select({ data: salarymanSavesTable.data, updatedAt: salarymanSavesTable.lastSavedAt, slotIndex: salarymanSavesTable.slotIndex })
       .from(salarymanSavesTable)
       .where(eq(salarymanSavesTable.userId, userId))
@@ -247,13 +240,7 @@ router.get("/wallet/snapshot", async (req: Request, res: Response) => {
     projects,
     bio: {
       summary: bioParts.join(" "),
-      memories: userRows[0]?.pabloPrivacyMode
-        ? []
-        : memoryRows.map((m) => ({
-            content: decryptPabloMemory(m.userId, m.source, m.content),
-            kind: m.kind,
-            weight: m.weight,
-          })),
+      memories: [],
     },
     bank: {
       accounts: accounts.map((a) => ({ id: a.id, kind: a.kind, label: a.label, balance: a.balance, currency: a.currency })),

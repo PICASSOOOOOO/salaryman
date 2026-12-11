@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getPabloHistorySearchTerms, isSensitivePabloMemory, shouldSearchPabloHistory } from "./pablo-chat-memory";
+import {
+  getPabloChatMemoryContext,
+  getPabloHistorySearchTerms,
+  isSensitivePabloMemory,
+  shouldSearchPabloHistory,
+} from "./pablo-chat-memory";
 
 describe("Pablo past-conversation lookup", () => {
   it("recognizes direct questions about earlier chats", () => {
@@ -21,5 +26,9 @@ describe("Pablo past-conversation lookup", () => {
     expect(isSensitivePabloMemory("password is example-only")).toBe(true);
     expect(isSensitivePabloMemory("access_token: example-only")).toBe(true);
     expect(isSensitivePabloMemory("A harmless note about the office")).toBe(false);
+  });
+
+  it("does not decrypt stored personal memory into an AI prompt", async () => {
+    await expect(getPabloChatMemoryContext("user-1", "remember my details")).resolves.toBe("");
   });
 });

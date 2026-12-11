@@ -231,7 +231,7 @@ async function executeStrategySignals(
               };
             }
           } catch (err) {
-            console.warn(`[ThinkorSwim Bot ${botId}] Option chain greeks fetch failed for ${symbol} (proceeding without greeks):`, err);
+            console.warn("[ThinkorSwim] Option metrics unavailable; continuing without them.");
           }
         }
 
@@ -305,7 +305,7 @@ async function executeStrategySignals(
                 openLegs = [singleLeg];
               }
             } catch (err) {
-              console.error(`[ThinkorSwim Bot ${botId}] Options order failed for ${symbol}:`, err);
+              console.error("[ThinkorSwim] Option order operation failed.");
               await onMessage({ platform: "thinkorswim", externalUserId: "system",
                 text: `[TRADE_ERROR] Failed to place ${strategy.strategyType} order for ${symbol}: ${err}` });
               continue;
@@ -378,7 +378,7 @@ async function executeStrategySignals(
                 orderId = result.orderId;
               }
             } catch (err) {
-              console.error(`[ThinkorSwim Bot ${botId}] Equity order placement failed:`, err);
+              console.error("[ThinkorSwim] Equity order operation failed.");
               await onMessage({
                 platform: "thinkorswim",
                 externalUserId: "system",
@@ -419,7 +419,7 @@ async function executeStrategySignals(
           text: `[TRADE_EXECUTED] ${modeTag} ${assetTag} ${signal.action} ${signal.suggestedQuantity}x ${executedSymbol} @ $${executedPrice.toFixed(2)} | Strategy: ${strategy.strategyType} | Confidence: ${(signal.confidence * 100).toFixed(0)}% | ${signal.reason}`,
         });
       } catch (err) {
-        console.error(`[ThinkorSwim Bot ${botId}] Strategy error for ${symbol}:`, err);
+        console.error("[ThinkorSwim] Strategy operation failed.");
       }
     }
   }
@@ -523,7 +523,7 @@ async function checkOpenPositions(
       try {
         bracket = await getBracketState(botId, creds, account.schwabAccountHash!, trade.orderId!);
       } catch (err) {
-        console.warn(`[ThinkorSwim Bot ${botId}] Bracket check failed for trade ${trade.id}:`, err);
+        console.warn("[ThinkorSwim] Bracket check failed.");
         continue; // don't act on a position whose broker state is unknown
       }
       if (bracket.entryDead) {
@@ -588,7 +588,7 @@ async function checkOpenPositions(
         exitRuleHit = r.exit;
         exitRuleReason = r.reason;
       } catch (err) {
-        console.warn(`[ThinkorSwim Bot ${botId}] Exit-rule check failed for ${trade.symbol}:`, err);
+        console.warn("[ThinkorSwim] Exit-rule check failed.");
       }
     }
 
@@ -644,7 +644,7 @@ async function checkOpenPositions(
           }
           closedSuccessfully = true;
         } catch (err) {
-          console.error(`[ThinkorSwim Bot ${botId}] Close order failed for trade ${trade.id}:`, err);
+          console.error("[ThinkorSwim] Close order operation failed.");
           await onMessage({
             platform: "thinkorswim",
             externalUserId: "system",
@@ -759,7 +759,7 @@ export const thinkorswimConnector: PlatformConnector = {
       try {
         await executeMultiBrokerSignals(botId, entry.onMessage);
       } catch (err) {
-        console.error(`[MultiBroker Bot ${botId}] scan error:`, err);
+        console.error("[Broker connector] Scan operation failed.");
       }
 
       // Legacy Schwab path (unchanged).

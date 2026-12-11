@@ -109,7 +109,7 @@ router.get("/bots/:id/trading/account", requireAuth, async (req, res) => {
       hasTokens: !!(account.encryptedAccessToken),
     } : null });
   } catch (err) {
-    console.error("Error fetching trading account:", err);
+    console.error("Trading account lookup failed.");
     res.status(500).json({ error: "Failed to fetch trading account" });
   }
 });
@@ -159,7 +159,7 @@ router.put("/bots/:id/trading/account", requireAuth, async (req, res) => {
       res.json({ account: { ...created, encryptedAccessToken: undefined, encryptedRefreshToken: undefined } });
     }
   } catch (err) {
-    console.error("Error updating trading account:", err);
+    console.error("Trading account update failed.");
     res.status(500).json({ error: "Failed to update trading account" });
   }
 });
@@ -206,7 +206,7 @@ router.post("/bots/:id/trading/account/paper-mode", requireAuth, async (req, res
 
     res.json({ success: true, isPaperMode: newMode });
   } catch (err) {
-    console.error("Error toggling paper mode:", err);
+    console.error("Trading mode update failed.");
     res.status(500).json({ error: "Failed to toggle paper mode" });
   }
 });
@@ -237,7 +237,7 @@ router.post("/bots/:id/trading/schwab/auth-url", requireAuth, async (req, res) =
 
     res.json({ authUrl, redirectUri });
   } catch (err) {
-    console.error("Error building Schwab auth URL:", err);
+    console.error("Broker authorization URL creation failed.");
     res.status(500).json({ error: "Failed to build auth URL" });
   }
 });
@@ -332,20 +332,20 @@ router.get("/trading/schwab/callback", async (req, res) => {
         }).where(eq(botTradingAccountsTable.botId, botId));
       }
     } catch (err) {
-      console.error("Error fetching Schwab accounts after auth:", err);
+      console.error("Broker account lookup failed after authorization.");
     }
 
     try {
       await startBot(botId);
       console.log(`[OAuth] Bot ${botId} restarted after Schwab account linked`);
     } catch (err) {
-      console.error(`[OAuth] Failed to restart bot ${botId} after Schwab link:`, err);
+      console.error("[OAuth] Bot restart failed after broker authorization.");
     }
 
     const previewPath = `${getPublicBaseUrl(req)}/`;
     res.redirect(`${previewPath}?schwab_connected=1&bot_id=${botId}`);
   } catch (err) {
-    console.error("Schwab OAuth callback error:", err);
+    console.error("Broker authorization callback failed.");
     res.status(500).send("OAuth callback failed");
   }
 });
@@ -364,7 +364,7 @@ router.get("/bots/:id/trading/strategies", requireAuth, async (req, res) => {
 
     res.json({ strategies });
   } catch (err) {
-    console.error("Error fetching strategies:", err);
+    console.error("Strategy lookup failed.");
     res.status(500).json({ error: "Failed to fetch strategies" });
   }
 });
@@ -440,7 +440,7 @@ router.post("/bots/:id/trading/strategies", requireAuth, async (req, res) => {
       res.json({ strategy: created });
     }
   } catch (err) {
-    console.error("Error saving strategy:", err);
+    console.error("Strategy save failed.");
     res.status(500).json({ error: "Failed to save strategy" });
   }
 });
@@ -490,7 +490,7 @@ router.put("/bots/:id/trading/strategies/:strategyId", requireAuth, async (req, 
     if (!updated) { res.status(404).json({ error: "Strategy not found" }); return; }
     res.json({ strategy: updated });
   } catch (err) {
-    console.error("Error updating strategy:", err);
+    console.error("Strategy update failed.");
     res.status(500).json({ error: "Failed to update strategy" });
   }
 });
@@ -516,7 +516,7 @@ router.get("/bots/:id/trading/trades", requireAuth, async (req, res) => {
 
     res.json({ trades, stats: { totalPnl, wins, losses, total: trades.length } });
   } catch (err) {
-    console.error("Error fetching trades:", err);
+    console.error("Trade history lookup failed.");
     res.status(500).json({ error: "Failed to fetch trades" });
   }
 });
@@ -553,14 +553,14 @@ router.post("/bots/:id/trading/kill-switch", requireAuth, async (req, res) => {
         appKey = creds.appKey || "";
         appSecret = creds.appSecret || "";
       } catch (err) {
-        console.error("Failed to decrypt thinkorswim credentials for kill switch:", err);
+        console.error("Kill switch could not load broker credentials.");
       }
     }
 
     const result = await activateKillSwitch(botId, appKey, appSecret);
     res.json({ success: true, killSwitch: true, ...result });
   } catch (err) {
-    console.error("Error toggling kill switch:", err);
+    console.error("Kill switch update failed.");
     res.status(500).json({ error: "Failed to toggle kill switch" });
   }
 });
@@ -598,7 +598,7 @@ router.get("/bots/:id/trading/positions", requireAuth, async (req, res) => {
     const positions: SchwabPosition[] = matched?.positions ?? [];
     res.json({ positions, source: "live" });
   } catch (err) {
-    console.error("Error fetching portfolio positions:", err);
+    console.error("Portfolio positions lookup failed.");
     res.status(500).json({ error: "Failed to fetch positions" });
   }
 });
@@ -677,7 +677,7 @@ router.post("/bots/:id/trading/risk-profile", requireAuth, async (req: Request, 
 
     res.json({ ok: true, profile, config: cfg, strategies: updated });
   } catch (err) {
-    console.error("Error applying risk profile:", err);
+    console.error("Risk profile update failed.");
     res.status(500).json({ error: "Failed to apply risk profile" });
   }
 });
@@ -769,7 +769,7 @@ router.get("/bots/:id/trading/brokers", requireAuth, async (req, res) => {
 
     res.json({ brokers: legacySchwab ? [legacySchwab, ...brokers] : brokers });
   } catch (err) {
-    console.error("Error listing brokers:", err);
+    console.error("Broker list lookup failed.");
     res.status(500).json({ error: "Failed to list brokers" });
   }
 });
@@ -849,7 +849,7 @@ router.post("/bots/:id/trading/brokers", requireAuth, async (req, res) => {
 
     res.json({ broker: { ...saved, encryptedCredentials: undefined } });
   } catch (err) {
-    console.error("Error connecting broker:", err);
+    console.error("Broker connection failed.");
     res.status(500).json({ error: "Failed to connect broker" });
   }
 });
@@ -868,7 +868,7 @@ router.delete("/bots/:id/trading/brokers/:connectionId", requireAuth, async (req
 
     res.json({ ok: true });
   } catch (err) {
-    console.error("Error disconnecting broker:", err);
+    console.error("Broker disconnection failed.");
     res.status(500).json({ error: "Failed to disconnect broker" });
   }
 });
@@ -924,7 +924,7 @@ router.get("/bots/:id/trading/accounts", requireAuth, async (req, res) => {
 
     res.json({ accounts, portfolioTotalUsd: Math.round(portfolioUsd * 100) / 100 });
   } catch (err) {
-    console.error("Error fetching multi-broker accounts:", err);
+    console.error("Broker account lookup failed.");
     res.status(500).json({ error: "Failed to fetch accounts" });
   }
 });
@@ -936,7 +936,7 @@ router.get("/trading/data-provider", requireAuth, async (req, res) => {
     const info = await getMarketDataInfo(userId);
     res.json({ ...info, supportedProviders: MARKET_DATA_PROVIDERS });
   } catch (err) {
-    console.error("Error fetching data provider:", err);
+    console.error("Data provider lookup failed.");
     res.status(500).json({ error: "Failed to fetch data provider" });
   }
 });
@@ -963,7 +963,7 @@ router.post("/trading/data-provider", requireAuth, async (req, res) => {
       });
     res.json({ ok: true, provider });
   } catch (err) {
-    console.error("Error saving data provider:", err);
+    console.error("Data provider save failed.");
     res.status(500).json({ error: "Failed to save data provider" });
   }
 });
@@ -974,7 +974,7 @@ router.delete("/trading/data-provider", requireAuth, async (req, res) => {
     await db.delete(tradingDataProvidersTable).where(eq(tradingDataProvidersTable.userId, userId));
     res.json({ ok: true });
   } catch (err) {
-    console.error("Error deleting data provider:", err);
+    console.error("Data provider deletion failed.");
     res.status(500).json({ error: "Failed to delete data provider" });
   }
 });
@@ -1025,7 +1025,7 @@ router.post("/bots/:id/trading/analysis", requireAuth, async (req, res) => {
 
     res.json({ analyses, dataProvider: provider?.id ?? null });
   } catch (err) {
-    console.error("Error running analysis:", err);
+    console.error("Trading analysis failed.");
     res.status(500).json({ error: "Failed to run analysis" });
   }
 });
@@ -1056,7 +1056,7 @@ router.post("/bots/:id/trading/screener", requireAuth, async (req, res) => {
     const hits = screen(inputs, Math.min(limit ?? 25, 50));
     res.json({ hits });
   } catch (err) {
-    console.error("Error running screener:", err);
+    console.error("Trading screener failed.");
     res.status(500).json({ error: "Failed to run screener" });
   }
 });
