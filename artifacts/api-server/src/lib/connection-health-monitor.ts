@@ -31,7 +31,7 @@ import {
   type ProbeResult,
   type ProbeStatus,
 } from "./connection-probes";
-import { getUncachableResendClient } from "./resend";
+import { getUncachableResendClient } from "./resend-client";
 import { ownerEmails } from "./plan";
 import { db, providerHealthTransitionsTable } from "@workspace/db";
 import { and, desc, eq, like, notInArray } from "drizzle-orm";
