@@ -24,6 +24,7 @@ import { resolveUserCountry } from "../lib/phone-context";
 import { canUsePlatformTwilio } from "../lib/platform-twilio-access";
 import { hasRecordedSmsMarketingPermission } from "../lib/campaign-consent";
 import { verifyEmailOptOut } from "../lib/email-opt-out";
+import { validateTwilioWebhook } from "../lib/twilio-webhook-signature";
 import {
   contactEmailIndexCandidates,
   contactPhoneIndexCandidates,
@@ -845,6 +846,7 @@ router.post("/sms/send", async (req: Request, res: Response) => {
 });
 
 router.post("/sms/webhook/inbound", async (req: Request, res: Response) => {
+  if (!validateTwilioWebhook(req)) { res.status(403).send("Invalid Twilio signature"); return; }
   try {
     const { From, To, Body, MessageSid } = req.body;
     if (!From || !Body) { res.status(400).send("Missing From or Body"); return; }
@@ -948,6 +950,7 @@ router.post("/sms/webhook/inbound", async (req: Request, res: Response) => {
 });
 
 router.post("/sms/webhook/status", async (req: Request, res: Response) => {
+  if (!validateTwilioWebhook(req)) { res.status(403).send("Invalid Twilio signature"); return; }
   try {
     const { MessageSid, MessageStatus } = req.body;
     if (!MessageSid) { res.status(400).send("Missing MessageSid"); return; }

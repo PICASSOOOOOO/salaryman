@@ -74,6 +74,7 @@ import { canUsePlatformTwilio } from "../lib/platform-twilio-access";
 import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { getPublicBaseUrl, getPublicHost } from "../lib/public-base-url";
+import { validateTwilioWebhook } from "../lib/twilio-webhook-signature";
 import { resolveTelephonyOwner } from "../lib/telephony-owner";
 import { broadcastChatMessage } from "../chatServer";
 import { canDoInOrg, resolveCurrentOrgId } from "../lib/org-permissions";
@@ -164,31 +165,6 @@ async function verifyCallOwnership(userId: string, callSid: string): Promise<boo
     .where(and(eq(callHistoryTable.userId, userId), eq(callHistoryTable.twilioCallSid, callSid)))
     .limit(1);
   return rows.length > 0;
-}
-
-function validateTwilioWebhook(req: Request): boolean {
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
-  if (!authToken) return false;
-  const signature = req.headers["x-twilio-signature"] as string;
-  if (!signature) return false;
-
-  const rawProto = (req.headers["x-forwarded-proto"] as string) ?? "https";
-  const protocol = rawProto.split(",")[0].trim();
-  const rawHost = (req.headers.host as string) ?? "";
-  const host = rawHost.split(",")[0].trim();
-  const url = `${protocol}://${host}${req.originalUrl}`;
-
-  const valid = twilio.validateRequest(authToken, signature, url, req.body ?? {});
-  if (!valid) {
-    const appDomain = getAppHost(req);
-    if (appDomain && appDomain !== host) {
-      const altUrl = `https://${appDomain}${req.originalUrl}`;
-      const altValid = twilio.validateRequest(authToken, signature, altUrl, req.body ?? {});
-      if (altValid) return true;
-    }
-    console.warn("[Twilio] Webhook signature mismatch. URL tried:", url);
-  }
-  return valid;
 }
 
 function escapeTwiml(text: string): string {
