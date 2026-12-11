@@ -41,6 +41,7 @@ Paste secret values only into the matching Render environment fields; do not put
 - `RESEND_FROM_EMAIL`
 - `OPENAI_API_KEY`
 - `ANTHROPIC_API_KEY`
+- `XAI_API_KEY` (optional; enables PABLO PRIME live web/X search)
 - `SESSION_SECRET`
 - `APP_DATA_ENCRYPTION_KEYRING`
 - `GUEST_TOKEN_SECRET`
