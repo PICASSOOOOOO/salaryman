@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "./schema";
-import { getDatabaseTlsOptions } from "./postgres-ssl";
+import { getDatabaseSslLogLine, getDatabaseTlsOptions } from "./postgres-ssl";
 
 const { Pool } = pg;
 
@@ -11,9 +11,14 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
+const databaseSslOptions = getDatabaseTlsOptions();
+if (process.env.NODE_ENV !== "test") {
+  console.log(getDatabaseSslLogLine());
+}
+
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: getDatabaseTlsOptions(),
+  ssl: databaseSslOptions,
 });
 
 pool.on("error", (err) => {
@@ -23,4 +28,9 @@ pool.on("error", (err) => {
 export const db = drizzle(pool, { schema });
 
 export * from "./schema";
-export { getDatabaseTlsOptions } from "./postgres-ssl";
+export {
+  getDatabaseSslLogLine,
+  getDatabaseTlsOptions,
+  getDrizzleDatabaseCredentials,
+  resolveDatabaseSslMode,
+} from "./postgres-ssl";

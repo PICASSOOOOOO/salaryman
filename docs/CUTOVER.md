@@ -19,7 +19,9 @@ Keep Replit live as fallback throughout the switch.
 ## Render PU Environment Variables (Names Only)
 
 ### Core (set in Render PU)
-- `DATABASE_URL` (Render PU PostgreSQL connection string — include `?sslmode=require` if using an External URL)
+- `DATABASE_URL` (Render PU PostgreSQL connection string)
+- `DATABASE_SSL_MODE` (`verify` default with `DATABASE_CA_CERT`, or `no-verify` for Render's private internal Postgres network)
+- `DATABASE_CA_CERT` (optional PEM CA certificate when using `DATABASE_SSL_MODE=verify`)
 - `PUBLIC_BASE_URL` (`https://salaryman.io`)
 - `SALARYMAN_CHANNEL` (`PU`)
 - `SALARYMAN_VERSION` (`24.6`)
