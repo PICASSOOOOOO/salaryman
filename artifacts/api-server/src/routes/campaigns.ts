@@ -15,7 +15,7 @@ import {
   notificationsTable,
   phoneNumbersTable,
 } from "@workspace/db";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 import { hasFeature } from "../lib/plan";
 import { recordTelephonyActivity, resolveOrgForUser } from "../lib/crm-recorder";
 import { sendSmsMessage } from "../lib/telephony-service";
