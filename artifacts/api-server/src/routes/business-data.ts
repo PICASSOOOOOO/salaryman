@@ -15,6 +15,7 @@ import {
 } from "@workspace/db";
 import { canDoInOrg, resolveCurrentOrgId } from "../lib/org-permissions";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
+import { isAllowedBusinessUploadType, normalizeBusinessUploadType } from "../lib/business-file-upload-policy";
 
 const router = Router();
 const objectStorage = new ObjectStorageService();
@@ -181,9 +182,9 @@ router.post("/business-data/files/uploads/request-url", async (req, res) => {
   if (!access.orgId) { res.status(403).json({ error: "Organization required" }); return; }
   if (!access.allowed) { res.status(403).json({ error: "CRM edit permission required" }); return; }
   const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 500) : "";
-  const mimeType = typeof req.body?.contentType === "string" ? req.body.contentType.slice(0, 200) : "";
+  const mimeType = normalizeBusinessUploadType(req.body?.contentType).slice(0, 200);
   const sizeBytes = Number(req.body?.size);
-  if (!name || !mimeType || !Number.isSafeInteger(sizeBytes) || sizeBytes < 0 || sizeBytes > MAX_FILE_BYTES) {
+  if (!name || !isAllowedBusinessUploadType(mimeType) || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_FILE_BYTES) {
     res.status(400).json({ error: "name, contentType, and a valid file size are required" });
     return;
   }
@@ -219,6 +220,18 @@ router.post("/business-data/files/:id/complete", async (req, res) => {
     const object = await objectStorage.getObjectEntityFile(file.objectPath);
     const [exists] = await object.exists();
     if (!exists) { res.status(409).json({ error: "Upload has not arrived in storage" }); return; }
+    const [metadata] = await object.getMetadata();
+    if (
+      Number(metadata.size) !== file.sizeBytes ||
+      normalizeBusinessUploadType(metadata.contentType) !== file.mimeType ||
+      !isAllowedBusinessUploadType(metadata.contentType)
+    ) {
+      await objectStorage.deleteObject(file.objectPath);
+      await db.update(businessFilesTable).set({ deletedAt: new Date() })
+        .where(eq(businessFilesTable.id, file.id));
+      res.status(400).json({ error: "Uploaded object does not match the permitted file metadata" });
+      return;
+    }
   } catch (error) {
     if (error instanceof ObjectNotFoundError) { res.status(409).json({ error: "Upload has not arrived in storage" }); return; }
     throw error;
@@ -283,6 +296,7 @@ router.get("/business-data/files/:id/content", async (req, res) => {
     const response = await objectStorage.downloadObject(await objectStorage.getObjectEntityFile(file.objectPath));
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));
+    res.setHeader("X-Content-Type-Options", "nosniff");
     if (response.body) Readable.fromWeb(response.body as ReadableStream<Uint8Array>).pipe(res);
     else res.end();
   } catch (error) {
