@@ -235,3 +235,26 @@
 @media (prefers-reduced-motion: reduce) {
   .salary-1999 *, .salary-1999 *:before, .salary-1999 *:after { transition-duration: .01ms !important; }
 }
+
+/* Original engine packs */
+.n-engine { display: grid; gap: 14px; min-height: 575px; align-content: start; padding: clamp(14px, 3vw, 34px); background: radial-gradient(ellipse at 50% 20%, #151b1c 0, #090b0c 62%); }
+.n-engine-screen { display: grid; gap: 12px; padding: clamp(14px, 3vw, 26px); border: 1px solid #3e4848; background: #060909; box-shadow: inset 0 0 44px rgba(91, 140, 109, .08); }
+.n-engine-screen > strong { color: #e3e7de; font: 600 clamp(18px, 2.6vw, 28px)/1 var(--font-display, sans-serif); letter-spacing: -.03em; }
+.n-engine-voices { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.n-engine-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; }
+.n-engine-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.n-engine-chips .n-btn { min-height: 28px; padding: 0 8px; font-size: 8px; }
+.n-engine-chips .n-btn.is-learning { border-color: var(--n-acid); color: var(--n-acid); }
+.n-engine-steps { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+.n-engine-step { display: grid; min-width: 0; min-height: 38px; align-content: center; justify-items: center; gap: 2px; padding: 2px; border: 1px solid #333b3b; background: #111616; color: #6f7979; font: 8px/1 var(--font-mono, monospace); cursor: pointer; }
+.n-engine-step.is-on { border-color: #6f8f45; color: #dfe8cf; background: #1c2615; }
+.n-engine-step.is-selected { outline: 1px solid var(--n-acid); outline-offset: 1px; }
+.n-engine-step.is-playhead { box-shadow: inset 0 -3px 0 var(--n-red); }
+.n-engine-step em { min-height: 8px; color: var(--n-acid); font-style: normal; font-weight: 700; }
+.n-engine-note { min-width: 72px; color: var(--n-ink); font: 700 10px var(--font-mono, monospace); text-align: center; }
+.n-engine-alg { margin: 0; color: #9baa9a; font: 8px/1.5 var(--font-mono, monospace); letter-spacing: .06em; }
+.n-engine-break, .n-engine-stepedit { display: grid; gap: 10px; }
+@media (max-width: 780px) {
+  .n-engine-voices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .n-engine-steps { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}

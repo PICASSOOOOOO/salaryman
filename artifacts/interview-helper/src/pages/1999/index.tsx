@@ -8,10 +8,41 @@ import MinimoogEmulatorPanel from "@/components/MinimoogEmulatorPanel";
 import { createRegionSlices, detectRootNote, findTransientSlices, noteNameForMidi } from "./sampler-chops";
 import LofiFxPanel from "./LofiFxPanel";
 import { DEFAULT_LOFI_FX, isLofiFxSettings, type LofiFxSettings } from "./lofi-fx";
+import EnginePanel, { type EngineTrackView } from "./EnginePanel";
+import {
+  CC_LABELS,
+  ENGINE_PACKS,
+  ccTargetParam,
+  ccToParamValue,
+  defaultEnginePatch,
+  engineFor,
+  isEngineId,
+  isEnginePatch,
+  midiToFrequency,
+  stepTriggers,
+  type EngineId,
+  type EnginePatch,
+} from "./engines";
+import { EngineHost } from "./engines/host";
+import { PTU_1999_FEATURES } from "./release";
+import { BREAK_SLICE_BASE_NOTE, generateSlicePattern } from "./engines/breaks";
+import { drumNoteForVoice, drumVoiceForNote } from "./engines/drums";
+import {
+  isRecordableCc,
+  markSlide,
+  parseMidiMessage,
+  quantizeToStep,
+  recordCc,
+  recordGate,
+  recordMelodicNote,
+  recordPadHit,
+  type AutomationLane,
+} from "./midi-input";
 import "./1999.css";
 import "./EmulatorPanels.css";
 
-type MachineId = "op1" | "sp404mkii" | "mpc_sample" | "korg_ms2000r" | "korg_m1" | "boss_ce2" | "fm1" | "smk37" | "minimoog" | "gearmulator_md" | "gearmulator_mm";
+type MachineId = "op1" | "sp404mkii" | "mpc_sample" | "korg_ms2000r" | "korg_m1" | "boss_ce2" | "fm1" | "smk37" | "minimoog" | "gearmulator_md" | "gearmulator_mm" | EngineId;
+type BreakSlicer = { audioTrackId: number | null; bars: 1 | 2 | 4; slices: 8 | 16; sliceSteps: number[] };
 type EmulatorMachine = "fm1" | "smk37";
 type SoundEngineState = { tone: number; decayMs: number };
 type ProjectKey = "C" | "C#" | "D" | "D#" | "E" | "F" | "F#" | "G" | "G#" | "A" | "A#" | "B";
@@ -47,6 +78,17 @@ type ProjectTrack = {
   soundState: SoundEngineState;
   samplerPads?: SamplerPad[];
   padPatterns?: number[][];
+  /** Original engine pack patch (FM6, ANALOG, ACID, KIT 8, KIT 9, BREAKS). */
+  engine?: EnginePatch;
+  /** Recorded or edited pitch per step; -1 uses the lane's scale default. */
+  stepNotes?: number[];
+  /** Bit flags per step: 1 accent, 2 slide. */
+  stepFlags?: number[];
+  /** Gate length per step, in steps. */
+  stepGates?: number[];
+  /** Recorded controller values per step; -1 leaves the parameter alone. */
+  automation?: AutomationLane[];
+  breakSlicer?: BreakSlicer;
 };
 type Project = { schemaVersion: 1; name: string; bpm: number; key: ProjectKey; timeSignature: TimeSignature; tracks: ProjectTrack[]; emulatorState: EmulatorState; lofiFx: LofiFxSettings };
 type VaultEntry = { id: number; title: string; content: string; entryType: string; tags: string[]; folder: string; updatedAt: string };
@@ -89,9 +131,52 @@ const machines: { id: MachineId; name: string; descriptor: string }[] = [
   { id: "minimoog", name: "Minimoog Model D", descriptor: "Three-oscillator analog-style synth" },
   { id: "gearmulator_md", name: "Machinedrum", descriptor: "Native VST3 · requires user-supplied firmware" },
   { id: "gearmulator_mm", name: "Monomachine", descriptor: "Native VST3 · requires user-supplied firmware" },
+  ...Object.values(ENGINE_PACKS).map(engine => ({ id: engine.id as MachineId, name: engine.name, descriptor: engine.descriptor })),
 ];
 function usesSamplerPads(machineId: MachineId | undefined): boolean {
   return machineId === "mpc_sample" || machineId === "sp404mkii";
+}
+function isDrumEngine(machineId: MachineId | undefined): boolean {
+  return engineFor(machineId)?.kind === "drums";
+}
+/** Lanes whose grid row edits one of 16 pad/voice patterns. */
+function usesPadPatterns(machineId: MachineId | undefined): boolean {
+  return usesSamplerPads(machineId) || isDrumEngine(machineId);
+}
+function emptyPadPatterns(): number[][] {
+  return Array.from({ length: 16 }, () => Array(16).fill(0));
+}
+function defaultBreakSlicer(): BreakSlicer {
+  return { audioTrackId: null, bars: 1, slices: 16, sliceSteps: generateSlicePattern("straight", 16) };
+}
+/** Fills in the data an engine lane needs when it is created or switched. */
+function withMachineDefaults(track: ProjectTrack, machineId: MachineId): ProjectTrack {
+  const engine = engineFor(machineId);
+  const keepPatch = track.engine && engineFor(track.machineId)?.id === engine?.id;
+  return {
+    ...track,
+    machineId,
+    ...(usesPadPatterns(machineId) ? { padPatterns: track.padPatterns ?? emptyPadPatterns() } : {}),
+    ...(usesSamplerPads(machineId) ? { samplerPads: track.samplerPads ?? createEmptySamplerPads() } : {}),
+    ...(engine ? { engine: keepPatch ? track.engine : defaultEnginePatch(engine.id) } : { engine: undefined }),
+    ...(engine?.kind === "slicer" ? { breakSlicer: track.breakSlicer ?? defaultBreakSlicer() } : {}),
+  };
+}
+function isStepArray(value: unknown, min: number, max: number, integer = true): value is number[] {
+  return Array.isArray(value) && value.length === 16
+    && value.every(step => typeof step === "number" && Number.isFinite(step) && step >= min && step <= max && (!integer || Number.isInteger(step)));
+}
+function isBreakSlicer(value: unknown): value is BreakSlicer {
+  if (!isRecord(value)) return false;
+  return (value.audioTrackId === null || (Number.isInteger(value.audioTrackId) && Number(value.audioTrackId) > 0))
+    && (value.bars === 1 || value.bars === 2 || value.bars === 4)
+    && (value.slices === 8 || value.slices === 16)
+    && isStepArray(value.sliceSteps, 0, Number(value.slices) - 1);
+}
+function isAutomation(value: unknown): value is AutomationLane[] {
+  return Array.isArray(value) && value.length <= 4 && value.every(entry => (
+    isRecord(entry) && Number.isInteger(entry.cc) && isRecordableCc(Number(entry.cc)) && isStepArray(entry.values, -1, 127)
+  )) && new Set(value.map(entry => (entry as AutomationLane).cc)).size === value.length;
 }
 const projectKeys: ProjectKey[] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const timeSignatures: TimeSignature[] = ["3/4", "4/4", "6/8"];
@@ -250,13 +335,19 @@ function parseProject(content: string): Project | null {
           && item.padPatterns.every(pattern => Array.isArray(pattern) && pattern.length === 16
             && pattern.every(step => Number.isInteger(step) && step >= 0 && step <= 127))
         ))
-        && (item.soundState === undefined || isSoundEngineState(item.soundState));
+        && (item.soundState === undefined || isSoundEngineState(item.soundState))
+        && (item.engine === undefined || (isEngineId(item.machineId) && isEnginePatch(item.machineId, item.engine)))
+        && (item.stepNotes === undefined || isStepArray(item.stepNotes, -1, 127))
+        && (item.stepFlags === undefined || isStepArray(item.stepFlags, 0, 3))
+        && (item.stepGates === undefined || (isStepArray(item.stepGates, 0.25, 16, false) && item.stepGates.every(gate => Number.isInteger(gate * 4))))
+        && (item.automation === undefined || isAutomation(item.automation))
+        && (item.breakSlicer === undefined || (item.machineId === "breaks" && isBreakSlicer(item.breakSlicer)));
     });
     if (!validTracks) return null;
     if (candidate.emulatorState !== undefined && !isEmulatorState(candidate.emulatorState)) return null;
     const tracks = candidate.tracks.map((track) => {
       const item = track as ProjectTrack & { soundState?: SoundEngineState };
-      return {
+      const withDefaults: ProjectTrack = {
         ...item,
         soundState: item.soundState ?? defaultSoundState(item.machineId),
         ...(usesSamplerPads(item.machineId) ? {
@@ -264,6 +355,7 @@ function parseProject(content: string): Project | null {
           padPatterns: item.padPatterns ?? Array.from({ length: 16 }, () => Array(16).fill(0)),
         } : {}),
       };
+      return isEngineId(item.machineId) ? withMachineDefaults(withDefaults, item.machineId) : withDefaults;
     });
     return {
       ...(candidate as Project),
@@ -318,6 +410,8 @@ function safeFilename(value: string) {
 }
 
 function baseFrequencyForMachine(machineId: MachineId) {
+  const engine = engineFor(machineId);
+  if (engine) return midiToFrequency(engine.baseNote);
   return machineId === "mpc_sample" || machineId === "sp404mkii" ? 82
     : machineId === "fm1" ? 110
       : machineId === "minimoog" ? 130.81
@@ -347,6 +441,16 @@ function scaleFrequencyForMachine(machineId: MachineId, stepIndex: number, key: 
   return 440 * Math.pow(2, (rootMidi + majorScale[stepIndex % majorScale.length] - 69) / 12);
 }
 
+function defaultNoteForStep(machineId: MachineId, stepIndex: number, key: ProjectKey): number {
+  return Math.max(0, Math.min(127, Math.round(69 + 12 * Math.log2(scaleFrequencyForMachine(machineId, stepIndex, key) / 440))));
+}
+
+/** The MIDI note a lane plays on a step: the recorded pitch, else the key's scale. */
+function noteForStep(track: ProjectTrack, stepIndex: number, key: ProjectKey): number {
+  const recorded = track.stepNotes?.[stepIndex];
+  return typeof recorded === "number" && recorded >= 0 ? recorded : defaultNoteForStep(track.machineId, stepIndex, key);
+}
+
 function scheduleSynthVoice(
   context: BaseAudioContext,
   track: ProjectTrack,
@@ -355,9 +459,10 @@ function scheduleSynthVoice(
   key: ProjectKey,
   velocity = 100,
   output: AudioNode = context.destination,
+  noteOverride?: number,
 ) {
-  if (track.machineId === "gearmulator_md" || track.machineId === "gearmulator_mm") return;
-  const wave: Record<MachineId, OscillatorType> = {
+  if (track.machineId === "gearmulator_md" || track.machineId === "gearmulator_mm" || isEngineId(track.machineId)) return;
+  const wave: Partial<Record<MachineId, OscillatorType>> = {
     op1: "triangle",
     sp404mkii: "square",
     mpc_sample: "sine",
@@ -373,8 +478,8 @@ function scheduleSynthVoice(
   const oscillator = context.createOscillator();
   const filter = context.createBiquadFilter();
   const gain = context.createGain();
-  oscillator.type = wave[track.machineId];
-  oscillator.frequency.setValueAtTime(scaleFrequencyForMachine(track.machineId, stepIndex, key), atTime);
+  oscillator.type = wave[track.machineId] ?? "sine";
+  oscillator.frequency.setValueAtTime(midiToFrequency(noteOverride ?? noteForStep(track, stepIndex, key)), atTime);
   filter.type = "lowpass";
   filter.frequency.setValueAtTime(180 * Math.pow(40, track.soundState.tone / 100), atTime);
   filter.Q.setValueAtTime(0.8, atTime);
@@ -443,13 +548,40 @@ function scheduleMidiNote(
   atTime: number,
   key: ProjectKey,
   stepVelocity = 100,
+  noteOverride?: number,
+  gateMs?: number,
 ) {
   const channel = trackIndex % 16;
-  const note = Math.max(0, Math.min(127, Math.round(69 + 12 * Math.log2(scaleFrequencyForMachine(track.machineId, stepIndex, key) / 440))));
+  const note = noteOverride ?? noteForStep(track, stepIndex, key);
   const velocity = Math.max(1, Math.min(127, Math.round(track.volume * stepVelocity / 100)));
   const timestamp = performance.now() + Math.max(0, (atTime - context.currentTime) * 1000);
   output.send([0x90 + channel, note, velocity], timestamp);
-  output.send([0x80 + channel, note, 0], timestamp + Math.max(80, Math.min(800, track.soundState.decayMs)));
+  output.send([0x80 + channel, note, 0], timestamp + (gateMs ?? Math.max(80, Math.min(800, track.soundState.decayMs))));
+}
+
+/** Schedules every event an engine lane plays on one step, into a runtime. */
+function engineStepEvents(track: ProjectTrack, stepIndex: number, time: number, stepSeconds: number, key: ProjectKey) {
+  return stepTriggers(track, stepIndex, time, stepSeconds, index => noteForStep({ ...track, stepNotes: undefined }, index, key), normalizeStepVelocity);
+}
+
+/** Applies a lane's recorded automation for one step. Returns parameter overrides. */
+function automationOverrides(track: ProjectTrack, stepIndex: number): { params: Record<string, number>; volume: number | null } {
+  const params: Record<string, number> = {};
+  let volume: number | null = null;
+  const engine = engineFor(track.machineId);
+  for (const lane of track.automation ?? []) {
+    const value = lane.values[stepIndex];
+    if (value === undefined || value < 0) continue;
+    if (lane.cc === 7) {
+      volume = Math.round(value / 127 * 100);
+      continue;
+    }
+    if (!engine) continue;
+    const param = ccTargetParam(engine.id, lane.cc);
+    const scaled = param ? ccToParamValue(engine.id, param, value) : null;
+    if (param && scaled !== null) params[param] = scaled;
+  }
+  return { params, volume };
 }
 
 type MasterLofiBus = { input: AudioNode; processor: AudioWorkletNode | null };
@@ -512,7 +644,9 @@ async function renderWav(project: Project): Promise<Blob> {
         ? recordingAudioTrackIds(track)
         : usesSamplerPads(track.machineId)
           ? (track.samplerPads ?? []).flatMap(pad => pad.audioTrackId === null ? [] : [pad.audioTrackId])
-          : [];
+          : track.machineId === "breaks" && track.breakSlicer?.audioTrackId
+            ? [track.breakSlicer.audioTrackId]
+            : [];
       for (const audioTrackId of ids) {
         if (clipBuffers.has(audioTrackId)) continue;
         const response = await apiFetch(`/api/music/stream/${audioTrackId}`);
@@ -540,11 +674,45 @@ async function renderWav(project: Project): Promise<Blob> {
     })
   ));
   const samplerTail = Math.max(0, ...samplerDurations);
-  const seconds = Math.min(90, Math.max(loopSeconds + samplerTail, ...clipDurationsAtSessionTempo));
+  // Engine voices keep ringing after the last step (FM and pad releases).
+  const engineTail = project.tracks.some(track => !track.muted && track.kind === "instrument" && isEngineId(track.machineId)) ? 2 : 0;
+  const seconds = Math.min(90, Math.max(loopSeconds + Math.max(samplerTail, engineTail), ...clipDurationsAtSessionTempo));
   const context = new OfflineAudioContext(1, Math.ceil(seconds * sampleRate), sampleRate);
   const masterLofi = await getMasterLofiBus(context, project.lofiFx);
+  for (const track of project.tracks) {
+    const engine = track.kind === "instrument" ? engineFor(track.machineId) : null;
+    if (track.muted || !engine) continue;
+    const channel = context.createGain();
+    channel.gain.setValueAtTime(track.volume / 100, 0);
+    channel.connect(masterLofi.input);
+    const breakBuffer = track.breakSlicer?.audioTrackId ? clipBuffers.get(track.breakSlicer.audioTrackId) ?? null : null;
+    if (engine.kind === "slicer" && !breakBuffer) continue;
+    const runtime = await engine.create({
+      context,
+      output: channel,
+      patch: track.engine ?? defaultEnginePatch(engine.id),
+      buffer: breakBuffer,
+      bars: track.breakSlicer?.bars,
+      slices: track.breakSlicer?.slices,
+      bpm: project.bpm,
+      beatsPerBar: beatsPerBar(project.timeSignature),
+    });
+    const baseParams = { ...(track.engine?.params ?? defaultEnginePatch(engine.id).params) };
+    const stepSeconds = (60 / project.bpm) * beatsPerBar(project.timeSignature) / 16;
+    for (let bar = 0; bar < 4; bar += 1) {
+      for (let stepIndex = 0; stepIndex < 16; stepIndex += 1) {
+        const time = stepSeconds * (bar * 16 + stepIndex);
+        const automation = automationOverrides(track, stepIndex);
+        if (automation.volume !== null) channel.gain.setValueAtTime(automation.volume / 100, time);
+        if (Object.keys(automation.params).length) runtime.setParams({ ...baseParams, ...automation.params });
+        engineStepEvents(track, stepIndex, time, stepSeconds, project.key).forEach(event => runtime.trigger(event));
+      }
+    }
+    runtime.setParams(baseParams);
+    runtime.flush?.();
+  }
   project.tracks.forEach(track => {
-    if (track.muted) return;
+    if (track.muted || (track.kind === "instrument" && isEngineId(track.machineId))) return;
     if (track.kind === "recording" && track.audioTrackId !== null) {
       const gain = context.createGain();
       gain.gain.value = track.volume / 100;
@@ -634,7 +802,11 @@ export default function Salaryman1999() {
   const [learningMidiPadIndex, setLearningMidiPadIndex] = useState<number | null>(null);
   const [midiConnected, setMidiConnected] = useState(false);
   const [midiStatus, setMidiStatus] = useState("MIDI output is not connected.");
-  const [midiInputStatus, setMidiInputStatus] = useState("Connect MIDI to enable sampler input.");
+  const [midiInputStatus, setMidiInputStatus] = useState("Connect MIDI to play and record lanes.");
+  /** Lane that receives MIDI input; "" follows the selected lane. Browser-local, not saved. */
+  const [midiInputTrackId, setMidiInputTrackId] = useState("");
+  const [midiRecordArmed, setMidiRecordArmed] = useState(false);
+  const [midiStepCursor, setMidiStepCursor] = useState(0);
   const dirtyRef = useRef(false);
   const skipDirtyRef = useRef(true);
   const projectRef = useRef(project);
@@ -666,6 +838,13 @@ export default function Salaryman1999() {
   const selectedMidiOutputRef = useRef("");
   const selectedMidiInputRef = useRef(selectedMidiInputId);
   const midiErrorRef = useRef(false);
+  const engineHostRef = useRef<EngineHost | null>(null);
+  const masterInputRef = useRef<AudioNode | null>(null);
+  const midiRecordArmedRef = useRef(false);
+  const midiStepCursorRef = useRef(0);
+  const heldMidiNotesRef = useRef<Map<number, { trackId: string; step: number | null; startedAt: number }>>(new Map());
+  const routeMidiRef = useRef<(message: NonNullable<ReturnType<typeof parseMidiMessage>>) => void>(() => undefined);
+  useEffect(() => { midiRecordArmedRef.current = midiRecordArmed; }, [midiRecordArmed]);
 
   useEffect(() => {
     try {
@@ -901,6 +1080,8 @@ export default function Salaryman1999() {
     if (midiOutput) {
       try { sendMidiAllNotesOff(midiOutput); } catch { /* The device may already be disconnected. */ }
     }
+    engineHostRef.current?.dispose();
+    engineHostRef.current = null;
     void audioContextRef.current?.close().catch(() => undefined);
   }, []);
 
@@ -923,7 +1104,7 @@ export default function Salaryman1999() {
   }, [selectedPadIndex, selectedTrack]);
   const selectedLoopBars = selectedTrack?.kind === "recording" ? selectedTrack.loopBars : undefined;
   const captureBarsForSelection = selectedLoopBars ?? loopBars;
-  const selectedMachineSteps = usesSamplerPads(selectedTrack?.machineId)
+  const selectedMachineSteps = usesPadPatterns(selectedTrack?.machineId)
     ? selectedTrack.padPatterns?.[selectedPadIndex] ?? selectedTrack.steps
     : selectedTrack?.steps ?? [];
   useEffect(() => {
@@ -963,6 +1144,14 @@ export default function Salaryman1999() {
         source.playbackRate.setTargetAtTime(recordingPlaybackRate(track, project.bpm, project.timeSignature), context.currentTime, 0.02);
       });
     });
+    const host = engineHostRef.current;
+    if (host) {
+      host.sync(project.tracks, project.bpm, beatsPerBar(project.timeSignature));
+      // Break lanes re-read their loop, bars and slice count.
+      project.tracks.forEach(track => {
+        if (track.machineId === "breaks" && host.get(track.id)) void ensureEngineRef.current(track).catch(() => undefined);
+      });
+    }
     const lanePreviewTrack = project.tracks.find(track => track.id === previewingTrackId && track.kind === "recording");
     if (lanePreviewTrack && lanePreviewGainRef.current) {
       lanePreviewGainRef.current.gain.setTargetAtTime(lanePreviewTrack.muted ? 0 : lanePreviewTrack.volume / 100, context.currentTime, 0.02);
@@ -970,8 +1159,48 @@ export default function Salaryman1999() {
         source.playbackRate.setTargetAtTime(recordingPlaybackRate(lanePreviewTrack, project.bpm, project.timeSignature), context.currentTime, 0.02);
       });
     }
-  }, [previewingTrackId, project.bpm, project.tracks]);
-  const updateProject = (updater: (current: Project) => Project) => setProject(current => updater(current));
+  }, [previewingTrackId, project.bpm, project.timeSignature, project.tracks]);
+
+  /** Shared live audio graph: one context, the master lo-fi bus, and the engine host. */
+  const getAudioGraph = async () => {
+    const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) throw new Error("Audio is not supported in this browser.");
+    const context = audioContextRef.current ?? new AudioContextClass();
+    audioContextRef.current = context;
+    await context.resume();
+    const masterLofi = await getMasterLofiBus(context, projectRef.current.lofiFx);
+    masterLofiProcessorRef.current = masterLofi.processor;
+    masterInputRef.current = masterLofi.input;
+    if (!engineHostRef.current || engineHostRef.current.context !== context) engineHostRef.current = new EngineHost(context);
+    return { context, master: masterLofi.input, host: engineHostRef.current };
+  };
+  const ensureEngine = async (track: ProjectTrack) => {
+    const { context, master, host } = await getAudioGraph();
+    const audioTrackId = track.machineId === "breaks" ? track.breakSlicer?.audioTrackId ?? null : null;
+    const buffer = audioTrackId ? await loadAudioBuffer(context, audioTrackId, clipBufferCacheRef.current) : null;
+    const snapshot = projectRef.current;
+    return host.ensure(track, master, { buffer, bpm: snapshot.bpm, beatsPerBar: beatsPerBar(snapshot.timeSignature) });
+  };
+  const ensureEngineRef = useRef(ensureEngine);
+  ensureEngineRef.current = ensureEngine;
+  /** Plays one note, voice or slice on an engine lane without recording it. */
+  const auditionEngine = async (trackId: string, value: number, velocity: number) => {
+    const track = projectRef.current.tracks.find(candidate => candidate.id === trackId);
+    const engine = engineFor(track?.machineId);
+    if (!track || !engine) return;
+    try {
+      const runtime = await ensureEngine(track);
+      const context = audioContextRef.current;
+      if (!runtime || !context) return;
+      const note = engine.kind === "drums" ? drumNoteForVoice(engine.voices ?? [], value)
+        : engine.kind === "slicer" ? BREAK_SLICE_BASE_NOTE + value
+          : value;
+      runtime.trigger({ note, velocity, time: context.currentTime + 0.01, duration: engine.kind === "melodic" ? 0.35 : 0.5 });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "The engine could not start.");
+    }
+  };
+  const updateProject =(updater: (current: Project) => Project) => setProject(current => updater(current));
   const updateTrack = (id: string, updater: (track: ProjectTrack) => ProjectTrack) => updateProject(current => ({
     ...current, tracks: current.tracks.map(track => track.id === id ? updater(track) : track),
   }));
@@ -1125,7 +1354,7 @@ export default function Salaryman1999() {
     setSelectedMidiInputId(selected);
     setMidiInputStatus(inputs.length
       ? selected
-        ? `Ready for pad notes from ${inputs.find(input => input.id === selected)?.name || "selected MIDI input"}.`
+        ? `Ready for notes from ${inputs.find(input => input.id === selected)?.name || "selected MIDI input"}.`
         : "Choose a MIDI input."
       : "MIDI is connected, but no input devices were found.");
   };
@@ -1170,7 +1399,7 @@ export default function Salaryman1999() {
     setLearningMidiPadIndex(null);
     const input = midiInputs.find(candidate => candidate.id === inputId);
     setMidiInputStatus(input
-      ? `Ready for pad notes from ${input.name || "selected MIDI input"}.`
+      ? `Ready for notes from ${input.name || "selected MIDI input"}.`
       : "Choose a MIDI input.");
   };
   const resetMidiPadNotes = () => {
@@ -1250,6 +1479,33 @@ export default function Salaryman1999() {
     } finally {
       setIsUploadingTake(false);
       if (samplerFileInputRef.current) samplerFileInputRef.current.value = "";
+    }
+  };
+  const uploadBreakLoop = async (file: File) => {
+    if (!isAuthenticated) {
+      requestSignInToSave();
+      return;
+    }
+    const trackId = selectedTrackId;
+    if (file.size < 1 || file.size > 100 * 1024 * 1024) {
+      setLoadError("Choose an audio file smaller than 100 MB.");
+      return;
+    }
+    setIsUploadingTake(true);
+    setLoadError("");
+    try {
+      const { context } = await getAudioGraph();
+      const buffer = await context.decodeAudioData(await file.arrayBuffer());
+      const audioTrackId = await uploadAudioToLibrary(file, Math.max(1, Math.ceil(buffer.duration)));
+      clipBufferCacheRef.current.set(audioTrackId, buffer);
+      updateTrack(trackId, track => track.machineId === "breaks"
+        ? { ...track, breakSlicer: { ...(track.breakSlicer ?? defaultBreakSlicer()), audioTrackId } }
+        : track);
+      setRecordingLabel("Loop added to BREAKS.");
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "The loop could not be imported.");
+    } finally {
+      setIsUploadingTake(false);
     }
   };
   const chopSamplerSample = async () => {
@@ -1408,8 +1664,8 @@ export default function Salaryman1999() {
       }
     }
   };
-  const triggerMidiSamplerPad = useCallback(async (padIndex: number, velocity: number) => {
-    const track = projectRef.current.tracks.find(candidate => candidate.id === selectedTrackId);
+  const triggerMidiSamplerPad = useCallback(async (padIndex: number, velocity: number, targetTrackId?: string) => {
+    const track = projectRef.current.tracks.find(candidate => candidate.id === (targetTrackId || selectedTrackId));
     if (track?.kind !== "instrument" || !usesSamplerPads(track.machineId)) {
       setMidiInputStatus("Select an MPC Sample or SP-404MKII lane to use MIDI pad input.");
       return;
@@ -1418,7 +1674,7 @@ export default function Salaryman1999() {
       setMidiInputStatus("Stop recording or sample import before playing MIDI pads.");
       return;
     }
-    setSelectedPadIndex(padIndex);
+    if (track.id === selectedTrackId) setSelectedPadIndex(padIndex);
     if (track.muted) {
       setMidiInputStatus(`PAD ${String(padIndex + 1).padStart(2, "0")} is muted with its lane.`);
       return;
@@ -1466,31 +1722,197 @@ export default function Salaryman1999() {
     }
   }, [isRecording, isUploadingTake, selectedTrackId]);
 
+  /**
+   * Where the next recorded MIDI event lands: the audible step while the
+   * transport runs, or the step-input cursor while it is stopped.
+   */
+  const midiRecordStep = (): number | null => {
+    if (!midiRecordArmedRef.current) return null;
+    const context = audioContextRef.current;
+    if (playingRef.current && context) {
+      const snapshot = projectRef.current;
+      const stepSeconds = (60 / snapshot.bpm) * beatsPerBar(snapshot.timeSignature) / 16;
+      const latency = (context as AudioContext & { outputLatency?: number }).outputLatency || context.baseLatency || 0;
+      return quantizeToStep(context.currentTime - latency, nextStepTimeRef.current, playStepRef.current, stepSeconds);
+    }
+    return midiStepCursorRef.current;
+  };
+  const advanceStepCursor = () => {
+    if (playingRef.current || !midiRecordArmedRef.current) return;
+    const next = (midiStepCursorRef.current + 1) % 16;
+    midiStepCursorRef.current = next;
+    setMidiStepCursor(next);
+  };
+
+  routeMidiRef.current = message => {
+    const snapshot = projectRef.current;
+    const targetId = midiInputTrackId && snapshot.tracks.some(track => track.id === midiInputTrackId) ? midiInputTrackId : selectedTrackId;
+    const track = snapshot.tracks.find(candidate => candidate.id === targetId);
+    if (!track) return;
+    if (!PTU_1999_FEATURES) {
+      // PU: sampler pads only, as before MIDI instrument input.
+      if (message.type !== "noteon") return;
+      const padIndex = midiPadNotes.indexOf(message.note);
+      if (padIndex >= 0) void triggerMidiSamplerPad(padIndex, message.velocity);
+      return;
+    }
+    if (track.kind === "recording") {
+      if (message.type === "noteon") setMidiInputStatus("Loop lanes record from the microphone. Choose an instrument lane.");
+      return;
+    }
+    const engine = engineFor(track.machineId);
+    const context = audioContextRef.current;
+    const now = context?.currentTime ?? 0;
+    const stepLabel = (step: number | null) => (step === null ? "" : ` · REC STEP ${String(step + 1).padStart(2, "0")}`);
+
+    if (track.machineId === "gearmulator_md" || track.machineId === "gearmulator_mm") {
+      // No browser audio for native VST3 machines: pass the performance through to MIDI OUT.
+      const output = midiAccessRef.current?.outputs.get(selectedMidiOutputRef.current);
+      const channel = snapshot.tracks.indexOf(track) % 16;
+      if (!output) { setMidiInputStatus("Select a MIDI OUT port to play this machine."); return; }
+      try {
+        if (message.type === "noteon") output.send([0x90 + channel, message.note, message.velocity]);
+        else if (message.type === "noteoff") output.send([0x80 + channel, message.note, 0]);
+        else if (message.type === "cc") output.send([0xb0 + channel, message.cc, message.value]);
+      } catch { setMidiStatus("MIDI output disconnected."); }
+      return;
+    }
+
+    if (message.type === "bend") {
+      engineHostRef.current?.get(track.id)?.bend(message.semitones, now);
+      return;
+    }
+
+    if (message.type === "cc") {
+      if (message.cc === 123 || message.cc === 120) {
+        engineHostRef.current?.get(track.id)?.allNotesOff(now);
+        return;
+      }
+      if (message.cc === 7) {
+        updateTrack(track.id, current => ({ ...current, volume: Math.round(message.value / 127 * 100) }));
+      } else if (engine) {
+        const param = ccTargetParam(engine.id, message.cc);
+        const value = param ? ccToParamValue(engine.id, param, message.value) : null;
+        if (param && value !== null) engineHostRef.current?.override(track, param, value);
+      }
+      if (midiRecordArmedRef.current && playingRef.current && isRecordableCc(message.cc)) {
+        const step = midiRecordStep();
+        if (step !== null) updateTrack(track.id, current => recordCc(current, step, message.cc, message.value));
+      }
+      return;
+    }
+
+    if (message.type === "noteoff") {
+      const held = heldMidiNotesRef.current.get(message.note);
+      heldMidiNotesRef.current.delete(message.note);
+      if (engine?.kind === "melodic") engineHostRef.current?.get(track.id)?.noteOff(message.note, now);
+      if (held && held.step !== null && held.trackId === track.id && (engine?.kind === "melodic" || (!engine && !usesSamplerPads(track.machineId))) && playingRef.current) {
+        const stepSeconds = (60 / snapshot.bpm) * beatsPerBar(snapshot.timeSignature) / 16;
+        const length = (now - held.startedAt) / stepSeconds;
+        const step = held.step;
+        updateTrack(track.id, current => recordGate(current, step, length));
+      }
+      if (heldMidiNotesRef.current.size === 0) advanceStepCursor();
+      return;
+    }
+
+    // Note on.
+    const step = midiRecordStep();
+    const legatoFrom = [...heldMidiNotesRef.current.values()].find(held => held.trackId === track.id && held.step !== null);
+    heldMidiNotesRef.current.set(message.note, { trackId: track.id, step, startedAt: now });
+
+    if (usesSamplerPads(track.machineId)) {
+      const padIndex = midiPadNotes.indexOf(message.note);
+      if (padIndex < 0) return;
+      void triggerMidiSamplerPad(padIndex, message.velocity, track.id);
+      if (step !== null) updateTrack(track.id, current => recordPadHit(current, padIndex, step, message.velocity));
+      return;
+    }
+
+    if (engine?.kind === "drums") {
+      const voiceIndex = drumVoiceForNote(engine.voices ?? [], message.note, midiPadNotes);
+      if (voiceIndex < 0) return;
+      if (track.id === selectedTrackId) setSelectedPadIndex(voiceIndex);
+      void ensureEngine(track).then(runtime => runtime?.trigger({
+        note: drumNoteForVoice(engine.voices ?? [], voiceIndex),
+        velocity: message.velocity,
+        time: audioContextRef.current?.currentTime ?? 0,
+        duration: 0.1,
+      })).catch(error => setMidiInputStatus(error instanceof Error ? error.message : "The kit could not start."));
+      if (step !== null) updateTrack(track.id, current => recordPadHit(current, voiceIndex, step, message.velocity));
+      setMidiInputStatus(`${engine.voices?.[voiceIndex]} · velocity ${message.velocity}${stepLabel(step)}`);
+      return;
+    }
+
+    if (engine?.kind === "slicer") {
+      const slices = track.breakSlicer?.slices ?? 16;
+      const padIndex = midiPadNotes.indexOf(message.note);
+      const slice = message.note - BREAK_SLICE_BASE_NOTE >= 0 && message.note - BREAK_SLICE_BASE_NOTE < slices
+        ? message.note - BREAK_SLICE_BASE_NOTE
+        : padIndex >= 0 && padIndex < slices ? padIndex : -1;
+      if (slice < 0) return;
+      void auditionEngine(track.id, slice, message.velocity);
+      if (step !== null) {
+        updateTrack(track.id, current => {
+          const breakSlicer = current.breakSlicer ?? defaultBreakSlicer();
+          const sliceSteps = [...breakSlicer.sliceSteps];
+          sliceSteps[step] = slice;
+          const steps = [...current.steps];
+          steps[step] = message.velocity;
+          return { ...current, steps, breakSlicer: { ...breakSlicer, sliceSteps } };
+        });
+      }
+      setMidiInputStatus(`SLICE ${slice + 1} · velocity ${message.velocity}${stepLabel(step)}`);
+      return;
+    }
+
+    if (engine?.kind === "melodic") {
+      void ensureEngine(track).then(runtime => {
+        runtime?.noteOn(message.note, message.velocity, audioContextRef.current?.currentTime ?? 0);
+        // A note released before the engine finished loading must not hang.
+        if (!heldMidiNotesRef.current.has(message.note)) runtime?.noteOff(message.note, audioContextRef.current?.currentTime ?? 0);
+      }).catch(error => setMidiInputStatus(error instanceof Error ? error.message : "The engine could not start."));
+    } else {
+      void getAudioGraph().then(({ context, master }) => {
+        const live = projectRef.current.tracks.find(candidate => candidate.id === track.id);
+        if (live && !live.muted) scheduleSynthVoice(context, live, 0, context.currentTime + 0.005, projectRef.current.key, message.velocity, master, message.note);
+      }).catch(error => setMidiInputStatus(error instanceof Error ? error.message : "Audio could not start."));
+    }
+    if (step !== null) {
+      updateTrack(track.id, current => {
+        let next = recordMelodicNote(current, step, message.note, message.velocity);
+        // Legato playing on a mono bass lane becomes a recorded slide.
+        if (legatoFrom && legatoFrom.step !== null && legatoFrom.step !== step && engine?.id === "acid") next = markSlide(next, legatoFrom.step);
+        return next;
+      });
+    }
+    setMidiInputStatus(`${noteNameForMidi(message.note)} · velocity ${message.velocity}${stepLabel(step)}`);
+  };
+
   useEffect(() => {
     const input = midiConnected ? midiAccessRef.current?.inputs.get(selectedMidiInputId) : undefined;
     if (!input) return;
     const handleMidiMessage = (event: MidiInputMessage) => {
-      const [statusByte, note, velocity] = event.data;
-      if (!Number.isInteger(statusByte) || !Number.isInteger(note) || !Number.isInteger(velocity)) return;
-      if ((statusByte & 0xf0) !== 0x90 || velocity === 0) return;
-      if (learningMidiPadIndex !== null) {
+      const message = parseMidiMessage(event.data);
+      if (!message) return;
+      if (message.type === "noteon" && learningMidiPadIndex !== null) {
         const learnedPadIndex = learningMidiPadIndex;
+        const note = message.note;
         setMidiPadNotes(current => current.map((existing, index) => (
           index === learnedPadIndex ? note : existing === note ? -1 : existing
         )));
         setLearningMidiPadIndex(null);
         setMidiInputStatus(`PAD ${String(learnedPadIndex + 1).padStart(2, "0")} learned MIDI note ${note}.`);
-        void triggerMidiSamplerPad(learnedPadIndex, velocity);
+        void triggerMidiSamplerPad(learnedPadIndex, message.velocity);
         return;
       }
-      const padIndex = midiPadNotes.indexOf(note);
-      if (padIndex >= 0) void triggerMidiSamplerPad(padIndex, velocity);
+      routeMidiRef.current(message);
     };
     input.onmidimessage = handleMidiMessage;
     return () => {
       if (input.onmidimessage === handleMidiMessage) input.onmidimessage = null;
     };
-  }, [learningMidiPadIndex, midiConnected, midiPadNotes, selectedMidiInputId, triggerMidiSamplerPad]);
+  }, [learningMidiPadIndex, midiConnected, selectedMidiInputId, triggerMidiSamplerPad]);
 
   const uploadEmulatorPatch = async (machine: EmulatorMachine, file: File) => {
     if (!isAuthenticated) {
@@ -1594,6 +2016,9 @@ export default function Salaryman1999() {
       playbackSourcesRef.current = [];
       playbackSourcesByTrackRef.current.clear();
       playbackGainsRef.current.clear();
+      engineHostRef.current?.allNotesOff();
+      engineHostRef.current?.clearOverrides(projectRef.current.tracks);
+      engineHostRef.current?.sync(projectRef.current.tracks, projectRef.current.bpm, beatsPerBar(projectRef.current.timeSignature));
       const midiOutput = midiAccessRef.current?.outputs.get(selectedMidiOutputRef.current);
       if (midiOutput) {
         try { sendMidiAllNotesOff(midiOutput); }
@@ -1624,6 +2049,8 @@ export default function Salaryman1999() {
       }
       const masterLofi = await getMasterLofiBus(context, projectRef.current.lofiFx);
       masterLofiProcessorRef.current = masterLofi.processor;
+      const engineTracks = snapshot.tracks.filter(track => track.kind === "instrument" && isEngineId(track.machineId));
+      for (const track of engineTracks) await ensureEngine(track);
       const startsAt = context.currentTime + 0.04;
       playbackSourcesRef.current = [];
       playbackSourcesByTrackRef.current.clear();
@@ -1660,8 +2087,34 @@ export default function Salaryman1999() {
           const snapshot = projectRef.current;
           const stepIndex = playStepRef.current;
           const midiOutput = midiAccessRef.current?.outputs.get(selectedMidiOutputRef.current);
+          const stepSeconds = (60 / snapshot.bpm) * beatsPerBar(snapshot.timeSignature) / 16;
           snapshot.tracks.forEach((track, trackIndex) => {
             if (track.muted || track.kind !== "instrument") return;
+            if (isEngineId(track.machineId)) {
+              const host = engineHostRef.current;
+              const runtime = host?.get(track.id);
+              if (!host || !runtime) {
+                // A lane switched to an engine mid-playback joins on a later step.
+                void ensureEngineRef.current(track).catch(() => undefined);
+                return;
+              }
+              const automation = automationOverrides(track, stepIndex);
+              Object.entries(automation.params).forEach(([param, value]) => host.override(track, param, value));
+              if (automation.volume !== null) host.setLevel(track.id, automation.volume / 100, nextStepTimeRef.current);
+              const events = engineStepEvents(track, stepIndex, nextStepTimeRef.current, stepSeconds, snapshot.key);
+              events.forEach(event => runtime.trigger(event));
+              if (midiOutput && events.length) {
+                try {
+                  events.forEach(event => scheduleMidiNote(midiOutput, track, trackIndex, stepIndex, context, event.time, snapshot.key, event.velocity, event.note, event.duration * 1000));
+                } catch (error) {
+                  if (!midiErrorRef.current) {
+                    midiErrorRef.current = true;
+                    setMidiStatus(error instanceof Error ? `MIDI output stopped: ${error.message}` : "MIDI output stopped unexpectedly.");
+                  }
+                }
+              }
+              return;
+            }
             if (usesSamplerPads(track.machineId)) {
               (track.padPatterns ?? []).forEach((pattern, padIndex) => {
                 const velocity = normalizeStepVelocity(pattern[stepIndex]);
@@ -1949,6 +2402,7 @@ export default function Salaryman1999() {
     setSelectedTrackId(newTrack.id);
   };
 
+  const midiTargetId = midiInputTrackId && project.tracks.some(track => track.id === midiInputTrackId) ? midiInputTrackId : selectedTrackId;
   const stateLabel = saveState === "saved" ? "All changes saved" : saveState === "saving" ? "Saving…" :
     saveState === "loading" ? "Loading projects…" : saveState === "conflict" ? "Save conflict" :
     saveState === "error" ? "Save error" : saveState === "guest" ? "Guest · session only" : "Unsaved changes";
@@ -1996,16 +2450,12 @@ export default function Salaryman1999() {
                   <label className="n-screen-reader" htmlFor="machine-select">Machine</label>
                   <select id="machine-select" className="n-machine-select" value={selectedTrack.machineId} onChange={event => {
                     const machineId = event.target.value as MachineId;
-                    updateTrack(selectedTrack.id, track => ({
-                      ...track,
-                      machineId,
-                      ...(usesSamplerPads(machineId) ? {
-                        samplerPads: track.samplerPads ?? createEmptySamplerPads(),
-                        padPatterns: track.padPatterns ?? Array.from({ length: 16 }, () => Array(16).fill(0)),
-                      } : {}),
-                    }));
+                    setSelectedPadIndex(0);
+                    updateTrack(selectedTrack.id, track => withMachineDefaults(track, machineId));
                   }} data-testid="select-machine">
-                    {machines.map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}
+                    {machines
+                      .filter(machine => PTU_1999_FEATURES || !isEngineId(machine.id) || machine.id === selectedTrack.machineId)
+                      .map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}
                   </select>
                 </>
               ) : <span className="n-stage-mode">MIC LOOP</span>}
@@ -2038,6 +2488,25 @@ export default function Salaryman1999() {
                 </button>
                 <span className="n-gearmulator-note">Firmware/ROM files are not included or distributed with SALARYMAN.</span>
               </div>
+            ) : selectedTrack && engineFor(selectedTrack.machineId) ? (
+              <EnginePanel
+                key={`${selectedTrack.id}-${selectedTrack.machineId}`}
+                engine={engineFor(selectedTrack.machineId)!}
+                track={selectedTrack as EngineTrackView}
+                defaultNoteForStep={stepIndex => defaultNoteForStep(selectedTrack.machineId, stepIndex, project.key)}
+                playhead={playhead}
+                isPlaying={isPlaying}
+                disabled={isRecording}
+                selectedPadIndex={selectedPadIndex}
+                librarySamples={availableSamplerSamples}
+                isAuthenticated={isAuthenticated}
+                isUploading={isUploadingTake}
+                onSelectPad={setSelectedPadIndex}
+                onPatchChange={patch => updateTrack(selectedTrack.id, track => ({ ...track, engine: patch }))}
+                onTrackChange={updater => updateTrack(selectedTrack.id, track => ({ ...track, ...updater(track as EngineTrackView) }))}
+                onAudition={(value, velocity) => { void auditionEngine(selectedTrack.id, value, velocity); }}
+                onUploadBreak={file => { void uploadBreakLoop(file); }}
+              />
             ) : selectedTrack?.machineId === "fm1" || selectedTrack?.machineId === "smk37" ? (
               <Fm1EmulatorPanel
                 initialMachine={selectedTrack.machineId}
@@ -2232,7 +2701,7 @@ export default function Salaryman1999() {
                         <span className="n-track-num">{String(index + 1).padStart(2, "0")}</span>
                         <div>
                           <input className="n-track-name" aria-label={`Track ${index + 1} name`} data-testid={`input-track-name-${track.id}`} value={track.name} onChange={event => updateTrack(track.id, current => ({ ...current, name: event.target.value }))} />
-                          <span className="n-kind">{track.kind === "recording" ? "MIC LOOP" : machines.find(machine => machine.id === track.machineId)?.name}</span>
+                          <span className="n-kind">{track.kind === "recording" ? "MIC LOOP" : machines.find(machine => machine.id === track.machineId)?.name}{midiConnected && selectedMidiInputId && midiTargetId === track.id && track.kind === "instrument" ? " · IN" : ""}</span>
                         </div>
                       </div>
                       {track.kind === "recording" ? (
@@ -2254,7 +2723,7 @@ export default function Salaryman1999() {
                         </div>
                       ) : (
                         <div className="n-steps" role="group" aria-label={`${track.name} steps`}>
-                          {(usesSamplerPads(track.machineId) ? track.padPatterns?.[selectedPadIndex] ?? track.steps : track.steps).map((step, stepIndex) => {
+                          {(usesPadPatterns(track.machineId) ? track.padPatterns?.[selectedPadIndex] ?? track.steps : track.steps).map((step, stepIndex) => {
                             const velocity = normalizeStepVelocity(step);
                             return <button
                             type="button" key={stepIndex} className={`n-step${step ? " is-on" : ""}${playhead === stepIndex && isPlaying ? " is-playhead" : ""}`}
@@ -2266,7 +2735,7 @@ export default function Salaryman1999() {
                               setSelectedTrackId(track.id);
                               updateTrack(track.id, current => {
                                 const togglePattern = (pattern: number[]) => pattern.map((value, i) => i === stepIndex ? value ? 0 : stepVelocity : value);
-                                if (usesSamplerPads(current.machineId)) {
+                                if (usesPadPatterns(current.machineId)) {
                                   const patterns = current.padPatterns ?? Array.from({ length: 16 }, () => Array(16).fill(0));
                                   return { ...current, padPatterns: patterns.map((pattern, index) => index === selectedPadIndex ? togglePattern(pattern) : pattern) };
                                 }
@@ -2310,6 +2779,15 @@ export default function Salaryman1999() {
               {selectedTrack ? (
                 <div className="n-machine-body">
                   <div className="n-knob-row"><label htmlFor="track-volume">OUTPUT LEVEL</label><span className="n-knob-val">{selectedTrack.volume}%</span><input id="track-volume" type="range" min="0" max="100" value={selectedTrack.volume} onChange={event => updateTrack(selectedTrack.id, track => ({ ...track, volume: Number(event.target.value) }))} data-testid="input-track-volume" /></div>
+                  {midiConnected && selectedMidiInputId && midiTargetId === selectedTrack.id && (
+                    <span className="n-subtle" data-testid="text-mixer-midi-in">MIDI IN · {midiInputs.find(input => input.id === selectedMidiInputId)?.name || "INPUT"}</span>
+                  )}
+                  {!!selectedTrack.automation?.length && (
+                    <div className="n-midi-map-row" data-testid="row-track-automation">
+                      <span>AUTOMATION · {selectedTrack.automation.map(lane => CC_LABELS[lane.cc] ?? `CC${lane.cc}`).join(" ")}</span>
+                      <button className="n-btn" type="button" onClick={() => updateTrack(selectedTrack.id, track => ({ ...track, automation: undefined }))} data-testid="button-clear-automation">Clear</button>
+                    </div>
+                  )}
                 </div>
               ) : <div className="n-empty">NO TRACK SELECTED</div>}
             </section>
@@ -2333,14 +2811,47 @@ export default function Salaryman1999() {
               </div>
             </section>
 
-            <section className="n-panel" aria-label="MIDI sampler input" data-testid="section-midi-input">
-                <div className="n-panel-head"><p className="n-eyebrow">MIDI IN</p><span className="n-subtle">MPC / SP-404 PADS</span></div>
+            <section className="n-panel" aria-label="MIDI input" data-testid="section-midi-input">
+                <div className="n-panel-head"><p className="n-eyebrow">MIDI IN</p><span className="n-subtle">{PTU_1999_FEATURES ? "NOTES · CC · PADS" : "MPC / SP-404 PADS"}</span></div>
               <div className="n-machine-body n-midi-controls">
+                {!midiConnected && <button className="n-btn" type="button" onClick={() => void connectMidi()} data-testid="button-connect-midi-in">Connect MIDI</button>}
                 <label className="n-screen-reader" htmlFor="midi-input-select">MIDI input device</label>
                 <select id="midi-input-select" className="n-machine-select" value={selectedMidiInputId} onChange={event => chooseMidiInput(event.target.value)} disabled={!midiConnected || midiInputs.length === 0} data-testid="select-midi-input">
                   <option value="">{midiInputs.length ? "Choose an input" : "No input selected"}</option>
                   {midiInputs.map(input => <option key={input.id} value={input.id}>{input.name || input.id}</option>)}
                 </select>
+                {PTU_1999_FEATURES && <>
+                <label className="n-midi-map-row" htmlFor="midi-input-lane">
+                  <span>INPUT LANE</span>
+                  <select id="midi-input-lane" className="n-machine-select" value={midiInputTrackId} onChange={event => setMidiInputTrackId(event.target.value)} data-testid="select-midi-input-lane">
+                    <option value="">Follow selected lane</option>
+                    {project.tracks.filter(track => track.kind === "instrument").map(track => (
+                      <option key={track.id} value={track.id}>{String(project.tracks.indexOf(track) + 1).padStart(2, "0")} · {track.name} · {machines.find(machine => machine.id === track.machineId)?.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="n-midi-map-row">
+                  <button
+                    type="button"
+                    className={`n-btn n-btn-record${midiRecordArmed ? " is-recording" : ""}`}
+                    aria-pressed={midiRecordArmed}
+                    onClick={() => {
+                      const next = !midiRecordArmed;
+                      setMidiRecordArmed(next);
+                      midiRecordArmedRef.current = next;
+                      midiStepCursorRef.current = 0;
+                      setMidiStepCursor(0);
+                      setMidiInputStatus(next
+                        ? isPlaying ? "Recording MIDI into the loop." : "Step input armed. Play notes to fill steps."
+                        : "MIDI recording off.");
+                    }}
+                    data-testid="button-midi-record"
+                  >
+                    <Radio size={12} /> {midiRecordArmed ? "REC ON" : "REC MIDI"}
+                  </button>
+                  <span data-testid="text-midi-record-mode">{midiRecordArmed ? isPlaying ? "LIVE · QUANTIZE 1/16" : `STEP ${String(midiStepCursor + 1).padStart(2, "0")}` : "MONITOR"}</span>
+                </div>
+                </>}
                 <div className="n-midi-map-row">
                   <span>PAD {String(selectedPadIndex + 1).padStart(2, "0")} · NOTE {midiPadNotes[selectedPadIndex] < 0 ? "—" : midiPadNotes[selectedPadIndex]}</span>
                   <button
@@ -2355,7 +2866,7 @@ export default function Salaryman1999() {
                         setMidiInputStatus(`Press a pad to map PAD ${String(selectedPadIndex + 1).padStart(2, "0")}.`);
                       }
                     }}
-                    disabled={!midiConnected || !selectedMidiInputId || !usesSamplerPads(selectedTrack?.machineId)}
+                    disabled={!midiConnected || !selectedMidiInputId || !usesPadPatterns(selectedTrack?.machineId)}
                     data-testid="button-learn-midi-pad"
                   >
                     {learningMidiPadIndex === selectedPadIndex ? "Listening…" : `Learn pad ${String(selectedPadIndex + 1).padStart(2, "0")}`}
@@ -2363,7 +2874,7 @@ export default function Salaryman1999() {
                 </div>
                 <button className="n-btn" type="button" onClick={resetMidiPadNotes} data-testid="button-reset-midi-map">Reset notes 36–51</button>
                 <p className="n-midi-status" role="status" aria-live="polite" data-testid="status-midi-input">{midiInputStatus}</p>
-                <p className="n-midi-map-hint">Notes 36–51 map to pads 01–16 by default. Mapping stays in this browser.</p>
+                <p className="n-midi-map-hint">Pads: notes 36–51. Kits: GM drum notes. CC1 · CC7 · CC71 · CC74 record. Mapping stays in this browser.</p>
               </div>
             </section>
 
