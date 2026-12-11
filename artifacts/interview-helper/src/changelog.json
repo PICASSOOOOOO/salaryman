@@ -2084,5 +2084,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v24.7",
+    "date": "2026-12-11",
+    "commitHash": "2eeda076dd1506c805b5e0caa3b8f8c5a7d83483",
+    "changes": [
+      "Require a dedicated key per encryption helper; version bot ciphertext"
+    ]
   }
 ]
