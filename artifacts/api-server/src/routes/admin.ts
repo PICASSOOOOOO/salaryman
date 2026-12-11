@@ -618,7 +618,7 @@ router.post("/admin/orgs/:orgId/grant-all-features", async (req: Request, res: R
   const existing = await db
     .select({ userId: userFeaturesTable.userId, featureKey: userFeaturesTable.featureKey })
     .from(userFeaturesTable)
-    .where(sql`${userFeaturesTable.userId} = ANY(${sql.raw(`ARRAY[${memberIds.map(id => `'${id.replace(/'/g, "''")}'`).join(",")}]`)})`);
+    .where(inArray(userFeaturesTable.userId, memberIds));
 
   const have = new Set(existing.map(r => `${r.userId}::${r.featureKey}`));
   const toAdd: { userId: string; featureKey: string; grantedBy: string }[] = [];
@@ -718,7 +718,7 @@ router.post("/admin/bulk-reset", async (req: Request, res: Response) => {
         for (let i = 0; i < toDelete.length; i += BATCH) {
           const slice = toDelete.slice(i, i + BATCH);
           await tx.delete(salarymanSavesTable)
-            .where(sql`${salarymanSavesTable.id} = ANY(${sql.raw(`ARRAY[${slice.join(",")}]`)})`);
+            .where(inArray(salarymanSavesTable.id, slice));
         }
       });
       savesDeleted = toDelete.length;
@@ -993,7 +993,7 @@ router.get("/admin/orgs", async (req: Request, res: Response) => {
     ? await db
         .select({ orgId: orgMembersTable.orgId, cnt: count() })
         .from(orgMembersTable)
-        .where(and(eq(orgMembersTable.status, "active"), sql`${orgMembersTable.orgId} = ANY(${sql.raw(`ARRAY[${orgIds.join(",")}]`)})`))
+        .where(and(eq(orgMembersTable.status, "active"), inArray(orgMembersTable.orgId, orgIds)))
         .groupBy(orgMembersTable.orgId)
     : [];
 
