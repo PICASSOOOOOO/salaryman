@@ -26,6 +26,7 @@ Keep Replit live as fallback throughout the switch.
 - `SALARYMAN_VERSION` (`24.6`)
 - `NODE_ENV` (`production`)
 - `PORT` (`8080`)
+- `TRUST_PROXY_HOPS` (`2` on PU behind Cloudflare -> Render; `1` on PTU directly on `*.onrender.com`)
 - `AUTH_PROVIDER` (`clerk` for external Clerk — recommended; or `replit` for temporary Replit Auth fallback on `salaryman.io`)
 - `CLERK_PUBLISHABLE_KEY` (from your own Clerk application, when `AUTH_PROVIDER=clerk`)
 - `CLERK_SECRET_KEY` (from your own Clerk application, when `AUTH_PROVIDER=clerk`)

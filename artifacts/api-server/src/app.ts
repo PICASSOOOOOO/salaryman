@@ -20,6 +20,17 @@ declare global {
 
 const app: Express = express();
 
+// Trust the configured number of reverse-proxy hops (1 for Render/Replit, 2 for
+// Cloudflare -> Render) so req.protocol, req.secure, and req.ip are accurate
+// without allowing arbitrary client-spoofed X-Forwarded-For headers.
+const parsedTrustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? "1");
+app.set(
+  "trust proxy",
+  Number.isInteger(parsedTrustProxyHops) && parsedTrustProxyHops >= 0
+    ? parsedTrustProxyHops
+    : 1,
+);
+
 // Keep detailed access logs scoped to Pablo chat. The validated request ID is
 // echoed to the browser so client diagnostics can be matched without logging
 // request bodies, cookies, or query strings.
@@ -106,8 +117,19 @@ app.use("/sites", sitesProxyRouter);
 
 if (process.env.NODE_ENV === "production") {
   const staticPath = path.resolve(__dirname, "../../interview-helper/dist/public");
-  app.use(express.static(staticPath));
+  app.use(
+    express.static(staticPath, {
+      setHeaders(res, filePath) {
+        if (filePath.endsWith(".html")) {
+          res.setHeader("Cache-Control", "no-cache");
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        }
+      },
+    }),
+  );
   app.get("/{*splat}", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
     res.sendFile(path.join(staticPath, "index.html"));
   });
 }
