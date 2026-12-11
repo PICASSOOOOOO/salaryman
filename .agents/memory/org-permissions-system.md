@@ -42,6 +42,17 @@ data inside an org. It generalizes the pre-existing door-lock `minRole` pattern.
   `members.view` / `billing.manage` / `autopilot.manage` / `website.manage` remain
   policy declarations without a corresponding live enforcement point.
 
+## Shared Pixel Agent task visibility
+Any active member of the bot's organization may read its scheduled task settings;
+only managers may create, change, or delete them. This is separate from conversation
+logs, which require `crm.view`.
+
+**Why:** the user chose all active organization members as the audience for shared
+Pixel Agent schedules.
+
+**How to apply:** preserve member-readable task settings and manager-only writes
+when changing the `/bots/:id` or `/bots/:id/tasks` routes.
+
 ## Owner-override pitfall when resolving org context (important)
 **Why:** `canDoInOrg` has an owner fallback for missing/odd member rows, but a
 route that PRE-GATES on `getCallerOrg` (active-membership-only) and 403s before
