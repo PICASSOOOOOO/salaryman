@@ -30,8 +30,8 @@ Real social-account connections + posting, unified under `/marketing`, gated beh
 
 ## Credentials at rest
 - Encrypt `social_connections.credentials` with app-layer AES-GCM, binding ciphertext to user ID and provider.
-- The encryption key uses `SOCIAL_CREDENTIALS_ENCRYPTION_KEY` when configured, with a domain-separated
-  `SESSION_SECRET` fallback. Legacy plaintext rows are supported and upgraded on their next live use.
+- The encryption key is `SOCIAL_CREDENTIALS_ENCRYPTION_KEY` (required since v24.7, no `SESSION_SECRET`
+  fallback; `SESSION_SECRET` only decrypts older data, which is flagged `needsEncryption`). Legacy plaintext rows are supported and upgraded on their next live use.
 - Never return saved credentials to the client; connection responses expose only status/account metadata.
   **Why:** users configure their own social apps, so app secrets and access tokens are customer data.
   **How to apply:** any new OAuth setup or token-refresh path must use the same encrypted credential helper.

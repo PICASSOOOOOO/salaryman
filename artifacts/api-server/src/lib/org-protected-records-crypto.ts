@@ -1,14 +1,12 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "crypto";
+import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import { ENCRYPTION_KEY_ENV, decryptionKeys, requireEncryptionKey } from "./encryption-keys";
 
 const ALGORITHM = "aes-256-gcm";
 const FORMAT_VERSION = "v1";
+const KEY_LABEL = "org-protected-records-v1";
 
 function getEncryptionKey(): Buffer {
-  const secret = process.env.ORG_RECORDS_ENCRYPTION_KEY || process.env.SESSION_SECRET;
-  if (!secret) {
-    throw new Error("ORG_RECORDS_ENCRYPTION_KEY or SESSION_SECRET must be configured");
-  }
-  return createHmac("sha256", "org-protected-records-v1").update(secret).digest();
+  return requireEncryptionKey(ENCRYPTION_KEY_ENV.orgRecords, KEY_LABEL);
 }
 
 function additionalData(orgId: number): Buffer {
@@ -24,19 +22,42 @@ export function encryptProtectedRecord(value: string, orgId: number): string {
   return [FORMAT_VERSION, iv.toString("base64url"), tag.toString("base64url"), encrypted.toString("base64url")].join(":");
 }
 
-export function decryptProtectedRecord(payload: string, orgId: number): string {
+/**
+ * Decrypts a protected record. needsReencryption is true when it was encrypted
+ * with the legacy SESSION_SECRET key and should be written again with
+ * encryptProtectedRecord. Throws for malformed or tampered payloads, a wrong
+ * organization, or a missing ORG_RECORDS_ENCRYPTION_KEY.
+ */
+export function decryptProtectedRecordWithStatus(
+  payload: string,
+  orgId: number,
+): { value: string; needsReencryption: boolean } {
+  const keys = decryptionKeys(ENCRYPTION_KEY_ENV.orgRecords, KEY_LABEL);
   const [version, ivRaw, tagRaw, encryptedRaw, ...rest] = payload.split(":");
   if (version !== FORMAT_VERSION || !ivRaw || !tagRaw || !encryptedRaw || rest.length > 0) {
     throw new Error("Protected record has an invalid encrypted format");
   }
 
-  const decipher = createDecipheriv(ALGORITHM, getEncryptionKey(), Buffer.from(ivRaw, "base64url"));
-  decipher.setAAD(additionalData(orgId));
-  decipher.setAuthTag(Buffer.from(tagRaw, "base64url"));
-  return Buffer.concat([
-    decipher.update(Buffer.from(encryptedRaw, "base64url")),
-    decipher.final(),
-  ]).toString("utf8");
+  let lastError: unknown;
+  for (const { key, legacy } of keys) {
+    try {
+      const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(ivRaw, "base64url"));
+      decipher.setAAD(additionalData(orgId));
+      decipher.setAuthTag(Buffer.from(tagRaw, "base64url"));
+      const value = Buffer.concat([
+        decipher.update(Buffer.from(encryptedRaw, "base64url")),
+        decipher.final(),
+      ]).toString("utf8");
+      return { value, needsReencryption: legacy };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+export function decryptProtectedRecord(payload: string, orgId: number): string {
+  return decryptProtectedRecordWithStatus(payload, orgId).value;
 }
 
 export function maskProtectedRecord(value: string): string {

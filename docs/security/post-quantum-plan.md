@@ -1,6 +1,8 @@
 # Post-quantum security plan
 
-Status: **planned, not started** (audit of `ptu` at commit `87269c8f`, 2026-12-11).
+Status: **in progress.** Audit of `ptu` at commit `87269c8f`, 2026-12-11.
+Step 3 is done in code (v24.7) except the one-off migration script; step 4 has its
+`bot-crypto` version marker. Steps 1 and 2 have not started.
 Owner priority: #1 in `CLAUDE.md` — this work comes before all other work.
 
 ## Why, and what "post-quantum" means here
@@ -90,10 +92,27 @@ signed receipts.
 **Done when:** no encryption helper reads `SESSION_SECRET`, all stored rows decrypt
 with their own key, and the server refuses to start without the keys.
 
+**Progress (v24.7):**
+
+- Done: each helper requires its own key via `lib/encryption-keys.ts`; new data is
+  never encrypted with `SESSION_SECRET`.
+- Done: old data still decrypts. `SESSION_SECRET` is tried read-only, after the
+  dedicated key, and such data is flagged for re-encryption
+  (`decryptCredentialsWithStatus`, `decryptProtectedRecordWithStatus`, and
+  `needsEncryption` for social credentials).
+- Done: missing keys are logged at startup (`[Security] Missing encryption keys`).
+  The server still starts, so a deployment without the keys degrades instead of
+  going down. Switch this to a hard failure once every deployment has its keys.
+- Done: tests in `lib/encryption-keys.test.ts`, `lib/bot-crypto.test.ts`, and the
+  org-records and social-credentials tests.
+- To do: set the three keys on both deployments, then run a one-off script that
+  re-encrypts every flagged row, then remove the legacy read path.
+
 ### Step 4 — Make stored encryption agile
 
-- Give `bot-crypto.ts` a version prefix like the other two helpers (`v1:` for current
-  data), so algorithms or keys can be rotated without guessing the format.
+- ~~Give `bot-crypto.ts` a version prefix like the other two helpers~~ — done in
+  v24.7: new data is `v1:<iv>:<tag>:<data>`; unversioned data still reads and is
+  flagged for re-encryption.
 - Add a key ID to all three envelopes so keys can be rotated one at a time.
 
 **Done when:** every stored ciphertext carries a version and key ID, and a rotation

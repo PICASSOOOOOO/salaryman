@@ -1,6 +1,8 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "crypto";
+import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import { ENCRYPTION_KEY_ENV, decryptionKeys, requireEncryptionKey } from "./encryption-keys";
 
 const VERSION = "v1";
+const KEY_LABEL = "salaryman-social-credentials-v1";
 const MARKER = "__socialCredentials";
 type CredentialEnvelope = Record<string, string> & {
   __socialCredentials: string;
@@ -10,11 +12,7 @@ type CredentialEnvelope = Record<string, string> & {
 };
 
 function getKey(): Buffer {
-  const secret = process.env.SOCIAL_CREDENTIALS_ENCRYPTION_KEY || process.env.SESSION_SECRET;
-  if (!secret) {
-    throw new Error("SOCIAL_CREDENTIALS_ENCRYPTION_KEY or SESSION_SECRET must be configured");
-  }
-  return createHmac("sha256", "salaryman-social-credentials-v1").update(secret).digest();
+  return requireEncryptionKey(ENCRYPTION_KEY_ENV.socialCredentials, KEY_LABEL);
 }
 
 function getAad(userId: string, provider: string): Buffer {
@@ -59,16 +57,30 @@ export function decryptSocialCredentials(
     throw new Error("Social credentials have an invalid encrypted format");
   }
 
-  const decipher = createDecipheriv("aes-256-gcm", getKey(), Buffer.from(envelope.iv, "base64url"));
-  decipher.setAAD(getAad(userId, provider));
-  decipher.setAuthTag(Buffer.from(envelope.tag, "base64url"));
-  const plaintext = Buffer.concat([
-    decipher.update(Buffer.from(envelope.data, "base64url")),
-    decipher.final(),
-  ]).toString("utf8");
+  // Data encrypted with the legacy SESSION_SECRET key still decrypts, and is
+  // flagged needsEncryption so callers re-save it under the dedicated key.
+  let plaintext: string | undefined;
+  let usedLegacyKey = false;
+  let lastError: unknown;
+  for (const { key, legacy } of decryptionKeys(ENCRYPTION_KEY_ENV.socialCredentials, KEY_LABEL)) {
+    try {
+      const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.iv, "base64url"));
+      decipher.setAAD(getAad(userId, provider));
+      decipher.setAuthTag(Buffer.from(envelope.tag, "base64url"));
+      plaintext = Buffer.concat([
+        decipher.update(Buffer.from(envelope.data, "base64url")),
+        decipher.final(),
+      ]).toString("utf8");
+      usedLegacyKey = legacy;
+      break;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (plaintext === undefined) throw lastError;
   const parsed: unknown = JSON.parse(plaintext);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error("Social credentials have an invalid payload");
   }
-  return { credentials: parsed as Record<string, string>, needsEncryption: false };
+  return { credentials: parsed as Record<string, string>, needsEncryption: usedLegacyKey };
 }

@@ -111,10 +111,30 @@ and the deployed client-voice TwiML contract without placing a charged call.
 | `GUSTO_API_KEY` | Real Gusto payroll payouts (currently metadata-only). |
 | `STRIPE_PRICE_SEASON_PASS` | Season-pass price id (else uses default catalog). |
 
+### Stored-credential encryption keys (required)
+
+Each key encrypts one kind of stored secret. Since v24.7 there is **no
+`SESSION_SECRET` fallback**: a missing key logs
+`[Security] Missing encryption keys: …` at startup, and the features that use it
+fail until it is set. Use a long random value per key and per deployment (e.g.
+`openssl rand -hex 32`), and never reuse `SESSION_SECRET`.
+
+| Key | Encrypts |
+| --- | -------- |
+| `BOT_ENCRYPTION_KEY` | Bot, broker, banking (Plaid) and market-data credentials (`lib/bot-crypto.ts`). |
+| `ORG_RECORDS_ENCRYPTION_KEY` | Organization protected records, e.g. tax IDs (`lib/org-protected-records-crypto.ts`). |
+| `SOCIAL_CREDENTIALS_ENCRYPTION_KEY` | Social/marketing OAuth credentials (`lib/social-credentials-crypto.ts`). |
+
+**Before deploying v24.7:** if a deployment never had one of these keys set, its
+existing data was encrypted with `SESSION_SECRET`. Keep `SESSION_SECRET`
+unchanged: it is still used, read-only, to decrypt that older data, and those
+rows are re-encrypted under the dedicated key as they are next written. A
+one-off migration script (post-quantum plan, step 3) will finish the job, after
+which the legacy read path can be removed.
+
 ### Internal signing secrets (recommended for production)
 | Key | Purpose |
 | --- | ------- |
-| `BOT_ENCRYPTION_KEY` | Encrypt stored bot OAuth credentials. |
 | `BOT_OAUTH_STATE_SECRET`, `OAUTH_STATE_SECRET`, `GUEST_TOKEN_SECRET` | Sign OAuth state / guest tokens. |
 | `OPENCLAW_GATEWAY_TOKEN` | OpenClaw gateway auth. |
 

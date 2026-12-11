@@ -36,6 +36,7 @@ import { setupGodotRenderBridge } from './godot-render-bridge';
 import { setupDeviceControlBridge } from './device-control-bridge';
 import { startPhoneHealthScheduler } from './lib/phone-health-scheduler';
 import { startTowerShopLogisticsScheduler } from './routes/items';
+import { missingEncryptionKeys } from './lib/encryption-keys';
 
 const rawPort = process.env["PORT"];
 
@@ -56,6 +57,16 @@ setupGodotRenderBridge(httpServer);
 setupDeviceControlBridge(httpServer);
 
 const ownerEmails = (process.env.OWNER_EMAILS ?? "").split(",").map(e => e.trim()).filter(Boolean);
+
+// Each stored-credential helper requires its own key (no SESSION_SECRET
+// fallback). Warn loudly at boot instead of failing on first use.
+const missingKeys = missingEncryptionKeys();
+if (missingKeys.length) {
+  console.error(
+    `[Security] Missing encryption keys: ${missingKeys.join(", ")}. ` +
+    "Features that store or read those credentials will fail until they are set.",
+  );
+}
 
 // Heavy boot work deferred off the readiness path so the server can answer
 // health probes the instant it starts listening.  Seeders and bot rehydration

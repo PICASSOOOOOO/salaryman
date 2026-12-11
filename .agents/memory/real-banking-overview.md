@@ -62,4 +62,4 @@ chosen home currency. No money movement, ever.
 - No app-level Plaid secrets. Each user supplies their own keys (validated on
   save). Routes return `NEEDS_CREDENTIALS` (not 503 PROVIDER_NOT_CONFIGURED) when
   the calling user has no creds; UI shows the CredentialsForm. Encryption key =
-  BOT_ENCRYPTION_KEY || SESSION_SECRET (SESSION_SECRET present).
+  BOT_ENCRYPTION_KEY (required since v24.7; no SESSION_SECRET fallback).
