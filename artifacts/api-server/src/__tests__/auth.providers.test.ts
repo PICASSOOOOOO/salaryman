@@ -12,6 +12,10 @@ import authRouter from "../routes/auth";
 // App = one callback URL), Discord on a single global credential pair.
 
 const ENV_KEYS = [
+  "AUTH_PROVIDER",
+  "CLERK_PUBLISHABLE_KEY",
+  "CLERK_SECRET_KEY",
+  "REPL_ID",
   "GITHUB_OAUTH_CLIENT_ID",
   "GITHUB_OAUTH_CLIENT_SECRET",
   "GITHUB_OAUTH_CLIENT_ID_PROD",
@@ -133,5 +137,24 @@ describe("GET /api/auth/providers", () => {
     const res = await getProviders(DEV_HOST);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ replit: true, clerk: false, discord: true, github: true });
+  });
+
+  it("selects Clerk as the Render login when both external keys are set", async () => {
+    process.env.CLERK_PUBLISHABLE_KEY = "pk_test_render";
+    process.env.CLERK_SECRET_KEY = "sk_test_render";
+
+    const res = await request(app).get("/api/auth/config");
+
+    expect(res.status).toBe(200);
+    expect(res.body.provider).toBe("clerk");
+    expect(res.body.clerkPublishableKey).toBe("pk_test_render");
+    expect(res.body).not.toHaveProperty("clerkSecretKey");
+  });
+
+  it("keeps Replit Auth as the fallback when external Clerk keys are absent", async () => {
+    const res = await request(app).get("/api/auth/config");
+
+    expect(res.status).toBe(200);
+    expect(res.body.provider).toBe("replit");
   });
 });
