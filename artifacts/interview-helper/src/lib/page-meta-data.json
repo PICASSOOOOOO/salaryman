@@ -68,6 +68,12 @@
       "ogTitle": "Contact SALARYMAN by Picasso AI",
       "ogDescription": "Reach the SALARYMAN team for support, partnerships, press, or general inquiries."
     },
+    "/updates": {
+      "title": "Updates — SALARYMAN by Picasso AI",
+      "description": "Browse every SALARYMAN release and patch from the project changelog.",
+      "ogTitle": "SALARYMAN Updates",
+      "ogDescription": "Every SALARYMAN release and patch, from launch to the current version."
+    },
     "/legal/refunds": {
       "title": "Refund Policy — SALARYMAN by Picasso AI",
       "description": "SALARYMAN refund policy — understand your options for refunds and how to submit a refund request.",

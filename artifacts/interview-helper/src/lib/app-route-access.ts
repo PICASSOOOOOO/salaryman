@@ -9,6 +9,7 @@ const PUBLIC_EXACT_PATHS = new Set([
   "/pablo/",
   "/pablo/promo",
   "/legal",
+  "/updates",
   "/sms-opt-in",
   "/sms-disclaimer",
 ]);

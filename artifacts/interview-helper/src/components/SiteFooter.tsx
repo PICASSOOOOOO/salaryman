@@ -10,6 +10,7 @@ export function SiteFooter() {
           <Link href="/legal/privacy" className="underline underline-offset-2 hover:text-black">Privacy</Link>
           <Link href="/sms-disclaimer" className="underline underline-offset-2 hover:text-black">SMS terms</Link>
           <Link href="/legal/contact" className="underline underline-offset-2 hover:text-black">Contact</Link>
+          <Link href="/updates" className="underline underline-offset-2 hover:text-black">Updates</Link>
         </nav>
       </div>
     </footer>
