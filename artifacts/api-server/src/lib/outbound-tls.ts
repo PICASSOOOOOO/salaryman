@@ -1,8 +1,8 @@
 import https from "node:https";
 import tls from "node:tls";
 
-export const HYBRID_OUTBOUND_TLS_CURVES = "X25519MLKEM768:X25519";
-export const CLASSICAL_OUTBOUND_TLS_CURVES = "X25519";
+export const HYBRID_OUTBOUND_TLS_CURVES = "X25519MLKEM768:X25519:P-256:P-384";
+export const CLASSICAL_OUTBOUND_TLS_CURVES = "X25519:P-256:P-384";
 
 export function chooseOutboundTlsCurves(
   validate: (curves: string) => void,

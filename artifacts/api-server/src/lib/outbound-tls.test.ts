@@ -9,7 +9,12 @@ import {
 } from "./outbound-tls";
 
 describe("outbound TLS curve preference", () => {
-  it("prefers the hybrid group before X25519 when the runtime supports it", () => {
+  it("includes prime curves after the preferred hybrid and classical groups", () => {
+    expect(HYBRID_OUTBOUND_TLS_CURVES).toBe("X25519MLKEM768:X25519:P-256:P-384");
+    expect(CLASSICAL_OUTBOUND_TLS_CURVES).toBe("X25519:P-256:P-384");
+  });
+
+  it("prefers the hybrid group before classical curves when supported", () => {
     const attempted: string[] = [];
     const curves = chooseOutboundTlsCurves((value) => attempted.push(value));
 
@@ -17,7 +22,7 @@ describe("outbound TLS curve preference", () => {
     expect(attempted).toEqual([HYBRID_OUTBOUND_TLS_CURVES]);
   });
 
-  it("falls back to X25519 when the hybrid group is unavailable", () => {
+  it("falls back to X25519 and prime curves when the hybrid group is unavailable", () => {
     const attempted: string[] = [];
     const curves = chooseOutboundTlsCurves((value) => {
       attempted.push(value);
