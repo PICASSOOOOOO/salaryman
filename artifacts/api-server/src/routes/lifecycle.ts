@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request } from "express";
 import { db, usersTable, notificationsTable } from "@workspace/db";
 import { eq, lt, and, isNull, or } from "drizzle-orm";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 import { getAccountProtection } from "../lib/payment-protection";
 import { deleteInactiveUnpaidUserData } from "../lib/user-data-retention";
 
