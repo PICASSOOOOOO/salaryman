@@ -3,7 +3,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import * as oidc from "openid-client";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, accountIdentitiesTable, usersTable } from "@workspace/db";
-import { getPublicBaseUrl } from "../lib/public-base-url";
+import { getConfiguredPublicBaseUrl, getPublicBaseUrl } from "../lib/public-base-url";
 import {
   clearSession,
   createSession,
@@ -212,8 +212,9 @@ router.get("/login", async (req: Request, res: Response) => {
     // the flow on that public host so the PKCE cookies and callback share a
     // cookie origin. Without this hop, the callback cannot see state and
     // repeatedly sends the user back to login.
-    if (isLoopbackHost(getVisibleHost(req)) && process.env.PUBLIC_BASE_URL) {
-      const publicLogin = new URL("/api/login", getPublicBaseUrl(req));
+    const configuredPublicOrigin = getConfiguredPublicBaseUrl();
+    if (isLoopbackHost(getVisibleHost(req)) && configuredPublicOrigin) {
+      const publicLogin = new URL("/api/login", configuredPublicOrigin);
       publicLogin.searchParams.set("returnTo", getSafeOidcReturnTo(req.query.returnTo));
       res.redirect(publicLogin.href);
       return;

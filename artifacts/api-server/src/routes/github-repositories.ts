@@ -4,7 +4,7 @@ import {
   ApproveGithubRepositoryChangeBody,
   UpdateGithubRepositorySelectionBody,
 } from "@workspace/api-zod";
-import { getPublicBaseUrl } from "../lib/public-base-url";
+import { getConfiguredPublicBaseUrl, getPublicBaseUrl } from "../lib/public-base-url";
 import {
   buildGithubAuthUrl,
   exchangeGithubCode,
@@ -52,8 +52,14 @@ function requestHost(req: Request): string {
 function requestOrigin(req: Request): string {
   const host = requestHost(req);
   const forwardedProtocol = (req.get("x-forwarded-proto") || req.protocol || "https").split(",")[0].trim();
+  let configuredOrigin: string | null = null;
+  try {
+    configuredOrigin = getConfiguredPublicBaseUrl();
+  } catch {
+    configuredOrigin = null;
+  }
   const configuredOrigins = [
-    process.env.PUBLIC_BASE_URL,
+    configuredOrigin,
     ...(process.env.NODE_ENV === "production" ? [] : [getPublicBaseUrl(req)]),
     ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost", "http://127.0.0.1", "http://[::1]"]),
   ].filter((value): value is string => Boolean(value?.trim()));

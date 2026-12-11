@@ -12,7 +12,7 @@ services:
     healthCheckPath: /api/healthz
     buildCommand: >-
       corepack enable &&
-      pnpm install --frozen-lockfile &&
+      pnpm install --frozen-lockfile --prod=false &&
       pnpm run typecheck &&
       PORT=8080 BASE_PATH=/ pnpm --filter @workspace/interview-helper run build &&
       pnpm --filter @workspace/api-server run build
@@ -27,7 +27,7 @@ services:
       - key: RELEASE_STAGE
         value: ALPHA
       - key: SALARYMAN_VERSION
-        value: v24.6
+        value: "24.6"
       - key: SALARYMAN_CHANNEL
         value: PTU
       - key: PUBLIC_BASE_URL
@@ -99,7 +99,7 @@ services:
     healthCheckPath: /api/healthz
     buildCommand: >-
       corepack enable &&
-      pnpm install --frozen-lockfile &&
+      pnpm install --frozen-lockfile --prod=false &&
       pnpm run typecheck &&
       PORT=8080 BASE_PATH=/ pnpm --filter @workspace/interview-helper run build &&
       pnpm --filter @workspace/api-server run build
@@ -114,7 +114,7 @@ services:
       - key: RELEASE_STAGE
         value: ALPHA
       - key: SALARYMAN_VERSION
-        value: v24.6
+        value: "24.6"
       - key: SALARYMAN_CHANNEL
         value: PU
       - key: PUBLIC_BASE_URL

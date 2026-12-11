@@ -3,9 +3,14 @@ export interface PublicBaseUrlRequest {
   get(name: string): string | undefined;
 }
 
-export function getPublicBaseUrl(request?: PublicBaseUrlRequest): string {
+export function getConfiguredPublicBaseUrl(): string | null {
   const configured = resolveConfiguredBaseUrl();
-  if (configured) return normalizeBaseUrl(configured);
+  return configured ? normalizeBaseUrl(configured) : null;
+}
+
+export function getPublicBaseUrl(request?: PublicBaseUrlRequest): string {
+  const configured = getConfiguredPublicBaseUrl();
+  if (configured) return configured;
 
   if (process.env.NODE_ENV === "production") {
     throw new Error("PUBLIC_BASE_URL must be set to the public HTTPS origin.");
