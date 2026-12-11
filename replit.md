@@ -4,9 +4,11 @@
 
 SALARYMAN is the central component of THE PICASSO PLATFORM, an AI-powered executive productivity platform. It unifies business operations through integrated AI agents, communication tools, creative suites, and CRM functionalities. The platform offers specialized AI bots, a free AI assistant named "Pablo," interview preparation tools, content creation, and video intelligence. Its primary goal is to enhance professional productivity and creative output using advanced AI.
 
-**Core product direction:** SALARYMAN is a practical business operations platform first. Its primary product surfaces are data management/CRM, phone systems and communications, and Pixel Agent/Pablo Prime automation. The office and game layer can make those systems tangible and memorable, but must never outrank their usefulness, reliability, access control, or data integrity.
+**Core product direction:** SALARYMAN is a practical business operations platform first. Its primary product surfaces are data management/CRM, phone systems and communications, and PABLO PRIME automation. The office and game layer can make those systems tangible and memorable, but must never outrank their usefulness, reliability, access control, or data integrity.
 
-**Current roadmap gate:** Prioritize the practical platform in this order: (1) organization data, CRM, files, documents, contacts, leads, and auditability; (2) phone numbers, calls, SMS, recordings, and communications workflows; (3) Pixel Agent and Pablo Prime automation hooks; (4) office/game presentation and economy. Game work must not delay or weaken the first three layers.
+**Current roadmap gate:** Prioritize the practical platform in this order: (1) organization data, CRM, files, documents, contacts, leads, and auditability; (2) phone numbers, calls, SMS, recordings, and communications workflows; (3) PABLO PRIME automation hooks; (4) office/game presentation and economy. Game work must not delay or weaken the first three layers.
+
+**Active migration priority from Alex:** Until Milestones 1–3 (Render migration, post-quantum/security upgrade, and v24.6 closeout) are complete, work only on those milestones. Do not start or suggest side work, reviews, features, or refactors. If a genuine security bug appears, note it in one line and continue unless it blocks a milestone. When a milestone is complete, report its commit hash and a one-line summary, then continue to the next milestone without waiting. Milestone 4 (Grok web/X search inside PABLO PRIME) is queued and must not start until Milestones 1–3 are pushed. Work only on `hosting-move`; never push to `main`. Run typecheck and relevant tests before every milestone push. Never touch the live Replit database or move `salaryman.io` off Replit until Alex switches it. Never print secret values.
 
 **Game development pause:** Game development is paused until funding is secured. The browser app must not show game-version labels, game settings, or game-only navigation and launch points. Preserve game source files and stored data; do not delete them without separate approval. PABLO DECK is the developer workspace for coding interviews, tests, and stack verification, not a game surface.
 
@@ -31,7 +33,7 @@ I prefer concise and direct communication. When suggesting code changes, priorit
 **Work approach:**
 - When you have a clear picture of what exists, prioritize investigating the unclear parts first. Start from unknowns, not knowns.
 - Treat the full release audit as a hard publishing gate after every change. Do not recommend publishing until typecheck, builds, full test suites, workflow logs, production smoke checks, auth controls, API health, and 320px overflow/overlap checks have been reviewed.
-- Audit CALLL HOME, CRM, and Pixel Agent/Pablo Prime automation before lower-priority product areas. The hourly health gate must verify provider reachability, router mounting, authentication enforcement, and the safe boundaries that keep Prime automation aligned with manual user capabilities.
+- Audit CALLL HOME, CRM, and PABLO PRIME automation before lower-priority product areas. The hourly health gate must verify provider reachability, router mounting, authentication enforcement, and the safe boundaries that keep Prime automation aligned with manual user capabilities.
 - Keep an hourly read-only production audit scheduled. It must fail visibly and alert the owner when routes, auth rendering, cream surfaces, mobile layout, browser runtime, API health, or injected third-party UI regress.
 
 **Browser UI rules:**
@@ -47,7 +49,7 @@ I prefer concise and direct communication. When suggesting code changes, priorit
 - **Keep the SALARYMAN logo as the persistent home anchor in the top app menu on every normal browser route, including App Download.** Only intentional fullscreen or embedded views may suppress global chrome.
 - **The App Download hero must autoplay a muted, inline capture from the current downloadable desktop runtime.** Keep playback controls and a poster as a fallback for browser data-saver or battery policies.
 - **The "Pledge Store" is the canonical name for the one massive SALARYMAN marketplace** — the single consolidated commerce surface. The old "Bot Factory" (`/bots`), the Pledge Store (`/pledge`), and the agents showcase (`/pledge/agents`) all merge into this one Pledge Store, which should carry extensive artwork.
-- **"Pixel Agents" are the bots/agents that are for sale — the bundle/product line sold INSIDE the Pledge Store.** Pixel Agents is NOT the page name; it is the agents section/offering within the Pledge Store. Purchasing, editing, and controlling bots lives under the Pixel Agents offering inside the Pledge Store.
+- **PABLO PRIME is the single canonical name, feature, and codebase for the automation product previously called Pixel Agents.** Never present, build, or suggest Pixel Agents and PABLO PRIME as separate products or features.
 
 **Feedback/bug triage policy:**
 - **Auto-fix without approval:** Critical user-facing bugs only (broken pages, crashes, render failures, broken nav). Basic fixes only — no schema changes, no new features, no architectural changes.
@@ -75,7 +77,7 @@ The project is a pnpm workspace monorepo built with TypeScript, emphasizing modu
 - **Subscription Model:** Stripe for feature-based access control.
 - **Org Role Hierarchy:** 6-tier organizational role system for access control.
 - **Content Rating:** Bot marketplace with SFW/mature/adult content ratings.
-- **Bot Factory (Pixel Agents):** OpenClaw-powered system for custom AI bot creation, management, and configurable personalities. Managed in-world by the Jean Claw character.
+- **PABLO PRIME:** OpenClaw-powered system for custom AI bot creation, management, and configurable personalities. Keep its existing single codebase and product identity.
 - **Creative Suite (Dark Room):** Unified tools for AI image generation, canvas editing, copy creation, and social media templates.
 - **Design Studio (DESIGN-FORGE):** Integrates Canva and Nano Banana for template-based design and AI image generation.
 - **Stem Studio (STEM-X):** Audio stem player/editor with AI stem separation simulation, per-stem controls, waveform visualization, and export.
