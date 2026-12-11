@@ -19,6 +19,26 @@ declare global {
 }
 
 const app: Express = express();
+app.disable("x-powered-by");
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self), geolocation=()");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-site");
+  res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+  res.setHeader(
+    "Content-Security-Policy",
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+  );
+  if (process.env.NODE_ENV === "production" && req.secure) {
+    // Do not use includeSubDomains on the shared *.onrender.com PTU host.
+    res.setHeader("Strict-Transport-Security", "max-age=31536000");
+  }
+  next();
+});
 
 // Trust the configured number of reverse-proxy hops (1 for Render/Replit, 2 for
 // Cloudflare -> Render) so req.protocol, req.secure, and req.ip are accurate

@@ -14,6 +14,7 @@ import net from "net";
 // accepted as a `dispatcher` by Node's built-in fetch (version-mismatched
 // internal handler interface), so the pinned-IP dispatcher only works here.
 import { Agent, fetch as undiciFetch } from "undici";
+import { OUTBOUND_TLS_CURVES } from "./outbound-tls";
 
 // Path segments we never let an org claim as a slug (they collide with real
 // app/routing surfaces or are confusing as a public brand URL).
@@ -216,6 +217,7 @@ export async function safeFetch(
 
     const dispatcher = new Agent({
       connect: {
+        ecdhCurve: OUTBOUND_TLS_CURVES,
         // Force the connection to the validated IP (rebinding-proof). undici
         // still uses parsed.hostname for SNI + cert validation. Handle both the
         // `all` array form and the classic (address, family) callback form.

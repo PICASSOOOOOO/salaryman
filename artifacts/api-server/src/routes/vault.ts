@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { Readable } from "stream";
 import { db, vaultEntriesTable, vaultConnectionsTable } from "@workspace/db";
-import { eq, and, or, desc, ilike, sql } from "drizzle-orm";
+import { eq, and, or, desc, sql } from "drizzle-orm";
 import { parseNineteenNinetyNineProject } from "../lib/1999-project";
 import { getObjectAclPolicy } from "../lib/objectAcl";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
@@ -39,6 +39,41 @@ function requireAuth(req: Request, res: Response): req is Request & { user: Expr
     return false;
   }
   return true;
+}
+
+async function searchVaultEntries(
+  userId: string,
+  options: { query?: string; folder?: string; limit: number; terms?: string[] },
+) {
+  const results: Array<typeof vaultEntriesTable.$inferSelect> = [];
+  const pageSize = 250;
+  let offset = 0;
+  const query = options.query?.toLocaleLowerCase();
+
+  while (results.length < options.limit) {
+    const conditions = [eq(vaultEntriesTable.userId, userId)];
+    if (options.folder) conditions.push(eq(vaultEntriesTable.folder, options.folder));
+    const page = await db.select().from(vaultEntriesTable)
+      .where(and(...conditions))
+      .orderBy(desc(vaultEntriesTable.updatedAt), desc(vaultEntriesTable.id))
+      .limit(pageSize)
+      .offset(offset);
+    if (page.length === 0) break;
+
+    for (const entry of page) {
+      const searchable = `${entry.title}\n${entry.content}`.toLocaleLowerCase();
+      const matchesQuery = !query || searchable.includes(query);
+      const matchesTerms = !options.terms?.length
+        || options.terms.some((term) => searchable.includes(term.toLocaleLowerCase()));
+      if (matchesQuery && matchesTerms) results.push(entry);
+      if (results.length >= options.limit) break;
+    }
+
+    offset += page.length;
+    if (page.length < pageSize) break;
+  }
+
+  return results;
 }
 
 function extractWikiLinks(content: string): string[] {
@@ -144,22 +179,7 @@ router.get("/vault/entries", async (req: Request, res: Response) => {
   const q = (req.query.q as string)?.trim();
   const folder = (req.query.folder as string)?.trim();
 
-  let rows;
-  const conditions = [eq(vaultEntriesTable.userId, userId)];
-  if (q) {
-    conditions.push(or(
-      ilike(vaultEntriesTable.title, `%${q}%`),
-      ilike(vaultEntriesTable.content, `%${q}%`)
-    )!);
-  }
-  if (folder) {
-    conditions.push(eq(vaultEntriesTable.folder, folder));
-  }
-
-  rows = await db.select().from(vaultEntriesTable)
-    .where(and(...conditions))
-    .orderBy(desc(vaultEntriesTable.updatedAt))
-    .limit(200);
+  const rows = await searchVaultEntries(userId, { query: q, folder, limit: 200 });
 
   return res.json({ entries: rows });
 });
@@ -659,26 +679,7 @@ router.post("/vault/search-memory", async (req: Request, res: Response) => {
   const terms = query.split(/\s+/).filter(t => t.length > 2);
   if (terms.length === 0) return res.json({ results: [] });
 
-  const searchPattern = terms.map(t => `%${t}%`);
-  const conditions = searchPattern.map(p =>
-    or(ilike(vaultEntriesTable.title, p), ilike(vaultEntriesTable.content, p))
-  );
-
-  const entries = await db.select({
-    id: vaultEntriesTable.id,
-    title: vaultEntriesTable.title,
-    content: vaultEntriesTable.content,
-    entryType: vaultEntriesTable.entryType,
-    tags: vaultEntriesTable.tags,
-    folder: vaultEntriesTable.folder,
-    updatedAt: vaultEntriesTable.updatedAt,
-  }).from(vaultEntriesTable)
-    .where(and(
-      eq(vaultEntriesTable.userId, userId),
-      or(...conditions.filter(Boolean) as any)
-    ))
-    .orderBy(desc(vaultEntriesTable.updatedAt))
-    .limit(cap);
+  const entries = await searchVaultEntries(userId, { terms, limit: cap });
 
   const results = entries.map(e => ({
     id: e.id,

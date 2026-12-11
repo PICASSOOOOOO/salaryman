@@ -22,6 +22,8 @@ services:
         value: 24.22.3
       - key: NODE_ENV
         value: production
+      - key: TRUST_PROXY_HOPS
+        value: "1"
       - key: NODE_PATH
         value: artifacts/api-server/dist/runtime/node_modules
       - key: RELEASE_STAGE
@@ -119,6 +121,8 @@ services:
         value: 24.22.3
       - key: NODE_ENV
         value: production
+      - key: TRUST_PROXY_HOPS
+        value: "2"
       - key: NODE_PATH
         value: artifacts/api-server/dist/runtime/node_modules
       - key: RELEASE_STAGE

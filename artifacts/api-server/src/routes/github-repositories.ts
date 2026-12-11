@@ -73,7 +73,7 @@ function requestOrigin(req: Request): string {
 function cookieOptions(req: Request) {
   return {
     httpOnly: true,
-    secure: req.secure || req.get("x-forwarded-proto") === "https",
+    secure: process.env.NODE_ENV === "production" || req.secure,
     sameSite: "lax" as const,
     path: COOKIE_PREFIX,
     maxAge: COOKIE_MAX_AGE,

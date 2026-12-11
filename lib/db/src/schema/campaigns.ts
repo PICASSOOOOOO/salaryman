@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { encryptedTextColumn } from "../encrypted-column";
 
 // ── Email Campaigns ────────────────────────────────────────────────────────────
 
@@ -127,8 +128,8 @@ export const smsCampaignRecipientsTable = pgTable(
       .notNull()
       .references(() => smsCampaignsTable.id, { onDelete: "cascade" }),
     contactId: integer("contact_id"),
-    phone: varchar("phone", { length: 32 }).notNull(),
-    name: varchar("name", { length: 256 }).notNull().default(""),
+    phone: encryptedTextColumn("phone", "sms_campaign_recipients.phone").notNull(),
+    name: encryptedTextColumn("name", "sms_campaign_recipients.name").notNull().default(""),
     status: varchar("status", { length: 32 }).notNull().default("pending"),
     twilioMessageSid: varchar("twilio_message_sid", { length: 64 }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),

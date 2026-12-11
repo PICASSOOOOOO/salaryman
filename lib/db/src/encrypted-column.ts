@@ -6,6 +6,34 @@ import {
   isAppDataEnvelope,
 } from "./app-data-crypto";
 
+export const APP_DATA_COLUMN_METADATA = Symbol.for("salaryman.appDataEncryptedColumn");
+
+export type AppDataColumnMetadata = {
+  context: string;
+  kind: "text" | "integer" | "json";
+};
+
+function registerColumnMetadata<T>(
+  builder: T,
+  metadata: AppDataColumnMetadata,
+): T {
+  const config = (builder as { config: object }).config;
+  Object.defineProperty(config, APP_DATA_COLUMN_METADATA, {
+    value: metadata,
+    enumerable: false,
+  });
+  return builder;
+}
+
+export function getAppDataColumnMetadata(column: unknown): AppDataColumnMetadata | undefined {
+  if (!column || typeof column !== "object") return undefined;
+  const config = (column as { config?: object }).config;
+  if (!config) return undefined;
+  return (config as Record<PropertyKey, unknown>)[APP_DATA_COLUMN_METADATA] as
+    | AppDataColumnMetadata
+    | undefined;
+}
+
 /**
  * Text fields encrypted transparently at the PostgreSQL driver boundary.
  * Versioned app envelopes are authenticated; legacy plaintext remains readable.
@@ -26,7 +54,7 @@ export function encryptedTextColumn(columnName: string, context: string) {
         : value;
     },
   });
-  return encrypted(columnName);
+  return registerColumnMetadata(encrypted(columnName), { context, kind: "text" });
 }
 
 /**
@@ -57,7 +85,7 @@ export function encryptedIntegerColumn(columnName: string, context: string) {
       return parsed;
     },
   });
-  return encrypted(columnName);
+  return registerColumnMetadata(encrypted(columnName), { context, kind: "integer" });
 }
 
 /**
@@ -88,7 +116,7 @@ export function encryptedJsonColumn<T>(
       return value as T;
     },
   });
-  return encrypted(columnName);
+  return registerColumnMetadata(encrypted(columnName), { context, kind: "json" });
 }
 
 /**

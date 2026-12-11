@@ -184,3 +184,7 @@ export function isAppDataEnvelope(value: string): boolean {
 export function validateAppDataKeyring(): void {
   loadKeyring();
 }
+
+export function getAppDataActiveKeyId(): string {
+  return loadKeyring().activeKeyId;
+}

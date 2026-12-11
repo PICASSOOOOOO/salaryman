@@ -1,16 +1,17 @@
 import { pgTable, serial, varchar, text, integer, timestamp, jsonb, index, uuid } from "drizzle-orm/pg-core";
 import { organizationsTable } from "./organizations";
+import { encryptedJsonColumn, encryptedTextColumn } from "../encrypted-column";
 
 export const vaultEntriesTable = pgTable("vault_entries", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id", { length: 256 }).notNull(),
-  title: varchar("title", { length: 500 }).notNull(),
-  content: text("content").notNull().default(""),
+  title: encryptedTextColumn("title", "vault_entries.title").notNull(),
+  content: encryptedTextColumn("content", "vault_entries.content").notNull().default(""),
   entryType: varchar("entry_type", { length: 50 }).notNull().default("note"),
-  tags: jsonb("tags").notNull().default([]),
+  tags: encryptedJsonColumn<unknown[]>("tags", "vault_entries.tags").notNull().default([]),
   color: varchar("color", { length: 20 }),
   folder: varchar("folder", { length: 500 }).notNull().default("/"),
-  frontmatter: jsonb("frontmatter").notNull().default({}),
+  frontmatter: encryptedJsonColumn<Record<string, unknown>>("frontmatter", "vault_entries.frontmatter").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

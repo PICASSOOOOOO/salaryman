@@ -34,3 +34,4 @@ export {
   getDrizzleDatabaseCredentials,
   resolveDatabaseSslMode,
 } from "./postgres-ssl";
+export { APP_DATA_COLUMN_METADATA, getAppDataColumnMetadata } from "./encrypted-column";

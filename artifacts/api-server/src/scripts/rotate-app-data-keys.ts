@@ -1,0 +1,177 @@
+import { pool } from "@workspace/db";
+import {
+  decryptAppData,
+  encryptAppData,
+  getAppDataActiveKeyId,
+  isAppDataEnvelope,
+} from "@workspace/db/app-data-crypto";
+import * as schema from "@workspace/db/schema";
+import { getTableConfig } from "drizzle-orm/pg-core";
+import { getAppDataColumnMetadata } from "@workspace/db";
+
+type RotationKind = "text" | "integer" | "json";
+type EncryptedField = { name: string; context: string; kind: RotationKind };
+type EncryptedTable = { name: string; schema?: string; fields: EncryptedField[] };
+
+const SAFE_IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
+const ENVELOPE_PATTERN = "^app:v2:[A-Za-z0-9_-]{1,32}:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{22}:[A-Za-z0-9_-]*$";
+const DEFAULT_BATCH_SIZE = 100;
+const MAX_BATCH_SIZE = 500;
+
+function quoteIdentifier(identifier: string): string {
+  if (!SAFE_IDENTIFIER.test(identifier)) throw new Error("Unsafe database identifier in rotation registry");
+  return `"${identifier}"`;
+}
+
+function discoverEncryptedTables(): EncryptedTable[] {
+  const tables = new Map<string, EncryptedTable>();
+  for (const value of Object.values(schema)) {
+    if (!value || typeof value !== "object") continue;
+    try {
+      const config = getTableConfig(value as Parameters<typeof getTableConfig>[0]);
+      const fields = config.columns.flatMap((column) => {
+        const metadata = getAppDataColumnMetadata(column);
+        return metadata ? [{ name: column.name, ...metadata }] : [];
+      });
+      if (!fields.length) continue;
+      const key = `${config.schema ?? "public"}.${config.name}`;
+      tables.set(key, { name: config.name, schema: config.schema ?? "public", fields });
+    } catch {
+      // Schema exports also include insert schemas and enums. Only Drizzle tables
+      // with explicitly registered encrypted columns enter the rotation plan.
+    }
+  }
+  return [...tables.values()].sort((a, b) =>
+    `${a.schema}.${a.name}`.localeCompare(`${b.schema}.${b.name}`),
+  );
+}
+
+function tableSql(table: EncryptedTable): string {
+  return `${quoteIdentifier(table.schema ?? "public")}.${quoteIdentifier(table.name)}`;
+}
+
+function staleFieldSql(field: EncryptedField, activeKeyParam: string): string {
+  const column = quoteIdentifier(field.name);
+  if (field.kind === "json") {
+    const value = `(${column} #>> '{}')`;
+    return `(${column} IS NOT NULL AND jsonb_typeof(${column}) <> 'null' AND NOT (jsonb_typeof(${column}) = 'string' AND ${value} ~ '${ENVELOPE_PATTERN}' AND split_part(${value}, ':', 3) = ${activeKeyParam}))`;
+  }
+  return `(${column} IS NOT NULL AND NOT (${column} ~ '${ENVELOPE_PATTERN}' AND split_part(${column}, ':', 3) = ${activeKeyParam}))`;
+}
+
+function encodeForRotation(value: unknown, field: EncryptedField): string | null {
+  if (value === null || value === undefined) return null;
+
+  if (field.kind !== "json" && typeof value !== "string" && typeof value !== "number") {
+    throw new Error("Unexpected stored value type in rotation registry");
+  }
+  const stored = field.kind === "json" ? value : String(value);
+  if (typeof stored === "string" && isAppDataEnvelope(stored)) {
+    const decrypted = decryptAppData(stored, field.context);
+    return decrypted.needsReEncryption ? encryptAppData(decrypted.plaintext, field.context) : null;
+  }
+
+  const plaintext = field.kind === "json" ? JSON.stringify(stored) : String(stored);
+  if (plaintext === undefined) throw new Error("Unsupported JSON value in rotation registry");
+  return encryptAppData(plaintext, field.context);
+}
+
+function parseOptions(args: string[]) {
+  const batchArg = args.find((arg) => arg.startsWith("--batch-size="));
+  const batchSize = batchArg ? Number(batchArg.slice("--batch-size=".length)) : DEFAULT_BATCH_SIZE;
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > MAX_BATCH_SIZE) {
+    throw new Error(`Batch size must be between 1 and ${MAX_BATCH_SIZE}`);
+  }
+  return { apply: args.includes("--apply"), batchSize };
+}
+
+async function countStaleRows(table: EncryptedTable, activeKeyId: string): Promise<number> {
+  const predicates = table.fields.map((field) => staleFieldSql(field, "$1"));
+  const result = await pool.query<{ count: string }>(
+    `SELECT count(*)::text AS count FROM ${tableSql(table)} WHERE ${predicates.join(" OR ")}`,
+    [activeKeyId],
+  );
+  return Number(result.rows[0]?.count ?? 0);
+}
+
+async function rotateTable(table: EncryptedTable, activeKeyId: string, batchSize: number): Promise<number> {
+  let rotatedRows = 0;
+  const tableName = tableSql(table);
+  const selectionFields = table.fields
+    .map((field, index) => `${quoteIdentifier(field.name)} AS ${quoteIdentifier(`field_${index}`)}`)
+    .join(", ");
+  const stalePredicate = table.fields.map((field) => staleFieldSql(field, "$2")).join(" OR ");
+
+  for (;;) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const selected = await client.query<Record<string, unknown>>(
+        `SELECT ctid::text AS "__row_ctid", ${selectionFields} FROM ${tableName} WHERE ${stalePredicate} ORDER BY ctid LIMIT $1 FOR UPDATE SKIP LOCKED`,
+        [batchSize, activeKeyId],
+      );
+      if (selected.rows.length === 0) {
+        await client.query("COMMIT");
+        break;
+      }
+
+      for (const row of selected.rows) {
+        const assignments: string[] = [];
+        const values: unknown[] = [];
+        for (const [index, field] of table.fields.entries()) {
+          const value = encodeForRotation(row[`field_${index}`], field);
+          if (value === null) continue;
+          values.push(field.kind === "json" ? JSON.stringify(value) : value);
+          assignments.push(
+            `${quoteIdentifier(field.name)} = $${values.length}${field.kind === "json" ? "::jsonb" : ""}`,
+          );
+        }
+        if (!assignments.length) continue;
+        values.push(row.__row_ctid);
+        const update = await client.query(
+          `UPDATE ${tableName} SET ${assignments.join(", ")} WHERE ctid = $${values.length}::tid`,
+          values,
+        );
+        rotatedRows += update.rowCount ?? 0;
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  return rotatedRows;
+}
+
+async function main() {
+  const { apply, batchSize } = parseOptions(process.argv.slice(2));
+  const activeKeyId = getAppDataActiveKeyId();
+  const tables = discoverEncryptedTables();
+  if (!tables.length) throw new Error("No encrypted application-data columns were found");
+
+  console.log(`[Key rotation] ${apply ? "Applying" : "Dry run"}; active key id=${activeKeyId}; batch size=${batchSize}`);
+  let total = 0;
+  for (const table of tables) {
+    if (apply) {
+      const count = await rotateTable(table, activeKeyId, batchSize);
+      if (count > 0) console.log(`[Key rotation] ${table.name}: re-encrypted ${count} rows`);
+      total += count;
+    } else {
+      const count = await countStaleRows(table, activeKeyId);
+      if (count > 0) console.log(`[Key rotation] ${table.name}: ${count} rows need re-encryption`);
+      total += count;
+    }
+  }
+  console.log(`[Key rotation] ${apply ? "Re-encrypted" : "Found"} ${total} rows; previous keys remain configured for reads.`);
+}
+
+main()
+  .catch(() => {
+    console.error("[Key rotation] Stopped without logging row data or secret values.");
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await pool.end();
+  });

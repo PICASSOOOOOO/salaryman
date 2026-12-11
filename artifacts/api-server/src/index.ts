@@ -1,3 +1,4 @@
+import "./lib/outbound-tls";
 import { createServer } from 'http';
 import app from "./app";
 import { attachWorldServer } from './worldServer';
