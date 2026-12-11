@@ -68,7 +68,10 @@ Keep Replit live as fallback throughout the switch.
 
 ## Switch-Day Steps
 
-1. **Verify PTU first:** Confirm `salaryman-ptu` deploys cleanly from `hosting-move`, passes `/api/healthz`, and logs the expected `[Startup] Integrations: ...` line.
+1. **Verify PTU first:** Confirm `salaryman-ptu` deploys cleanly from `hosting-move`, logs `[DB TLS]` + `[Startup] Integrations: ...`, and passes the automated smoke check:
+   ```bash
+   ./scripts/smoke-check-render.sh "https://<salaryman-ptu-url>" --expect-auth=clerk
+   ```
 2. **Prepare Render PU service:** Create `salaryman-pu` (Docker, branch `hosting-move`, Health Check Path `/api/healthz`, auto-deploy off) and its dedicated Render PostgreSQL database. Configure all Render PU env vars listed above.
 3. **Maintenance window:** Pause writes/deploys on Replit production so no rows change during dump/restore.
 4. **Migrate database:** From a shell with Replit production `DATABASE_URL` set (and `pg_dump`/`pg_restore`/`psql` available), run:
@@ -85,8 +88,11 @@ Keep Replit live as fallback throughout the switch.
 6. **Deploy Render PU:** Trigger a manual deploy of `salaryman-pu` from `hosting-move`. Confirm schema push succeeds, `[Startup] Integrations:` shows expected enabled services, and `GET /api/healthz` returns `{"status":"ok"}`.
 7. **Attach `salaryman.io` on Render PU & switch Cloudflare DNS:** Add `salaryman.io` as a custom domain in Render PU, then update Cloudflare DNS for `salaryman.io` to point to Render PU. Leave `salaryman.io` configured on Replit during the temporary Replit Auth window.
 8. **Post-switch smoke checks:**
-   - `https://salaryman.io/api/healthz` returns `{"status":"ok"}`
-   - Sign in and sign out at `https://salaryman.io` (verifies Replit Auth callback + encrypted session + `APP_DATA_ENCRYPTION_KEYRING`)
+   - Run the automated read-only check against production:
+     ```bash
+     ./scripts/smoke-check-render.sh https://salaryman.io --expect-auth=clerk
+     ```
+   - Sign in and sign out at `https://salaryman.io` (verifies Clerk or Replit Auth callback + encrypted session + `APP_DATA_ENCRYPTION_KEYRING`)
    - Load existing encrypted user/org/CRM records
    - Verify Stripe webhook delivery and Twilio voice/SMS webhooks still hit `https://salaryman.io` cleanly
 
