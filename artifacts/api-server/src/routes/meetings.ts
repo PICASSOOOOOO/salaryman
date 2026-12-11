@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, meetingsTable } from "@workspace/db";
 import { eq, and, gt, desc } from "drizzle-orm";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 import { createHmac, timingSafeEqual } from "crypto";
 import { getPublicBaseUrl } from "../lib/public-base-url";
 
