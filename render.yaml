@@ -1,4 +1,4 @@
-# Provisional Render Blueprint for SALARYMAN PTU/PU hosting preparation.
+# Render Blueprint for SALARYMAN PTU/PU.
 # Region (singapore) and paid plans (2c-4g web, 1c-4g Postgres) are starting
 # points only — confirm account, region, plans, and spend before applying.
 services:
@@ -38,8 +38,6 @@ services:
           property: connectionString
       - key: DATABASE_SSL_MODE
         value: no-verify
-      - key: AUTH_PROVIDER
-        value: clerk
       - key: CLERK_PUBLISHABLE_KEY
         sync: false
       - key: CLERK_SECRET_KEY
@@ -57,6 +55,10 @@ services:
       - key: R2_SECRET_ACCESS_KEY
         sync: false
       - key: R2_BUCKET_NAME
+        value: salaryman-ptu-files
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
         sync: false
       - key: AI_PROVIDER_MODE
         value: direct
@@ -133,8 +135,6 @@ services:
           property: connectionString
       - key: DATABASE_SSL_MODE
         value: no-verify
-      - key: AUTH_PROVIDER
-        value: clerk
       - key: CLERK_PUBLISHABLE_KEY
         sync: false
       - key: CLERK_SECRET_KEY
@@ -152,6 +152,10 @@ services:
       - key: R2_SECRET_ACCESS_KEY
         sync: false
       - key: R2_BUCKET_NAME
+        value: salaryman-pu-files
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
         sync: false
       - key: AI_PROVIDER_MODE
         value: direct
