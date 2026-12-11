@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isLiveSearchRequest, routeRequest } from "./ai-router";
+import {
+  buildGrokLiveSearchRequestBody,
+  isLiveSearchRequest,
+  routeRequest,
+} from "./ai-router";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -32,5 +36,23 @@ describe("PABLO PRIME live-search routing", () => {
     vi.stubEnv("XAI_API_KEY", "");
 
     expect(routeRequest("Search the web for current release notes.").provider).toBe("gpt");
+  });
+
+  it("enables both official xAI live-search tools without adding UI or credential data", () => {
+    const request = buildGrokLiveSearchRequestBody(
+      [{ role: "user", content: "Find today's official release notes." }],
+      "You are PABLO PRIME.",
+    );
+
+    expect(request).toEqual({
+      model: "grok-4.7",
+      input: [
+        { role: "system", content: "You are PABLO PRIME." },
+        { role: "user", content: "Find today's official release notes." },
+      ],
+      tools: [{ type: "web_search" }, { type: "x_search" }],
+      stream: true,
+    });
+    expect(JSON.stringify(request)).not.toContain("XAI_API_KEY");
   });
 });

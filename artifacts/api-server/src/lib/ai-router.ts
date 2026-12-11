@@ -178,6 +178,21 @@ function xaiConfigured(): boolean {
   return Boolean(process.env.XAI_API_KEY?.trim());
 }
 
+export function buildGrokLiveSearchRequestBody(
+  userMessages: Array<{ role: "user" | "assistant" | "system"; content: string }>,
+  systemPrompt: string,
+) {
+  return {
+    model: GROK_SEARCH_MODEL,
+    input: [
+      ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
+      ...userMessages.map(({ role, content }) => ({ role, content })),
+    ],
+    tools: [{ type: "web_search" }, { type: "x_search" }],
+    stream: true,
+  };
+}
+
 export function routeRequest(userText: string): RouterResult {
   const type = classifyRequest(userText);
   if (xaiConfigured() && isLiveSearchRequest(userText)) {
@@ -202,15 +217,7 @@ async function tryGrokLiveSearchStream(
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model: GROK_SEARCH_MODEL,
-      input: [
-        ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
-        ...userMessages.map(({ role, content }) => ({ role, content })),
-      ],
-      tools: [{ type: "web_search" }, { type: "x_search" }],
-      stream: true,
-    }),
+    body: JSON.stringify(buildGrokLiveSearchRequestBody(userMessages, systemPrompt)),
   });
   if (!response.ok || !response.body) {
     throw new Error("Grok live search request failed");
