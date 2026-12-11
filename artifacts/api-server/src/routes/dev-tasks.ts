@@ -15,7 +15,7 @@ import {
 } from "@workspace/db";
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import { isPlatformAdminEmail } from "../lib/plan";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 
 const router = Router();
 
