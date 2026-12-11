@@ -28,10 +28,15 @@ export function getIntegrationStatusSummary(): IntegrationStatusSummary {
   const twilioEnabled = Boolean(
     process.env.TWILIO_ACCOUNT_SID?.trim() && process.env.TWILIO_AUTH_TOKEN?.trim(),
   );
-  const resendEnabled = Boolean(
+  const hasDirectResendKey = Boolean(process.env.RESEND_API_KEY?.trim());
+  const hasDirectResendSender = Boolean(process.env.RESEND_FROM_EMAIL?.trim());
+  const hasReplitResendConnector = Boolean(
     process.env.REPLIT_CONNECTORS_HOSTNAME?.trim() &&
-    (process.env.REPL_IDENTITY?.trim() || process.env.WEB_REPL_RENEWAL?.trim()),
+      (process.env.REPL_IDENTITY?.trim() || process.env.WEB_REPL_RENEWAL?.trim()),
   );
+  const resendProvider = hasDirectResendKey
+    ? hasDirectResendSender ? "direct" : "misconfigured"
+    : hasReplitResendConnector ? "replit" : "";
   const githubFeedbackEnabled = Boolean(
     process.env.GITHUB_TOKEN?.trim() || process.env.GITHUB_PUSH_TOKEN?.trim(),
   );
@@ -66,7 +71,9 @@ export function getIntegrationStatusSummary(): IntegrationStatusSummary {
     objectStorage: storage.enabled ? `enabled(${storage.provider})` : "disabled",
     stripe: stripeEnabled ? "enabled" : "disabled",
     twilio: twilioEnabled ? "enabled" : "disabled",
-    resend: resendEnabled ? "enabled(replit)" : "disabled",
+    resend: resendProvider === "misconfigured"
+      ? "misconfigured"
+      : resendProvider ? `enabled(${resendProvider})` : "disabled",
     githubFeedback: githubFeedbackEnabled ? "enabled" : "disabled",
     elevenlabs: elevenlabsEnabled ? "enabled" : "disabled",
     replicate: replicateEnabled ? "enabled" : "disabled",
@@ -91,6 +98,9 @@ export function logStartupIntegrations(): IntegrationStatusSummary {
   }
   if (summary.anthropic === "disabled") {
     console.warn("[Startup] Anthropic disabled — set ANTHROPIC_API_KEY (or AI_INTEGRATIONS_ANTHROPIC_API_KEY + BASE_URL) to enable.");
+  }
+  if (summary.resend === "enabled(misconfigured)") {
+    console.warn("[Startup] Direct Resend requires RESEND_FROM_EMAIL when RESEND_API_KEY is set.");
   }
   if (summary.objectStorage === "disabled") {
     console.warn("[Startup] Object storage disabled — set R2_ACCOUNT_ID/R2_ACCESS_KEY_ID/R2_SECRET_ACCESS_KEY/R2_BUCKET_NAME or PRIVATE_OBJECT_DIR to enable.");
