@@ -121,21 +121,36 @@ export async function probeAnthropic(): Promise<ProbeResult> {
 export async function probeResend(): Promise<ProbeResult> {
   const start = Date.now();
   try {
-    const settings = await withTimeout(
-      fetchConnectorSettings("resend"),
-      CONNECTOR_TIMEOUT_MS,
-      "Resend connector"
-    );
-    const connMs = Date.now() - start;
-    if (!settings || !settings.settings?.api_key) {
+    const directApiKey = process.env.RESEND_API_KEY?.trim();
+    if (directApiKey && !process.env.RESEND_FROM_EMAIL?.trim()) {
       return makeResult(
         "Resend (Email)",
         "FAIL",
-        "Connector not configured or api_key missing",
+        "RESEND_FROM_EMAIL is required when RESEND_API_KEY is configured",
+        Date.now() - start,
+      );
+    }
+    const settings = directApiKey
+      ? null
+      : await withTimeout(
+          fetchConnectorSettings("resend"),
+          CONNECTOR_TIMEOUT_MS,
+          "Resend connector"
+        );
+    const connMs = Date.now() - start;
+    const apiKey = directApiKey || (
+      typeof settings?.settings?.api_key === "string"
+        ? settings.settings.api_key
+        : ""
+    );
+    if (!apiKey) {
+      return makeResult(
+        "Resend (Email)",
+        "FAIL",
+        "Direct API key and Replit connector are not configured",
         connMs
       );
     }
-    const apiKey = settings.settings.api_key as string;
     const { res: apiRes, latencyMs: apiMs } = await timedFetch(
       "https://api.resend.com/domains",
       { headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" } },
