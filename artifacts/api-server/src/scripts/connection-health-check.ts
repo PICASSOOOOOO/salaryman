@@ -40,19 +40,19 @@
  * 4. Ensure the following environment variables are set in the deployment's
  *    Secrets panel (they are shared from the main app environment):
  *      OWNER_EMAILS, AI_INTEGRATIONS_OPENAI_*, AI_INTEGRATIONS_ANTHROPIC_*,
- *      REPLIT_CONNECTORS_HOSTNAME, REPL_IDENTITY or WEB_REPL_RENEWAL,
  *      TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER,
  *      ELEVENLABS_API_KEY, STRIPE_SECRET_KEY, NANO_BANANA_API_KEY,
  *      REPLICATE_API_TOKEN, PUBLIC_OBJECT_SEARCH_PATHS (or PRIVATE_OBJECT_DIR).
- *    The Resend connector (for sending the report email) is resolved automatically
- *    via the connectors API — no RESEND_API_KEY env var is needed.
+ *    Resend uses RESEND_API_KEY and RESEND_FROM_EMAIL when configured, with
+ *    REPLIT_CONNECTORS_HOSTNAME plus REPL_IDENTITY or WEB_REPL_RENEWAL only
+ *    when the existing Replit connector is being used as the fallback.
  * 5. Optional: set CONN_HEALTH_ALERT_EMAIL to override the default recipient,
  *    and HEALTH_CHECK_BASE_URL if the app is hosted at a custom domain.
  * 6. Save and deploy. The run will exit 0 on all-PASS, 1 on any failure,
  *    which Replit surfaces as a "failed" run in the deployment history.
  */
 import { runAllProbes, type ProbeResult, type ProbeStatus } from "../lib/connection-probes";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 
 const BASE_URL = (process.env.HEALTH_CHECK_BASE_URL || "https://salaryman.io").replace(/\/+$/, "");
 const OP_TIMEOUT_MS = 20_000;
