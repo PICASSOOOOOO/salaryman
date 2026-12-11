@@ -1,13 +1,13 @@
-import OpenAI, { toFile } from "openai";
+import { toFile } from "openai";
 import { Buffer } from "node:buffer";
 import { spawn } from "child_process";
 import { writeFile, unlink, readFile } from "fs/promises";
 import { randomUUID } from "crypto";
 import { tmpdir } from "os";
 import { join } from "path";
-import { resolveOpenAIClientConfig } from "../config";
+import { openai } from "../client";
 
-export const openai = new OpenAI(resolveOpenAIClientConfig());
+export { openai };
 
 export type AudioFormat = "wav" | "mp3" | "webm" | "mp4" | "ogg" | "unknown";
 

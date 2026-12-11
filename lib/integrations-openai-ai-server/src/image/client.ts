@@ -1,9 +1,9 @@
 import fs from "node:fs";
-import OpenAI, { toFile } from "openai";
+import { toFile } from "openai";
 import { Buffer } from "node:buffer";
-import { resolveOpenAIClientConfig } from "../config";
+import { openai } from "../client";
 
-export const openai = new OpenAI(resolveOpenAIClientConfig());
+export { openai };
 
 export type GptImageSize = "1024x1024" | "1024x1536" | "1536x1024";
 

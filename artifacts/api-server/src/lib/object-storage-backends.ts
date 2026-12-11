@@ -29,16 +29,55 @@ interface R2Configuration {
 let legacyClient: Storage | undefined;
 let r2Client: { cacheKey: string; client: S3Client } | undefined;
 
+function hasR2EnvVars(): boolean {
+  return Boolean(
+    process.env.R2_ACCOUNT_ID?.trim() &&
+    process.env.R2_ACCESS_KEY_ID?.trim() &&
+    process.env.R2_SECRET_ACCESS_KEY &&
+    process.env.R2_BUCKET_NAME?.trim(),
+  );
+}
+
 export function getObjectStorageProvider(): ObjectStorageProvider {
   const explicit = process.env.OBJECT_STORAGE_PROVIDER?.trim().toLowerCase();
   if (explicit === "r2") {
     getR2Configuration();
     return "r2";
   }
-  if (explicit && explicit !== "replit") {
+  if (explicit === "replit") {
+    return "replit";
+  }
+  if (explicit) {
     throw new Error("OBJECT_STORAGE_PROVIDER must be either replit or r2.");
   }
+  if (!process.env.PRIVATE_OBJECT_DIR?.trim() && hasR2EnvVars()) {
+    return "r2";
+  }
   return "replit";
+}
+
+export function getObjectStorageStatus(): {
+  enabled: boolean;
+  provider: "replit" | "r2" | "disabled";
+} {
+  const explicit = process.env.OBJECT_STORAGE_PROVIDER?.trim().toLowerCase();
+  if (explicit === "r2") {
+    return hasR2EnvVars()
+      ? { enabled: true, provider: "r2" }
+      : { enabled: false, provider: "disabled" };
+  }
+  if (explicit === "replit") {
+    return process.env.PRIVATE_OBJECT_DIR?.trim()
+      ? { enabled: true, provider: "replit" }
+      : { enabled: false, provider: "disabled" };
+  }
+  if (process.env.PRIVATE_OBJECT_DIR?.trim()) {
+    return { enabled: true, provider: "replit" };
+  }
+  if (hasR2EnvVars()) {
+    return { enabled: true, provider: "r2" };
+  }
+  return { enabled: false, provider: "disabled" };
 }
 
 export function getPrivateObjectDirectory(): string {
