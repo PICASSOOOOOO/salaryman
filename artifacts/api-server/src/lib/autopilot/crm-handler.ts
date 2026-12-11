@@ -22,7 +22,7 @@ import {
   contactEmailIndexCandidates,
   normalizedEmailLookup,
 } from "../crm-data-indexes";
-import { getUncachableResendClient } from "../resend";
+import { getUncachableResendClient } from "../resend-client";
 import { recordEmailActivity } from "../crm-recorder";
 import { buildEmailOptOutUrl } from "../email-opt-out";
 import type { CreateEmailRequestOptions } from "resend";
