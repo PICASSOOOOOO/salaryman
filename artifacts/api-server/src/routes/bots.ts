@@ -126,6 +126,13 @@ async function getOrgRole(userId: string, orgId: number): Promise<OrgRole | null
   return (row?.role as OrgRole | undefined) ?? null;
 }
 
+async function canManageBot(userId: string, bot: { ownerId: string; orgId: number | null }): Promise<boolean> {
+  if (bot.ownerId === userId) return true;
+  if (!bot.orgId) return false;
+  const role = await getOrgRole(userId, bot.orgId);
+  return Boolean(role && hasRoleAccess(role, "manager"));
+}
+
 /**
  * A held Shadow Tower floor is a hard physical activation limit, never a spawn
  * hint. Reservation and validation happen in one transaction so a newly
@@ -266,8 +273,7 @@ async function requireBotWrite(req: Request, res: Response, next: NextFunction) 
     if (!bot) { res.status(404).json({ error: "Bot not found" }); return; }
     // Org-shared bots: writes require role >= manager in the owning org.
     if (bot.orgId && bot.ownerId !== userId) {
-      const role = await getOrgRole(userId, bot.orgId);
-      if (!role || !hasRoleAccess(role, "manager")) {
+      if (!await canManageBot(userId, bot)) {
         res.status(403).json({ error: "Manager role required to modify org-owned bots" });
         return;
       }
@@ -1408,6 +1414,10 @@ router.get("/bots/oauth/gmail/url", requireBotFactory, async (req, res) => {
       res.status(403).json({ error: "Not your bot" });
       return;
     }
+    if (!await canManageBot(userId, bot)) {
+      res.status(403).json({ error: "Manager role required to connect accounts to an organization bot" });
+      return;
+    }
 
     const redirectUri = `${getPublicBaseUrl(req)}/api/bots/oauth/gmail/callback`;
     const state = await signOAuthState({ botId, userId, ts: String(Date.now()) });
@@ -1444,6 +1454,10 @@ router.get("/bots/oauth/gmail/callback", async (req, res) => {
     const bot = await loadBotForUser(botId, userId);
     if (!bot) {
       res.status(403).send("Bot ownership verification failed");
+      return;
+    }
+    if (!await canManageBot(userId, bot)) {
+      res.status(403).send("Manager role required to connect accounts to an organization bot");
       return;
     }
 
@@ -1527,6 +1541,10 @@ router.get("/bots/oauth/linkedin/url", requireBotFactory, async (req, res) => {
       res.status(403).json({ error: "Not your bot" });
       return;
     }
+    if (!await canManageBot(userId, bot)) {
+      res.status(403).json({ error: "Manager role required to connect accounts to an organization bot" });
+      return;
+    }
 
     const redirectUri = `${getPublicBaseUrl(req)}/api/bots/oauth/linkedin/callback`;
     const state = await signOAuthState({ botId, userId, ts: String(Date.now()) });
@@ -1560,6 +1578,10 @@ router.get("/bots/oauth/linkedin/callback", async (req, res) => {
     const bot = await loadBotForUser(botId, userId);
     if (!bot) {
       res.status(403).send("Bot ownership verification failed");
+      return;
+    }
+    if (!await canManageBot(userId, bot)) {
+      res.status(403).send("Manager role required to connect accounts to an organization bot");
       return;
     }
 
