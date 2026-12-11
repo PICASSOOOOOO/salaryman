@@ -10,7 +10,7 @@ import {
   type ReferralInvite,
 } from "@workspace/db";
 import { eq, and, or, desc, sql, inArray } from "drizzle-orm";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 import { screenEmail } from "../lib/email-security";
 import {
   hashReferralToken,
