@@ -15,7 +15,7 @@
  */
 
 import { createHash } from "crypto";
-import { getUncachableResendClient } from "./resend";
+import { getUncachableResendClient } from "./resend-client";
 import { ownerEmails } from "./plan";
 import { isValidDiscordWebhookUrl } from "./discord-webhook";
 import { safeFetch } from "./safe-fetch";
