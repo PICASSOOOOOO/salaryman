@@ -16,7 +16,7 @@ import {
   type TicketStatus,
 } from "@workspace/db";
 import { eq, and, desc, sql } from "drizzle-orm";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 
 const router = Router();
 
