@@ -25,6 +25,7 @@ import {
 import { getUncachableResendClient } from "../resend";
 import { recordEmailActivity } from "../crm-recorder";
 import { buildEmailOptOutUrl } from "../email-opt-out";
+import type { CreateEmailRequestOptions } from "resend";
 
 /** Compose a short, friendly email appropriate to the lead's pipeline stage. */
 function buildFollowUpEmail(lead: typeof leadRecordsTable.$inferSelect): { subject: string; text: string } {
@@ -253,7 +254,9 @@ export const crmCallsAutopilotHandler: AutopilotHandler = async (ctx: AutopilotC
         subject,
         text: fullText,
         html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#191919"><p>${htmlEscape(text).replace(/\n/g, "<br>")}</p><p style="font-size:12px;color:#666"><a href="${htmlEscape(unsubscribeUrl)}">Unsubscribe from follow-up emails</a></p></div>`,
-      });
+      }, {
+        signal: AbortSignal.timeout(15_000),
+      } as CreateEmailRequestOptions);
       const activitySummary = `Email follow-up sent to ${email}`;
       if ((result as { error?: { message?: string } } | null)?.error) {
         throw new Error((result as { error: { message?: string } }).error.message || "Email provider rejected the message");
