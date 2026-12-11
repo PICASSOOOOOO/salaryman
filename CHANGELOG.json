@@ -2078,12 +2078,33 @@
     ]
   },
   {
+    "version": "v24.4",
+    "date": "2026-11-17",
+    "commitHash": "94ce2fa1bf7581ffc5db5942d95769b346f6bbd9",
+    "changes": [
+      "Expanded the office simulation with Godot client, floor-navigation, and desktop capture improvements",
+      "Added a side-scroller prototype and supporting gameplay tests",
+      "Expanded Writer Studio APIs and authoring workflows"
+    ]
+  },
+  {
+    "version": "v24.5",
+    "date": "2026-11-19",
+    "commitHash": "83ca53cf64d4683618fac7a42d87a81cc6aa2c42",
+    "changes": [
+      "Improved phone workflows and outbound call-session handling with regression coverage",
+      "Updated education routes and phone-system behavior"
+    ]
+  },
+  {
     "version": "v24.6",
     "date": "2026-12-11",
     "changes": [
-      "Encrypt protected Data Vault credentials, browser sessions, and scraped records with owner-bound AAD and metadata-only access audits",
-      "Filter credential-like text from Pablo memory and audit Pablo memory reads and writes; keep dialing session PII out of sessionStorage and add private no-store headers",
-      "Show unified stage and version badge (ALPHA v24.6) from RELEASE_STAGE without PU/PTU or dirty hashes, and block release builds from uncommitted worktrees",
+      "Prepare Render cutover with R2 object storage, Clerk authentication bridge, direct Resend delivery, and operator-focused cutover instructions",
+      "Prefer hybrid post-quantum outbound TLS, add Cloudflare-aware security headers and secure cookies, and encrypt selected sensitive application records",
+      "Add batched encryption-key rotation and legacy credential backfill tooling, redact sensitive logs and errors, and withhold stored PABLO memory from AI prompts",
+      "Document encryption scope, key rotation, post-quantum limits, and remaining classical device boundaries",
+      "Show the shared ALPHA v24.6 badge without release-channel labels and block release builds from uncommitted worktrees",
       "Hide AdSense banner and Advertisement label until Google fills the slot, prevent duplicate pushes, and verify root /ads.txt",
       "Strip Replit telemetry script tags before render and lighten the homepage by deferring PabloTerminal, PabloNebula3D, and soundEngine, dropping the unused Inter font request, and deduplicating /api/auth/user",
       "Add Grey glyph language to Home and Classroom translators"

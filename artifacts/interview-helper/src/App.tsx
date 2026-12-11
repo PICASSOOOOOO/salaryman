@@ -317,7 +317,7 @@ function GameComingSoon() {
         <div className="mb-3 font-mono text-[10px] tracking-[.3em] text-fuchsia-300/80">SALARYMAN · GAME RELEASE</div>
         <h1 className="font-mono text-2xl font-bold tracking-[.16em] text-white sm:text-3xl">COMING SOON</h1>
         <p className="mx-auto mt-4 max-w-sm text-sm leading-6 text-zinc-400">
-          The game will open after its official trailer is ready. It remains available in the PTU.
+          The game will open after its official trailer is ready.
         </p>
       </section>
     </main>
@@ -591,8 +591,7 @@ function AppShell() {
                 <Wallet />
               </FeatureAuthGate>
             )}</Route>
-            {/* Keep game entry points out of PU until the official trailer is ready.
-                The PTU channel still routes to the desktop game client. */}
+            {/* Keep game entry points out of browser releases until the official trailer is ready. */}
             <Route path="/world">{() => <GameLock><Redirect to="/desktop" /></GameLock>}</Route>
             <Route path="/world/*">{() => <GameLock><Redirect to="/desktop" /></GameLock>}</Route>
             <Route path="/game">{() => <GameLock><Redirect to="/desktop" /></GameLock>}</Route>
