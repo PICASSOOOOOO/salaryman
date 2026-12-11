@@ -40,7 +40,7 @@ import twilio from "twilio";
 import { grantFeature, resolveFeatureKey } from "../lib/plan";
 import { getStripe, getPriceIdForFeature } from "./stripe";
 import { getOrgPermissionPolicy, canDoInOrg, resolveCurrentOrgId } from "../lib/org-permissions";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 import { removeAdminDiscordRole } from "../lib/seed-picasso";
 import {
   decryptProtectedRecord,
