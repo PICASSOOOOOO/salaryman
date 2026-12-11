@@ -34,7 +34,8 @@
 
 - Business-data uploads now allow known document/media MIME types, reject active/executable types, enforce a 2 GiB declared-size ceiling, and compare the stored size and MIME type at completion. Mismatched objects are deleted and their records hidden.
 - Business-data downloads send `X-Content-Type-Options: nosniff`. Organization-document upload flows also apply explicit type/size limits and verify stored metadata.
-- **Still unresolved:** generic per-user presigned uploads and the document-tool upload endpoint do not bind the declared size and MIME type to the signed PUT request or verify them through a completion step. Their objects remain private and user-scoped, but strict provider-enforced size/type limits are not established for these paths.
+- Generic per-user upload requests now allow only audio/image MIME types and enforce declared-size limits (25 MiB for images, 512 MiB for audio). Private-object reads send `X-Content-Type-Options: nosniff`.
+- **Still unresolved:** generic per-user presigned uploads and the document-tool upload endpoint do not bind the declared size and MIME type to the signed PUT request or verify them through a completion step. A client can ignore the declared size when uploading; strict provider-enforced limits are not established for these paths.
 
 ### PABLO and AI tools
 
@@ -60,6 +61,7 @@
 - `90a46816` — Verify signatures on campaign SMS webhooks.
 - `fab8dab6` — Rate limit SMS and Pablo action endpoints.
 - `8b9ae210` — Parameterize admin ID list filters.
+- `4cedb377` — Limit generic user upload types and declared sizes.
 
 ## Remaining before sign-off
 
