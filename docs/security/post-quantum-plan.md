@@ -1,0 +1,110 @@
+# Post-quantum security plan
+
+Status: **planned, not started** (audit of `ptu` at commit `87269c8f`, 2026-12-11).
+Owner priority: #1 in `CLAUDE.md` — this work comes before all other work.
+
+## Why, and what "post-quantum" means here
+
+A large quantum computer would break **public-key** cryptography: RSA, elliptic
+curves (ECDSA, Ed25519) and key exchange (ECDH, X25519). It does **not** break
+symmetric encryption (AES-256) or hashes (SHA-256) at the sizes salaryman uses.
+
+The urgent risk is *harvest now, decrypt later*: traffic recorded today can be
+decrypted once such a computer exists. So the priority is the connections that
+carry user data, then anything that relies on signatures for trust.
+
+NIST standards used in this plan:
+
+- **ML-KEM** (FIPS 203) for key exchange, deployed as the hybrid **X25519MLKEM768**
+  TLS group (classical + post-quantum, safe if either holds).
+- **ML-DSA** (FIPS 204) for signatures.
+
+## Audit: what the code uses today
+
+| Area | Implementation | Quantum status |
+|---|---|---|
+| Stored credentials (bots, Plaid) | AES-256-GCM, key via HMAC-SHA256 — `artifacts/api-server/src/lib/bot-crypto.ts` | Safe. No version marker (see step 4) |
+| Protected org records | AES-256-GCM, `v1` format — `lib/org-protected-records-crypto.ts` | Safe |
+| Social OAuth credentials | AES-256-GCM, `v1` envelope — `lib/social-credentials-crypto.ts` | Safe |
+| Door access codes | scrypt, `scrypt$` format — `lib/access-code.ts` | Safe |
+| Desktop-link tokens, feedback IDs | SHA-256 | Safe |
+| Twilio webhook check | HMAC-SHA1 (Twilio's required scheme) | Not a quantum issue; set by Twilio |
+| Sessions | `httpOnly`, `secure`, `sameSite=lax` cookies | Only as safe as the TLS that carries them |
+| Public-key crypto in app code | **None** in `artifacts/` | Nothing to migrate in code |
+
+Where the exposure actually is:
+
+1. **TLS** between browsers, the edge, the origin server, Postgres and third-party APIs.
+   Controlled by hosting (Replit today; Cloudflare + Render after the move), not by app code.
+2. **Sign-in** (Replit OIDC via `openid-client`, GitHub, Discord) relies on the
+   providers' RSA/EC signatures. We can't upgrade these ourselves; track providers.
+3. **Desktop releases are not signed.** `lib/desktop-release-verification.ts` compares
+   the archive's SHA-256 with a `.verified.json` receipt stored beside it. Whoever can
+   replace the archive can replace the receipt, so this proves integrity, not origin.
+   `.github/workflows/desktop-native-releases.yml` has no signing step.
+4. **Key hygiene:** all three encryption helpers fall back to `SESSION_SECRET` when
+   their own key is missing, so one leaked secret exposes sessions *and* every stored
+   credential.
+
+## The plan
+
+### Step 1 — Hybrid post-quantum TLS (part of the Cloudflare + Render move)
+
+- **Edge:** confirm Cloudflare negotiates `X25519MLKEM768` with browsers on the
+  salaryman domains (both deployments).
+- **Edge → origin:** enable post-quantum origin connections from Cloudflare to Render,
+  and require TLS 1.3 on the origin.
+- **Origin → outside:** Node's TLS client (OpenSSL 3.5+) offers `X25519MLKEM768` by
+  default; confirm the Node version in `Dockerfile` does, and set `sslmode=require`
+  (or stricter) on the Postgres connection.
+- **Check:** add a script (e.g. `scripts/src/check-pq-tls.ts`) that connects to each
+  deployment and reports the negotiated group, run after every deploy.
+
+**Done when:** the check script reports `X25519MLKEM768` for browser→edge and
+edge→origin on both deployments.
+
+### Step 2 — Sign desktop releases with ML-DSA
+
+- Generate an ML-DSA-65 release key pair. Private key lives only in CI secrets;
+  public key is committed to the repo.
+- Add a signing step to `desktop-native-releases.yml` that signs each archive's
+  receipt (including its SHA-256 and size).
+- Change `verifyDesktopRelease` to verify the signature with the committed public key
+  and reject unsigned or wrongly signed releases. Keep the SHA-256 and size checks.
+- Confirm the Node version supports ML-DSA in `node:crypto` without extra libraries;
+  if not, use a vetted library (e.g. `@noble/post-quantum`) pinned in the lockfile.
+
+**Done when:** a tampered archive or receipt is rejected in a test, and CI publishes
+signed receipts.
+
+### Step 3 — Remove the `SESSION_SECRET` fallback
+
+- `bot-crypto.ts`, `org-protected-records-crypto.ts` and `social-credentials-crypto.ts`
+  each require their own key (`BOT_ENCRYPTION_KEY`, `ORG_RECORDS_ENCRYPTION_KEY`,
+  `SOCIAL_CREDENTIALS_ENCRYPTION_KEY`) and fail clearly at startup if it's missing.
+- Migration for existing data: for one release, decrypt with the old
+  `SESSION_SECRET`-derived key when the new key fails, then re-encrypt with the new key
+  (a one-off script is safer than lazy re-encryption). Remove the fallback afterwards.
+- Set the three keys on both deployments **before** deploying this change.
+
+**Done when:** no encryption helper reads `SESSION_SECRET`, all stored rows decrypt
+with their own key, and the server refuses to start without the keys.
+
+### Step 4 — Make stored encryption agile
+
+- Give `bot-crypto.ts` a version prefix like the other two helpers (`v1:` for current
+  data), so algorithms or keys can be rotated without guessing the format.
+- Add a key ID to all three envelopes so keys can be rotated one at a time.
+
+**Done when:** every stored ciphertext carries a version and key ID, and a rotation
+test re-encrypts data from one key to another.
+
+## Order and rollout
+
+1. Step 3 and step 4 together (same files, same migration), deployed to the testing
+   deployment first, then to live once stable.
+2. Step 1 during the Cloudflare + Render move.
+3. Step 2 before the next desktop release.
+
+Out of scope for now: replacing third-party sign-in signatures (depends on providers)
+and quantum-safe end-to-end encryption for chat (no E2E exists today).
