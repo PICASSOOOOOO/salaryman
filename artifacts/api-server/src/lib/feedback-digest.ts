@@ -1,6 +1,6 @@
 import { db, feedbackReportsTable, systemConfigTable } from "@workspace/db";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
-import { getUncachableResendClient } from "./resend";
+import { getUncachableResendClient } from "./resend-client";
 import { ownerEmails } from "./plan";
 
 /**
