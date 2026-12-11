@@ -153,23 +153,35 @@ export async function signStoredObjectURL({
   objectName,
   method,
   ttlSec,
+  contentType,
+  contentLength,
 }: {
   bucketName: string;
   objectName: string;
   method: SignedObjectMethod;
   ttlSec: number;
+  contentType?: string;
+  contentLength?: number;
 }): Promise<string> {
   if (getObjectStorageProvider() === "r2") {
     const config = getR2Configuration();
     if (bucketName !== config.bucketName) throw new Error("Object path targets an unexpected R2 bucket.");
     const command = method === "PUT"
-      ? new PutObjectCommand({ Bucket: bucketName, Key: objectName })
+      ? new PutObjectCommand({
+          Bucket: bucketName,
+          Key: objectName,
+          ...(contentType ? { ContentType: contentType } : {}),
+          ...(contentLength !== undefined ? { ContentLength: contentLength } : {}),
+        })
       : method === "GET"
         ? new GetObjectCommand({ Bucket: bucketName, Key: objectName })
         : method === "DELETE"
           ? new DeleteObjectCommand({ Bucket: bucketName, Key: objectName })
           : new HeadObjectCommand({ Bucket: bucketName, Key: objectName });
-    return getSignedUrl(getR2Client(config), command, { expiresIn: ttlSec });
+    return getSignedUrl(getR2Client(config), command, {
+      expiresIn: ttlSec,
+      ...(method === "PUT" && contentType ? { signableHeaders: new Set(["content-type"]) } : {}),
+    });
   }
 
   const response = await fetch(`${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`, {

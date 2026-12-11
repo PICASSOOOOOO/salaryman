@@ -74,6 +74,7 @@ export class ObjectStorageService {
   async getObjectEntityUploadURL(
     objectId: string = randomUUID(),
     namespace: "uploads" | "organization-document-staging" | "1999-emulator-saves" | `user-uploads/${string}` = "uploads",
+    uploadConstraints?: { contentType: string; contentLength: number },
   ): Promise<string> {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(objectId)) {
       throw new Error("Invalid object ID");
@@ -94,6 +95,9 @@ export class ObjectStorageService {
       objectName,
       method: "PUT",
       ttlSec: 900,
+      ...(getObjectStorageProvider() === "r2" && uploadConstraints
+        ? { contentType: uploadConstraints.contentType, contentLength: uploadConstraints.contentLength }
+        : {}),
     });
   }
 

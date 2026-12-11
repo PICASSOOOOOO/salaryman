@@ -76,6 +76,27 @@ describe("object storage backend selection", () => {
     expect(url).toContain("X-Amz-Expires=900");
   });
 
+  it("signs R2 upload type and size constraints into the request", async () => {
+    vi.stubEnv("OBJECT_STORAGE_PROVIDER", "r2");
+    vi.stubEnv("R2_ACCOUNT_ID", "account-id");
+    vi.stubEnv("R2_ACCESS_KEY_ID", "access-key");
+    vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret-key");
+    vi.stubEnv("R2_BUCKET_NAME", "salaryman-ptu-files");
+
+    const url = new URL(await signStoredObjectURL({
+      bucketName: "salaryman-ptu-files",
+      objectName: "private/uploads/test-id",
+      method: "PUT",
+      ttlSec: 900,
+      contentType: "audio/mpeg",
+      contentLength: 1234,
+    }));
+    const signedHeaders = url.searchParams.get("X-Amz-SignedHeaders") ?? "";
+
+    expect(signedHeaders).toContain("content-type");
+    expect(signedHeaders).toContain("content-length");
+  });
+
   it("uploads, downloads, and signs R2 objects without calling the Replit sidecar", async () => {
     vi.stubEnv("OBJECT_STORAGE_PROVIDER", "r2");
     vi.stubEnv("R2_ACCOUNT_ID", "account-id");

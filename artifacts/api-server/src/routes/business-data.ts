@@ -188,7 +188,10 @@ router.post("/business-data/files/uploads/request-url", async (req, res) => {
     res.status(400).json({ error: "name, contentType, and a valid file size are required" });
     return;
   }
-  const uploadURL = await objectStorage.getObjectEntityUploadURL();
+  const uploadURL = await objectStorage.getObjectEntityUploadURL(undefined, "uploads", {
+    contentType: mimeType,
+    contentLength: sizeBytes,
+  });
   const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
   const [file] = await db.insert(businessFilesTable).values({
     orgId: access.orgId,

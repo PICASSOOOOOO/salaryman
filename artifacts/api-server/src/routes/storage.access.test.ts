@@ -83,6 +83,7 @@ describe("private object download route", () => {
     expect(storageMockState.getObjectEntityUploadURL).toHaveBeenCalledWith(
       undefined,
       `user-uploads/${"a".repeat(32)}`,
+      { contentType: "image/png", contentLength: 1 },
     );
   });
 

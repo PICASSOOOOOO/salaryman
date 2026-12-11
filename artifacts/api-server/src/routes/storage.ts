@@ -44,6 +44,7 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response) 
     const uploadURL = await objectStorageService.getObjectEntityUploadURL(
       undefined,
       `user-uploads/${userUploadScope(req.user.id)}`,
+      { contentType, contentLength: size },
     );
     const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
 
