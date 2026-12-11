@@ -85,4 +85,23 @@ describe("private object download route", () => {
       `user-uploads/${"a".repeat(32)}`,
     );
   });
+
+  it.each(["text/html", "application/x-msdownload", "application/octet-stream"])(
+    "rejects unsupported user upload type %s",
+    async (contentType) => {
+      const response = await request(buildApp("owner-user"))
+        .post("/api/storage/uploads/request-url")
+        .send({ name: "payload.bin", size: 1, contentType });
+      expect(response.status).toBe(400);
+      expect(storageMockState.getObjectEntityUploadURL).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects images larger than the avatar limit", async () => {
+    const response = await request(buildApp("owner-user"))
+      .post("/api/storage/uploads/request-url")
+      .send({ name: "avatar.png", size: 25 * 1024 * 1024 + 1, contentType: "image/png" });
+    expect(response.status).toBe(400);
+    expect(storageMockState.getObjectEntityUploadURL).not.toHaveBeenCalled();
+  });
 });

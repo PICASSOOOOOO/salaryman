@@ -6,6 +6,12 @@ import {
 } from "@workspace/api-zod";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { canReadPrivateObject, userUploadScope } from "../lib/object-access";
+import {
+  isAllowedUserUploadType,
+  MAX_USER_IMAGE_UPLOAD_BYTES,
+  MAX_USER_UPLOAD_BYTES,
+  normalizeUserUploadType,
+} from "../lib/user-upload-policy";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -26,7 +32,14 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response) 
   }
 
   try {
-    const { name, size, contentType } = parsed.data;
+    const { name } = parsed.data;
+    const size = parsed.data.size ?? 0;
+    const contentType = normalizeUserUploadType(parsed.data.contentType);
+    const maxSize = contentType.startsWith("image/") ? MAX_USER_IMAGE_UPLOAD_BYTES : MAX_USER_UPLOAD_BYTES;
+    if (!isAllowedUserUploadType(contentType) || size > maxSize) {
+      res.status(400).json({ error: "Unsupported upload type or file size" });
+      return;
+    }
 
     const uploadURL = await objectStorageService.getObjectEntityUploadURL(
       undefined,
@@ -119,6 +132,7 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));
     res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
 
     if (response.body) {
       const nodeStream = Readable.fromWeb(response.body as ReadableStream<Uint8Array>);

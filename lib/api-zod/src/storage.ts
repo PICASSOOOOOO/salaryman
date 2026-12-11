@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 export const RequestUploadUrlBody = z.object({
-  name: z.string().min(1),
-  size: z.number().optional(),
-  contentType: z.string().min(1),
+  name: z.string().trim().min(1).max(500),
+  size: z.number().int().min(1).max(512 * 1024 * 1024),
+  contentType: z.string().trim().min(1).max(100),
 });
 
 export const RequestUploadUrlResponse = z.object({
