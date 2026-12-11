@@ -22,7 +22,7 @@ import { captureGameplay } from "./gameplay-capture";
 import { getProvider, isProviderConfigured } from "./social-providers";
 import { decryptSocialCredentials, encryptSocialCredentials } from "./social-credentials-crypto";
 import { ObjectStorageService } from "./objectStorage";
-import { getUncachableResendClient } from "./resend";
+import { getUncachableResendClient } from "./resend-client";
 import { ownerEmails, getPicassoAdminUserIds } from "./plan";
 
 const FFMPEG_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
