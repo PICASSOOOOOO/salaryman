@@ -34,6 +34,7 @@ import { stopLoadedEngineAudio } from "@/lib/audio-bus";
 import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { dark } from "@clerk/themes";
+import { SiteFooter } from "@/components/SiteFooter";
 import { NavBar } from "@/components/NavBar";
 import AlphaWipeBanner from "@/components/AlphaWipeBanner";
 import { isTutorialDone, isPasscodeUnlocked } from "@/lib/tutorial-progress";
@@ -849,12 +850,8 @@ function AppShell() {
         </ErrorBoundary>
           )
       )}
-      {/* Legal links used to render as a fixed footer on every
-          authenticated page; it was too small to be useful and partly
-          covered the music indicator and other corner widgets. The full
-          legal section now lives at /legal (linked from the pledge store
-          and the onboarding desk). */}
       </div>
+      <SiteFooter />
       <AdSenseBanner
         pathname={pathname}
         isAuthenticated={isAuthenticated}
