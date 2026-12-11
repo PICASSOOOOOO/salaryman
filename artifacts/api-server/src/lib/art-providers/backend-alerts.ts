@@ -19,7 +19,7 @@ import {
   type ProviderSummary,
   type ProviderHealth,
 } from "./index";
-import { getUncachableResendClient } from "../resend";
+import { getUncachableResendClient } from "../resend-client";
 import { ownerEmails } from "../plan";
 
 /** Only these two states drive alerts; "unknown"/"not-configured" are ignored. */
