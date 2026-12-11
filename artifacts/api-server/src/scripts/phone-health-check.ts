@@ -19,7 +19,7 @@
 import twilio from "twilio";
 import { db, systemConfigTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 import { classifyTollfreeVerificationStatus } from "../lib/phone-health-status";
 import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 
