@@ -148,7 +148,7 @@ describe("CRM autopilot handler", () => {
       subject: "A quick follow-up",
       text: expect.stringContaining("Thanks for your interest"),
       html: expect.stringContaining("/api/campaigns/email/unsubscribe?"),
-    }));
+    }), expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(twilioSpies.__spies.messagesCreate).not.toHaveBeenCalled();
     expect(twilioSpies.__spies.callsCreate).not.toHaveBeenCalled();
 
