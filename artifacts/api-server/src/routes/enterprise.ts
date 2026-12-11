@@ -16,6 +16,7 @@ import { payBill, createPayrollRun } from "../lib/finance-actions";
 import { computeTaxEstimate, buildScheduleC, type FilingStatus, type ScheduleCExpenseItem, type TaxEstimate, type TaxOverrides } from "../lib/tax-engine";
 import { resolveCurrentOrgId, canDoInOrg, getActiveOrgMemberIds, type OrgPermissionCheck } from "../lib/org-permissions";
 import type { OrgPermissionKey } from "@workspace/db";
+import { readPlatformAppConfigCredentials } from "../lib/platform-app-credentials-crypto";
 
 const router: IRouter = Router();
 
@@ -42,9 +43,7 @@ async function requireTaxProviderConnection(req: Request, res: Response): Promis
   const config = connection?.config && typeof connection.config === "object"
     ? connection.config as Record<string, unknown>
     : {};
-  const credentials = config.credentials && typeof config.credentials === "object"
-    ? config.credentials as Record<string, unknown>
-    : {};
+  const credentials = readPlatformAppConfigCredentials(config, orgId, "tax-provider").credentials;
   const hasProviderCredential = ["apiKey", "login"].some((key) =>
     typeof credentials[key] === "string" && credentials[key].trim().length > 0
   );

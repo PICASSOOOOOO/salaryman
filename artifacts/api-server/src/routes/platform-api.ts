@@ -6,6 +6,7 @@ import { generateMusic, checkTrackStatus, isMusicConfigured, parseMusicGenerateB
 import { hasFeature } from "../lib/plan";
 import { requireFeature } from "../middlewares/requirePro";
 import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
+import { encryptPlatformAppCredentials, readPlatformAppConfigCredentials } from "../lib/platform-app-credentials-crypto";
 
 const router = Router();
 router.use("/platform", requireFeature("claw_bot"));
@@ -327,7 +328,9 @@ router.get("/platform/apps", async (req, res) => {
   // shown verbatim so the UI can prove "SALARYMAN remembers it").
   const apps = PICASSO_APPS.map(app => {
     const c = bySlug.get(app.slug);
-    const creds = ((c?.config as Record<string, unknown> | undefined)?.credentials ?? {}) as Record<string, string>;
+    const creds = c
+      ? readPlatformAppConfigCredentials(c.config, c.orgId, c.appSlug).credentials
+      : {};
     return {
       ...app,
       connected: !!c,
@@ -382,11 +385,19 @@ router.post("/platform/apps/connect", async (req, res) => {
     // stored ones so a user can update just their API key without re-typing the
     // login (and vice-versa).
     const prevConfig = (existing[0].config as Record<string, unknown> | null) ?? {};
-    const prevCreds = (prevConfig.credentials as Record<string, string> | undefined) ?? {};
+    const prevCreds = readPlatformAppConfigCredentials(prevConfig, String(orgId), appSlug).credentials;
     const mergedCreds = { ...prevCreds, ...cleaned };
     await db
       .update(platformConnectedAppsTable)
-      .set({ appName, status: "connected", config: { ...prevConfig, credentials: mergedCreds }, lastSyncAt: new Date() })
+      .set({
+        appName,
+        status: "connected",
+        config: {
+          ...prevConfig,
+          credentials: encryptPlatformAppCredentials(mergedCreds, String(orgId), appSlug),
+        },
+        lastSyncAt: new Date(),
+      })
       .where(and(eq(platformConnectedAppsTable.id, existing[0].id), eq(platformConnectedAppsTable.orgId, orgId)));
     res.json({ success: true, updated: true });
     return;
@@ -397,7 +408,9 @@ router.post("/platform/apps/connect", async (req, res) => {
     appSlug,
     appName,
     status: "connected",
-    config: { credentials: cleaned },
+    config: {
+      credentials: encryptPlatformAppCredentials(cleaned, String(orgId), appSlug),
+    },
     lastSyncAt: new Date(),
   });
 

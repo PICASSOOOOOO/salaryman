@@ -16,6 +16,7 @@ import {
 import { getProvider } from "./social-providers";
 import { hasFeature } from "./plan";
 import { decryptSocialCredentials, encryptSocialCredentials } from "./social-credentials-crypto";
+import { decryptPlatformAppCredentials } from "./platform-app-credentials-crypto";
 
 export type SocialPost = typeof socialPostsTable.$inferSelect;
 
@@ -159,9 +160,7 @@ function connectionCredentialValues(row: typeof platformConnectedAppsTable.$infe
   const config = row.config && typeof row.config === "object"
     ? row.config as Record<string, unknown>
     : {};
-  return config.credentials && typeof config.credentials === "object"
-    ? config.credentials as Record<string, unknown>
-    : {};
+  return decryptPlatformAppCredentials(config.credentials, row.orgId, row.appSlug).credentials;
 }
 
 /**
@@ -228,7 +227,11 @@ export async function getBridgedSocialPlatforms(
   );
   if (orgIds.length === 0) return [];
   const rows = await db
-    .select({ appSlug: platformConnectedAppsTable.appSlug, config: platformConnectedAppsTable.config })
+    .select({
+      orgId: platformConnectedAppsTable.orgId,
+      appSlug: platformConnectedAppsTable.appSlug,
+      config: platformConnectedAppsTable.config,
+    })
     .from(platformConnectedAppsTable)
     .where(and(
       eq(platformConnectedAppsTable.status, "connected"),
@@ -241,11 +244,11 @@ export async function getBridgedSocialPlatforms(
     rows
       .map((row) => {
         const platform = appSlugToPlatform.get(row.appSlug);
-        const creds = row.config && typeof row.config === "object"
-          ? (row.config as Record<string, unknown>).credentials
-          : null;
-        if (!platform || !creds || typeof creds !== "object") return null;
-        const values = creds as Record<string, unknown>;
+        if (!platform) return null;
+        const config = row.config && typeof row.config === "object"
+          ? row.config as Record<string, unknown>
+          : {};
+        const values = decryptPlatformAppCredentials(config.credentials, row.orgId, row.appSlug).credentials;
         const hasCredential = platform === "bluesky"
           ? hasCredentialValue(values.login) && hasCredentialValue(values.password)
           : hasAuthCredentialValue(values);
