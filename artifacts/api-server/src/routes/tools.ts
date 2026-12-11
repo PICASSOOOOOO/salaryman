@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import multer from "multer";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { getOpenAiTextModel } from "../lib/openai-models";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 import { db, contactsTable, contactInteractionsTable, userMemoryTable, usersTable } from "@workspace/db";
 import { eq, and, sql, inArray, desc } from "drizzle-orm";
 import { parseContactImportFile } from "../lib/contact-import";
