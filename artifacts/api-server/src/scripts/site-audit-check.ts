@@ -6,7 +6,7 @@
  */
 import { chromium, type Page } from "playwright";
 import { existsSync } from "node:fs";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 
 const BASE_URL = (process.env.SITE_AUDIT_BASE_URL || "https://salaryman.io").replace(/\/+$/, "");
 const ROUTES = ["/", "/sign-in", "/sign-up", "/desktop", "/pablo", "/phone"] as const;
