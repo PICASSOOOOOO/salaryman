@@ -982,8 +982,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       .catch(() => {});
     return () => { active = false; };
   }, [isAuthenticated, pabloHistoryKey]);
-  const loadEarlierHistory = async () => {
-    if (!isAuthenticated || !historyHasMore || historyCursor === null || loadingEarlierHistory) return;
+  useEffect(() => {
     const region = conversationScrollRef.current;
     if (region && conversationPinnedToBottomRef.current) {
       region.scrollTop = region.scrollHeight;
