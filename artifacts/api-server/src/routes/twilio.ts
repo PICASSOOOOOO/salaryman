@@ -51,7 +51,7 @@ import {
   interpolatePabloScript,
   parsePabloOutboundScript,
 } from "../lib/pablo-outbound-script";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 import { hasFeature } from "../lib/plan";
 import { requireFeature } from "../middlewares/requirePro";
 import { processPabloTurn, generateCallSummaryForSession, getOrCreateSession } from "../lib/pablo-call-agent";
