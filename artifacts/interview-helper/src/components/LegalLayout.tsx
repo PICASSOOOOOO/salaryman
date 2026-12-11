@@ -4,7 +4,7 @@ import { ChevronLeft, Scale } from "lucide-react";
 
 const LEGAL_LINKS = [
   { path: "/legal", label: "Legal Terminal" },
-  { path: "/legal/terms", label: "Terms of Service" },
+  { path: "/legal/terms", label: "Terms & Conditions" },
   { path: "/legal/privacy", label: "Privacy Policy" },
   { path: "/sms-disclaimer", label: "SMS Messaging Disclosure" },
   { path: "/legal/contact", label: "Contact Us" },
@@ -84,22 +84,6 @@ export function LegalLayout({ title, lastUpdated, children }: LegalLayoutProps) 
           </main>
         </div>
 
-        <footer className="mt-16 pt-8 border-t border-zinc-900 text-center">
-          <p className="text-[10px] text-zinc-700 uppercase tracking-[0.2em] mb-3">
-            PICASSO AI LLC &mdash; Parent company of SALARYMAN &amp; PABLO CORP Merch Dept
-          </p>
-          <div className="flex flex-wrap justify-center gap-4 text-[10px] text-zinc-700">
-            {LEGAL_LINKS.filter(l => l.path !== "/legal").map((link) => (
-              <button
-                key={link.path}
-                onClick={() => navigate(link.path)}
-                className="hover:text-sky-500/70 transition-colors"
-              >
-                {link.label}
-              </button>
-            ))}
-          </div>
-        </footer>
       </div>
 
       <style>{`

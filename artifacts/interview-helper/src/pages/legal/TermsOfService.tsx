@@ -2,7 +2,7 @@ import { LegalLayout } from "@/components/LegalLayout";
 
 export default function TermsOfService() {
   return (
-    <LegalLayout title="Terms of Service" lastUpdated="October 6, 2026">
+    <LegalLayout title="Terms & Conditions" lastUpdated="October 6, 2026">
       <div className="highlight-box">
         <p><strong>Legal review notice:</strong> These Terms are informational and are not legal advice. Have a qualified attorney review them for your circumstances.</p>
         <p>These Terms of Service ("Terms") govern your access to and use of SALARYMAN, a platform operated by <strong>Picasso AI, LLC</strong> ("Company"), a California limited liability company formed under the laws of California, United States. By creating an account or using any part of the Service, you agree to be bound by these Terms.</p>
@@ -73,7 +73,7 @@ export default function TermsOfService() {
 
       <h2>15. Contact</h2>
       <p>Questions about these Terms? Please visit our <a href="/legal/contact">Contact Us</a> page.</p>
-      <p className="text-sm text-zinc-500 mt-2">Picasso AI, LLC · 375 Redondo Ave #287 · Long Beach, CA 90814</p>
+      <p className="text-sm text-zinc-500 mt-2">Picasso AI LLC, 375 Redondo Ave, Long Beach, CA 90814</p>
     </LegalLayout>
   );
 }
