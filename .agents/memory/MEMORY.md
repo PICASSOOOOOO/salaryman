@@ -53,7 +53,7 @@
 - [Item trading and lockers](item-trading-and-lockers.md) — Shops trade across the item catalog, player listings escrow items, and private lockers must stay secure.
 - [Accounting + ledger](accounting-books-reconcile.md) — Match paid-invoice and cash-ledger guards; see [autopilot actions](accounting-autopilot.md) for shared atomic finance operations.
 - [CRM telephony recording](crm-telephony-recording.md) — Deduplicate org Twilio activities; apply lead side effects only on new inserts across both SMS stacks.
-- [Organization permissions and locks](org-permissions-system.md) — map permission keys to roles and prevent settings lockout; see [door lock enforcement](org-door-locks.md).
+- [Organization permissions and locks](org-permissions-system.md) — map permission keys to roles; shared Pixel Agent schedules are member-readable and manager-editable.
 - [Organization invitation semantics](organization-invitation-semantics.md) — email invites create pending org invites; acceptance maps employment type to memberType, never featureBilling.
 - [Marketing Command Center](marketing-command-center.md) — Bluesky/Discord can publish for real; PRIME gates connections, otherwise posts simulate.
 - [PRIME gating money routes](prime-gating-money-routes.md) — Separate claw_bot, Pablo Tax, and TTS paid/tester gates.
