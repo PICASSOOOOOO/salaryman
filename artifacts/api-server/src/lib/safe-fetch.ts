@@ -1,5 +1,7 @@
 import dns from "node:dns/promises";
 import { isIP } from "node:net";
+import { Agent, fetch as undiciFetch } from "undici";
+import { OUTBOUND_TLS_CURVES } from "./outbound-tls";
 
 export class SafeFetchError extends Error {
   constructor(message: string) {
@@ -92,33 +94,40 @@ function isBlockedIp(ip: string): boolean {
   return false;
 }
 
-async function resolveAndValidate(hostname: string): Promise<void> {
+async function resolvePinnedAddress(hostname: string): Promise<{ address: string; family: number }> {
   const lower = hostname.toLowerCase().replace(/^\[|\]$/g, "");
 
   if (BLOCKED_HOSTNAMES.has(lower)) {
     throw new SafeFetchError(`Hostname not allowed: ${hostname}`);
   }
 
-  if (isIP(hostname) || isIP(lower)) {
+  const literalFamily = isIP(lower);
+  if (literalFamily) {
     if (isBlockedIp(lower)) {
       throw new SafeFetchError(`IP address not allowed: ${hostname}`);
     }
-    return;
+    return { address: lower, family: literalFamily };
   }
 
-  const v4Results = await dns.resolve4(hostname).catch(() => [] as string[]);
-  const v6Results = await dns.resolve6(hostname).catch(() => [] as string[]);
-  const addresses = [...v4Results, ...v6Results];
+  const [v4Results, v6Results] = await Promise.all([
+    dns.resolve4(lower).catch(() => [] as string[]),
+    dns.resolve6(lower).catch(() => [] as string[]),
+  ]);
+  const addresses = [
+    ...v4Results.map((address) => ({ address, family: 4 })),
+    ...v6Results.map((address) => ({ address, family: 6 })),
+  ];
 
   if (addresses.length === 0) {
     throw new SafeFetchError(`DNS resolution failed for: ${hostname}`);
   }
 
-  for (const addr of addresses) {
-    if (isBlockedIp(addr)) {
-      throw new SafeFetchError(`Hostname resolves to blocked address: ${hostname} -> ${addr}`);
+  for (const result of addresses) {
+    if (isBlockedIp(result.address)) {
+      throw new SafeFetchError(`Hostname resolves to blocked address: ${hostname} -> ${result.address}`);
     }
   }
+  return addresses[0];
 }
 
 export interface SafeFetchOptions {
@@ -144,19 +153,6 @@ export async function safeFetch(
   const requestHeaders = options.headers ?? DEFAULT_FETCH_HEADERS;
   const requestBody = options.body;
 
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(url);
-  } catch {
-    throw new SafeFetchError(`Invalid URL: ${url}`);
-  }
-
-  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-    throw new SafeFetchError(`Only http and https URLs are allowed, got: ${parsedUrl.protocol}`);
-  }
-
-  await resolveAndValidate(parsedUrl.hostname);
-
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -165,22 +161,60 @@ export async function safeFetch(
 
   try {
     while (redirectCount <= maxRedirects) {
-      const response = await fetch(currentUrl, {
-        method,
-        signal: controller.signal,
-        redirect: "manual",
-        headers: requestHeaders,
-        ...(requestBody !== undefined ? { body: requestBody } : {}),
-      });
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(currentUrl);
+      } catch {
+        throw new SafeFetchError(`Invalid URL: ${currentUrl}`);
+      }
+      if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+        throw new SafeFetchError(`Only http and https URLs are allowed, got: ${parsedUrl.protocol}`);
+      }
+      if (parsedUrl.username || parsedUrl.password) {
+        throw new SafeFetchError("URLs with embedded credentials are not allowed");
+      }
+
+      const pin = await resolvePinnedAddress(parsedUrl.hostname);
+      const dispatcher = new Agent({
+        connect: {
+          ecdhCurve: OUTBOUND_TLS_CURVES,
+          lookup: (_hostname: string, options: { all?: boolean }, callback: (...args: unknown[]) => void) => {
+            if (options?.all) {
+              callback(null, [{ address: pin.address, family: pin.family }]);
+            } else {
+              callback(null, pin.address, pin.family);
+            }
+          },
+        },
+      } as ConstructorParameters<typeof Agent>[0]);
+
+      let response: Awaited<ReturnType<typeof undiciFetch>>;
+      try {
+        response = await undiciFetch(currentUrl, {
+          method,
+          signal: controller.signal,
+          redirect: "manual",
+          headers: requestHeaders,
+          ...(requestBody !== undefined ? { body: requestBody } : {}),
+          dispatcher,
+        });
+      } catch (error) {
+        await dispatcher.destroy().catch(() => {});
+        throw error;
+      }
 
       if (response.status >= 300 && response.status < 400) {
         const location = response.headers.get("location");
         if (!location) {
+          await response.body?.cancel().catch(() => {});
+          await dispatcher.destroy().catch(() => {});
           throw new SafeFetchError("Redirect with no Location header");
         }
 
         redirectCount++;
         if (redirectCount > maxRedirects) {
+          await response.body?.cancel().catch(() => {});
+          await dispatcher.destroy().catch(() => {});
           throw new SafeFetchError(`Too many redirects (max ${maxRedirects})`);
         }
 
@@ -188,40 +222,60 @@ export async function safeFetch(
         try {
           nextUrl = new URL(location, currentUrl);
         } catch {
+          await response.body?.cancel().catch(() => {});
+          await dispatcher.destroy().catch(() => {});
           throw new SafeFetchError(`Invalid redirect URL: ${location}`);
         }
 
         if (nextUrl.protocol !== "http:" && nextUrl.protocol !== "https:") {
+          await response.body?.cancel().catch(() => {});
+          await dispatcher.destroy().catch(() => {});
           throw new SafeFetchError(`Redirect to non-http(s) URL blocked: ${nextUrl.protocol}`);
         }
 
-        await resolveAndValidate(nextUrl.hostname);
+        await response.body?.cancel().catch(() => {});
+        await dispatcher.destroy().catch(() => {});
         currentUrl = nextUrl.toString();
         continue;
       }
 
       const contentLength = response.headers.get("content-length");
       if (contentLength && parseInt(contentLength, 10) > maxResponseBytes) {
+        await response.body?.cancel().catch(() => {});
+        await dispatcher.destroy().catch(() => {});
         throw new SafeFetchError(`Response too large (content-length: ${contentLength} bytes)`);
       }
 
-      if (!response.body) return response;
-
       const chunks: Uint8Array[] = [];
       let totalBytes = 0;
-      const reader = response.body.getReader();
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          totalBytes += value.byteLength;
-          if (totalBytes > maxResponseBytes) {
-            reader.cancel().catch(() => {});
-            throw new SafeFetchError(`Response body too large (exceeded ${maxResponseBytes} bytes)`);
+      try {
+        if (response.body) {
+          const reader = response.body.getReader();
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) {
+              totalBytes += value.byteLength;
+              if (totalBytes > maxResponseBytes) {
+                await reader.cancel().catch(() => {});
+                throw new SafeFetchError(`Response body too large (exceeded ${maxResponseBytes} bytes)`);
+              }
+              chunks.push(value);
+            }
           }
-          chunks.push(value);
         }
+      } catch (error) {
+        await dispatcher.destroy().catch(() => {});
+        throw error;
+      }
+      await dispatcher.destroy().catch(() => {});
+
+      if (chunks.length === 0) {
+        return new Response(null, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
       }
 
       const body = new Uint8Array(totalBytes);
@@ -239,6 +293,12 @@ export async function safeFetch(
     }
 
     throw new SafeFetchError(`Too many redirects`);
+  } catch (error) {
+    if (error instanceof SafeFetchError) throw error;
+    if ((error as { name?: string })?.name === "TimeoutError" || controller.signal.aborted) {
+      throw new SafeFetchError("Request timed out");
+    }
+    throw new SafeFetchError(`Request failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timeout);
   }
