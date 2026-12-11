@@ -1,8 +1,8 @@
 import express, { type Express } from "express";
 import request from "supertest";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   botConversationLogsTable,
   botMemoryTable,
@@ -73,7 +73,7 @@ async function createUserRecord(label: string) {
 }
 
 describe("organization Pixel Agent privacy boundaries", () => {
-  it("keeps owner memory and webhook secrets from members without CRM access", async () => {
+  it("keeps owner data private and restricts shared bot OAuth linking to managers", async () => {
     const owner = await createUserRecord("owner");
     const member = await createUserRecord("member");
     const [org] = await db.insert(organizationsTable).values({
@@ -135,5 +135,58 @@ describe("organization Pixel Agent privacy boundaries", () => {
     expect(ownerBot.body.bot.connections[0].webhookSecret).toBe("••••••••");
     expect((await request(app).get(`/api/bots/${bot.id}/memory`)).status).toBe(200);
     expect((await request(app).get(`/api/bots/${bot.id}/logs`)).status).toBe(200);
+
+    const previousGoogleClientId = process.env.GMAIL_OAUTH_CLIENT_ID;
+    const previousLinkedInClientId = process.env.LINKEDIN_OAUTH_CLIENT_ID;
+    const previousStateSecret = process.env.BOT_OAUTH_STATE_SECRET;
+    const originalFetch = globalThis.fetch;
+    try {
+      process.env.GMAIL_OAUTH_CLIENT_ID = "test-google-client-id";
+      process.env.LINKEDIN_OAUTH_CLIENT_ID = "test-linkedin-client-id";
+      process.env.BOT_OAUTH_STATE_SECRET = "test-bot-oauth-state-secret";
+
+      auth.user = member;
+      const gmailStart = await request(app).get(`/api/bots/oauth/gmail/url?botId=${bot.id}`);
+      const linkedinStart = await request(app).get(`/api/bots/oauth/linkedin/url?botId=${bot.id}`);
+      expect(gmailStart.status).toBe(200);
+      expect(linkedinStart.status).toBe(200);
+      const gmailState = new URL(gmailStart.body.url).searchParams.get("state");
+      const linkedinState = new URL(linkedinStart.body.url).searchParams.get("state");
+      expect(gmailState).toBeTruthy();
+      expect(linkedinState).toBeTruthy();
+
+      await db.update(orgMembersTable).set({ role: "specialist" }).where(and(
+        eq(orgMembersTable.orgId, org.id),
+        eq(orgMembersTable.userId, member.id),
+      ));
+
+      const directConnect = await request(app).post(`/api/bots/${bot.id}/connect`).send({
+        platform: "telegram",
+        credentials: "test-credential",
+      });
+      expect((await request(app).get(`/api/bots/oauth/gmail/url?botId=${bot.id}`)).status).toBe(403);
+      expect((await request(app).get(`/api/bots/oauth/linkedin/url?botId=${bot.id}`)).status).toBe(403);
+      expect(directConnect.status).toBe(403);
+
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      const gmailCallback = await request(app).get(
+        `/api/bots/oauth/gmail/callback?code=single-use-code&state=${encodeURIComponent(gmailState!)}`,
+      );
+      const linkedinCallback = await request(app).get(
+        `/api/bots/oauth/linkedin/callback?code=single-use-code&state=${encodeURIComponent(linkedinState!)}`,
+      );
+      expect(gmailCallback.status).toBe(403);
+      expect(linkedinCallback.status).toBe(403);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+      if (previousGoogleClientId === undefined) delete process.env.GMAIL_OAUTH_CLIENT_ID;
+      else process.env.GMAIL_OAUTH_CLIENT_ID = previousGoogleClientId;
+      if (previousLinkedInClientId === undefined) delete process.env.LINKEDIN_OAUTH_CLIENT_ID;
+      else process.env.LINKEDIN_OAUTH_CLIENT_ID = previousLinkedInClientId;
+      if (previousStateSecret === undefined) delete process.env.BOT_OAUTH_STATE_SECRET;
+      else process.env.BOT_OAUTH_STATE_SECRET = previousStateSecret;
+    }
   });
 });
