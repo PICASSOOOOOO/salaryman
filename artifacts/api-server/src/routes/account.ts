@@ -1,6 +1,15 @@
 import { Router, type IRouter } from "express";
-import { db, contactsTable, userMemoryTable, usersTable, chatChannelsTable, chatMessagesTable, pabloMemoriesTable } from "@workspace/db";
-import { eq, and, count } from "drizzle-orm";
+import {
+  db,
+  contactsTable,
+  userMemoryTable,
+  usersTable,
+  chatChannelsTable,
+  chatMessagesTable,
+  pabloMemoriesTable,
+  pabloAgentRunsTable,
+} from "@workspace/db";
+import { eq, and, count, inArray } from "drizzle-orm";
 import { getAllUsage } from "../lib/usage-meter";
 import { getOrInitUsername, changeUsername } from "../lib/username";
 import {
@@ -306,8 +315,10 @@ router.put("/account/privacy", async (req, res) => {
       await tx.delete(pabloMemoriesTable)
         .where(and(
           eq(pabloMemoriesTable.userId, userId),
-          eq(pabloMemoriesTable.source, "pablo-chat"),
+          inArray(pabloMemoriesTable.source, ["pablo-chat", "agent"]),
         ));
+      await tx.delete(pabloAgentRunsTable)
+        .where(eq(pabloAgentRunsTable.userId, userId));
     }
   });
 

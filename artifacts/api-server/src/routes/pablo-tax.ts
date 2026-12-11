@@ -80,6 +80,7 @@ router.get("/wallet/snapshot", async (req: Request, res: Response) => {
       email: usersTable.email,
       profileImageUrl: usersTable.profileImageUrl,
       activeProfileId: usersTable.activeProfileId,
+      pabloPrivacyMode: usersTable.pabloPrivacyMode,
       createdAt: usersTable.createdAt,
     }).from(usersTable).where(eq(usersTable.id, userId)).limit(1),
     db.select({
@@ -246,11 +247,13 @@ router.get("/wallet/snapshot", async (req: Request, res: Response) => {
     projects,
     bio: {
       summary: bioParts.join(" "),
-      memories: memoryRows.map((m) => ({
-        content: decryptPabloMemory(m.userId, m.source, m.content),
-        kind: m.kind,
-        weight: m.weight,
-      })),
+      memories: userRows[0]?.pabloPrivacyMode
+        ? []
+        : memoryRows.map((m) => ({
+            content: decryptPabloMemory(m.userId, m.source, m.content),
+            kind: m.kind,
+            weight: m.weight,
+          })),
     },
     bank: {
       accounts: accounts.map((a) => ({ id: a.id, kind: a.kind, label: a.label, balance: a.balance, currency: a.currency })),

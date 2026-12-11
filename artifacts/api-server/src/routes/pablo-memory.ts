@@ -41,13 +41,11 @@ router.get("/pablo/memory", async (req, res) => {
   const userId = requireAuth(req, res); if (!userId) return;
   try {
     const source = typeof req.query.source === "string" ? req.query.source.slice(0, 40) : null;
-    if (source === "pablo-chat") {
-      const [user] = await db.select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
-        .from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-      if (!user || user.pabloPrivacyMode) {
-        res.json({ memories: [] });
-        return;
-      }
+    const [user] = await db.select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
+      .from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+    if (!user || user.pabloPrivacyMode) {
+      res.json({ memories: [], privacyMode: true });
+      return;
     }
     await auditMemoryAccess(userId, userId, source === "pablo-chat" ? "owner_read" : "owner_list");
     const rows = await db.select().from(pabloMemoriesTable)
@@ -77,13 +75,13 @@ router.post("/pablo/memory", async (req, res) => {
     return;
   }
   try {
+    const [user] = await db.select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
+      .from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+    if (!user || user.pabloPrivacyMode) {
+      res.status(403).json({ error: "Pablo memory is disabled by Privacy Mode" });
+      return;
+    }
     if (source === "pablo-chat") {
-      const [user] = await db.select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
-        .from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-      if (!user || user.pabloPrivacyMode) {
-        res.status(403).json({ error: "Direct-chat memory is disabled by Privacy Mode" });
-        return;
-      }
       res.status(400).json({ error: "Direct-chat memory is managed by Pablo" });
       return;
     }

@@ -1,8 +1,16 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { openai } from "@workspace/integrations-openai-ai-server";
-import { db, dealsTable, pabloMemoriesTable, pabloAgentRunsTable, type PabloAgentStep } from "@workspace/db";
+import {
+  db,
+  dealsTable,
+  pabloMemoriesTable,
+  pabloAgentRunsTable,
+  usersTable,
+  type PabloAgentStep,
+} from "@workspace/db";
 import { and, eq, ilike, sql } from "drizzle-orm";
 import { getOpenAiTextModel } from "../lib/openai-models";
+import { isSensitivePabloMemory } from "../lib/pablo-chat-memory";
 import { decryptPabloMemory, encryptPabloMemory } from "../lib/user-data-text-crypto";
 
 const router: IRouter = Router();
@@ -112,7 +120,33 @@ const TOOLS = [
   },
 ];
 
-async function execTool(userId: string, name: string, args: Record<string, unknown>): Promise<string> {
+const MEMORY_TOOL_NAMES = new Set(["recall_memory", "save_memory"]);
+
+export function getPabloAgentSystemPrompt(privacyMode: boolean): string {
+  if (!privacyMode) return AGENT_SYSTEM_PROMPT;
+  return `You are PABLO — founder and CEO of PABLO CORP, running the SALARYMAN world for the user (the "salaryman"). You are not a chatbot; you are an operator who gets things done.
+
+You have been handed a GOAL. Achieve it by calling the tools available to you, ONE step at a time. After each tool result, decide the next move. When the goal is satisfied — or cannot go further — call finish with a short, first-person spoken summary (1-2 sentences, ~40 words, confident, dry wit, never apologize).
+
+Rules:
+- Always act through tools. Do not invent data; read state with list_deals before acting on it.
+- Use the exact deal stages: ${STAGES.join(", ")}.
+- Privacy Mode is enabled: do not read, reference, or save Pablo memory, and do not claim anything was remembered for future sessions.
+- Be decisive. Don't ask the user questions — make the call and act. Finish within a few steps.`;
+}
+
+export function getPabloAgentTools(privacyMode: boolean) {
+  return privacyMode
+    ? TOOLS.filter((tool) => !MEMORY_TOOL_NAMES.has(tool.function.name))
+    : TOOLS;
+}
+
+async function execTool(
+  userId: string,
+  name: string,
+  args: Record<string, unknown>,
+  privacyMode: boolean,
+): Promise<string> {
   switch (name) {
     case "list_deals": {
       const rows = await db.select({ title: dealsTable.title, stage: dealsTable.stage, value: dealsTable.value })
@@ -147,6 +181,9 @@ async function execTool(userId: string, name: string, args: Record<string, unkno
       return `Moved "${target.title}" to ${stage}.`;
     }
     case "recall_memory": {
+      if (privacyMode) {
+        return "Privacy mode is enabled; Pablo memory is disabled.";
+      }
       const rows = await db.select({
         kind: pabloMemoriesTable.kind,
         content: pabloMemoriesTable.content,
@@ -160,8 +197,14 @@ async function execTool(userId: string, name: string, args: Record<string, unkno
       ).join("\n");
     }
     case "save_memory": {
+      if (privacyMode) {
+        return "Privacy mode is enabled; Pablo memory cannot be saved.";
+      }
       const content = String(args.content ?? "").trim();
       if (!content) return "Failed: content required.";
+      if (isSensitivePabloMemory(content)) {
+        return "Refused: sensitive credentials cannot be saved as Pablo memory.";
+      }
       const kind = ["lesson", "preference", "fact", "decision"].includes(String(args.kind)) ? String(args.kind) : "lesson";
       await db.insert(pabloMemoriesTable).values({
         userId,
@@ -181,11 +224,19 @@ router.post("/pablo/agent/run", async (req, res) => {
   const goal = String(req.body?.goal ?? "").trim();
   if (!goal) { res.status(400).json({ error: "goal required" }); return; }
 
+  const [userRow] = await db
+    .select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  const privacyMode = userRow?.pabloPrivacyMode ?? false;
+
   const steps: PabloAgentStep[] = [];
   const messages: ChatMsg[] = [
-    { role: "system", content: AGENT_SYSTEM_PROMPT },
+    { role: "system", content: getPabloAgentSystemPrompt(privacyMode) },
     { role: "user", content: `GOAL: ${goal.slice(0, 1000)}` },
   ];
+  const activeTools = getPabloAgentTools(privacyMode);
 
   let summary = "";
   let status: "done" | "failed" = "failed";
@@ -195,7 +246,7 @@ router.post("/pablo/agent/run", async (req, res) => {
       const completion = await openai.chat.completions.create({
         model: getOpenAiTextModel(),
         messages: messages as any,
-        tools: TOOLS,
+        tools: activeTools,
         tool_choice: "auto",
         max_completion_tokens: 350,
       });
@@ -231,7 +282,7 @@ router.post("/pablo/agent/run", async (req, res) => {
           continue;
         }
 
-        const result = await execTool(userId, name, args);
+        const result = await execTool(userId, name, args, privacyMode);
         steps.push({ n: steps.length + 1, tool: name, args, result });
         messages.push({ role: "tool", tool_call_id: toolCall.id, content: result });
       }
@@ -246,12 +297,45 @@ router.post("/pablo/agent/run", async (req, res) => {
 
     if (!summary) { summary = "Couldn't close this one out."; status = "failed"; }
 
+    if (privacyMode) {
+      res.json({
+        privacyMode: true,
+        run: {
+          id: 0,
+          userId,
+          goal: goal.slice(0, 2000),
+          status,
+          summary,
+          steps,
+          createdAt: new Date().toISOString(),
+          ephemeral: true,
+        },
+      });
+      return;
+    }
+
     const [run] = await db.insert(pabloAgentRunsTable).values({
       userId, goal: goal.slice(0, 2000), status, summary, steps,
     }).returning();
     res.json({ run });
   } catch (err) {
     console.error("[Pablo Agent] Error:", err instanceof Error ? err.message : err);
+    if (privacyMode) {
+      res.status(200).json({
+        privacyMode: true,
+        run: {
+          id: 0,
+          userId,
+          goal: goal.slice(0, 2000),
+          status: "failed",
+          summary: "I hit a wall running that — try again.",
+          steps,
+          createdAt: new Date().toISOString(),
+          ephemeral: true,
+        },
+      });
+      return;
+    }
     try {
       const [run] = await db.insert(pabloAgentRunsTable).values({
         userId, goal: goal.slice(0, 2000), status: "failed",
@@ -267,6 +351,15 @@ router.post("/pablo/agent/run", async (req, res) => {
 router.get("/pablo/agent/runs", async (req, res) => {
   const userId = requireAuth(req, res); if (!userId) return;
   try {
+    const [userRow] = await db
+      .select({ pabloPrivacyMode: usersTable.pabloPrivacyMode })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    if (userRow?.pabloPrivacyMode) {
+      res.json({ runs: [], privacyMode: true });
+      return;
+    }
     const rows = await db.select().from(pabloAgentRunsTable)
       .where(eq(pabloAgentRunsTable.userId, userId))
       .orderBy(sql`${pabloAgentRunsTable.createdAt} DESC`).limit(20);
