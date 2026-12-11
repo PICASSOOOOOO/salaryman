@@ -7,6 +7,7 @@ import { hasFeature } from "../lib/plan";
 import { requireFeature } from "../middlewares/requirePro";
 import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 import { encryptPlatformAppCredentials, readPlatformAppConfigCredentials } from "../lib/platform-app-credentials-crypto";
+import { platformWebhookSecretContext } from "../lib/platform-webhook-crypto";
 
 const router = Router();
 router.use("/platform", requireFeature("claw_bot"));
@@ -21,10 +22,6 @@ function generateApiKey(): string {
 
 function generateWebhookSecret(): string {
   return `whsec_${randomBytes(24).toString("hex")}`;
-}
-
-function webhookSecretContext(orgId: string, webhookId: number): string {
-  return `platform-webhook:${orgId}:${webhookId}:secret`;
 }
 
 router.get("/platform/api-keys", async (req, res) => {
@@ -104,11 +101,11 @@ router.get("/platform/webhooks", async (req, res) => {
     if (!webhook.secret) return { ...webhook, secret: null };
     const secret = decryptStoredUserText(
       webhook.secret,
-      webhookSecretContext(webhook.orgId, webhook.id),
+      platformWebhookSecretContext(webhook.orgId, webhook.id),
     );
     if (secret.needsReEncryption) {
       await db.update(platformWebhooksTable)
-        .set({ secret: encryptStoredUserText(secret.text, webhookSecretContext(webhook.orgId, webhook.id)) })
+        .set({ secret: encryptStoredUserText(secret.text, platformWebhookSecretContext(webhook.orgId, webhook.id)) })
         .where(and(
           eq(platformWebhooksTable.id, webhook.id),
           eq(platformWebhooksTable.orgId, orgId),
@@ -145,7 +142,7 @@ router.post("/platform/webhooks", async (req, res) => {
     }).returning();
     const [secured] = await tx.update(platformWebhooksTable)
       .set({
-        secret: encryptStoredUserText(secret, webhookSecretContext(orgId, created.id)),
+        secret: encryptStoredUserText(secret, platformWebhookSecretContext(orgId, created.id)),
       })
       .where(eq(platformWebhooksTable.id, created.id))
       .returning();

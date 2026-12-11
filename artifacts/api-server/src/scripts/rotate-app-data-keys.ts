@@ -13,6 +13,7 @@ import {
   encryptStoredUserText,
   pabloMemoryCryptoContext,
 } from "../lib/user-data-text-crypto";
+import { platformWebhookSecretContext } from "../lib/platform-webhook-crypto";
 import {
   decryptSocialCredentials,
   encryptSocialCredentials,
@@ -371,6 +372,24 @@ async function rotateLegacyPlatformCredentials(activeKeyId: string, batchSize: n
   );
 }
 
+async function rotateLegacyWebhookSecrets(activeKeyId: string, batchSize: number) {
+  return rotateManualTable(
+    "platform_webhooks",
+    ["id", "org_id", "secret"],
+    staleTextField("secret"),
+    activeKeyId,
+    batchSize,
+    (row): Record<string, ManualValue> => {
+      if (typeof row.secret !== "string") return {};
+      const context = platformWebhookSecretContext(String(row.org_id), row.id);
+      const decoded = decryptStoredUserText(row.secret, context);
+      return decoded.needsReEncryption
+        ? { secret: { value: encryptStoredUserText(decoded.text, context) } }
+        : {};
+    },
+  );
+}
+
 async function main() {
   const { apply, batchSize } = parseOptions(process.argv.slice(2));
   const activeKeyId = getAppDataActiveKeyId();
@@ -399,6 +418,9 @@ async function main() {
     ["platform_connected_apps", () => apply
       ? rotateLegacyPlatformCredentials(activeKeyId, batchSize)
       : countManualRows("platform_connected_apps", platformCredentialsStaleSql("$1"), activeKeyId)],
+    ["platform_webhooks", () => apply
+      ? rotateLegacyWebhookSecrets(activeKeyId, batchSize)
+      : countManualRows("platform_webhooks", staleTextField("secret", "$1"), activeKeyId)],
   ] as const;
   for (const [label, rotate] of manualBackfills) {
     const count = await rotate();
