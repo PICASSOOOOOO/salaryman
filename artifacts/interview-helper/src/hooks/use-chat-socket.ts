@@ -73,7 +73,7 @@ interface UseChatSocket extends ChatState {
 }
 
 async function chatFetch(path: string, options: Parameters<typeof apiFetch>[1] = {}): Promise<Response> {
-  // Clerk can report an authenticated browser a moment before the API session
+  // The browser can report an authenticated user a moment before the API session
   // cookie is visible to the server. Keep the first request from redirecting,
   // then retry once before treating the send/read as a real failure.
   const first = await apiFetch(path, { ...options, skipSessionExpiryRedirect: true });

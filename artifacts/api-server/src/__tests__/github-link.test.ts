@@ -93,7 +93,7 @@ describe("GitHub account linking", () => {
     expect(res.headers.location).toBe("/profile?github_link_error=login_required");
   });
 
-  it("rejects a callback when the Clerk-local row is no longer present", async () => {
+  it("rejects a callback when the SALARYMAN-local row is no longer present", async () => {
     const start = await request(app).get("/api/auth/github/connect?returnTo=/profile");
     const state = new URL(start.headers.location as string).searchParams.get("state");
     const cookies = (start.headers["set-cookie"] as unknown as string[]).map((value) => value.split(";")[0]);

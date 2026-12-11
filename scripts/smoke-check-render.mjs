@@ -12,8 +12,8 @@ export function parseSmokeCheckArgs(argv) {
     }
     if (arg.startsWith("--expect-auth=")) {
       const value = arg.slice("--expect-auth=".length).trim().toLowerCase();
-      if (value !== "clerk" && value !== "replit") {
-        throw new Error(`Invalid --expect-auth="${value}". Use clerk or replit.`);
+      if (value !== "salaryman") {
+        throw new Error(`Invalid --expect-auth="${value}". Use salaryman.`);
       }
       expectAuth = value;
       continue;
@@ -96,20 +96,17 @@ export async function runSmokeChecks({
     const res = await request("/api/auth/config");
     if (res.status !== 200) throw new Error(`Expected HTTP 200, got ${res.status}`);
     const body = await res.json();
-    if (body?.provider !== "clerk" && body?.provider !== "replit") {
+    if (body?.provider !== "salaryman") {
       throw new Error(`Unexpected provider: ${JSON.stringify(body?.provider)}`);
     }
     detectedAuthProvider = body.provider;
     if (expectAuth && body.provider !== expectAuth) {
       throw new Error(`Expected provider=${expectAuth}, got provider=${body.provider}`);
     }
-    if (body.provider === "clerk") {
-      if (typeof body.clerkPublishableKey !== "string" || !body.clerkPublishableKey.startsWith("pk_")) {
-        throw new Error("provider=clerk but clerkPublishableKey is missing or invalid.");
-      }
-      return "200 provider=clerk (publishable key present)";
+    if (typeof body.replitFallbackEnabled !== "boolean" || typeof body.googleEnabled !== "boolean") {
+      throw new Error("Auth configuration is missing optional-provider flags.");
     }
-    return "200 provider=replit";
+    return `200 provider=salaryman (Replit fallback ${body.replitFallbackEnabled ? "on" : "off"})`;
   });
 
   await runCheck("GET /api/auth/user (unauthenticated)", async () => {
@@ -136,8 +133,8 @@ export async function runSmokeChecks({
     const location = res.headers.get("location") || "";
     if (!location) throw new Error("Redirect missing Location header.");
     const expectedProvider = expectAuth || detectedAuthProvider;
-    if (expectedProvider === "clerk" && !location.includes("/sign-in")) {
-      throw new Error(`Expected Clerk login redirect to /sign-in, got ${location}`);
+    if (expectedProvider === "salaryman" && !location.includes("/sign-in")) {
+      throw new Error(`Expected SALARYMAN login redirect to /sign-in, got ${location}`);
     }
     return `${res.status} redirect`;
   });
@@ -181,7 +178,7 @@ async function main() {
         "Runs read-only post-deploy smoke checks against a Render PTU/PU or custom-domain URL.",
         "",
         "Options:",
-        "  --expect-auth=clerk|replit   Fail if /api/auth/config reports a different provider",
+        "  --expect-auth=salaryman      Fail if /api/auth/config reports a different primary provider",
         "  --timeout-ms=N               Per-request timeout in ms (default: 15000)",
       ].join("\n"),
     );

@@ -8,19 +8,14 @@ import {
   clearSession,
   createSession,
   getOidcConfig,
+  getSession,
   getSessionId,
+  isReplitAuthFallbackEnabled,
   ISSUER_URL,
   SESSION_COOKIE,
   SESSION_TTL,
   type SessionData,
 } from "../lib/replit-auth";
-import {
-  getClerkAuthConfig,
-  isClerkAuthConfigured,
-  resolveAuthProvider,
-  upsertClerkUser,
-  verifyClerkSessionToken,
-} from "../lib/clerk-auth";
 import {
   addUserToGuild,
   buildDiscordAuthUrl,
@@ -36,13 +31,20 @@ import {
   githubConfigured,
   resolveGithubCreds,
 } from "../lib/github-auth";
-import { linkedEmailLookupCondition, normalizeUserEmail, userEmailLookupCondition } from "../lib/user-email-index";
+import {
+  linkedEmailIndexCandidates,
+  linkedEmailLookupCondition,
+  normalizeUserEmail,
+  userEmailIndexCandidates,
+  userEmailLookupCondition,
+} from "../lib/user-email-index";
 
 const router: IRouter = Router();
 const OAUTH_COOKIE_TTL = 10 * 60 * 1000;
 const OIDC_COOKIE_TTL = 10 * 60 * 1000;
 const REPLIT_IDENTITY_PROVIDER = "replit";
 const MAX_REPLIT_SIGN_IN_EMAILS = 3;
+const NATIVE_AUTH_SESSION_MARKER = "salaryman-native-v1";
 
 function getVisibleHost(req: Request): string {
   const forwardedHost = ((req.headers["x-forwarded-host"] as string) || "").split(",")[0].trim();
@@ -135,7 +137,11 @@ async function upsertReplitUser(claims: Record<string, unknown>) {
             .limit(1);
           if (!primaryOwner && !otherLinkedEmail) {
             await tx.update(accountIdentitiesTable)
-              .set({ providerEmail: email, providerEmailIndex: email, updatedAt: new Date() })
+              .set({
+                providerEmail: email,
+                providerEmailIndex: linkedEmailIndexCandidates(email)[0],
+                updatedAt: new Date(),
+              })
               .where(eq(accountIdentitiesTable.id, linkedIdentity.id));
           }
         }
@@ -159,7 +165,8 @@ async function upsertReplitUser(claims: Record<string, unknown>) {
     const profileEmail = normalizeUserEmail(email ?? user?.email ?? "") || null;
     const profile = {
       email: profileEmail,
-      emailIndex: profileEmail,
+      emailIndex: profileEmail ? userEmailIndexCandidates(profileEmail)[0] : null,
+      emailVerifiedAt: email ? new Date() : user?.emailVerifiedAt ?? null,
       firstName: typeof claims.first_name === "string" ? claims.first_name : null,
       lastName: typeof claims.last_name === "string" ? claims.last_name : null,
       profileImageUrl: typeof claims.profile_image_url === "string"
@@ -198,17 +205,11 @@ async function upsertReplitUser(claims: Record<string, unknown>) {
 }
 
 router.get("/auth/config", (_req, res) => {
-  try {
-    const provider = resolveAuthProvider();
-    if (provider === "clerk" && isClerkAuthConfigured()) {
-      const { publishableKey } = getClerkAuthConfig();
-      res.json({ provider: "clerk", clerkPublishableKey: publishableKey });
-      return;
-    }
-    res.json({ provider });
-  } catch {
-    res.json({ provider: "replit" });
-  }
+  res.json({
+    provider: "salaryman",
+    replitFallbackEnabled: isReplitAuthFallbackEnabled(),
+    googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()),
+  });
 });
 
 router.get("/auth/user", (req, res) => {
@@ -226,56 +227,15 @@ router.get("/auth/user", (req, res) => {
   });
 });
 
-router.post("/auth/clerk/exchange", async (req: Request, res: Response) => {
-  if (resolveAuthProvider() !== "clerk" || !isClerkAuthConfigured()) {
-    res.status(404).json({ error: "External Clerk auth is not enabled on this deployment." });
-    return;
-  }
-
-  const authHeader = req.headers.authorization ?? "";
-  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-  const bodyToken = typeof req.body?.token === "string" ? req.body.token.trim() : "";
-  const token = bodyToken || bearerToken;
-  if (!token) {
-    res.status(400).json({ error: "Missing Clerk session token." });
-    return;
-  }
-
-  try {
-    const profile = await verifyClerkSessionToken(token);
-    const { user } = await upsertClerkUser(profile);
-    const sessionData: SessionData = {
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        profileImageUrl: user.profileImageUrl,
-        username: user.username,
-      },
-      access_token: "clerk-session",
-    };
-    const sid = await createSession(sessionData);
-    setSessionCookie(res, sid);
-    res.json({
-      ok: true,
-      user: sessionData.user,
-      returnTo: getSafeOidcReturnTo(req.body?.returnTo),
-    });
-  } catch (error) {
-    console.warn(
-      "[Clerk Auth] Token exchange failed:",
-      error instanceof Error ? error.message : String(error),
-    );
-    res.status(401).json({ error: "Unable to verify Clerk sign-in." });
-  }
-});
-
 router.get("/login", async (req: Request, res: Response) => {
   try {
     const returnTo = getSafeOidcReturnTo(req.query.returnTo);
-    if (resolveAuthProvider() === "clerk") {
+    if (req.query.provider !== "replit") {
       res.redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+      return;
+    }
+    if (!isReplitAuthFallbackEnabled()) {
+      res.status(404).send("Fallback sign-in is disabled.");
       return;
     }
 
@@ -317,6 +277,10 @@ router.get("/login", async (req: Request, res: Response) => {
 });
 
 router.get("/callback", async (req: Request, res: Response) => {
+  if (!isReplitAuthFallbackEnabled()) {
+    res.redirect("/sign-in");
+    return;
+  }
   const config = await getOidcConfig();
   const callbackUrl = `${getOrigin(req)}/api/callback`;
   const codeVerifier = req.cookies?.code_verifier;
@@ -375,9 +339,11 @@ router.get("/callback", async (req: Request, res: Response) => {
 
 router.get("/logout", async (req: Request, res: Response) => {
   const returnTo = getSafeOidcReturnTo(req.query.returnTo);
-  await clearSession(res, getSessionId(req));
-  if (resolveAuthProvider() === "clerk") {
-    res.redirect(`/sign-out?returnTo=${encodeURIComponent(returnTo)}`);
+  const sid = getSessionId(req);
+  const existing = sid ? await getSession(sid).catch(() => null) : null;
+  await clearSession(res, sid);
+  if (!isReplitAuthFallbackEnabled() || existing?.access_token === NATIVE_AUTH_SESSION_MARKER) {
+    res.redirect(returnTo);
     return;
   }
   try {
@@ -489,7 +455,11 @@ async function attachReplitIdentity(
 
     if (identity) {
       await tx.update(accountIdentitiesTable)
-        .set({ providerEmail: email, providerEmailIndex: email, updatedAt: new Date() })
+        .set({
+          providerEmail: email,
+          providerEmailIndex: linkedEmailIndexCandidates(email)[0],
+          updatedAt: new Date(),
+        })
         .where(eq(accountIdentitiesTable.id, identity.id));
       return;
     }
@@ -510,7 +480,7 @@ async function attachReplitIdentity(
       provider: REPLIT_IDENTITY_PROVIDER,
       providerUserId: subject,
       providerEmail: email,
-      providerEmailIndex: email,
+      providerEmailIndex: email ? linkedEmailIndexCandidates(email)[0] : null,
     });
   });
 }
@@ -683,7 +653,13 @@ router.delete("/auth/replit/emails/:identityId", async (req, res) => {
 
 router.get("/auth/providers", (req, res) => {
   const host = new URL(getOrigin(req)).host;
-  res.json({ replit: true, clerk: false, discord: discordConfigured(), github: !!resolveGithubCreds(host) });
+  res.json({
+    salaryman: true,
+    replit: isReplitAuthFallbackEnabled(),
+    google: Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()),
+    discord: discordConfigured(),
+    github: !!resolveGithubCreds(host),
+  });
 });
 
 function connectRoute(provider: "discord" | "github") {
@@ -759,7 +735,7 @@ async function linkCallback(provider: "discord" | "github", req: Request, res: R
     res.redirect(`${returnTo}?${provider}_link_error=state`);
     return;
   }
-  // Clerk validates the current cookie again on this callback. The short-lived
+  // The server validates the current session again on this callback. The short-lived
   // state cookie alone cannot authorize linking an external identity.
   if (!linkUserId || currentUser(req) !== linkUserId) {
     res.redirect(`${returnTo}?${provider}_link_error=session`);

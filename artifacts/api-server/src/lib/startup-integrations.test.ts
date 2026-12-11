@@ -6,6 +6,17 @@ afterEach(() => {
 });
 
 describe("startup integration summary", () => {
+  it("always reports SALARYMAN as primary and only reports configured Replit fallback", () => {
+    vi.stubEnv("REPL_ID", "test-repl");
+    vi.stubEnv("REPLIT_AUTH_FALLBACK_ENABLED", "true");
+    const enabled = getIntegrationStatusSummary();
+    expect(enabled.auth).toBe("enabled(salaryman)");
+    expect(enabled.replitAuth).toBe("enabled(fallback)");
+
+    vi.stubEnv("REPLIT_AUTH_FALLBACK_ENABLED", "false");
+    expect(getIntegrationStatusSummary().replitAuth).toBe("disabled");
+  });
+
   it("reports direct Resend without requiring Replit connector credentials", () => {
     vi.stubEnv("RESEND_API_KEY", "test-resend-key");
     vi.stubEnv("RESEND_FROM_EMAIL", "SALARYMAN <mail@example.test>");

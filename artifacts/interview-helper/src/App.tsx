@@ -31,9 +31,7 @@ import { SignInPage } from "@/components/SignInPrompt";
 import { PHONE_ROUTE_TO_TAB } from "@/pages/phone/CalllHomeContext";
 import { stopLoadedEngineAudio } from "@/lib/audio-bus";
 
-import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
-import { publishableKeyFromHost } from "@clerk/react/internal";
-import { dark } from "@clerk/themes";
+import { NativeAuthPage } from "@/components/NativeAuthPage";
 import { NavBar } from "@/components/NavBar";
 import AlphaWipeBanner from "@/components/AlphaWipeBanner";
 import { isTutorialDone, isPasscodeUnlocked } from "@/lib/tutorial-progress";
@@ -337,8 +335,6 @@ function HomeOrCover() {
   return <ProfessionalHome />;
 }
 
-const LazyClerkAuthBridge = lazy(() => import("@/components/ClerkAuthBridge"));
-
 const FLOATING_BAR_ROUTES = [
   "/business/crm",
   "/",
@@ -428,7 +424,7 @@ function AppShell() {
   const showFloatingBar = isAuthenticated && !isFullscreenRoute && !isGameRoute && !isPhoneRoute && !isLegalRoute &&
     !isEmbed && FLOATING_BAR_ROUTES.some(r => pathname === r || pathname.startsWith(r + "/"));
   // Server-authoritative onboarding skip: resolve the server state as soon as
-  // Clerk reports a signed-in user. Background API work is kept below until
+  // auth reports a signed-in user. Background API work is kept below until
   // this handshake completes.
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
@@ -441,7 +437,7 @@ function AppShell() {
   // Cross-device settings sync: once the server-authoritative onboarding read
   // finishes, pull the player's saved display / visual-quality preferences down
   // to this device and mirror further local changes back up. This deliberately
-  // avoids the Clerk-to-API bootstrap 401 window.
+  // avoids the auth-to-API bootstrap 401 window.
   useEffect(() => {
     if (!isAuthenticated || !onboardingResolved) return;
     void hydrateSettingsFromServer();
@@ -898,121 +894,5 @@ function App() {
 export default App;
 
 function ReplitAuthPage() {
-  const { isAuthenticated, isLoading, login } = useAuth();
-  const [location] = useLocation();
-  const pathname = location.split("?")[0];
-  const authMode: "sign-in" | "sign-up" | "sign-out" =
-    pathname === "/sign-out"
-      ? "sign-out"
-      : pathname === "/sign-up" || pathname.startsWith("/sign-up/")
-        ? "sign-up"
-        : "sign-in";
-  const returnTo = sanitizeReturnPath(
-    new URLSearchParams(window.location.search).get("returnTo"),
-  ) ?? "/";
-  const [authConfig, setAuthConfig] = useState<{
-    loaded: boolean;
-    provider: "replit" | "clerk";
-    clerkPublishableKey?: string;
-  }>({ loaded: false, provider: "replit" });
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`${basePath}/api/auth/config`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : { provider: "replit" }))
-      .then((data: { provider?: string; clerkPublishableKey?: string }) => {
-        if (cancelled) return;
-        setAuthConfig({
-          loaded: true,
-          provider: data.provider === "clerk" ? "clerk" : "replit",
-          clerkPublishableKey: data.clerkPublishableKey,
-        });
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setAuthConfig({ loaded: true, provider: "replit" });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (authMode === "sign-out") {
-      if (authConfig.loaded && authConfig.provider !== "clerk") {
-        window.location.replace(returnTo);
-      }
-      return;
-    }
-    if (!isLoading && isAuthenticated) {
-      window.location.replace(returnTo);
-    }
-  }, [authConfig.loaded, authConfig.provider, authMode, isLoading, isAuthenticated, returnTo]);
-
-  const useExternalClerk =
-    authConfig.loaded && authConfig.provider === "clerk" && Boolean(authConfig.clerkPublishableKey);
-
-  return <div className="min-h-[100dvh] bg-[#FFFAF0] px-4 pt-20">
-    <header className="fixed inset-x-0 top-0 z-10 border-b border-[#D8D1C3] bg-[#FAF7EF]">
-      <div className="flex h-14 items-center gap-2.5 px-4 sm:px-8">
-        <img
-          src={`${basePath}/icon-192.png`}
-          alt=""
-          className="h-7 w-7 rounded-md"
-        />
-        <span className="font-mono text-sm tracking-[0.2em] text-black">SALARYMAN</span>
-        <span className="border border-black px-1.5 py-0.5 font-mono text-[8px] tracking-[0.12em] text-black">
-          {typeof __BUILD_LABEL__ !== 'undefined' ? __BUILD_LABEL__ : 'DEV'}
-        </span>
-      </div>
-    </header>
-    <div className="flex min-h-[calc(100dvh-5rem)] items-center justify-center">
-      {useExternalClerk ? (
-        <Suspense
-          fallback={
-            <div className="w-full max-w-md border border-black/10 bg-[#FFFCF5] p-8 text-center">
-              <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em]">SALARYMAN ACCESS</p>
-              <p className="text-sm text-black/60">Loading sign-in…</p>
-            </div>
-          }
-        >
-          <LazyClerkAuthBridge
-            mode={authMode}
-            publishableKey={authConfig.clerkPublishableKey!}
-            returnTo={returnTo}
-          />
-        </Suspense>
-      ) : (
-        <div className="w-full max-w-md border border-black/10 bg-[#FFFCF5] p-8 text-center">
-          <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em]">SALARYMAN ACCESS</p>
-          <p className="mb-6 text-sm text-black/60">
-            {!authConfig.loaded || isLoading
-              ? "Checking your session…"
-              : isAuthenticated
-                ? "Returning you to your destination…"
-                : "Sign in or create an account to continue."}
-          </p>
-          {authConfig.loaded && !isLoading && !isAuthenticated && authMode !== "sign-out" && (
-            <button
-              type="button"
-              onClick={() => login(returnTo)}
-              data-testid="sign-in-continue"
-              className="inline-block border border-black bg-black px-6 py-3 text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-zinc-800"
-            >
-              CONTINUE
-            </button>
-          )}
-          <noscript>
-            <a
-              href={`${basePath}/api/login?returnTo=${encodeURIComponent(returnTo)}`}
-              className="inline-block border border-black bg-black px-6 py-3 text-xs font-bold uppercase tracking-widest text-white"
-            >
-              SIGN IN
-            </a>
-          </noscript>
-        </div>
-      )}
-    </div>
-  </div>;
+  return <NativeAuthPage />;
 }

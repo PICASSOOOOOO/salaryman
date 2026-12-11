@@ -119,7 +119,7 @@ function isSessionExpiryPublicRoute(currentPath: string): boolean {
 
 export type ApiFetchOptions = RequestInit & {
   /**
-   * Auth/bootstrap reads can briefly receive a 401 while Clerk's browser
+   * Auth/bootstrap reads can briefly receive a 401 while the browser
    * session is becoming available to the API. Those reads should retry or
    * resolve their own state instead of redirecting the whole app mid-login.
    */

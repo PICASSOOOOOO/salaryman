@@ -7,15 +7,15 @@ import authRouter from "../routes/auth";
 // which login buttons to render. If this route stops reporting a provider as
 // unavailable, the frontend re-introduces a dead-end "Continue with GitHub" /
 // "Continue with Discord" click that just bounces back with ?auth_error=…
-// (github_link_error=unavailable / discord_link_error=unavailable). Clerk is the platform
-// identity provider and must ALWAYS be reported true. GitHub is gated per-host (one OAuth
+// (github_link_error=unavailable / discord_link_error=unavailable). SALARYMAN auth is always
+// available; Replit is only a flag-controlled fallback. GitHub is gated per-host (one OAuth
 // App = one callback URL), Discord on a single global credential pair.
 
 const ENV_KEYS = [
-  "AUTH_PROVIDER",
-  "CLERK_PUBLISHABLE_KEY",
-  "CLERK_SECRET_KEY",
+  "REPLIT_AUTH_FALLBACK_ENABLED",
   "REPL_ID",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
   "GITHUB_OAUTH_CLIENT_ID",
   "GITHUB_OAUTH_CLIENT_SECRET",
   "GITHUB_OAUTH_CLIENT_ID_PROD",
@@ -52,6 +52,8 @@ describe("GET /api/auth/providers", () => {
       saved[k] = process.env[k];
       delete process.env[k];
     }
+    process.env.REPL_ID = "test-repl-id";
+    process.env.REPLIT_AUTH_FALLBACK_ENABLED = "true";
   });
 
   afterEach(() => {
@@ -61,10 +63,10 @@ describe("GET /api/auth/providers", () => {
     }
   });
 
-  it("reports Replit Auth and explicitly disables the retired Clerk provider", async () => {
+  it("reports SALARYMAN auth and the Replit fallback", async () => {
     const res = await getProviders(DEV_HOST);
     expect(res.status).toBe(200);
-    expect(res.body.clerk).toBe(false);
+    expect(res.body.salaryman).toBe(true);
     expect(res.body.replit).toBe(true);
   });
 
@@ -136,25 +138,38 @@ describe("GET /api/auth/providers", () => {
 
     const res = await getProviders(DEV_HOST);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ replit: true, clerk: false, discord: true, github: true });
+    expect(res.body).toEqual({
+      salaryman: true,
+      replit: true,
+      google: false,
+      discord: true,
+      github: true,
+    });
   });
 
-  it("selects Clerk as the Render login when both external keys are set", async () => {
-    process.env.CLERK_PUBLISHABLE_KEY = "pk_test_render";
-    process.env.CLERK_SECRET_KEY = "sk_test_render";
-
+  it("reports SALARYMAN as primary with the configured Replit fallback", async () => {
     const res = await request(app).get("/api/auth/config");
 
     expect(res.status).toBe(200);
-    expect(res.body.provider).toBe("clerk");
-    expect(res.body.clerkPublishableKey).toBe("pk_test_render");
-    expect(res.body).not.toHaveProperty("clerkSecretKey");
+    expect(res.body.provider).toBe("salaryman");
+    expect(res.body.replitFallbackEnabled).toBe(true);
+    expect(res.body).not.toHaveProperty("clerkPublishableKey");
   });
 
-  it("keeps Replit Auth as the fallback when external Clerk keys are absent", async () => {
+  it("allows the Replit fallback to be disabled with its environment flag", async () => {
+    process.env.REPLIT_AUTH_FALLBACK_ENABLED = "false";
     const res = await request(app).get("/api/auth/config");
 
     expect(res.status).toBe(200);
-    expect(res.body.provider).toBe("replit");
+    expect(res.body.provider).toBe("salaryman");
+    expect(res.body.replitFallbackEnabled).toBe(false);
+  });
+
+  it("keeps the Replit fallback off unless the environment flag is explicitly true", async () => {
+    delete process.env.REPLIT_AUTH_FALLBACK_ENABLED;
+    const res = await request(app).get("/api/auth/config");
+    expect(res.status).toBe(200);
+    expect(res.body.provider).toBe("salaryman");
+    expect(res.body.replitFallbackEnabled).toBe(false);
   });
 });
