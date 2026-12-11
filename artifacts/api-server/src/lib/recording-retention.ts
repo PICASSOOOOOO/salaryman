@@ -2,7 +2,7 @@ import { callHistoryTable, db, usersTable } from "@workspace/db";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import twilio from "twilio";
 import { ObjectStorageService } from "./objectStorage";
-import { getUncachableResendClient } from "./resend";
+import { getUncachableResendClient } from "./resend-client";
 import {
   callHistoryRecordingUrlIndexCandidates,
   withCallHistoryIndexes,
