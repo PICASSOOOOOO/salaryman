@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, subscribersTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
-import { getUncachableResendClient } from "../lib/resend";
+import { getUncachableResendClient } from "../lib/resend-client";
 import { subscriberEmailCondition, subscriberEmailIndex } from "../lib/email-data-index";
 
 const router: IRouter = Router();
