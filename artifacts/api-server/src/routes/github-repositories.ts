@@ -4,6 +4,7 @@ import {
   ApproveGithubRepositoryChangeBody,
   UpdateGithubRepositorySelectionBody,
 } from "@workspace/api-zod";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 import {
   buildGithubAuthUrl,
   exchangeGithubCode,
@@ -52,9 +53,8 @@ function requestOrigin(req: Request): string {
   const host = requestHost(req);
   const forwardedProtocol = (req.get("x-forwarded-proto") || req.protocol || "https").split(",")[0].trim();
   const configuredOrigins = [
-    process.env.APP_BASE_URL,
-    process.env.REPLIT_DEV_DOMAIN,
-    ...(process.env.REPLIT_DOMAINS?.split(",") ?? []),
+    process.env.PUBLIC_BASE_URL,
+    ...(process.env.NODE_ENV === "production" ? [] : [getPublicBaseUrl(req)]),
     ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost", "http://127.0.0.1", "http://[::1]"]),
   ].filter((value): value is string => Boolean(value?.trim()));
   const origin = safeGithubCallbackOrigin(host, forwardedProtocol, configuredOrigins);

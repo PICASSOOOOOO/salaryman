@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { db } from "@workspace/db";
 import { merchProductsTable, merchOrdersTable } from "@workspace/db";
 import { eq, asc, desc } from "drizzle-orm";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 
 const router = Router();
 
@@ -13,9 +14,7 @@ function getStripe() {
 }
 
 function getAppBaseUrl(): string {
-  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL;
-  if (process.env.REPLIT_DEV_DOMAIN) return `https://${process.env.REPLIT_DEV_DOMAIN}`;
-  return "http://localhost:3000";
+  return getPublicBaseUrl();
 }
 
 router.get("/merch/products", async (req, res) => {

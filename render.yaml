@@ -1,0 +1,192 @@
+# Provisional Render Blueprint for SALARYMAN PTU/PU hosting preparation.
+# Region (singapore) and paid plans (2c-4g web, 1c-4g Postgres) are starting
+# points only — confirm account, region, plans, and spend before applying.
+services:
+  - type: web
+    name: salaryman-ptu
+    runtime: node
+    plan: 2c-4g
+    region: singapore
+    branch: hosting-move
+    autoDeployTrigger: off
+    healthCheckPath: /api/healthz
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm run typecheck &&
+      PORT=8080 BASE_PATH=/ pnpm --filter @workspace/interview-helper run build &&
+      pnpm --filter @workspace/api-server run build
+    startCommand: node artifacts/api-server/dist/index.cjs
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.3
+      - key: NODE_ENV
+        value: production
+      - key: NODE_PATH
+        value: artifacts/api-server/dist/runtime/node_modules
+      - key: RELEASE_STAGE
+        value: ALPHA
+      - key: SALARYMAN_VERSION
+        value: v24.6
+      - key: SALARYMAN_CHANNEL
+        value: PTU
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: salaryman-ptu-db
+          property: connectionString
+      - key: OBJECT_STORAGE_PROVIDER
+        value: r2
+      - key: R2_PRIVATE_PREFIX
+        value: private
+      - key: R2_PUBLIC_PREFIXES
+        value: public
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: AI_PROVIDER_MODE
+        value: direct
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: APP_DATA_ENCRYPTION_KEYRING
+        sync: false
+      - key: GUEST_TOKEN_SECRET
+        sync: false
+      - key: OWNER_EMAILS
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: TWILIO_API_KEY_SID
+        sync: false
+      - key: TWILIO_API_KEY_SECRET
+        sync: false
+      - key: TWILIO_TWIML_APP_SID
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: REPLICATE_API_TOKEN
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: VITE_ADSENSE_SLOT_ID
+        sync: false
+
+  - type: web
+    name: salaryman-pu
+    runtime: node
+    plan: 2c-4g
+    region: singapore
+    branch: hosting-move
+    autoDeployTrigger: off
+    healthCheckPath: /api/healthz
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm run typecheck &&
+      PORT=8080 BASE_PATH=/ pnpm --filter @workspace/interview-helper run build &&
+      pnpm --filter @workspace/api-server run build
+    startCommand: node artifacts/api-server/dist/index.cjs
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.3
+      - key: NODE_ENV
+        value: production
+      - key: NODE_PATH
+        value: artifacts/api-server/dist/runtime/node_modules
+      - key: RELEASE_STAGE
+        value: ALPHA
+      - key: SALARYMAN_VERSION
+        value: v24.6
+      - key: SALARYMAN_CHANNEL
+        value: PU
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: salaryman-pu-db
+          property: connectionString
+      - key: OBJECT_STORAGE_PROVIDER
+        value: r2
+      - key: R2_PRIVATE_PREFIX
+        value: private
+      - key: R2_PUBLIC_PREFIXES
+        value: public
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: AI_PROVIDER_MODE
+        value: direct
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: APP_DATA_ENCRYPTION_KEYRING
+        sync: false
+      - key: GUEST_TOKEN_SECRET
+        sync: false
+      - key: OWNER_EMAILS
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: TWILIO_API_KEY_SID
+        sync: false
+      - key: TWILIO_API_KEY_SECRET
+        sync: false
+      - key: TWILIO_TWIML_APP_SID
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: REPLICATE_API_TOKEN
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: VITE_ADSENSE_SLOT_ID
+        sync: false
+
+databases:
+  - name: salaryman-ptu-db
+    plan: 1c-4g
+    region: singapore
+    postgresMajorVersion: 16
+    databaseName: salaryman_ptu
+    user: salaryman_ptu
+
+  - name: salaryman-pu-db
+    plan: 1c-4g
+    region: singapore
+    postgresMajorVersion: 16
+    databaseName: salaryman_pu
+    user: salaryman_pu

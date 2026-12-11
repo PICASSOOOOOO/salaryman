@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { and, eq, or } from "drizzle-orm";
 import { db, phoneNumbersTable, phoneNumberPurchasesTable, usersTable } from "@workspace/db";
 import { canUsePlatformTwilio } from "./platform-twilio-access";
+import { getPublicBaseUrl } from "./public-base-url";
 
 function getTwilioClient() {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
@@ -131,9 +132,7 @@ export async function provisionPaidPhoneNumber(input: {
       if (!available.some((candidate) => candidate.phoneNumber === input.phoneNumber)) {
         throw new Error("That number is no longer available. Your payment will not be fulfilled automatically; contact support for a refund.");
       }
-      const domain = process.env.REPLIT_DOMAINS?.split(",")[0]?.trim()
-        || process.env.REPLIT_DEV_DOMAIN?.trim();
-      const baseUrl = (process.env.APP_BASE_URL || (domain ? `https://${domain}` : "")).replace(/\/+$/, "");
+      const baseUrl = getPublicBaseUrl().replace(/\/+$/, "");
       if (!baseUrl) throw new Error("Public application URL is not configured");
       purchased = await client.incomingPhoneNumbers.create({
         phoneNumber: input.phoneNumber,

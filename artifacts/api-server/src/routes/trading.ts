@@ -23,6 +23,7 @@ import { startBot } from "../lib/bot-engine";
 import { listBrokerCatalog, getBrokerCatalogEntry } from "../lib/brokers/broker-catalog";
 import { getBrokerAdapter, hasBrokerAdapter } from "../lib/brokers/broker-registry";
 import type { BrokerConnectionContext } from "../lib/brokers/broker-types";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 import { getMarketDataInfo, resolveMarketDataProvider, getQuotesWithFallback, getCandlesWithFallback } from "../lib/market-data";
 import { analyzeSymbol } from "../lib/market-analysis";
 import { screen } from "../lib/screener";
@@ -220,9 +221,7 @@ router.post("/bots/:id/trading/schwab/auth-url", requireAuth, async (req, res) =
     const { appKey } = req.body;
     if (!appKey) { res.status(400).json({ error: "appKey is required" }); return; }
 
-    const host = req.headers.host || process.env.REPLIT_DEV_DOMAIN || "localhost";
-    const proto = req.headers["x-forwarded-proto"] || "https";
-    const redirectUri = `${proto}://${host}/api/trading/schwab/callback`;
+    const redirectUri = `${getPublicBaseUrl(req)}/api/trading/schwab/callback`;
 
     const { codeVerifier, codeChallenge } = generatePkce();
     const nonce = randomBytes(16).toString("hex");
@@ -303,9 +302,7 @@ router.get("/trading/schwab/callback", async (req, res) => {
 
     const creds = JSON.parse(decryptCredentials(conn.credentials)) as { appKey: string; appSecret: string };
 
-    const host = req.headers.host || process.env.REPLIT_DEV_DOMAIN || "localhost";
-    const proto = req.headers["x-forwarded-proto"] || "https";
-    const redirectUri = `${proto}://${host}/api/trading/schwab/callback`;
+    const redirectUri = `${getPublicBaseUrl(req)}/api/trading/schwab/callback`;
 
     const tokens = await exchangeCodeForTokens(code, creds.appKey, creds.appSecret, redirectUri, pkceEntry.codeVerifier);
 
@@ -345,9 +342,7 @@ router.get("/trading/schwab/callback", async (req, res) => {
       console.error(`[OAuth] Failed to restart bot ${botId} after Schwab link:`, err);
     }
 
-    const previewPath = process.env.REPLIT_DEV_DOMAIN
-      ? `https://${process.env.REPLIT_DEV_DOMAIN}/`
-      : "/";
+    const previewPath = `${getPublicBaseUrl(req)}/`;
     res.redirect(`${previewPath}?schwab_connected=1&bot_id=${botId}`);
   } catch (err) {
     console.error("Schwab OAuth callback error:", err);

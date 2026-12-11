@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { randomBytes } from "crypto";
 import { userEmailLookupCondition } from "../lib/user-email-index";
 import { orgInviteEmailLookupCondition, orgMemberInviteEmailLookupCondition } from "../lib/org-invite-email-index";
+import { getPublicBaseUrl, getPublicHost } from "../lib/public-base-url";
 import {
   db,
   organizationsTable,
@@ -1049,7 +1050,7 @@ router.post("/orgs/:orgId/invite", async (req, res) => {
     })
     .returning();
 
-  const baseUrl = process.env.APP_BASE_URL ?? `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  const baseUrl = getPublicBaseUrl(req);
   const inviteUrl = `${baseUrl}/world?org_invite=${token}`;
   let emailSent = false;
 
@@ -1798,7 +1799,7 @@ router.post("/orgs/:orgId/billing/plan-checkout", async (req, res) => {
     customerId = customer.id;
     await db.update(organizationsTable).set({ stripeCustomerId: customerId }).where(eq(organizationsTable.id, orgId));
   }
-  const baseUrl = process.env.APP_BASE_URL ?? `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  const baseUrl = getPublicBaseUrl(req);
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: customerId,
@@ -1855,7 +1856,7 @@ router.post("/orgs/:orgId/billing/seat-checkout", async (req, res) => {
     || price.type !== "recurring" || price.recurring?.interval !== "month") {
     res.status(503).json({ error: `Configured $${amount} seat price is invalid.` }); return;
   }
-  const baseUrl = process.env.APP_BASE_URL ?? `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  const baseUrl = getPublicBaseUrl(req);
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     ...(ownerPays ? { customer: orgCustomerId! } : { customer_email: req.user.email ?? undefined }),
@@ -1895,7 +1896,7 @@ router.post("/orgs/:orgId/stripe-checkout", async (req, res) => {
   if (!org) { res.status(404).json({ error: "Organization not found" }); return; }
 
   const stripe = getStripe();
-  const baseUrl = process.env.APP_BASE_URL ?? `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  const baseUrl = getPublicBaseUrl(req);
 
   let stripeCustomerId = org.stripeCustomerId;
   if (!stripeCustomerId) {
@@ -2255,9 +2256,11 @@ function getTrustedAppHost(): string | null {
   // req.get("host") because Twilio webhook URLs become a privileged target —
   // a host-header poisoning attack on this endpoint could otherwise redirect
   // inbound calls/SMS to an attacker-controlled domain.
-  const fromEnv = process.env.APP_DOMAIN || process.env.REPLIT_DEPLOYMENT_URL || process.env.REPLIT_DEV_DOMAIN;
-  if (fromEnv) return fromEnv.replace(/^https?:\/\//, "").replace(/\/$/, "");
-  return null;
+  try {
+    return getPublicHost();
+  } catch {
+    return null;
+  }
 }
 
 async function logOrgPhoneAudit(actorUserId: string, action: string, phoneNumberId: number, details: Record<string, unknown>) {
@@ -2422,7 +2425,7 @@ router.post("/orgs/:orgId/phone-numbers/:phoneNumberId/assign", async (req: Requ
     if (phone.twilioSid) {
       const host = getTrustedAppHost();
       if (!host) {
-        return res.status(503).json({ error: "App host not configured (set APP_DOMAIN). Refusing to update routing without a trusted host." });
+        return res.status(503).json({ error: "App host not configured (set PUBLIC_BASE_URL). Refusing to update routing without a trusted host." });
       }
       try {
         const base = `https://${host}/api`;
@@ -2535,7 +2538,7 @@ router.post("/orgs/:orgId/phone-numbers/:phoneNumberId/release", async (req: Req
     if (phone.twilioSid) {
       const host = getTrustedAppHost();
       if (!host) {
-        return res.status(503).json({ error: "App host not configured (set APP_DOMAIN). Refusing to update routing without a trusted host." });
+        return res.status(503).json({ error: "App host not configured (set PUBLIC_BASE_URL). Refusing to update routing without a trusted host." });
       }
       try {
         const base = `https://${host}/api`;

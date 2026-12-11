@@ -15,6 +15,7 @@ import {
 } from "@workspace/api-zod";
 import { canDoInOrg, resolveCurrentOrgId } from "../lib/org-permissions";
 import { getStripe } from "./stripe";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 
 const router = Router();
 const STRIPE_PROVIDER = "stripe";
@@ -46,9 +47,7 @@ async function resolveAuthorizedOrg(
 }
 
 function appBaseUrl(): string {
-  const base = process.env.APP_BASE_URL
-    ?? (process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : "http://localhost:3000");
-  return base.replace(/\/+$/, "");
+  return getPublicBaseUrl();
 }
 
 function paymentResponse(payment: typeof orgPaymentsTable.$inferSelect) {

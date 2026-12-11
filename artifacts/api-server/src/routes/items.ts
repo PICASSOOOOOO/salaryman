@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request } from "express";
 import { randomUUID } from "node:crypto";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 import {
   db,
   playerInventoryTable,
@@ -471,9 +472,7 @@ async function refundFiat(userId: string, amountFiat: number): Promise<void> {
 }
 
 function getAppBaseUrl(): string {
-  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL;
-  if (process.env.REPLIT_DEV_DOMAIN) return `https://${process.env.REPLIT_DEV_DOMAIN}`;
-  return "http://localhost:3000";
+  return getPublicBaseUrl();
 }
 
 // ─── Stackable quantity helpers (consumables only) ───────────────────────────

@@ -15,6 +15,7 @@ import { markOrganizationAsPaid, markUserAsPaid } from "../lib/payment-protectio
 import { autoActivatePrimeWorkflows } from "../lib/autopilot/activation";
 import { resolveCurrentOrgId } from "../lib/org-permissions";
 import { isSupportedCountry } from "../lib/phone";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 
 const router = Router();
 
@@ -154,11 +155,7 @@ export function getStripe() {
 }
 
 function getAppBaseUrl(): string {
-  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL;
-  const deployedDomain = process.env.REPLIT_DOMAINS?.split(",")[0]?.trim();
-  if (deployedDomain) return `https://${deployedDomain}`;
-  if (process.env.REPLIT_DEV_DOMAIN) return `https://${process.env.REPLIT_DEV_DOMAIN}`;
-  return "http://localhost:3000";
+  return getPublicBaseUrl();
 }
 
 // Product and price records are created in Stripe ahead of checkout. Checkout

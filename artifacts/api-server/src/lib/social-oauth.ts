@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { and, eq } from "drizzle-orm";
 import { db, socialConnectionsTable } from "@workspace/db";
 import { decryptSocialCredentials, encryptSocialCredentials } from "./social-credentials-crypto";
+import { getPublicBaseUrl } from "./public-base-url";
 
 type OAuthProvider = "twitter" | "linkedin" | "facebook" | "instagram" | "threads" | "tiktok" | "youtube";
 type OAuthState = { userId: string; provider: OAuthProvider; nonce: string; issuedAt: number };
@@ -57,10 +58,9 @@ function oauthSecret(): string {
 }
 
 export function socialOAuthCallbackUrl(): string {
-  const base = process.env.APP_BASE_URL
-    || (process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : "");
-  if (!base) throw new Error("Set APP_BASE_URL before configuring social OAuth apps.");
-  return `${base.replace(/\/+$/, "")}/api/social/oauth/callback`;
+  const base = getPublicBaseUrl();
+  if (!base) throw new Error("Set PUBLIC_BASE_URL before configuring social OAuth apps.");
+  return `${base}/api/social/oauth/callback`;
 }
 
 function signState(state: OAuthState): string {

@@ -255,7 +255,6 @@ async function checkBrowserVoiceApiKey(client: twilio.Twilio, accountSid: string
       if (
         process.env.PHONE_HEALTH_REPAIR_SCOPE !== "development" ||
         process.env.NODE_ENV === "production" ||
-        ["1", "true"].includes((process.env.REPLIT_DEPLOYMENT ?? "").toLowerCase()) ||
         !process.env.APP_DATA_ENCRYPTION_KEYRING
       ) {
         results.push({

@@ -5,9 +5,8 @@ const port = process.env.PORT ?? "3000";
 // than the local workflow. Credentials are intentionally not part of config.
 const baseURL =
   process.env.TOWER_E2E_BASE_URL ??
-  (process.env.REPLIT_DEV_DOMAIN
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-    : `http://localhost:${port}`);
+  process.env.PUBLIC_BASE_URL?.trim() ??
+  `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "./e2e",

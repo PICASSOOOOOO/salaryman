@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { db, cosmeticCatalogTable, playerCosmeticsTable, cryptoPurchasesTable, playerCryptoBalanceTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 
 const router = Router();
 
@@ -13,9 +14,7 @@ function getStripe() {
 }
 
 function getAppBaseUrl(): string {
-  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL;
-  if (process.env.REPLIT_DEV_DOMAIN) return `https://${process.env.REPLIT_DEV_DOMAIN}`;
-  return "http://localhost:3000";
+  return getPublicBaseUrl();
 }
 
 const CRYPTO_BUNDLES = [

@@ -18,6 +18,7 @@ import {
   referralPhoneIndexCandidates,
 } from "../lib/referral-security";
 import twilio from "twilio";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 
 const router = Router();
 
@@ -56,9 +57,7 @@ function requireAuth(req: Request, res: Response): req is Request & { user: Expr
 }
 
 function appBaseUrl(): string {
-  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL;
-  if (process.env.REPLIT_DEV_DOMAIN) return `https://${process.env.REPLIT_DEV_DOMAIN}`;
-  return "";
+  return getPublicBaseUrl();
 }
 
 function toE164(raw: string): string | null {

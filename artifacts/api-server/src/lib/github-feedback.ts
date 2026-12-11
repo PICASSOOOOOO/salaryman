@@ -1,4 +1,3 @@
-import { ReplitConnectors } from "@replit/connectors-sdk";
 import { db, feedbackReportsTable } from "@workspace/db";
 import { and, eq, or } from "drizzle-orm";
 
@@ -85,13 +84,14 @@ export async function syncFeedbackReportToGithub(report: FeedbackReport): Promis
       return { status: "pending" };
     }
 
-    const connectors = new ReplitConnectors();
-    const response = await connectors.proxy(
-      "github",
-      `/repos/${GITHUB_OWNER}/${GITHUB_REPOSITORY}/issues`,
+    const token = process.env.GITHUB_TOKEN?.trim() || process.env.GITHUB_PUSH_TOKEN?.trim();
+    if (!token) throw new Error("GITHUB_TOKEN is required to sync feedback reports.");
+    const response = await fetch(
+      `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPOSITORY}/issues`,
       {
         method: "POST",
         headers: {
+          Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
           Accept: "application/vnd.github+json",
           "X-GitHub-Api-Version": "2022-11-28",

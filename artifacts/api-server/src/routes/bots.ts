@@ -22,6 +22,7 @@ import {
   type BotDirectiveScope,
 } from "@workspace/db";
 import { getShadowTowerPlan, type ShadowTowerCity, type ShadowTowerArchetype } from "@workspace/api-zod/shadow-tower";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 import { artAssetsTable } from "@workspace/db";
 import { composeSalarymanPrompt } from "../lib/salaryman-art";
 import { createImageTask, isNanoBananaConfigured } from "../lib/nano-banana";
@@ -742,9 +743,7 @@ router.post("/bots/:id/connect", requireBotWrite, async (req, res) => {
     }
 
     const webhookSecret = generateWebhookSecret();
-    const host = req.headers.host || process.env.REPLIT_DEV_DOMAIN || "localhost";
-    const proto = req.headers["x-forwarded-proto"] || "https";
-    const webhookUrl = `${proto}://${host}/api/bots/webhook/${platform}/${botId}`;
+    const webhookUrl = `${getPublicBaseUrl(req)}/api/bots/webhook/${platform}/${botId}`;
 
     let finalCredentials = credentials;
     if (platform === "facebook") {
@@ -1410,9 +1409,7 @@ router.get("/bots/oauth/gmail/url", requireBotFactory, async (req, res) => {
       return;
     }
 
-    const host = req.headers.host || process.env.REPLIT_DEV_DOMAIN || "localhost";
-    const proto = req.headers["x-forwarded-proto"] || "https";
-    const redirectUri = `${proto}://${host}/api/bots/oauth/gmail/callback`;
+    const redirectUri = `${getPublicBaseUrl(req)}/api/bots/oauth/gmail/callback`;
     const state = await signOAuthState({ botId, userId, ts: String(Date.now()) });
     const scopes = [
       "https://www.googleapis.com/auth/gmail.readonly",
@@ -1452,9 +1449,7 @@ router.get("/bots/oauth/gmail/callback", async (req, res) => {
 
     const clientId = process.env.GMAIL_OAUTH_CLIENT_ID || "";
     const clientSecret = process.env.GMAIL_OAUTH_CLIENT_SECRET || "";
-    const host = req.headers.host || process.env.REPLIT_DEV_DOMAIN || "localhost";
-    const proto = req.headers["x-forwarded-proto"] || "https";
-    const redirectUri = `${proto}://${host}/api/bots/oauth/gmail/callback`;
+    const redirectUri = `${getPublicBaseUrl(req)}/api/bots/oauth/gmail/callback`;
 
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -1484,7 +1479,7 @@ router.get("/bots/oauth/gmail/callback", async (req, res) => {
 
     const encryptedCreds = encryptCredentials(credentials);
     const webhookSecret = generateWebhookSecret();
-    const webhookUrl = `${proto}://${host}/api/bots/webhook/email/${botId}`;
+    const webhookUrl = `${getPublicBaseUrl(req)}/api/bots/webhook/email/${botId}`;
 
     const existing = await db
       .select()
@@ -1533,9 +1528,7 @@ router.get("/bots/oauth/linkedin/url", requireBotFactory, async (req, res) => {
       return;
     }
 
-    const host = req.headers.host || process.env.REPLIT_DEV_DOMAIN || "localhost";
-    const proto = req.headers["x-forwarded-proto"] || "https";
-    const redirectUri = `${proto}://${host}/api/bots/oauth/linkedin/callback`;
+    const redirectUri = `${getPublicBaseUrl(req)}/api/bots/oauth/linkedin/callback`;
     const state = await signOAuthState({ botId, userId, ts: String(Date.now()) });
     const scopes = "r_liteprofile r_emailaddress w_member_social rw_organization_admin";
     const url = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(state)}`;
@@ -1572,9 +1565,7 @@ router.get("/bots/oauth/linkedin/callback", async (req, res) => {
 
     const clientId = process.env.LINKEDIN_OAUTH_CLIENT_ID || "";
     const clientSecret = process.env.LINKEDIN_OAUTH_CLIENT_SECRET || "";
-    const host = req.headers.host || process.env.REPLIT_DEV_DOMAIN || "localhost";
-    const proto = req.headers["x-forwarded-proto"] || "https";
-    const redirectUri = `${proto}://${host}/api/bots/oauth/linkedin/callback`;
+    const redirectUri = `${getPublicBaseUrl(req)}/api/bots/oauth/linkedin/callback`;
 
     const tokenRes = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
       method: "POST",
@@ -1605,7 +1596,7 @@ router.get("/bots/oauth/linkedin/callback", async (req, res) => {
 
     const encryptedCreds = encryptCredentials(credentials);
     const webhookSecret = generateWebhookSecret();
-    const webhookUrl = `${proto}://${host}/api/bots/webhook/linkedin/${botId}`;
+    const webhookUrl = `${getPublicBaseUrl(req)}/api/bots/webhook/linkedin/${botId}`;
 
     const existing = await db
       .select()

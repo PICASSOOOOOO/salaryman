@@ -73,6 +73,7 @@ import { getUserOutboundNumber } from "../lib/phone-number-service";
 import { canUsePlatformTwilio } from "../lib/platform-twilio-access";
 import { decryptStoredUserText, encryptStoredUserText } from "../lib/user-data-text-crypto";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { getPublicBaseUrl, getPublicHost } from "../lib/public-base-url";
 import { resolveTelephonyOwner } from "../lib/telephony-owner";
 import { broadcastChatMessage } from "../chatServer";
 import { canDoInOrg, resolveCurrentOrgId } from "../lib/org-permissions";
@@ -134,17 +135,15 @@ function getTwilioNumber() {
 
 
 function getAppHost(req?: Request): string {
-  if (process.env.APP_DOMAIN) return process.env.APP_DOMAIN;
-  if (process.env.REPLIT_DEPLOYMENT_URL) return process.env.REPLIT_DEPLOYMENT_URL.replace(/^https?:\/\//, "");
-  if (process.env.REPLIT_DOMAINS) return process.env.REPLIT_DOMAINS.split(",")[0].trim();
-  if (process.env.REPLIT_DEV_DOMAIN) return process.env.REPLIT_DEV_DOMAIN;
-  const rawHost = req?.headers?.host as string | undefined;
-  return rawHost ? rawHost.split(",")[0].trim() : "";
+  try {
+    return getPublicHost(req);
+  } catch {
+    return "";
+  }
 }
 
 function appAbsoluteUrl(req: Request, path: string): string {
-  const host = getAppHost(req);
-  const origin = /^https?:\/\//i.test(host) ? host.replace(/\/+$/, "") : `https://${host}`;
+  const origin = getPublicBaseUrl(req);
   return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
 }
 

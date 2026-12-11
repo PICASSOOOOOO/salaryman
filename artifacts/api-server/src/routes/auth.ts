@@ -3,6 +3,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import * as oidc from "openid-client";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, accountIdentitiesTable, usersTable } from "@workspace/db";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 import {
   clearSession,
   createSession,
@@ -47,17 +48,7 @@ function isLoopbackHost(host: string): boolean {
 
 function getOrigin(req: Request): string {
   // The local preview proxy presents the API with a loopback forwarded host
-  // even though the browser entered through the public *.replit.dev domain.
-  // OIDC requires the callback URL to be browser-reachable, so prefer the
-  // configured dev domain only for loopback requests. Production and public
-  // preview requests continue to honor the forwarded/custom host.
-  const visibleHost = getVisibleHost(req);
-  if (isLoopbackHost(visibleHost) && process.env.REPLIT_DEV_DOMAIN) {
-    return `https://${process.env.REPLIT_DEV_DOMAIN}`;
-  }
-  const proto = ((req.headers["x-forwarded-proto"] as string) || "https").split(",")[0].trim();
-  const host = visibleHost || "localhost";
-  return `${proto}://${host}`;
+  return getPublicBaseUrl(req);
 }
 
 function getSafeReturnTo(value: unknown): string {
@@ -221,8 +212,8 @@ router.get("/login", async (req: Request, res: Response) => {
     // the flow on that public host so the PKCE cookies and callback share a
     // cookie origin. Without this hop, the callback cannot see state and
     // repeatedly sends the user back to login.
-    if (isLoopbackHost(getVisibleHost(req)) && process.env.REPLIT_DEV_DOMAIN) {
-      const publicLogin = new URL("/api/login", `https://${process.env.REPLIT_DEV_DOMAIN}`);
+    if (isLoopbackHost(getVisibleHost(req)) && process.env.PUBLIC_BASE_URL) {
+      const publicLogin = new URL("/api/login", getPublicBaseUrl(req));
       publicLogin.searchParams.set("returnTo", getSafeOidcReturnTo(req.query.returnTo));
       res.redirect(publicLogin.href);
       return;

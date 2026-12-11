@@ -3,6 +3,7 @@ import { db, meetingsTable } from "@workspace/db";
 import { eq, and, gt, desc } from "drizzle-orm";
 import { getUncachableResendClient } from "../lib/resend";
 import { createHmac, timingSafeEqual } from "crypto";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 
 const GUEST_TOKEN_SECRET = process.env.GUEST_TOKEN_SECRET ?? "salaryman-meet-secret-changeme";
 const GUEST_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
@@ -201,9 +202,7 @@ router.post("/meetings/:code/invite", async (req, res) => {
       return;
     }
 
-    const baseUrl = process.env.REPLIT_DEV_DOMAIN
-      ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-      : "https://salaryman.replit.app";
+    const baseUrl = getPublicBaseUrl(req);
     const meetUrl = `${baseUrl}/meet/${code}`;
 
     const dateStr = dateTime

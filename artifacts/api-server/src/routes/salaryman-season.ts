@@ -11,6 +11,7 @@ import {
 } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { buildCurrentSeason, getPeriodKeyForMission } from "../lib/season-data";
+import { getPublicBaseUrl } from "../lib/public-base-url";
 
 const router = Router();
 
@@ -21,9 +22,7 @@ function getStripe() {
 }
 
 function getAppBaseUrl(): string {
-  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL;
-  if (process.env.REPLIT_DEV_DOMAIN) return `https://${process.env.REPLIT_DEV_DOMAIN}`;
-  return "http://localhost:3000";
+  return getPublicBaseUrl();
 }
 
 async function ensureActiveSeason() {

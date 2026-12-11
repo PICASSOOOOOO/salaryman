@@ -27,3 +27,4 @@ delete process.env.APP_DOMAIN;
 delete process.env.REPLIT_DEPLOYMENT_URL;
 delete process.env.REPLIT_DOMAINS;
 delete process.env.REPLIT_DEV_DOMAIN;
+delete process.env.PUBLIC_BASE_URL;

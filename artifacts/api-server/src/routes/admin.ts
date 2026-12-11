@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
+import { getPublicHost } from "../lib/public-base-url";
 import {
   db,
   usersTable,
@@ -94,12 +95,11 @@ function getTwilioClientForAdmin() {
 }
 
 function getAppHostForAdmin(req?: Request): string {
-  if (process.env.APP_DOMAIN) return process.env.APP_DOMAIN;
-  if (process.env.REPLIT_DEPLOYMENT_URL) return process.env.REPLIT_DEPLOYMENT_URL.replace(/^https?:\/\//, "");
-  if (process.env.REPLIT_DOMAINS) return process.env.REPLIT_DOMAINS.split(",")[0].trim();
-  if (process.env.REPLIT_DEV_DOMAIN) return process.env.REPLIT_DEV_DOMAIN;
-  const rawHost = req?.headers?.host as string | undefined;
-  return rawHost ? rawHost.split(",")[0].trim() : "";
+  try {
+    return getPublicHost(req);
+  } catch {
+    return "";
+  }
 }
 
 function toE164Loose(input: string | null | undefined): string | null {
@@ -770,7 +770,7 @@ const USER_OWNER_COLUMNS = [
 const ORG_OWNER_COLUMNS = ["org_id", "organization_id"];
 
 function isPublishedProduction(): boolean {
-  return process.env.NODE_ENV === "production" || Boolean(process.env.REPLIT_DEPLOYMENT_URL);
+  return process.env.NODE_ENV === "production";
 }
 
 function pgLiteral(value: string): string {
@@ -1619,7 +1619,7 @@ router.post("/admin/phone-numbers/assign", async (req: Request, res: Response) =
 
     const host = getAppHostForAdmin(req);
     if (!host) {
-      return res.status(503).json({ error: "Cannot resolve app host — set APP_DOMAIN or REPLIT_DEPLOYMENT_URL." });
+      return res.status(503).json({ error: "Cannot resolve app host — set PUBLIC_BASE_URL." });
     }
     const base = `https://${host}/api`;
     const voiceUrl = `${base}/twilio/inbound/webhook?userId=${encodeURIComponent(userId)}`;
