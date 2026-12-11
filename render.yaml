@@ -16,7 +16,7 @@ services:
       pnpm run typecheck &&
       PORT=8080 BASE_PATH=/ pnpm --filter @workspace/interview-helper run build &&
       pnpm --filter @workspace/api-server run build
-    startCommand: node artifacts/api-server/dist/index.cjs
+    startCommand: pnpm --filter @workspace/db run push-force && node artifacts/api-server/dist/index.cjs
     envVars:
       - key: NODE_VERSION
         value: 24.22.3
@@ -103,7 +103,7 @@ services:
       pnpm run typecheck &&
       PORT=8080 BASE_PATH=/ pnpm --filter @workspace/interview-helper run build &&
       pnpm --filter @workspace/api-server run build
-    startCommand: node artifacts/api-server/dist/index.cjs
+    startCommand: pnpm --filter @workspace/db run push-force && node artifacts/api-server/dist/index.cjs
     envVars:
       - key: NODE_VERSION
         value: 24.22.3

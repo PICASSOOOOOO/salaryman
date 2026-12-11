@@ -64,21 +64,31 @@ function readChangelog() {
   }
 }
 
-function getCurrentCommitHash() {
+function getCurrentCommitHash(options = {}) {
   try {
     const { execSync } = require("child_process");
-    return execSync("git rev-parse HEAD", { encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"] }).trim();
+    return execSync("git rev-parse HEAD", {
+      encoding: "utf-8",
+      stdio: ["pipe", "pipe", "pipe"],
+      ...(options.cwd ? { cwd: options.cwd } : {}),
+    }).trim();
   } catch {
-    return null;
+    const fallback = (
+      process.env.RENDER_GIT_COMMIT ||
+      process.env.SOURCE_COMMIT ||
+      ""
+    ).trim();
+    return fallback || null;
   }
 }
 
-function isWorkingTreeDirty() {
+function isWorkingTreeDirty(options = {}) {
   try {
     const { execSync } = require("child_process");
     return Boolean(execSync("git status --porcelain", {
       encoding: "utf-8",
       stdio: ["pipe", "pipe", "pipe"],
+      ...(options.cwd ? { cwd: options.cwd } : {}),
     }).trim());
   } catch {
     return false;
@@ -92,10 +102,10 @@ function getBuildIdentity(options = {}) {
   );
   const commitHash = Object.prototype.hasOwnProperty.call(options, "commitHash")
     ? options.commitHash
-    : getCurrentCommitHash();
+    : getCurrentCommitHash(options);
   const dirty = Object.prototype.hasOwnProperty.call(options, "dirty")
     ? options.dirty
-    : isWorkingTreeDirty();
+    : isWorkingTreeDirty(options);
   const stage = readReleaseStage();
   const version = getFormattedVersion();
   const revision = `${commitHash ? String(commitHash).slice(0, 8) : "local"}${dirty ? "-dirty" : ""}`;
@@ -221,6 +231,8 @@ module.exports = {
   formatVersion,
   getFormattedVersion,
   readReleaseStage,
+  getCurrentCommitHash,
+  isWorkingTreeDirty,
   getBuildIdentity,
   assertCleanReleaseBuild,
   getNextVersion,

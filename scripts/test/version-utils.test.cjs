@@ -1,10 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { mkdtempSync, rmSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const path = require("node:path");
 const {
   formatVersion,
   getBuildIdentity,
+  getCurrentCommitHash,
   getFormattedVersion,
   getNextVersion,
+  isWorkingTreeDirty,
   parseVersion,
   readReleaseStage,
   readVersion,
@@ -90,4 +95,41 @@ test("uses the caller-provided channel only when no environment override exists"
 
   assert.equal(channel.channel, "PTU");
   assert.equal(channel.label, `${readReleaseStage()} v${readVersion()}`);
+});
+
+test("falls back to RENDER_GIT_COMMIT or SOURCE_COMMIT as a clean build when git is unavailable", () => {
+  const noGitDir = mkdtempSync(path.join(tmpdir(), "salaryman-nogit-"));
+  const prevRender = process.env.RENDER_GIT_COMMIT;
+  const prevSource = process.env.SOURCE_COMMIT;
+  const prevChannel = process.env.SALARYMAN_CHANNEL;
+  try {
+    delete process.env.RENDER_GIT_COMMIT;
+    delete process.env.SOURCE_COMMIT;
+    process.env.SALARYMAN_CHANNEL = "PTU";
+
+    assert.equal(getCurrentCommitHash({ cwd: noGitDir }), null);
+    assert.equal(isWorkingTreeDirty({ cwd: noGitDir }), false);
+
+    process.env.RENDER_GIT_COMMIT = "deadbeef1234567890abcdef1234567890abcdef";
+    const renderIdentity = assertCleanReleaseBuild(getBuildIdentity({ cwd: noGitDir, defaultChannel: "PU" }));
+    assert.equal(renderIdentity.channel, "PTU");
+    assert.equal(renderIdentity.commitHash, "deadbeef1234567890abcdef1234567890abcdef");
+    assert.equal(renderIdentity.dirty, false);
+    assert.equal(renderIdentity.revision, "deadbeef");
+
+    delete process.env.RENDER_GIT_COMMIT;
+    process.env.SOURCE_COMMIT = "cafebabe9876543210";
+    const sourceIdentity = assertCleanReleaseBuild(getBuildIdentity({ cwd: noGitDir, defaultChannel: "PU" }));
+    assert.equal(sourceIdentity.commitHash, "cafebabe9876543210");
+    assert.equal(sourceIdentity.dirty, false);
+    assert.equal(sourceIdentity.revision, "cafebabe");
+  } finally {
+    if (prevRender === undefined) delete process.env.RENDER_GIT_COMMIT;
+    else process.env.RENDER_GIT_COMMIT = prevRender;
+    if (prevSource === undefined) delete process.env.SOURCE_COMMIT;
+    else process.env.SOURCE_COMMIT = prevSource;
+    if (prevChannel === undefined) delete process.env.SALARYMAN_CHANNEL;
+    else process.env.SALARYMAN_CHANNEL = prevChannel;
+    rmSync(noGitDir, { recursive: true, force: true });
+  }
 });
