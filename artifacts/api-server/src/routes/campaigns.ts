@@ -25,6 +25,7 @@ import { canUsePlatformTwilio } from "../lib/platform-twilio-access";
 import { hasRecordedSmsMarketingPermission } from "../lib/campaign-consent";
 import { verifyEmailOptOut } from "../lib/email-opt-out";
 import { validateTwilioWebhook } from "../lib/twilio-webhook-signature";
+import { consumeRequestRateLimit } from "../lib/request-rate-limit";
 import {
   contactEmailIndexCandidates,
   contactPhoneIndexCandidates,
@@ -569,6 +570,10 @@ router.delete("/campaigns/sms/:id", async (req: Request, res: Response) => {
 router.post("/campaigns/sms/:id/send", async (req: Request, res: Response) => {
   const userId = await requireSmsMarketingAccess(req, res);
   if (!userId) return;
+  if (!consumeRequestRateLimit(`sms-campaign-send:${userId}`, 10, 60_000)) {
+    res.status(429).json({ error: "Too many SMS campaign requests. Try again shortly." });
+    return;
+  }
   const { test, testPhone } = req.body ?? {};
 
   try {
@@ -806,6 +811,10 @@ router.get("/sms/conversations/:id/messages", async (req: Request, res: Response
 router.post("/sms/send", async (req: Request, res: Response) => {
   const userId = await requireAuth(req, res);
   if (!userId) return;
+  if (!consumeRequestRateLimit(`sms-send:${userId}`, 10, 60_000)) {
+    res.status(429).json({ error: "Too many SMS requests. Try again shortly." });
+    return;
+  }
   const { phone, body, contactId, contactName, countryCode } = req.body;
   if (!phone || !body?.trim()) { res.status(400).json({ error: "Phone and message body required" }); return; }
 

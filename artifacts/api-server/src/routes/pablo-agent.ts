@@ -12,6 +12,7 @@ import { and, eq, ilike, sql } from "drizzle-orm";
 import { getOpenAiTextModel } from "../lib/openai-models";
 import { isSensitivePabloMemory } from "../lib/pablo-chat-memory";
 import { encryptPabloMemory } from "../lib/user-data-text-crypto";
+import { consumeRequestRateLimit } from "../lib/request-rate-limit";
 
 const router: IRouter = Router();
 
@@ -211,6 +212,10 @@ async function execTool(
 
 router.post("/pablo/agent/run", async (req, res) => {
   const userId = requireAuth(req, res); if (!userId) return;
+  if (!consumeRequestRateLimit(`pablo-agent:${userId}`, 10, 60_000)) {
+    res.status(429).json({ error: "Too many agent requests. Try again shortly." });
+    return;
+  }
   const goal = String(req.body?.goal ?? "").trim();
   if (!goal) { res.status(400).json({ error: "goal required" }); return; }
 
@@ -386,6 +391,10 @@ function parseJsonLoose(raw: string): any {
 
 router.post("/pablo/orchestrate", async (req, res) => {
   const userId = requireAuth(req, res); if (!userId) return;
+  if (!consumeRequestRateLimit(`pablo-agent:${userId}`, 10, 60_000)) {
+    res.status(429).json({ error: "Too many agent requests. Try again shortly." });
+    return;
+  }
   const goal = String(req.body?.goal ?? "").trim();
   if (!goal) { res.status(400).json({ error: "goal required" }); return; }
 

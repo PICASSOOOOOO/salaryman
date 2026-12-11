@@ -8,6 +8,7 @@ import { completeInternalText } from "../lib/internal-ai";
 import { logger } from "../lib/logger";
 import { safePabloErrorFields } from "../lib/pablo-chat-diagnostics";
 import { analyzePabloAttachment, PABLO_ATTACHMENT_MAX_BYTES } from "../lib/pablo-attachment-analysis";
+import { consumeRequestRateLimit } from "../lib/request-rate-limit";
 
 // ─── IP rate limiter for the anonymously-callable public endpoint ────────────
 // In-memory window per IP: max 30 requests per 60-second rolling window.
@@ -260,6 +261,10 @@ ${PATH_DESCRIPTIONS}`;
 
 router.post("/chat/pablo/command", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
+  if (!consumeRequestRateLimit(`pablo-command:${req.user!.id}`, 20, 60_000)) {
+    res.status(429).json({ error: "Too many requests. Try again shortly." });
+    return;
+  }
   const { transcript, history } = (req.body ?? {}) as {
     transcript?: string;
     history?: Array<{ role: "user" | "assistant"; content: string }>;
@@ -486,15 +491,16 @@ const EMAIL_DEFLECT_LINES = [
 ];
 
 router.post("/chat/pablo/screen-email", async (req: Request, res: Response) => {
+  const ip = req.ip || req.socket?.remoteAddress || "unknown";
+  if (!consumeRequestRateLimit(`pablo-email-screen:${ip}`, 10, 60_000)) {
+    res.status(429).json({ error: "Too many requests. Try again shortly." });
+    return;
+  }
   const { email } = (req.body ?? {}) as { email?: string };
   if (!email || typeof email !== "string") {
     res.status(400).json({ pass: false, pabloLine: EMAIL_DEFLECT_LINES[0] });
     return;
   }
-
-  const ip = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim()
-    ?? req.socket?.remoteAddress
-    ?? "unknown";
 
   const result = await screenEmail(email.trim().toLowerCase());
   await logLoginAttempt(email, ip, result.severity === "block", result.reason);
