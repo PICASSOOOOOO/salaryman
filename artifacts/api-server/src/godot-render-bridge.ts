@@ -102,7 +102,7 @@ export function getGodotRenderStatus() {
  * The bridge intentionally shares the API server's HTTP listener instead of
  * starting a second process on port 8080. In development it is open for local
  * iteration; production requires GODOT_RENDER_TOKEN for the publisher and a
- * signed Clerk session for viewers.
+ * signed SALARYMAN session for viewers.
  */
 export function setupGodotRenderBridge(server: Server): void {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });

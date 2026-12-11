@@ -7,6 +7,7 @@ import {
   getOidcConfig,
   getSession,
   getSessionId,
+  isReplitAuthFallbackEnabled,
   updateSession,
   type SessionData,
 } from "../lib/replit-auth";
@@ -70,6 +71,8 @@ async function resolveLocalUser(session: SessionData): Promise<DbUser | undefine
   return byEmail;
 }
 
+const NATIVE_AUTH_SESSION_MARKER = "salaryman-native-v1";
+
 async function refreshIfExpired(sid: string, session: SessionData): Promise<SessionData | null> {
   const now = Math.floor(Date.now() / 1000);
   if (!session.expires_at || now <= session.expires_at) return session;
@@ -114,7 +117,19 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
       return;
     }
 
-    const refreshed = await refreshIfExpired(sid, session);
+    if (session.access_token === "clerk-session") {
+      await clearSession(res, sid);
+      next();
+      return;
+    }
+
+    const nativeSession = session.access_token === NATIVE_AUTH_SESSION_MARKER;
+    if (!nativeSession && !isReplitAuthFallbackEnabled()) {
+      await clearSession(res, sid);
+      next();
+      return;
+    }
+    const refreshed = nativeSession ? session : await refreshIfExpired(sid, session);
     if (!refreshed) {
       await clearSession(res, sid);
       next();

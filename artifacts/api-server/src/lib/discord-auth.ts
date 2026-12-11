@@ -1,6 +1,6 @@
 // Discord OAuth2 helpers. Discord is a plain OAuth2 provider (not OIDC), so we
 // drive the authorization-code flow by hand. This provider is used only for
-// connecting a Discord identity to an already Clerk-authenticated account.
+// connecting a Discord identity to an already authenticated account.
 // produce identical sessions.
 
 export const DISCORD_API_BASE = "https://discord.com/api/v10";

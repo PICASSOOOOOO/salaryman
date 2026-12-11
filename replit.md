@@ -8,7 +8,7 @@ SALARYMAN is the central component of THE PICASSO PLATFORM, an AI-powered execut
 
 **Current roadmap gate:** Prioritize the practical platform in this order: (1) organization data, CRM, files, documents, contacts, leads, and auditability; (2) phone numbers, calls, SMS, recordings, and communications workflows; (3) PABLO PRIME automation hooks; (4) office/game presentation and economy. Game work must not delay or weaken the first three layers.
 
-**Active migration priority from Alex:** Until Milestones 1–3 (Render migration, post-quantum/security upgrade, and v24.6 closeout) are complete, work only on those milestones. Do not start or suggest side work, reviews, features, or refactors. If a genuine security bug appears, note it in one line and continue unless it blocks a milestone. When a milestone is complete, report its commit hash and a one-line summary, then continue to the next milestone without waiting. Milestone 4 (Grok web/X search inside PABLO PRIME) is queued and must not start until Milestones 1–3 are pushed. Work only on `hosting-move`; never push to `main`. Run typecheck and relevant tests before every milestone push. Never touch the live Replit database or move `salaryman.io` off Replit until Alex switches it. Never print secret values.
+**Active v24.7 priority from Alex:** Work only on `v24.7`; `hosting-move` is frozen as v24.6. Complete the five requested v24.7 items in order, with one commit and push per item after typecheck and relevant tests. Do not start or suggest queued tasks or side work. Never touch the live Replit database or move `salaryman.io` off Replit until Alex switches it. Never print secret values.
 
 **Game development pause:** Game development is paused until funding is secured. The browser app must not show game-version labels, game settings, or game-only navigation and launch points. Preserve game source files and stored data; do not delete them without separate approval. PABLO DECK is the developer workspace for coding interviews, tests, and stack verification, not a game surface.
 
@@ -70,7 +70,7 @@ The project is a pnpm workspace monorepo built with TypeScript, emphasizing modu
 - **Monorepo Structure:** Divided into deployable `artifacts`, shared `lib`, and `scripts`.
 - **Database & API:** PostgreSQL with Drizzle ORM; Express 5 API server with Zod validation and OpenAPI 3.1 codegen.
 - **Game World:** Persistent world with a 13-month calendar, 4-season weather, day/night cycles, interactive interiors, and NPCs.
-- **Authentication:** Secured via Replit-managed Clerk using browser session cookies, with local user rows retained for authorization and app state.
+- **Authentication:** SALARYMAN-native email codes, passkeys, optional Google sign-in, and PostgreSQL-backed users/sessions; Replit Auth is a flag-controlled fallback.
 - **Communication:** WebRTC for video and proximity voice chat, in-game phone, private messaging, and real-time app-wide chat (Global, Company, Private DM channels) via WebSockets.
 - **AI Voice:** ElevenLabs TTS (OpenAI TTS-1 fallback) for chat and Google Neural2-F for phone calls.
 - **Pablo 3D Mascot:** Animated 3D Maltese dog on landing page using React Three Fiber, with a 2D SVG fallback.
@@ -122,7 +122,7 @@ The project is a pnpm workspace monorepo built with TypeScript, emphasizing modu
 - **Email:** Resend
 - **AI Models:** Anthropic Claude Sonnet, OpenAI GPT-4o
 - **AI Gateway:** OpenClaw
-- **Authentication:** Replit-managed Clerk
+- **Authentication:** SALARYMAN-native auth with optional Google OIDC; Replit Auth fallback
 - **Telephony:** Twilio SDK
 - **Object Storage:** Google Cloud Storage (GCS-backed via Replit App Storage)
 - **Database:** PostgreSQL

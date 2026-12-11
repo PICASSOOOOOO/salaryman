@@ -4,7 +4,7 @@
 // Drives a headless Chromium ("camera bot") into the live SALARYMAN city and
 // screen-records ~40s of REAL gameplay (no promo, no narration). The bot:
 //   1. is a dedicated synthetic user with a known save in slot 0,
-//   2. lands directly on /world/play as a guest (Clerk sessions are never
+//   2. lands directly on /world/play as a guest (SALARYMAN sessions are never
 //      minted by this application),
 //   3. bypasses the new-user funnel gate by
 //      pre-seeding the tutorial-done localStorage flags,
