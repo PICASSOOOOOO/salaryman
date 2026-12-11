@@ -74,9 +74,15 @@ Keep Replit live as fallback throughout the switch.
    ./scripts/migrate-db-to-render.sh "<RENDER_PU_EXTERNAL_DATABASE_URL>"
    ```
    Confirm the script exits 0 with `OK: Verified matching row counts across <N> public tables.`
-5. **Deploy Render PU:** Trigger a manual deploy of `salaryman-pu` from `hosting-move`. Confirm schema push succeeds, `[Startup] Integrations:` shows expected enabled services, and `GET /api/healthz` returns `{"status":"ok"}`.
-6. **Attach `salaryman.io` on Render PU & switch Cloudflare DNS:** Add `salaryman.io` as a custom domain in Render PU, then update Cloudflare DNS for `salaryman.io` to point to Render PU. Leave `salaryman.io` configured on Replit during the temporary Replit Auth window.
-7. **Post-switch smoke checks:**
+5. **Migrate object storage to Cloudflare R2 (when R2 is configured):** From a shell inside Replit (where the Replit object-storage sidecar at `127.0.0.1:1106` is reachable) with `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME` set, inspect first with `--dry-run`, then run the copy:
+   ```bash
+   ./scripts/migrate-storage-to-r2.sh --dry-run
+   ./scripts/migrate-storage-to-r2.sh
+   ```
+   The script remaps `PRIVATE_OBJECT_DIR` to `R2_PRIVATE_PREFIX` (`private`) and `PUBLIC_OBJECT_SEARCH_PATHS` to `R2_PUBLIC_PREFIXES` (`public`), translates `custom:aclPolicy` to R2's `acl-policy` metadata key, skips already-matching objects on resume, and verifies every object's byte length in R2 before exiting 0.
+6. **Deploy Render PU:** Trigger a manual deploy of `salaryman-pu` from `hosting-move`. Confirm schema push succeeds, `[Startup] Integrations:` shows expected enabled services, and `GET /api/healthz` returns `{"status":"ok"}`.
+7. **Attach `salaryman.io` on Render PU & switch Cloudflare DNS:** Add `salaryman.io` as a custom domain in Render PU, then update Cloudflare DNS for `salaryman.io` to point to Render PU. Leave `salaryman.io` configured on Replit during the temporary Replit Auth window.
+8. **Post-switch smoke checks:**
    - `https://salaryman.io/api/healthz` returns `{"status":"ok"}`
    - Sign in and sign out at `https://salaryman.io` (verifies Replit Auth callback + encrypted session + `APP_DATA_ENCRYPTION_KEYRING`)
    - Load existing encrypted user/org/CRM records
