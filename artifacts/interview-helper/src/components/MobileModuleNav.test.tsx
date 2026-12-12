@@ -48,7 +48,7 @@ describe("minimal global navigation", () => {
     mocks.location = "/workspace";
     consumeQueuedWorkspaceFeatureOpen();
     mocks.navigate.mockClear();
-    vi.stubGlobal("__BUILD_LABEL__", "ALPHA v24.6");
+    vi.stubGlobal("__BUILD_LABEL__", "ALPHA v24.7");
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -66,7 +66,7 @@ describe("minimal global navigation", () => {
     expect(container.querySelector(".app-brand-logo")?.getAttribute("src")).toContain("icon-192.png");
     expect(container.querySelector(".app-brand-name")?.textContent).toBe("SALARYMAN");
     expect(container.querySelector('[data-testid="app-brand-home"]')?.getAttribute("href")).toBe("/workspace");
-    expect(container.querySelector('[data-testid="app-version-badge"]')?.textContent).toBe("ALPHA v24.6");
+    expect(container.querySelector('[data-testid="app-version-badge"]')?.textContent).toBe("ALPHA v24.7");
     expect(container.querySelector('[data-testid="start-work-menu-trigger"]')?.textContent).toContain("START WORK");
     expect(container.querySelector('button[title="Notifications"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="workspace-navigation-menu"]')).toBeNull();

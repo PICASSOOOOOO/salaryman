@@ -2109,5 +2109,15 @@
       "Strip Replit telemetry script tags before render and lighten the homepage by deferring PabloTerminal, PabloNebula3D, and soundEngine, dropping the unused Inter font request, and deduplicating /api/auth/user",
       "Add Grey glyph language to Home and Classroom translators"
     ]
+  },
+  {
+    "version": "v24.7",
+    "date": "2026-12-12",
+    "changes": [
+      "Replace Clerk sign-in with SALARYMAN email-code and passkey authentication, optional Google sign-in, and account-preserving verified-email linking",
+      "Add clear Terms, Privacy, and SMS terms with a site-wide Picasso AI LLC contact footer",
+      "Add an Updates page listing the complete changelog history",
+      "Default PABLO voice to off and add an accessible per-user setting synced across devices"
+    ]
   }
 ]
