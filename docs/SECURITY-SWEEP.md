@@ -8,8 +8,9 @@
 
 ### Dependencies
 
-- `pnpm audit` found **0 high and 0 critical npm advisories**.
-- It found three moderate advisories for `css-what@6.2.2`; the available fix is `8.1.0`, a major-version upgrade. It was not upgraded in this sweep.
+- Final `pnpm audit` found **0 advisories** after the dependency fixes below.
+- Upgraded `css-what` from `6.2.2` to `8.1.0` and added scraper extraction coverage. API typecheck and the scraper test passed.
+- The audit also found a high-severity ZIP path traversal in `unzipper@0.12.4`; pinned the patched `0.12.5`. API typecheck and spreadsheet import tests passed.
 - The Replit/OSV dependency scan also reported two high-severity records, `CVE-2026-103111` and `CVE-2026-89161`, with ecosystem `GIT` but blank package names and versions and no fix versions. They cannot be mapped to a dependency from the scan output.
 
 ### Authentication and access control
@@ -34,8 +35,9 @@
 
 - Business-data uploads now allow known document/media MIME types, reject active/executable types, enforce a 2 GiB declared-size ceiling, and compare the stored size and MIME type at completion. Mismatched objects are deleted and their records hidden.
 - Business-data downloads send `X-Content-Type-Options: nosniff`. Organization-document upload flows also apply explicit type/size limits and verify stored metadata.
-- Generic per-user upload requests now allow only audio/image MIME types and enforce declared-size limits (25 MiB for images, 512 MiB for audio). Private-object reads send `X-Content-Type-Options: nosniff`.
-- **Still unresolved:** generic per-user presigned uploads and the document-tool upload endpoint do not bind the declared size and MIME type to the signed PUT request or verify them through a completion step. A client can ignore the declared size when uploading; strict provider-enforced limits are not established for these paths.
+- Generic per-user upload requests allow only audio/image MIME types and enforce declared-size limits (25 MiB for images, 512 MiB for audio). Document-tool uploads now validate safe MIME types and cap files at 512 MiB.
+- R2 presigned PUT URLs bind both `Content-Type` and `Content-Length` to the signature for generic, business-data, and document-tool uploads.
+- **Still unresolved:** the legacy Replit storage sidecar does not expose provider-enforced signed upload constraints, and these paths do not have a completion-verification step. The declared limits therefore are not enforced against a client that bypasses them when using the Replit sidecar.
 
 ### PABLO and AI tools
 
@@ -45,9 +47,9 @@
 
 ### Rate limits
 
-- Added per-user request limits for direct SMS sends, SMS campaign requests, Pablo command generation, and Pablo agent/orchestration. Public email screening now has a per-IP limit. The main Pablo chat already uses usage quotas and the guest path has a cap.
+- Added per-user request limits for direct SMS sends, SMS campaign requests, Pablo command generation, and Pablo agent/orchestration. Public email screening now has a per-IP limit. These counters now use atomic PostgreSQL upserts, hashed keys, and periodic expiry cleanup, so instances share limits. Migration `0115_shared_api_request_rate_limits.sql` must be applied before deploying the updated server.
 - The application has no local email OTP or password-reset endpoints on this branch; those flows are handled by the configured identity provider.
-- **Still unresolved:** the new limiter is in-memory and per process. Multiple Render instances do not share counters. Identity-provider OTP/password-reset limits must be confirmed in provider settings.
+- **Still unresolved:** identity-provider OTP/password-reset limits must be confirmed in provider settings. Other legacy in-memory limits outside the shared request limiter were not converted in this change.
 
 ### Secrets and privacy scans
 
@@ -62,11 +64,17 @@
 - `fab8dab6` — Rate limit SMS and Pablo action endpoints.
 - `8b9ae210` — Parameterize admin ID list filters.
 - `4cedb377` — Limit generic user upload types and declared sizes.
+- `dda5ee2a` — Update security sweep upload findings.
+- `bb679397` — Sign R2 upload size and MIME constraints.
+- `e90a10e3` — Bind document-tool uploads to signed metadata.
+- `0dfc2dc0` — Share API rate limits through PostgreSQL.
+- `e2dab7b6` — Upgrade css-what to patched major release.
+- `9c1cc54b` — Patch vulnerable unzipper dependency.
 
 ## Remaining before sign-off
 
 1. Map or dismiss the two unclassified high OSV records.
-2. Decide whether to take the major `css-what` upgrade for the three moderate advisories.
-3. Add provider-enforced or completion-verified limits to generic presigned upload paths.
-4. Use a shared rate-limit store if the Render deployment runs multiple instances; verify identity-provider OTP/reset throttles.
-5. Complete a route-by-route review of AI tools, access control, and upload handlers beyond the representative paths reviewed here.
+2. Add provider-enforced or completion-verified upload limits if the legacy Replit sidecar remains in use.
+3. Verify identity-provider OTP/reset throttles and review legacy in-memory rate limits.
+4. Complete route-by-route review of AI tools, access control, and upload handlers beyond the representative paths reviewed here.
+5. Review the remaining medium/low SAST and privacy-scan findings.
