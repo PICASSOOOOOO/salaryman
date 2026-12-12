@@ -62,6 +62,7 @@ catalogs:
       version: 4.6.7
 
 overrides:
+  css-what: 8.1.0
   esbuild>@esbuild/darwin-arm64: '-'
   esbuild>@esbuild/darwin-x64: '-'
   esbuild>@esbuild/freebsd-arm64: '-'
@@ -357,7 +358,7 @@ importers:
         version: 4.21.0
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@25.5.0)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@1.8.0))(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0)
+        version: 4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
 
   artifacts/interview-helper:
     dependencies:
@@ -658,7 +659,7 @@ importers:
         version: 7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0)
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(@types/node@25.5.0)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@1.8.0))(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0)
+        version: 4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
 
   artifacts/mockup-sandbox:
     dependencies:
@@ -864,7 +865,7 @@ importers:
     devDependencies:
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@25.5.0)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@1.8.0))(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0)
+        version: 4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
 
   lib/db:
     dependencies:
@@ -3711,9 +3712,9 @@ packages:
     resolution: {integrity: sha512-X7sjQzceUhu1u7Y/ylrRZFU2FS6LRiFVp6rKLPg23y3x3c3DOKAwuXGDp+PAGjh6CSnCjYeAul8pcT8bAl+lSA==}
     engines: {node: ^10 || ^12.20.0 || ^14.13.0 || >=15.0.0}
 
-  css-what@6.2.2:
-    resolution: {integrity: sha512-u/O3vwbptzhMs3L1fQE82ZSLHQQfto5gyZzwteVIEyeaY5Fc7R4dapF/BvRoSYFeqfBk4m0V1Vafq5Pjv25wvA==}
-    engines: {node: '>= 6'}
+  css-what@8.1.0:
+    resolution: {integrity: sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ==}
+    engines: {node: '>=20.19.0'}
 
   cssesc@3.0.0:
     resolution: {integrity: sha512-/Tb/JcjK111nNScGob5MNtsntNM1aCNUDipB/TkwZFhyDrrE47SOx/18wF2bbjgc3ZzCSKW1T5nt5EbFoAz/Vg==}
@@ -6422,6 +6423,7 @@ packages:
       '@vitest/ui': 4.1.12
       happy-dom: '*'
       jsdom: '*'
+      vite: 7.3.8
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
@@ -9632,7 +9634,7 @@ snapshots:
     dependencies:
       boolbase: 1.0.0
       css-select: 5.2.2
-      css-what: 6.2.2
+      css-what: 8.1.0
       domelementtype: 2.3.0
       domhandler: 5.0.3
       domutils: 3.2.2
@@ -9789,7 +9791,7 @@ snapshots:
   css-select@5.2.2:
     dependencies:
       boolbase: 1.0.0
-      css-what: 6.2.2
+      css-what: 8.1.0
       domhandler: 5.0.3
       domutils: 3.2.2
       nth-check: 2.1.1
@@ -9799,7 +9801,7 @@ snapshots:
       mdn-data: 2.27.1
       source-map-js: 1.2.2
 
-  css-what@6.2.2: {}
+  css-what@8.1.0: {}
 
   cssesc@3.0.0: {}
 
@@ -12758,7 +12760,7 @@ snapshots:
       tsx: 4.21.0
       yaml: 2.9.0
 
-  vitest@4.1.12(@types/node@25.5.0)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@1.8.0))(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0):
+  vitest@4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0)):
     dependencies:
       '@vitest/expect': 4.1.12
       '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
@@ -12784,17 +12786,7 @@ snapshots:
       '@types/node': 25.5.0
       jsdom: 29.1.1(@noble/hashes@1.8.0)
     transitivePeerDependencies:
-      - jiti
-      - less
-      - lightningcss
       - msw
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - terser
-      - tsx
-      - yaml
 
   void-elements@3.1.0: {}
 
