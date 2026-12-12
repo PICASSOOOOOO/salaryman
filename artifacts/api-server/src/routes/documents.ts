@@ -4,6 +4,7 @@ import { eq, and, isNull, sql, asc } from "drizzle-orm";
 import { randomBytes } from "crypto";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { isUserScopedObjectPath, userUploadScope } from "../lib/object-access";
+import { parseDocumentToolUpload } from "../lib/document-tool-upload-policy";
 import { creditOrgAccount } from "./org-accounts";
 import { resolveCurrentOrgId } from "../lib/org-permissions";
 
@@ -351,13 +352,15 @@ router.get("/tools/documents/files/:id/download", async (req, res) => {
 
 router.post("/tools/documents/uploads/request-url", async (req, res) => {
   if (!(await requirePro(req, res))) return;
-  const body = req.body as { name?: string; size?: number; contentType?: string };
-  if (!body.name || !body.contentType) {
-    res.status(400).json({ error: "name and contentType required" }); return;
+  const upload = parseDocumentToolUpload(req.body);
+  if (!upload) {
+    res.status(400).json({ error: "Unsupported document upload type or size" });
+    return;
   }
   const uploadURL = await objectStorage.getObjectEntityUploadURL(
     undefined,
     `user-uploads/${userUploadScope(req.user!.id)}`,
+    { contentType: upload.contentType, contentLength: upload.size },
   );
   const normalizedPath = objectStorage.normalizeObjectEntityPath(uploadURL);
   res.json({ uploadURL, objectPath: normalizedPath });
