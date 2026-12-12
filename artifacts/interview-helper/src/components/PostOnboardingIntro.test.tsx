@@ -16,6 +16,10 @@ vi.mock('@/lib/tts', () => ({
     return { cancel: vi.fn() };
   },
 }));
+vi.mock('@/hooks/use-auth', () => ({
+  useAuth: () => ({ isAuthenticated: false, user: null }),
+}));
+vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
 
 vi.mock('@/soundEngine', () => ({
   resumeAudioContext: vi.fn(),
@@ -30,6 +34,7 @@ vi.mock('@/lib/audio-settings', () => ({
 }));
 
 import { PostOnboardingIntro } from './PostOnboardingIntro';
+import { PabloVoicePreferenceProvider } from '@/lib/pablo-voice';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -45,15 +50,39 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  localStorage.clear();
   vi.useRealTimers();
 });
 
 describe('PostOnboardingIntro speech names', () => {
-  it('passes a natural first name to Pablo TTS for an all-caps identity', async () => {
+  it('keeps automatic TTS off by default', async () => {
     await act(async () => {
-      root.render(<PostOnboardingIntro playerName="ALEX DUONG" onComplete={vi.fn()} />);
+      root.render(
+        <PabloVoicePreferenceProvider>
+          <PostOnboardingIntro playerName="ALEX DUONG" onComplete={vi.fn()} />
+        </PabloVoicePreferenceProvider>,
+      );
     });
 
+    await act(async () => {
+      vi.advanceTimersByTime(650);
+    });
+
+    expect(spokenTts).toHaveLength(0);
+  });
+
+  it('speaks naturally named lines after the user turns voice on', async () => {
+    await act(async () => {
+      root.render(
+        <PabloVoicePreferenceProvider>
+          <PostOnboardingIntro playerName="ALEX DUONG" onComplete={vi.fn()} />
+        </PabloVoicePreferenceProvider>,
+      );
+    });
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="pablo-voice-toggle"]')?.click();
+    });
     await act(async () => {
       vi.advanceTimersByTime(650);
     });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { speakWithTTS } from "@/lib/tts";
+import { PabloVoiceToggle, speakPabloWithTTS } from "@/lib/pablo-voice";
 import { useArtAsset } from "@/lib/art";
 
 /**
@@ -46,7 +46,7 @@ export default function OfficeScene() {
     if (!line || spokenRef.current.has(step)) return;
     spokenRef.current.add(step);
     ttsHandleRef.current?.cancel();
-    ttsHandleRef.current = speakWithTTS(line, () => {}, () => {});
+    ttsHandleRef.current = speakPabloWithTTS(line, () => {}, () => {});
   }, [step]);
 
   useEffect(() => () => { ttsHandleRef.current?.cancel(); }, []);
@@ -65,7 +65,7 @@ export default function OfficeScene() {
     if (step !== "terminal") return;
     setStep("exit");
     ttsHandleRef.current?.cancel();
-    ttsHandleRef.current = speakWithTTS(HANDOFF, () => {}, () => {});
+    ttsHandleRef.current = speakPabloWithTTS(HANDOFF, () => {}, () => {});
     setTimeout(() => navigate("/office"), 1500);
   };
 
@@ -135,6 +135,7 @@ export default function OfficeScene() {
       <div className="absolute top-3 left-3 right-3 flex items-center justify-between text-[10px] tracking-[0.3em] text-pink-300/80">
         <div>SALARYMAN · YOUR OFFICE · STARTER · 不動産 #001</div>
         <div className="flex items-center gap-2">
+          <PabloVoiceToggle variant="dark" compact />
           <button
             onClick={skip}
             className="px-2 py-1 rounded border border-pink-500/30 bg-pink-500/5 text-pink-300/60 hover:bg-pink-500/15 transition"

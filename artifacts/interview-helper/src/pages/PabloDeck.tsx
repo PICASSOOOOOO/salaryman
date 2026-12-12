@@ -3,7 +3,8 @@ import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/hooks/use-auth";
 import { apiFetch } from "@/lib/api-client";
-import { speakWithTTS, type TTSHandle } from "@/lib/tts";
+import { type TTSHandle } from "@/lib/tts";
+import { PabloVoiceToggle, speakPabloWithTTS } from "@/lib/pablo-voice";
 import { PabloNebula3D, type NebulaStatus } from "@/components/PabloNebula3D";
 import {
   Bot as BotIcon, Plus, Volume2, Square, Loader2, Building2,
@@ -361,11 +362,12 @@ export default function PabloDeck() {
       setStateLoading(false);
       setStateSpeaking(true);
       setNebulaStatus("speaking");
-      stateTtsRef.current = speakWithTTS(
+      stateTtsRef.current = speakPabloWithTTS(
         text,
         () => { setStateSpeaking(false); setNebulaStatus("idle"); stateTtsRef.current = null; },
         () => { setStateSpeaking(false); setNebulaStatus("idle"); stateTtsRef.current = null; },
         { character: "PABLO" },
+        true,
       );
     } catch {
       setStateLoading(false);
@@ -474,11 +476,12 @@ export default function PabloDeck() {
     const text = buildPipelineRap(deals);
     setPipeSpeaking(true);
     setNebulaStatus("speaking");
-    pipeTtsRef.current = speakWithTTS(
+    pipeTtsRef.current = speakPabloWithTTS(
       text,
       () => { setPipeSpeaking(false); setNebulaStatus("idle"); pipeTtsRef.current = null; },
       () => { setPipeSpeaking(false); setNebulaStatus("idle"); pipeTtsRef.current = null; },
       { character: "PABLO" },
+      true,
     );
   };
 
@@ -515,7 +518,7 @@ export default function PabloDeck() {
       reloadRuns();
       if (run?.summary) {
         setNebulaStatus("speaking");
-        autopilotTtsRef.current = speakWithTTS(
+        autopilotTtsRef.current = speakPabloWithTTS(
           run.summary,
           () => { setNebulaStatus("idle"); autopilotTtsRef.current = null; },
           () => { setNebulaStatus("idle"); autopilotTtsRef.current = null; },
@@ -558,7 +561,7 @@ export default function PabloDeck() {
       setOrchSynthesis(synth);
       if (synth) {
         setNebulaStatus("speaking");
-        orchTtsRef.current = speakWithTTS(
+      orchTtsRef.current = speakPabloWithTTS(
           synth,
           () => { setNebulaStatus("idle"); orchTtsRef.current = null; },
           () => { setNebulaStatus("idle"); orchTtsRef.current = null; },
@@ -642,11 +645,12 @@ export default function PabloDeck() {
       setBriefingLoading(false);
       setSpeaking(true);
       setNebulaStatus("speaking");
-      ttsRef.current = speakWithTTS(
+      ttsRef.current = speakPabloWithTTS(
         text,
         () => { setSpeaking(false); setNebulaStatus("idle"); ttsRef.current = null; },
         () => { setSpeaking(false); setNebulaStatus("idle"); ttsRef.current = null; },
         { character: "PABLO" },
+        true,
       );
     } catch {
       setBriefingLoading(false);
@@ -723,6 +727,7 @@ export default function PabloDeck() {
               </button>
             </nav>
           </div>
+          <PabloVoiceToggle variant="dark" />
           <PabloControlsMenu showHummingbird />
           <button
             onClick={() => navigate("/pledge")}

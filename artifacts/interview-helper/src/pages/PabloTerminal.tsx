@@ -7,7 +7,8 @@ import { PabloControlsMenu } from "@/components/PabloControlsMenu";
 import { apiFetch } from "@/lib/api-client";
 import { trackEvent } from "@/lib/analytics";
 import { sanitizeReturnPath } from "@/lib/safe-path";
-import { speakWithTTS as speakWithTTSRaw, armAudioAutoUnlock, whenAudioUnlocked } from "@/lib/tts";
+import { armAudioAutoUnlock, whenAudioUnlocked } from "@/lib/tts";
+import { speakPabloWithTTS, usePabloVoicePreference } from "@/lib/pablo-voice";
 import { useAuth } from "@/hooks/use-auth";
 import { Component as ReactComponent, Suspense, lazy, type ReactNode as RNode } from "react";
 const PabloNebula3D = lazy(() =>
@@ -30,16 +31,6 @@ import {
 
 const PABLO_TTS_OPTIONS = { character: "PABLO" } as const;
 const PABLO_CHAT_TIMEOUT_MS = 45_000;
-const PABLO_QUIET_STORAGE_KEY = "pablo.quiet-mode.v1";
-
-function readPabloQuietPreference(): boolean {
-  try {
-    return typeof window !== "undefined" && window.localStorage.getItem(PABLO_QUIET_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 function pabloApiErrorMessage(payload: unknown, status: number): string {
   const body = payload && typeof payload === "object"
     ? payload as Record<string, unknown>
@@ -846,7 +837,8 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
   // high-contrast, spacious interface with accessibility-friendly sizing.
   // glass). Defaults ON for everyone, so this is the common look.
   const [boomerMode] = useBoomerMode();
-  const [isQuiet, setIsQuiet] = useState(readPabloQuietPreference);
+  const { enabled: pabloVoiceEnabled, setEnabled: setPabloVoiceEnabled } = usePabloVoicePreference();
+  const isQuiet = !pabloVoiceEnabled;
   const [status, setStatus] = useState<Status>("idle");
   const [transcript, setTranscript] = useState<string>("");
   const [reply, setReply] = useState<string>(() =>
@@ -1043,14 +1035,14 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     onEnd: () => void,
     onError?: (err: Error) => void,
     options?: { endpoint?: string; character?: string; volume?: number },
-  ): ReturnType<typeof speakWithTTSRaw> => {
+  ): ReturnType<typeof speakPabloWithTTS> => {
     if (quietRef.current) {
       onEnd();
       return { cancel: () => {} };
     }
 
     let active = true;
-    let rawHandle: ReturnType<typeof speakWithTTSRaw>;
+    let rawHandle: ReturnType<typeof speakPabloWithTTS>;
     const finish = () => {
       if (!active) return;
       active = false;
@@ -1061,7 +1053,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       rawHandle.cancel();
       finish();
     };
-    rawHandle = speakWithTTSRaw(text, finish, onError, options);
+    rawHandle = speakPabloWithTTS(text, finish, onError, options);
     if (active) quietSpeechCancelRef.current = cancelForQuiet;
     return {
       cancel: () => {
@@ -1075,10 +1067,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
   const toggleQuietMode = useCallback(() => {
     const next = !quietRef.current;
     quietRef.current = next;
-    setIsQuiet(next);
-    try {
-      window.localStorage.setItem(PABLO_QUIET_STORAGE_KEY, next ? "1" : "0");
-    } catch {}
+    setPabloVoiceEnabled(!next);
     if (next) {
       quietSpeechCancelRef.current?.();
       ttsRef.current = null;
@@ -1086,7 +1075,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
       setVoiceNotice("");
       setStatus("idle");
     }
-  }, []);
+  }, [setPabloVoiceEnabled]);
   const silenceTimerRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -2243,7 +2232,7 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
           aria-label={isQuiet ? "Turn Pablo's voice on" : "Make Pablo quiet"}
         >
           {isQuiet ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
-          <span className="pablo-mode-label">{isQuiet ? "QUIET" : "MUTE"}</span>
+        <span className="pablo-mode-label">{isQuiet ? "VOICE OFF" : "VOICE ON"}</span>
         </button>
         <button
           type="button"

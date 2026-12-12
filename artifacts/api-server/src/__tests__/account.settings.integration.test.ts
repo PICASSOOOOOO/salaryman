@@ -162,7 +162,7 @@ describe("cross-device settings sync — real client ↔ real handler", () => {
     expect(localStorage.getItem(LOW_GFX_KEY)).toBe("1");
   });
 
-  it("the round-tripped GET shape is exactly { settings, lowGfx } that hydrate destructures", async () => {
+  it("the round-tripped GET includes synced settings, graphics, and voice preferences", async () => {
     const user = await createUser();
     actAs(user);
 
@@ -179,9 +179,10 @@ describe("cross-device settings sync — real client ↔ real handler", () => {
     // null instead of a boolean would silently drop the player's prefs.
     const res = await request(app).get("/api/account/settings").send();
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body).sort()).toEqual(["lowGfx", "settings"]);
+    expect(Object.keys(res.body).sort()).toEqual(["lowGfx", "pabloVoiceEnabled", "settings"]);
     expect(res.body.settings).toEqual(settings);
     expect(res.body.lowGfx).toBe(true); // a real boolean, not null
+    expect(res.body.pabloVoiceEnabled).toBeNull();
   });
 
   it("a fresh device keeps its own local-only keys while adopting the synced ones", async () => {
