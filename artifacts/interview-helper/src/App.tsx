@@ -33,6 +33,7 @@ import { stopLoadedEngineAudio } from "@/lib/audio-bus";
 
 import { NativeAuthPage } from "@/components/NativeAuthPage";
 import { SiteFooter } from "@/components/SiteFooter";
+import { PabloVoicePreferenceProvider } from "@/lib/pablo-voice";
 import { NavBar } from "@/components/NavBar";
 import AlphaWipeBanner from "@/components/AlphaWipeBanner";
 import { isTutorialDone, isPasscodeUnlocked } from "@/lib/tutorial-progress";
@@ -869,20 +870,22 @@ function App() {
       <WouterRouter base={basePath}>
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
-            <TwilioDeviceProvider>
-              <ActiveCallProvider>
-                <MusicPlayerProvider>
-                  <NavBarVisibilityProvider>
-                    <FeatureStateProvider>
-                      <PledgeStorePopupProvider>
-                        <AppShell />
-                      </PledgeStorePopupProvider>
-                    </FeatureStateProvider>
-                  </NavBarVisibilityProvider>
-                  <Toaster />
-                </MusicPlayerProvider>
-              </ActiveCallProvider>
-            </TwilioDeviceProvider>
+            <PabloVoicePreferenceProvider>
+              <TwilioDeviceProvider>
+                <ActiveCallProvider>
+                  <MusicPlayerProvider>
+                    <NavBarVisibilityProvider>
+                      <FeatureStateProvider>
+                        <PledgeStorePopupProvider>
+                          <AppShell />
+                        </PledgeStorePopupProvider>
+                      </FeatureStateProvider>
+                    </NavBarVisibilityProvider>
+                    <Toaster />
+                  </MusicPlayerProvider>
+                </ActiveCallProvider>
+              </TwilioDeviceProvider>
+            </PabloVoicePreferenceProvider>
           </TooltipProvider>
         </QueryClientProvider>
       </WouterRouter>

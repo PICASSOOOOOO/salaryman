@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { HummingbirdIcon } from '@/components/HummingbirdIcon';
 import { checkSpelling, SpellMatch } from '@/lib/spellcheck';
 import { speakWithTTS } from '@/lib/tts';
+import { speakPabloWithTTS, usePabloVoicePreference } from '@/lib/pablo-voice';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Terminal, Bot, ArrowRight, Clock, X, Globe, Brain, Loader2, Send, MessageSquare, Mic, MicOff, Volume2, Layers, Radio } from 'lucide-react';
 import { GlyphChart, GlyphKeyboard, GlyphText } from '@/components/GlyphLanguage';
@@ -86,19 +87,19 @@ function usePabloVoice() {
 
   const ttsHandleRef = useRef<{ cancel: () => void } | null>(null);
 
-  const speakResponse = useCallback((text: string) => {
+  const speakResponse = useCallback((text: string, userInitiated = false) => {
     if (ttsHandleRef.current) {
       ttsHandleRef.current.cancel();
       ttsHandleRef.current = null;
     }
     setIsSpeaking(true);
-    ttsHandleRef.current = speakWithTTS(text, () => {
+    ttsHandleRef.current = speakPabloWithTTS(text, () => {
       ttsHandleRef.current = null;
       setIsSpeaking(false);
     }, (_err) => {
       ttsHandleRef.current = null;
       setIsSpeaking(false);
-    });
+    }, undefined, userInitiated);
   }, []);
 
   const stopSpeaking = useCallback(() => {
@@ -733,7 +734,10 @@ export default function Home() {
     return result;
   }, [noteInput, spellMatches]);
 
-  const [autoSpeakEnabled, setAutoSpeakEnabled] = useState(false);
+  const {
+    enabled: autoSpeakEnabled,
+    setEnabled: setAutoSpeakEnabled,
+  } = usePabloVoicePreference();
   const lastSpokenRef = useRef(-1);
 
   useEffect(() => {
@@ -1794,7 +1798,7 @@ export default function Home() {
                                 }
                               </span>
                             )}
-                            <button onClick={() => voice.speakResponse(msg.content)}
+                            <button onClick={() => voice.speakResponse(msg.content, true)}
                               className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border border-sky-500/20 bg-sky-500/10 text-sky-400/70 hover:text-sky-400 hover:bg-sky-500/20 transition-colors"
                               style={{ fontFamily: "var(--font-sans)" }}
                               title="Hear PABLO say this">
@@ -1907,7 +1911,7 @@ export default function Home() {
                   <button
                     onClick={() => {
                       if (voice.isSpeaking) { voice.stopSpeaking(); }
-                      setAutoSpeakEnabled(p => !p);
+                      setAutoSpeakEnabled(!autoSpeakEnabled);
                     }}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors
                       ${autoSpeakEnabled

@@ -109,7 +109,7 @@ router.post("/account/username", async (req, res) => {
 });
 
 // GET /account/settings — the player's synced UI / display preferences so they
-// follow across devices. Returns the stored blob ({ settings, lowGfx }) or
+// follow across devices. Returns the stored blob ({ settings, lowGfx, pabloVoiceEnabled }) or
 // nulls when the player has never synced (client then keeps its local-only blob).
 router.get("/account/settings", async (req, res) => {
   if (!req.isAuthenticated()) {
@@ -122,11 +122,12 @@ router.get("/account/settings", async (req, res) => {
       .from(usersTable)
       .where(eq(usersTable.id, req.user.id));
     const stored = (row?.gameSettings ?? null) as
-      | { settings?: Record<string, unknown> | null; lowGfx?: boolean }
+      | { settings?: Record<string, unknown> | null; lowGfx?: boolean; pabloVoiceEnabled?: boolean }
       | null;
     res.json({
       settings: stored?.settings ?? null,
       lowGfx: typeof stored?.lowGfx === "boolean" ? stored.lowGfx : null,
+      pabloVoiceEnabled: typeof stored?.pabloVoiceEnabled === "boolean" ? stored.pabloVoiceEnabled : null,
     });
   } catch (err) {
     console.error("[account/settings] get error", err);
@@ -134,7 +135,7 @@ router.get("/account/settings", async (req, res) => {
   }
 });
 
-// PUT /account/settings  body: { settings?: object, lowGfx?: boolean } — persist
+// PUT /account/settings  body: { settings?: object, lowGfx?: boolean, pabloVoiceEnabled?: boolean } — persist
 // the player's UI / display preferences. The client mirrors its local
 // sm_game_settings_v1 + salaryman_low_gfx here so the choices follow them to
 // another device. We store the blob verbatim (it's the player's own prefs) but
@@ -144,14 +145,15 @@ router.put("/account/settings", async (req, res) => {
     res.status(401).json({ error: "Login required" });
     return;
   }
-  const body = req.body as { settings?: unknown; lowGfx?: unknown };
+  const body = req.body as { settings?: unknown; lowGfx?: unknown; pabloVoiceEnabled?: unknown };
   const settings =
     body.settings && typeof body.settings === "object" && !Array.isArray(body.settings)
       ? (body.settings as Record<string, unknown>)
       : undefined;
   const lowGfx = typeof body.lowGfx === "boolean" ? body.lowGfx : undefined;
-  if (settings === undefined && lowGfx === undefined) {
-    res.status(400).json({ error: "settings or lowGfx is required" });
+  const pabloVoiceEnabled = typeof body.pabloVoiceEnabled === "boolean" ? body.pabloVoiceEnabled : undefined;
+  if (settings === undefined && lowGfx === undefined && pabloVoiceEnabled === undefined) {
+    res.status(400).json({ error: "settings, lowGfx, or pabloVoiceEnabled is required" });
     return;
   }
   // Guard against an oversized blob — the legitimate settings object is tiny.
@@ -167,10 +169,14 @@ router.put("/account/settings", async (req, res) => {
     const prev = (row?.gameSettings ?? {}) as {
       settings?: Record<string, unknown> | null;
       lowGfx?: boolean;
+      pabloVoiceEnabled?: boolean;
     };
     const next = {
       settings: settings !== undefined ? settings : prev.settings ?? null,
       lowGfx: lowGfx !== undefined ? lowGfx : prev.lowGfx ?? false,
+      pabloVoiceEnabled: pabloVoiceEnabled !== undefined
+        ? pabloVoiceEnabled
+        : prev.pabloVoiceEnabled ?? null,
     };
     await db.update(usersTable).set({ gameSettings: next }).where(eq(usersTable.id, req.user.id));
     res.json({ ok: true, ...next });

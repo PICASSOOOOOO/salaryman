@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { speakWithTTS, type TTSHandle } from '@/lib/tts';
+import { type TTSHandle } from '@/lib/tts';
+import { PabloVoiceToggle, speakPabloWithTTS } from '@/lib/pablo-voice';
 import {
   resumeAudioContext,
   sfxElevatorChime,
@@ -98,7 +99,7 @@ export function PostOnboardingIntro({ playerName, onComplete }: Props) {
         finish();
       }
     };
-    // Idempotent per-line: speakWithTTS calls BOTH onError and onEnd on a
+    // Idempotent per-line: speakPabloWithTTS calls BOTH onError and onEnd on a
     // failure path, so `done` MUST collapse to a single advance — otherwise a
     // failed/unavailable TTS line schedules two timers and double-advances
     // (skipping a line or overshooting `lineIdx` and stalling the cinematic).
@@ -110,7 +111,7 @@ export function PostOnboardingIntro({ playerName, onComplete }: Props) {
       advTimerRef.current = setTimeout(advance, Math.max(0, MIN_LINE_MS - elapsed));
     };
     ttsRef.current?.cancel();
-    ttsRef.current = speakWithTTS(LINES[lineIdx], done, () => done());
+    ttsRef.current = speakPabloWithTTS(LINES[lineIdx], done, () => done());
 
     return () => {
       if (advTimerRef.current) clearTimeout(advTimerRef.current);
@@ -168,6 +169,16 @@ export function PostOnboardingIntro({ playerName, onComplete }: Props) {
       >
         SKIP ▸
       </button>
+      <div
+        style={{
+          position: 'absolute',
+          top: 'calc(14px + env(safe-area-inset-top, 0px))',
+          right: 'calc(72px + env(safe-area-inset-right, 0px))',
+          zIndex: 1200,
+        }}
+      >
+        <PabloVoiceToggle variant="dark" compact />
+      </div>
 
       <AnimatePresence mode="wait">
         {/* ───────────────────────── ELEVATOR ARRIVAL ───────────────────────── */}
