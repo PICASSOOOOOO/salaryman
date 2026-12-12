@@ -1,19 +1,32 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocked = vi.hoisted(() => ({
+  execute: vi.fn(),
+}));
+
+vi.mock("@workspace/db", () => ({ db: { execute: mocked.execute } }));
+
 import { consumeRequestRateLimit } from "./request-rate-limit";
 
-describe("request rate limit", () => {
-  it("allows up to the configured count per key and window", () => {
+describe("PostgreSQL-backed request rate limit", () => {
+  beforeEach(() => mocked.execute.mockReset());
+
+  it("uses the returned atomic counter to allow or reject requests", async () => {
+    mocked.execute
+      .mockResolvedValueOnce({ rows: [{ requestCount: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ requestCount: 2 }] })
+      .mockResolvedValueOnce({ rows: [{ requestCount: 3 }] });
+
     const key = `rate-limit-test:${Date.now()}`;
-    expect(consumeRequestRateLimit(key, 2, 60_000, 1_000)).toBe(true);
-    expect(consumeRequestRateLimit(key, 2, 60_000, 1_001)).toBe(true);
-    expect(consumeRequestRateLimit(key, 2, 60_000, 1_002)).toBe(false);
-    expect(consumeRequestRateLimit(`${key}:other`, 2, 60_000, 1_002)).toBe(true);
+    expect(await consumeRequestRateLimit(key, 2, 60_000, 1_000)).toBe(true);
+    expect(await consumeRequestRateLimit(key, 2, 60_000, 1_001)).toBe(true);
+    expect(await consumeRequestRateLimit(key, 2, 60_000, 1_002)).toBe(false);
+    expect(mocked.execute).toHaveBeenCalledTimes(3);
   });
 
-  it("resets the key when its window expires", () => {
-    const key = `rate-limit-expiry:${Date.now()}`;
-    expect(consumeRequestRateLimit(key, 1, 100, 1_000)).toBe(true);
-    expect(consumeRequestRateLimit(key, 1, 100, 1_099)).toBe(false);
-    expect(consumeRequestRateLimit(key, 1, 100, 1_100)).toBe(true);
+  it("fails closed when PostgreSQL does not return an updated row", async () => {
+    mocked.execute.mockResolvedValue({ rows: [] });
+    await expect(consumeRequestRateLimit("missing-counter", 1, 60_000, 1_000))
+      .rejects.toThrow("Rate-limit counter update returned no row.");
   });
 });

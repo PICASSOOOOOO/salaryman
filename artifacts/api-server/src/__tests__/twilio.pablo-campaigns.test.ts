@@ -13,6 +13,9 @@ vi.mock("../lib/usage-meter", async (importActual) => ({
   consumeUsage: vi.fn(async () => ({ allowed: true, used: 0, limit: 999999 })),
   recordUsage: vi.fn(async () => 0),
 }));
+vi.mock("../lib/request-rate-limit", () => ({
+  consumeRequestRateLimit: vi.fn(async () => true),
+}));
 vi.mock("@workspace/integrations-openai-ai-server", () => ({
   openai: { chat: { completions: { create: vi.fn(async () => ({ choices: [{ message: { content: "Got it." } }] })) } } },
 }));

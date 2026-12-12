@@ -86,6 +86,7 @@ export * from "./city-buildings";
 export * from "./business-ops";
 export * from "./system-config";
 export * from "./email-security";
+export * from "./api-request-rate-limits";
 export * from "./vault";
 export * from "./media-sharing";
 export * from "./colleagues";

@@ -261,7 +261,7 @@ ${PATH_DESCRIPTIONS}`;
 
 router.post("/chat/pablo/command", async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
-  if (!consumeRequestRateLimit(`pablo-command:${req.user!.id}`, 20, 60_000)) {
+  if (!(await consumeRequestRateLimit(`pablo-command:${req.user!.id}`, 20, 60_000))) {
     res.status(429).json({ error: "Too many requests. Try again shortly." });
     return;
   }
@@ -492,7 +492,7 @@ const EMAIL_DEFLECT_LINES = [
 
 router.post("/chat/pablo/screen-email", async (req: Request, res: Response) => {
   const ip = req.ip || req.socket?.remoteAddress || "unknown";
-  if (!consumeRequestRateLimit(`pablo-email-screen:${ip}`, 10, 60_000)) {
+  if (!(await consumeRequestRateLimit(`pablo-email-screen:${ip}`, 10, 60_000))) {
     res.status(429).json({ error: "Too many requests. Try again shortly." });
     return;
   }

@@ -570,7 +570,7 @@ router.delete("/campaigns/sms/:id", async (req: Request, res: Response) => {
 router.post("/campaigns/sms/:id/send", async (req: Request, res: Response) => {
   const userId = await requireSmsMarketingAccess(req, res);
   if (!userId) return;
-  if (!consumeRequestRateLimit(`sms-campaign-send:${userId}`, 10, 60_000)) {
+  if (!(await consumeRequestRateLimit(`sms-campaign-send:${userId}`, 10, 60_000))) {
     res.status(429).json({ error: "Too many SMS campaign requests. Try again shortly." });
     return;
   }
@@ -811,7 +811,7 @@ router.get("/sms/conversations/:id/messages", async (req: Request, res: Response
 router.post("/sms/send", async (req: Request, res: Response) => {
   const userId = await requireAuth(req, res);
   if (!userId) return;
-  if (!consumeRequestRateLimit(`sms-send:${userId}`, 10, 60_000)) {
+  if (!(await consumeRequestRateLimit(`sms-send:${userId}`, 10, 60_000))) {
     res.status(429).json({ error: "Too many SMS requests. Try again shortly." });
     return;
   }
