@@ -2101,5 +2101,13 @@
       "1999: MIDI instrument input (play and record notes, CC and pitch bend into any lane)",
       "1999: original engine packs — FM6, ANALOG, ACID, KIT 8, KIT 9, BREAKS — with presets"
     ]
+  },
+  {
+    "version": "v24.9",
+    "date": "2026-12-14",
+    "commitHash": "6fe04d8f8bba2c288ebd690400dc0d37a11e5579",
+    "changes": [
+      "THE FIELD: Market Maker Simulator inside PABLO PRIME, an educational options hedging simulation logged to the Data Vault"
+    ]
   }
 ]
