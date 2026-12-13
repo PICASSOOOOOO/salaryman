@@ -23,6 +23,7 @@ salaryman.io, by Picasso AI LLC. Read this before every task.
 ## Hosting
 Moving off Replit to Cloudflare + Render. Replit is a stopgap until the new host is tested.
 Don't add new Replit-only dependencies.
+- **Required:** the Mac mini host must work offline-first: see [docs/hosting/mac-mini-offline-first.md](docs/hosting/mac-mini-offline-first.md).
 
 ## Main features
 - **THE OFFICE:** the homepage after the intro page. It's the workspace: 9-grid widgets, START WORK menu.
