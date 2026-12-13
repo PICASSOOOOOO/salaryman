@@ -12,7 +12,8 @@ vi.mock("wouter", () => ({
   useLocation: () => [locationState.location, locationState.navigate],
 }));
 
-import { PabloAutomationNav } from "./PabloAutomationNav";
+import { PabloAutomationNav, visiblePabloAutomationCapabilities } from "./PabloAutomationNav";
+import { isFieldEnabled } from "@/field/release";
 
 describe("PABLO PRIME capability navigation", () => {
   let container: HTMLDivElement;
@@ -31,11 +32,18 @@ describe("PABLO PRIME capability navigation", () => {
     container.remove();
   });
 
-  it("shows all four capabilities inside one accessible feature navigation", () => {
+  it("lists THE FIELD only on PTU builds", () => {
+    expect(visiblePabloAutomationCapabilities(false).map((c) => c.id)).toEqual(["workflows", "agents", "ads", "secretary"]);
+    expect(visiblePabloAutomationCapabilities(true).map((c) => c.id)).toContain("field");
+    expect(isFieldEnabled({ PROD: true, VITE_GAME_RELEASE_CHANNEL: "" })).toBe(false);
+    expect(isFieldEnabled({ PROD: true, VITE_GAME_RELEASE_CHANNEL: "ptu" })).toBe(true);
+  });
+
+  it("shows every visible capability inside one accessible feature navigation", () => {
     act(() => root.render(<PabloAutomationNav />));
 
     expect(container.querySelector('[aria-label="PABLO PRIME features"]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-testid^="pablo-automation-"]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-testid^="pablo-automation-"]')).toHaveLength(visiblePabloAutomationCapabilities().length);
     expect(container.querySelector('[data-testid="pablo-automation-workflows"]')?.getAttribute("aria-current"))
       .toBe("page");
   });

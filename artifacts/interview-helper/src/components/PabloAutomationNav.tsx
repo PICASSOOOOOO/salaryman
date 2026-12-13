@@ -1,11 +1,20 @@
 import { useLocation } from "wouter";
+import { FIELD_ENABLED } from "@/field/release";
 
 export const PABLO_AUTOMATION_CAPABILITIES = [
   { id: "workflows", path: "/business/autopilot?cap=workflows", label: "WORKFLOWS" },
   { id: "agents", path: "/business/autopilot?cap=agents", label: "AI AGENTS" },
   { id: "ads", path: "/business/autopilot?cap=ads", label: "AD BOTS" },
   { id: "secretary", path: "/business/autopilot?cap=secretary", label: "AI SECRETARY" },
+  { id: "field", path: "/business/autopilot?cap=field", label: "THE FIELD" },
 ] as const;
+
+export type PabloAutomationCapabilityItem = typeof PABLO_AUTOMATION_CAPABILITIES[number];
+
+// THE FIELD is PTU only; PU builds never list it.
+export function visiblePabloAutomationCapabilities(fieldEnabled = FIELD_ENABLED): PabloAutomationCapabilityItem[] {
+  return PABLO_AUTOMATION_CAPABILITIES.filter((item) => fieldEnabled || item.id !== "field");
+}
 
 export type PabloAutomationCapability = typeof PABLO_AUTOMATION_CAPABILITIES[number]["id"];
 
@@ -28,7 +37,7 @@ export function PabloAutomationNav({
   const pathname = location.split(/[?#]/, 1)[0];
   const queryCapability = new URLSearchParams(location.split("?")[1] ?? "").get("cap");
   const activeId = activeCapability
-    ?? (PABLO_AUTOMATION_CAPABILITIES.some((item) => item.id === queryCapability)
+    ?? (visiblePabloAutomationCapabilities().some((item) => item.id === queryCapability)
       ? queryCapability as PabloAutomationCapability
       : LEGACY_CAPABILITY_PATHS[pathname]);
 
@@ -38,7 +47,7 @@ export function PabloAutomationNav({
         aria-label="PABLO PRIME features"
         className="flex min-w-max gap-2 border-b border-[#D8D1C3] pb-2"
       >
-        {PABLO_AUTOMATION_CAPABILITIES.map((capability) => {
+        {visiblePabloAutomationCapabilities().map((capability) => {
           const active = activeId === capability.id;
           return (
             <button
