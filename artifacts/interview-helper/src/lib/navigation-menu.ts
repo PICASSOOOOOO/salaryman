@@ -190,23 +190,6 @@ export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMen
     ],
   },
   {
-    id: "creative",
-    label: "MAKE & BUILD",
-    priority: 0,
-    entries: [
-      appEntry("creative", { path: "/creative/design", label: "PISE", hint: "DESIGN WORKSPACE" }),
-      hemingway,
-      creative1999,
-      hummingbird,
-    ],
-  },
-  {
-    id: "marketing",
-    label: "REACH & GROW",
-    priority: 0,
-    entries: [appEntry("marketing", { path: "/marketing/command", hint: "SOCIAL & CAMPAIGNS" })],
-  },
-  {
     id: "settings",
     label: "SETTINGS",
     priority: 0,

@@ -396,42 +396,7 @@ export default function WorkspaceHome() {
     return () => query.removeEventListener("change", update);
   }, []);
 
-  useEffect(() => {
-    if (!featurePickerOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setFeaturePickerOpen(false);
-      setFeaturePickerTarget(null);
-      featurePickerButtonRef.current?.focus();
-    };
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (featurePickerRef.current?.contains(target) || featurePickerButtonRef.current?.contains(target)) return;
-      setFeaturePickerOpen(false);
-      setFeaturePickerTarget(null);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    document.addEventListener("pointerdown", closeOnOutsideClick);
-    return () => {
-      window.removeEventListener("keydown", closeOnEscape);
-      document.removeEventListener("pointerdown", closeOnOutsideClick);
-    };
-  }, [featurePickerOpen]);
-
   const featureByPath = useMemo(() => new Map(features.map((feature) => [feature.path, feature])), [features]);
-  const normalizedFeatureSearch = featureSearch.trim().toLowerCase();
-  const visibleFeatureGroups = useMemo(() => {
-    if (!normalizedFeatureSearch) return featureGroups;
-    return featureGroups
-      .map((group) => ({
-        ...group,
-        features: group.features.filter((feature) =>
-          feature.label.toLowerCase().includes(normalizedFeatureSearch),
-        ),
-      }))
-      .filter((group) => group.features.length > 0);
-  }, [featureGroups, normalizedFeatureSearch]);
   const activePath = transientFeaturePath ?? (activeSlot === null ? null : slots[activeSlot]);
   const activeFeature = activePath ? featureByPath.get(activePath) : undefined;
   const boundedMobileSlot = Math.min(mobileSlot, slots.length - 1);
@@ -579,7 +544,6 @@ export default function WorkspaceHome() {
           </span>
         )}
         <button
-          ref={featurePickerButtonRef}
           type="button"
           className="workspace-toolbar-button workspace-toolbar-button--labeled"
           onClick={openFeaturePicker}
