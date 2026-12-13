@@ -1,0 +1,13 @@
+import floor06 from "./data/floor-06.json";
+import tiles from "./data/tiles.json";
+import { loadFloor } from "./engine/world";
+import type { Floor, FloorData, TileSet } from "./engine/types";
+
+/** The only place that binds JSON content to the engine. */
+export const TILESET = tiles as TileSet;
+export const FLOORS: Record<string, FloorData> = { [floor06.id]: floor06 as FloorData };
+export const START_FLOOR_ID = floor06.id;
+
+export function loadStartFloor(): Floor {
+  return loadFloor(FLOORS[START_FLOOR_ID], TILESET);
+}
