@@ -2092,5 +2092,14 @@
     "changes": [
       "Require a dedicated key per encryption helper; version bot ciphertext"
     ]
+  },
+  {
+    "version": "v24.8",
+    "date": "2026-12-13",
+    "commitHash": "a8af369cfc2b75be5985bc284e8be638658fe284",
+    "changes": [
+      "1999: MIDI instrument input (play and record notes, CC and pitch bend into any lane)",
+      "1999: original engine packs — FM6, ANALOG, ACID, KIT 8, KIT 9, BREAKS — with presets"
+    ]
   }
 ]
