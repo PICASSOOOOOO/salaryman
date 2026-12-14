@@ -2150,5 +2150,13 @@
     "changes": [
       "1999 has a black background again, so its text is readable"
     ]
+  },
+  {
+    "version": "v25.5",
+    "date": "2026-12-14",
+    "commitHash": "2a73a5cd6ac0b3077f4a792c47c74e85cfa63f99",
+    "changes": [
+      "New Feedback page, linked next to Terms and Privacy: tell us if you use salaryman and what to fix"
+    ]
   }
 ]
