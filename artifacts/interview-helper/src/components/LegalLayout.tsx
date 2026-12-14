@@ -1,6 +1,7 @@
-import { ReactNode } from "react";
+import { Fragment, ReactNode } from "react";
 import { useLocation } from "wouter";
 import { ChevronLeft, Scale } from "lucide-react";
+import { FEEDBACK_ENABLED } from "@/pages/feedback/release";
 
 const LEGAL_LINKS = [
   { path: "/legal", label: "Legal Terminal" },
@@ -90,13 +91,19 @@ export function LegalLayout({ title, lastUpdated, children }: LegalLayoutProps) 
           </p>
           <div className="flex flex-wrap justify-center gap-4 text-[10px] text-zinc-700">
             {LEGAL_LINKS.filter(l => l.path !== "/legal").map((link) => (
-              <button
-                key={link.path}
-                onClick={() => navigate(link.path)}
-                className="hover:text-sky-500/70 transition-colors"
-              >
-                {link.label}
-              </button>
+              <Fragment key={link.path}>
+                <button
+                  onClick={() => navigate(link.path)}
+                  className="hover:text-sky-500/70 transition-colors"
+                >
+                  {link.label}
+                </button>
+                {FEEDBACK_ENABLED && link.path === "/legal/privacy" && (
+                  <button onClick={() => navigate("/feedback")} className="hover:text-sky-500/70 transition-colors">
+                    Feedback
+                  </button>
+                )}
+              </Fragment>
             ))}
           </div>
         </footer>

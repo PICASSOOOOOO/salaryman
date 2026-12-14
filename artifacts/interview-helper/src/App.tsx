@@ -38,6 +38,7 @@ import { NavBar } from "@/components/NavBar";
 import AlphaWipeBanner from "@/components/AlphaWipeBanner";
 import { isTutorialDone, isPasscodeUnlocked } from "@/lib/tutorial-progress";
 import { isGameReleaseLocked } from "@/lib/game-release";
+import { FEEDBACK_ENABLED } from "@/pages/feedback/release";
 import {
   readLocalStoryActive,
   readStoryBeginIntent,
@@ -177,6 +178,8 @@ const MeetPage = lazy(() => import("@/pages/MeetPage"));
 const MeetLaunchPage = lazy(() => import("@/pages/MeetLaunchPage"));
 const AdminTickets = lazy(() => import("@/pages/AdminTickets"));
 const FeedbackAdmin = lazy(() => import("@/pages/FeedbackAdmin"));
+const SiteFeedbackAdmin = lazy(() => import("@/pages/SiteFeedbackAdmin"));
+const FeedbackPage = lazy(() => import("@/pages/feedback/FeedbackPage"));
 const ArtLibrary = lazy(() => import("@/pages/ArtLibrary"));
 const CutscenePage = lazy(() => import("@/pages/CutscenePage"));
 const BotVendingMachine = lazy(() => import("@/pages/BotVendingMachine"));
@@ -598,6 +601,7 @@ function AppShell() {
               </FeatureAuthGate>
             )}</Route>
             <Route path="/profile/admin/feedback" component={FeedbackAdmin} />
+            <Route path="/profile/admin/site-feedback" component={SiteFeedbackAdmin} />
             <Route path="/profile/admin/alpha">{() => (
               <FeatureAuthGate context="Sign in to access alpha program administration.">
                 <AlphaAdmin />
@@ -875,6 +879,7 @@ function AppShell() {
 
             {/* LEGAL pages */}
             <Route path="/legal" component={LegalHub} />
+            {FEEDBACK_ENABLED && <Route path="/feedback" component={FeedbackPage} />}
             <Route path="/legal/terms" component={LegalTerms} />
             <Route path="/legal/privacy" component={LegalPrivacy} />
             <Route path="/legal/contact" component={LegalContact} />

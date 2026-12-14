@@ -67,6 +67,7 @@ export * from "./business-snapshots";
 export * from "./enterprise-financials";
 export * from "./tickets";
 export * from "./feedback-reports";
+export * from "./feedback";
 export * from "./bots";
 export * from "./pablo-memories";
 export * from "./pablo-commands";

@@ -161,7 +161,7 @@ interface UserDetail {
   saves: { id: number; charName: string; charClass: string; level: number; salary: number; lastZone: string | null; playtime: number }[];
 }
 
-type AdminTab = 'analytics' | 'pulse' | 'monitoring' | 'construction' | 'shopstaff' | 'users' | 'orgs' | 'config' | 'toggles' | 'broadcast' | 'reports' | 'bans' | 'audit' | 'security' | 'alpha' | 'phones' | 'costs' | 'status' | 'salaryqual' | 'citizenship' | 'credit';
+type AdminTab = 'analytics' | 'pulse' | 'monitoring' | 'construction' | 'shopstaff' | 'users' | 'orgs' | 'config' | 'toggles' | 'broadcast' | 'reports' | 'bans' | 'audit' | 'security' | 'alpha' | 'phones' | 'costs' | 'status' | 'salaryqual' | 'citizenship' | 'credit' | 'feedback';
 
 interface SalaryQualRow {
   id: number;
@@ -836,6 +836,7 @@ export default function AdminPanel() {
     // notes, status filters). The tab is just a launcher into it so admins
     // don't have to know the URL.
     if (tab === 'alpha') { navigate('/profile/admin/alpha'); return; }
+    if (tab === 'feedback') { navigate('/profile/admin/site-feedback'); return; }
     navigate(tab === 'analytics' ? '/profile/admin' : `/profile/admin?tab=${tab}`);
   }, [navigate]);
 
@@ -1257,6 +1258,7 @@ export default function AdminPanel() {
     { key: 'config', label: 'SYSTEM CONFIG', icon: Settings },
     { key: 'broadcast', label: 'BROADCAST', icon: Megaphone },
     { key: 'reports', label: 'REPORTS', icon: MessageSquareWarning },
+    { key: 'feedback', label: 'SITE FEEDBACK', icon: MessageSquareWarning },
     { key: 'bans', label: 'BANS', icon: AlertTriangle },
     { key: 'audit', label: 'AUDIT LOG', icon: ScrollText },
     { key: 'security', label: 'EMAIL SECURITY', icon: ShieldAlert },
