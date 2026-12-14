@@ -123,6 +123,7 @@ const ProductionStudio = lazy(() => import("@/pages/ProductionStudio"));
 const SceneComposer = lazy(() => import("@/pages/SceneComposer"));
 
 const LegalHub = lazy(() => import("@/pages/legal/LegalHub"));
+const UpdatesPage = lazy(() => import("@/pages/UpdatesPage"));
 const LegalTerms = lazy(() => import("@/pages/legal/TermsOfService"));
 const LegalPrivacy = lazy(() => import("@/pages/legal/PrivacyPolicy"));
 const LegalContact = lazy(() => import("@/pages/legal/ContactPage"));
@@ -838,6 +839,7 @@ function AppShell() {
             <Route path="/legal/terms" component={LegalTerms} />
             <Route path="/legal/privacy" component={LegalPrivacy} />
             <Route path="/legal/contact" component={LegalContact} />
+            <Route path="/updates" component={UpdatesPage} />
             <Route path="/legal/refunds" component={LegalRefunds} />
             <Route path="/legal/returns" component={LegalReturns} />
             <Route path="/legal/cancellation" component={LegalCancellation} />

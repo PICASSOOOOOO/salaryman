@@ -2100,14 +2100,11 @@
     "version": "v24.6",
     "date": "2026-12-11",
     "changes": [
-      "Prepare Render cutover with R2 object storage, Clerk authentication bridge, direct Resend delivery, and operator-focused cutover instructions",
-      "Prefer hybrid post-quantum outbound TLS, add Cloudflare-aware security headers and secure cookies, and encrypt selected sensitive application records",
-      "Add batched encryption-key rotation and legacy credential backfill tooling, redact sensitive logs and errors, and withhold stored PABLO memory from AI prompts",
-      "Document encryption scope, key rotation, post-quantum limits, and remaining classical device boundaries",
-      "Show the shared ALPHA v24.6 badge without release-channel labels and block release builds from uncommitted worktrees",
-      "Hide AdSense banner and Advertisement label until Google fills the slot, prevent duplicate pushes, and verify root /ads.txt",
-      "Strip Replit telemetry script tags before render and lighten the homepage by deferring PabloTerminal, PabloNebula3D, and soundEngine, dropping the unused Inter font request, and deduplicating /api/auth/user",
-      "Add Grey glyph language to Home and Classroom translators"
+      "Strengthened post-quantum encryption for outgoing connections to external services",
+      "Completed a security sweep with shared rate limits across servers and patched dependencies",
+      "Added a site-wide legal footer linking to Terms, Privacy, and SMS policy, with the business address",
+      "Prepared faster, more reliable hosting on Render",
+      "Added an Updates page listing releases and patches"
     ]
   }
 ]

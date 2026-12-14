@@ -36,6 +36,7 @@ describe("SiteFooter", () => {
       { label: "Privacy", href: "/legal/privacy" },
       { label: "SMS terms", href: "/sms-disclaimer" },
       { label: "Contact", href: "/legal/contact" },
+      { label: "Updates", href: "/updates" },
     ]);
   });
 });
