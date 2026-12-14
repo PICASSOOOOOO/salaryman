@@ -239,6 +239,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.8;
     host.appendChild(renderer.domElement);
     renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
@@ -262,9 +263,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       c.width = 512;
       c.height = 512;
       const g = c.getContext("2d")!;
-      g.fillStyle = "#101318";
+      g.fillStyle = "#1c222c";
       g.fillRect(0, 0, 512, 512);
-      g.strokeStyle = "#252a34";
+      g.strokeStyle = "#3a4252";
       g.lineWidth = 3;
       for (let i = 0; i <= 512; i += 64) {
         g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
@@ -280,7 +281,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     floor.position.set(W / 2, 0, H / 2);
     scene.add(floor);
 
-    const wallM = mat(0x2a2d38);
+    const wallM = mat(0x3c4150);
     floorRows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         if (row[x] !== "#") continue;
@@ -301,10 +302,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     sign.position.set(W / 2, 3.4, 1.1);
     scene.add(sign);
 
-    scene.add(new THREE.AmbientLight(0x223040, 0.9));
-    scene.add(new THREE.HemisphereLight(0x5a6a88, 0x0a0a12, 0.5));
+    scene.add(new THREE.AmbientLight(0x3a4a66, 3.2));
+    scene.add(new THREE.HemisphereLight(0x8aa0cc, 0x101018, 2.2));
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {
-      const l = new THREE.PointLight(c, i, d, 1.6);
+      const l = new THREE.PointLight(c, i * 12, d * 1.6, 1.2);
       l.position.set(x, y, z);
       scene.add(l);
       return l;
@@ -442,7 +443,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       const pp = rigs.get("__player")!.group.position;
       playerLight.position.set(pp.x, 2.6, pp.z + 0.6);
-      const dist = 16 / Math.max(0.5, p.zoom);
+      const dist = 13 / Math.max(0.5, p.zoom);
       camera.position.set(pp.x, dist * 0.85, pp.z + dist * 0.62);
       camera.lookAt(pp.x, 0.6, pp.z);
       renderer.setRenderTarget(target);
