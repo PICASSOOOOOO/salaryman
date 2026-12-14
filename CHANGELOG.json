@@ -2117,5 +2117,14 @@
     "changes": [
       "Free features open without signing in; paid features show a pop-up with log in and upgrade"
     ]
+  },
+  {
+    "version": "v25.1",
+    "date": "2026-12-14",
+    "commitHash": "5f16d7291a0a67b96697debc671557f5babffbd3",
+    "changes": [
+      "Payphone and PABLO DECK show the paid pop-up",
+      "Live Listen, Screen Scan and Say This are labelled as part of PABLO PRIME"
+    ]
   }
 ]
