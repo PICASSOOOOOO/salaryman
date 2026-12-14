@@ -2126,5 +2126,13 @@
       "Payphone and PABLO DECK show the paid pop-up",
       "Live Listen, Screen Scan and Say This are labelled as part of PABLO PRIME"
     ]
+  },
+  {
+    "version": "v25.2",
+    "date": "2026-12-14",
+    "commitHash": "a33ac20216042e61ee8e9cbde8214027ccb807bc",
+    "changes": [
+      "The music feature is named 1999 everywhere"
+    ]
   }
 ]
