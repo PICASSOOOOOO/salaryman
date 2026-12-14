@@ -1,22 +1,31 @@
-const PUBLIC_EXACT_PATHS = new Set([
-  "/",
-  "/landing",
-  "/sign-in",
-  "/sign-up",
-  "/pricing",
-  "/alpha",
-  "/pablo",
-  "/pablo/",
-  "/pablo/promo",
-  "/legal",
-  "/sms-opt-in",
-  "/sms-disclaimer",
-]);
+import type { FeatureKey } from "@/hooks/use-plan";
 
-export function requiresAppSignIn(pathname: string): boolean {
+/**
+ * Site rule: no sign-in gate unless the feature is paid or needs saved user data.
+ * - free:    opens for everyone (the default).
+ * - account: needs the user's own saved data; shows the sign-in screen when signed out.
+ * - paid:    shows the paid pop-up (log in / upgrade) until the plan includes it.
+ * Pages that keep their own records (accounting, CRM, documents…) gate themselves.
+ */
+export type RouteAccess =
+  | { kind: "free" }
+  | { kind: "account" }
+  | { kind: "paid"; featureKey: FeatureKey; feature: string };
+
+const PAID_ROUTES: { prefix: string; featureKey: FeatureKey; feature: string }[] = [
+  { prefix: "/phone", featureKey: "phone_system", feature: "CALLL HOME" },
+  { prefix: "/business/autopilot", featureKey: "claw_bot", feature: "PABLO PRIME" },
+];
+
+// Routes with no page-level gate of their own that only make sense for an account.
+const ACCOUNT_ROUTES = ["/settings", "/onboarding", "/profile/admin", "/profile/moderator"];
+
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+
+export function routeAccess(pathname: string): RouteAccess {
   const path = pathname.split("?")[0] || "/";
-  if (PUBLIC_EXACT_PATHS.has(path)) return false;
-  if (path.startsWith("/sign-in/") || path.startsWith("/sign-up/")) return false;
-  if (path.startsWith("/legal/")) return false;
-  return true;
+  const paid = PAID_ROUTES.find((r) => under(path, r.prefix));
+  if (paid) return { kind: "paid", featureKey: paid.featureKey, feature: paid.feature };
+  if (ACCOUNT_ROUTES.some((prefix) => under(path, prefix))) return { kind: "account" };
+  return { kind: "free" };
 }

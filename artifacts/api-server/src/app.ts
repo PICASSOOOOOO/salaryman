@@ -8,6 +8,7 @@ import { authMiddleware } from "./middlewares/authMiddleware";
 import { logger } from "./lib/logger";
 import { isPabloRequestId, safePabloErrorFields } from "./lib/pablo-chat-diagnostics";
 import router from "./routes";
+import { isLocalDevLoginEnabled, localDevLoginRouter } from "./lib/local-dev-login";
 import sitesProxyRouter from "./sites-proxy";
 
 declare global {
@@ -85,6 +86,9 @@ app.get("/ws", (_req, res) => {
 });
 
 app.use(authMiddleware);
+
+// Local machines only (LOCAL_DEV_LOGIN=1, no Replit env): Replit OIDC cannot call back to localhost.
+if (isLocalDevLoginEnabled()) app.use("/api", localDevLoginRouter());
 
 app.use("/api", router);
 

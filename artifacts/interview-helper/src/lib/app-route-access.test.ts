@@ -1,24 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { requiresAppSignIn } from "./app-route-access";
+import { routeAccess } from "./app-route-access";
 
-describe("application route sign-in boundary", () => {
-  it("keeps account entry and public information available", () => {
-    for (const path of ["/", "/sign-in", "/sign-up", "/pricing", "/alpha", "/pablo", "/pablo/", "/legal/privacy", "/sms-opt-in", "/sms-opt-in?source=terms", "/sms-disclaimer", "/sms-disclaimer?source=terms"]) {
-      expect(requiresAppSignIn(path)).toBe(false);
+describe("application route access", () => {
+  it("opens free features without sign-in", () => {
+    for (const path of ["/", "/pablo", "/console", "/tower", "/desktop", "/office", "/1999", "/creative/writer", "/workspace", "/pricing", "/legal/privacy", "/sms-opt-in?source=terms"]) {
+      expect(routeAccess(path).kind).toBe("free");
     }
   });
 
-  it("requires sign-in for feature routes and account onboarding", () => {
-    for (const path of [
-      "/workspace",
-      "/business/autopilot",
-      "/phone",
-      "/onboarding",
-      "/settings",
-      "/desktop",
-      "/download",
-    ]) {
-      expect(requiresAppSignIn(path)).toBe(true);
+  it("marks paid features with their plan feature", () => {
+    expect(routeAccess("/phone")).toEqual({ kind: "paid", featureKey: "phone_system", feature: "CALLL HOME" });
+    expect(routeAccess("/phone/dialer")).toMatchObject({ kind: "paid", featureKey: "phone_system" });
+    expect(routeAccess("/business/autopilot?cap=field")).toEqual({ kind: "paid", featureKey: "claw_bot", feature: "PABLO PRIME" });
+    expect(routeAccess("/phonebook").kind).toBe("free");
+  });
+
+  it("keeps account-only routes behind sign-in", () => {
+    for (const path of ["/settings", "/settings/os", "/onboarding", "/profile/admin", "/profile/admin/tickets", "/profile/moderator"]) {
+      expect(routeAccess(path).kind).toBe("account");
     }
   });
 });
