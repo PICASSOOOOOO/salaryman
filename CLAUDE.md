@@ -58,7 +58,15 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Self-contained:** every SALARYMAN setting and feature lives inside the SALARYMAN widget and is found nowhere else
   on the site: no menu entries, pages, settings or shortcuts for it outside the widget.
 - Web-only until salaryman is funded for a Steam version. Build it as the base code for that future game.
-- **Look:** 2D overhead, green-on-black monochrome ASCII. Simple shapes. Styled differently from every other widget.
+- **Look:** Zelda-style 3/4 top-down, dense full-color ASCII in a solarpunk-cyberpunk palette (black base, neon magenta and cyan,
+  amber light, lush greenery). Render a lit scene first, then post-process it to ASCII: small cells, glyph by brightness,
+  each glyph keeps its cell's color. Floors are large (10,000 px+) with a following, zoomable camera. Styled differently
+  from every other widget.
+- **Labels:** name tags only over real human players. NPCs and objects are recognized by their looks alone.
+- **HUD:** amber overlay, no boxes: stamina hearts, Ƒ cash bar, time; a tap opens net worth, credit, org and job title.
+  Small borderless minimap. Controls are never shown on screen (WASD, E to act, tap to walk, pinch or wheel to zoom).
+- **Cutscenes:** large shaded ASCII portraits that match the in-world character, with expressions (professional, happy,
+  sad, mad, nervous, surprised), both eyes blinking together, still heads, and a mood color per line.
 - **Player:** starts as a simple object, then picks girl or boy in formal dress. Keep it practical.
 - **NPCs:** each has an ASCII-art profile picture in the same style, shown beside their lines in a dialog box.
 - **Terminals:** in-sim terminals open the SALARYMAN widget's own settings and features, inside the widget.
