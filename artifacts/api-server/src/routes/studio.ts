@@ -865,7 +865,7 @@ setInterval(cleanupExpiredFiles, 24 * 60 * 60 * 1000);
 // ─── POST /studio/terrence-assist ─────────────────────────────────────────
 // Live music-bot assistant. Streams advice from TERRENCE (the marketplace
 // music-producer bot) into a floating drawer that can be mounted anywhere
-// in the creative tabs (WriterStudio, SoundLab, etc). The client should
+// in the creative tabs (WriterStudio, 1999, etc). The client should
 // only mount the drawer for users who own TERRENCE; the endpoint itself is
 // also requireClaw-gated so a curious caller still hits the same paywall.
 router.post("/studio/terrence-assist", requireClaw, async (req: Request, res: Response) => {
@@ -874,7 +874,7 @@ router.post("/studio/terrence-assist", requireClaw, async (req: Request, res: Re
   const str = (v: unknown, dflt = ''): string => typeof v === 'string' ? v : dflt;
 
   const message      = str(body.message);
-  const surface      = str(body.surface, 'studio');   // 'writer' | 'soundlab' | 'studio'
+  const surface      = str(body.surface, 'studio');   // 'writer' | '1999' | 'studio'
   const genre        = str(body.genre, 'rap');
   const bpm          = Math.max(40, Math.min(220, Number(body.bpm) || 90));
   const timeSig      = str(body.timeSignature, '4/4');
@@ -893,7 +893,7 @@ router.post("/studio/terrence-assist", requireClaw, async (req: Request, res: Re
 
   const surfaceCtx =
     surface === 'writer'   ? 'The user is in the HEMINGWAY writer studio working on lyrics. Keep advice tight and quotable — they may paste your lines straight into a verse.' :
-    surface === 'soundlab' ? 'The user is at the 1999 synth + sequencer. Talk synthesis, mix, sound-design, drum patterns. Reference knobs (cutoff, resonance, attack) when relevant.' :
+    surface === '1999' ? 'The user is at the 1999 synth + sequencer. Talk synthesis, mix, sound-design, drum patterns. Reference knobs (cutoff, resonance, attack) when relevant.' :
                              'The user is in TERRENCE\'S studio control room — they can see the console. Be expansive when they ask big questions; be surgical when they point at a fader.';
 
   const ctxLines = [

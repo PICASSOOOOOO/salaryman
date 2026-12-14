@@ -36,6 +36,23 @@ Don't add new Replit-only dependencies.
 - Show only current labels. Old codenames are archived in code, never shown on the site.
 - No duplicates: every feature has one home.
 
+## NAMING
+Official feature names. Use exactly these in labels, titles, routes, changelogs and messages to the user.
+Never name a feature after its source file or an internal identifier (e.g. `SoundLab.tsx` is **1999**, not "Sound Lab").
+If a feature isn't on this list, ask for its name instead of inventing one.
+- **SALARYMAN**: the office sim widget (also the site/company brand, salaryman.io).
+- **THE OFFICE**: the workspace homepage (9-grid widgets, START WORK).
+- **CALLL HOME**: calling, SMS and CRM (three Ls). Includes Payphone.
+- **PABLO AI**: the chat.
+- **PABLO PRIME**: the automation bot. Includes Live Listen, Screen Scan and Say This.
+- **PABLO DECK**: the app developer (old name Cyber Deck).
+- **THE FIELD**: the trading package, a section inside PABLO PRIME.
+- **1999**: the music feature (synths, sequencer, stems). Route `/1999`.
+- **HUMMINGBIRD**: the site-wide music player and the user's music library.
+- **PISE**: the video studio. Content Studio, Video Analyzer and Scene Composer fold into it.
+- **HEMINGWAY**: the writing studio.
+- **Data Vault**: the user's files and knowledge.
+
 ## SALARYMAN — the office sim
 - **A new widget named SALARYMAN** in THE OFFICE. PTU only for now, behind a PTU-only flag. PU must not load it.
 - **Self-contained:** every SALARYMAN setting and feature lives inside the SALARYMAN widget and is found nowhere else
