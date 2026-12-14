@@ -101,17 +101,13 @@ export type SimEvent =
   | { type: "stood"; entityId: string };
 
 export type TowerBusinessType = "shop" | "service" | "office";
+export type TowerFloorId = `${number}`;
+export type TowerBasementId = "B1" | "B2" | "B3" | "B4" | "B5" | "B6";
 
 export type TowerSlotOwner =
   | { kind: "npc"; npcId: string }
   | { kind: "player"; userId: string }
   | { kind: "vacant" };
-
-export type TowerInventoryItem = {
-  id: string;
-  name: string;
-  priceFiat: number;
-};
 
 export type TowerBusiness = {
   id: string;
@@ -119,14 +115,13 @@ export type TowerBusiness = {
   name: string;
   ownerNpcId: string;
   type: TowerBusinessType;
-  inventory: TowerInventoryItem[];
-  widgetId?: string;
 };
 
 export type TowerUnitSlot = {
   id: string;
-  floorId: string;
-  size: { widthM: number; depthM: number };
+  floorId: TowerFloorId;
+  unitNumber: number;
+  sizeSqM: number;
   rentFiatPerDay: number;
   buyPriceFiat: number;
   owner: TowerSlotOwner;
@@ -134,48 +129,29 @@ export type TowerUnitSlot = {
   hallwayAccess: { cellId: string; doorId: string };
 };
 
-export type TowerFloor = {
-  id: string;
-  label: string;
-  slotIds: string[];
-  playerStartSlotId?: string;
-  publicFixtures?: TowerPublicFixture[];
-};
-
-export type TowerProgressionStep = {
-  id: "organization" | "office";
-  order: 1 | 2;
-  actions: Array<"found" | "join" | "rent" | "buy">;
-  priority: "foundation-and-management" | "workspace";
-  prerequisiteStepId?: "organization";
-};
-
-export type TowerPublicWorkspace = {
-  id: string;
-  floorId: string;
-  providerBusinessId: string;
-  kind: "seat" | "terminal";
-  capacity: number;
-  access: "public";
-  activities: ["sit", "work"];
-  privacy: "low";
-  furniturePlacementAllowed: false;
-  rental: {
-    requiresHourlyRental: true;
-    billingUnit: "hour";
-    priceFiatPerUnitPerHour: number;
-    rateShownBeforeRental: true;
-    countdownEnabled: true;
-    autoReleaseAtExpiry: true;
-  };
-};
-
 export type TowerPublicFixture = {
   id: string;
-  kind: "counter";
+  kind: "reception" | "vehicle-dealership-kiosks" | "atm" | "vending-machine" | "payphone";
+  placement: "lobby" | "hallway";
   hallwayCellId: string;
   editable: false;
   ownable: false;
+};
+
+export type TowerFloor = {
+  id: TowerFloorId;
+  label: string;
+  slotIds: string[];
+  publicFixtures?: TowerPublicFixture[];
+};
+
+export type TowerBasement = {
+  id: TowerBasementId;
+  departments: string[];
+  facilities: string[];
+  details: string[];
+  publicRetail: false;
+  serviceElevatorRequiresBuildingStaff: true;
 };
 
 export type TowerCoreElement = {
@@ -193,8 +169,16 @@ export type TowerPublicCell = {
   ownable: false;
 };
 
+export type TowerFloorPlate = {
+  footprintM: { width: number; depth: number };
+  wallServiceCavityM: number;
+  hallwayEntryCellId: string;
+  core: TowerCoreElement[];
+  publicCells: TowerPublicCell[];
+};
+
 export type TowerPlanPurchaseSurface =
-  | { id: "lobby-pablo-prime-counter"; kind: "counter"; floorId: "L"; fixtureId: "pablo-prime-counter" }
+  | { id: "lobby-reception"; kind: "reception"; floorId: "01"; fixtureId: "reception" }
   | { id: "any-in-game-terminal"; kind: "terminal"; scope: "any" };
 
 export type TowerPlanOffer = {
@@ -205,30 +189,49 @@ export type TowerPlanOffer = {
 
 export type TowerPhoneEndpoint = {
   id: string;
-  floorId: string;
-  kind: "desk_phone" | "payphone";
+  floorId: "01";
+  kind: "payphone";
   requiredPlanId: "CALLL HOME";
 };
 
-export type TowerFloorPlate = {
-  hallwayEntryCellId: string;
-  core: TowerCoreElement[];
-  publicCells: TowerPublicCell[];
+export type TowerPublicWorkspace = {
+  id: string;
+  floorId: "06";
+  businessId: string;
+  kind: "public-workspace" | "study-hall";
+  seatCount: number;
+  access: "public";
+  privacy: "low";
+  furniturePlacementAllowed: false;
+  rental: {
+    unit: "seat";
+    billingUnit: "hour";
+    priceFiatPerSeatPerHour: number;
+    rateShownBeforeRental: true;
+    countdownEnabled: true;
+    autoReleaseAtExpiry: true;
+  };
+};
+
+export type TowerGrowthPolicy = {
+  trigger: "all-slots-on-current-top-floor-occupied";
+  action: "open-next-floor";
+  firstNextFloorNumber: 8;
+  slotsPerNewFloor: 8;
+  reuseSharedFloorPlate: true;
+  newBusinessNamesMustBeUnique: true;
 };
 
 export type TowerBuildingData = {
-  id: string;
-  name: string;
+  id: "shadow-tower";
+  name: "Shadow Tower";
   floorPlate: TowerFloorPlate;
   floors: TowerFloor[];
+  basements: TowerBasement[];
+  growthPolicy: TowerGrowthPolicy;
   slots: TowerUnitSlot[];
   businesses: TowerBusiness[];
   phoneEndpoints: TowerPhoneEndpoint[];
   planOffers: TowerPlanOffer[];
-  progression: TowerProgressionStep[];
   publicWorkspaces: TowerPublicWorkspace[];
-  officeOnlyPerks: {
-    requiresOwnedOrRentedOffice: true;
-    perks: Array<"private-desk-phone" | "private-calls" | "team-desks">;
-  };
 };

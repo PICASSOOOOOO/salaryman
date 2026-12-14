@@ -3,7 +3,7 @@ name: Tower business locations and stock
 description: Tower suite capacity and named rosters, plus the no-directory and read-only stock boundaries.
 ---
 
-The approved Tower shop scope is Floors 1–7. Floor 1 is an open lobby with reception and vehicle-dealership kiosks. Floors 2–6 have business suites. Floor 7's confirmed tenants are a florist, gift shop, and laundry. Older Floor 8–12 lists and higher-floor catalog entries are not approval to add or move businesses.
+The initial Tower sim roster opens Floors 1–7. Floor 1 is an open lobby with reception and vehicle-dealership kiosks. Floors 2–6 have the approved business suites below. Floor 7 starts with every slot vacant; do not seed Florist, Gift Shop, Laundry, or Rinse 67 there. When every slot on the current top open floor is occupied, open the next floor with the same floor plate. New businesses on generated floors must be one-of-one and must not duplicate an existing business. Older Floor 8–12 lists are not approval to pre-seed future tenants.
 - Floor 2: cafeteria (Common Table 67), clinic (Lumen Care Clinic), pharmacy (Third Shift Pharmacy), Banco Ombra currency/gold exchange, Pablo Corp Real Estate, fish, furniture, and Mender-9 Terminal Works.
 - Floor 3: phone, liquor/alcohol and cigarettes, office equipment, tools, jewelry/watches and gold exchange, tea, formal clothing, and shoes.
 - Floor 4: music, mirror, lighting, cafe, antique, record, book, and the public-locker shop in Unit 8.
@@ -16,11 +16,11 @@ The approved Tower shop scope is Floors 1–7. Floor 1 is an open lobby with rec
 - Floor 12: printer, soda and candy, hotel, bar, chapel, library, pawn, and museum.
 - B1: administration, shipping, trash, food supply, construction, materials supply, power, and water.
 
-For Tower shop development, keep the roster within Floors 1–7, use exactly one location for each approved business, and consolidate overlapping specialties into existing businesses. Do not infer approval for additional tenants from old floor plans, catalogues, or prior brainstorming.
+For the initial Tower sim data, keep the approved tenant roster on Floors 1–6 and leave all Floor 7 slots vacant. Use exactly one location for each approved business. Only open a later floor after every slot on the current top open floor is occupied; reuse the shared floor plate and require unique new business identities. Do not pre-seed unapproved future tenants from old floor plans, catalogues, or prior brainstorming.
 
 **Why:** The user clarified that shop development should not be working above Floor 7, that each listed shop should be one-of-one and unique, and that floors should be packed.
 
-**How to apply:** Fill available in-scope locations only with approved businesses. Keep unapproved businesses above Floor 7 out of the active roster, merge duplicate specialties, and use the confirmed Floor 7 trio.
+**How to apply:** Preserve the approved Floor 1–6 roster, leave Floor 7 vacant at startup, and model later floor opening as a data rule rather than adding speculative businesses. Keep each generated new business one-of-one.
 
 The Tower has no marketplace or directory. Preserve confirmed core economy,
 infrastructure, niche, and specialized shops as unique rather than duplicating
