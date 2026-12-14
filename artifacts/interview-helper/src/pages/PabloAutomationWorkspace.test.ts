@@ -14,4 +14,9 @@ describe("PABLO PRIME in-page capabilities", () => {
     expect(getPabloAutomationCapability("")).toBe("workflows");
     expect(getPabloAutomationCapability("?cap=unknown")).toBe("workflows");
   });
+
+  it("opens THE FIELD only when the PTU flag is on", () => {
+    expect(getPabloAutomationCapability("?cap=field", true)).toBe("field");
+    expect(getPabloAutomationCapability("?cap=field", false)).toBe("workflows");
+  });
 });

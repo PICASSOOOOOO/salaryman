@@ -437,6 +437,12 @@
 }
 
 @media (max-width: 767px) {
+  .workspace-feature-picker {
+    left: 0.5rem;
+    width: calc(100vw - 1rem);
+    max-height: min(76dvh, 42rem);
+  }
+
   .workspace-home {
     min-height: 100dvh;
     padding: max(0.45rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.55rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));

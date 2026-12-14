@@ -1,7 +1,9 @@
 import { createCipheriv, createDecipheriv, randomBytes, createHmac, timingSafeEqual } from "crypto";
 import { decryptAppData, encryptAppData, isAppDataEnvelope } from "./app-data-crypto";
+import { decryptionKeys, hasDedicatedEncryptionKey, ENCRYPTION_KEY_ENV, requireEncryptionKey } from "./encryption-keys";
 
 const ALGORITHM = "aes-256-gcm";
+export const BOT_CIPHERTEXT_VERSION = "v1";
 let warnedAboutLegacyPlaintext = false;
 
 export type CredentialStorageFormat = "app-v2" | "legacy-encrypted" | "legacy-plaintext";
@@ -12,17 +14,18 @@ export interface DecryptedCredential {
   needsReEncryption: boolean;
 }
 
-function getLegacyEncryptionKey(): Buffer {
-  const key = process.env.BOT_ENCRYPTION_KEY || process.env.SESSION_SECRET;
-  if (!key) {
-    throw new Error("BOT_ENCRYPTION_KEY or SESSION_SECRET must be set for credential encryption");
-  }
-  const hash = createHmac("sha256", "bot-credentials").update(key).digest();
-  return hash;
-}
-
 export function encryptCredentials(plaintext: string): string {
-  return encryptAppData(plaintext, "integration-credentials");
+  if (!hasDedicatedEncryptionKey(ENCRYPTION_KEY_ENV.bot)) {
+    return encryptAppData(plaintext, "integration-credentials");
+  }
+  const iv = randomBytes(12);
+  const cipher = createCipheriv(
+    ALGORITHM,
+    requireEncryptionKey(ENCRYPTION_KEY_ENV.bot, "bot-credentials"),
+    iv,
+  );
+  const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  return [BOT_CIPHERTEXT_VERSION, iv.toString("hex"), cipher.getAuthTag().toString("hex"), encrypted.toString("hex")].join(":");
 }
 
 export function decryptCredentials(ciphertext: string): string {
@@ -34,6 +37,11 @@ export function decryptCredentials(ciphertext: string): string {
     );
   }
   return decoded.plaintext;
+}
+
+export function decryptCredentialsWithStatus(ciphertext: string): { plaintext: string; needsReencryption: boolean } {
+  const decoded = decryptCredentialsWithMetadata(ciphertext);
+  return { plaintext: decoded.plaintext, needsReencryption: decoded.needsReEncryption };
 }
 
 /**
@@ -62,18 +70,23 @@ export function decryptCredentialsWithMetadata(ciphertext: string): DecryptedCre
   if (looksLikeAppEnvelope) throw new Error("Invalid encrypted credential format");
 
   if (parts[0] === "v1") {
-    if (
-      parts.length !== 4
-      || !/^[A-Za-z0-9_-]{16}$/.test(parts[1])
-      || !/^[A-Za-z0-9_-]{22}$/.test(parts[2])
-      || !/^[A-Za-z0-9_-]*$/.test(parts[3])
-    ) {
+    if (parts.length !== 4) {
       throw new Error("Invalid encrypted credential format");
     }
+    if (/^[0-9a-f]{24}$/i.test(parts[1]) && /^[0-9a-f]{32}$/i.test(parts[2]) && /^(?:[0-9a-f]{2})*$/i.test(parts[3])) {
+      return {
+        ...decryptEnvelope(parts[1], parts[2], parts[3], "hex", 12, true),
+        format: "legacy-encrypted",
+      };
+    }
+    if (
+      !/^[A-Za-z0-9_-]{16}$/.test(parts[1])
+      || !/^[A-Za-z0-9_-]{22}$/.test(parts[2])
+      || !/^[A-Za-z0-9_-]*$/.test(parts[3])
+    ) throw new Error("Invalid encrypted credential format");
     return {
-      plaintext: decryptEnvelope(parts[1], parts[2], parts[3], "base64url"),
+      ...decryptEnvelope(parts[1], parts[2], parts[3], "base64url", 12, false),
       format: "legacy-encrypted",
-      needsReEncryption: true,
     };
   }
   if (/^v\d+$/i.test(parts[0])) {
@@ -94,9 +107,8 @@ export function decryptCredentialsWithMetadata(ciphertext: string): DecryptedCre
       throw new Error("Invalid encrypted credential format");
     }
     return {
-      plaintext: decryptEnvelope(parts[1], parts[2], parts[3], "base64url"),
+      ...decryptEnvelope(parts[1], parts[2], parts[3], "base64url", 12, false),
       format: "legacy-encrypted",
-      needsReEncryption: true,
     };
   }
 
@@ -116,9 +128,8 @@ export function decryptCredentialsWithMetadata(ciphertext: string): DecryptedCre
       throw new Error("Invalid legacy encrypted credential format");
     }
     return {
-      plaintext: decryptEnvelope(parts[0], parts[1], parts[2], "hex"),
+      ...decryptEnvelope(parts[0], parts[1], parts[2], "hex", 16, false),
       format: "legacy-encrypted",
-      needsReEncryption: true,
     };
   }
   return {
@@ -133,8 +144,9 @@ function decryptEnvelope(
   tagValue: string,
   encryptedValue: string,
   encoding: "hex" | "base64url",
-): string {
-  const key = getLegacyEncryptionKey();
+  expectedIvLength: number,
+  versioned: boolean,
+): { plaintext: string; needsReEncryption: boolean } {
   const decode = (value: string) => {
     const decoded = Buffer.from(value, encoding);
     if (encoding === "base64url" && decoded.toString("base64url") !== value) {
@@ -145,13 +157,23 @@ function decryptEnvelope(
   const iv = decode(ivValue);
   const authTag = decode(tagValue);
   const encrypted = decode(encryptedValue);
-  const expectedIvLength = encoding === "hex" ? 16 : 12;
   if (iv.length !== expectedIvLength || authTag.length !== 16) {
     throw new Error("Invalid encrypted credential format");
   }
-  const decipher = createDecipheriv(ALGORITHM, key, iv);
-  decipher.setAuthTag(authTag);
-  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
+  let lastError: unknown;
+  for (const { key, legacy } of decryptionKeys(ENCRYPTION_KEY_ENV.bot, "bot-credentials")) {
+    try {
+      const decipher = createDecipheriv(ALGORITHM, key, iv);
+      decipher.setAuthTag(authTag);
+      return {
+        plaintext: Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8"),
+        needsReEncryption: legacy || !versioned,
+      };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError ?? new Error("Stored credential could not be decrypted");
 }
 
 export function generateWebhookSecret(): string {

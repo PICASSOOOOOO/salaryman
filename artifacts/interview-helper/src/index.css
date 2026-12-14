@@ -1432,14 +1432,17 @@ html:has(body.workspace-light) {
 }
 
 /* Absolute browser-wide readability contract. No web route or nested widget
-   may introduce a black/dark panel. Media pixels are left untouched. */
-body.workspace-light *:not(img):not(video):not(canvas):not(svg):not(path):not(circle):not(rect):not(polygon):not(polyline):not(line),
-body.workspace-light *::before,
-body.workspace-light *::after {
+   may introduce a black/dark panel. Media pixels are left untouched.
+   One exception: 1999 (.salary-1999) is a black studio with light type; the
+   light reset must not touch it or its white text lands on cream. :where()
+   keeps the exclusion at zero specificity so other pages resolve as before. */
+body.workspace-light *:where(:not(.salary-1999, .salary-1999 *)):not(img):not(video):not(canvas):not(svg):not(path):not(circle):not(rect):not(polygon):not(polyline):not(line),
+body.workspace-light *:where(:not(.salary-1999, .salary-1999 *))::before,
+body.workspace-light *:where(:not(.salary-1999, .salary-1999 *))::after {
   background-color: transparent;
 }
 
-body.workspace-light :where(h1, h2, h3, h4, p, span, label, button, input, textarea, select, option, a, div) {
+body.workspace-light :where(h1, h2, h3, h4, p, span, label, button, input, textarea, select, option, a, div):where(:not(.salary-1999, .salary-1999 *)) {
   color: inherit;
 }
 
@@ -1579,7 +1582,12 @@ body.workspace-light .sm-orbit-art {
   background-image: radial-gradient(circle at 51% 50%, #dff3e8 0, #fffaf0 42%, #f7f1e7 100%) !important;
 }
 
-body.workspace-light main,
+/* 1999 is black edge to edge, including the space reserved above the page. */
+body.workspace-light:has(.salary-1999) {
+  background-color: #050607 !important;
+}
+
+body.workspace-light main:where(:not(.salary-1999)),
 body.workspace-light [class~="min-h-screen"],
 body.workspace-light [class~="min-h-\[100dvh\]"] {
   background-color: transparent !important;
@@ -1672,7 +1680,7 @@ body.workspace-light [class*="bg-\[\#0"] {
   background-image: none !important;
 }
 
-body.workspace-light :where(button, input, select, textarea, [role="dialog"], [role="menu"]) {
+body.workspace-light :where(button, input, select, textarea, [role="dialog"], [role="menu"]):where(:not(.salary-1999, .salary-1999 *)) {
   color: #111111 !important;
   background-color: #fffaf0 !important;
   border-color: #222222 !important;

@@ -7,17 +7,22 @@ import { PaidAccessNotice, ProGate } from "./ProGate";
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   fetch: vi.fn(),
+  login: vi.fn(),
+  auth: { isAuthenticated: false },
   plan: { isPro: false, isOwner: false, features: new Set<string>(), trials: [], loading: false, loadError: false },
 }));
 vi.mock("wouter", () => ({ useLocation: () => ["/phone", mocks.navigate] }));
 vi.mock("@/hooks/use-plan", () => ({ usePlan: () => mocks.plan, invalidatePlanCache: vi.fn() }));
 vi.mock("@/lib/api-client", () => ({ apiFetch: mocks.fetch }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ ...mocks.auth, login: mocks.login }) }));
 
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   mocks.navigate.mockReset();
+  mocks.login.mockReset();
+  mocks.auth.isAuthenticated = false;
   mocks.fetch.mockReset().mockResolvedValue({
     ok: true,
     json: async () => ({ items: [{ subscriptionFeature: "phone_system", priceUsd: 100 }] }),
@@ -67,5 +72,20 @@ describe("paid access gates", () => {
     await act(async () => root.render(<ProGate featureKey="phone_system">Protected content</ProGate>));
     expect(container.textContent).toContain("Retry access check");
     expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  it("paid pop-up offers LOG IN and UPGRADE when signed out", async () => {
+    await act(async () => root.render(<ProGate feature="PABLO PRIME" featureKey="claw_bot">Protected content</ProGate>));
+    expect(container.querySelector('[data-testid="paid-feature-popup"]')).not.toBeNull();
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="paid-feature-login"]')!.click());
+    expect(mocks.login).toHaveBeenCalled();
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="paid-feature-upgrade"]')!.click());
+    expect(mocks.navigate).toHaveBeenCalledWith("/pricing");
+  });
+  it("paid pop-up drops LOG IN once signed in", async () => {
+    mocks.auth.isAuthenticated = true;
+    await act(async () => root.render(<ProGate feature="PABLO PRIME" featureKey="claw_bot">Protected content</ProGate>));
+    expect(container.querySelector('[data-testid="paid-feature-login"]')).toBeNull();
+    expect(container.querySelector('[data-testid="paid-feature-upgrade"]')).not.toBeNull();
   });
 });

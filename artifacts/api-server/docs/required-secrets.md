@@ -111,10 +111,28 @@ and the deployed client-voice TwiML contract without placing a charged call.
 | `GUSTO_API_KEY` | Real Gusto payroll payouts (currently metadata-only). |
 | `STRIPE_PRICE_SEASON_PASS` | Season-pass price id (else uses default catalog). |
 
+### Stored-credential encryption keys (optional with the app-data keyring)
+
+Each dedicated key encrypts one kind of stored secret. When a dedicated key is
+unset, the helpers use `APP_DATA_ENCRYPTION_KEYRING`, which is already required
+for the v24.7 app-data encryption format. This keeps existing deployments
+working without adding secrets. If you configure dedicated keys, use a long
+random value per key and deployment (e.g. `openssl rand -hex 32`); never reuse
+`SESSION_SECRET`.
+
+| Key | Encrypts |
+| --- | -------- |
+| `BOT_ENCRYPTION_KEY` | Bot, broker, banking (Plaid) and market-data credentials (`lib/bot-crypto.ts`). |
+| `ORG_RECORDS_ENCRYPTION_KEY` | Organization protected records, e.g. tax IDs (`lib/org-protected-records-crypto.ts`). |
+| `SOCIAL_CREDENTIALS_ENCRYPTION_KEY` | Social/marketing OAuth credentials (`lib/social-credentials-crypto.ts`). |
+
+`SESSION_SECRET` is only tried to read older helper-format ciphertext; it is
+never used to encrypt new data. Existing `app:v2` envelopes continue to use the
+key IDs in `APP_DATA_ENCRYPTION_KEYRING` for decryption and rotation.
+
 ### Internal signing secrets (recommended for production)
 | Key | Purpose |
 | --- | ------- |
-| `BOT_ENCRYPTION_KEY` | Encrypt stored bot OAuth credentials. |
 | `BOT_OAUTH_STATE_SECRET`, `OAUTH_STATE_SECRET`, `GUEST_TOKEN_SECRET` | Sign OAuth state / guest tokens. |
 | `OPENCLAW_GATEWAY_TOKEN` | OpenClaw gateway auth. |
 

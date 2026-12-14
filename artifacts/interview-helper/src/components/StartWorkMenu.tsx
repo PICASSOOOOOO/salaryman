@@ -186,7 +186,11 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
       return;
     }
     const currentPath = location.split("?")[0];
-    if (href === "/workspace" || href === "/desktop") {
+    if (!isAuthenticated) {
+      // THE OFFICE grid is saved per account; signed out, open the feature's own route.
+      // Free routes open, paid routes show the paid pop-up (see app-route-access).
+      navigate(href);
+    } else if (href === "/workspace" || href === "/desktop") {
       navigate(href);
     } else if (currentPath === "/workspace") {
       requestWorkspaceFeatureAssignment(href, targetSlot);
@@ -211,8 +215,8 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
 
   return (
     <div className="start-work-control" data-testid="start-work-control">
-      {isAuthenticated ? (
-        <>
+      {/* The menu is navigation: always shown, signed in or not. */}
+      <>
           <button
             ref={triggerRef}
             type="button"
@@ -229,10 +233,12 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
             <span>START WORK</span>
             <ChevronDown aria-hidden="true" />
           </button>
-          <NotificationBell
-            buttonClassName="relative inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded border border-black/15 bg-white px-1.5 text-black transition-colors hover:bg-black/5"
-            iconClassName="h-4 w-4"
-          />
+          {isAuthenticated && (
+            <NotificationBell
+              buttonClassName="relative inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded border border-black/15 bg-white px-1.5 text-black transition-colors hover:bg-black/5"
+              iconClassName="h-4 w-4"
+            />
+          )}
           {open && createPortal(
             <div className="workspace-menu-layer" data-testid="workspace-navigation-menu-layer">
               <button
@@ -306,8 +312,8 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
             </div>,
             document.body,
           )}
-        </>
-      ) : (
+      </>
+      {!isAuthenticated && (
         <Link
           href="/sign-in?returnTo=%2F"
           className="start-work-login home-login-link"

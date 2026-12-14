@@ -189,6 +189,7 @@ export default function WorkspaceHome() {
   const [pabloUnreadCount, setPabloUnreadCount] = useState(0);
   const [syncAttempt, setSyncAttempt] = useState(0);
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
+  const [transientFeaturePath, setTransientFeaturePath] = useState<string | null>(null);
   const [mobileSlot, setMobileSlot] = useState(0);
   const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -396,7 +397,7 @@ export default function WorkspaceHome() {
   }, []);
 
   const featureByPath = useMemo(() => new Map(features.map((feature) => [feature.path, feature])), [features]);
-  const activePath = activeSlot === null ? null : slots[activeSlot];
+  const activePath = transientFeaturePath ?? (activeSlot === null ? null : slots[activeSlot]);
   const activeFeature = activePath ? featureByPath.get(activePath) : undefined;
   const boundedMobileSlot = Math.min(mobileSlot, slots.length - 1);
   const gridColumns = slots.length === 1 ? 1 : slots.length === 2 ? 2 : slots.length === 4 ? 2 : slots.length === 5 || slots.length === 7 || slots.length === 8 ? 6 : 3;

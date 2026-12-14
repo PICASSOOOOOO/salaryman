@@ -2114,5 +2114,12 @@
       "Added email-code and passkey sign-in, optional Google sign-in, and a Replit fallback while keeping existing users on the same account",
       "Turned PABLO voice off by default and added a setting that syncs across devices"
     ]
+  },
+  {
+    "version": "v24.8",
+    "date": "2026-12-14",
+    "changes": [
+      "Added 1999 music tools, THE FIELD market simulation, a new SALARYMAN SIM floor, easier free and paid feature access, a START WORK menu, clearer PABLO PRIME labels, improved PABLO memory and replies, and encryption that works with existing keys"
+    ]
   }
 ]

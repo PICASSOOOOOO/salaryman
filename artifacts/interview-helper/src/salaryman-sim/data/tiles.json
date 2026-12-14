@@ -1,0 +1,15 @@
+{
+  "#": { "kind": "wall", "solid": true, "glyph": "#", "tone": "mid" },
+  ".": { "kind": "floor", "solid": false, "glyph": ".", "tone": "dim" },
+  "+": { "kind": "door", "solid": false, "glyph": "+", "tone": "mid" },
+  "D": { "kind": "desk", "solid": true, "glyph": "=", "tone": "mid" },
+  "T": { "kind": "table", "solid": true, "glyph": "=", "tone": "mid" },
+  "h": { "kind": "chair", "solid": false, "glyph": "h", "tone": "mid" },
+  "R": { "kind": "counter", "solid": true, "glyph": "_", "tone": "mid" },
+  "E": { "kind": "elevator", "solid": true, "glyph": "H", "tone": "bright" },
+  "S": { "kind": "service_elevator", "solid": true, "glyph": "H", "tone": "mid" },
+  "p": { "kind": "plant", "solid": true, "glyph": "%", "tone": "mid" },
+  "A": { "kind": "atm", "solid": true, "glyph": "$", "tone": "mid" },
+  "V": { "kind": "vending_machine", "solid": true, "glyph": "V", "tone": "mid" },
+  "P": { "kind": "pay_phone", "solid": true, "glyph": "&", "tone": "mid" }
+}

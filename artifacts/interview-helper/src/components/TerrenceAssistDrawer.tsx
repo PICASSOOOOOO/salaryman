@@ -1,7 +1,7 @@
 /**
  * TerrenceAssistDrawer — floating, collapsible chat drawer that lets the
  * music-bot TERRENCE coach the player in any creative tab. Mounts in
- * WriterStudio (lyric mode), SoundLab, and TerrenceStudio.
+ * WriterStudio (lyric mode), 1999, and TerrenceStudio.
  *
  * Ownership-gated: we only render the drawer if the player has an active
  * subscription to the TERRENCE marketplace bot. If they don't, we render
@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Mic2, X, Send, Loader2, Lock } from "lucide-react";
 import { apiFetch, apiUrl } from "@/lib/api-client";
 
-type Surface = 'writer' | 'soundlab' | 'studio';
+type Surface = 'writer' | '1999' | 'studio';
 
 interface SessionContext {
   genre?: string;
@@ -257,7 +257,7 @@ function terrenceGreetingFor(surface: Surface): string {
   switch (surface) {
     case 'writer':
       return `I'm in the room. Drop a verse, a hook idea, or just say "what's the move on this bridge?" — I'll pull on the lyric you're working and respond in pocket. Try: "tighten this hook for radio" or "give me 4 bars of an 808 trap chorus".`;
-    case 'soundlab':
+    case '1999':
       return `Sound design tab. Tell me what you're chasing — fat sub, glassy lead, gritty Memphis snare, side-chained pad — and I'll walk you through the patch knob by knob. I can also sketch a 16-step pattern you can paste in.`;
     default:
       return `Welcome to the studio. Faders are hot. Tell me what we're building today — genre, mood, BPM, target placement. I'll sketch the arrangement, the chord move, the lyric direction, and the mix moves to land it.`;

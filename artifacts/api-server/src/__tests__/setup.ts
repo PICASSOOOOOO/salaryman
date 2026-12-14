@@ -20,6 +20,10 @@ process.env.APP_DATA_ENCRYPTION_KEYRING = JSON.stringify({
   k1: Buffer.alloc(32, 1).toString("base64"),
 });
 delete process.env.APP_DATA_ENCRYPTION_ACTIVE_KEY_ID;
+// Exercise the app-data keyring fallback by default; dedicated-key tests opt in.
+delete process.env.BOT_ENCRYPTION_KEY;
+delete process.env.ORG_RECORDS_ENCRYPTION_KEY;
+delete process.env.SOCIAL_CREDENTIALS_ENCRYPTION_KEY;
 
 // Keep the app host empty so handlers skip building absolute webhook URLs;
 // this keeps the mocked Twilio call payloads small and predictable.

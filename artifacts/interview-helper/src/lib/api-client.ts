@@ -99,6 +99,9 @@ const SESSION_EXPIRY_PUBLIC_ROUTES = [
   "/desktop",
   "/phone",
   "/pablo",
+  // PABLO AI console: free without an account; memory saves fall back to local storage.
+  "/console",
+  "/business/interview",
   "/onboarding",
   "/device-link",
   "/sms-opt-in",

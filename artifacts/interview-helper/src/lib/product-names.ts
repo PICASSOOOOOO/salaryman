@@ -150,7 +150,7 @@ export const PABLO_PRODUCTS = {
     short: "CHRONO-4",
     desc: "Precision scheduling module. Track appointments, set alarms, and sync events across the field.",
   },
-  SOUND_LAB: {
+  NINETEEN_NINETY_NINE: {
     name: "1999",
     short: "1999",
     desc: "1999 — Sub-basement audio forge. Beat machines, oscillators, and sample banks wired into the neural core. Password-protected.",

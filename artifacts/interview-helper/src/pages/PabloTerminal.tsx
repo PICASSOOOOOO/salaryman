@@ -947,6 +947,36 @@ function PabloTerminalAuthed({ home = false }: { home?: boolean }) {
     }
   };
   useEffect(() => {
+    if (!isAuthenticated || hydratedHistoryKey.current !== pabloHistoryKey) return;
+    let active = true;
+    void apiFetch("/api/chat/pablo/history?limit=40")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json() as {
+          privacyMode?: boolean;
+          messages?: Array<{ role?: unknown; content?: unknown }>;
+          hasMore?: boolean;
+          nextCursor?: number | null;
+        };
+        if (!active) return;
+        if (data.privacyMode) {
+          setHistoryCursor(null);
+          setHistoryHasMore(false);
+          return;
+        }
+        const saved = (Array.isArray(data.messages) ? data.messages : [])
+          .filter((message): message is { role: "user" | "assistant"; content: string } =>
+            (message.role === "user" || message.role === "assistant") &&
+            typeof message.content === "string",
+          );
+        if (saved.length) setHistory(saved);
+        setHistoryCursor(typeof data.nextCursor === "number" ? data.nextCursor : null);
+        setHistoryHasMore(data.hasMore === true);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isAuthenticated, pabloHistoryKey]);
+  useEffect(() => {
     const region = conversationScrollRef.current;
     if (region && conversationPinnedToBottomRef.current) {
       region.scrollTop = region.scrollHeight;

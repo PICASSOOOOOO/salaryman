@@ -82,7 +82,7 @@ export function ActionPanel({ onAction, isStreaming, hasSayThis = false, boomerM
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0 }}
-        onClick={() => hasSayThis ? onAction('say_it') : openPledgePopup({ reason: 'Unlock Say This with a one-time pledge.' })}
+        onClick={() => hasSayThis ? onAction('say_it') : openPledgePopup({ reason: 'Say This is included with PABLO PRIME.' })}
         disabled={isStreaming && hasSayThis}
         className={`relative flex items-center gap-4 p-4 text-left w-full rounded-xl border transition-all duration-300 group overflow-hidden ${
           hasSayThis
@@ -102,7 +102,7 @@ export function ActionPanel({ onAction, isStreaming, hasSayThis = false, boomerM
               : PABLO_PRODUCTS.SAY_THIS.name}
             <span className={`${boomerMode ? 'text-xs' : 'text-[10px]'} font-mono px-1.5 py-0.5 rounded ${
               hasSayThis ? 'bg-rose-500/30 text-rose-300' : 'bg-amber-500/20 text-amber-400'
-            }`}>{hasSayThis ? t('actionPanel.quickRead') : '$5/MO'}</span>
+            }`}>{hasSayThis ? t('actionPanel.quickRead') : 'PABLO PRIME'}</span>
           </h3>
           <p className={`${boomerMode ? 'text-sm' : 'text-xs'} leading-relaxed ${hasSayThis ? 'text-rose-300/80' : 'text-amber-400/60'}`}>
             {hasSayThis

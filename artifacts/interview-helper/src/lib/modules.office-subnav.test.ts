@@ -52,6 +52,7 @@ describe("game-only route navigation boundary", () => {
       "/business/autopilot?cap=agents",
       "/business/autopilot?cap=ads",
       "/business/autopilot?cap=secretary",
+      "/business/autopilot?cap=field", // PTU-only; hidden by visiblePabloAutomationCapabilities() on PU
     ]);
     expect(getModuleForPath("/pablo/deck")?.id).toBe("pablo");
     expect(getModuleForPath("/phone/coach")?.id).toBe("phone");

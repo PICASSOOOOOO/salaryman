@@ -9,7 +9,8 @@ import AdSenseBanner from "@/components/AdSenseBanner";
 import { useHeartbeat } from "@/hooks/use-heartbeat";
 import { MobileModuleNav } from "@/components/MobileBottomBar";
 import { installAppHistoryTracking } from "@/lib/app-navigation";
-import { requiresAppSignIn } from "@/lib/app-route-access";
+import { routeAccess } from "@/lib/app-route-access";
+import { ProGate } from "@/components/ProGate";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useUndoShortcut } from "@/hooks/use-undo";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
@@ -295,6 +296,12 @@ function FeatureRouteAccessFallback({
   );
 }
 
+// Paid features show the paid pop-up (log in / upgrade) instead of the page until the plan includes them.
+function PaidRouteGate({ access, children }: { access: ReturnType<typeof routeAccess>; children: React.ReactNode }) {
+  if (access.kind !== "paid") return <>{children}</>;
+  return <ProGate featureKey={access.featureKey} feature={access.feature}>{children}</ProGate>;
+}
+
 const MemoHome = memo(Home as React.ComponentType);
 function GameLock({ children }: { children: React.ReactNode }) {
   const env = (import.meta as any).env ?? {};
@@ -412,7 +419,8 @@ function AppShell() {
   const isConsoleSubRoute = consoleSubRoutes.some(r => pathname === r || pathname.startsWith(r + "/"));
   const isConsole = isConsoleTerminal || pathname.startsWith("/console/");
   const isPrimarySurfaceActive = isHome || (isConsole && !isConsoleSubRoute);
-  const signInRequired = requiresAppSignIn(pathname);
+  const access = routeAccess(pathname);
+  const signInRequired = access.kind === "account";
 
   // /mobile is the business workspace, not a gameplay surface.
   const isGameRoute = false;
@@ -535,6 +543,7 @@ function AppShell() {
           : (
         <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
+          <PaidRouteGate access={access}>
           <Switch>
             <Route path="/sign-in/*?" component={ReplitAuthPage} />
             <Route path="/sign-up/*?" component={ReplitAuthPage} />
@@ -845,6 +854,7 @@ function AppShell() {
 
             <Route component={NotFound} />
           </Switch>
+          </PaidRouteGate>
         </Suspense>
         </ErrorBoundary>
           )
