@@ -46,6 +46,7 @@ import {
   fetchServerStoryActive,
 } from "@/lib/story-gate";
 import { MessageCircle } from "lucide-react";
+import { SALARYMAN_SIM_ENABLED, SALARYMAN_SIM_PATH } from "./salaryman-sim/release";
 
 const Home = lazy(() => import("@/pages/Home"));
 const ProfessionalHome = lazy(() => import("@/pages/ProfessionalHome"));
@@ -215,7 +216,8 @@ const queryClient = new QueryClient({
 });
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
-const FULLSCREEN_ROUTES = ["/mobile", "/terminal", "/profile/admin/billboards", "/admin/billboards", "/meet", "/pablo", "/pablo/deck", "/onboarding", "/theater", "/device-link", "/sms-opt-in", "/my-office/monitor", "/1999"];
+const FULLSCREEN_ROUTES = ["/mobile", "/terminal", "/profile/admin/billboards", "/admin/billboards", "/meet", "/pablo", "/pablo/deck", "/onboarding", "/theater", "/device-link", "/sms-opt-in", "/my-office/monitor", "/1999", SALARYMAN_SIM_PATH];
+const SalarymanSimWidget = lazy(() => import("./salaryman-sim/SalarymanSimWidget"));
 
 function LoadingFallback() {
   return (
@@ -423,7 +425,7 @@ function AppShell() {
   const signInRequired = access.kind === "account";
 
   // /mobile is the business workspace, not a gameplay surface.
-  const isGameRoute = false;
+  const isGameRoute = pathname === SALARYMAN_SIM_PATH;
 
   // Edge-swipe back/forward navigation. Disabled on game/canvas routes that
   // already own touch gestures. Swipe right from the left edge → previous
@@ -545,6 +547,7 @@ function AppShell() {
         <Suspense fallback={<LoadingFallback />}>
           <PaidRouteGate access={access}>
           <Switch>
+            {SALARYMAN_SIM_ENABLED && <Route path={SALARYMAN_SIM_PATH} component={SalarymanSimWidget} />}
             <Route path="/sign-in/*?" component={ReplitAuthPage} />
             <Route path="/sign-up/*?" component={ReplitAuthPage} />
             <Route path="/sign-out" component={ReplitAuthPage} />

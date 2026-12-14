@@ -1,4 +1,4 @@
-import { isWalkable, seatAt } from "./world";
+import { isWorldWalkable, seatAt } from "./world";
 import type { Entity, Facing, Intent, Seat, SimEvent, World } from "./types";
 
 /** Fixed simulation rate. Movement and timers advance in these steps only. */
@@ -57,21 +57,67 @@ export function reachableSeat(world: World, entity: Entity): Seat | null {
 
 /** Try one tile step with wall sliding: full diagonal, then each axis alone. */
 function tryStep(world: World, entity: Entity, dx: number, dy: number): boolean {
-  const floor = world.floor;
   const candidates: Array<[number, number]> = [];
   if (dx && dy) {
     // No squeezing diagonally between two solid corners.
-    const openX = isWalkable(floor, entity.x + dx, entity.y);
-    const openY = isWalkable(floor, entity.x, entity.y + dy);
+    const openX = isWorldWalkable(world, entity.x + dx, entity.y, entity.id);
+    const openY = isWorldWalkable(world, entity.x, entity.y + dy, entity.id);
     if (openX || openY) candidates.push([dx, dy]);
     candidates.push([dx, 0], [0, dy]);
   } else {
     candidates.push([dx, dy]);
   }
   for (const [cx, cy] of candidates) {
-    if (isWalkable(floor, entity.x + cx, entity.y + cy)) {
+    if (isWorldWalkable(world, entity.x + cx, entity.y + cy, entity.id)) {
       entity.x += cx;
       entity.y += cy;
+      return true;
+    }
+  }
+  return false;
+}
+
+function facingDelta(facing: Facing): [number, number] {
+  if (facing === "n") return [0, -1];
+  if (facing === "e") return [1, 0];
+  if (facing === "w") return [-1, 0];
+  return [0, 1];
+}
+
+function interactionOrder(entity: Entity): Array<[number, number]> {
+  const [fx, fy] = facingDelta(entity.facing);
+  return [
+    [fx, fy],
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, 0],
+  ];
+}
+
+function interact(world: World, entity: Entity, events: SimEvent[]): boolean {
+  for (const [dx, dy] of interactionOrder(entity)) {
+    const x = entity.x + dx;
+    const y = entity.y + dy;
+    const prop = [...world.props.values()].find((candidate) =>
+      candidate.x === x && candidate.y === y && candidate.interaction,
+    );
+    if (prop) {
+      if (prop.interaction === "door") {
+        prop.open = !prop.open;
+        prop.solid = !prop.open;
+        events.push({ type: "door-toggled", propId: prop.id, open: prop.open });
+      } else {
+        events.push({ type: "interacted", entityId: entity.id, targetId: prop.id, targetKind: "prop" });
+      }
+      return true;
+    }
+    const npc = [...world.entities.values()].find((candidate) =>
+      candidate.kind === "npc" && candidate.x === x && candidate.y === y,
+    );
+    if (npc) {
+      events.push({ type: "interacted", entityId: entity.id, targetId: npc.id, targetKind: "npc" });
       return true;
     }
   }
@@ -97,6 +143,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
       } else {
         const seat = reachableSeat(world, entity);
         if (seat) sitDown(entity, seat, events);
+        else interact(world, entity, events);
       }
     }
   }

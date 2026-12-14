@@ -35,6 +35,8 @@ export type FloorData = {
   /** One string per row; each character is a key into the tile set. */
   rows: string[];
   rooms: RoomData[];
+  /** Physical props are also collision bodies and optional interaction targets. */
+  props?: SimProp[];
 };
 
 /** What a chair is for: a desk chair means working, a table chair means a meeting. */
@@ -54,9 +56,24 @@ export type Floor = {
   spawn: { x: number; y: number };
   /** Seats keyed by "x,y". */
   seats: Map<string, Seat>;
+  props: SimProp[];
 };
 
 export type Facing = "n" | "s" | "e" | "w";
+export type PlayerCharacter = "boy" | "girl";
+export type NpcRole = "receptionist" | "security" | "visitor";
+export type InteractionKind = "dialogue" | "lift" | "atm" | "vending" | "payphone" | "door";
+
+export type SimProp = {
+  id: string;
+  kind: string;
+  sprite: string;
+  x: number;
+  y: number;
+  solid: boolean;
+  interaction?: InteractionKind;
+  open?: boolean;
+};
 
 export type Pose = "stand" | "sit";
 
@@ -65,7 +82,7 @@ export type Activity = "idle" | "walking" | "working" | "meeting";
 export type Entity = {
   /** Stable id: the key the multiplayer layer will broadcast (player_move.id). */
   id: string;
-  kind: "player";
+  kind: "player" | "npc";
   x: number;
   y: number;
   facing: Facing;
@@ -77,11 +94,19 @@ export type Entity = {
   moveCooldown: number;
   /** True while a move intent was held on the previous tick (key-repeat edge). */
   wasMoving: boolean;
+  character?: PlayerCharacter;
+  npcRole?: NpcRole;
+  displayName?: string;
+  npcWaypoints?: Array<{ x: number; y: number }>;
+  npcWaypointIndex?: number;
+  npcPath?: Array<{ x: number; y: number }>;
 };
 
 export type World = {
   floor: Floor;
   entities: Map<string, Entity>;
+  /** Runtime copy; opening a door changes collision only for this world. */
+  props: Map<string, SimProp>;
   tick: number;
 };
 
@@ -98,7 +123,9 @@ export type SimEvent =
   | { type: "moved"; entityId: string; x: number; y: number }
   | { type: "bumped"; entityId: string }
   | { type: "sat"; entityId: string; seatId: string; seatKind: SeatKind }
-  | { type: "stood"; entityId: string };
+  | { type: "stood"; entityId: string }
+  | { type: "interacted"; entityId: string; targetId: string; targetKind: "prop" | "npc" }
+  | { type: "door-toggled"; propId: string; open: boolean };
 
 export type TowerBusinessType = "shop" | "service" | "office";
 export type TowerFloorId = `${number}`;

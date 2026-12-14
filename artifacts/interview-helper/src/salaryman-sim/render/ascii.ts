@@ -1,6 +1,8 @@
 import { reachableSeat } from "../engine/sim";
 import { tileAt } from "../engine/world";
 import type { Entity, Tone, World } from "../engine/types";
+import { ASCII_INK, LOBBY_SPRITES } from "../assets";
+import type { AsciiSprite, LobbySpriteKey } from "../assets";
 
 /** Monochrome phosphor palette: the sim's own look, unlike any other widget. */
 export const PALETTE: Record<Tone | "bg" | "player" | "hint", string> = {
@@ -29,6 +31,186 @@ export type View = {
   cols: number;
   rows: number;
 };
+
+export type LobbyPoint = { x: number; y: number };
+
+/** The lobby uses a 3/4 diamond projection; coordinates remain engine tile coordinates. */
+export function projectLobbyPoint(
+  point: LobbyPoint,
+  originX: number,
+  originY: number,
+  tileW: number,
+  tileH: number,
+): LobbyPoint {
+  return {
+    x: originX + (point.x - point.y) * tileW * 0.5,
+    y: originY + (point.x + point.y) * tileH * 0.5,
+  };
+}
+
+export function drawLobbyGrid(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  floorWidth: number,
+  floorHeight: number,
+  focus: LobbyPoint,
+  tileW: number,
+  tileH: number,
+  floorRows: readonly string[] = [],
+  clearBackground = true,
+): LobbyPoint {
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const focusProjected = projectLobbyPoint(focus, 0, 0, tileW, tileH);
+  const originX = centerX - focusProjected.x;
+  const originY = centerY - focusProjected.y;
+
+  if (clearBackground) {
+    ctx.fillStyle = "#03080a";
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `600 ${Math.max(5, tileW * 0.29)}px "IBM Plex Mono", monospace`;
+  for (let ty = 0; ty < Math.min(floorRows.length, 160); ty += 1) {
+    const row = floorRows[ty] ?? "";
+    for (let tx = 0; tx < Math.min(row.length, 160); tx += 1) {
+      const glyph = row[tx];
+      if (glyph === " " || glyph === "\t") continue;
+      const p = projectLobbyPoint({ x: tx + 0.5, y: ty + 0.5 }, originX, originY, tileW, tileH);
+      if (p.x < -tileW || p.x > width + tileW || p.y < -tileH || p.y > height + tileH) continue;
+      ctx.fillStyle =
+        glyph === "#" || glyph === "W"
+          ? "rgba(91, 171, 169, 0.34)"
+          : glyph === "."
+            ? "rgba(54, 116, 77, 0.3)"
+            : "rgba(77, 154, 102, 0.38)";
+      ctx.fillText(glyph, p.x, p.y);
+    }
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.lineWidth = Math.max(0.55, tileW * 0.018);
+  ctx.strokeStyle = "rgba(46, 156, 76, 0.15)";
+  ctx.beginPath();
+  for (let y = 0; y <= floorHeight; y += 1) {
+    for (let x = 0; x <= floorWidth; x += 1) {
+      const p = projectLobbyPoint({ x, y }, originX, originY, tileW, tileH);
+      if (x < floorWidth) {
+        const right = projectLobbyPoint({ x: x + 1, y }, originX, originY, tileW, tileH);
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(right.x, right.y);
+      }
+      if (y < floorHeight) {
+        const down = projectLobbyPoint({ x, y: y + 1 }, originX, originY, tileW, tileH);
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(down.x, down.y);
+      }
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+  return { x: originX, y: originY };
+}
+
+export function drawLobbySprite(
+  ctx: CanvasRenderingContext2D,
+  sprite: AsciiSprite,
+  x: number,
+  y: number,
+  cellW: number,
+  cellH: number,
+  opts: { alpha?: number; shadow?: boolean } = {},
+): void {
+  const maxWidth = Math.max(0, ...sprite.map((row) => row.length));
+  const fontSize = Math.max(5, Math.min(cellW * 0.94, cellH * 0.84));
+  ctx.save();
+  ctx.globalAlpha = opts.alpha ?? 1;
+  ctx.font = `600 ${fontSize}px "IBM Plex Mono", "Cascadia Mono", monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  if (opts.shadow) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.9)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + cellH * 2.15, maxWidth * cellW * 0.42, cellH * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const startX = x - ((maxWidth - 1) * cellW) / 2;
+  const startY = y - ((sprite.length - 1) * cellH) / 2;
+  sprite.forEach((row, rowIndex) => {
+    for (let col = 0; col < row.length; col += 1) {
+      const glyph = row[col];
+      if (glyph === " ") continue;
+      ctx.fillStyle = ASCII_INK[glyph] ?? "#57c970";
+      ctx.fillText(glyph, startX + col * cellW, startY + rowIndex * cellH);
+    }
+  });
+  ctx.restore();
+}
+
+export function getLobbySprite(key: string): AsciiSprite | undefined {
+  return Object.prototype.hasOwnProperty.call(LOBBY_SPRITES, key)
+    ? LOBBY_SPRITES[key as LobbySpriteKey]
+    : undefined;
+}
+
+export function drawLobbyActor(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cellW: number,
+  cellH: number,
+  timeMs: number,
+  options: { identity?: "boy" | "girl"; npc?: boolean; kind?: string; walking?: boolean } = {},
+): void {
+  const moving = options.walking ?? !options.npc;
+  const cycle = timeMs / 190;
+  const armL = moving && Math.sin(cycle) > 0.24;
+  const armR = moving && Math.sin(cycle + Math.PI) > 0.24;
+  const legPhase = Math.sin(cycle + 0.6);
+  const pixelW = cellW * 0.12;
+  const pixelH = cellH * 0.2;
+  const head = options.npc
+    ? "npcHead"
+    : options.identity === "girl"
+      ? "personHeadGirl"
+      : "personHead";
+  const torso = options.npc ? "npcTorso" : "personTorso";
+  const shadowY = y + cellH * 0.96;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,.88)";
+  ctx.beginPath();
+  ctx.ellipse(x, shadowY, cellW * 0.5, cellH * 0.14, -0.12, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Legs and arms occupy their own animated layers; the head remains fixed.
+  const legSprite = legPhase > 0.24 ? "legLeft" : legPhase < -0.24 ? "legRight" : "legStill";
+  const legY = y + cellH * 0.52;
+  drawLobbySprite(ctx, LOBBY_SPRITES[legSprite], x, legY, pixelW, pixelH);
+  const armOffset = cellW * 0.025;
+  drawLobbySprite(
+    ctx,
+    LOBBY_SPRITES[armL ? "armSwing" : "armStill"],
+    x - cellW * 0.15 - (armL ? armOffset : 0),
+    y + cellH * 0.06,
+    pixelW,
+    pixelH,
+  );
+  drawLobbySprite(
+    ctx,
+    LOBBY_SPRITES[armR ? "armSwing" : "armStill"],
+    x + cellW * 0.15 + (armR ? armOffset : 0),
+    y + cellH * 0.06,
+    pixelW,
+    pixelH,
+  );
+  drawLobbySprite(ctx, LOBBY_SPRITES[torso], x, y + cellH * 0.13, pixelW, pixelH);
+  drawLobbySprite(ctx, LOBBY_SPRITES[head], x + cellW * 0.01, y - cellH * 0.37, pixelW, pixelH);
+  ctx.restore();
+}
 
 /**
  * Scale the floor to the widget: fit it whole if cells stay readable,
