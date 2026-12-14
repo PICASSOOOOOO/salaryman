@@ -8,6 +8,9 @@ import { InputState, isSimKey } from "./engine/input";
 import { createLoop } from "./engine/loop";
 import type { LobbyPoint } from "./render/ascii";
 import { LobbyCanvas } from "./render/LobbyCanvas";
+import { LobbyScene3D } from "./render/LobbyScene3D";
+
+const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") === "3d";
 import { LobbyHud } from "./ui/LobbyHud";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor } from "./content";
@@ -104,6 +107,8 @@ function formatTime(tick: number): string {
   const minutes = total % 60;
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
+
+const SceneRenderer = USE_3D ? LobbyScene3D : LobbyCanvas;
 
 export default function SalarymanSimWidget() {
   const floor = useMemo(() => loadLobbyFloor(), []);
@@ -357,7 +362,7 @@ export default function SalarymanSimWidget() {
   return (
     <main data-testid="salaryman-sim-widget" className="salaryman-sim fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">
       {player && (
-        <LobbyCanvas
+        <SceneRenderer
           floorWidth={floor.width}
           floorHeight={floor.height}
           floorRows={LOBBY_FLOOR_DATA.rows}
