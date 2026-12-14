@@ -123,6 +123,8 @@ export default function SalarymanSimWidget() {
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
   const staminaRef = useRef(MAX_STAMINA);
+  const lastStaminaChangeTick = useRef(0);
+  const lastPlayerMoveTick = useRef(0);
 
   useEffect(() => {
     panelRef.current = panel;
@@ -155,6 +157,8 @@ export default function SalarymanSimWidget() {
   useEffect(() => {
     if (!identity) return;
     const world = createWorld(floor);
+    lastStaminaChangeTick.current = world.tick;
+    lastPlayerMoveTick.current = world.tick;
     const player = world.entities.get(PLAYER_ID);
     if (!player) throw new Error("Could not create the local player");
     player.character = identity;
@@ -224,13 +228,21 @@ export default function SalarymanSimWidget() {
             }
           }
         }
-        if (events.some((event) => event.type === "moved" && event.entityId === PLAYER_ID)) {
-          if (current.tick % 300 === 0) {
+        const moved = events.some((event) => event.type === "moved" && event.entityId === PLAYER_ID);
+        if (moved) {
+          lastPlayerMoveTick.current = current.tick;
+          if (current.tick - lastStaminaChangeTick.current >= 300) {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
+            lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);
           }
-        } else if (current.tick % 600 === 0 && staminaRef.current < MAX_STAMINA) {
+        } else if (
+          current.tick - lastPlayerMoveTick.current >= 300
+          && current.tick - lastStaminaChangeTick.current >= 600
+          && staminaRef.current < MAX_STAMINA
+        ) {
           staminaRef.current += 1;
+          lastStaminaChangeTick.current = current.tick;
           setStamina(staminaRef.current);
         }
         if (current.tick % 4 === 0) setSnapshot(sceneSnapshot(current));
@@ -317,7 +329,7 @@ export default function SalarymanSimWidget() {
 
   if (!identity) {
     return (
-      <main data-testid="salaryman-sim-character-select" className="fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-black font-mono text-[#ffb347]">
+      <main data-testid="salaryman-sim-character-select" className="salaryman-sim fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-black font-mono text-[#ffb347]">
         <div className="w-full max-w-xl px-6 text-center">
           <p className="mb-3 text-xs tracking-[0.28em] text-[#83d18c]">SHADOW TOWER · FLOOR 1</p>
           <h1 className="mb-8 text-xl tracking-[0.18em] sm:text-2xl">CHOOSE YOUR SALARYMAN</h1>
@@ -343,7 +355,7 @@ export default function SalarymanSimWidget() {
   }
 
   return (
-    <main data-testid="salaryman-sim-widget" className="fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">
+    <main data-testid="salaryman-sim-widget" className="salaryman-sim fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">
       {player && (
         <LobbyCanvas
           floorWidth={floor.width}

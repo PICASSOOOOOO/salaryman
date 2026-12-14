@@ -115,6 +115,10 @@ body.game-route select,
 body.game-route textarea {
   font-family: inherit;
 }
+body.game-route .app-route-surface {
+  animation: none;
+  transform: none;
+}
 
 /* ─── Subtle Worn Border Treatment ─── */
 body:not(.game-route) .rounded-xl,
@@ -1436,13 +1440,13 @@ html:has(body.workspace-light) {
    One exception: 1999 (.salary-1999) is a black studio with light type; the
    light reset must not touch it or its white text lands on cream. :where()
    keeps the exclusion at zero specificity so other pages resolve as before. */
-body.workspace-light *:where(:not(.salary-1999, .salary-1999 *)):not(img):not(video):not(canvas):not(svg):not(path):not(circle):not(rect):not(polygon):not(polyline):not(line),
-body.workspace-light *:where(:not(.salary-1999, .salary-1999 *))::before,
-body.workspace-light *:where(:not(.salary-1999, .salary-1999 *))::after {
+body.workspace-light *:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)):not(img):not(video):not(canvas):not(svg):not(path):not(circle):not(rect):not(polygon):not(polyline):not(line),
+body.workspace-light *:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *))::before,
+body.workspace-light *:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *))::after {
   background-color: transparent;
 }
 
-body.workspace-light :where(h1, h2, h3, h4, p, span, label, button, input, textarea, select, option, a, div):where(:not(.salary-1999, .salary-1999 *)) {
+body.workspace-light :where(h1, h2, h3, h4, p, span, label, button, input, textarea, select, option, a, div):where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)) {
   color: inherit;
 }
 
@@ -1582,12 +1586,15 @@ body.workspace-light .sm-orbit-art {
   background-image: radial-gradient(circle at 51% 50%, #dff3e8 0, #fffaf0 42%, #f7f1e7 100%) !important;
 }
 
-/* 1999 is black edge to edge, including the space reserved above the page. */
+/* Immersive sim surfaces are black edge to edge, including the page background. */
 body.workspace-light:has(.salary-1999) {
   background-color: #050607 !important;
 }
+body.workspace-light:has(.salaryman-sim) {
+  background-color: #000 !important;
+}
 
-body.workspace-light main:where(:not(.salary-1999)),
+body.workspace-light main:where(:not(.salary-1999, .salaryman-sim)),
 body.workspace-light [class~="min-h-screen"],
 body.workspace-light [class~="min-h-\[100dvh\]"] {
   background-color: transparent !important;
@@ -1680,7 +1687,7 @@ body.workspace-light [class*="bg-\[\#0"] {
   background-image: none !important;
 }
 
-body.workspace-light :where(button, input, select, textarea, [role="dialog"], [role="menu"]):where(:not(.salary-1999, .salary-1999 *)) {
+body.workspace-light :where(button, input, select, textarea, [role="dialog"], [role="menu"]):where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)) {
   color: #111111 !important;
   background-color: #fffaf0 !important;
   border-color: #222222 !important;
@@ -2819,6 +2826,21 @@ body.workspace-light.pablo-immersive .pablo-control-rail .pablo-action {
 
 .autopilot-page button:hover {
   background-color: #f0eadf !important;
+}
+
+/* The embedded playable sim keeps its own dark canvas palette inside the light app shell. */
+body.workspace-light .salaryman-sim {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 70 !important;
+  background: #000 !important;
+  color: #ffb347 !important;
+}
+
+body.workspace-light .salaryman-sim button {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #ffb347 !important;
 }
 
 .autopilot-page .animate-pulse {

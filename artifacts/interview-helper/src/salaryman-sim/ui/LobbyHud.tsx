@@ -4,9 +4,9 @@ import type { TowerBasement, TowerFloor } from "../engine/types";
 export type LobbyPanel =
   | { type: "dialogue"; title: string; script: string; portrait: string }
   | { type: "lift"; title: string }
-  | { type: "atm" }
-  | { type: "vending" }
-  | { type: "payphone" };
+  | { type: "atm"; title: string }
+  | { type: "vending"; title: string }
+  | { type: "payphone"; title: string };
 
 const VENDING_ITEMS = [
   { id: "water", label: "Water", price: 2 },

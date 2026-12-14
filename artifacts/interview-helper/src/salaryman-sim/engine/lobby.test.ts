@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LOBBY_SPRITES } from "../assets";
 import { LOBBY_FLOOR_DATA, LOBBY_NPCS } from "../data/lobby";
 import { TILESET, loadLobbyFloor } from "../content";
 import { findPath, npcMovementIntents } from "./nav";
@@ -27,6 +28,8 @@ describe("Floor 1 lobby runtime", () => {
     ]));
     expect(new Set(props.map(({ id }) => id)).size).toBe(props.length);
     expect(props.every(({ sprite }) => Boolean(sprite))).toBe(true);
+    expect(props.every(({ sprite }) => sprite in LOBBY_SPRITES)).toBe(true);
+    expect(new Set(props.map(({ sprite }) => sprite)).size).toBe(props.length);
     expect(props.every(({ x, y }) => x >= 0 && y >= 0 && x < floor.width && y < floor.height)).toBe(true);
     const world = createWorld(floor);
     const elevator = world.props.get("E1")!;
@@ -90,6 +93,29 @@ describe("Floor 1 lobby runtime", () => {
     expect(world.props.get("entrance-door-left")?.solid).toBe(false);
     step(world, [{ type: "interact", entityId: player.id }]);
     expect(world.props.get("entrance-door-left")?.solid).toBe(true);
+  });
+
+  it("opens the correct service panel target for lifts and lobby services", () => {
+    const world = createWorld(loadLobbyFloor());
+    const player = world.entities.get("player-local")!;
+    const interactions = [
+      { id: "E1", x: 14, y: 5, facing: "n" as const },
+      { id: "atm", x: 4, y: 8, facing: "e" as const },
+      { id: "vending-machine", x: 33, y: 8, facing: "e" as const },
+      { id: "lobby-payphone", x: 4, y: 20, facing: "e" as const },
+    ];
+
+    for (const target of interactions) {
+      player.x = target.x;
+      player.y = target.y;
+      player.facing = target.facing;
+      expect(step(world, [{ type: "interact", entityId: player.id }])).toContainEqual({
+        type: "interacted",
+        entityId: player.id,
+        targetId: target.id,
+        targetKind: "prop",
+      });
+    }
   });
 
   it("keeps the lobby map and Tower source together", () => {
