@@ -99,3 +99,136 @@ export type SimEvent =
   | { type: "bumped"; entityId: string }
   | { type: "sat"; entityId: string; seatId: string; seatKind: SeatKind }
   | { type: "stood"; entityId: string };
+
+export type TowerBusinessType = "shop" | "service" | "office";
+
+export type TowerSlotOwner =
+  | { kind: "npc"; npcId: string }
+  | { kind: "player"; userId: string }
+  | { kind: "vacant" };
+
+export type TowerInventoryItem = {
+  id: string;
+  name: string;
+  priceFiat: number;
+};
+
+export type TowerBusiness = {
+  id: string;
+  slotId: string;
+  name: string;
+  ownerNpcId: string;
+  type: TowerBusinessType;
+  inventory: TowerInventoryItem[];
+  widgetId?: string;
+};
+
+export type TowerUnitSlot = {
+  id: string;
+  floorId: string;
+  size: { widthM: number; depthM: number };
+  rentFiatPerDay: number;
+  buyPriceFiat: number;
+  owner: TowerSlotOwner;
+  businessId?: string;
+  hallwayAccess: { cellId: string; doorId: string };
+};
+
+export type TowerFloor = {
+  id: string;
+  label: string;
+  slotIds: string[];
+  playerStartSlotId?: string;
+  publicFixtures?: TowerPublicFixture[];
+};
+
+export type TowerProgressionStep = {
+  id: "organization" | "office";
+  order: 1 | 2;
+  actions: Array<"found" | "join" | "rent" | "buy">;
+  priority: "foundation-and-management" | "workspace";
+  prerequisiteStepId?: "organization";
+};
+
+export type TowerPublicWorkspace = {
+  id: string;
+  floorId: string;
+  providerBusinessId: string;
+  kind: "seat" | "terminal";
+  capacity: number;
+  access: "public";
+  activities: ["sit", "work"];
+  privacy: "low";
+  furniturePlacementAllowed: false;
+  rental: {
+    requiresHourlyRental: true;
+    billingUnit: "hour";
+    priceFiatPerUnitPerHour: number;
+    rateShownBeforeRental: true;
+    countdownEnabled: true;
+    autoReleaseAtExpiry: true;
+  };
+};
+
+export type TowerPublicFixture = {
+  id: string;
+  kind: "counter";
+  hallwayCellId: string;
+  editable: false;
+  ownable: false;
+};
+
+export type TowerCoreElement = {
+  id: string;
+  kind: "elevator" | "service_elevator" | "stairwell";
+  editable: false;
+  ownable: false;
+};
+
+export type TowerPublicCell = {
+  id: string;
+  kind: "hallway" | "wall";
+  neighbors: string[];
+  editable: false;
+  ownable: false;
+};
+
+export type TowerPlanPurchaseSurface =
+  | { id: "lobby-pablo-prime-counter"; kind: "counter"; floorId: "L"; fixtureId: "pablo-prime-counter" }
+  | { id: "any-in-game-terminal"; kind: "terminal"; scope: "any" };
+
+export type TowerPlanOffer = {
+  planId: "PABLO PRIME" | "CALLL HOME";
+  includesPlanIds: Array<"CALLL HOME">;
+  purchaseSurfaces: TowerPlanPurchaseSurface[];
+};
+
+export type TowerPhoneEndpoint = {
+  id: string;
+  floorId: string;
+  kind: "desk_phone" | "payphone";
+  requiredPlanId: "CALLL HOME";
+};
+
+export type TowerFloorPlate = {
+  hallwayEntryCellId: string;
+  core: TowerCoreElement[];
+  publicCells: TowerPublicCell[];
+};
+
+export type TowerBuildingData = {
+  id: string;
+  name: string;
+  floorPlate: TowerFloorPlate;
+  floors: TowerFloor[];
+  slots: TowerUnitSlot[];
+  businesses: TowerBusiness[];
+  phoneEndpoints: TowerPhoneEndpoint[];
+  planOffers: TowerPlanOffer[];
+  progression: TowerProgressionStep[];
+  publicWorkspaces: TowerPublicWorkspace[];
+  officeOnlyPerks: {
+    requiresOwnedOrRentedOffice: true;
+    perks: Array<"private-desk-phone" | "private-calls" | "team-desks">;
+  };
+};

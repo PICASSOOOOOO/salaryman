@@ -18,7 +18,22 @@ const {
 
 test("formats the visible version as major.minor without a build suffix", () => {
   assert.equal(formatVersion({ major: 24, minor: 3, suffix: "" }), "v24.3");
+  assert.equal(formatVersion({ major: 24, minor: 9, suffix: "-dev" }), "v24.9-dev");
   assert.equal(getFormattedVersion(), `v${readVersion()}`);
+});
+
+test("accepts and preserves the explicit dev version suffix", () => {
+  const previous = process.env.SALARYMAN_VERSION;
+  try {
+    process.env.SALARYMAN_VERSION = "24.9-dev";
+    assert.equal(readVersion(), "24.9-dev");
+    assert.equal(getFormattedVersion(), "v24.9-dev");
+    assert.equal(getBuildIdentity({ channel: "PTU", commitHash: "abc", dirty: false }).label, `${readReleaseStage()} v24.9-dev`);
+    assert.equal(getNextVersion("24.9-dev"), "25.0-dev");
+  } finally {
+    if (previous === undefined) delete process.env.SALARYMAN_VERSION;
+    else process.env.SALARYMAN_VERSION = previous;
+  }
 });
 
 test("allows deployments to pin different visible versions", () => {

@@ -22,7 +22,7 @@ function readVersion() {
 }
 
 function parseVersion(raw) {
-  const match = raw.match(/^(\d+)\.(\d+)([a-z]*)$/);
+  const match = raw.match(/^(\d+)\.(\d+)(-dev|[a-z]*)$/i);
   if (!match) return null;
   return { major: parseInt(match[1], 10), minor: parseInt(match[2], 10), suffix: match[3] };
 }

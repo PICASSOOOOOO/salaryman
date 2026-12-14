@@ -1,5 +1,6 @@
 import floor06 from "./data/floor-06.json";
 import tiles from "./data/tiles.json";
+import { SHADOW_TOWER } from "./data/shadow-tower";
 import { loadFloor } from "./engine/world";
 import type { Floor, FloorData, TileSet } from "./engine/types";
 
@@ -7,6 +8,7 @@ import type { Floor, FloorData, TileSet } from "./engine/types";
 export const TILESET = tiles as TileSet;
 export const FLOORS: Record<string, FloorData> = { [floor06.id]: floor06 as FloorData };
 export const START_FLOOR_ID = floor06.id;
+export { SHADOW_TOWER };
 
 export function loadStartFloor(): Floor {
   return loadFloor(FLOORS[START_FLOOR_ID], TILESET);
