@@ -2109,5 +2109,13 @@
     "changes": [
       "THE FIELD: Market Maker Simulator inside PABLO PRIME, an educational options hedging simulation logged to the Data Vault"
     ]
+  },
+  {
+    "version": "v25.0",
+    "date": "2026-12-14",
+    "commitHash": "d9ca93f22242cd3e9b749ea8cb395743c8810544",
+    "changes": [
+      "Free features open without signing in; paid features show a pop-up with log in and upgrade"
+    ]
   }
 ]
