@@ -15,7 +15,7 @@ const PUBLIC_EXACT_PATHS = new Set([
 ]);
 
 export function requiresAppSignIn(pathname: string): boolean {
-  const path = pathname.split("?")[0] || "/";
+  const path = pathname.split("?")[0].replace(/\/+$/, "") || "/";
   if (PUBLIC_EXACT_PATHS.has(path)) return false;
   if (path.startsWith("/sign-in/") || path.startsWith("/sign-up/")) return false;
   if (path.startsWith("/legal/")) return false;
