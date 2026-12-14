@@ -2134,5 +2134,13 @@
     "changes": [
       "The music feature is named 1999 everywhere"
     ]
+  },
+  {
+    "version": "v25.3",
+    "date": "2026-12-14",
+    "commitHash": "02d214665341ad5e931d957169166678e52557e9",
+    "changes": [
+      "The START WORK menu is always visible, signed in or not"
+    ]
   }
 ]
