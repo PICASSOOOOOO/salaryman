@@ -57,17 +57,26 @@ afterEach(() => {
 });
 
 describe("ProfessionalHome header", () => {
-  it("shows a compact sign-in link while signed out", () => {
+  it("keeps the menu visible and adds a sign-in link while signed out", () => {
     act(() => root.render(<ProfessionalHome />));
 
     expect(container.querySelector(".home-start-link")).toBeNull();
     const startWorkButton = container.querySelector(".start-work-button");
-    expect(startWorkButton).toBeNull();
+    expect(startWorkButton).not.toBeNull();
     const loginLink = container.querySelector(".home-login-link") as HTMLAnchorElement;
     expect(loginLink?.textContent).toBe("LOG IN");
     expect(loginLink?.getAttribute("href")).toContain("/sign-in?returnTo=%2F");
 
     expect(document.body.querySelector("#workspace-navigation-menu")).toBeNull();
+  });
+
+  it("signed out, a menu item opens its own route (paid ones then show the paid pop-up)", () => {
+    act(() => root.render(<ProfessionalHome />));
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="start-work-menu-trigger"]')!.click());
+    const prime = document.body.querySelector<HTMLAnchorElement>('.workspace-menu-link[href="/business/autopilot"]');
+    expect(prime).not.toBeNull();
+    act(() => prime!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));
+    expect(authState.navigate).toHaveBeenCalledWith("/business/autopilot");
   });
 
   it("opens the grouped Start Work menu and opens The Office", () => {
