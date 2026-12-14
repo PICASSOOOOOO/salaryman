@@ -53,10 +53,10 @@ const asciiShader = {
       vec2 cuv = (id + 0.5) * cell / res;
       vec3 c = texture2D(tScene, cuv).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      float gi = floor(clamp(pow(l, 0.75) * 1.9, 0.0, 0.999) * nGlyph);
+      float gi = floor(clamp(pow(l, 0.9) * 1.35, 0.0, 0.999) * nGlyph);
       vec2 f = fract(px / cell);
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
-      vec3 col = c * 2.4 + 0.02;
+      vec3 col = c * 1.7 + 0.015;
       gl_FragColor = vec4(col * m, 1.0);
     }`,
 };
@@ -239,7 +239,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.8;
+    renderer.toneMappingExposure = 1.0;
     host.appendChild(renderer.domElement);
     renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
@@ -263,7 +263,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       c.width = 512;
       c.height = 512;
       const g = c.getContext("2d")!;
-      g.fillStyle = "#1c222c";
+      g.fillStyle = "#12161d";
       g.fillRect(0, 0, 512, 512);
       g.strokeStyle = "#3a4252";
       g.lineWidth = 3;
@@ -302,10 +302,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     sign.position.set(W / 2, 3.4, 1.1);
     scene.add(sign);
 
-    scene.add(new THREE.AmbientLight(0x3a4a66, 3.2));
-    scene.add(new THREE.HemisphereLight(0x8aa0cc, 0x101018, 2.2));
+    scene.add(new THREE.AmbientLight(0x3a4a66, 0.9));
+    scene.add(new THREE.HemisphereLight(0x8aa0cc, 0x101018, 0.6));
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {
-      const l = new THREE.PointLight(c, i * 12, d * 1.6, 1.2);
+      const l = new THREE.PointLight(c, i * 3, d * 1.3, 1.4);
       l.position.set(x, y, z);
       scene.add(l);
       return l;
