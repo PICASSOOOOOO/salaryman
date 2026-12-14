@@ -349,8 +349,8 @@
     "sayThisOutLoud": "SAY THIS OUT LOUD",
     "sayThisOutLoudDesc": "3 bullet points. Read them out loud right now.",
     "quickRead": "QUICK READ",
-    "subscribeToUnlock": "SUBSCRIBE TO UNLOCK — $5/MONTH",
-    "moduleSubRequired": "MODULE SUBSCRIPTION REQUIRED — $5/MO TO ACTIVATE"
+    "subscribeToUnlock": "INCLUDED WITH PABLO PRIME — UPGRADE TO UNLOCK",
+    "moduleSubRequired": "PABLO PRIME REQUIRED — UPGRADE TO ACTIVATE"
   },
   "botFactory": {
     "title": "PIXEL AGENTS",

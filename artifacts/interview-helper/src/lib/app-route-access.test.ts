@@ -13,6 +13,10 @@ describe("application route access", () => {
     expect(routeAccess("/phone/dialer")).toMatchObject({ kind: "paid", featureKey: "phone_system" });
     expect(routeAccess("/business/autopilot?cap=field")).toEqual({ kind: "paid", featureKey: "claw_bot", feature: "PABLO PRIME" });
     expect(routeAccess("/phonebook").kind).toBe("free");
+    expect(routeAccess("/comms")).toMatchObject({ kind: "paid", featureKey: "phone_system" });
+    expect(routeAccess("/pablo/deck")).toMatchObject({ kind: "paid", featureKey: "claw_bot" });
+    expect(routeAccess("/cyber-deck")).toMatchObject({ kind: "paid", featureKey: "claw_bot" });
+    expect(routeAccess("/pablo").kind).toBe("free");
   });
 
   it("keeps account-only routes behind sign-in", () => {

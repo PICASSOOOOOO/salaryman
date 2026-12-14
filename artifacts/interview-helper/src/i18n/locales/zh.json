@@ -348,8 +348,8 @@
     "sayThisOutLoud": "大声朗读",
     "sayThisOutLoudDesc": "3个要点。现在大声朗读。",
     "quickRead": "快速阅读",
-    "subscribeToUnlock": "订阅以解锁 — 每月$5",
-    "moduleSubRequired": "需要模块订阅 — 每月$5激活"
+    "subscribeToUnlock": "包含在 PABLO PRIME 中 — 升级即可解锁",
+    "moduleSubRequired": "需要 PABLO PRIME — 升级即可启用"
   },
   "botFactory": {
     "title": "Pixel Agents",

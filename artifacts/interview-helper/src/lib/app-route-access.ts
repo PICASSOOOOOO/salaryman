@@ -14,7 +14,10 @@ export type RouteAccess =
 
 const PAID_ROUTES: { prefix: string; featureKey: FeatureKey; feature: string }[] = [
   { prefix: "/phone", featureKey: "phone_system", feature: "CALLL HOME" },
+  { prefix: "/comms", featureKey: "phone_system", feature: "CALLL HOME" }, // Payphone (Twilio)
   { prefix: "/business/autopilot", featureKey: "claw_bot", feature: "PABLO PRIME" },
+  { prefix: "/pablo/deck", featureKey: "claw_bot", feature: "PABLO PRIME" }, // PABLO DECK
+  { prefix: "/cyber-deck", featureKey: "claw_bot", feature: "PABLO PRIME" }, // PABLO DECK (legacy path)
 ];
 
 // Routes with no page-level gate of their own that only make sense for an account.

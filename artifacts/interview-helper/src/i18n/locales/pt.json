@@ -349,8 +349,8 @@
     "sayThisOutLoud": "DIGA ISSO EM VOZ ALTA",
     "sayThisOutLoudDesc": "3 pontos chave. Leia em voz alta agora.",
     "quickRead": "LEITURA RÁPIDA",
-    "subscribeToUnlock": "Assine para desbloquear — $5/mês",
-    "moduleSubRequired": "Assinatura de módulo necessária — $5/mês para ativar"
+    "subscribeToUnlock": "Incluído no PABLO PRIME — faça upgrade para desbloquear",
+    "moduleSubRequired": "PABLO PRIME necessário — faça upgrade para ativar"
   },
   "botFactory": {
     "title": "Pixel Agents",
