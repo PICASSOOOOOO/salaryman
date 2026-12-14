@@ -60,7 +60,11 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - Web-only until salaryman is funded for a Steam version. Build it as the base code for that future game.
 - **Look:** Zelda-style 3/4 top-down, dense full-color ASCII in a solarpunk-cyberpunk palette (black base, neon magenta and cyan,
   amber light, lush greenery). Render a lit scene first, then post-process it to ASCII: small cells, glyph by brightness,
-  each glyph keeps its cell's color. Floors are large (10,000 px+) with a following, zoomable camera. Styled differently
+  each glyph keeps its cell's color. Reference: the ASCII MMORPG by @ansenjeo (rain, waterfalls, flooded dungeons,
+  armor and mount customization). Approach for web: a 3D scene (Three.js, low-poly models with animations) rendered
+  through a GPU ASCII shader (glyph atlas, glyph by brightness, keep color). Characters are real 3D models, so the
+  overhead view and the portraits show the same person. Weather and particles (rain, steam, sparks) go through the
+  same shader. Menus (character look, terminals) are thin-bordered monospace panels with a live 3D-to-ASCII preview. Floors are large (10,000 px+) with a following, zoomable camera. Styled differently
   from every other widget.
 - **Labels:** name tags only over real human players. NPCs and objects are recognized by their looks alone.
 - **HUD:** amber overlay, no boxes: stamina hearts, Ƒ cash bar, time; a tap opens net worth, credit, org and job title.
