@@ -463,11 +463,32 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       t.repeat.set(W / 4, H / 4);
       return t;
     })();
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: 0xa8a8a8, roughness: 0.9, metalness: 0.05 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: propsRef.current.bright ? 0xa8a8a8 : 0xd0d0d0, roughness: 0.9, metalness: 0.05 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, H / 2);
     scene.add(floor);
 
+    if (!propsRef.current.bright) {
+      // lobby identity: a lit runner from the entrance to reception, floor inlay at the lifts, wall sconces
+      const runner = box(4, 0.03, 18, mat(0x8a4660, 0x5a2a40, 0.9));
+      runner.position.set(W / 2, 0.01, 18);
+      scene.add(runner);
+      for (const dx of [-2, 2]) {
+        const edge = box(0.08, 0.04, 18, mat(0x000000, NEON.amber, 1.1));
+        edge.position.set(W / 2 + dx, 0.03, 18);
+        scene.add(edge);
+      }
+      const inlay = box(13, 0.03, 0.12, mat(0x000000, NEON.cyan, 2));
+      inlay.position.set(W / 2 - 1, 0.03, 7);
+      scene.add(inlay);
+      for (let z = 5; z < H - 3; z += 5) {
+        for (const x of [1.15, W - 1.15]) {
+          const sconce = box(0.25, 0.7, 0.25, mat(0x000000, 0xffd9a0, 3));
+          sconce.position.set(x, 1.8, z + 0.5);
+          scene.add(sconce);
+        }
+      }
+    }
     const wallM = mat(0x3c4150);
     floorRows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
@@ -499,7 +520,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       scene.add(sign);
     }
 
-    const lift = propsRef.current.bright ? 2.2 : 1;
+    const lift = propsRef.current.bright ? 2.2 : 1.6;
     scene.add(new THREE.AmbientLight(0x6a7088, 2.4 * lift));
     scene.add(new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.4 * lift));
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {

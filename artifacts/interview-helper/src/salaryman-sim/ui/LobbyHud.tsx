@@ -27,7 +27,7 @@ type LobbyHudProps = {
   floorHeight: number;
   currentFloorId: string;
   detailOpen: boolean;
-  bannerVisible: boolean;
+  nearLabel: string;
   panel: LobbyPanel | null;
   typedText: string;
   floors: readonly TowerFloor[];
@@ -70,7 +70,7 @@ export function LobbyHud({
   floorWidth,
   floorHeight,
   detailOpen,
-  bannerVisible,
+  nearLabel,
   panel,
   typedText,
   floors,
@@ -86,15 +86,11 @@ export function LobbyHud({
   return (
     <>
       <div
-        data-testid="banner-lobby"
-        className="pointer-events-none absolute left-5 top-5 text-[13px] font-semibold tracking-[0.22em] text-[#ffb347] transition-opacity duration-1000 sm:left-8 sm:top-7 sm:text-base"
-        style={{ opacity: bannerVisible ? 1 : 0 }}
+        data-testid="label-nearby"
+        className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-[13px] font-semibold tracking-[0.22em] text-[#ffb347] transition-opacity duration-500 sm:text-base"
+        style={{ opacity: nearLabel ? 1 : 0 }}
       >
-        01 · LOBBY
-      </div>
-
-      <div className="absolute right-20 top-5 text-right font-mono text-sm tracking-widest text-[#ffb347] sm:right-28 sm:top-7">
-        <span data-testid="text-lobby-time">{timeLabel}</span>
+        {nearLabel}
       </div>
 
       <div className="absolute left-4 top-3 max-w-[70vw] text-[#ffb347] sm:left-8 sm:top-4">
@@ -120,7 +116,8 @@ export function LobbyHud({
             <div>JOB TITLE —</div>
           </div>
         )}
-        <div className="mt-2 flex items-center gap-2 font-mono text-sm">
+        <div data-testid="text-lobby-time" className="mt-1 font-mono text-sm tracking-widest">{timeLabel}</div>
+        <div className="mt-1 flex items-center gap-2 font-mono text-sm">
           <span data-testid="text-player-cash">ƒ{cashFiat.toLocaleString()}</span>
           <span className="h-[2px] w-20 bg-[#59452d]" aria-hidden="true">
             <span

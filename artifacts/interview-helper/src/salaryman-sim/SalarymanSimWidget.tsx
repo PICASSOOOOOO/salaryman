@@ -112,11 +112,33 @@ function nearestWalkablePath(world: World, destination: LobbyPoint) {
   return [];
 }
 
-function formatTime(tick: number): string {
-  const total = 8 * 60 + Math.floor(tick / 300);
-  const hours = Math.floor(total / 60) % 24;
-  const minutes = total % 60;
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+/** Real local time (the player's own time zone), 12-hour. */
+function realTime(): string {
+  return new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true });
+}
+
+const FIXTURE_LABELS: Record<string, string> = { atm: "ATM", vending: "VENDING", payphone: "PAYPHONE", lift: "LIFTS" };
+
+/** A label shows only when the player walks up to the thing it names. */
+function nearbyLabel(world: World, px: number, py: number): string {
+  let best = "";
+  let bestDist = Infinity;
+  for (const prop of world.props.values()) {
+    let label = "";
+    let reach = 3;
+    if (prop.id === "reception") label = "RECEPTION";
+    else if (prop.interaction && FIXTURE_LABELS[prop.interaction]) label = FIXTURE_LABELS[prop.interaction];
+    else if (prop.kind === "shopsign") {
+      const m = /^sign-(\d\d-\d\d)-/.exec(prop.id);
+      const business = m ? SHADOW_TOWER.businesses.find((b) => b.slotId === m[1]) : undefined;
+      label = business ? business.name.toUpperCase() : "VACANT";
+      reach = 4;
+    }
+    if (!label) continue;
+    const d = Math.hypot(prop.x - px, prop.y - py);
+    if (d <= reach && d < bestDist) { best = label; bestDist = d; }
+  }
+  return best;
 }
 
 const SceneRenderer = USE_3D ? LobbyScene3D : LobbyCanvas;
@@ -137,7 +159,8 @@ export default function SalarymanSimWidget() {
   const [cashFiat, setCashFiat] = useState(0);
   const [bankFiat, setBankFiat] = useState(0);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [bannerVisible, setBannerVisible] = useState(false);
+  const [clock, setClock] = useState(realTime);
+  const [nearLabel, setNearLabel] = useState("");
   const [notice, setNotice] = useState("");
   const worldRef = useRef<World | null>(null);
   const inputRef = useRef(new InputState());
@@ -163,12 +186,8 @@ export default function SalarymanSimWidget() {
   }, [panel]);
 
   useEffect(() => {
-    const show = window.setTimeout(() => setBannerVisible(true), 120);
-    const hide = window.setTimeout(() => setBannerVisible(false), 3800);
-    return () => {
-      window.clearTimeout(show);
-      window.clearTimeout(hide);
-    };
+    const timer = window.setInterval(() => setClock(realTime()), 15000);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -290,7 +309,10 @@ export default function SalarymanSimWidget() {
           lastStaminaChangeTick.current = current.tick;
           setStamina(staminaRef.current);
         }
-        if (current.tick % 4 === 0) setSnapshot(sceneSnapshot(current));
+        if (current.tick % 4 === 0) {
+          setSnapshot(sceneSnapshot(current));
+          setNearLabel(nearbyLabel(current, playerEntity.x, playerEntity.y));
+        }
       },
       render: () => undefined,
     });
@@ -428,7 +450,7 @@ export default function SalarymanSimWidget() {
       )}
 
       <LobbyHud
-        timeLabel={formatTime(snapshot?.tick ?? 0)}
+        timeLabel={clock}
         stamina={stamina}
         cashFiat={cashFiat}
         bankFiat={bankFiat}
@@ -439,7 +461,7 @@ export default function SalarymanSimWidget() {
         floorHeight={floor.height}
         currentFloorId={floorId}
         detailOpen={detailsOpen}
-        bannerVisible={bannerVisible}
+        nearLabel={nearLabel}
         panel={panel}
         typedText={typedText}
         floors={SHADOW_TOWER.floors}
