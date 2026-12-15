@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { desc, eq } from "drizzle-orm";
-import { db, worldBusinessesTable } from "@workspace/db";
+import { and, desc, eq } from "drizzle-orm";
+import { db, orgMembersTable, organizationsTable, worldBusinessesTable } from "@workspace/db";
 
 type OnboardingMeta = {
   source?: unknown;
@@ -29,7 +29,7 @@ export function isCompletedOnboardingRow(row: {
   return meta.source === "browser_onboarding" && hasValidPhone(meta.contactPhone);
 }
 
-export async function getCompletedOnboarding(userId: string) {
+async function getOwnOnboarding(userId: string) {
   const [row] = await db
     .select({
       id: worldBusinessesTable.id,
@@ -42,6 +42,24 @@ export async function getCompletedOnboarding(userId: string) {
     .orderBy(desc(worldBusinessesTable.createdAt))
     .limit(1);
   return isCompletedOnboardingRow(row) ? row : null;
+}
+
+// Employees inherit the onboarding their org owner completed, so an invited
+// teammate is never blocked from the dialer by a setup step that is not theirs.
+export async function getCompletedOnboarding(userId: string) {
+  const own = await getOwnOnboarding(userId);
+  if (own) return own;
+  const owners = await db
+    .select({ ownerUserId: organizationsTable.ownerUserId })
+    .from(orgMembersTable)
+    .innerJoin(organizationsTable, eq(organizationsTable.id, orgMembersTable.orgId))
+    .where(and(eq(orgMembersTable.userId, userId), eq(orgMembersTable.status, "active")))
+    .limit(5);
+  for (const { ownerUserId } of owners) {
+    const inherited = await getOwnOnboarding(ownerUserId);
+    if (inherited) return inherited;
+  }
+  return null;
 }
 
 export async function requireOnboarding(req: Request, res: Response, next: NextFunction): Promise<void> {
