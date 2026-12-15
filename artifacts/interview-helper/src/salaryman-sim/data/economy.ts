@@ -15,3 +15,31 @@ export const TICKS_PER_QUARTER_SPENT = 60 * 120;
 export const MS_PER_HEART_EARNED = 60 * 60 * 1000;
 
 export const fmtFiat = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+// ---- Clinic bill and debt (mirrors the server rules in .agents/memory/debt-payment-plans.md and routes/credit.ts) ----
+/** Placeholder price of a Lumen Care Clinic stay until the user sets it. */
+export const CLINIC_FEE_FIAT = 100;
+/** New players start at an average credit score until the credit system is wired in. */
+export const DEFAULT_CREDIT_SCORE = 680;
+export const HOURS_PER_YEAR = 365 * 24;
+
+/** Same anchors as the server: 800 -> 8%, 680 -> 18%, 400 -> 36% (in basis points). */
+export function aprBpsFromScore(score: number): number {
+  if (score >= 800) return 800;
+  if (score <= 400) return 3600;
+  if (score >= 680) return Math.round(800 + (800 - score) * (1000 / 120));
+  return Math.round(1800 + (680 - score) * (1800 / 280));
+}
+
+/** An involuntary charge takes cash first, then the bank; whatever is left becomes debt to Banco Ombra. */
+export function splitCharge(amount: number, cash: number, bank: number) {
+  const fromCash = Math.min(Math.max(0, cash), amount);
+  const fromBank = Math.min(Math.max(0, bank), amount - fromCash);
+  return { fromCash, fromBank, toDebt: amount - fromCash - fromBank };
+}
+
+/** Interest on debt for a number of hours at an APR (simple hourly compounding). */
+export function accrueInterest(debt: number, aprBps: number, hours = 1) {
+  if (debt <= 0) return debt;
+  return debt * Math.pow(1 + aprBps / 10_000 / HOURS_PER_YEAR, hours);
+}

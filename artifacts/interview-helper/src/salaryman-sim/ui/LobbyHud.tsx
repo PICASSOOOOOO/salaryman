@@ -21,6 +21,8 @@ type LobbyHudProps = {
   stamina: number;
   cashFiat: number;
   bankFiat: number;
+  debtFiat: number;
+  onPayDebt: () => void;
   netWorthFiat: number;
   playerX: number;
   playerY: number;
@@ -91,6 +93,8 @@ export function LobbyHud({
   stamina,
   cashFiat,
   bankFiat,
+  debtFiat,
+  onPayDebt,
   netWorthFiat,
   playerX,
   playerY,
@@ -148,6 +152,7 @@ export function LobbyHud({
         {detailOpen && (
           <div data-testid="panel-character-details" className="mt-2 space-y-1 bg-black/75 py-1 pr-4 font-mono text-xs text-[#ffb347]">
             <div>NET WORTH ƒ{fmtFiat(netWorthFiat)}</div>
+            {debtFiat > 0 && <div data-testid="text-debt">DEBT ƒ{fmtFiat(debtFiat)} · BANCO OMBRA</div>}
             <div>CREDIT —</div>
             <div>ORG —</div>
             <div>JOB TITLE —</div>
@@ -240,6 +245,11 @@ export function LobbyHud({
               <InlineAction testId="button-atm-deposit" onClick={onDeposit} disabled={cashFiat <= 0}>
                 DEPOSIT ALL CASH
               </InlineAction>
+              {debtFiat > 0 && (
+                <InlineAction testId="button-atm-pay-debt" onClick={onPayDebt} disabled={cashFiat + bankFiat <= 0}>
+                  PAY DEBT ƒ{fmtFiat(debtFiat)}
+                </InlineAction>
+              )}
               <InlineAction testId="button-atm-withdraw" onClick={onWithdraw} disabled={bankFiat <= 0}>
                 WITHDRAW ALL
               </InlineAction>

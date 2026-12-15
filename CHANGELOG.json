@@ -2149,5 +2149,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v26.3",
+    "date": "2026-12-15",
+    "commitHash": "34fe13e4e653b9c71ff5cecd11bbe8d1504dced6",
+    "changes": [
+      "SALARYMAN: in-widget MENU (settings, resume, quit) replaces the EXIT button"
+    ]
   }
 ]

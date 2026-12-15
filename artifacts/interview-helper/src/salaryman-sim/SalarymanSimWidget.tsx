@@ -28,7 +28,7 @@ import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
-import { DAILY_WAGE_FIAT, hourlyPay, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_SPENT } from "./data/economy";
+import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { createNpc, createWorld } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
@@ -171,6 +171,10 @@ export default function SalarymanSimWidget() {
   const [stamina, setStamina] = useState(MAX_STAMINA);
   const [cashFiat, setCashFiat] = useState(0);
   const [bankFiat, setBankFiat] = useState(0);
+  /** Owed to Banco Ombra. Only involuntary charges (like the clinic) can create it; it accrues interest. */
+  const [debtFiat, setDebtFiat] = useState(0);
+  const moneyRef = useRef({ cash: 0, bank: 0, debt: 0 });
+  moneyRef.current = { cash: cashFiat, bank: bankFiat, debt: debtFiat };
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [clock, setClock] = useState(realTime);
   const [nearLabel, setNearLabel] = useState("");
@@ -228,6 +232,7 @@ export default function SalarymanSimWidget() {
       if (hour === lastPaidHour) return;
       lastPaidHour = hour;
       setBankFiat((value) => value + hourlyPay(DAILY_WAGE_FIAT));
+      setDebtFiat((value) => accrueInterest(value, aprBpsFromScore(DEFAULT_CREDIT_SCORE)));
       flash("PAY RECEIVED");
     }, 20000);
     return () => { window.clearInterval(timer); window.clearInterval(payTimer); };
@@ -368,11 +373,16 @@ export default function SalarymanSimWidget() {
             lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);
             if (staminaRef.current <= 0) {
-              // out of hearts: you collapse and wake up at Lumen Care Clinic with two hearts back
-              staminaRef.current = 2 * QUARTERS_PER_HEART;
-              setStamina(staminaRef.current);
+              // out of hearts: you collapse and wake at Lumen Care Clinic, fully rested, and the clinic bills you
+              staminaRef.current = MAX_STAMINA;
+              setStamina(MAX_STAMINA);
               pathRef.current = [];
-              flash("YOU COLLAPSED · WOKE UP AT LUMEN CARE CLINIC");
+              const m = moneyRef.current;
+              const bill = splitCharge(CLINIC_FEE_FIAT, m.cash, m.bank);
+              setCashFiat(m.cash - bill.fromCash);
+              setBankFiat(m.bank - bill.fromBank);
+              setDebtFiat(m.debt + bill.toDebt);
+              flash(bill.toDebt > 0 ? "CLINIC BILL · THE REST IS DEBT TO BANCO OMBRA" : "CLINIC BILL PAID · FULLY RESTED");
               if (floorIdRef.current === CLINIC_FLOOR_ID) {
                 playerEntity.x = CLINIC_SPAWN.x;
                 playerEntity.y = CLINIC_SPAWN.y;
@@ -463,6 +473,15 @@ export default function SalarymanSimWidget() {
     setCashFiat(0);
   }, [cashFiat]);
 
+  const payDebt = useCallback(() => {
+    const m = moneyRef.current;
+    if (m.debt <= 0) return;
+    const paid = splitCharge(m.debt, m.cash, m.bank);
+    setCashFiat(m.cash - paid.fromCash);
+    setBankFiat(m.bank - paid.fromBank);
+    setDebtFiat(paid.toDebt);
+  }, []);
+
   const withdraw = useCallback(() => {
     if (bankFiat <= 0) return;
     setCashFiat((value) => value + bankFiat);
@@ -534,7 +553,9 @@ export default function SalarymanSimWidget() {
         stamina={stamina}
         cashFiat={cashFiat}
         bankFiat={bankFiat}
-        netWorthFiat={cashFiat + bankFiat}
+        netWorthFiat={cashFiat + bankFiat - debtFiat}
+        debtFiat={debtFiat}
+        onPayDebt={payDebt}
         playerX={player?.x ?? 20}
         playerY={player?.y ?? 23}
         floorWidth={floor.width}
