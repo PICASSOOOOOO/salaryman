@@ -89,7 +89,7 @@ export function NativeAuthPage() {
     try {
       await postJson("/api/auth/native/email/request", { email, returnTo });
       setSent(true);
-      setMessage("Check your inbox for a sign-in code or verification link.");
+      setMessage("Check your inbox for your six-digit sign-in code.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Sign-in email could not be sent.");
     } finally {
@@ -177,7 +177,12 @@ export function NativeAuthPage() {
   const googleHref = `${apiUrl("/api/auth/native/google/start")}?returnTo=${encodeURIComponent(returnTo)}`;
   const replitHref = `${apiUrl("/api/login")}?provider=replit&returnTo=${encodeURIComponent(returnTo)}`;
   return (
-    <main className="grid min-h-[100dvh] place-items-center bg-[#FFFAF0] px-4 py-8 text-black">
+    <main
+      className="grid min-h-[100dvh] place-items-center bg-[#FFFAF0] px-4 text-black"
+      style={{ paddingTop: "max(2rem, calc(env(safe-area-inset-top, 0px) + 1rem))", paddingBottom: "max(2rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))" }}
+    >
+      {/* Keeps page content from sliding under the iPhone status bar when the keyboard scrolls the page. */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-50 bg-[#FFFAF0]" style={{ height: "env(safe-area-inset-top, 0px)" }} />
       <section className="w-full max-w-md border border-black/15 bg-[#FFFCF5] p-6 sm:p-8">
         <a href={`${basePath}/`} className="font-mono text-xs tracking-[0.2em]">SALARYMAN</a>
         <h1 className="mt-7 text-2xl font-semibold">Sign in</h1>
@@ -198,6 +203,23 @@ export function NativeAuthPage() {
             <>
               <label className="block pt-2 text-xs font-semibold uppercase tracking-wide" htmlFor="auth-code">Six-digit sign-in code</label>
               <input id="auth-code" autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value)} className="w-full border border-black/25 bg-white px-3 py-3 text-base tracking-[0.35em]" />
+              <button
+                type="button"
+                data-testid="button-paste-code"
+                onClick={async () => {
+                  try {
+                    const text = await navigator.clipboard.readText();
+                    const match = text.match(/\b(\d{6})\b/);
+                    if (match) setCode(match[1]);
+                    else setMessage("No six-digit code found on your clipboard. Copy the code from your email first.");
+                  } catch {
+                    setMessage("Couldn't read your clipboard. Type the code instead.");
+                  }
+                }}
+                className="w-full border border-black/25 px-4 py-2 text-xs font-semibold uppercase tracking-wide"
+              >
+                Paste code from clipboard
+              </button>
             </>
           )}
           {message && <p role="status" className="text-sm text-black/70">{message}</p>}
