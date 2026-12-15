@@ -142,7 +142,7 @@ async function createNativeSession(user: Awaited<ReturnType<typeof getOrCreateVe
   });
 }
 
-async function sendEmailChallenge(email: string, purpose: "otp" | "link", returnTo: string) {
+async function sendEmailChallenge(email: string, purpose: "otp" | "link", returnTo: string): Promise<boolean> {
   const normalizedEmail = normalizeUserEmail(email);
   const indexes = emailIndexes(normalizedEmail);
   const since = new Date(Date.now() - EMAIL_REQUEST_WINDOW_MS);
@@ -151,7 +151,7 @@ async function sendEmailChallenge(email: string, purpose: "otp" | "link", return
       inArray(authEmailChallengesTable.emailIndex, indexes),
       gt(authEmailChallengesTable.createdAt, since),
     ));
-  if ((recent?.total ?? 0) >= MAX_EMAIL_REQUESTS_PER_WINDOW) return;
+  if ((recent?.total ?? 0) >= MAX_EMAIL_REQUESTS_PER_WINDOW) return false;
 
   const id = randomUUID();
   const token = purpose === "otp" ? String(randomInt(100000, 1000000)) : randomBytes(32).toString("base64url");
@@ -188,6 +188,7 @@ async function sendEmailChallenge(email: string, purpose: "otp" | "link", return
     console.error("[NativeAuth] Resend rejected sign-in email:", result.error.name ?? "", result.error.message ?? "");
     throw new Error("Unable to send sign-in email.");
   }
+  return true;
 }
 
 router.post("/auth/native/email/request", async (req, res) => {
@@ -204,7 +205,12 @@ router.post("/auth/native/email/request", async (req, res) => {
     // session lands there instead of in the bookmark/home-screen app that started
     // the sign-in. Entering the code also proves email ownership.
     void existing;
-    await sendEmailChallenge(email, "otp", req.body?.returnTo);
+    const sent = await sendEmailChallenge(email, "otp", req.body?.returnTo);
+    if (!sent) {
+      // Say so instead of pretending an email is on its way.
+      res.status(429).json({ error: "Too many sign-in emails requested. Wait a few minutes, then try again." });
+      return;
+    }
     res.status(202).json({ accepted: true });
   } catch (error) {
     console.error("[NativeAuth] sign-in email request failed:", error instanceof Error ? error.message : "unknown error");
