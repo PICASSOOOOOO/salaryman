@@ -32,7 +32,7 @@ import {
 } from "../lib/user-email-index";
 
 const router = Router();
-const EMAIL_CHALLENGE_TTL_MS = 10 * 60 * 1000;
+const EMAIL_CHALLENGE_TTL_MS = 30 * 60 * 1000;
 const WEBAUTHN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const EMAIL_INDEX_CONTEXT = "auth_email_challenges.email.index";
 const WEBAUTHN_CHALLENGE_INDEX_CONTEXT = "auth_webauthn_challenges.challenge.index";
@@ -168,8 +168,8 @@ async function sendEmailChallenge(email: string, purpose: "otp" | "link", return
   const baseUrl = getPublicBaseUrl();
   const verifyUrl = `${baseUrl}/api/auth/native/email/verify-link?token=${encodeURIComponent(token)}`;
   const body = purpose === "otp"
-    ? `<p><strong>${token}</strong> is your SALARYMAN sign-in code.</p><p>It expires in 10 minutes.</p>`
-    : `<p><a href="${verifyUrl}">Verify your email and sign in to SALARYMAN</a></p><p>This link expires in 10 minutes and can be used once.</p>`;
+    ? `<p><strong>${token}</strong> is your SALARYMAN sign-in code.</p><p>It expires in 30 minutes.</p>`
+    : `<p><a href="${verifyUrl}">Verify your email and sign in to SALARYMAN</a></p><p>This link expires in 30 minutes and can be used once.</p>`;
   const { client, fromEmail } = await getUncachableResendClient();
   const result = await client.emails.send({
     from: fromEmail,
@@ -180,7 +180,7 @@ async function sendEmailChallenge(email: string, purpose: "otp" | "link", return
     subject: purpose === "otp" ? `${token} is your SALARYMAN sign-in code` : "Your SALARYMAN sign-in",
     html: body,
     text: purpose === "otp"
-      ? `${token} is your SALARYMAN sign-in code. It expires in 10 minutes.`
+      ? `${token} is your SALARYMAN sign-in code. It expires in 30 minutes.`
       : `Verify your email and sign in to SALARYMAN: ${verifyUrl}`,
   });
   if (result.error) {
