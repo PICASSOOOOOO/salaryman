@@ -1,3 +1,4 @@
+import { SALARYMAN_SIM_ENABLED } from "@/salaryman-sim/release";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -106,7 +107,7 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
     : [
         WORKSPACE_MENU_OFFICE,
         ...mainMenuEntries,
-        ...(!osIsLocked ? [WORKSPACE_MENU_OS] : []),
+        ...(SALARYMAN_SIM_ENABLED ? [WORKSPACE_MENU_OS] : []),
       ];
 
   const focusReturnTarget = () => {

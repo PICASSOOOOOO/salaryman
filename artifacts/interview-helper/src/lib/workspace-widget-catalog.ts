@@ -194,13 +194,6 @@ const rawGroups: WorkspaceWidgetGroup[] = [
     ],
   },
   {
-    id: "marketplace",
-    label: "PLEDGE STORE",
-    features: [
-      standalone("pledge-store", "/pledge", "PLEDGE STORE", getModule("marketplace").icon),
-    ],
-  },
-  {
     id: "office",
     label: "OFFICE",
     features: [

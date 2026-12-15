@@ -210,18 +210,14 @@ export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMen
     priority: 0,
     entries: [appEntry("marketing", { path: "/marketing/command", hint: "CAMPAIGNS & SOCIAL" })],
   },
-  {
-    id: "pledge-store",
-    label: "PLEDGE STORE",
-    priority: 0,
-    entries: [{
-      id: "pledge-store",
-      path: "/pledge",
-      label: "PLEDGE STORE",
-      icon: Store,
-      hint: "OFFICIAL STORE",
-    }],
-  },
 ]);
 
-export const WORKSPACE_MENU_OS = appEntry("office", { hint: "DOWNLOAD THE GAME" });
+// The SALARYMAN office sim (PTU-only while in development). The old desktop
+// game download is discontinued and no longer offered.
+export const WORKSPACE_MENU_OS: WorkspaceMenuEntry = {
+  ...appEntry("office"),
+  id: "salaryman-sim",
+  path: "/salaryman",
+  label: "SALARYMAN",
+  hint: "OFFICE SIM",
+};

@@ -729,15 +729,6 @@ export default function PabloDeck() {
           </div>
           <PabloVoiceToggle variant="dark" />
           <PabloControlsMenu showHummingbird />
-          <button
-            onClick={() => navigate("/pledge")}
-            className="app-action app-control border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
-            aria-label="Open Pledge Store"
-            title="Pledge Store"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span className="hidden min-[420px]:inline">PLEDGE STORE</span>
-          </button>
         </div>
 
         {/* State of SALARYMAN — owner only */}
