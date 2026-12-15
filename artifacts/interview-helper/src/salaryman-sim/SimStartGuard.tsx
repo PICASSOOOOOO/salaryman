@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-const SIM_ROOT = '[data-testid="salaryman-sim-widget"],[data-testid="salaryman-sim-character-select"]';
+const SIM_ROOT = ['salaryman-sim-widget', 'salaryman-sim-character-select', 'salaryman-sim-intro', 'salaryman-sim-kit'].map((id) => `[data-testid="${id}"]`).join(",");
 
 /** Collects the last few startup errors so the fallback can show a real reason. */
 export function describeStartProblem(errors: string[], hasWebGL: boolean): string {
