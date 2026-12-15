@@ -258,3 +258,9 @@
   .n-engine-voices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .n-engine-steps { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
+
+/* One transport bar: play, record, loop length and tempo live here and nowhere else. */
+.n-transport-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 8px; border: 1px solid var(--n-line); background: #090b0c; }
+.n-transport-bar .n-eyebrow { margin: 0 6px 0 0; }
+.n-transport-bar .n-loop-length { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) { .n-transport-bar .n-btn { flex: 1 1 calc(50% - 8px); } }

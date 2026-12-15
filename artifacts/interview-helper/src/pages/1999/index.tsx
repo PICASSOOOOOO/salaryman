@@ -2414,6 +2414,26 @@ export default function Salaryman1999() {
           <div className="n-brand" data-testid="text-1999-brand">1999</div>
         </header>
 
+        <section className="n-transport-bar" aria-label="Transport" data-testid="section-transport">
+          <p className="n-eyebrow">TRANSPORT</p>
+                    <button className="n-btn n-play-btn" type="button" onClick={() => void togglePlayback()} data-testid="button-toggle-playback" aria-label={isPlaying ? "Stop loop playback" : "Play loop"}>
+                      {isPlaying ? <Square size={12} /> : <Play size={12} />}{isPlaying ? "Stop" : "Play"}
+                    </button>
+                  <label className="n-loop-length" htmlFor="loop-length">
+                    <span>LOOP BARS</span>
+                    <select id="loop-length" value={captureBarsForSelection} disabled={isRecording || isUploadingTake || selectedLoopBars !== undefined} onChange={event => setLoopBars(Number(event.target.value) as 1 | 2 | 4)} data-testid="select-loop-bars">
+                      {[1, 2, 4].map(bars => <option key={bars} value={bars}>{bars}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" className={`n-btn n-btn-record${isRecording ? " is-recording" : ""}`} disabled={isUploadingTake || (!isRecording && isLoopPreviewActive) || (!isRecording && project.tracks.length >= 8 && selectedTrack?.kind !== "recording")} onClick={() => {
+                    if (isRecording) stopRecording();
+                    else void startRecording();
+                  }} data-testid="button-record">
+                    {isRecording ? <><Square size={12} /> Stop loop</> : <><Mic size={13} /> {isUploadingTake ? "Saving loop" : `${selectedTrack?.kind === "recording" && selectedTrack.audioTrackId !== null ? "Overdub" : "Record"} ${captureBarsForSelection} bar${captureBarsForSelection === 1 ? "" : "s"}`}</>}
+                  </button>
+                    <label className="n-bpm">BPM <input aria-label="Tempo in beats per minute" aria-description="Recorded loops follow session tempo; pitch shifts with speed." title="Recorded loops follow session tempo; pitch shifts with speed." data-testid="input-bpm" type="number" min="40" max="240" value={project.bpm} disabled={isRecording} onChange={event => updateProject(current => ({ ...current, bpm: Math.max(40, Math.min(240, Number(event.target.value) || 40)) }))} /></label>
+        </section>
+
         <section className="n-toolbar" aria-label="Project controls" data-testid="section-project-controls">
            <input className="n-project-name" aria-label="Project name" maxLength={80} data-testid="input-project-name" value={project.name} onChange={event => updateProject(current => ({ ...current, name: event.target.value }))} />
           <button className="n-btn" type="button" onClick={startNewProject} data-testid="button-new-project"><Plus size={14} /> New</button>
@@ -2673,10 +2693,6 @@ export default function Salaryman1999() {
               <div className="n-panel-head">
                 <p className="n-eyebrow">ARRANGEMENT</p>
                 <div className="n-transport">
-                  <button className="n-btn n-play-btn" type="button" onClick={() => void togglePlayback()} data-testid="button-toggle-playback" aria-label={isPlaying ? "Stop loop playback" : "Play loop"}>
-                    {isPlaying ? <Square size={12} /> : <Play size={12} />}{isPlaying ? "Stop" : "Play"}
-                  </button>
-                  <label className="n-bpm">BPM <input aria-label="Tempo in beats per minute" aria-description="Recorded loops follow session tempo; pitch shifts with speed." title="Recorded loops follow session tempo; pitch shifts with speed." data-testid="input-bpm" type="number" min="40" max="240" value={project.bpm} disabled={isRecording} onChange={event => updateProject(current => ({ ...current, bpm: Math.max(40, Math.min(240, Number(event.target.value) || 40)) }))} /></label>
                   <label className="n-bpm">KEY <select aria-label="Project key" value={project.key} onChange={event => updateProject(current => ({ ...current, key: event.target.value as ProjectKey }))} data-testid="select-project-key">
                     {projectKeys.map(key => <option key={key} value={key}>{key}</option>)}
                   </select></label>
@@ -2899,20 +2915,6 @@ export default function Salaryman1999() {
 
             <section className="n-panel" aria-label="Microphone looper" data-testid="section-recorder">
               <div className="n-panel-head"><p className="n-eyebrow">LIVE LOOP</p><Radio size={14} /></div>
-              <div className="n-machine-body n-loop-controls">
-                <label className="n-loop-length" htmlFor="loop-length">
-                  <span>LOOP BARS</span>
-                  <select id="loop-length" value={captureBarsForSelection} disabled={isRecording || isUploadingTake || selectedLoopBars !== undefined} onChange={event => setLoopBars(Number(event.target.value) as 1 | 2 | 4)} data-testid="select-loop-bars">
-                    {[1, 2, 4].map(bars => <option key={bars} value={bars}>{bars}</option>)}
-                  </select>
-                </label>
-                <button type="button" className={`n-btn n-btn-record${isRecording ? " is-recording" : ""}`} disabled={isUploadingTake || (!isRecording && isLoopPreviewActive) || (!isRecording && project.tracks.length >= 8 && selectedTrack?.kind !== "recording")} onClick={() => {
-                  if (isRecording) stopRecording();
-                  else void startRecording();
-                }} data-testid="button-record">
-                  {isRecording ? <><Square size={12} /> Stop loop</> : <><Mic size={13} /> {isUploadingTake ? "Saving loop" : `${selectedTrack?.kind === "recording" && selectedTrack.audioTrackId !== null ? "Overdub" : "Record"} ${captureBarsForSelection} bar${captureBarsForSelection === 1 ? "" : "s"}`}</>}
-                </button>
-              </div>
               {selectedTrack?.kind === "recording" && selectedTrack.audioTrackId !== null && (
                 <div className="n-loop-takes" role="group" aria-label={`${selectedTrack.name} recorded takes`} data-testid={`list-loop-takes-${selectedTrack.id}`}>
                   <span className="n-loop-takes-heading">LOOP TAKES</span>
