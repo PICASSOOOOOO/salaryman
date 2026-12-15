@@ -13,6 +13,7 @@
  * Exit code 1 if any host fails, so it can gate a deploy.
  */
 import tls from "node:tls";
+import { pathToFileURL } from "node:url";
 
 export const PQ_GROUP = "X25519MLKEM768";
 export const DEFAULT_HOSTS = ["salaryman.io", "salaryman-ptu.onrender.com"];
@@ -75,6 +76,6 @@ async function main() {
   if (results.some((r) => !r.pq)) process.exitCode = 1;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main();
 }
