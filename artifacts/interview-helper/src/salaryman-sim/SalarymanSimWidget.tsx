@@ -347,7 +347,7 @@ export default function SalarymanSimWidget() {
                 onClick={() => setIdentity(option)}
                 className="group flex min-w-0 touch-manipulation flex-col items-center gap-3 text-[#ffb347] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ffb347]"
               >
-                <span className="grid h-28 w-28 place-items-center overflow-hidden text-[1.6rem] leading-tight text-[#53b96d] transition-transform group-hover:-translate-y-1 sm:h-32 sm:w-32 sm:text-4xl">
+                <span className="grid place-items-center px-2 py-3 text-2xl leading-tight text-[#53b96d] transition-transform group-hover:-translate-y-1 sm:px-4 sm:text-4xl">
                   {option === "boy" ? <pre aria-hidden="true">{" .--.\n( o.)\n/####\\\n|| ||"}</pre> : <pre aria-hidden="true">{" .##.\n( o.)\n/####\\\n|| ||"}</pre>}
                 </span>
                 <span className="text-sm tracking-[0.2em]">{option.toUpperCase()}</span>
