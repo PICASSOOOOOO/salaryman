@@ -53,6 +53,7 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **HEMINGWAY**: the writing studio.
 - **Data Vault**: the user's files and knowledge.
 - **SUITCASE**: the player's mobile case. It holds everything for now: the wardrobe and gear designer (3D character with slots, variations, turn and animation) and the player's items. It replaces the closet and the locker, which do not exist. It starts by the bed at home and goes with the player. Lives only inside the SALARYMAN widget.
+- **POCKETS**: the player's quick-access radial wheel. It holds whatever the player chooses (keycards, keys, defense items, anything else). Mouse button 3 + scroll, Xbox right stick, or hold + swipe on phone. Lives only inside the SALARYMAN widget.
 
 ## SALARYMAN — the office sim
 - **A new widget named SALARYMAN** in THE OFFICE. PTU only for now, behind a PTU-only flag. PU must not load it.
