@@ -28,39 +28,12 @@ import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
+import { dialogueNode } from "./data/dialogues";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { createNpc, createWorld } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
-
-const DIALOGUE: Record<string, { title: string; script: string; portrait: string }> = {
-  receptionist: {
-    title: "MARA CHEN · RECEPTION",
-    script: "Welcome to Shadow Tower. Floor 1 is open. The upper floors are still under construction; I can point you to the lifts or the services here in the lobby.",
-    portrait: "Reception",
-  },
-  security: {
-    title: "TOWER SECURITY",
-    script: "Keep the entrance clear and follow the lobby signs. If you need help finding a service, reception can direct you.",
-    portrait: "Security",
-  },
-  visitor: {
-    title: "TOWER VISITOR",
-    script: "I thought the lifts were open. Looks like Floor 1 is all we can reach today.",
-    portrait: "Visitor",
-  },
-  builder: {
-    title: "LIFT CREW",
-    script: "Hold on, we are bolting the lift doors flush into the wall. Mezzanine is open, the rest of the Tower comes floor by floor.",
-    portrait: "Builder",
-  },
-  engineer: {
-    title: "SYSTEMS",
-    script: "We are wiring the Tower's terminals. Pay is split hourly now, wage over 24. Do not trip on the cables.",
-    portrait: "Engineer",
-  },
-};
 
 type ActorSnapshot = { id: string; x: number; y: number; kind?: string };
 type PropSnapshot = { id: string; x: number; y: number; spriteKey: string };
@@ -75,10 +48,7 @@ function asPoint(entity: Pick<Entity, "x" | "y">): LobbyPoint {
   return { x: entity.x, y: entity.y };
 }
 
-function getNpcScript(entity: Entity) {
-  const role = entity.npcRole ?? "visitor";
-  return DIALOGUE[role];
-}
+
 
 function spriteForProp(prop: SimProp): string {
   const openKey = `${prop.sprite}-open`;
@@ -168,6 +138,16 @@ export default function SalarymanSimWidget() {
   const [zoom, setZoom] = useState(1);
   const [panel, setPanel] = useState<LobbyPanel | null>(null);
   const [typedText, setTypedText] = useState("");
+  const openDialogue = useCallback((key: string, vars: Record<string, string> = {}, node = "start") => {
+    setPanel({ type: "dialogue", key, node, vars, ...dialogueNode(key, node, vars) });
+  }, []);
+  const replyDialogue = useCallback((index: number) => {
+    const current = panelRef.current;
+    if (!current || current.type !== "dialogue") return;
+    const next = current.replies[index]?.next;
+    if (next === null || next === undefined) { panelRef.current = null; setPanel(null); return; }
+    openDialogue(current.key, current.vars, next);
+  }, [openDialogue]);
   const [stamina, setStamina] = useState(MAX_STAMINA);
   const [cashFiat, setCashFiat] = useState(0);
   const [bankFiat, setBankFiat] = useState(0);
@@ -330,15 +310,13 @@ export default function SalarymanSimWidget() {
             const target = current.entities.get(interaction.targetId);
             if (target) {
               const shop = floorNpcs.find((n) => n.id === target.id);
-              const script = shop
-                ? { title: shop.name.toUpperCase(), script: `Welcome to ${shop.name}. The shelves are still being stocked; come back soon.`, portrait: "shopkeeper" }
-                : getNpcScript(target);
-              setPanel({ type: "dialogue", ...script });
+              if (shop) openDialogue("shopkeeper", { shop: shop.name.toUpperCase() });
+              else openDialogue(target.npcRole ?? "visitor");
             }
           } else {
             const target = current.props.get(interaction.targetId);
             if (target?.id === "reception") {
-              setPanel({ type: "dialogue", ...DIALOGUE.receptionist });
+              openDialogue("receptionist");
               if (voucherRef.current === null) {
                 voucherRef.current = 7;
                 setVoucherDays(7);
@@ -566,6 +544,7 @@ export default function SalarymanSimWidget() {
         voucherDays={voucherDays}
         panel={panel}
         typedText={typedText}
+        onReply={replyDialogue}
         floors={SHADOW_TOWER.floors}
         basements={SHADOW_TOWER.basements}
         onToggleDetails={() => setDetailsOpen((open) => !open)}

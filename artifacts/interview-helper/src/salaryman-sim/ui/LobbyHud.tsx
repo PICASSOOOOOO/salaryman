@@ -1,10 +1,12 @@
 import { fmtFiat } from "../data/economy";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import type { ReactNode } from "react";
+import type { Expression } from "../data/portraits";
+import { DialogueScene } from "./DialogueScene";
 import type { TowerBasement, TowerFloor } from "../engine/types";
 
 export type LobbyPanel =
-  | { type: "dialogue"; title: string; script: string; portrait: string }
+  | { type: "dialogue"; title: string; script: string; portrait: string; mood: Expression; replies: { label: string; next: string | null }[]; key: string; node: string; vars: Record<string, string> }
   | { type: "lift"; title: string }
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
@@ -34,6 +36,7 @@ type LobbyHudProps = {
   voucherDays: number | null;
   panel: LobbyPanel | null;
   typedText: string;
+  onReply: (index: number) => void;
   floors: readonly TowerFloor[];
   basements: readonly TowerBasement[];
   onToggleDetails: () => void;
@@ -105,6 +108,7 @@ export function LobbyHud({
   voucherDays,
   panel,
   typedText,
+  onReply,
   floors,
   currentFloorId,
   basements,
@@ -175,11 +179,14 @@ export function LobbyHud({
         <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} />
       </div>
 
-      {panel && (
+      {panel?.type === "dialogue" && (
+        <DialogueScene title={panel.title} portrait={panel.portrait} mood={panel.mood} typedText={typedText} replies={panel.replies} onReply={onReply} onClose={onClosePanel} />
+      )}
+      {panel && panel.type !== "dialogue" && (
         <section
           data-testid={`panel-${panel.type}`}
           aria-label={`${panel.type} interaction`}
-          className="absolute bottom-24 left-1/2 max-h-[48vh] w-[min(360px,calc(100vw-32px))] -translate-x-1/2 overflow-y-auto border border-[#6b5433] bg-black/95 p-4 font-mono text-[#ffb347] shadow-[0_0_24px_rgba(255,179,71,.12)]"
+          style={{ background: "#06070d" }} className="absolute bottom-24 left-1/2 max-h-[48vh] w-[min(360px,calc(100vw-32px))] -translate-x-1/2 overflow-y-auto border border-[#6b5433] bg-black/95 p-4 font-mono text-[#ffb347] shadow-[0_0_24px_rgba(255,179,71,.12)]"
         >
           <div className="mb-3 flex items-start justify-between gap-4">
             <h2 className="text-sm tracking-[0.16em]">{panel.title ?? panel.type.toUpperCase()}</h2>
