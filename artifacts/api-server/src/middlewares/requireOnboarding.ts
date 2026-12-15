@@ -44,22 +44,31 @@ async function getOwnOnboarding(userId: string) {
   return isCompletedOnboardingRow(row) ? row : null;
 }
 
-// Employees inherit the onboarding their org owner completed, so an invited
-// teammate is never blocked from the dialer by a setup step that is not theirs.
+type OnboardingRow = NonNullable<Awaited<ReturnType<typeof getOwnOnboarding>>>;
+
+// An active member of any org counts as onboarded: the org already exists, so a
+// teammate must never be blocked from the dialer or CRM by a setup step that is
+// not theirs. People with no org still go through their own onboarding.
 export async function getCompletedOnboarding(userId: string) {
   const own = await getOwnOnboarding(userId);
   if (own) return own;
-  const owners = await db
-    .select({ ownerUserId: organizationsTable.ownerUserId })
+  const memberships = await db
+    .select({ orgId: orgMembersTable.orgId, ownerUserId: organizationsTable.ownerUserId })
     .from(orgMembersTable)
     .innerJoin(organizationsTable, eq(organizationsTable.id, orgMembersTable.orgId))
     .where(and(eq(orgMembersTable.userId, userId), eq(orgMembersTable.status, "active")))
     .limit(5);
-  for (const { ownerUserId } of owners) {
+  if (!memberships.length) return null;
+  for (const { ownerUserId } of memberships) {
     const inherited = await getOwnOnboarding(ownerUserId);
     if (inherited) return inherited;
   }
-  return null;
+  return {
+    id: `org-${memberships[0].orgId}`,
+    businessType: null,
+    contactEmail: null,
+    meta: { source: "org_member" },
+  } as unknown as OnboardingRow;
 }
 
 export async function requireOnboarding(req: Request, res: Response, next: NextFunction): Promise<void> {
