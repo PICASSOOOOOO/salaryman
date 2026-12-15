@@ -115,29 +115,26 @@ function PadButton({ label, onPress, testId }: { label: string; onPress: () => v
   );
 }
 
-const POCKET_SLOTS = 6;
+const POCKET_SLOTS = ["PRIMARY", "SECONDARY"] as const;
 
-/** POCKETS: the radial quick-access wheel. Items arrive with the item system; the slots are empty for now. */
+/** POCKETS: two quick slots, primary and secondary, like Zelda. Everything else lives in the SUITCASE; bags add carry room. Items arrive with the item system. */
 function PocketsWheel({ onClose }: { onClose: () => void }) {
   return (
     <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/55" data-testid="panel-pockets" onClick={onClose}>
       <div className="relative h-60 w-60">
-        {Array.from({ length: POCKET_SLOTS }, (_, i) => {
-          const a = (i / POCKET_SLOTS) * Math.PI * 2 - Math.PI / 2;
-          return (
-            <button
-              key={i}
-              type="button"
-              data-testid={`pockets-slot-${i}`}
-              onClick={onClose}
-              className="absolute grid h-14 w-14 place-items-center rounded-full border border-[#ffb347]/60 bg-black/70 font-mono text-xs text-[#ffb347]/60"
-              style={{ left: `calc(50% + ${Math.cos(a) * 92}px - 28px)`, top: `calc(50% + ${Math.sin(a) * 92}px - 28px)` }}
-            >
-              ·
-            </button>
-          );
-        })}
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[10px] tracking-[0.3em] text-[#ffb347]">POCKETS</div>
+        {POCKET_SLOTS.map((slot, i) => (
+          <button
+            key={slot}
+            type="button"
+            data-testid={`pockets-slot-${slot.toLowerCase()}`}
+            onClick={onClose}
+            className="absolute grid h-20 w-20 place-items-center rounded-full border border-[#ffb347]/60 bg-black/70 font-mono text-[9px] tracking-widest text-[#ffb347]/60"
+            style={{ left: `calc(50% + ${i === 0 ? -64 : 64}px - 40px)`, top: "calc(50% - 40px)" }}
+          >
+            {slot}
+          </button>
+        ))}
+        <div className="absolute left-1/2 top-[calc(50%+56px)] -translate-x-1/2 font-mono text-[10px] tracking-[0.3em] text-[#ffb347]">POCKETS</div>
       </div>
     </div>
   );
