@@ -75,6 +75,8 @@ If a feature isn't on this list, ask for its name instead of inventing one.
   sad, mad, nervous, surprised), both eyes blinking together, still heads, and a mood color per line.
 - **Player:** starts as a simple object, then picks girl or boy in formal dress. Keep it practical.
 - **Starting kit:** every new player starts with a water bottle and a hostel voucher good for 7 free days, like a free trial. Sleeping at the hostel recharges stamina (the hearts). Reception assigns the free hostel bed at registration.
+- **Time and saving:** the clock is real local time, live. Sleeping in a bed does not skip time. A bed also saves the game, on top of the autosave.
+- **Stamina (the hearts):** you earn 1 heart every real hour. Stamina goes down quarterly (quarter-heart steps) with work activity, physical or mental, including stress. Credit, net worth, fiat, gold and business success feed into stamina: more money, less problems. Being poor for long periods strengthens stamina. Stats grow naturally over time.
 - **NPCs:** each has an ASCII-art profile picture in the same style, shown beside their lines in a dialog box.
 - **Terminals:** in-sim terminals open the SALARYMAN widget's own settings and features, inside the widget.
   The organization's settings stay in THE OFFICE; the sim doesn't copy them.
