@@ -82,7 +82,7 @@ function Joystick({ input }: { input: InputState }) {
   return (
     <div
       data-testid="sim-joystick"
-      className="absolute bottom-6 left-6 h-32 w-32 touch-none rounded-full border border-[#ffb347]/40"
+      className="absolute bottom-6 left-6 h-32 w-32 touch-none rounded-full"
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         origin.current = { x: r.left + r.width / 2, y: r.top + r.height / 2, id: e.pointerId };
@@ -94,7 +94,7 @@ function Joystick({ input }: { input: InputState }) {
       onPointerCancel={end}
     >
       <div
-        className="pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full bg-[#ffb347]/30"
+        className={`pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full bg-[#ffb347]/30 ${knob.x || knob.y ? "" : "opacity-0"}`}
         style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }}
       />
     </div>
@@ -115,8 +115,37 @@ function PadButton({ label, onPress, testId }: { label: string; onPress: () => v
   );
 }
 
+const POCKET_SLOTS = 6;
+
+/** POCKETS: the radial quick-access wheel. Items arrive with the item system; the slots are empty for now. */
+function PocketsWheel({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/55" data-testid="panel-pockets" onClick={onClose}>
+      <div className="relative h-60 w-60">
+        {Array.from({ length: POCKET_SLOTS }, (_, i) => {
+          const a = (i / POCKET_SLOTS) * Math.PI * 2 - Math.PI / 2;
+          return (
+            <button
+              key={i}
+              type="button"
+              data-testid={`pockets-slot-${i}`}
+              onClick={onClose}
+              className="absolute grid h-14 w-14 place-items-center rounded-full border border-[#ffb347]/60 bg-black/70 font-mono text-xs text-[#ffb347]/60"
+              style={{ left: `calc(50% + ${Math.cos(a) * 92}px - 28px)`, top: `calc(50% + ${Math.sin(a) * 92}px - 28px)` }}
+            >
+              ·
+            </button>
+          );
+        })}
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[10px] tracking-[0.3em] text-[#ffb347]">POCKETS</div>
+      </div>
+    </div>
+  );
+}
+
 export function SimControls({ input, canTurn, onExit }: Props) {
   const touch = useCoarsePointer();
+  const [pockets, setPockets] = useState(false);
   useGamepad(input, canTurn, onExit);
   return (
     <>
@@ -130,6 +159,7 @@ export function SimControls({ input, canTurn, onExit }: Props) {
       >
         EXIT
       </button>
+      {touch && pockets && <PocketsWheel onClose={() => setPockets(false)} />}
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">
@@ -139,6 +169,15 @@ export function SimControls({ input, canTurn, onExit }: Props) {
             {canTurn && <PadButton testId="button-sim-turn-left" label="⟲" onPress={() => input.pressTurn(-1)} />}
             {canTurn && <PadButton testId="button-sim-turn-right" label="⟳" onPress={() => input.pressTurn(1)} />}
             <PadButton testId="button-sim-use" label="USE" onPress={() => input.pressInteract()} />
+            <button
+              type="button"
+              data-testid="button-sim-pockets"
+              onClick={() => setPockets((v) => !v)}
+              className="h-16 w-16 touch-none select-none rounded-full border border-[#ffb347]/60 bg-black/40 font-mono text-[9px] tracking-widest"
+              style={{ color: amber }}
+            >
+              POCKETS
+            </button>
           </div>
         </div>
       )}

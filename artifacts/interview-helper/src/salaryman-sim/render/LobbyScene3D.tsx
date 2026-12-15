@@ -518,17 +518,20 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       pl(NEON.cyan, 30, 20.5, 2.5, 9.5);
       pl(NEON.green, 18, 4, 2.5, 4);
       pl(NEON.green, 18, W - 4, 2.5, 4);
-      pl(0x88aaff, 16, 8, 3, 17);
-      pl(0x88aaff, 16, W - 8, 3, 17);
+      // lit fixtures: cash machine, vending machine, payphone, reception
+      pl(NEON.cyan, 22, 5, 2.4, 9, 9);
+      pl(NEON.magenta, 22, 34, 2.4, 9, 9);
+      pl(NEON.amber, 20, 5, 2.4, 20, 9);
+      pl(0x9ad8ff, 26, 20, 3, 10, 12);
     }
     const playerLight = pl(0xffe6c4, 5, 0, 3, 0, 2.6); // small key light on the player, not a floodlight on the floor
 
     // Building lighting: warm-white ceiling fixtures on a grid so every part of
     // the lobby is lit like a real office, with the neon accents on top.
     const FIXTURE = 0xffe9c4;
-    for (let fx = 8; fx < W; fx += 12) {
-      for (let fz = 8; fz < H && !propsRef.current.bright; fz += 12) {
-        const l = new THREE.PointLight(FIXTURE, 30, 20, 1.1);
+    for (let fx = 5; fx < W; fx += 10) {
+      for (let fz = 5; fz < H && !propsRef.current.bright; fz += 10) {
+        const l = new THREE.PointLight(FIXTURE, 26, 16, 1.1);
         l.position.set(fx, 2.8, fz);
         scene.add(l);
       }
