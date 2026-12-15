@@ -134,6 +134,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   } else if (k.startsWith("elevator") || k.startsWith("service-elevator")) {
     const svc = k.startsWith("service");
     g.add(box(1.7, 2.7, 0.3, mat(svc ? 0x3a3a3a : 0x4a5060)));
+    if (k.startsWith("elevator-w-")) g.scale.x = 0.58; // one door per tile
     const seam = box(0.05, 2.6, 0.32, mat(0x0a0a0a));
     g.add(seam);
     const ind = box(0.5, 0.18, 0.1, mat(0x000000, NEON.amber, 4));
@@ -206,8 +207,11 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   } else {
     g.add(box(0.8, 0.8, 0.8, mat(0x444444)));
   }
-  if (k.startsWith("elevator-w-")) g.rotation.y = Math.PI / 2;
-  g.position.set(o.x + 0.5, 0, o.y + 0.5);
+  const westLift = k.startsWith("elevator-w-");
+  if (westLift) g.rotation.y = Math.PI / 2;
+  // west lifts sit flush against the wall (their 0.3 depth starts at the wall face)
+  const northLift = (k.startsWith("elevator-e") || k === "service-elevator");
+  g.position.set(o.x + (westLift ? 0.15 : 0.5), 0, o.y + (northLift ? 0.15 : 0.5));
   g.userData.spriteKey = k;
   return g;
 }
@@ -528,7 +532,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       scene.add(sign);
     }
 
-    const lift = propsRef.current.bright ? 2.2 : 1.6;
+    const lift = propsRef.current.bright ? 3.4 : 1.6;
     scene.add(new THREE.AmbientLight(0x6a7088, 2.4 * lift));
     scene.add(new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.4 * lift));
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {
@@ -539,9 +543,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     };
     if (propsRef.current.bright) {
       // tower floor: cool strip lights down the hallway, warm light in every suite, amber at the lifts
-      for (const x of [9, 22, 35]) pl(0x9ad8ff, 22, x, 3, 13.5);
-      for (const x of [9, 20, 31, 42]) { pl(0xffd9a0, 55, x, 2.6, 6, 12); pl(0xffd9a0, 55, x, 2.6, 22, 12); }
-      pl(NEON.amber, 16, 3, 2.5, 13.5, 8);
+      for (let x = 8; x < W - 4; x += 14) pl(0x9ad8ff, 70, x, 3, H / 2, 24);
+      for (let sx = 21; sx < W; sx += 36) { pl(0xffd9a0, 260, sx, 2.8, H * 0.2, 36); pl(0xffd9a0, 260, sx, 2.8, H * 0.8, 36); }
+      pl(NEON.amber, 30, 3, 2.5, H / 2, 16);
     } else {
       pl(NEON.magenta, 40, W / 2, 3, 3);
       pl(NEON.cyan, 30, 20.5, 2.5, 9.5);

@@ -1,3 +1,4 @@
+import { fmtFiat } from "../data/economy";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import type { ReactNode } from "react";
 import type { TowerBasement, TowerFloor } from "../engine/types";
@@ -60,6 +61,31 @@ function InlineAction({ children, onClick, disabled, testId }: {
   );
 }
 
+/** The tower as a picture: floors stacked up from the ground line, basements below, and a marker where you are. No numbers. */
+function TowerSide({ floors, basements, currentFloorId }: { floors: readonly TowerFloor[]; basements: readonly TowerBasement[]; currentFloorId: string }) {
+  const stack = [...floors.slice().reverse(), ...basements];
+  const n = stack.length;
+  const rowH = Math.min(9, 84 / n);
+  const groundIndex = floors.length;
+  return (
+    <svg data-testid="tower-side" viewBox={`0 0 40 ${n * rowH + 4}`} width="40" height={n * rowH + 4} role="img" aria-label="Tower side view with your floor marked" className="overflow-visible opacity-90">
+      {stack.map((floor, i) => {
+        const here = floor.id === currentFloorId;
+        const y = 2 + i * rowH;
+        const under = i >= groundIndex;
+        return (
+          <g key={floor.id}>
+            <rect x="10" y={y} width="24" height={rowH - 1} fill={here ? "rgba(255,179,71,.35)" : under ? "rgba(60,50,40,.55)" : "rgba(93,210,117,.10)"} stroke={here ? "#fff0c6" : under ? "rgba(168,124,60,.5)" : "rgba(93,210,117,.5)"} strokeWidth={here ? 1.2 : 0.6} />
+            {[14, 20, 26, 30].map((wx) => <rect key={wx} x={wx} y={y + 1.5} width="2.4" height={Math.max(1.2, rowH - 4)} fill={here ? "#ffb347" : "rgba(130,219,147,.45)"} />)}
+            {here && <path d={`M2 ${y + rowH / 2 - 3}l6 3-6 3z`} fill="#fff0c6" />}
+          </g>
+        );
+      })}
+      <path d={`M4 ${2 + groundIndex * rowH - 0.5}h34`} stroke="#82db93" strokeWidth="0.8" strokeDasharray="2 1.5" />
+    </svg>
+  );
+}
+
 export function LobbyHud({
   timeLabel,
   stamina,
@@ -104,15 +130,24 @@ export function LobbyHud({
           aria-expanded={detailOpen}
           aria-label="Show character details"
         >
-          {Array.from({ length: 5 }, (_, index) => (
-            <span key={index} aria-hidden="true" className={index < stamina ? "text-[#ffb347]" : "text-[#59452d]"}>
-              ♥
-            </span>
-          ))}
+          {Array.from({ length: 5 }, (_, index) => {
+            // stamina is in quarter hearts; each heart fills from the left in quarter steps
+            const fill = Math.max(0, Math.min(4, stamina - index * 4)) * 25;
+            return (
+              <span
+                key={index}
+                aria-hidden="true"
+                className="bg-clip-text text-transparent"
+                style={{ backgroundImage: `linear-gradient(90deg,#ffb347 ${fill}%,#59452d ${fill}%)` }}
+              >
+                ♥
+              </span>
+            );
+          })}
         </button>
         {detailOpen && (
           <div data-testid="panel-character-details" className="mt-2 space-y-1 bg-black/75 py-1 pr-4 font-mono text-xs text-[#ffb347]">
-            <div>NET WORTH ƒ{netWorthFiat.toLocaleString()}</div>
+            <div>NET WORTH ƒ{fmtFiat(netWorthFiat)}</div>
             <div>CREDIT —</div>
             <div>ORG —</div>
             <div>JOB TITLE —</div>
@@ -121,7 +156,7 @@ export function LobbyHud({
         )}
         <div data-testid="text-lobby-time" className="mt-1 font-mono text-sm tracking-widest">{timeLabel}</div>
         <div className="mt-1 flex items-center gap-2 font-mono text-sm">
-          <span data-testid="text-player-cash">ƒ{cashFiat.toLocaleString()}</span>
+          <span data-testid="text-player-cash">ƒ{fmtFiat(cashFiat)}</span>
           <span className="h-[2px] w-20 bg-[#59452d]" aria-hidden="true">
             <span
               className="block h-full bg-[#ffb347] transition-[width]"
@@ -132,11 +167,7 @@ export function LobbyHud({
       </div>
 
       <div className="pointer-events-none absolute bottom-5 left-5 flex items-end gap-2 sm:bottom-8 sm:left-8 [@media(pointer:coarse)]:bottom-6">
-        <div className="flex flex-col items-start font-mono text-[9px] leading-3 text-[#ffb347]">
-          {basements.slice().reverse().map((floor) => <span key={floor.id}>{floor.id}</span>)}
-          {floors.map((floor) => <span key={floor.id} className={floor.id === currentFloorId ? "text-[#fff0c6]" : ""}>{floor.id}</span>)}
-          <span>↑</span>
-        </div>
+        <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} />
         <svg
           data-testid="minimap-lobby"
           viewBox="0 0 120 84"
@@ -205,7 +236,7 @@ export function LobbyHud({
           )}
           {panel.type === "atm" && (
             <div className="space-y-2 text-xs">
-              <div data-testid="text-atm-balance">CASH ƒ{cashFiat} · BANK ƒ{bankFiat}</div>
+              <div data-testid="text-atm-balance">CASH ƒ{fmtFiat(cashFiat)} · BANK ƒ{fmtFiat(bankFiat)}</div>
               <InlineAction testId="button-atm-deposit" onClick={onDeposit} disabled={cashFiat <= 0}>
                 DEPOSIT ALL CASH
               </InlineAction>

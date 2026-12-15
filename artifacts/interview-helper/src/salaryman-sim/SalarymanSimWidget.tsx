@@ -25,11 +25,11 @@ import { SimControls } from "./ui/SimControls";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { isOpenTowerFloor } from "./data/tower-floors";
+import { DAILY_WAGE_FIAT, hourlyPay, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { createNpc, createWorld } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
-const MAX_STAMINA = 5;
 
 const DIALOGUE: Record<string, { title: string; script: string; portrait: string }> = {
   receptionist: {
@@ -189,6 +189,23 @@ export default function SalarymanSimWidget() {
     panelRef.current = panel;
   }, [panel]);
 
+  // One heart is earned every real hour; the daily wage is paid out hourly (wage / 24) into the bank.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + QUARTERS_PER_HEART);
+      setStamina(staminaRef.current);
+    }, MS_PER_HEART_EARNED);
+    let lastPaidHour = new Date().getHours();
+    const payTimer = window.setInterval(() => {
+      const hour = new Date().getHours();
+      if (hour === lastPaidHour) return;
+      lastPaidHour = hour;
+      setBankFiat((value) => value + hourlyPay(DAILY_WAGE_FIAT));
+      flash("PAY RECEIVED");
+    }, 20000);
+    return () => { window.clearInterval(timer); window.clearInterval(payTimer); };
+  }, []);
+
   useEffect(() => {
     const timer = window.setInterval(() => setClock(realTime()), 15000);
     return () => window.clearInterval(timer);
@@ -314,19 +331,11 @@ export default function SalarymanSimWidget() {
         const moved = events.some((event) => event.type === "moved" && event.entityId === PLAYER_ID);
         if (moved) {
           lastPlayerMoveTick.current = current.tick;
-          if (current.tick - lastStaminaChangeTick.current >= 300) {
+          if (current.tick - lastStaminaChangeTick.current >= TICKS_PER_QUARTER_SPENT) {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
             lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);
           }
-        } else if (
-          current.tick - lastPlayerMoveTick.current >= 300
-          && current.tick - lastStaminaChangeTick.current >= 600
-          && staminaRef.current < MAX_STAMINA
-        ) {
-          staminaRef.current += 1;
-          lastStaminaChangeTick.current = current.tick;
-          setStamina(staminaRef.current);
         }
         if (current.tick % 4 === 0) {
           setSnapshot(sceneSnapshot(current));
@@ -426,7 +435,7 @@ export default function SalarymanSimWidget() {
 
   if (!identity) {
     return (
-      <main data-testid="salaryman-sim-character-select" className="salaryman-sim fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-black font-mono text-[#ffb347]">
+      <main data-testid="salaryman-sim-character-select" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-black font-mono text-[#ffb347]">
         <div className="w-full max-w-xl px-6 text-center">
           <p className="mb-3 text-xs tracking-[0.28em] text-[#83d18c]">SHADOW TOWER · FLOOR 1</p>
           <h1 className="mb-8 text-xl tracking-[0.18em] sm:text-2xl">CHOOSE YOUR SALARYMAN</h1>
@@ -452,7 +461,7 @@ export default function SalarymanSimWidget() {
   }
 
   return (
-    <main data-testid="salaryman-sim-widget" className="salaryman-sim fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">
+    <main data-testid="salaryman-sim-widget" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">
       {player && (
         <SceneRenderer
           floorWidth={floor.width}

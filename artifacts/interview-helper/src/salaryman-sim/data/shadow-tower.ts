@@ -92,7 +92,7 @@ const FLOOR_SEEDS: FloorSeed[] = [
 ];
 
 const floorLabel: Record<FloorSeed["id"], string> = {
-  "02": "Floor 2",
+  "02": "Mezzanine",
   "03": "Floor 3",
   "04": "Floor 4",
   "05": "Floor 5",

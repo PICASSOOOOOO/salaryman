@@ -7,14 +7,17 @@ import { SHADOW_TOWER } from "./shadow-tower";
  * a west lift lobby, an east-west hallway, four suites on each side.
  * Shops are found by walking: the Tower has no directory.
  */
-const W = 48;
-const H = 28;
-const NORTH_WALL = 11;
-const SOUTH_WALL = 16;
-const HALL_TOP = 12;
-const HALL_BOTTOM = 15;
-const SUITE_WALLS_X = [3, 14, 25, 36, 47];
-const DOOR_X = [9, 20, 31, 42];
+// About ten times the area of the first plate (48x28): suites 36 wide, 35 deep, a 14-tile hallway.
+const W = 148;
+const H = 88;
+const NORTH_WALL = 36;
+const SOUTH_WALL = 51;
+const HALL_TOP = 37;
+const HALL_BOTTOM = 50;
+const SUITE_WALLS_X = [3, 39, 75, 111, 147];
+const DOOR_X = [21, 57, 93, 129];
+const COUNTER_DEPTH = 8;
+const KEEPER_DEPTH = 10;
 
 export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
@@ -34,7 +37,7 @@ function makeRows(): string[] {
   }
   // shop counters just inside each door, with the keeper behind them
   for (const dx of DOOR_X) {
-    for (let x = dx - 2; x <= dx + 2; x++) { set(x, NORTH_WALL - 3, "R"); set(x, SOUTH_WALL + 3, "R"); }
+    for (let x = dx - 6; x <= dx + 6; x++) { set(x, NORTH_WALL - COUNTER_DEPTH, "R"); set(x, SOUTH_WALL + COUNTER_DEPTH, "R"); }
   }
   return rows.map((row) => row.join(""));
 }
@@ -53,7 +56,7 @@ function unitInfo(floorId: string, index: number) {
 export function buildTowerFloor(floorId: string): { data: FloorData; npcs: TowerFloorNpc[] } {
   if (!isOpenTowerFloor(floorId)) throw new Error(`Floor ${floorId} is not open`);
   const props: SimProp[] = ["e1", "e2", "e3", "e4"].map((id, i) => ({
-    id: `lift-${id}`, kind: "elevator", sprite: `elevator-w-${id}`, x: 1, y: HALL_TOP + i, solid: true, interaction: "lift" as const,
+    id: `lift-${id}`, kind: "elevator", sprite: `elevator-w-${id}`, x: 1, y: HALL_TOP + 4 + i * 2, solid: true, interaction: "lift" as const,
   }));
   const npcs: TowerFloorNpc[] = [];
   for (let i = 0; i < 8; i++) {
@@ -66,8 +69,8 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     }
     if (u.business?.name === "Hostel") {
       // two free-trial beds at the back of the hostel
-      for (const dx of [-3, 3]) {
-        props.push({ id: `bed-${u.slotId}-${dx}`, kind: "bed", sprite: "bed-hostel", x: u.doorX + dx, y: u.north ? 3 : 24, solid: true, interaction: "sleep" });
+      for (const dx of [-9, 9]) {
+        props.push({ id: `bed-${u.slotId}-${dx}`, kind: "bed", sprite: "bed-hostel", x: u.doorX + dx, y: u.north ? 4 : H - 5, solid: true, interaction: "sleep" });
       }
     }
     if (u.business) {
@@ -75,7 +78,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
         id: `shop:${u.business.id}`,
         displayName: u.business.name,
         x: u.doorX,
-        y: u.north ? NORTH_WALL - 5 : SOUTH_WALL + 5,
+        y: u.north ? NORTH_WALL - KEEPER_DEPTH : SOUTH_WALL + KEEPER_DEPTH,
         businessId: u.business.id,
         type: u.business.type,
         name: u.business.name,
@@ -87,7 +90,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     id: `floor-${floorId}`,
     label: `${floorId} · ${label.toUpperCase()}`,
     source: "Generated from the Shadow Tower roster (data/shadow-tower.ts): shared floor plate, 8 suites.",
-    spawn: { x: 3, y: HALL_TOP + 1 },
+    spawn: { x: 4, y: HALL_TOP + 6 },
     rows: makeRows(),
     rooms: [
       { id: "hallway", label: `${floorId} · HALLWAY`, rect: [1, HALL_TOP, W - 2, HALL_BOTTOM - HALL_TOP + 1] },

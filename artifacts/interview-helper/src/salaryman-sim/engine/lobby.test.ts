@@ -99,7 +99,7 @@ describe("Floor 1 lobby runtime", () => {
     const world = createWorld(loadLobbyFloor());
     const player = world.entities.get("player-local")!;
     const interactions = [
-      { id: "E1", x: 14, y: 5, facing: "n" as const },
+      { id: "E1", x: 14, y: 2, facing: "n" as const },
       { id: "atm", x: 4, y: 8, facing: "e" as const },
       { id: "vending-machine", x: 33, y: 8, facing: "e" as const },
       { id: "lobby-payphone", x: 4, y: 20, facing: "e" as const },

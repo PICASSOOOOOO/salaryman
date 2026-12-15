@@ -2121,5 +2121,17 @@
     "changes": [
       "Added 1999 music tools, THE FIELD market simulation, a new SALARYMAN SIM floor, easier free and paid feature access, a START WORK menu, clearer PABLO PRIME labels, improved PABLO memory and replies, and encryption that works with existing keys"
     ]
+  },
+  {
+    "version": "v26.0",
+    "date": "2026-12-15",
+    "commitHash": "ded87a2a65d9cb992bd711aba146251ce41fdb90",
+    "changes": [
+      "CLAUDE.md: skill tree mirrors org signup industries; stats are the body",
+      "CLAUDE.md: skill tree and stats design (name pending)",
+      "25.34 version",
+      "CLAUDE.md: hostel voucher is 7 free days; sleeping recharges stamina hearts",
+      "CLAUDE.md: starting kit is a water bottle and a hostel voucher"
+    ]
   }
 ]

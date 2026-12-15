@@ -22,11 +22,11 @@ describe("tower floors 02-07", () => {
       }
       // every shopkeeper's front tile (toward the door) is reachable
       for (const npc of npcs) {
-        const north = npc.y < 14;
+        const north = npc.y < 44;
         expect(seen.has(`${npc.x},${npc.y + (north ? 1 : -1)}`), npc.id).toBe(true);
       }
       // the first lift is reachable from the hallway
-      expect(seen.has("2,12")).toBe(true);
+      expect(seen.has("2,43")).toBe(true);
     });
   }
   it("seeds the approved rosters: 8 on floors 2-5 and 6 wait, vacant floor 7 has no shopkeepers", () => {

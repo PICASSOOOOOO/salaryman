@@ -13,11 +13,11 @@ const FIXTURE_POSITIONS: Record<string, { x: number; y: number; sprite: string; 
 };
 
 const CORE_POSITIONS: Record<string, { x: number; y: number; sprite: string; interaction?: SimProp["interaction"] }> = {
-  E1: { x: 14, y: 4, sprite: "elevator-e1", interaction: "lift" },
-  E2: { x: 16, y: 4, sprite: "elevator-e2", interaction: "lift" },
-  E3: { x: 18, y: 4, sprite: "elevator-e3", interaction: "lift" },
-  E4: { x: 20, y: 4, sprite: "elevator-e4", interaction: "lift" },
-  "service-elevator": { x: 23, y: 4, sprite: "service-elevator", interaction: "lift" },
+  E1: { x: 14, y: 1, sprite: "elevator-e1", interaction: "lift" },
+  E2: { x: 16, y: 1, sprite: "elevator-e2", interaction: "lift" },
+  E3: { x: 18, y: 1, sprite: "elevator-e3", interaction: "lift" },
+  E4: { x: 20, y: 1, sprite: "elevator-e4", interaction: "lift" },
+  "service-elevator": { x: 23, y: 1, sprite: "service-elevator", interaction: "lift" },
   "stairwell-1": { x: 11, y: 4, sprite: "stairwell-west" },
   "stairwell-2": { x: 28, y: 4, sprite: "stairwell-east" },
 };
