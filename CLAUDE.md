@@ -74,6 +74,7 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Cutscenes:** large shaded ASCII portraits that match the in-world character, with expressions (professional, happy,
   sad, mad, nervous, surprised), both eyes blinking together, still heads, and a mood color per line.
 - **Player:** starts as a simple object, then picks girl or boy in formal dress. Keep it practical.
+- **Starting kit:** every new player starts with a water bottle and a hostel voucher good for a few free nights (the number is to be set). Reception assigns the free hostel bed at registration.
 - **NPCs:** each has an ASCII-art profile picture in the same style, shown beside their lines in a dialog box.
 - **Terminals:** in-sim terminals open the SALARYMAN widget's own settings and features, inside the widget.
   The organization's settings stay in THE OFFICE; the sim doesn't copy them.
