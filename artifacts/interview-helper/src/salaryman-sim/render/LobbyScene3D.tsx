@@ -302,7 +302,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     sign.position.set(W / 2, 3.4, 1.1);
     scene.add(sign);
 
-    scene.add(new THREE.AmbientLight(0x3a4a66, 0.9));
+    scene.add(new THREE.AmbientLight(0x5a5f70, 1.3));
     scene.add(new THREE.HemisphereLight(0x8aa0cc, 0x101018, 0.6));
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {
       const l = new THREE.PointLight(c, i * 3, d * 1.3, 1.4);
@@ -317,6 +317,17 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     pl(0x88aaff, 16, 8, 3, 17);
     pl(0x88aaff, 16, W - 8, 3, 17);
     const playerLight = pl(NEON.amber, 22, 0, 3, 0, 9);
+
+    // Building lighting: warm-white ceiling fixtures on a grid so every part of
+    // the lobby is lit like a real office, with the neon accents on top.
+    const FIXTURE = 0xffe9c4;
+    for (let fx = 8; fx < W; fx += 12) {
+      for (let fz = 8; fz < H; fz += 12) {
+        const l = new THREE.PointLight(FIXTURE, 18, 16, 1.2);
+        l.position.set(fx, 2.8, fz);
+        scene.add(l);
+      }
+    }
 
     // ---- props ----
     const propMeshes = new Map<string, THREE.Object3D>();
