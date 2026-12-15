@@ -247,6 +247,6 @@ test.describe("narrow phone workspace", () => {
 
     await expect(page.getByTestId("workspace-home")).toBeVisible();
     await expect(page.locator(".workspace-slot.is-visible")).toHaveCount(1);
-    await expect(page.getByTestId("next-workspace-widget")).toBeVisible();
+    await expect(page.getByTestId("workspace-widget-position")).toBeVisible();
   });
 });

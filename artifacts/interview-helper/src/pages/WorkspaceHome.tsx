@@ -107,17 +107,80 @@ function embedUrl(path: string) {
   return `${base}${relativePath}?${params.toString()}`;
 }
 
+const SWIPE_MIN_DISTANCE = 60;
+
+// A touch that starts inside a widget frame never reaches the page around it, so the frame
+// forwards its own swipes. Widgets that use one-finger touches for play (the SALARYMAN sim)
+// need two fingers to change widgets.
+function attachSwipeForwarding(frame: HTMLIFrameElement, onSwipe: (direction: 1 | -1) => void, fingers: number) {
+  let win: Window | null = null;
+  try {
+    win = frame.contentWindow;
+    void win?.document;
+  } catch {
+    return () => {};
+  }
+  if (!win) return () => {};
+  let start: { x: number; y: number } | null = null;
+  let most = 0;
+  const frameWidth = () => frame.clientWidth || window.innerWidth;
+  const onStart = (event: TouchEvent) => {
+    most = Math.max(most, event.touches.length);
+    if (event.touches.length === 1 || !start) {
+      const touch = event.touches[0];
+      // Leave the screen edges to the browser's own back/forward swipe.
+      start = touch.clientX < 28 || touch.clientX > frameWidth() - 28 ? null : { x: touch.clientX, y: touch.clientY };
+      if (event.touches.length === 1) most = 1;
+    }
+  };
+  const onMove = (event: TouchEvent) => { most = Math.max(most, event.touches.length); };
+  const onEnd = (event: TouchEvent) => {
+    if (event.touches.length > 0) return;
+    const begun = start;
+    const used = most;
+    start = null;
+    most = 0;
+    if (!begun || used < fingers) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - begun.x;
+    const dy = touch.clientY - begun.y;
+    if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    onSwipe(dx < 0 ? 1 : -1);
+  };
+  win.addEventListener("touchstart", onStart, { passive: true });
+  win.addEventListener("touchmove", onMove, { passive: true });
+  win.addEventListener("touchend", onEnd, { passive: true });
+  return () => {
+    try {
+      win?.removeEventListener("touchstart", onStart);
+      win?.removeEventListener("touchmove", onMove);
+      win?.removeEventListener("touchend", onEnd);
+    } catch {
+      /* frame already gone */
+    }
+  };
+}
+
 function WorkspaceFeatureFrame({
   src,
   title,
   testId,
+  onSwipe,
 }: {
   src: string;
   title: string;
   testId: string;
+  onSwipe?: (direction: 1 | -1) => void;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const detachRef = useRef<() => void>(() => {});
+  const onSwipeRef = useRef(onSwipe);
+  onSwipeRef.current = onSwipe;
   const [shouldLoad, setShouldLoad] = useState(false);
+  const needsTwoFingers = /(^|\/)salaryman(\?|$)/.test(src);
+
+  useEffect(() => () => detachRef.current(), []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -141,9 +204,17 @@ function WorkspaceFeatureFrame({
     <div ref={hostRef} className="workspace-feature-frame-shell">
       {shouldLoad ? (
         <iframe
+          ref={frameRef}
           className="workspace-feature-frame"
           src={src}
           title={title}
+          onLoad={() => {
+            detachRef.current();
+            const frame = frameRef.current;
+            detachRef.current = frame && onSwipeRef.current
+              ? attachSwipeForwarding(frame, (direction) => onSwipeRef.current?.(direction), needsTwoFingers ? 2 : 1)
+              : () => {};
+          }}
           loading="lazy"
           allow="clipboard-read; clipboard-write"
           data-testid={testId}
@@ -737,6 +808,7 @@ export default function WorkspaceHome() {
                       src={embedUrl(path)}
                       title={`${feature?.label ?? "Feature"} widget`}
                       testId={`widget-frame-${index + 1}`}
+                      onSwipe={isMobile && slots.length > 1 ? (direction) => setMobileSlot((current) => (current + direction + slots.length) % slots.length) : undefined}
                     />
                   )}
                 </>
@@ -758,10 +830,8 @@ export default function WorkspaceHome() {
       </section>
 
       {isMobile && slots.length > 1 && (
-        <nav className="workspace-mobile-pager" aria-label="Widget selection">
-          <button type="button" onClick={() => setMobileSlot((current) => (current - 1 + slots.length) % slots.length)} aria-label="Previous widget" data-testid="previous-workspace-widget"><ArrowLeft aria-hidden="true" /></button>
+        <nav className="workspace-mobile-pager" aria-label="Widget selection" data-testid="workspace-widget-position">
           <span>{String(boundedMobileSlot + 1).padStart(2, "0")} / {String(slots.length).padStart(2, "0")}</span>
-          <button type="button" onClick={() => setMobileSlot((current) => (current + 1) % slots.length)} aria-label="Next widget" data-testid="next-workspace-widget"><ArrowRight aria-hidden="true" /></button>
         </nav>
       )}
 
