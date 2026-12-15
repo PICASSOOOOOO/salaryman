@@ -47,6 +47,7 @@ const CARD: Record<Character, { name: string; line: string }> = {
 
 /** First thing a player sees: registration at Reception, then pick who walks into the tower. Same 3D ASCII look as the game. */
 export function Onboarding({ onChoose }: { onChoose: (c: Character) => void }) {
+  const [returning] = useState(() => hasSeenIntro());
   const [phase, setPhase] = useState<Phase>(() => (hasSeenIntro() ? "choose" : "intro"));
   const [pick, setPick] = useState<Character>("boy");
   const [chosen, setChosen] = useState<Character | null>(null);
@@ -76,7 +77,7 @@ export function Onboarding({ onChoose }: { onChoose: (c: Character) => void }) {
           <div className="text-sm tracking-[0.3em]">{CARD[pick].name}</div>
           <div className="mt-1 text-xs opacity-80">{CARD[pick].line}</div>
         </div>
-        <button type="button" data-testid="button-character-confirm" onClick={() => { sfx.click(); setChosen(pick); setPhase("kit"); }}
+        <button type="button" data-testid="button-character-confirm" onClick={() => { sfx.click(); if (returning) { onChoose(pick); return; } setChosen(pick); setPhase("kit"); }}
           className="w-[min(320px,100%)] border border-[#ffb347] bg-[#2a1f10] px-4 py-3 text-sm tracking-[0.25em]">REGISTER</button>
       </div>
     </main>

@@ -121,63 +121,33 @@ function PadButton({ label, onPress, testId }: { label: string; onPress: () => v
   );
 }
 
-/** Swipe left or right on the lower right of the screen to turn the view a quarter. */
-function TurnSwipe({ input }: { input: InputState }) {
-  const start = useRef<{ x: number; id: number; done: boolean } | null>(null);
+/** POCKETS: two quick slots, primary and secondary, fixed at the bottom of the screen like Zelda. Tap one to make it the active slot. Everything else lives in the SUITCASE. */
+function PocketSlots({ items, active, onPick }: { items: { primary: string | null; secondary: string | null }; active: number; onPick: (slot: number) => void }) {
   return (
     <div
-      data-testid="sim-turn-swipe"
-      className="absolute bottom-0 right-0 h-[42%] w-1/2 touch-none"
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        start.current = { x: e.clientX, id: e.pointerId, done: false };
-      }}
-      onPointerMove={(e) => {
-        const s = start.current;
-        if (!s || s.id !== e.pointerId || s.done) return;
-        const dx = e.clientX - s.x;
-        if (Math.abs(dx) > 48) { s.done = true; input.pressTurn(dx < 0 ? -1 : 1); }
-      }}
-      onPointerUp={() => { start.current = null; }}
-      onPointerCancel={() => { start.current = null; }}
-    />
-  );
-}
-
-const POCKET_SLOTS = ["PRIMARY", "SECONDARY"] as const;
-
-/** POCKETS: two quick slots, primary and secondary, like Zelda. Everything else lives in the SUITCASE; bags add carry room. Items arrive with the item system. */
-function PocketsWheel({ onClose, items, hover, active, onPick }: { onClose: () => void; items: { primary: string | null; secondary: string | null }; hover: number | null; active: number; onPick: (slot: number) => void }) {
-  return (
-    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/55" data-testid="panel-pockets">
-      <div className="relative h-60 w-60">
-        {POCKET_SLOTS.map((slot, i) => (
-          <button
-            key={slot}
-            type="button"
-            data-testid={`pockets-slot-${slot.toLowerCase()}`}
-            onClick={(e) => { e.stopPropagation(); onPick(i); }}
-            className={`pointer-events-auto absolute grid h-20 w-20 place-items-center rounded-full border bg-black/70 font-mono text-[9px] tracking-widest ${hover === i ? "border-[#fff0c6] text-[#fff0c6]" : active === i ? "border-[#ffb347] text-[#ffb347]" : "border-[#ffb347]/40 text-[#ffb347]/60"}`}
-            style={{ left: `calc(50% + ${i === 0 ? -64 : 64}px - 40px)`, top: "calc(50% - 40px)" }}
-          >
-            {(slot === "PRIMARY" ? items.primary : items.secondary) ?? slot}
-          </button>
-        ))}
-        <div className="absolute left-1/2 top-[calc(50%+56px)] -translate-x-1/2 font-mono text-[10px] tracking-[0.3em] text-[#ffb347]">POCKETS</div>
-      </div>
+      data-testid="panel-pockets"
+      className="pointer-events-auto absolute left-1/2 z-20 flex -translate-x-1/2 gap-3"
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}
+    >
+      {(["PRIMARY", "SECONDARY"] as const).map((slot, i) => (
+        <button
+          key={slot}
+          type="button"
+          data-testid={`pockets-slot-${slot.toLowerCase()}`}
+          onPointerDown={(e) => { e.preventDefault(); onPick(i); }}
+          className={`grid h-14 w-14 touch-none select-none place-items-center border bg-black/70 font-mono text-[8px] tracking-widest ${active === i ? "border-[#fff0c6] text-[#fff0c6]" : "border-[#ffb347]/50 text-[#ffb347]/70"}`}
+        >
+          {(i === 0 ? items.primary : items.secondary) ?? slot}
+        </button>
+      ))}
     </div>
   );
 }
 
-export function SimControls({ input, canTurn, onExit, pocketItems }: Props) {
+export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems }: Props) {
   const touch = useCoarsePointer();
-  const [pockets, setPockets] = useState(false);
-  const [hover, setHover] = useState<number | null>(null);
   const [active, setActive] = useState(0);
-  const hold = useRef<{ x: number; id: number; at: number; moved: boolean } | null>(null);
-  useGamepad(input, canTurn, onExit);
-  const slotAt = (dx: number) => (dx < -18 ? 0 : dx > 18 ? 1 : null);
-  const pick = (slot: number) => { setActive(slot); setPockets(false); setHover(null); };
+  useGamepad(input, _canTurn, onExit);
   return (
     <>
       <button
@@ -190,48 +160,17 @@ export function SimControls({ input, canTurn, onExit, pocketItems }: Props) {
       >
         MENU
       </button>
-      {touch && pockets && <PocketsWheel onClose={() => setPockets(false)} items={pocketItems} hover={hover} active={active} onPick={pick} />}
+      <PocketSlots items={pocketItems} active={active} onPick={setActive} />
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">
             <Joystick input={input} />
-            {canTurn && <TurnSwipe input={input} />}
           </div>
           <div
             className="pointer-events-auto absolute right-6 flex items-end gap-3"
-            style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 136px)" }}
+            style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)" }}
           >
             <PadButton testId="button-sim-use" label="USE" onPress={() => input.pressInteract()} />
-            <button
-              type="button"
-              data-testid="button-sim-pockets"
-              // hold and swipe left (primary) or right (secondary), release to pick; a quick tap opens the wheel to tap a slot
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                hold.current = { x: e.clientX, id: e.pointerId, at: Date.now(), moved: false };
-                setPockets(true);
-              }}
-              onPointerMove={(e) => {
-                const h = hold.current;
-                if (!h || h.id !== e.pointerId) return;
-                const slot = slotAt(e.clientX - h.x);
-                if (slot !== null) h.moved = true;
-                setHover(slot);
-              }}
-              onPointerUp={(e) => {
-                const h = hold.current;
-                hold.current = null;
-                if (!h) return;
-                const slot = slotAt(e.clientX - h.x);
-                if (slot !== null) pick(slot);
-                else if (Date.now() - h.at > 400) { setPockets(false); setHover(null); }
-              }}
-              onPointerCancel={() => { hold.current = null; setPockets(false); setHover(null); }}
-              className="h-16 w-16 touch-none select-none rounded-full border border-[#ffb347]/60 bg-black/40 font-mono text-[9px] tracking-widest"
-              style={{ color: amber }}
-            >
-              POCKETS
-            </button>
           </div>
         </div>
       )}

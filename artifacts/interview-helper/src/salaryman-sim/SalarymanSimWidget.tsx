@@ -140,6 +140,38 @@ export default function SalarymanSimWidget() {
   const [identity, setIdentity] = useState<PlayerCharacter | null>(null);
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
   const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  zoomRef.current = zoom;
+  const rootRef = useRef<HTMLElement | null>(null);
+  // zoom works from anywhere on the widget: mouse wheel, or a two-finger pinch, even over the on-screen controls
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const clamp = (v: number) => Math.min(3, Math.max(0.5, v));
+    const onWheel = (e: WheelEvent) => { e.preventDefault(); setZoom((z) => clamp(z * Math.exp(-e.deltaY * 0.001))); };
+    const pts = new Map<number, { x: number; y: number }>();
+    let last = 0;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const down = (e: PointerEvent) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = pts.size === 2 ? dist() : 0; };
+    const move = (e: PointerEvent) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { const d = dist(); if (last) setZoom(clamp(zoomRef.current * (d / last))); last = d; }
+    };
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); last = 0; };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("pointerdown", down, true);
+    el.addEventListener("pointermove", move, true);
+    el.addEventListener("pointerup", up, true);
+    el.addEventListener("pointercancel", up, true);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("pointerdown", down, true);
+      el.removeEventListener("pointermove", move, true);
+      el.removeEventListener("pointerup", up, true);
+      el.removeEventListener("pointercancel", up, true);
+    };
+  }, [identity]);
   const [panel, setPanel] = useState<LobbyPanel | null>(null);
   const [typedText, setTypedText] = useState("");
   const openDialogue = useCallback((key: string, vars: Record<string, string> = {}, node = "start") => {
@@ -518,7 +550,7 @@ export default function SalarymanSimWidget() {
   if (!identity) return <Onboarding onChoose={setIdentity} />;
 
   return (
-    <main data-testid="salaryman-sim-widget" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">
+    <main ref={rootRef} data-testid="salaryman-sim-widget" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">
       {player && (
         <SceneRenderer
           floorWidth={floor.width}

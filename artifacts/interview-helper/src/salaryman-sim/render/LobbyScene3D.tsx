@@ -654,7 +654,6 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const ray = new THREE.Raycaster();
     const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const pointers = new Map<number, { x: number; y: number }>();
-    let pinch = 0;
     const onDown = (e: PointerEvent) => {
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size !== 1) return;
@@ -664,28 +663,11 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const hit = new THREE.Vector3();
       if (ray.ray.intersectPlane(ground, hit)) propsRef.current.onTapToWalk({ x: Math.floor(hit.x), y: Math.floor(hit.z) });
     };
-    const onMove = (e: PointerEvent) => {
-      if (!pointers.has(e.pointerId)) return;
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 2) {
-        const [a, b] = [...pointers.values()];
-        const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (pinch) propsRef.current.onZoomChange(Math.min(3, Math.max(0.5, propsRef.current.zoom * (d / pinch))));
-        pinch = d;
-      }
-    };
-    const onUp = (e: PointerEvent) => {
-      pointers.delete(e.pointerId);
-      if (pointers.size < 2) pinch = 0;
-    };
-    // Mouse wheel is reserved for the floor map; the camera zooms by pinch only.
-    const onWheel = (e: WheelEvent) => e.preventDefault();
+    const onUp = (e: PointerEvent) => { pointers.delete(e.pointerId); };
     const el = renderer.domElement;
     el.addEventListener("pointerdown", onDown);
-    el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
     el.addEventListener("pointercancel", onUp);
-    el.addEventListener("wheel", onWheel, { passive: false });
 
     const resize = () => {
       const w = host.clientWidth || 1;
@@ -744,10 +726,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       cancelAnimationFrame(raf);
       ro.disconnect();
       el.removeEventListener("pointerdown", onDown);
-      el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointercancel", onUp);
-      el.removeEventListener("wheel", onWheel);
       target.dispose();
       renderer.dispose();
       host.removeChild(el);

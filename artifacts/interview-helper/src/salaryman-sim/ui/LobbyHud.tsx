@@ -145,13 +145,9 @@ export function LobbyHud({
             // stamina is in quarter hearts; each heart fills from the left in quarter steps
             const fill = Math.max(0, Math.min(4, stamina - index * 4)) * 25;
             return (
-              <span
-                key={index}
-                aria-hidden="true"
-                className="bg-clip-text text-transparent"
-                style={{ backgroundImage: `linear-gradient(90deg,#ffb347 ${fill}%,#59452d ${fill}%)` }}
-              >
+              <span key={index} aria-hidden="true" className="relative inline-block" style={{ color: "#59452d" }}>
                 ♥
+                <span className="absolute inset-y-0 left-0 overflow-hidden whitespace-nowrap" style={{ width: `${fill}%`, color: "#ffb347" }}>♥</span>
               </span>
             );
           })}
