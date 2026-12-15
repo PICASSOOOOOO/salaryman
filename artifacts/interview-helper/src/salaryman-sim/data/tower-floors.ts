@@ -101,3 +101,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
 }
 
 export const TOWER_FLOOR_SIZE = { width: W, height: H } as const;
+
+/** Lumen Care Clinic is unit 02-02 on the Mezzanine; you wake up in the hallway at its door when your hearts run out. */
+export const CLINIC_FLOOR_ID = "02";
+export const CLINIC_SPAWN = { x: DOOR_X[1], y: HALL_TOP + 1 } as const;

@@ -228,6 +228,8 @@ export const LOOKS: Record<string, Look> = {
   girl: { suit: 0x4d4552, shirt: 0xe6e0d0, hair: 0x1c1418, skin: 0xe2b394, hairStyle: "bob", skirt: true, briefcase: true, wide: 1.0 },
   receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, tie: 0xff7a59, hairStyle: "bob", skirt: true },
   security: { suit: 0x1c2a4f, shirt: 0x3b4b78, hair: 0x101010, skin: 0xc79a76, hairStyle: "crop", cap: 0x0c1428 },
+  builder: { suit: 0xc8641e, shirt: 0xe8d9a0, hair: 0x2a1a12, skin: 0xc79a76, hairStyle: "crop", cap: 0xf0b020 },
+  engineer: { suit: 0x2e3a48, shirt: 0x7ad0e0, hair: 0x1a1a22, skin: 0xd5a585, hairStyle: "bob" },
   visitor: { suit: 0x6e6858, shirt: 0xc9d2b8, hair: 0x2b2018, skin: 0xd5a585, tie: 0x6a3a3a, stripe: 0xd8d0a0, hairStyle: "slick" },
 };
 const VISITOR_HAIR: Hair[] = ["slick", "crop", "bob", "slick", "long"];

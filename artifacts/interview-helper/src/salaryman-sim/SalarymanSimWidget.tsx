@@ -24,7 +24,7 @@ import { LobbyHud } from "./ui/LobbyHud";
 import { SimControls } from "./ui/SimControls";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
-import { isOpenTowerFloor } from "./data/tower-floors";
+import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
 import { DAILY_WAGE_FIAT, hourlyPay, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { createNpc, createWorld } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
@@ -46,6 +46,16 @@ const DIALOGUE: Record<string, { title: string; script: string; portrait: string
     title: "TOWER VISITOR",
     script: "I thought the lifts were open. Looks like Floor 1 is all we can reach today.",
     portrait: "Visitor",
+  },
+  builder: {
+    title: "LIFT CREW",
+    script: "Hold on, we are bolting the lift doors flush into the wall. Mezzanine is open, the rest of the Tower comes floor by floor.",
+    portrait: "Builder",
+  },
+  engineer: {
+    title: "SYSTEMS",
+    script: "We are wiring the Tower's terminals. Pay is split hourly now, wage over 24. Do not trip on the cables.",
+    portrait: "Engineer",
   },
 };
 
@@ -182,6 +192,9 @@ export default function SalarymanSimWidget() {
     }
   }, []);
   const staminaRef = useRef(MAX_STAMINA);
+  const wakeAtClinicRef = useRef(false);
+  const floorIdRef = useRef("01");
+  floorIdRef.current = floorId;
   const lastStaminaChangeTick = useRef(0);
   const lastPlayerMoveTick = useRef(0);
 
@@ -234,6 +247,11 @@ export default function SalarymanSimWidget() {
     const player = world.entities.get(PLAYER_ID);
     if (!player) throw new Error("Could not create the local player");
     player.character = identity;
+    if (wakeAtClinicRef.current && floorId === CLINIC_FLOOR_ID) {
+      player.x = CLINIC_SPAWN.x;
+      player.y = CLINIC_SPAWN.y;
+      wakeAtClinicRef.current = false;
+    }
     if (floorId === "01") {
       for (const npc of LOBBY_NPCS) {
         world.entities.set(npc.id, createNpc(
@@ -335,6 +353,20 @@ export default function SalarymanSimWidget() {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
             lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);
+            if (staminaRef.current <= 0) {
+              // out of hearts: you collapse and wake up at Lumen Care Clinic with two hearts back
+              staminaRef.current = 2 * QUARTERS_PER_HEART;
+              setStamina(staminaRef.current);
+              pathRef.current = [];
+              flash("YOU COLLAPSED · WOKE UP AT LUMEN CARE CLINIC");
+              if (floorIdRef.current === CLINIC_FLOOR_ID) {
+                playerEntity.x = CLINIC_SPAWN.x;
+                playerEntity.y = CLINIC_SPAWN.y;
+              } else {
+                wakeAtClinicRef.current = true;
+                setFloorId(CLINIC_FLOOR_ID);
+              }
+            }
           }
         }
         if (current.tick % 4 === 0) {

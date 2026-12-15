@@ -2133,5 +2133,13 @@
       "CLAUDE.md: hostel voucher is 7 free days; sleeping recharges stamina hearts",
       "CLAUDE.md: starting kit is a water bottle and a hostel voucher"
     ]
+  },
+  {
+    "version": "v26.1",
+    "date": "2026-12-15",
+    "commitHash": "b8c2bd2e33cfd010aaca0d5d7419250e0ac2b21c",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
