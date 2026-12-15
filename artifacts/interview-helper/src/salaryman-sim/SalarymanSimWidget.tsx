@@ -30,6 +30,7 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
 import { sfx } from "./audio/sfx";
 import { music } from "./audio/music";
+import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { meets, PLAYER_START_STATS } from "./data/stats";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
@@ -514,32 +515,7 @@ export default function SalarymanSimWidget() {
   const player = snapshot?.player;
   const propFixtures = snapshot?.props ?? [];
 
-  if (!identity) {
-    return (
-      <main data-testid="salaryman-sim-character-select" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-black font-mono text-[#ffb347]">
-        <div className="w-full max-w-xl px-6 text-center">
-          <p className="mb-3 text-xs tracking-[0.28em] text-[#83d18c]">SHADOW TOWER · FLOOR 1</p>
-          <h1 className="mb-8 text-xl tracking-[0.18em] sm:text-2xl">CHOOSE YOUR SALARYMAN</h1>
-          <div className="flex justify-center gap-4 sm:gap-16">
-            {(["boy", "girl"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                data-testid={`button-character-${option}`}
-                onClick={() => setIdentity(option)}
-                className="group flex min-w-0 touch-manipulation flex-col items-center gap-3 text-[#ffb347] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ffb347]"
-              >
-                <span className="grid place-items-center px-2 py-3 text-2xl leading-tight text-[#53b96d] transition-transform group-hover:-translate-y-1 sm:px-4 sm:text-4xl">
-                  {option === "boy" ? <pre aria-hidden="true">{" .--.\n( o.)\n/####\\\n|| ||"}</pre> : <pre aria-hidden="true">{" .##.\n( o.)\n/####\\\n|| ||"}</pre>}
-                </span>
-                <span className="text-sm tracking-[0.2em]">{option.toUpperCase()}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </main>
-    );
-  }
+  if (!identity) return <Onboarding onChoose={setIdentity} />;
 
   return (
     <main data-testid="salaryman-sim-widget" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">

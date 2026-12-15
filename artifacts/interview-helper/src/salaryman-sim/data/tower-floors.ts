@@ -58,6 +58,18 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   const props: SimProp[] = ["e1", "e2", "e3", "e4"].map((id, i) => ({
     id: `lift-${id}`, kind: "elevator", sprite: `elevator-w-${id}`, x: 1, y: HALL_TOP + 4 + i * 2, solid: true, interaction: "lift" as const,
   }));
+  // hallway furniture so the big floors are lived in: a cash machine and vending machine by the lifts,
+  // benches to rest on between the suites, plants along the south wall
+  props.push({ id: "hall-atm", kind: "atm", sprite: "atm-lobby", x: 6, y: HALL_TOP, solid: true, interaction: "atm" });
+  props.push({ id: "hall-vending", kind: "vending", sprite: "vending-lobby", x: 9, y: HALL_TOP, solid: true, interaction: "vending" });
+  const restSeats: Array<{ x: number; y: number }> = [];
+  for (const bx of [39, 75, 111]) {
+    props.push({ id: `hall-bench-${bx}`, kind: "seating", sprite: "bench-west", x: bx, y: HALL_TOP + 1, solid: true });
+    restSeats.push({ x: bx, y: HALL_TOP + 1 });
+  }
+  for (const px of [4, 39, 75, 111, 144]) {
+    props.push({ id: `hall-plant-${px}`, kind: "plant", sprite: "plant-west", x: px, y: HALL_BOTTOM, solid: true });
+  }
   const npcs: TowerFloorNpc[] = [];
   for (let i = 0; i < 8; i++) {
     const u = unitInfo(floorId, i);
@@ -96,6 +108,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       { id: "hallway", label: `${floorId} · HALLWAY`, rect: [1, HALL_TOP, W - 2, HALL_BOTTOM - HALL_TOP + 1] },
     ],
     props,
+    restSeats,
   };
   return { data, npcs };
 }

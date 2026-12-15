@@ -1,0 +1,84 @@
+import { useEffect, useState } from "react";
+import { LOOKS } from "../render/LobbyScene3D";
+import { PersonPreview3D } from "../render/PersonPreview3D";
+import { DialogueScene } from "./DialogueScene";
+import { ONBOARDING_INTRO, ONBOARDING_KIT, hasSeenIntro, markIntroSeen } from "../data/onboarding";
+import type { Dialogue } from "../data/dialogues";
+import { PLAYER_START_STATS } from "../data/stats";
+import { sfx } from "../audio/sfx";
+
+type Character = "boy" | "girl";
+type Phase = "intro" | "choose" | "kit";
+const amber = "#ffb347";
+
+function useTyped(text: string) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    setN(0);
+    const t = window.setInterval(() => setN((v) => { if (v >= text.length) { window.clearInterval(t); return v; } if (v % 2 === 0) sfx.blip(1.1); return v + 1; }), 22);
+    return () => window.clearInterval(t);
+  }, [text]);
+  return text.slice(0, n);
+}
+
+/** A short scripted conversation from data; `done` fires when a reply ends it. */
+function Scripted({ script, done }: { script: Dialogue; done: () => void }) {
+  const [node, setNode] = useState("start");
+  const n = script.nodes[node];
+  const typed = useTyped(n.text);
+  return (
+    <DialogueScene
+      title={script.title}
+      portrait={script.portrait}
+      mood={n.mood}
+      typedText={typed}
+      replies={n.replies}
+      stats={PLAYER_START_STATS}
+      onReply={(i) => { const next = n.replies[i].next; if (next === null) done(); else setNode(next); }}
+      onClose={done}
+    />
+  );
+}
+
+const CARD: Record<Character, { name: string; line: string }> = {
+  boy: { name: "BOY", line: "Formal dress, trousers, tie." },
+  girl: { name: "GIRL", line: "Formal dress, skirt, briefcase." },
+};
+
+/** First thing a player sees: registration at Reception, then pick who walks into the tower. Same 3D ASCII look as the game. */
+export function Onboarding({ onChoose }: { onChoose: (c: Character) => void }) {
+  const [phase, setPhase] = useState<Phase>(() => (hasSeenIntro() ? "choose" : "intro"));
+  const [pick, setPick] = useState<Character>("boy");
+  const [chosen, setChosen] = useState<Character | null>(null);
+
+  const wrap = "salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono";
+
+  if (phase === "intro") return <main data-testid="salaryman-sim-intro" className={wrap}><Scripted script={ONBOARDING_INTRO} done={() => setPhase("choose")} /></main>;
+  if (phase === "kit" && chosen) {
+    return <main data-testid="salaryman-sim-kit" className={wrap}><Scripted script={ONBOARDING_KIT} done={() => { markIntroSeen(); onChoose(chosen); }} /></main>;
+  }
+  return (
+    <main data-testid="salaryman-sim-character-select" onContextMenu={(e) => e.preventDefault()} className={`${wrap} flex flex-col`} style={{ color: amber }}>
+      <div className="px-5 pt-[calc(env(safe-area-inset-top)+18px)] text-center">
+        <p className="text-[11px] tracking-[0.3em] text-[#00e5ff]">REGISTRATION · RECEPTION</p>
+        <h1 className="mt-2 text-lg tracking-[0.2em]">WHO WALKS IN?</h1>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        {(["boy", "girl"] as const).map((c) => (
+          <div key={c} className="absolute inset-y-0 w-1/2 transition-opacity" style={{ left: c === "boy" ? 0 : "50%", opacity: pick === c ? 1 : 0.45 }}>
+            <PersonPreview3D look={LOOKS[c]} walking={pick === c} className="absolute inset-0" />
+            <button type="button" data-testid={`button-character-${c}`} aria-label={CARD[c].name} onClick={() => { sfx.click(); setPick(c); }} className="absolute inset-0" />
+          </div>
+        ))}
+      </div>
+      <div className="px-5 pb-[calc(env(safe-area-inset-bottom)+22px)] text-center">
+        <div className="mx-auto mb-3 w-[min(320px,100%)] border border-[#6b5433] bg-black/80 px-4 py-2" data-testid="panel-character-card">
+          <div className="text-sm tracking-[0.3em]">{CARD[pick].name}</div>
+          <div className="mt-1 text-xs opacity-80">{CARD[pick].line}</div>
+        </div>
+        <button type="button" data-testid="button-character-confirm" onClick={() => { sfx.click(); setChosen(pick); setPhase("kit"); }}
+          className="w-[min(320px,100%)] border border-[#ffb347] bg-[#2a1f10] px-4 py-3 text-sm tracking-[0.25em]">REGISTER</button>
+      </div>
+    </main>
+  );
+}
