@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   LogIn,
+  LogOut,
   Menu,
   X,
 } from "lucide-react";
@@ -59,7 +60,7 @@ function WorkspaceMenuEntryLink({
 
 export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }) {
   const [location, navigate] = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
   const { isAdmin, isApprovedDev, isApprovedTester } = useAlpha();
   const env = (import.meta as any).env ?? {};
   const osIsLocked = isGameReleaseLocked({
@@ -314,6 +315,18 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
             document.body,
           )}
       </>
+      {isAuthenticated && (
+        <button
+          type="button"
+          className="start-work-login home-login-link"
+          aria-label="Log out of your SALARYMAN account"
+          data-testid="button-header-logout"
+          onClick={() => logout()}
+        >
+          <LogOut aria-hidden="true" />
+          <span>LOG OUT</span>
+        </button>
+      )}
       {!isAuthenticated && (
         <Link
           href="/sign-in?returnTo=%2F"
