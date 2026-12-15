@@ -52,7 +52,7 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **PISE**: the video studio. Content Studio, Video Analyzer and Scene Composer fold into it.
 - **HEMINGWAY**: the writing studio.
 - **Data Vault**: the user's files and knowledge.
-- **SUITCASE**: the wardrobe and gear designer (3D character with slots, variations, turn and animation). Lives only inside the SALARYMAN widget, opened from the closet or locker at home next to the bed.
+- **SUITCASE**: the wardrobe and gear designer (3D character with slots, variations, turn and animation). Lives only inside the SALARYMAN widget. It is the suitcase at home next to the bed. The closet and the locker are separate things, not part of SUITCASE.
 
 ## SALARYMAN — the office sim
 - **A new widget named SALARYMAN** in THE OFFICE. PTU only for now, behind a PTU-only flag. PU must not load it.
