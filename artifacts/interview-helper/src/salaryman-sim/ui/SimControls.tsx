@@ -61,9 +61,11 @@ function useGamepad(input: InputState, canTurn: boolean, onExit: () => void) {
   }, [input, canTurn]);
 }
 
+/** Floating stick: it appears wherever the left thumb lands, in the lower left of the screen. */
 function Joystick({ input }: { input: InputState }) {
+  const [base, setBase] = useState<{ x: number; y: number } | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
-  const origin = useRef<{ x: number; y: number; id: number } | null>(null);
+  const origin = useRef<{ x: number; y: number; id: number; left: number; top: number } | null>(null);
   const R = 48;
   const move = (e: ReactPointerEvent) => {
     const o = origin.current;
@@ -77,28 +79,30 @@ function Joystick({ input }: { input: InputState }) {
   };
   const end = () => {
     origin.current = null;
+    setBase(null);
     setKnob({ x: 0, y: 0 });
     input.setStick(0, 0);
   };
   return (
     <div
       data-testid="sim-joystick"
-      className="absolute left-6 h-32 w-32 touch-none rounded-full"
-      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}
+      className="absolute bottom-0 left-0 h-[42%] w-1/2 touch-none"
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
-        origin.current = { x: r.left + r.width / 2, y: r.top + r.height / 2, id: e.pointerId };
+        origin.current = { x: e.clientX, y: e.clientY, id: e.pointerId, left: r.left, top: r.top };
         e.currentTarget.setPointerCapture(e.pointerId);
-        move(e);
+        setBase({ x: e.clientX - r.left, y: e.clientY - r.top });
       }}
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
     >
-      <div
-        className={`pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full bg-[#ffb347]/30 ${knob.x || knob.y ? "" : "opacity-0"}`}
-        style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }}
-      />
+      {base && (
+        <div
+          className="pointer-events-none absolute h-12 w-12 rounded-full bg-[#ffb347]/30"
+          style={{ left: base.x + knob.x - 24, top: base.y + knob.y - 24 }}
+        />
+      )}
     </div>
   );
 }
@@ -117,42 +121,26 @@ function PadButton({ label, onPress, testId }: { label: string; onPress: () => v
   );
 }
 
-/** Right stick: push left or right to turn the view a quarter, like an Xbox right stick. */
-function TurnStick({ input }: { input: InputState }) {
-  const [knob, setKnob] = useState(0);
-  const origin = useRef<{ x: number; id: number } | null>(null);
-  const armed = useRef(true);
-  const R = 40;
-  const move = (e: ReactPointerEvent) => {
-    const o = origin.current;
-    if (!o || o.id !== e.pointerId) return;
-    const dx = Math.max(-R, Math.min(R, e.clientX - o.x));
-    setKnob(dx);
-    const v = dx / R;
-    if (armed.current && Math.abs(v) > 0.6) { armed.current = false; input.pressTurn(v < 0 ? -1 : 1); }
-    else if (Math.abs(v) < 0.25) armed.current = true;
-  };
-  const end = () => { origin.current = null; armed.current = true; setKnob(0); };
+/** Swipe left or right on the lower right of the screen to turn the view a quarter. */
+function TurnSwipe({ input }: { input: InputState }) {
+  const start = useRef<{ x: number; id: number; done: boolean } | null>(null);
   return (
     <div
-      data-testid="sim-turn-stick"
-      className="absolute right-6 h-24 w-28 touch-none rounded-full"
-      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}
+      data-testid="sim-turn-swipe"
+      className="absolute bottom-0 right-0 h-[42%] w-1/2 touch-none"
       onPointerDown={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        origin.current = { x: r.left + r.width / 2, id: e.pointerId };
         e.currentTarget.setPointerCapture(e.pointerId);
-        move(e);
+        start.current = { x: e.clientX, id: e.pointerId, done: false };
       }}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={end}
-    >
-      <div
-        className={`pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 rounded-full bg-[#ffb347]/30 ${knob ? "" : "opacity-0"}`}
-        style={{ transform: `translate(calc(-50% + ${knob}px), -50%)` }}
-      />
-    </div>
+      onPointerMove={(e) => {
+        const s = start.current;
+        if (!s || s.id !== e.pointerId || s.done) return;
+        const dx = e.clientX - s.x;
+        if (Math.abs(dx) > 48) { s.done = true; input.pressTurn(dx < 0 ? -1 : 1); }
+      }}
+      onPointerUp={() => { start.current = null; }}
+      onPointerCancel={() => { start.current = null; }}
+    />
   );
 }
 
@@ -207,7 +195,7 @@ export function SimControls({ input, canTurn, onExit, pocketItems }: Props) {
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">
             <Joystick input={input} />
-            {canTurn && <TurnStick input={input} />}
+            {canTurn && <TurnSwipe input={input} />}
           </div>
           <div
             className="pointer-events-auto absolute right-6 flex items-end gap-3"
