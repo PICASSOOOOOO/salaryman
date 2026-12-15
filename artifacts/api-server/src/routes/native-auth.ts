@@ -180,7 +180,11 @@ async function sendEmailChallenge(email: string, purpose: "otp" | "link", return
       ? `Your SALARYMAN sign-in code is ${token}. It expires in 10 minutes.`
       : `Verify your email and sign in to SALARYMAN: ${verifyUrl}`,
   });
-  if (result.error) throw new Error("Unable to send sign-in email.");
+  if (result.error) {
+    // Log the provider's reason (no secrets, no address) so failures are diagnosable.
+    console.error("[NativeAuth] Resend rejected sign-in email:", result.error.name ?? "", result.error.message ?? "");
+    throw new Error("Unable to send sign-in email.");
+  }
 }
 
 router.post("/auth/native/email/request", async (req, res) => {
@@ -196,7 +200,8 @@ router.post("/auth/native/email/request", async (req, res) => {
     const purpose = existing && !existing.emailVerifiedAt ? "link" : "otp";
     await sendEmailChallenge(email, purpose, req.body?.returnTo);
     res.status(202).json({ accepted: true });
-  } catch {
+  } catch (error) {
+    console.error("[NativeAuth] sign-in email request failed:", error instanceof Error ? error.message : "unknown error");
     res.status(503).json({ error: "Sign-in email could not be sent. Try again shortly." });
   }
 });
