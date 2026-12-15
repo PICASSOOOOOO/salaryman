@@ -168,16 +168,19 @@ async function sendEmailChallenge(email: string, purpose: "otp" | "link", return
   const baseUrl = getPublicBaseUrl();
   const verifyUrl = `${baseUrl}/api/auth/native/email/verify-link?token=${encodeURIComponent(token)}`;
   const body = purpose === "otp"
-    ? `<p>Your SALARYMAN sign-in code is <strong>${token}</strong>.</p><p>It expires in 10 minutes.</p>`
+    ? `<p><strong>${token}</strong> is your SALARYMAN sign-in code.</p><p>It expires in 10 minutes.</p>`
     : `<p><a href="${verifyUrl}">Verify your email and sign in to SALARYMAN</a></p><p>This link expires in 10 minutes and can be used once.</p>`;
   const { client, fromEmail } = await getUncachableResendClient();
   const result = await client.emails.send({
     from: fromEmail,
     to: normalizedEmail,
-    subject: "Your SALARYMAN sign-in",
+    // Code first, like Apple's own emails: iPhone Mail shows it in the notification
+    // and offers it above the keyboard. A unique subject also stops Gmail from
+    // stacking every sign-in email into one thread.
+    subject: purpose === "otp" ? `${token} is your SALARYMAN sign-in code` : "Your SALARYMAN sign-in",
     html: body,
     text: purpose === "otp"
-      ? `Your SALARYMAN sign-in code is ${token}. It expires in 10 minutes.`
+      ? `${token} is your SALARYMAN sign-in code. It expires in 10 minutes.`
       : `Verify your email and sign in to SALARYMAN: ${verifyUrl}`,
   });
   if (result.error) {

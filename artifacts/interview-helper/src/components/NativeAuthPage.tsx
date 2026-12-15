@@ -197,7 +197,7 @@ export function NativeAuthPage() {
           {sent && (
             <>
               <label className="block pt-2 text-xs font-semibold uppercase tracking-wide" htmlFor="auth-code">Six-digit sign-in code</label>
-              <input id="auth-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value)} className="w-full border border-black/25 bg-white px-3 py-3 text-base tracking-[0.35em]" />
+              <input id="auth-code" autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value)} className="w-full border border-black/25 bg-white px-3 py-3 text-base tracking-[0.35em]" />
             </>
           )}
           {message && <p role="status" className="text-sm text-black/70">{message}</p>}
