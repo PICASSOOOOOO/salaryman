@@ -43,8 +43,8 @@ async function sendDeletionWarningEmail(to: string): Promise<void> {
       from: fromEmail,
       to,
       subject: "Your SALARYMAN workspace data will be deleted in 7 days",
-      text: "Your SALARYMAN account has been inactive for 23 days. Sign in within the next 7 days to keep your personal app data. If the account remains inactive for 30 days, personal app data will be deleted. Account identity, billing history, and audit records are retained.",
-      html: "<p>Your SALARYMAN account has been inactive for 23 days.</p><p>Sign in within the next 7 days to keep your personal app data. If the account remains inactive for 30 days, personal app data will be deleted.</p><p>Your account identity, billing history, and audit records are retained.</p>",
+      text: "Your salaryman account has been inactive for 23 days. If your account is inactive for more than 30 days, it will be deleted. Sign in to keep it.",
+      html: "<p>Your salaryman account has been inactive for 23 days.</p><p>If your account is inactive for more than 30 days, it will be deleted. Sign in to keep it.</p>",
     });
     if (error) console.warn("[Lifecycle] deletion-warning email was not accepted by Resend");
   } catch (error) {
@@ -176,7 +176,7 @@ export async function runUserDataRetentionSweep(): Promise<{
           userId: current.id,
           type: "data_deletion_warning",
           title: "Your SALARYMAN data will be deleted in 7 days",
-          body: `Your account has been inactive for ${idleDays} days. Sign in within ${remainingDays} days to keep your personal app data. Account identity, billing history, and audit records are retained.`,
+          body: `Your account has been inactive for ${idleDays} days. If your account is inactive for more than 30 days, it will be deleted. Sign in to keep it.`,
           link: "/sign-in",
           read: false,
         });
