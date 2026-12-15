@@ -22,6 +22,9 @@ function canUseWebGL(): boolean {
 const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
 import { LobbyHud } from "./ui/LobbyHud";
 import { SimControls } from "./ui/SimControls";
+import { SimMenu } from "./ui/SimMenu";
+import { loadSimSettings, saveSimSettings } from "./settings";
+import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
@@ -193,6 +196,17 @@ export default function SalarymanSimWidget() {
   }, []);
   const staminaRef = useRef(MAX_STAMINA);
   const wakeAtClinicRef = useRef(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpenRef = useRef(false);
+  const [simSettings, setSimSettings] = useState<SimSettings>(() => loadSimSettings());
+  const toggleMenu = useCallback((open?: boolean) => {
+    const next = open ?? !menuOpenRef.current;
+    menuOpenRef.current = next;
+    setMenuOpen(next);
+    inputRef.current.clear();
+    pathRef.current = [];
+  }, []);
+  const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); }, []);
   const floorIdRef = useRef("01");
   floorIdRef.current = floorId;
   const lastStaminaChangeTick = useRef(0);
@@ -396,9 +410,10 @@ export default function SalarymanSimWidget() {
       }
       if (event.code === "Escape") {
         event.preventDefault();
-        exitSim();
+        toggleMenu();
         return;
       }
+      if (menuOpenRef.current) return;
       if (!isSimKey(event.code)) return;
       event.preventDefault();
       inputRef.current.keyDown(event.code, event.repeat);
@@ -539,7 +554,8 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
       />
-      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={exitSim} pocketItems={pocketItems} />
+      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} />
+      {menuOpen && <SimMenu settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onQuit={exitSim} />}
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">
           {notice}

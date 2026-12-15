@@ -4,7 +4,7 @@ import type { InputState } from "../engine/input";
 
 /**
  * On-screen controls for SALARYMAN.
- * - EXIT is always visible (every device) and returns to THE OFFICE.
+ * - MENU is always visible (every device); quitting to THE OFFICE lives inside it.
  * - On touch screens: a joystick bottom left, and USE plus two turn buttons bottom right.
  * Gamepads (Xbox, ROG Ally) are polled here too: left stick moves, X uses,
  * LB/RB turn, View exits.
@@ -149,13 +149,13 @@ export function SimControls({ input, canTurn, onExit, pocketItems }: Props) {
     <>
       <button
         type="button"
-        data-testid="button-sim-exit"
+        data-testid="button-sim-menu"
         onClick={onExit}
-        aria-label="Exit to THE OFFICE"
+        aria-label="Menu"
         className="absolute right-3 top-3 z-20 min-h-11 min-w-11 px-3 font-mono text-sm tracking-[0.2em] sm:right-6 sm:top-5"
         style={{ color: amber }}
       >
-        EXIT
+        MENU
       </button>
       {touch && pockets && <PocketsWheel onClose={() => setPockets(false)} items={pocketItems} />}
       {touch && (
