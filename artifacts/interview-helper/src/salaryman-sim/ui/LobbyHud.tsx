@@ -90,11 +90,11 @@ export function LobbyHud({
         01 · LOBBY
       </div>
 
-      <div className="absolute right-5 top-5 text-right font-mono text-sm tracking-widest text-[#ffb347] sm:right-8 sm:top-7">
+      <div className="absolute right-20 top-5 text-right font-mono text-sm tracking-widest text-[#ffb347] sm:right-28 sm:top-7">
         <span data-testid="text-lobby-time">{timeLabel}</span>
       </div>
 
-      <div className="absolute bottom-5 left-5 max-w-[70vw] text-[#ffb347] sm:bottom-8 sm:left-8">
+      <div className="absolute left-5 top-14 max-w-[70vw] text-[#ffb347] sm:left-8 sm:top-16">
         <button
           type="button"
           data-testid="button-stamina-details"
@@ -128,7 +128,7 @@ export function LobbyHud({
         </div>
       </div>
 
-      <div className="pointer-events-none absolute bottom-5 right-5 flex items-end gap-2 sm:bottom-8 sm:right-8">
+      <div className="pointer-events-none absolute bottom-5 right-5 flex items-end gap-2 sm:bottom-8 sm:right-8 [@media(pointer:coarse)]:bottom-28">
         <div className="flex flex-col items-end font-mono text-[9px] leading-3 text-[#ffb347]">
           {basements.slice().reverse().map((floor) => <span key={floor.id}>{floor.id}</span>)}
           {floors.map((floor) => <span key={floor.id} className={floor.id === "01" ? "text-[#fff0c6]" : ""}>{floor.id}</span>)}

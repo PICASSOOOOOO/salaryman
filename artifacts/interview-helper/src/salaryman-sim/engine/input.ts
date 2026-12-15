@@ -1,29 +1,58 @@
 import type { Intent } from "./types";
 
 /**
- * Keyboard → intents. Keeps held keys and one-shot presses; each sim tick
- * drains them into plain Intent objects. No DOM here: the widget forwards
- * KeyboardEvent.code values.
+ * Keyboard, gamepad and touch → intents. Keeps held keys, an analog stick
+ * (joystick or gamepad) and one-shot presses; each sim tick drains them into
+ * plain Intent objects. No DOM here: the widget forwards KeyboardEvent.code
+ * values and stick readings.
+ *
+ * Controls: WASD/arrows move, Q/E turn the view, F (or Enter) uses.
+ * Space is reserved for jump (not built yet).
  */
 const UP = new Set(["KeyW", "ArrowUp"]);
 const DOWN = new Set(["KeyS", "ArrowDown"]);
 const LEFT = new Set(["KeyA", "ArrowLeft"]);
 const RIGHT = new Set(["KeyD", "ArrowRight"]);
-const INTERACT = new Set(["KeyE", "Enter", "Space"]);
+const INTERACT = new Set(["KeyF", "Enter"]);
+const TURN_LEFT = new Set(["KeyQ"]);
+const TURN_RIGHT = new Set(["KeyE"]);
+const JUMP = new Set(["Space"]);
 
 export function isSimKey(code: string): boolean {
-  return UP.has(code) || DOWN.has(code) || LEFT.has(code) || RIGHT.has(code) || INTERACT.has(code);
+  return (
+    UP.has(code) || DOWN.has(code) || LEFT.has(code) || RIGHT.has(code) ||
+    INTERACT.has(code) || TURN_LEFT.has(code) || TURN_RIGHT.has(code) || JUMP.has(code)
+  );
 }
+
+/** Rotate a screen-space step into world space for the current view (quarter turns, clockwise). */
+export function rotateStep(dx: number, dy: number, quarter: number): { dx: number; dy: number } {
+  const q = ((quarter % 4) + 4) % 4;
+  if (q === 1) return { dx: -dy, dy: dx };
+  if (q === 2) return { dx: -dx, dy: -dy };
+  if (q === 3) return { dx: dy, dy: -dx };
+  return { dx, dy };
+}
+
+const DEADZONE = 0.35;
+const sign = (v: number): -1 | 0 | 1 => (v < -DEADZONE ? -1 : v > DEADZONE ? 1 : 0);
 
 export class InputState {
   private held = new Set<string>();
   private interactQueued = false;
+  private turnQueued = 0;
+  private stick = { x: 0, y: 0 };
 
   keyDown(code: string, repeat = false): void {
     if (INTERACT.has(code)) {
       if (!repeat) this.interactQueued = true;
       return;
     }
+    if (TURN_LEFT.has(code) || TURN_RIGHT.has(code)) {
+      if (!repeat) this.turnQueued += TURN_LEFT.has(code) ? -1 : 1;
+      return;
+    }
+    if (JUMP.has(code)) return; // reserved
     this.held.add(code);
   }
 
@@ -31,9 +60,36 @@ export class InputState {
     this.held.delete(code);
   }
 
+  /** Analog stick from the touch joystick or a gamepad, each axis -1..1 (y down). */
+  setStick(x: number, y: number): void {
+    this.stick = { x, y };
+  }
+
+  pressInteract(): void {
+    this.interactQueued = true;
+  }
+
+  pressTurn(direction: -1 | 1): void {
+    this.turnQueued += direction;
+  }
+
+  /** Quarter turns requested since the last call (negative = left). */
+  takeTurns(): number {
+    const t = this.turnQueued;
+    this.turnQueued = 0;
+    return t;
+  }
+
   clear(): void {
     this.held.clear();
     this.interactQueued = false;
+    this.turnQueued = 0;
+    this.stick = { x: 0, y: 0 };
+  }
+
+  /** True while any movement key or the stick is active (used to cancel tap-to-walk). */
+  isSteering(): boolean {
+    return this.held.size > 0 || sign(this.stick.x) !== 0 || sign(this.stick.y) !== 0;
   }
 
   private axis(negative: Set<string>, positive: Set<string>): -1 | 0 | 1 {
@@ -45,15 +101,18 @@ export class InputState {
     return value < 0 ? -1 : value > 0 ? 1 : 0;
   }
 
-  drain(entityId: string): Intent[] {
+  drain(entityId: string, viewQuarter = 0): Intent[] {
     const intents: Intent[] = [];
     if (this.interactQueued) {
       intents.push({ type: "interact", entityId });
       this.interactQueued = false;
     }
-    const dx = this.axis(LEFT, RIGHT);
-    const dy = this.axis(UP, DOWN);
-    if (dx || dy) intents.push({ type: "move", entityId, dx, dy });
+    const sx = this.axis(LEFT, RIGHT) || sign(this.stick.x);
+    const sy = this.axis(UP, DOWN) || sign(this.stick.y);
+    if (sx || sy) {
+      const { dx, dy } = rotateStep(sx, sy, viewQuarter);
+      intents.push({ type: "move", entityId, dx, dy });
+    }
     return intents;
   }
 }

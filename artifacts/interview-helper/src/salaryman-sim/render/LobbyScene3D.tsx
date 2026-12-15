@@ -439,11 +439,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinch = 0;
     };
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const z = propsRef.current.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1);
-      propsRef.current.onZoomChange(Math.min(3, Math.max(0.5, z)));
-    };
+    // Mouse wheel is reserved for the floor map; the camera zooms by pinch only.
+    const onWheel = (e: WheelEvent) => e.preventDefault();
     const el = renderer.domElement;
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onMove);
@@ -470,6 +467,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
 
     let raf = 0;
     let last = performance.now();
+    let yaw = (propsRef.current.viewQuarter ?? 0) * (Math.PI / 2);
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -484,9 +482,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       }
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       const pp = rigs.get("__player")!.group.position;
-      playerLight.position.set(pp.x, 1.5, pp.z + 1.1);
-      const dist = 13 / Math.max(0.5, p.zoom);
-      camera.position.set(pp.x, dist * 0.85, pp.z + dist * 0.62);
+      playerLight.position.set(pp.x - Math.sin(yaw) * 1.1, 1.5, pp.z + Math.cos(yaw) * 1.1);
+      // ease toward the requested quarter turn (Q/E, LB/RB, touch turn buttons)
+      const targetYaw = (p.viewQuarter ?? 0) * (Math.PI / 2);
+      yaw += (targetYaw - yaw) * Math.min(1, dt * 10);
+      // portrait phones get a farther camera so the room around the player stays readable
+      const portrait = Math.max(1, host.clientHeight / Math.max(1, host.clientWidth));
+      const dist = (13 * Math.pow(portrait, 0.85)) / Math.max(0.5, p.zoom);
+      const back = dist * 0.62;
+      camera.position.set(pp.x - Math.sin(yaw) * back, dist * 0.85, pp.z + Math.cos(yaw) * back);
       camera.lookAt(pp.x, 0.6, pp.z);
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);

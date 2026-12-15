@@ -21,6 +21,7 @@ function canUseWebGL(): boolean {
 }
 const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
 import { LobbyHud } from "./ui/LobbyHud";
+import { SimControls } from "./ui/SimControls";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor } from "./content";
 import { createNpc, createWorld } from "./engine/world";
@@ -136,6 +137,17 @@ export default function SalarymanSimWidget() {
   const inputRef = useRef(new InputState());
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
+  const quarterRef = useRef(0);
+  const [viewQuarter, setViewQuarter] = useState(0);
+  const exitSim = useCallback(() => {
+    // The sim runs full screen at its own route; leaving returns to THE OFFICE.
+    try {
+      if (window.top && window.top !== window) window.top.location.assign("/");
+      else window.location.assign("/");
+    } catch {
+      window.location.assign("/");
+    }
+  }, []);
   const staminaRef = useRef(MAX_STAMINA);
   const lastStaminaChangeTick = useRef(0);
   const lastPlayerMoveTick = useRef(0);
@@ -197,7 +209,12 @@ export default function SalarymanSimWidget() {
         const playerEntity = current.entities.get(PLAYER_ID);
         if (!playerEntity) return;
 
-        const userIntents = inputRef.current.drain(PLAYER_ID);
+        const turns = inputRef.current.takeTurns();
+        if (turns && USE_3D) {
+          quarterRef.current += turns;
+          setViewQuarter(quarterRef.current);
+        }
+        const userIntents = inputRef.current.drain(PLAYER_ID, USE_3D ? quarterRef.current : 0);
         const userMove = userIntents.some((intent) => intent.type === "move");
         if (userMove) pathRef.current = [];
         const intents = [...userIntents];
@@ -281,6 +298,11 @@ export default function SalarymanSimWidget() {
         inputRef.current.clear();
         return;
       }
+      if (event.code === "Escape") {
+        event.preventDefault();
+        exitSim();
+        return;
+      }
       if (!isSimKey(event.code)) return;
       event.preventDefault();
       inputRef.current.keyDown(event.code, event.repeat);
@@ -295,7 +317,7 @@ export default function SalarymanSimWidget() {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [identity]);
+  }, [identity, exitSim]);
 
   const closePanel = useCallback(() => {
     panelRef.current = null;
@@ -377,6 +399,7 @@ export default function SalarymanSimWidget() {
           floorRows={LOBBY_FLOOR_DATA.rows}
           cameraFocus={asPoint(player)}
           zoom={zoom}
+          viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking" }}
           npcs={snapshot?.npcs ?? []}
           props={propFixtures}
@@ -410,6 +433,7 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
       />
+      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={exitSim} />
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">
           {notice}

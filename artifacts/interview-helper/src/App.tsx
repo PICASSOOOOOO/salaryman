@@ -411,7 +411,9 @@ function AppShell() {
   // off / so the homepage does not render two navigation systems.
   // Pablo is immersive, but it still uses the same frozen app chrome as every
   // other browser surface. The terminal owns the space between those bars.
-  const showNavBar = (!isFullscreenRoute || isPabloRoute) && !hideNavBar && !isRootRoute && !isAuthRoute && !isEmbed;
+  // SALARYMAN runs full screen: no site header, footer or chat panel while playing.
+  const isSimRoute = SALARYMAN_SIM_ENABLED && pathname === SALARYMAN_SIM_PATH;
+  const showNavBar = (!isFullscreenRoute || isPabloRoute) && !hideNavBar && !isRootRoute && !isAuthRoute && !isEmbed && !isSimRoute;
   // EMBED — when a page is iframed as a chrome-free monitor (?embed=1, e.g. the
   // /my-office surveillance pane), suppress ALL app-level floating chrome
   // (alpha banner, audio control, toaster) so the iframe reads as one clean
@@ -511,7 +513,7 @@ function AppShell() {
           Immersive gameplay intentionally keeps this surface out of the
           viewport; ordinary fullscreen routes still receive it. */}
         {isAuthenticated && !isEmbed && !isRootRoute && !isGameRoute && !isDeviceLinkRoute && !isOfficeMonitorRoute && <NotificationToaster />}
-        {isAuthenticated && !isEmbed && !isAuthRoute && !isDeviceLinkRoute && !isOfficeMonitorRoute && pathname !== "/comms" && (
+        {isAuthenticated && !isEmbed && !isSimRoute && !isAuthRoute && !isDeviceLinkRoute && !isOfficeMonitorRoute && pathname !== "/comms" && (
           <DeferredChatPanel />
         )}
       </Suspense>
@@ -870,12 +872,12 @@ function AppShell() {
           )
       )}
       </div>
-      <SiteFooter />
+      {!isSimRoute && <SiteFooter />}
       <AdSenseBanner
         pathname={pathname}
         isAuthenticated={isAuthenticated}
         isAuthLoading={isLoading}
-        isEmbed={isEmbed}
+        isEmbed={isEmbed || isSimRoute}
       />
     </>
   );
