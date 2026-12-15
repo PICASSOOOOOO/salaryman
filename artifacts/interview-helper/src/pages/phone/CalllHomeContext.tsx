@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext, useRef } from 'react';
 
 type TabKey = 'chat' | 'associates' | 'orgs' | 'responders' | 'contacts' | 'cmd' | 'dial' | 'live' | 'log' | 'rec' | 'vm' | 'conf' | 'auto' | 'ai' | 'cc' | 'sms' | 'numbers';
 
@@ -40,11 +40,16 @@ export const useCalllHomeNav = () => {
 
 export function useCalllHomeNavigate() {
   const switchTab = useCalllHomeNav();
-  return (route: string) => {
-    if (switchTab) {
+  // Keep the returned function identity stable. Pages list it as an effect
+  // dependency; a new function every render re-ran their data loads in a loop.
+  const switchTabRef = useRef(switchTab);
+  switchTabRef.current = switchTab;
+  return useCallback((route: string) => {
+    const current = switchTabRef.current;
+    if (current) {
       const tab = route === '/comms' ? 'chat' : PHONE_ROUTE_TO_TAB[route];
-      if (tab) { switchTab(tab); return true; }
+      if (tab) { current(tab); return true; }
     }
     return false;
-  };
+  }, []);
 }
