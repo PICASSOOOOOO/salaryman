@@ -197,8 +197,11 @@ router.post("/auth/native/email/request", async (req, res) => {
     const [existing] = await db.select({
       emailVerifiedAt: usersTable.emailVerifiedAt,
     }).from(usersTable).where(userEmailLookupCondition(email)).limit(1);
-    const purpose = existing && !existing.emailVerifiedAt ? "link" : "otp";
-    await sendEmailChallenge(email, purpose, req.body?.returnTo);
+    // Always send a typed code. A link opens the phone's default browser, so the
+    // session lands there instead of in the bookmark/home-screen app that started
+    // the sign-in. Entering the code also proves email ownership.
+    void existing;
+    await sendEmailChallenge(email, "otp", req.body?.returnTo);
     res.status(202).json({ accepted: true });
   } catch (error) {
     console.error("[NativeAuth] sign-in email request failed:", error instanceof Error ? error.message : "unknown error");
