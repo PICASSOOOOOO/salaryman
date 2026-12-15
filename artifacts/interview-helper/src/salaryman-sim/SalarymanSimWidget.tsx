@@ -29,6 +29,7 @@ import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
 import { sfx } from "./audio/sfx";
+import { music } from "./audio/music";
 import { dialogueNode } from "./data/dialogues";
 import { meets, PLAYER_START_STATS } from "./data/stats";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
@@ -195,7 +196,16 @@ export default function SalarymanSimWidget() {
     pathRef.current = [];
   }, []);
   const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); if (!next.muted) sfx.click(); }, []);
-  useEffect(() => { sfx.setMuted(simSettings.muted); }, [simSettings.muted]);
+  useEffect(() => { sfx.setMuted(simSettings.muted); if (simSettings.muted) music.stop(); }, [simSettings.muted]);
+  useEffect(() => {
+    // the score starts on the first tap or key (browsers need a gesture) and stops when you leave
+    const begin = () => { if (!simSettings.muted) { sfx.unlock(); void music.start().catch(() => undefined); } };
+    window.addEventListener("pointerdown", begin, { once: true });
+    window.addEventListener("keydown", begin, { once: true });
+    return () => { window.removeEventListener("pointerdown", begin); window.removeEventListener("keydown", begin); };
+  }, [simSettings.muted]);
+  useEffect(() => () => music.stop(), []);
+  useEffect(() => { music.setFloor(floorId); }, [floorId]);
   useEffect(() => {
     const unlock = () => sfx.unlock();
     window.addEventListener("pointerdown", unlock, { once: true });

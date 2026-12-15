@@ -70,3 +70,6 @@ export const sfx = {
   rest() { tone(523, 0.4, "sine", 0.08); tone(659, 0.4, "sine", 0.08, undefined, 0.15); tone(784, 0.6, "sine", 0.08, undefined, 0.3); },
   pay() { tone(784, 0.1, "triangle", 0.1); tone(1047, 0.2, "triangle", 0.1, undefined, 0.1); },
 };
+
+/** The shared audio context for the sim's music (created on demand, null when muted). */
+export function simAudio(): AudioContext | null { return audio(); }
