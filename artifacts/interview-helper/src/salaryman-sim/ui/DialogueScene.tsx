@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { buildPortrait, MOOD_COLOR, PORTRAITS, PORTRAIT_W } from "../data/portraits";
 import type { Cell, Expression } from "../data/portraits";
+import { sfx } from "../audio/sfx";
+import { meets, STAT_LABEL } from "../data/stats";
+import type { Stats, StatKey } from "../data/stats";
 
 type Props = {
   title: string;
   portrait: string;
   mood: Expression;
   typedText: string;
-  replies: { label: string; next: string | null }[];
+  replies: { label: string; next: string | null; need?: { stat: StatKey; min: number } }[];
+  stats: Stats;
   onReply: (index: number) => void;
   onClose: () => void;
 };
@@ -36,7 +40,7 @@ function PortraitArt({ portrait, mood }: { portrait: string; mood: Expression })
 }
 
 /** A visual-novel style conversation: a big shaded portrait, the line in the speaker's mood colour, and the player's replies. */
-export function DialogueScene({ title, portrait, mood, typedText, replies, onReply, onClose }: Props) {
+export function DialogueScene({ title, portrait, mood, typedText, replies, stats, onReply, onClose }: Props) {
   const color = MOOD_COLOR[mood];
   return (
     <div
@@ -58,17 +62,22 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, onRep
           </p>
         </div>
         <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-          {replies.map((r, i) => (
-            <button
-              key={r.label}
-              type="button"
-              data-testid={`button-reply-${i}`}
-              onClick={() => onReply(i)}
-              style={{ textAlign: "left", minHeight: 46, padding: "10px 14px", fontSize: 15, background: "#0c0e1a", border: "1px solid #ffb34780", color: "#ffd8a0" }}
-            >
-              ▸ {r.label}
-            </button>
-          ))}
+          {replies.map((r, i) => {
+            const ok = meets(stats, r.need);
+            return (
+              <button
+                key={r.label}
+                type="button"
+                data-testid={`button-reply-${i}`}
+                disabled={!ok}
+                onClick={() => { sfx.click(); onReply(i); }}
+                style={{ textAlign: "left", minHeight: 46, padding: "10px 14px", fontSize: 15, background: "#0c0e1a", border: `1px solid ${ok ? "#ffb34780" : "#5a2a2a"}`, color: ok ? "#ffd8a0" : "#7a5a5a" }}
+              >
+                {r.need && <span style={{ color: ok ? "#9be38d" : "#ff6b5a" }}>[{STAT_LABEL[r.need.stat]} {r.need.min}] </span>}
+                ▸ {r.label}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

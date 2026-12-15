@@ -1,0 +1,72 @@
+/**
+ * SALARYMAN sound effects, synthesised with Web Audio (no files to download). Lives only inside the sim.
+ * The audio context starts on the first tap or key, as phones require. Mute comes from the sim menu.
+ */
+let ctx: AudioContext | null = null;
+let muted = false;
+let master: GainNode | null = null;
+
+function audio(): AudioContext | null {
+  if (muted || typeof window === "undefined") return null;
+  const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  if (!ctx) {
+    ctx = new Ctor();
+    master = ctx.createGain();
+    master.gain.value = 0.5;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === "suspended") void ctx.resume();
+  return ctx;
+}
+
+function tone(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number, delay = 0) {
+  const c = audio();
+  if (!c || !master) return;
+  const t = c.currentTime + delay;
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.02);
+}
+
+function noise(dur: number, vol: number, lowpass: number) {
+  const c = audio();
+  if (!c || !master) return;
+  const len = Math.floor(c.sampleRate * dur);
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const f = c.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.value = lowpass;
+  const g = c.createGain();
+  g.gain.value = vol;
+  src.connect(f).connect(g).connect(master);
+  src.start();
+}
+
+export const sfx = {
+  setMuted(value: boolean) { muted = value; },
+  /** Wake the audio context from a user gesture. */
+  unlock() { audio(); },
+  step() { noise(0.07, 0.22, 700 + Math.random() * 300); },
+  click() { tone(660, 0.05, "square", 0.08); },
+  /** One letter of speech: a tiny blip whose pitch follows the speaker. */
+  blip(pitch = 1) { tone((300 + Math.random() * 90) * pitch, 0.04, "square", 0.045); },
+  coin() { tone(988, 0.07, "square", 0.08); tone(1319, 0.14, "square", 0.08, undefined, 0.07); },
+  lift() { tone(880, 0.35, "sine", 0.12); tone(660, 0.5, "sine", 0.1, undefined, 0.3); },
+  deny() { tone(180, 0.16, "sawtooth", 0.09, 110); },
+  collapse() { tone(220, 0.7, "sawtooth", 0.14, 45); noise(0.5, 0.25, 300); },
+  rest() { tone(523, 0.4, "sine", 0.08); tone(659, 0.4, "sine", 0.08, undefined, 0.15); tone(784, 0.6, "sine", 0.08, undefined, 0.3); },
+  pay() { tone(784, 0.1, "triangle", 0.1); tone(1047, 0.2, "triangle", 0.1, undefined, 0.1); },
+};

@@ -28,7 +28,9 @@ import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
+import { sfx } from "./audio/sfx";
 import { dialogueNode } from "./data/dialogues";
+import { meets, PLAYER_START_STATS } from "./data/stats";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { createNpc, createWorld } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
@@ -144,7 +146,9 @@ export default function SalarymanSimWidget() {
   const replyDialogue = useCallback((index: number) => {
     const current = panelRef.current;
     if (!current || current.type !== "dialogue") return;
-    const next = current.replies[index]?.next;
+    const reply = current.replies[index];
+    if (!reply || !meets(PLAYER_START_STATS, reply.need)) return;
+    const next = reply.next;
     if (next === null || next === undefined) { panelRef.current = null; setPanel(null); return; }
     openDialogue(current.key, current.vars, next);
   }, [openDialogue]);
@@ -190,12 +194,20 @@ export default function SalarymanSimWidget() {
     inputRef.current.clear();
     pathRef.current = [];
   }, []);
-  const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); }, []);
+  const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); if (!next.muted) sfx.click(); }, []);
+  useEffect(() => { sfx.setMuted(simSettings.muted); }, [simSettings.muted]);
+  useEffect(() => {
+    const unlock = () => sfx.unlock();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
+  }, []);
   const floorIdRef = useRef("01");
   floorIdRef.current = floorId;
   const lastStaminaChangeTick = useRef(0);
   const lastPlayerMoveTick = useRef(0);
   const lastRestTick = useRef(0);
+  const lastStepSoundTick = useRef(0);
 
   useEffect(() => {
     panelRef.current = panel;
@@ -214,6 +226,7 @@ export default function SalarymanSimWidget() {
       lastPaidHour = hour;
       setBankFiat((value) => value + hourlyPay(DAILY_WAGE_FIAT));
       setDebtFiat((value) => accrueInterest(value, aprBpsFromScore(DEFAULT_CREDIT_SCORE)));
+      sfx.pay();
       flash("PAY RECEIVED");
     }, 20000);
     return () => { window.clearInterval(timer); window.clearInterval(payTimer); };
@@ -234,6 +247,7 @@ export default function SalarymanSimWidget() {
     const timer = window.setInterval(() => {
       offset = Math.min(panel.script.length, offset + 1);
       setTypedText(panel.script.slice(0, offset));
+      if (offset % 2 === 0 && /\S/.test(panel.script[offset - 1] ?? "")) sfx.blip(panel.portrait === "Reception" ? 1.25 : panel.portrait === "Security" ? 0.8 : 1);
       if (offset >= panel.script.length) window.clearInterval(timer);
     }, 24);
     return () => window.clearInterval(timer);
@@ -347,12 +361,14 @@ export default function SalarymanSimWidget() {
         const moved = events.some((event) => event.type === "moved" && event.entityId === PLAYER_ID);
         if (moved) {
           lastPlayerMoveTick.current = current.tick;
+          if (current.tick - lastStepSoundTick.current >= 14) { lastStepSoundTick.current = current.tick; sfx.step(); }
           if (current.tick - lastStaminaChangeTick.current >= TICKS_PER_QUARTER_SPENT) {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
             lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);
             if (staminaRef.current <= 0) {
               // out of hearts: you collapse and wake at Lumen Care Clinic, fully rested, and the clinic bills you
+              sfx.collapse();
               staminaRef.current = MAX_STAMINA;
               setStamina(MAX_STAMINA);
               pathRef.current = [];
@@ -376,6 +392,7 @@ export default function SalarymanSimWidget() {
         if (playerEntity.pose === "sit" && playerEntity.activity === "resting"
           && staminaRef.current < MAX_STAMINA && current.tick - lastRestTick.current >= TICKS_PER_QUARTER_RESTED) {
           lastRestTick.current = current.tick;
+          sfx.rest();
           staminaRef.current += 1;
           setStamina(staminaRef.current);
         }
@@ -446,6 +463,7 @@ export default function SalarymanSimWidget() {
   const selectFloor = useCallback((floorId: string) => {
     if (floorId === "01" || isOpenTowerFloor(floorId)) {
       closePanel();
+      sfx.lift();
       setFloorId(floorId);
       return;
     }
@@ -475,6 +493,7 @@ export default function SalarymanSimWidget() {
   }, [bankFiat]);
 
   const buyVendingItem = useCallback((_itemId: string, price: number) => {
+    sfx.coin();
     setCashFiat((balance) => {
       if (balance < price) return balance;
       return balance - price;
@@ -553,6 +572,7 @@ export default function SalarymanSimWidget() {
         panel={panel}
         typedText={typedText}
         onReply={replyDialogue}
+        stats={PLAYER_START_STATS}
         floors={SHADOW_TOWER.floors}
         basements={SHADOW_TOWER.basements}
         onToggleDetails={() => setDetailsOpen((open) => !open)}

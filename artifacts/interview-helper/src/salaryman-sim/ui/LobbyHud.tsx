@@ -2,11 +2,12 @@ import { fmtFiat } from "../data/economy";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import type { ReactNode } from "react";
 import type { Expression } from "../data/portraits";
+import type { StatKey, Stats } from "../data/stats";
 import { DialogueScene } from "./DialogueScene";
 import type { TowerBasement, TowerFloor } from "../engine/types";
 
 export type LobbyPanel =
-  | { type: "dialogue"; title: string; script: string; portrait: string; mood: Expression; replies: { label: string; next: string | null }[]; key: string; node: string; vars: Record<string, string> }
+  | { type: "dialogue"; title: string; script: string; portrait: string; mood: Expression; replies: { label: string; next: string | null; need?: { stat: StatKey; min: number } }[]; key: string; node: string; vars: Record<string, string> }
   | { type: "lift"; title: string }
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
@@ -37,6 +38,7 @@ type LobbyHudProps = {
   panel: LobbyPanel | null;
   typedText: string;
   onReply: (index: number) => void;
+  stats: Stats;
   floors: readonly TowerFloor[];
   basements: readonly TowerBasement[];
   onToggleDetails: () => void;
@@ -109,6 +111,7 @@ export function LobbyHud({
   panel,
   typedText,
   onReply,
+  stats,
   floors,
   currentFloorId,
   basements,
@@ -180,7 +183,7 @@ export function LobbyHud({
       </div>
 
       {panel?.type === "dialogue" && (
-        <DialogueScene title={panel.title} portrait={panel.portrait} mood={panel.mood} typedText={typedText} replies={panel.replies} onReply={onReply} onClose={onClosePanel} />
+        <DialogueScene title={panel.title} portrait={panel.portrait} mood={panel.mood} typedText={typedText} replies={panel.replies} stats={stats} onReply={onReply} onClose={onClosePanel} />
       )}
       {panel && panel.type !== "dialogue" && (
         <section

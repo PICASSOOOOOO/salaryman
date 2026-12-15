@@ -1,10 +1,12 @@
 import type { Expression } from "./portraits";
+import type { StatKey } from "./stats";
 
 /**
  * Conversations are data: each node is one line from the other person, in a mood, with the replies the player can pick.
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
-export type DialogueReply = { label: string; next: string | null };
+/** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
+export type DialogueReply = { label: string; next: string | null; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -55,6 +57,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [
           { label: "Is it safe here?", next: "safe" },
           { label: "Where is the clinic?", next: "clinic" },
+          { label: "I could cover the east door.", next: "cover", need: { stat: "defense", min: 3 } },
           { label: "Just looking around.", next: null },
         ],
       },
@@ -63,6 +66,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         text: "In the lobby, yes. Try anything funny and a debt agent will find you before I do.",
         replies: [{ label: "Relax, I am only a worker.", next: "calm" }, { label: "Understood.", next: null }],
       },
+      cover: { mood: "surprised", text: "You? Ha. Come back when you can take a hit. Then we talk.", replies: [{ label: "Fair.", next: null }] },
       calm: { mood: "happy", text: "Good. Keep it that way. Rest if you get tired; the hostel is cheaper than the clinic.", replies: [{ label: "Thanks.", next: null }] },
       clinic: { mood: "professional", text: "Lumen Care Clinic, up on the Mezzanine. Take the lifts.", replies: [{ label: "Thanks.", next: null }, { label: "Anything else?", next: "start" }] },
     },
@@ -89,10 +93,12 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [
           { label: "How long until the upper floors?", next: "when" },
           { label: "Can I help?", next: "help" },
+          { label: "I can hold that bolt steady.", next: "steady", need: { stat: "hands", min: 3 } },
           { label: "Carry on.", next: null },
         ],
       },
       when: { mood: "nervous", text: "Depends on the budget. Floor by floor, when each one is stable.", replies: [{ label: "Fair enough.", next: "start" }, { label: "Goodbye.", next: null }] },
+      steady: { mood: "happy", text: "Steady hands, huh? Not many have those. Report to the crew chief when the next floor opens.", replies: [{ label: "Thanks.", next: null }] },
       help: { mood: "surprised", text: "A volunteer? Ha. Come back when jobs open up. Pay is split hourly, wage over twenty-four.", replies: [{ label: "I will.", next: null }] },
     },
   },
@@ -106,9 +112,11 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [
           { label: "What are you building?", next: "build" },
           { label: "Is the pay real?", next: "pay" },
+          { label: "Mind if I look at that terminal?", next: "hack", need: { stat: "tech", min: 3 } },
           { label: "Nothing, thanks.", next: null },
         ],
       },
+      hack: { mood: "surprised", text: "You actually know your way around a terminal. Good hands, sharp eyes. Come back when jobs open, I will put in a word.", replies: [{ label: "I will.", next: null }, { label: "Back.", next: "start" }] },
       build: { mood: "happy", text: "A whole building that runs like a company. Rooms, rules, hours. Eventually you will run a floor of your own.", replies: [{ label: "I would like that.", next: null }, { label: "Back.", next: "start" }] },
       pay: { mood: "professional", text: "Wages are paid by the hour now: the daily wage divided by twenty-four, straight into your bank.", replies: [{ label: "Good to know.", next: "start" }, { label: "Goodbye.", next: null }] },
     },
