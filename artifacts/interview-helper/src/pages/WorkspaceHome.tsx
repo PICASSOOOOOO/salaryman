@@ -194,6 +194,7 @@ export default function WorkspaceHome() {
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
   const [transientFeaturePath, setTransientFeaturePath] = useState<string | null>(null);
   const [mobileSlot, setMobileSlot] = useState(0);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
@@ -626,6 +627,22 @@ export default function WorkspaceHome() {
       <section
         className="workspace-grid"
         aria-label="Workspace widgets"
+        onTouchStart={(event) => {
+          if (!isMobile || slots.length < 2) return;
+          const touch = event.touches[0];
+          // Leave the screen edges to the browser's own back/forward swipe.
+          swipeStart.current = touch.clientX < 28 || touch.clientX > window.innerWidth - 28 ? null : { x: touch.clientX, y: touch.clientY };
+        }}
+        onTouchEnd={(event) => {
+          const start = swipeStart.current;
+          swipeStart.current = null;
+          if (!start || !isMobile || slots.length < 2) return;
+          const touch = event.changedTouches[0];
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+          if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+          setMobileSlot((current) => (current + (dx < 0 ? 1 : slots.length - 1)) % slots.length);
+        }}
         style={{
           gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${gridRows}, minmax(24rem, 1fr))`,
