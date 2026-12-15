@@ -23,7 +23,7 @@ const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.locat
 import { LobbyHud } from "./ui/LobbyHud";
 import { SimControls } from "./ui/SimControls";
 import { SimMenu } from "./ui/SimMenu";
-import { loadSimSettings, saveSimSettings } from "./settings";
+import { loadSimSettings, saveSimSettings, setPaintLevel } from "./settings";
 import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
@@ -187,7 +187,7 @@ export default function SalarymanSimWidget() {
   const wakeAtClinicRef = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenRef = useRef(false);
-  const [simSettings, setSimSettings] = useState<SimSettings>(() => loadSimSettings());
+  const [simSettings, setSimSettings] = useState<SimSettings>(() => { const l = loadSimSettings(); setPaintLevel(l.paint); return l; });
   const toggleMenu = useCallback((open?: boolean) => {
     const next = open ?? !menuOpenRef.current;
     menuOpenRef.current = next;
@@ -195,7 +195,7 @@ export default function SalarymanSimWidget() {
     inputRef.current.clear();
     pathRef.current = [];
   }, []);
-  const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); if (!next.muted) sfx.click(); }, []);
+  const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); setPaintLevel(next.paint); if (!next.muted) sfx.click(); }, []);
   useEffect(() => { sfx.setMuted(simSettings.muted); if (simSettings.muted) music.stop(); }, [simSettings.muted]);
   useEffect(() => {
     // the score starts on the first tap or key (browsers need a gesture) and stops when you leave

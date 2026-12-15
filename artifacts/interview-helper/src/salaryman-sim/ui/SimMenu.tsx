@@ -1,4 +1,4 @@
-import type { SimSettings } from "../settings";
+import type { SimSettings, PaintLevel } from "../settings";
 
 type Props = {
   settings: SimSettings;
@@ -19,6 +19,9 @@ export function SimMenu({ settings, onChange, onResume, onQuit }: Props) {
         <button type="button" data-testid="button-menu-resume" className={row} onClick={onResume}>RESUME</button>
         <button type="button" data-testid="button-menu-sound" className={row} onClick={() => onChange({ ...settings, muted: !settings.muted })}>
           SOUND · {settings.muted ? "OFF" : "ON"}
+        </button>
+        <button type="button" data-testid="button-menu-paint" className={row} onClick={() => onChange({ ...settings, paint: ((settings.paint + 1) % 3) as PaintLevel })}>
+          PAINT · {["LETTERS", "SOFT", "PAINTED"][settings.paint]}
         </button>
         <button type="button" data-testid="button-menu-quit" className={row} onClick={onQuit}>QUIT TO THE OFFICE</button>
       </div>

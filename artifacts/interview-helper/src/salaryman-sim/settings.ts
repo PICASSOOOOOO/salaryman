@@ -1,15 +1,23 @@
 /** SALARYMAN widget settings. Stored and shown only inside the widget. */
-export type SimSettings = { muted: boolean };
+/** How much of the lit painting shows under the letters: 0 letters only, 1 soft, 2 painted. */
+export type PaintLevel = 0 | 1 | 2;
+export const PAINT_MIX: Record<PaintLevel, number> = { 0: 0.08, 1: 0.3, 2: 0.62 };
+export type SimSettings = { muted: boolean; paint: PaintLevel };
+
+/** The renderer reads this each frame, so the menu change shows at once. */
+let currentPaint: PaintLevel = 1;
+export const setPaintLevel = (l: PaintLevel) => { currentPaint = l; };
+export const getPaintMix = () => PAINT_MIX[currentPaint];
 
 export const SIM_SETTINGS_KEY = "salaryman.sim.settings";
-export const DEFAULT_SIM_SETTINGS: SimSettings = { muted: false };
+export const DEFAULT_SIM_SETTINGS: SimSettings = { muted: false, paint: 1 };
 
 export function loadSimSettings(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): SimSettings {
   try {
     const raw = storage?.getItem(SIM_SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SIM_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<SimSettings>;
-    return { muted: parsed.muted === true };
+    return { muted: parsed.muted === true, paint: parsed.paint === 0 || parsed.paint === 2 ? parsed.paint : 1 };
   } catch {
     return { ...DEFAULT_SIM_SETTINGS };
   }

@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { getPaintMix } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
@@ -50,11 +51,12 @@ export const asciiShader = {
     nRamp: { value: RAMP.length },
     near: { value: 0.1 },
     far: { value: 200 },
+    paint: { value: 0.3 },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tScene; uniform sampler2D tGlyph; uniform sampler2D tDepth;
-    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far;
+    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint;
     varying vec2 vUv;
     float ld(vec2 uv){ float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
     void main(){
@@ -84,7 +86,7 @@ export const asciiShader = {
       vec2 f = fract(px / cell);
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
       // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
-      vec3 wash = c * 0.22;
+      vec3 wash = c * paint;
       gl_FragColor = vec4(mix(wash, col, m), 1.0);
     }`,
 };
@@ -694,6 +696,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const pr = renderer.getPixelRatio();
       target.setSize(Math.floor(w * pr), Math.floor(h * pr));
       shader.uniforms.res.value.set(w * pr, h * pr);
+      shader.uniforms.paint.value = getPaintMix();
       shader.uniforms.cell.value = (w < 600 ? CELL - 1 : CELL) * pr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
