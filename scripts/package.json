@@ -6,6 +6,7 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "bump-version": "tsx ./src/bump-version.ts",
+    "check-pq-tls": "tsx ./src/check-pq-tls.ts",
     "test": "node --test",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
