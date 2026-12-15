@@ -1,0 +1,94 @@
+import type { FloorData, SimProp } from "../engine/types";
+import { SHADOW_TOWER } from "./shadow-tower";
+
+/**
+ * Floors 02-07 of Shadow Tower, generated from the tower roster in shadow-tower.ts
+ * (the approved Floor 2-6 shops; Floor 7 is vacant). One shared floor plate:
+ * a west lift lobby, an east-west hallway, four suites on each side.
+ * Shops are found by walking: the Tower has no directory.
+ */
+const W = 48;
+const H = 28;
+const NORTH_WALL = 11;
+const SOUTH_WALL = 16;
+const HALL_TOP = 12;
+const HALL_BOTTOM = 15;
+const SUITE_WALLS_X = [3, 14, 25, 36, 47];
+const DOOR_X = [9, 20, 31, 42];
+
+export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07"] as const;
+export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
+
+function makeRows(): string[] {
+  const rows = Array.from({ length: H }, () => Array.from({ length: W }, () => "."));
+  const set = (x: number, y: number, c: string) => { rows[y][x] = c; };
+  for (let x = 0; x < W; x++) { set(x, 0, "#"); set(x, H - 1, "#"); }
+  for (let y = 0; y < H; y++) { set(0, y, "#"); set(W - 1, y, "#"); }
+  for (const wallY of [NORTH_WALL, SOUTH_WALL]) {
+    for (let x = 0; x < W; x++) set(x, wallY, "#");
+    for (const dx of DOOR_X) set(dx, wallY, "+");
+  }
+  for (const wx of SUITE_WALLS_X) {
+    for (let y = 1; y < NORTH_WALL; y++) set(wx, y, "#");
+    for (let y = SOUTH_WALL + 1; y < H - 1; y++) set(wx, y, "#");
+  }
+  // shop counters just inside each door, with the keeper behind them
+  for (const dx of DOOR_X) {
+    for (let x = dx - 2; x <= dx + 2; x++) { set(x, NORTH_WALL - 3, "R"); set(x, SOUTH_WALL + 3, "R"); }
+  }
+  return rows.map((row) => row.join(""));
+}
+
+export type TowerFloorNpc = { id: string; displayName: string; x: number; y: number; businessId: string; type: string; name: string };
+
+function unitInfo(floorId: string, index: number) {
+  const north = index < 4;
+  const col = index % 4;
+  const slotId = `${floorId}-${String(index + 1).padStart(2, "0")}`;
+  const slot = SHADOW_TOWER.slots.find((s) => s.id === slotId);
+  const business = slot?.businessId ? SHADOW_TOWER.businesses.find((b) => b.id === slot.businessId) : undefined;
+  return { north, doorX: DOOR_X[col], slotId, business };
+}
+
+export function buildTowerFloor(floorId: string): { data: FloorData; npcs: TowerFloorNpc[] } {
+  if (!isOpenTowerFloor(floorId)) throw new Error(`Floor ${floorId} is not open`);
+  const props: SimProp[] = ["e1", "e2", "e3", "e4"].map((id, i) => ({
+    id: `lift-${id}`, kind: "elevator", sprite: `elevator-w-${id}`, x: 1, y: HALL_TOP + i, solid: true, interaction: "lift" as const,
+  }));
+  const npcs: TowerFloorNpc[] = [];
+  for (let i = 0; i < 8; i++) {
+    const u = unitInfo(floorId, i);
+    const wallY = u.north ? NORTH_WALL : SOUTH_WALL;
+    const type = u.business ? u.business.type : "vacant";
+    const side = u.north ? "n" : "s";
+    for (const dx of [-1, 1]) {
+      props.push({ id: `sign-${u.slotId}-${dx}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: u.doorX + dx, y: wallY, solid: true });
+    }
+    if (u.business) {
+      npcs.push({
+        id: `shop:${u.business.id}`,
+        displayName: u.business.name,
+        x: u.doorX,
+        y: u.north ? NORTH_WALL - 5 : SOUTH_WALL + 5,
+        businessId: u.business.id,
+        type: u.business.type,
+        name: u.business.name,
+      });
+    }
+  }
+  const label = SHADOW_TOWER.floors.find((f) => f.id === floorId)?.label ?? `Floor ${Number(floorId)}`;
+  const data: FloorData = {
+    id: `floor-${floorId}`,
+    label: `${floorId} · ${label.toUpperCase()}`,
+    source: "Generated from the Shadow Tower roster (data/shadow-tower.ts): shared floor plate, 8 suites.",
+    spawn: { x: 3, y: HALL_TOP + 1 },
+    rows: makeRows(),
+    rooms: [
+      { id: "hallway", label: `${floorId} · HALLWAY`, rect: [1, HALL_TOP, W - 2, HALL_BOTTOM - HALL_TOP + 1] },
+    ],
+    props,
+  };
+  return { data, npcs };
+}
+
+export const TOWER_FLOOR_SIZE = { width: W, height: H } as const;

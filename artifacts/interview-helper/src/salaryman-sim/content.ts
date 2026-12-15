@@ -2,6 +2,7 @@ import floor06 from "./data/floor-06.json";
 import tiles from "./data/tiles.json";
 import { LOBBY_FLOOR_DATA } from "./data/lobby";
 import { SHADOW_TOWER } from "./data/shadow-tower";
+import { buildTowerFloor } from "./data/tower-floors";
 import { loadFloor } from "./engine/world";
 import type { Floor, FloorData, TileSet } from "./engine/types";
 
@@ -17,4 +18,9 @@ export function loadStartFloor(): Floor {
 
 export function loadLobbyFloor(): Floor {
   return loadFloor(LOBBY_FLOOR_DATA, TILESET);
+}
+
+export function loadTowerFloor(floorId: string) {
+  const { data, npcs } = buildTowerFloor(floorId);
+  return { floor: loadFloor(data, TILESET), data, npcs };
 }

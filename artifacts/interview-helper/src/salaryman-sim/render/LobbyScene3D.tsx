@@ -114,6 +114,15 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
       mon.position.set(x, 1.35, -0.2);
       g.add(mon);
     }
+  } else if (k.startsWith("shopsign")) {
+    const [, type, side] = k.split("-");
+    const col = type === "shop" ? NEON.magenta : type === "service" ? NEON.cyan : type === "office" ? NEON.amber : 0x303640;
+    const bar = box(0.9, 0.4, 0.12, mat(0x000000, col, type === "vacant" ? 0.3 : 3.5));
+    bar.position.set(0, 2.1, side === "n" ? 0.5 : -0.5);
+    g.add(bar);
+    const post = box(0.12, 2.1, 0.12, mat(0x2a2d3a));
+    post.position.set(0, 0, side === "n" ? 0.5 : -0.5);
+    g.add(post);
   } else if (k.startsWith("elevator") || k.startsWith("service-elevator")) {
     const svc = k.startsWith("service");
     g.add(box(1.7, 2.7, 0.3, mat(svc ? 0x3a3a3a : 0x4a5060)));
@@ -189,6 +198,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   } else {
     g.add(box(0.8, 0.8, 0.8, mat(0x444444)));
   }
+  if (k.startsWith("elevator-w-")) g.rotation.y = Math.PI / 2;
   g.position.set(o.x + 0.5, 0, o.y + 0.5);
   g.userData.spriteKey = k;
   return g;
@@ -479,8 +489,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     sign.position.set(W / 2, 3.4, 1.1);
     scene.add(sign);
 
-    scene.add(new THREE.AmbientLight(0x6a7088, 2.4));
-    scene.add(new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.4));
+    const lift = propsRef.current.bright ? 2.2 : 1;
+    scene.add(new THREE.AmbientLight(0x6a7088, 2.4 * lift));
+    scene.add(new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.4 * lift));
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {
       const l = new THREE.PointLight(c, i * 3, d * 1.3, 1.4);
       l.position.set(x, y, z);

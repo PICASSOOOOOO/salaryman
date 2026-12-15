@@ -37,6 +37,8 @@ export type LobbyCanvasProps = {
   props?: LobbyCanvasObject[];
   /** View rotation in quarter turns (3D renderer only; the 2D renderer ignores it). */
   viewQuarter?: number;
+  /** Lift the base light for floors built from narrow hallways and suites. */
+  bright?: boolean;
   onZoomChange: (nextZoom: number) => void;
   /** Receives a destination in floor-tile coordinates, not canvas pixels. */
   onTapToWalk: (destination: LobbyPoint) => void;

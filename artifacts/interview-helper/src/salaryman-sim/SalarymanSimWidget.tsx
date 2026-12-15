@@ -23,7 +23,8 @@ const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.locat
 import { LobbyHud } from "./ui/LobbyHud";
 import { SimControls } from "./ui/SimControls";
 import type { LobbyPanel } from "./ui/LobbyHud";
-import { loadLobbyFloor } from "./content";
+import { loadLobbyFloor, loadTowerFloor } from "./content";
+import { isOpenTowerFloor } from "./data/tower-floors";
 import { createNpc, createWorld } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
@@ -121,7 +122,12 @@ function formatTime(tick: number): string {
 const SceneRenderer = USE_3D ? LobbyScene3D : LobbyCanvas;
 
 export default function SalarymanSimWidget() {
-  const floor = useMemo(() => loadLobbyFloor(), []);
+  const [floorId, setFloorId] = useState("01");
+  const { floor, floorData, floorNpcs } = useMemo(() => {
+    if (floorId === "01") return { floor: loadLobbyFloor(), floorData: LOBBY_FLOOR_DATA, floorNpcs: [] };
+    const t = loadTowerFloor(floorId);
+    return { floor: t.floor, floorData: t.data, floorNpcs: t.npcs };
+  }, [floorId]);
   const [identity, setIdentity] = useState<PlayerCharacter | null>(null);
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -188,15 +194,20 @@ export default function SalarymanSimWidget() {
     const player = world.entities.get(PLAYER_ID);
     if (!player) throw new Error("Could not create the local player");
     player.character = identity;
-    for (const npc of LOBBY_NPCS) {
-      world.entities.set(npc.id, createNpc(
-        npc.id,
-        npc.displayName,
-        npc.npcRole,
-        npc.x,
-        npc.y,
-        [...npc.waypoints],
-      ));
+    if (floorId === "01") {
+      for (const npc of LOBBY_NPCS) {
+        world.entities.set(npc.id, createNpc(
+          npc.id,
+          npc.displayName,
+          npc.npcRole,
+          npc.x,
+          npc.y,
+          [...npc.waypoints],
+        ));
+      }
+    }
+    for (const npc of floorNpcs) {
+      world.entities.set(npc.id, createNpc(npc.id, npc.displayName, "visitor", npc.x, npc.y, [{ x: npc.x, y: npc.y }]));
     }
     worldRef.current = world;
     setSnapshot(sceneSnapshot(world));
@@ -241,7 +252,10 @@ export default function SalarymanSimWidget() {
           if (interaction.targetKind === "npc") {
             const target = current.entities.get(interaction.targetId);
             if (target) {
-              const script = getNpcScript(target);
+              const shop = floorNpcs.find((n) => n.id === target.id);
+              const script = shop
+                ? { title: shop.name.toUpperCase(), script: `Welcome to ${shop.name}. The shelves are still being stocked; come back soon.`, portrait: "shopkeeper" }
+                : getNpcScript(target);
               setPanel({ type: "dialogue", ...script });
             }
           } else {
@@ -286,7 +300,7 @@ export default function SalarymanSimWidget() {
       inputRef.current.clear();
       pathRef.current = [];
     };
-  }, [floor, identity]);
+  }, [floor, floorNpcs, floorId, identity]);
 
   useEffect(() => {
     if (!identity) return;
@@ -332,8 +346,9 @@ export default function SalarymanSimWidget() {
   }, []);
 
   const selectFloor = useCallback((floorId: string) => {
-    if (floorId === "01") {
+    if (floorId === "01" || isOpenTowerFloor(floorId)) {
       closePanel();
+      setFloorId(floorId);
       return;
     }
     setNotice(`${floorId} · UNDER CONSTRUCTION`);
@@ -396,7 +411,9 @@ export default function SalarymanSimWidget() {
         <SceneRenderer
           floorWidth={floor.width}
           floorHeight={floor.height}
-          floorRows={LOBBY_FLOOR_DATA.rows}
+          key={floorData.id}
+          bright={floorId !== "01"}
+          floorRows={floorData.rows}
           cameraFocus={asPoint(player)}
           zoom={zoom}
           viewQuarter={viewQuarter}
@@ -406,7 +423,7 @@ export default function SalarymanSimWidget() {
           onZoomChange={setZoom}
           onTapToWalk={handleTapToWalk}
           className="absolute inset-0"
-          ariaLabel="Shadow Tower Floor 1 playable lobby"
+          ariaLabel={`Shadow Tower ${floorData.label} playable floor`}
         />
       )}
 
@@ -418,8 +435,9 @@ export default function SalarymanSimWidget() {
         netWorthFiat={cashFiat + bankFiat}
         playerX={player?.x ?? 20}
         playerY={player?.y ?? 23}
-        floorWidth={40}
-        floorHeight={28}
+        floorWidth={floor.width}
+        floorHeight={floor.height}
+        currentFloorId={floorId}
         detailOpen={detailsOpen}
         bannerVisible={bannerVisible}
         panel={panel}

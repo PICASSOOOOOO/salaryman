@@ -1,3 +1,4 @@
+import { isOpenTowerFloor } from "../data/tower-floors";
 import type { ReactNode } from "react";
 import type { TowerBasement, TowerFloor } from "../engine/types";
 
@@ -24,6 +25,7 @@ type LobbyHudProps = {
   playerY: number;
   floorWidth: number;
   floorHeight: number;
+  currentFloorId: string;
   detailOpen: boolean;
   bannerVisible: boolean;
   panel: LobbyPanel | null;
@@ -72,6 +74,7 @@ export function LobbyHud({
   panel,
   typedText,
   floors,
+  currentFloorId,
   basements,
   onToggleDetails,
   onClosePanel,
@@ -131,7 +134,7 @@ export function LobbyHud({
       <div className="pointer-events-none absolute bottom-5 right-5 flex items-end gap-2 sm:bottom-8 sm:right-8 [@media(pointer:coarse)]:bottom-28">
         <div className="flex flex-col items-end font-mono text-[9px] leading-3 text-[#ffb347]">
           {basements.slice().reverse().map((floor) => <span key={floor.id}>{floor.id}</span>)}
-          {floors.map((floor) => <span key={floor.id} className={floor.id === "01" ? "text-[#fff0c6]" : ""}>{floor.id}</span>)}
+          {floors.map((floor) => <span key={floor.id} className={floor.id === currentFloorId ? "text-[#fff0c6]" : ""}>{floor.id}</span>)}
           <span>↑</span>
         </div>
         <svg
@@ -190,7 +193,7 @@ export function LobbyHud({
             <div className="space-y-2">
               {floors.map((floor) => (
                 <InlineAction key={floor.id} testId={`button-floor-${floor.id}`} onClick={() => onSelectFloor(floor.id)}>
-                  {floor.id} · {floor.label}{floor.id === "01" ? " · CURRENT" : " · UNDER CONSTRUCTION"}
+                  {floor.id} · {floor.label}{floor.id === currentFloorId ? " · CURRENT" : floor.id === "01" || isOpenTowerFloor(floor.id) ? " · OPEN" : " · UNDER CONSTRUCTION"}
                 </InlineAction>
               ))}
               {basements.map((floor) => (
