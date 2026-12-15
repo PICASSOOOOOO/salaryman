@@ -194,14 +194,18 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
 
 type Rig = { group: THREE.Group; legL: THREE.Object3D; legR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; target: THREE.Vector3; phase: number };
 
-const LOOKS: Record<string, { suit: number; shirt: number; hair: number; skin: number; tie?: number; long?: boolean; cap?: number; skirt?: boolean; briefcase?: boolean }> = {
-  // the hero: sharp charcoal-navy suit, white shirt, neon-red tie, briefcase
-  boy: { suit: 0x2a3552, shirt: 0xf4f4ee, hair: 0x16161c, skin: 0xd9a882, tie: 0xff2f5a, briefcase: true },
-  girl: { suit: 0x3a2a4a, shirt: 0xf2ecdc, hair: 0x3b2433, skin: 0xe2b394, long: true, skirt: true, briefcase: true },
-  receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, long: true, skirt: true },
-  security: { suit: 0x14213f, shirt: 0x2b3b66, hair: 0x101010, skin: 0xc79a76, cap: 0x0c1428 },
-  visitor: { suit: 0x5a4a3a, shirt: 0xc9c2b0, hair: 0x2b2018, skin: 0xd5a585 },
+type Hair = "slick" | "bob" | "long" | "crop";
+type Look = { suit: number; shirt: number; hair: number; skin: number; tie?: number; stripe?: number; hairStyle: Hair; cap?: number; skirt?: boolean; briefcase?: boolean; umbrella?: boolean; pocket?: number; wide?: number };
+
+// 1983 Tokyo office swag: big boxy double-breasted suits in olive, tan and gray, pale shirts, striped ties with a pin
+const LOOKS: Record<string, Look> = {
+  boy: { suit: 0x5f675c, shirt: 0xcfd8b4, hair: 0x16161c, skin: 0xd9a882, tie: 0x4a2f6a, stripe: 0xc9a84a, hairStyle: "slick", umbrella: true, pocket: 0xff2f8a },
+  girl: { suit: 0x6a4a60, shirt: 0xf2ecdc, hair: 0x1c1418, skin: 0xe2b394, hairStyle: "bob", skirt: true, briefcase: true, pocket: 0x59e6ff, wide: 1.1 },
+  receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, tie: 0xff7a59, hairStyle: "bob", skirt: true },
+  security: { suit: 0x1c2a4f, shirt: 0x3b4b78, hair: 0x101010, skin: 0xc79a76, hairStyle: "crop", cap: 0x0c1428 },
+  visitor: { suit: 0x6e6858, shirt: 0xc9d2b8, hair: 0x2b2018, skin: 0xd5a585, tie: 0x6a3a3a, stripe: 0xd8d0a0, hairStyle: "slick" },
 };
+const VISITOR_HAIR: Hair[] = ["slick", "crop", "bob", "slick", "long"];
 
 function part(geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D) {
   const mesh = new THREE.Mesh(geo, m);
@@ -210,31 +214,67 @@ function part(geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number
   return mesh;
 }
 
-/** A low-poly office worker: shoulders, jacket, shirt and tie, real head and hair, sleeves with hands, shoes. */
-function buildPerson(look: (typeof LOOKS)[string], visitorTint = 0): Rig {
+/** A natural low-poly office worker: padded boxy shoulders, double-breasted jacket, lapels, striped tie, loose trousers, a real face. */
+function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const g = new THREE.Group();
-  const suitC = visitorTint ? new THREE.Color().setHSL(visitorTint, 0.45, 0.32).getHex() : look.suit;
+  const suitC = visitorTint ? new THREE.Color().setHSL(visitorTint, 0.3, 0.34).getHex() : look.suit;
+  const hairStyle = visitorTint ? VISITOR_HAIR[variant % VISITOR_HAIR.length] : look.hairStyle;
   const suit = mat(suitC);
+  const lapel = mat(new THREE.Color(suitC).multiplyScalar(1.3).getHex());
   const skin = mat(look.skin);
   const hairM = mat(look.hair);
   const dark = mat(0x0c0d12);
+  const gold = mat(0xe0b84a);
+  const w = look.wide ?? 1;
 
-  // jacket: tapered, flatter front-to-back, with squared shoulders
-  const jacket = part(new THREE.CylinderGeometry(0.27, 0.23, 0.62, 8), suit, 0, 1.22, 0, g);
-  jacket.scale.z = 0.7;
-  part(new THREE.BoxGeometry(0.66, 0.16, 0.34), suit, 0, 1.5, 0, g);
-  // shirt V and tie
-  const v = part(new THREE.CylinderGeometry(0.09, 0.0, 0.3, 3), mat(look.shirt), 0, 1.42, 0.18, g);
+  // jacket: long, boxy, oversized with padded shoulders
+  const jacket = part(new THREE.CylinderGeometry(0.31 * w, 0.3 * w, 0.7, 10), suit, 0, 1.25, 0, g);
+  jacket.scale.z = 0.62;
+  part(new THREE.BoxGeometry(0.82 * w, 0.14, 0.32), suit, 0, 1.58, 0, g);
+  // shirt V, collar, striped tie with a pin
+  const v = part(new THREE.CylinderGeometry(0.085, 0.0, 0.34, 3), mat(look.shirt), 0, 1.44, 0.17, g);
   v.rotation.y = Math.PI;
-  if (look.tie) part(new THREE.BoxGeometry(0.06, 0.34, 0.03), mat(look.tie), 0, 1.3, 0.2, g);
-  // neck, head, hair
-  part(new THREE.CylinderGeometry(0.07, 0.08, 0.12, 8), skin, 0, 1.62, 0, g);
-  const head = part(new THREE.SphereGeometry(0.19, 16, 12), skin, 0, 1.8, 0, g);
-  head.scale.set(1, 1.12, 1);
-  part(new THREE.SphereGeometry(0.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hairM, 0, 1.83, -0.01, g);
-  part(new THREE.BoxGeometry(0.3, 0.07, 0.1), hairM, 0.03, 1.94, 0.13, g).rotation.z = -0.25; // side-swept fringe
-  if (look.long) part(new THREE.BoxGeometry(0.34, 0.5, 0.1), hairM, 0, 1.6, -0.16, g);
-  if (look.cap) part(new THREE.CylinderGeometry(0.21, 0.22, 0.1, 12), mat(look.cap), 0, 1.97, 0, g);
+  for (const sx of [-1, 1]) {
+    part(new THREE.BoxGeometry(0.07, 0.07, 0.07), mat(look.shirt), sx * 0.06, 1.62, 0.1, g);
+    const l = part(new THREE.BoxGeometry(0.1, 0.42, 0.03), lapel, sx * 0.13, 1.4, 0.185, g);
+    l.rotation.z = sx * -0.22;
+    for (const by of [1.24, 1.08]) part(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 8), gold, sx * 0.1, by, 0.195, g).rotation.x = Math.PI / 2;
+  }
+  if (look.tie) {
+    part(new THREE.BoxGeometry(0.06, 0.36, 0.025), mat(look.tie), 0, 1.4, 0.2, g);
+    if (look.stripe) for (const sy of [1.52, 1.44, 1.36, 1.28]) part(new THREE.BoxGeometry(0.062, 0.022, 0.028), mat(look.stripe), 0, sy, 0.203, g).rotation.z = 0.5;
+    if (look.stripe) part(new THREE.BoxGeometry(0.075, 0.014, 0.03), gold, 0, 1.44, 0.215, g);
+  }
+  if (look.pocket) part(new THREE.BoxGeometry(0.07, 0.045, 0.02), mat(look.pocket), 0.2, 1.5, 0.185, g);
+
+  // neck and head, a touch smaller so proportions read as an adult
+  part(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 8), skin, 0, 1.68, 0, g);
+  const head = part(new THREE.SphereGeometry(0.15, 18, 14), skin, 0, 1.84, 0, g);
+  head.scale.set(0.95, 1.18, 1);
+  // face: eyes, brows, nose, mouth, so it catches the light
+  for (const sx of [-1, 1]) {
+    part(new THREE.BoxGeometry(0.036, 0.026, 0.02), dark, sx * 0.055, 1.855, 0.138, g);
+    part(new THREE.BoxGeometry(0.06, 0.013, 0.02), hairM, sx * 0.055, 1.895, 0.14, g).rotation.z = sx * 0.12;
+    part(new THREE.BoxGeometry(0.03, 0.09, 0.06), skin, sx * 0.152, 1.84, 0, g); // ears
+  }
+  part(new THREE.BoxGeometry(0.026, 0.05, 0.035), new THREE.MeshStandardMaterial({ color: new THREE.Color(look.skin).multiplyScalar(0.85) }), 0, 1.82, 0.148, g);
+  part(new THREE.BoxGeometry(0.05, 0.011, 0.02), mat(0x7a2a2a), 0, 1.775, 0.138, g);
+  // hair
+  part(new THREE.SphereGeometry(0.162, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.15), hairM, 0, 1.865, -0.012, g);
+  if (hairStyle === "slick") {
+    part(new THREE.SphereGeometry(0.13, 12, 8), hairM, 0, 1.86, -0.075, g); // swept-back volume
+    part(new THREE.BoxGeometry(0.2, 0.05, 0.1), hairM, -0.04, 1.985, 0.09, g).rotation.z = 0.22; // side part
+    for (const sx of [-1, 1]) part(new THREE.BoxGeometry(0.03, 0.1, 0.07), hairM, sx * 0.14, 1.83, 0.02, g); // sideburns
+  } else if (hairStyle === "bob") {
+    part(new THREE.BoxGeometry(0.35, 0.26, 0.3), hairM, 0, 1.8, -0.045, g);
+    part(new THREE.BoxGeometry(0.31, 0.05, 0.05), hairM, 0, 1.955, 0.125, g);
+  } else if (hairStyle === "long") {
+    part(new THREE.BoxGeometry(0.33, 0.55, 0.1), hairM, 0, 1.62, -0.15, g);
+  }
+  if (look.cap) {
+    part(new THREE.CylinderGeometry(0.17, 0.18, 0.09, 12), mat(look.cap), 0, 1.98, 0, g);
+    part(new THREE.BoxGeometry(0.2, 0.02, 0.1), mat(look.cap), 0, 1.945, 0.17, g);
+  }
 
   const limb = (parts: Array<[THREE.BufferGeometry, THREE.Material, number]>, x: number, y: number) => {
     const pivot = new THREE.Group();
@@ -243,34 +283,49 @@ function buildPerson(look: (typeof LOOKS)[string], visitorTint = 0): Rig {
     g.add(pivot);
     return pivot;
   };
-  // legs: trousers (or skirt + dark tights) and shoes, pivoting at the hip
-  const legM = look.skirt ? dark : mat(new THREE.Color(suitC).multiplyScalar(0.75).getHex());
-  const shoe = new THREE.BoxGeometry(0.13, 0.08, 0.26);
-  const legL = limb([[new THREE.BoxGeometry(0.14, 0.82, 0.16), legM, -0.41], [shoe, dark, -0.86]], -0.11, 0.92);
-  const legR = limb([[new THREE.BoxGeometry(0.14, 0.82, 0.16), legM, -0.41], [shoe, dark, -0.86]], 0.11, 0.92);
+  // legs: loose pleated trousers (or skirt + dark tights) and shoes, pivoting at the hip
+  const legM = look.skirt ? dark : mat(new THREE.Color(suitC).multiplyScalar(1.0).getHex());
+  const leg = look.skirt ? new THREE.CylinderGeometry(0.075, 0.06, 0.84, 8) : new THREE.CylinderGeometry(0.15, 0.115, 0.86, 8);
+  const shoe = new THREE.BoxGeometry(0.13, 0.08, 0.27);
+  const legL = limb([[leg, legM, -0.44], [shoe, dark, -0.9]], -0.12, 0.95);
+  const legR = limb([[leg, legM, -0.44], [shoe, dark, -0.9]], 0.12, 0.95);
   legL.children[1].position.z = 0.05;
   legR.children[1].position.z = 0.05;
-  if (look.skirt) part(new THREE.CylinderGeometry(0.24, 0.29, 0.36, 8), suit, 0, 0.78, 0, g).scale.z = 0.75;
-  // arms: sleeves with hands, pivoting at the shoulder
-  const sleeve = new THREE.BoxGeometry(0.12, 0.56, 0.14);
-  const hand = new THREE.SphereGeometry(0.06, 8, 6);
-  const armL = limb([[sleeve, suit, -0.28], [hand, skin, -0.6]], -0.37, 1.52);
-  const armR = limb([[sleeve, suit, -0.28], [hand, skin, -0.6]], 0.37, 1.52);
+  if (look.skirt) part(new THREE.CylinderGeometry(0.24, 0.29, 0.36, 10), suit, 0, 0.8, 0, g).scale.z = 0.78;
+  // arms: wide sleeves with hands, pivoting at the padded shoulder
+  const sleeve = new THREE.CylinderGeometry(0.085, 0.07, 0.62, 8);
+  const hand = new THREE.SphereGeometry(0.058, 8, 6);
+  const armL = limb([[sleeve, suit, -0.3], [hand, skin, -0.66]], -0.44 * w, 1.56);
+  const armR = limb([[sleeve, suit, -0.3], [hand, skin, -0.66]], 0.44 * w, 1.56);
+  armL.userData.rest = { x: -0.12, z: -0.07 };
+  armR.userData.rest = { x: -0.12, z: 0.07 };
   if (look.briefcase) {
     const bag = new THREE.Group();
-    part(new THREE.BoxGeometry(0.08, 0.28, 0.38), mat(0x5a3418), 0, -0.82, 0, bag);
-    part(new THREE.BoxGeometry(0.03, 0.05, 0.12), mat(0xffb347), 0, -0.66, 0, bag);
+    part(new THREE.BoxGeometry(0.08, 0.28, 0.38), mat(0x5a3418), 0, -0.84, 0, bag);
+    part(new THREE.BoxGeometry(0.03, 0.05, 0.12), mat(0xffb347), 0, -0.68, 0, bag);
     armR.add(bag);
   }
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6 }));
+  if (look.umbrella) {
+    // rolled umbrella carried tipped back over the shoulder
+    const um = new THREE.Group();
+    um.position.set(0, -0.66, 0);
+    um.rotation.x = -0.75;
+    part(new THREE.CylinderGeometry(0.016, 0.016, 1.0, 6), mat(0x23294a), 0, 0.42, 0, um);
+    part(new THREE.CylinderGeometry(0.03, 0.016, 0.5, 8), mat(0x23294a), 0, 0.6, 0, um);
+    part(new THREE.BoxGeometry(0.035, 0.035, 0.14), mat(0x6a3f1e), 0, -0.1, 0.05, um);
+    armR.add(um);
+  }
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6 }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.01;
   g.add(shadow);
-  g.scale.setScalar(1.12);
+  g.rotation.order = "YXZ";
+  g.scale.setScalar(1.1);
+  g.userData.carry = look.umbrella || look.briefcase ? 0.25 : 1;
   // people glow slightly from their own colours so they read as bright, dense glyphs against the floor
   g.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-    if (m && m.isMeshStandardMaterial) { m.emissive = m.color.clone().offsetHSL(0, 0.1, 0.22); m.emissiveIntensity = 0.55; }
+    if (m && m.isMeshStandardMaterial) { m.emissive = m.color.clone().offsetHSL(0, -0.05, 0.1); m.emissiveIntensity = 0.5; }
   });
   return { group: g, legL, legR, armL, armR, target: new THREE.Vector3(), phase: 0 };
 }
@@ -365,7 +420,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     pl(NEON.green, 18, W - 4, 2.5, 4);
     pl(0x88aaff, 16, 8, 3, 17);
     pl(0x88aaff, 16, W - 8, 3, 17);
-    const playerLight = pl(NEON.amber, 5, 0, 3, 0, 2.6); // small key light on the player, not a floodlight on the floor
+    const playerLight = pl(0xffe6c4, 5, 0, 3, 0, 2.6); // small key light on the player, not a floodlight on the floor
 
     // Building lighting: warm-white ceiling fixtures on a grid so every part of
     // the lobby is lit like a real office, with the neon accents on top.
@@ -401,7 +456,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       if (!r) {
         const role = isPlayer ? (a.identity === "girl" ? "girl" : "boy") : a.kind ?? "visitor";
         const tint = role === "visitor" ? ((rigs.size * 0.17) % 1) : 0;
-        r = buildPerson(LOOKS[role] ?? LOOKS.visitor, tint);
+        r = buildPerson(LOOKS[role] ?? LOOKS.visitor, tint, rigs.size);
         r.group.position.set(a.x + 0.5, 0, a.y + 0.5);
         rigs.set(id, r);
         scene.add(r.group);
@@ -418,15 +473,22 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const step = Math.min(dist, dt * 4.5);
         p.add(d.multiplyScalar(step / dist));
         r.group.rotation.y = Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
-        r.phase += dt * 10;
+        r.phase += dt * 8;
       } else {
         r.phase *= 0.9;
       }
-      const s = Math.sin(r.phase) * (dist > 0.01 ? 0.6 : 0);
+      // relaxed, natural gait: shorter swing, a little hip bob and forward lean, carried items stay still
+      const moving = dist > 0.01;
+      const s = Math.sin(r.phase) * (moving ? 0.45 : 0);
+      const carry = (r.group.userData.carry as number) ?? 1;
       r.legL.rotation.x = s;
       r.legR.rotation.x = -s;
-      r.armL.rotation.x = -s * 0.8;
-      r.armR.rotation.x = s * 0.8;
+      r.armL.rotation.x = -s * 0.7 + r.armL.userData.rest.x;
+      r.armR.rotation.x = s * 0.7 * carry + r.armR.userData.rest.x;
+      r.armL.rotation.z = r.armL.userData.rest.z;
+      r.armR.rotation.z = r.armR.userData.rest.z;
+      p.y = moving ? Math.abs(Math.sin(r.phase)) * 0.035 : 0;
+      r.group.rotation.x = moving ? 0.05 : 0;
     };
 
     // ---- input ----
