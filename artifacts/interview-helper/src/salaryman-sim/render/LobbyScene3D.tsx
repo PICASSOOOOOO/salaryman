@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
 
-const RAMP = " .:-=+*#%@";
+const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
 const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
 const GLYPHS = RAMP + EDGES;
 const CELL = 6; // css px per ASCII cell
