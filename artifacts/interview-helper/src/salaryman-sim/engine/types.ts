@@ -37,10 +37,12 @@ export type FloorData = {
   rooms: RoomData[];
   /** Physical props are also collision bodies and optional interaction targets. */
   props?: SimProp[];
+  /** Places to sit and rest (benches, sofas): sitting where no work is done counts as resting. */
+  restSeats?: Array<{ x: number; y: number }>;
 };
 
 /** What a chair is for: a desk chair means working, a table chair means a meeting. */
-export type SeatKind = "desk" | "meeting";
+export type SeatKind = "desk" | "meeting" | "rest";
 
 export type Seat = { id: string; x: number; y: number; kind: SeatKind };
 
@@ -77,7 +79,7 @@ export type SimProp = {
 
 export type Pose = "stand" | "sit";
 
-export type Activity = "idle" | "walking" | "working" | "meeting";
+export type Activity = "idle" | "walking" | "working" | "meeting" | "resting";
 
 export type Entity = {
   /** Stable id: the key the multiplayer layer will broadcast (player_move.id). */

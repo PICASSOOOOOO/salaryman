@@ -43,3 +43,6 @@ export function accrueInterest(debt: number, aprBps: number, hours = 1) {
   if (debt <= 0) return debt;
   return debt * Math.pow(1 + aprBps / 10_000 / HOURS_PER_YEAR, hours);
 }
+
+/** Sitting with no work done restores one quarter heart every 30 seconds (the sim runs 60 ticks a second). */
+export const TICKS_PER_QUARTER_RESTED = 60 * 30;

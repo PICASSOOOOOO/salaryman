@@ -119,6 +119,8 @@ export const LOBBY_FLOOR_DATA: FloorData = {
   source: "Generated from Shadow Tower Floor 1 public fixtures and the shared Tower core.",
   spawn: { x: 20, y: 23 },
   rows: makeRows(),
+  // the lobby benches and the chair: sit and rest
+  restSeats: [{ x: 13, y: 16 }, { x: 26, y: 16 }, { x: 25, y: 23 }],
   rooms: [{ id: "lobby", label: "01 · LOBBY", rect: [1, 1, WIDTH - 2, HEIGHT - 2] }],
   props: makeProps(),
 };

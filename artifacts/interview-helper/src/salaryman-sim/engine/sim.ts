@@ -34,7 +34,7 @@ function sitDown(entity: Entity, seat: Seat, events: SimEvent[]): void {
   entity.y = seat.y;
   entity.pose = "sit";
   entity.seatId = seat.id;
-  entity.activity = seat.kind === "desk" ? "working" : "meeting";
+  entity.activity = seat.kind === "desk" ? "working" : seat.kind === "rest" ? "resting" : "meeting";
   events.push({ type: "sat", entityId: entity.id, seatId: seat.id, seatKind: seat.kind });
 }
 

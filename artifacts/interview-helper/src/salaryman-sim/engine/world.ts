@@ -57,6 +57,10 @@ export function loadFloor(data: FloorData, tiles: TileSet): Floor {
     }
   }
 
+  for (const rest of data.restSeats ?? []) {
+    floor.seats.set(seatKey(rest.x, rest.y), { id: `rest-${rest.x}-${rest.y}`, x: rest.x, y: rest.y, kind: "rest" });
+  }
+
   if (!isWalkable(floor, floor.spawn.x, floor.spawn.y)
     || floor.props.some((prop) => prop.solid && prop.x === floor.spawn.x && prop.y === floor.spawn.y)) {
     throw new Error(`Floor ${data.id} spawn is not walkable`);

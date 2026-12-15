@@ -123,4 +123,17 @@ describe("Floor 1 lobby runtime", () => {
     expect(LOBBY_FLOOR_DATA.rows.every((row) => row.length === LOBBY_FLOOR_DATA.rows[0].length)).toBe(true);
     expect(TILESET["#"].solid).toBe(true);
   });
+
+  it("sitting on a lobby bench is resting, not working", () => {
+    const world = createWorld(loadLobbyFloor());
+    const player = world.entities.get("player-local")!;
+    player.x = 13;
+    player.y = 15;
+    player.facing = "s";
+    step(world, [{ type: "interact", entityId: player.id }]);
+    expect(player.pose).toBe("sit");
+    expect(player.activity).toBe("resting");
+    step(world, [{ type: "interact", entityId: player.id }]);
+    expect(player.pose).toBe("stand");
+  });
 });

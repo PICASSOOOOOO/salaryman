@@ -29,7 +29,7 @@ import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
 import { dialogueNode } from "./data/dialogues";
-import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_SPENT } from "./data/economy";
+import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { createNpc, createWorld } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
@@ -195,6 +195,7 @@ export default function SalarymanSimWidget() {
   floorIdRef.current = floorId;
   const lastStaminaChangeTick = useRef(0);
   const lastPlayerMoveTick = useRef(0);
+  const lastRestTick = useRef(0);
 
   useEffect(() => {
     panelRef.current = panel;
@@ -370,6 +371,13 @@ export default function SalarymanSimWidget() {
               }
             }
           }
+        }
+        // sitting where no work is done counts as resting
+        if (playerEntity.pose === "sit" && playerEntity.activity === "resting"
+          && staminaRef.current < MAX_STAMINA && current.tick - lastRestTick.current >= TICKS_PER_QUARTER_RESTED) {
+          lastRestTick.current = current.tick;
+          staminaRef.current += 1;
+          setStamina(staminaRef.current);
         }
         if (current.tick % 4 === 0) {
           setSnapshot(sceneSnapshot(current));
