@@ -1,6 +1,6 @@
 # Post-quantum security plan
 
-Status: **in progress.** Audit of `ptu` at commit `87269c8f`, 2026-12-11.
+Status: **in progress.** Audit of `ptu` at commit `87269c8f`, 2026-12-11. Step 1 check script added 2026-12-15 (`pnpm --filter @workspace/scripts check-pq-tls`).
 Step 3 is done in code (v24.7) except the one-off migration script; step 4 has its
 `bot-crypto` version marker. Steps 1 and 2 have not started.
 Owner priority: #1 in `CLAUDE.md` — this work comes before all other work.
