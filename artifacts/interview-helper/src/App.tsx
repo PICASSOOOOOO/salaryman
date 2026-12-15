@@ -217,6 +217,7 @@ const queryClient = new QueryClient({
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const FULLSCREEN_ROUTES = ["/mobile", "/terminal", "/profile/admin/billboards", "/admin/billboards", "/meet", "/pablo", "/pablo/deck", "/onboarding", "/theater", "/device-link", "/sms-opt-in", "/my-office/monitor", "/1999", SALARYMAN_SIM_PATH];
+import { SimStartGuard } from "./salaryman-sim/SimStartGuard";
 const SalarymanSimWidget = lazy(() => import("./salaryman-sim/SalarymanSimWidget"));
 
 function LoadingFallback() {
@@ -547,7 +548,13 @@ function AppShell() {
         <Suspense fallback={<LoadingFallback />}>
           <PaidRouteGate access={access}>
           <Switch>
-            {SALARYMAN_SIM_ENABLED && <Route path={SALARYMAN_SIM_PATH} component={SalarymanSimWidget} />}
+            {SALARYMAN_SIM_ENABLED && (
+              <Route path={SALARYMAN_SIM_PATH}>
+                <SimStartGuard>
+                  <SalarymanSimWidget />
+                </SimStartGuard>
+              </Route>
+            )}
             <Route path="/sign-in/*?" component={ReplitAuthPage} />
             <Route path="/sign-up/*?" component={ReplitAuthPage} />
             <Route path="/sign-out" component={ReplitAuthPage} />
