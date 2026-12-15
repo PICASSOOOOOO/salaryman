@@ -318,7 +318,7 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
       {isAuthenticated && (
         <button
           type="button"
-          className="start-work-login home-login-link"
+          className="start-work-login home-logout-link"
           aria-label="Log out of your SALARYMAN account"
           data-testid="button-header-logout"
           onClick={() => logout()}

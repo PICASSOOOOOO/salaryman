@@ -158,8 +158,64 @@
     flex: 1 1 auto;
   }
 
+  /* Phones: two rows so the brand (name, version, tagline) is never cut.
+     Row 1 = brand, row 2 = START WORK + LOG IN / LOG OUT with full labels. */
+  .home-header.home-header {
+    height: auto;
+    align-content: center;
+    flex-wrap: wrap;
+    padding-block: 0.5rem;
+    row-gap: 0.4rem;
+  }
+
+  .home-header > a:first-child {
+    flex: 1 1 100%;
+  }
+
+  .home-header .app-brand-name {
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .home-header .app-brand-meta {
+    max-width: none;
+  }
+
   .home-header-actions {
+    flex: 1 1 100%;
     gap: 0.2rem;
+  }
+
+  .home-header .start-work-control {
+    width: 100%;
+  }
+
+  .home-header .start-work-button {
+    width: auto;
+    flex: 1 1 auto;
+    padding-inline: 0.7rem;
+  }
+
+  .home-header .start-work-login {
+    width: auto;
+    flex: 0 0 auto;
+    padding-inline: 0.7rem;
+  }
+
+  .home-header .start-work-button > svg:last-of-type {
+    display: inline;
+  }
+
+  .home-header .start-work-button > span,
+  .home-header .start-work-login > span {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
   }
 
   .home-stage {
