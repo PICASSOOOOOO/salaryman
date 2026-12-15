@@ -239,7 +239,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = 1.4;
     host.appendChild(renderer.domElement);
     renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
@@ -263,9 +263,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       c.width = 512;
       c.height = 512;
       const g = c.getContext("2d")!;
-      g.fillStyle = "#12161d";
+      g.fillStyle = "#3b4352";
       g.fillRect(0, 0, 512, 512);
-      g.strokeStyle = "#3a4252";
+      g.strokeStyle = "#6b768a";
       g.lineWidth = 3;
       for (let i = 0; i <= 512; i += 64) {
         g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
@@ -276,7 +276,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       t.repeat.set(W / 4, H / 4);
       return t;
     })();
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.35, metalness: 0.35 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.8, metalness: 0.05 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, H / 2);
     scene.add(floor);
