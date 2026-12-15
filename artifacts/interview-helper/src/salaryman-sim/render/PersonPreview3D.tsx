@@ -1,0 +1,134 @@
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { CELL, asciiShader, buildPerson, glyphAtlas, type Look, type Rig } from "./LobbyScene3D";
+
+type Props = { look: Look; walking: boolean; className?: string };
+
+/** Live 3D person through the same ASCII shader as the world: slow turntable, drag to turn, idle or walk animation. */
+export function PersonPreview3D({ look, walking, className }: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const stateRef = useRef({ look, walking });
+  stateRef.current = { look, walking };
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const renderer = new THREE.WebGLRenderer({ antialias: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.9;
+    host.appendChild(renderer.domElement);
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.touchAction = "none";
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+    const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
+    camera.position.set(0, 1.3, 4.9);
+    camera.lookAt(0, 1.05, 0);
+    const target = new THREE.WebGLRenderTarget(2, 2);
+    target.depthTexture = new THREE.DepthTexture(2, 2);
+    const post = new THREE.Scene();
+    const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const shader = new THREE.ShaderMaterial({ ...asciiShader, uniforms: THREE.UniformsUtils.clone(asciiShader.uniforms) });
+    shader.uniforms.tGlyph.value = glyphAtlas();
+    shader.uniforms.tScene.value = target.texture;
+    shader.uniforms.tDepth.value = target.depthTexture;
+    post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader));
+
+    scene.add(new THREE.AmbientLight(0xc0c6d8, 7));
+    const key = new THREE.DirectionalLight(0xffe6c4, 10);
+    key.position.set(-2.5, 3.5, 4);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x16e6ff, 5);
+    rim.position.set(3, 2.5, -3.5);
+    scene.add(rim);
+    const rim2 = new THREE.DirectionalLight(0xff2fd0, 1.6);
+    rim2.position.set(-3, 1.5, -3);
+    scene.add(rim2);
+
+    let rig: Rig | null = null;
+    let lastKey = "";
+    let yaw = 0.5;
+    let dragging = false;
+    let lastX = 0;
+    const down = (e: PointerEvent) => { dragging = true; lastX = e.clientX; renderer.domElement.setPointerCapture(e.pointerId); };
+    const move = (e: PointerEvent) => { if (!dragging) return; yaw += (e.clientX - lastX) * 0.012; lastX = e.clientX; };
+    const up = () => { dragging = false; };
+    renderer.domElement.addEventListener("pointerdown", down);
+    renderer.domElement.addEventListener("pointermove", move);
+    renderer.domElement.addEventListener("pointerup", up);
+    renderer.domElement.addEventListener("pointercancel", up);
+
+    const resize = () => {
+      const w = host.clientWidth || 1;
+      const h = host.clientHeight || 1;
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = `${w}px`;
+      renderer.domElement.style.height = `${h}px`;
+      const pr = renderer.getPixelRatio();
+      target.setSize(Math.floor(w * pr), Math.floor(h * pr));
+      shader.uniforms.res.value.set(w * pr, h * pr);
+      shader.uniforms.cell.value = CELL * pr;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(host);
+
+    let raf = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const st = stateRef.current;
+      const k = JSON.stringify(st.look);
+      if (k !== lastKey) {
+        if (rig) scene.remove(rig.group);
+        rig = buildPerson(st.look);
+        rig.group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && (m as THREE.MeshBasicMaterial).isMeshBasicMaterial) o.visible = false; else if (m && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial) (m as THREE.MeshStandardMaterial).emissiveIntensity = 0.7; });
+        scene.add(rig.group);
+        lastKey = k;
+      }
+      if (!rig) return;
+      if (!dragging) yaw += dt * 0.45;
+      rig.group.rotation.y = yaw;
+      const moving = st.walking;
+      if (moving) rig.phase += dt * 6.5;
+      const s = Math.sin(rig.phase);
+      const c = Math.cos(rig.phase);
+      const sw = moving ? 0.5 : 0;
+      const t = now / 1000;
+      const carry = (rig.group.userData.carry as number) ?? 1;
+      rig.legL.rotation.x = s * sw;
+      rig.legR.rotation.x = -s * sw;
+      rig.kneeL.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, -c) : 0);
+      rig.kneeR.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, c) : 0);
+      rig.armL.rotation.x = -s * sw * 0.8;
+      rig.armR.rotation.x = s * sw * 0.8 * carry;
+      rig.elbowL.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, s) : 0));
+      rig.elbowR.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, -s) : 0)) - (carry < 1 ? 0.3 : 0);
+      rig.torso.rotation.y = moving ? -s * 0.12 : 0;
+      rig.torso.rotation.x = moving ? 0.1 : 0.05;
+      rig.torso.rotation.z = 0.04;
+      rig.torso.scale.y = 1 + Math.sin(t * 1.8) * 0.008;
+      rig.head.rotation.y = moving ? s * 0.05 : Math.sin(t * 0.6) * 0.25;
+      rig.group.position.y = moving ? Math.abs(s) * 0.03 : 0;
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      renderer.render(post, postCam);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  }, []);
+
+  return <div ref={hostRef} className={className} />;
+}

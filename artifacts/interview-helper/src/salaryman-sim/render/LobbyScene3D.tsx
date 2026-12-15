@@ -13,12 +13,12 @@ import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
 const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
 const GLYPHS = RAMP + EDGES;
-const CELL = 6; // css px per ASCII cell
+export const CELL = 6; // css px per ASCII cell
 const WALL_H = 3;
 
 const NEON = { magenta: 0xff2fd0, cyan: 0x16e6ff, amber: 0xffb347, green: 0x52ff8a };
 
-function glyphAtlas(): THREE.CanvasTexture {
+export function glyphAtlas(): THREE.CanvasTexture {
   const size = 48;
   const c = document.createElement("canvas");
   c.width = size * GLYPHS.length;
@@ -37,7 +37,7 @@ function glyphAtlas(): THREE.CanvasTexture {
   return t;
 }
 
-const asciiShader = {
+export const asciiShader = {
   uniforms: {
     tScene: { value: null as THREE.Texture | null },
     tGlyph: { value: null as THREE.Texture | null },
@@ -192,13 +192,13 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   return g;
 }
 
-type Rig = { group: THREE.Group; torso: THREE.Object3D; head: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D; kneeL: THREE.Object3D; kneeR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; elbowL: THREE.Object3D; elbowR: THREE.Object3D; target: THREE.Vector3; phase: number };
+export type Rig = { group: THREE.Group; torso: THREE.Object3D; head: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D; kneeL: THREE.Object3D; kneeR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; elbowL: THREE.Object3D; elbowR: THREE.Object3D; target: THREE.Vector3; phase: number };
 
 type Hair = "slick" | "bob" | "long" | "crop";
-type Look = { suit: number; shirt: number; hair: number; skin: number; tie?: number; stripe?: number; hairStyle: Hair; cap?: number; skirt?: boolean; briefcase?: boolean; umbrella?: boolean; pocket?: number; wide?: number };
+export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: boolean; suit: number; shirt: number; hair: number; skin: number; tie?: number; stripe?: number; hairStyle: Hair; cap?: number; skirt?: boolean; briefcase?: boolean; umbrella?: boolean; pocket?: number; wide?: number };
 
 // 1983 Tokyo office swag: big boxy double-breasted suits in olive, tan and gray, pale shirts, striped ties with a pin
-const LOOKS: Record<string, Look> = {
+export const LOOKS: Record<string, Look> = {
   // the hero is a poor worker: one cheap, worn gray suit, a dingy shirt, a dull plain tie, an old briefcase
   boy: { suit: 0x4c4f55, shirt: 0xd8d4c4, hair: 0x1c1a1a, skin: 0xd9a882, tie: 0x3a4058, hairStyle: "slick", briefcase: true },
   girl: { suit: 0x4d4552, shirt: 0xe6e0d0, hair: 0x1c1418, skin: 0xe2b394, hairStyle: "bob", skirt: true, briefcase: true, wide: 1.0 },
@@ -216,12 +216,13 @@ function part(geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number
 }
 
 /** A human-proportioned low-poly office worker: rounded torso, bending knees and elbows, draped jacket, loose trousers, hair with volume. */
-function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
+export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const g = new THREE.Group();
   const suitC = visitorTint ? new THREE.Color().setHSL(visitorTint, 0.3, 0.34).getHex() : look.suit;
   const hairStyle = visitorTint ? VISITOR_HAIR[variant % VISITOR_HAIR.length] : look.hairStyle;
-  const suit = mat(suitC);
-  const lapel = mat(new THREE.Color(suitC).multiplyScalar(1.3).getHex());
+  const suit = look.noJacket ? mat(look.shirt) : mat(suitC);
+  const lapel = look.noJacket ? mat(look.shirt) : mat(new THREE.Color(suitC).multiplyScalar(1.3).getHex());
+  const shoeM = mat(look.shoe ?? 0x0c0d12);
   const skin = mat(look.skin);
   const hairM = mat(look.hair);
   const dark = mat(0x0c0d12);
@@ -252,7 +253,7 @@ function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
     l.rotation.z = sx * -0.2;
     if (sx > 0) mk(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 8), gold, 0.06, 0.16, 0.135, torso).rotation.x = Math.PI / 2;
   }
-  if (look.tie) {
+  if (look.tie && !look.noTie) {
     const tieB = mk(new THREE.BoxGeometry(0.055, 0.34, 0.025), mat(look.tie), 0.015, 0.36, 0.15, torso);
     tieB.rotation.z = 0.12; // loosened, hanging crooked
     if (look.stripe) {
@@ -332,7 +333,7 @@ function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   }
 
   // ---- legs: hip, knee and ankle; loose pleated trousers (or skirt over dark tights), shoes ----
-  const legM = look.skirt ? mat(0x3a3a4c) : mat(new THREE.Color(suitC).multiplyScalar(1.0).getHex());
+  const legM = look.skirt ? mat(0x3a3a4c) : mat(look.pants ?? suitC);
   const thigh = look.skirt ? new THREE.CylinderGeometry(0.08, 0.065, 0.5, 8) : new THREE.CylinderGeometry(0.098, 0.074, 0.5, 10);
   const shin = look.skirt ? new THREE.CylinderGeometry(0.062, 0.05, 0.5, 8) : new THREE.CylinderGeometry(0.072, 0.06, 0.5, 10);
   const shoe = new THREE.SphereGeometry(0.065, 10, 8);
@@ -342,7 +343,7 @@ function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
     const knee = pivot(hip, 0, -0.5);
     mk(new THREE.SphereGeometry(look.skirt ? 0.062 : 0.074, 8, 6), legM, 0, 0, 0, knee);
     mk(shin, legM, 0, -0.25, 0, knee);
-    mk(shoe, dark, 0, -0.5, 0.05, knee).scale.set(0.85, 0.7, 1.9);
+    mk(shoe, shoeM, 0, -0.5, 0.05, knee).scale.set(0.85, 0.7, 1.9);
     return { hip, knee };
   };
   const lL = mkLeg(-1);
@@ -612,8 +613,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // portrait phones get a farther camera so the room around the player stays readable
       const portrait = Math.max(1, host.clientHeight / Math.max(1, host.clientWidth));
       const dist = (10.5 * Math.pow(portrait, 0.85)) / Math.max(0.5, p.zoom);
-      const back = dist * 0.78; // lower 3/4 angle so faces show, not just the tops of heads
-      camera.position.set(pp.x - Math.sin(yaw) * back, dist * 0.7, pp.z + Math.cos(yaw) * back);
+      const back = dist * 0.5; // high 3/4 angle, Zelda-style
+      camera.position.set(pp.x - Math.sin(yaw) * back, dist * 1.0, pp.z + Math.cos(yaw) * back);
       camera.lookAt(pp.x, 0.6, pp.z);
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
