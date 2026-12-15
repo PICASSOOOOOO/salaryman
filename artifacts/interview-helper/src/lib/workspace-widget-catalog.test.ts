@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { SALARYMAN_SIM_PATH } from "../salaryman-sim/release";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
@@ -83,6 +84,8 @@ describe("workspace widget feature coverage", () => {
   it("offers only paths registered in the app router", () => {
     const appSource = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
     const routePaths = [...appSource.matchAll(/<Route path="([^"]+)"/g)].map((match) => match[1]);
+    // The sim route is declared with a constant, so the pattern above cannot see it.
+    routePaths.push(SALARYMAN_SIM_PATH);
 
     for (const feature of features) {
       const pathname = canonicalPath(feature.path);

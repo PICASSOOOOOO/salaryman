@@ -1,4 +1,5 @@
-import { Calculator, FileText, MessageSquare, Network, Settings, User, ShieldCheck, Eye, Bot } from "lucide-react";
+import { Building2, Calculator, FileText, MessageSquare, Network, Settings, User, ShieldCheck, Eye, Bot } from "lucide-react";
+import { SALARYMAN_SIM_ENABLED } from "../salaryman-sim/release";
 import {
   ADMIN_SUBS,
   MODULES,
@@ -200,6 +201,8 @@ const rawGroups: WorkspaceWidgetGroup[] = [
       standalone("organization", "/organizations", "ORGANIZATION", Network),
       standalone("office-comms", "/comms", "COMMS", MessageSquare),
       standalone("office-meetings", "/creative/classroom", "START A MEETING", MessageSquare),
+      // The SALARYMAN sim widget: registered only where the sim is enabled.
+      ...(SALARYMAN_SIM_ENABLED ? [standalone("salaryman-sim", "/salaryman", "SALARYMAN", Building2)] : []),
     ],
   },
   {
