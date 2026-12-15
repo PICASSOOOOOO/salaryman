@@ -10,7 +10,16 @@ import type { LobbyPoint } from "./render/ascii";
 import { LobbyCanvas } from "./render/LobbyCanvas";
 import { LobbyScene3D } from "./render/LobbyScene3D";
 
-const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") === "3d";
+// The lit 3D scene through the ASCII shader is the main view. ?r=2d, or a device without WebGL, uses the 2D renderer.
+function canUseWebGL(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
 import { LobbyHud } from "./ui/LobbyHud";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor } from "./content";

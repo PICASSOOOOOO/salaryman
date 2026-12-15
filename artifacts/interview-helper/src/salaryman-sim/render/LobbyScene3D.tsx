@@ -11,6 +11,8 @@ import * as THREE from "three";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
 
 const RAMP = " .:-=+*#%@";
+const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
+const GLYPHS = RAMP + EDGES;
 const CELL = 7; // css px per ASCII cell
 const WALL_H = 3;
 
@@ -19,7 +21,7 @@ const NEON = { magenta: 0xff2fd0, cyan: 0x16e6ff, amber: 0xffb347, green: 0x52ff
 function glyphAtlas(): THREE.CanvasTexture {
   const size = 48;
   const c = document.createElement("canvas");
-  c.width = size * RAMP.length;
+  c.width = size * GLYPHS.length;
   c.height = size;
   const g = c.getContext("2d")!;
   g.fillStyle = "#000";
@@ -28,7 +30,7 @@ function glyphAtlas(): THREE.CanvasTexture {
   g.font = `bold ${Math.floor(size * 0.9)}px monospace`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  for (let i = 0; i < RAMP.length; i++) g.fillText(RAMP[i], i * size + size / 2, size / 2 + 2);
+  for (let i = 0; i < GLYPHS.length; i++) g.fillText(GLYPHS[i], i * size + size / 2, size / 2 + 2);
   const t = new THREE.CanvasTexture(c);
   t.minFilter = THREE.LinearFilter;
   t.magFilter = THREE.LinearFilter;
@@ -41,22 +43,44 @@ const asciiShader = {
     tGlyph: { value: null as THREE.Texture | null },
     res: { value: new THREE.Vector2(1, 1) },
     cell: { value: CELL },
-    nGlyph: { value: RAMP.length },
+    tDepth: { value: null as THREE.Texture | null },
+    nGlyph: { value: GLYPHS.length },
+    nRamp: { value: RAMP.length },
+    near: { value: 0.1 },
+    far: { value: 200 },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D tScene; uniform sampler2D tGlyph; uniform vec2 res; uniform float cell; uniform float nGlyph;
+    uniform sampler2D tScene; uniform sampler2D tGlyph; uniform sampler2D tDepth;
+    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far;
     varying vec2 vUv;
+    float ld(vec2 uv){ float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
     void main(){
       vec2 px = vUv * res;
       vec2 id = floor(px / cell);
       vec2 cuv = (id + 0.5) * cell / res;
+      vec2 o = cell / res;
       vec3 c = texture2D(tScene, cuv).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      float gi = floor(clamp(pow(l, 0.9) * 1.35, 0.0, 0.999) * nGlyph);
+      // outlines: depth jumps between neighbouring cells become directional glyphs
+      float d = ld(cuv);
+      float gx = ld(cuv + vec2(o.x, 0.0)) - ld(cuv - vec2(o.x, 0.0));
+      float gy = ld(cuv + vec2(0.0, o.y)) - ld(cuv - vec2(0.0, o.y));
+      float edge = length(vec2(gx, gy)) / max(d, 0.001);
+      float gi; vec3 col;
+      if (edge > 0.09 && d < far * 0.9) {
+        float a = mod(atan(gy, gx), 3.14159265);
+        float k = a < 0.3927 || a > 2.7489 ? 0.0 : (a < 1.1781 ? 1.0 : (a < 1.9635 ? 2.0 : 3.0));
+        gi = nRamp + k;
+        col = max(c * 2.4, vec3(0.10, 0.85, 0.95) * 0.55);
+      } else {
+        // contrast curve: dark areas fall away to blank, lit subjects get dense glyphs
+        float t = smoothstep(0.015, 0.6, l);
+        gi = floor(clamp(t, 0.0, 0.999) * nRamp);
+        col = c * 1.9 + 0.01;
+      }
       vec2 f = fract(px / cell);
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
-      vec3 col = c * 1.7 + 0.015;
       gl_FragColor = vec4(col * m, 1.0);
     }`,
 };
@@ -225,6 +249,11 @@ function buildPerson(look: (typeof LOOKS)[string], visitorTint = 0): Rig {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.01;
   g.add(shadow);
+  // people glow slightly from their own colours so they read as bright, dense glyphs against the floor
+  g.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (m && m.isMeshStandardMaterial) { m.emissive = m.color.clone().offsetHSL(0, 0.1, 0.22); m.emissiveIntensity = 0.55; }
+  });
   return { group: g, legL, legR, armL, armR, target: new THREE.Vector3(), phase: 0 };
 }
 
@@ -248,12 +277,14 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     scene.background = new THREE.Color(0x000000);
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
     const target = new THREE.WebGLRenderTarget(2, 2);
+    target.depthTexture = new THREE.DepthTexture(2, 2);
 
     const post = new THREE.Scene();
     const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const shader = new THREE.ShaderMaterial({ ...asciiShader, uniforms: THREE.UniformsUtils.clone(asciiShader.uniforms) });
     shader.uniforms.tGlyph.value = glyphAtlas();
     shader.uniforms.tScene.value = target.texture;
+    shader.uniforms.tDepth.value = target.depthTexture;
     post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader));
 
     // ---- static world ----
@@ -263,9 +294,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       c.width = 512;
       c.height = 512;
       const g = c.getContext("2d")!;
-      g.fillStyle = "#3b4352";
+      g.fillStyle = "#1a1e27";
       g.fillRect(0, 0, 512, 512);
-      g.strokeStyle = "#6b768a";
+      g.strokeStyle = "#2c3442";
       g.lineWidth = 3;
       for (let i = 0; i <= 512; i += 64) {
         g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
@@ -276,7 +307,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       t.repeat.set(W / 4, H / 4);
       return t;
     })();
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.8, metalness: 0.05 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: 0xc4c4c4, roughness: 0.9, metalness: 0.05 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, H / 2);
     scene.add(floor);
@@ -316,7 +347,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     pl(NEON.green, 18, W - 4, 2.5, 4);
     pl(0x88aaff, 16, 8, 3, 17);
     pl(0x88aaff, 16, W - 8, 3, 17);
-    const playerLight = pl(NEON.amber, 22, 0, 3, 0, 9);
+    const playerLight = pl(NEON.amber, 14, 0, 3, 0, 5.5); // small key light on the player, not a floodlight on the floor
 
     // Building lighting: warm-white ceiling fixtures on a grid so every part of
     // the lobby is lit like a real office, with the neon accents on top.
@@ -429,7 +460,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const pr = renderer.getPixelRatio();
       target.setSize(Math.floor(w * pr), Math.floor(h * pr));
       shader.uniforms.res.value.set(w * pr, h * pr);
-      shader.uniforms.cell.value = CELL * pr;
+      shader.uniforms.cell.value = (w < 600 ? CELL : CELL + 3) * pr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
@@ -453,7 +484,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       }
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       const pp = rigs.get("__player")!.group.position;
-      playerLight.position.set(pp.x, 2.6, pp.z + 0.6);
+      playerLight.position.set(pp.x, 1.5, pp.z + 1.1);
       const dist = 13 / Math.max(0.5, p.zoom);
       camera.position.set(pp.x, dist * 0.85, pp.z + dist * 0.62);
       camera.lookAt(pp.x, 0.6, pp.z);
