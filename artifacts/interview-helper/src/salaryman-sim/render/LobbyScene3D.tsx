@@ -236,33 +236,34 @@ function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   };
 
   // ---- torso (twists while walking, sits on the hips) ----
-  const torso = pivot(g, 0, 0.95);
-  const prof = [[0.29, -0.1], [0.3, 0.05], [0.28, 0.25], [0.26, 0.4], [0.28, 0.52], [0.2, 0.62], [0.09, 0.67], [0.06, 0.7]].map(([r, y]) => new THREE.Vector2(r * w, y));
+  const torso = pivot(g, 0, 1.02);
+  const prof = [[0.25, -0.08], [0.24, 0.05], [0.2, 0.2], [0.24, 0.32], [0.29, 0.44], [0.285, 0.53], [0.17, 0.6], [0.08, 0.65], [0.06, 0.68]].map(([r, y]) => new THREE.Vector2(r * w, y));
   const body = mk(new THREE.LatheGeometry(prof, 14), suit, 0, 0, 0, torso);
-  body.scale.z = 0.62;
+  body.scale.z = 0.7;
   // rounded padded shoulders that slope into the arms
-  for (const sx of [-1, 1]) mk(new THREE.SphereGeometry(0.1, 10, 8), suit, sx * 0.3 * w, 0.58, 0, torso).scale.set(1.1, 0.85, 0.9);
+  for (const sx of [-1, 1]) mk(new THREE.SphereGeometry(0.108, 12, 10), suit, sx * 0.34 * w, 0.54, 0, torso).scale.set(1.05, 0.95, 1.0);
   // shirt V, collar, lapels, buttons, striped tie with a pin
-  const v = mk(new THREE.CylinderGeometry(0.085, 0.0, 0.34, 3), shirtM, 0, 0.5, 0.15, torso);
+  const v = mk(new THREE.CylinderGeometry(0.085, 0.0, 0.34, 3), shirtM, 0, 0.47, 0.17, torso);
   v.rotation.y = Math.PI;
   for (const sx of [-1, 1]) {
-    mk(new THREE.BoxGeometry(0.07, 0.06, 0.07), shirtM, sx * 0.06, 0.7, 0.07, torso);
-    const l = mk(new THREE.BoxGeometry(0.09, 0.4, 0.03), lapel, sx * 0.12, 0.47, 0.17, torso);
+    mk(new THREE.BoxGeometry(0.07, 0.06, 0.07), shirtM, sx * 0.06, 0.64, 0.07, torso);
+    const l = mk(new THREE.BoxGeometry(0.09, 0.4, 0.03), lapel, sx * 0.12, 0.44, 0.19, torso);
     l.rotation.z = sx * -0.2;
-    for (const by of [0.3, 0.15]) mk(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 8), gold, sx * 0.09, by, 0.18, torso).rotation.x = Math.PI / 2;
+    for (const by of [0.27, 0.13]) mk(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 8), gold, sx * 0.09, by, by > 0.2 ? 0.185 : 0.165, torso).rotation.x = Math.PI / 2;
   }
   if (look.tie) {
-    mk(new THREE.BoxGeometry(0.06, 0.34, 0.025), mat(look.tie), 0, 0.46, 0.185, torso);
+    mk(new THREE.BoxGeometry(0.06, 0.34, 0.025), mat(look.tie), 0, 0.42, 0.205, torso);
     if (look.stripe) {
-      for (const sy of [0.58, 0.5, 0.42, 0.34]) mk(new THREE.BoxGeometry(0.062, 0.02, 0.028), mat(look.stripe), 0, sy, 0.188, torso).rotation.z = 0.5;
-      mk(new THREE.BoxGeometry(0.075, 0.014, 0.03), gold, 0, 0.5, 0.2, torso);
+      for (const sy of [0.54, 0.46, 0.38, 0.3]) mk(new THREE.BoxGeometry(0.062, 0.02, 0.028), mat(look.stripe), 0, sy, 0.208, torso).rotation.z = 0.5;
+      mk(new THREE.BoxGeometry(0.075, 0.014, 0.03), gold, 0, 0.47, 0.22, torso);
     }
   }
-  if (look.pocket) mk(new THREE.BoxGeometry(0.07, 0.045, 0.02), mat(look.pocket), 0.19, 0.56, 0.17, torso);
+  if (look.pocket) mk(new THREE.BoxGeometry(0.07, 0.045, 0.02), mat(look.pocket), 0.17, 0.46, 0.19, torso);
 
   // ---- neck, head with a jaw, ears, face, hair ----
-  mk(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 8), skin, 0, 0.75, 0, torso);
-  const head = pivot(torso, 0, 0.92);
+  mk(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 8), skin, 0, 0.7, 0, torso);
+  const head = pivot(torso, 0, 0.88);
+  head.scale.setScalar(0.9); // smaller head: heroic eight-head proportions
   const skull = mk(new THREE.SphereGeometry(0.135, 18, 14), skin, 0, 0, 0, head);
   skull.scale.set(0.92, 1.14, 1);
   mk(new THREE.SphereGeometry(0.095, 12, 10), skin, 0, -0.07, 0.035, head).scale.set(0.9, 0.9, 0.95); // jaw and chin
@@ -292,10 +293,10 @@ function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   }
 
   // ---- arms: shoulder and elbow joints, sleeves, cuffs, hands ----
-  const sleeveU = new THREE.CylinderGeometry(0.078, 0.066, 0.3, 10);
+  const sleeveU = new THREE.CylinderGeometry(0.088, 0.066, 0.3, 10);
   const sleeveL = new THREE.CylinderGeometry(0.066, 0.052, 0.29, 10);
   const mkArm = (sx: number) => {
-    const shoulder = pivot(torso, sx * 0.33 * w, 0.58);
+    const shoulder = pivot(torso, sx * 0.4 * w, 0.54);
     mk(sleeveU, suit, 0, -0.15, 0, shoulder);
     const elbow = pivot(shoulder, 0, -0.3);
     mk(new THREE.SphereGeometry(0.066, 8, 6), suit, 0, 0, 0, elbow);
@@ -306,8 +307,8 @@ function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   };
   const aL = mkArm(-1);
   const aR = mkArm(1);
-  aL.shoulder.rotation.z = -0.06;
-  aR.shoulder.rotation.z = 0.06;
+  aL.shoulder.rotation.z = -0.14;
+  aR.shoulder.rotation.z = 0.14;
   if (look.briefcase) {
     const bag = new THREE.Group();
     bag.position.set(0, -0.36, 0);
@@ -327,29 +328,29 @@ function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   }
 
   // ---- legs: hip, knee and ankle; loose pleated trousers (or skirt over dark tights), shoes ----
-  const legM = look.skirt ? mat(0x3a3a4c) : mat(new THREE.Color(suitC).multiplyScalar(0.72).getHex());
-  const thigh = look.skirt ? new THREE.CylinderGeometry(0.08, 0.065, 0.46, 8) : new THREE.CylinderGeometry(0.13, 0.1, 0.46, 10);
-  const shin = look.skirt ? new THREE.CylinderGeometry(0.062, 0.05, 0.46, 8) : new THREE.CylinderGeometry(0.1, 0.085, 0.46, 10);
+  const legM = look.skirt ? mat(0x3a3a4c) : mat(new THREE.Color(suitC).multiplyScalar(1.0).getHex());
+  const thigh = look.skirt ? new THREE.CylinderGeometry(0.08, 0.065, 0.5, 8) : new THREE.CylinderGeometry(0.125, 0.098, 0.5, 10);
+  const shin = look.skirt ? new THREE.CylinderGeometry(0.062, 0.05, 0.5, 8) : new THREE.CylinderGeometry(0.095, 0.08, 0.5, 10);
   const shoe = new THREE.SphereGeometry(0.075, 10, 8);
   const mkLeg = (sx: number) => {
-    const hip = pivot(g, sx * 0.1, 0.95);
-    mk(thigh, legM, 0, -0.23, 0, hip);
-    const knee = pivot(hip, 0, -0.46);
+    const hip = pivot(g, sx * 0.115, 1.02);
+    mk(thigh, legM, 0, -0.25, 0, hip);
+    const knee = pivot(hip, 0, -0.5);
     mk(new THREE.SphereGeometry(look.skirt ? 0.062 : 0.1, 8, 6), legM, 0, 0, 0, knee);
-    mk(shin, legM, 0, -0.23, 0, knee);
+    mk(shin, legM, 0, -0.25, 0, knee);
     mk(shoe, dark, 0, -0.5, 0.05, knee).scale.set(0.85, 0.7, 1.9);
     return { hip, knee };
   };
   const lL = mkLeg(-1);
   const lR = mkLeg(1);
-  if (look.skirt) mk(new THREE.CylinderGeometry(0.22, 0.3, 0.38, 12), suit, 0, 0.84, 0, g).scale.z = 0.78;
+  if (look.skirt) mk(new THREE.CylinderGeometry(0.22, 0.3, 0.38, 12), suit, 0, 0.92, 0, g).scale.z = 0.78;
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6 }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.01;
   g.add(shadow);
   g.rotation.order = "YXZ";
-  g.scale.setScalar(1.1);
+  g.scale.setScalar(1.05);
   g.userData.carry = look.umbrella || look.briefcase ? 0.25 : 1;
   // people glow slightly from their own colours so they read as dense glyphs against the floor
   g.traverse((o) => {
@@ -522,7 +523,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       r.elbowL.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, k) : 0));
       r.elbowR.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, -k) : 0)) - (carry < 1 ? 0.3 : 0);
       r.torso.rotation.y = moving ? -k * 0.12 : 0;
-      r.torso.rotation.x = moving ? 0.07 : 0.02;
+      r.torso.rotation.x = moving ? 0.04 : -0.03;
       r.torso.scale.y = 1 + Math.sin(t * 1.8 + r.phase) * 0.008;
       r.head.rotation.y = moving ? k * 0.05 : Math.sin(t * 0.6 + p.x) * 0.25;
       p.y = moving ? Math.abs(Math.sin(r.phase)) * 0.03 : 0;
