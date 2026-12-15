@@ -473,21 +473,31 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       for (let x = 0; x < row.length; x++) {
         if (row[x] !== "#") continue;
         const south = y === H - 1;
-        const h = south ? 0.4 : WALL_H;
+        const outer = x === 0 || y === 0 || x === row.length - 1 || y === H - 1;
+        // tower floors: partitions are waist-high with a neon trim, so the suites read from above
+        const low = propsRef.current.bright && !outer;
+        const h = south ? 0.4 : low ? 1.5 : WALL_H;
         const w = box(1, h, 1, wallM);
         w.position.set(x + 0.5, h / 2, y + 0.5);
         scene.add(w);
+        if (low) {
+          const trim = box(0.22, 0.06, 0.22, mat(0x000000, NEON.cyan, 1.6));
+          trim.position.set(x + 0.5, h + 0.02, y + 0.5);
+          scene.add(trim);
+        }
       }
     });
     // greenery along the north wall (solarpunk) and a neon sign over the lifts
-    for (let x = 2; x < W - 2; x += 2) {
+    for (let x = 2; x < W - 2 && !propsRef.current.bright; x += 2) {
       const vine = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4 + Math.random() * 0.3, 0), mat(0x2c8f45, 0x0b3a18, 0.6));
       vine.position.set(x + Math.random(), 2.2 + Math.random() * 0.8, 1.15);
       scene.add(vine);
     }
-    const sign = box(8, 0.5, 0.1, mat(0x000000, NEON.magenta, 4));
-    sign.position.set(W / 2, 3.4, 1.1);
-    scene.add(sign);
+    if (!propsRef.current.bright) {
+      const sign = box(8, 0.5, 0.1, mat(0x000000, NEON.magenta, 4));
+      sign.position.set(W / 2, 3.4, 1.1);
+      scene.add(sign);
+    }
 
     const lift = propsRef.current.bright ? 2.2 : 1;
     scene.add(new THREE.AmbientLight(0x6a7088, 2.4 * lift));
@@ -498,19 +508,26 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       scene.add(l);
       return l;
     };
-    pl(NEON.magenta, 40, W / 2, 3, 3);
-    pl(NEON.cyan, 30, 20.5, 2.5, 9.5);
-    pl(NEON.green, 18, 4, 2.5, 4);
-    pl(NEON.green, 18, W - 4, 2.5, 4);
-    pl(0x88aaff, 16, 8, 3, 17);
-    pl(0x88aaff, 16, W - 8, 3, 17);
+    if (propsRef.current.bright) {
+      // tower floor: cool strip lights down the hallway, warm light in every suite, amber at the lifts
+      for (const x of [9, 22, 35]) pl(0x9ad8ff, 22, x, 3, 13.5);
+      for (const x of [9, 20, 31, 42]) { pl(0xffd9a0, 55, x, 2.6, 6, 12); pl(0xffd9a0, 55, x, 2.6, 22, 12); }
+      pl(NEON.amber, 16, 3, 2.5, 13.5, 8);
+    } else {
+      pl(NEON.magenta, 40, W / 2, 3, 3);
+      pl(NEON.cyan, 30, 20.5, 2.5, 9.5);
+      pl(NEON.green, 18, 4, 2.5, 4);
+      pl(NEON.green, 18, W - 4, 2.5, 4);
+      pl(0x88aaff, 16, 8, 3, 17);
+      pl(0x88aaff, 16, W - 8, 3, 17);
+    }
     const playerLight = pl(0xffe6c4, 5, 0, 3, 0, 2.6); // small key light on the player, not a floodlight on the floor
 
     // Building lighting: warm-white ceiling fixtures on a grid so every part of
     // the lobby is lit like a real office, with the neon accents on top.
     const FIXTURE = 0xffe9c4;
     for (let fx = 8; fx < W; fx += 12) {
-      for (let fz = 8; fz < H; fz += 12) {
+      for (let fz = 8; fz < H && !propsRef.current.bright; fz += 12) {
         const l = new THREE.PointLight(FIXTURE, 30, 20, 1.1);
         l.position.set(fx, 2.8, fz);
         scene.add(l);
