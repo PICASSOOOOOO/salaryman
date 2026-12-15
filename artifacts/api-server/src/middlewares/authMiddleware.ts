@@ -73,7 +73,10 @@ async function resolveLocalUser(session: SessionData): Promise<DbUser | undefine
 async function refreshIfExpired(sid: string, session: SessionData): Promise<SessionData | null> {
   const now = Math.floor(Date.now() / 1000);
   if (!session.expires_at || now <= session.expires_at) return session;
-  if (!session.refresh_token) return null;
+  // The salaryman session has its own lifetime (SESSION_TTL). Replit's access
+  // token is only used to prove identity at sign-in, so a failed renewal must
+  // not sign the user out mid-task (it did, about an hour after every login).
+  if (!session.refresh_token) return session;
   try {
     const config = await getOidcConfig();
     const tokens = await oidc.refreshTokenGrant(config, session.refresh_token);
@@ -82,8 +85,12 @@ async function refreshIfExpired(sid: string, session: SessionData): Promise<Sess
     session.expires_at = tokens.expiresIn() ? now + tokens.expiresIn()! : session.expires_at;
     await updateSession(sid, session);
     return session;
-  } catch {
-    return null;
+  } catch (error) {
+    console.warn("[Auth] Replit token renewal failed; keeping the salaryman session:", error instanceof Error ? error.message : "unknown error");
+    // Don't retry Replit on every request; try again in an hour.
+    session.expires_at = now + 3600;
+    await updateSession(sid, session).catch(() => {});
+    return session;
   }
 }
 
