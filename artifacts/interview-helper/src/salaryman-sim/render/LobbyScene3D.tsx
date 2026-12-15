@@ -327,7 +327,7 @@ function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   }
 
   // ---- legs: hip, knee and ankle; loose pleated trousers (or skirt over dark tights), shoes ----
-  const legM = look.skirt ? mat(0x3a3a4c) : mat(new THREE.Color(suitC).multiplyScalar(1.35).getHex());
+  const legM = look.skirt ? mat(0x3a3a4c) : mat(new THREE.Color(suitC).multiplyScalar(0.72).getHex());
   const thigh = look.skirt ? new THREE.CylinderGeometry(0.08, 0.065, 0.46, 8) : new THREE.CylinderGeometry(0.13, 0.1, 0.46, 10);
   const shin = look.skirt ? new THREE.CylinderGeometry(0.062, 0.05, 0.46, 8) : new THREE.CylinderGeometry(0.1, 0.085, 0.46, 10);
   const shoe = new THREE.SphereGeometry(0.075, 10, 8);
@@ -354,7 +354,7 @@ function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   // people glow slightly from their own colours so they read as dense glyphs against the floor
   g.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-    if (m && m.isMeshStandardMaterial) { m.emissive = m.color.clone().offsetHSL(0, -0.05, 0.1); m.emissiveIntensity = 0.5; }
+    if (m && m.isMeshStandardMaterial) { m.emissive = m.color.clone().offsetHSL(0, -0.05, 0.1); m.emissiveIntensity = 0.16; }
   });
   return { group: g, torso, head, legL: lL.hip, legR: lR.hip, kneeL: lL.knee, kneeR: lR.knee, armL: aL.shoulder, armR: aR.shoulder, elbowL: aL.elbow, elbowR: aR.elbow, target: new THREE.Vector3(), phase: 0 };
 }
