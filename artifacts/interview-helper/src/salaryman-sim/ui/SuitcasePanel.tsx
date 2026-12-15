@@ -1,46 +1,30 @@
 import { useMemo, useState } from "react";
-import { LOOKS, type Look } from "../render/LobbyScene3D";
-import { PersonPreview3D } from "../render/PersonPreview3D";
+import { LOOKS } from "../render/LobbyScene3D";
+import { PersonPreview3D, type GlbSlots } from "../render/PersonPreview3D";
 
-/** Garment slots and presets ported from godot/office-client/characters/voxel_avatar.gd. */
-type Slot = "jacket" | "shirt" | "tie" | "pants" | "shoe";
-type Wardrobe = Partial<Record<Slot, number>> & { hide?: Partial<Record<"jacket" | "tie", boolean>> };
-
-const SLOTS: Slot[] = ["jacket", "shirt", "tie", "pants", "shoe"];
-const PRESETS: Record<string, Wardrobe> = {
+/** Garment slots follow the Godot avatar (voxel_avatar.gd); the real model joins jacket and trousers as one suit. */
+type Slot = "suit" | "shirt" | "tie" | "shoe" | "hair";
+const SLOTS: Slot[] = ["suit", "shirt", "tie", "shoe", "hair"];
+const PRESETS: Record<string, GlbSlots> = {
   reference: {},
-  "open collar": { hide: { tie: true } },
-  "shirt only": { hide: { jacket: true, tie: true } },
-  charcoal: { jacket: 0x303944, tie: 0x732f36, pants: 0x25272a },
+  "open collar": { noTie: true },
+  charcoal: { suit: 0x303944, tie: 0x732f36 },
+  worn: { suit: 0x4c4f55, shirt: 0xd8d4c4, tie: 0x3a4058, shoe: 0x25272a },
 };
 // worn, ordinary cloth: grays, browns, navy, black, cream, one faded olive and one brick red
 const SWATCHES = [0x4c4f55, 0x303944, 0x25272a, 0x5b5148, 0x6e6858, 0x3a4058, 0x732f36, 0x5f675c, 0xd8d4c4, 0x0c0d12];
-
+const HAIR = [0x16161c, 0x3b2a1e, 0x5a5a5a, 0x8a8070, 0xb0b0b0, 0x0c0d12];
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+const MODEL = "/salaryman-sim/salaryman-adult.glb";
 
-export function toLook(base: Look, w: Wardrobe): Look {
-  return {
-    ...base,
-    suit: w.jacket ?? base.suit,
-    shirt: w.shirt ?? base.shirt,
-    tie: w.tie ?? base.tie ?? 0x3a4058,
-    pants: w.pants,
-    shoe: w.shoe,
-    noJacket: !!w.hide?.jacket,
-    noTie: !!w.hide?.tie,
-  };
-}
+type Props = { onClose: () => void };
 
-type Props = { identity?: "boy" | "girl"; onClose: () => void };
-
-export function SuitcasePanel({ identity = "boy", onClose }: Props) {
-  const base = LOOKS[identity] ?? LOOKS.boy;
-  const [wardrobe, setWardrobe] = useState<Wardrobe>({});
-  const [slot, setSlot] = useState<Slot>("jacket");
+export function SuitcasePanel({ onClose }: Props) {
+  const [slots, setSlots] = useState<GlbSlots>({});
+  const [slot, setSlot] = useState<Slot>("suit");
   const [walking, setWalking] = useState(false);
-  const look = useMemo(() => toLook(base, wardrobe), [base, wardrobe]);
-  const current = wardrobe[slot] ?? (slot === "jacket" ? base.suit : slot === "shirt" ? base.shirt : slot === "tie" ? base.tie : undefined);
-  const hideKey = slot === "jacket" ? "jacket" : slot === "tie" ? "tie" : null;
+  const palette = useMemo(() => (slot === "hair" ? HAIR : SWATCHES), [slot]);
+  const current = slots[slot];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 font-mono text-[12px] text-amber-200" data-testid="panel-suitcase">
@@ -55,7 +39,7 @@ export function SuitcasePanel({ identity = "boy", onClose }: Props) {
         </div>
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
           <div className="relative min-h-[260px] flex-1 border-b border-amber-500/30 sm:border-b-0 sm:border-r">
-            <PersonPreview3D look={look} walking={walking} className="absolute inset-0" />
+            <PersonPreview3D look={LOOKS.boy} modelUrl={MODEL} slots={slots} walking={walking} className="absolute inset-0" />
             <div className="absolute bottom-2 left-2 flex gap-1">
               <button onClick={() => setWalking((v) => !v)} className={`border px-2 py-0.5 ${walking ? "border-cyan-300 text-cyan-200" : "border-amber-500/40"}`} data-testid="button-suitcase-walk">~</button>
             </div>
@@ -67,18 +51,21 @@ export function SuitcasePanel({ identity = "boy", onClose }: Props) {
               ))}
             </div>
             <div className="grid grid-cols-5 gap-1.5">
-              {SWATCHES.map((c) => (
-                <button key={c} onClick={() => setWardrobe((w) => ({ ...w, [slot]: c }))} className={`h-8 border ${current === c ? "border-amber-200" : "border-amber-500/30"}`} style={{ background: hex(c) }} data-testid={`swatch-${hex(c)}`} aria-label={hex(c)} />
+              {palette.map((c) => (
+                <button key={c} onClick={() => setSlots((w) => ({ ...w, [slot]: c }))} className={`h-8 border ${current === c ? "border-amber-200" : "border-amber-500/30"}`} style={{ background: hex(c) }} data-testid={`swatch-${hex(c)}`} aria-label={hex(c)} />
               ))}
             </div>
-            {hideKey && (
-              <button onClick={() => setWardrobe((w) => ({ ...w, hide: { ...w.hide, [hideKey]: !w.hide?.[hideKey] } }))} className="self-start border border-amber-500/30 px-2 py-0.5" data-testid="button-suitcase-hide">
-                [{wardrobe.hide?.[hideKey] ? " " : "x"}] {hideKey}
-              </button>
-            )}
+            <div className="flex flex-wrap gap-1">
+              {slot === "tie" && (
+                <button onClick={() => setSlots((w) => ({ ...w, noTie: !w.noTie }))} className="border border-amber-500/30 px-2 py-0.5" data-testid="button-suitcase-tie">[{slots.noTie ? " " : "x"}] tie</button>
+              )}
+              {slot === "hair" && (
+                <button onClick={() => setSlots((w) => ({ ...w, glasses: w.glasses === false }))} className="border border-amber-500/30 px-2 py-0.5" data-testid="button-suitcase-glasses">[{slots.glasses === false ? " " : "x"}] glasses</button>
+              )}
+            </div>
             <div className="mt-auto flex flex-wrap gap-1 border-t border-amber-500/30 pt-3">
               {Object.keys(PRESETS).map((p) => (
-                <button key={p} onClick={() => setWardrobe(PRESETS[p])} className="border border-amber-500/30 px-2 py-0.5 uppercase hover:border-amber-300" data-testid={`preset-${p.replace(" ", "-")}`}>{p}</button>
+                <button key={p} onClick={() => setSlots(PRESETS[p])} className="border border-amber-500/30 px-2 py-0.5 uppercase hover:border-amber-300" data-testid={`preset-${p.replace(" ", "-")}`}>{p}</button>
               ))}
             </div>
           </div>

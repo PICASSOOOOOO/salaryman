@@ -8,6 +8,8 @@
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
 
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
@@ -192,7 +194,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   return g;
 }
 
-export type Rig = { group: THREE.Group; torso: THREE.Object3D; head: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D; kneeL: THREE.Object3D; kneeR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; elbowL: THREE.Object3D; elbowR: THREE.Object3D; target: THREE.Vector3; phase: number };
+export type Rig = { group: THREE.Group; torso: THREE.Object3D; head: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D; kneeL: THREE.Object3D; kneeR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; elbowL: THREE.Object3D; elbowR: THREE.Object3D; target: THREE.Vector3; phase: number; glb?: { mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; cur: string } };
 
 type Hair = "slick" | "bob" | "long" | "crop";
 export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: boolean; suit: number; shirt: number; hair: number; skin: number; tie?: number; stripe?: number; hairStyle: Hair; cap?: number; skirt?: boolean; briefcase?: boolean; umbrella?: boolean; pocket?: number; wide?: number };
@@ -216,6 +218,42 @@ function part(geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number
 }
 
 /** A human-proportioned low-poly office worker: rounded torso, bending knees and elbows, draped jacket, loose trousers, hair with volume. */
+// The real rigged salaryman model (CC0-safe, from the Godot client). Shapes remain the fallback and stand in for characters with no asset yet.
+const AVATAR_URL = "/salaryman-sim/salaryman-adult.glb";
+let avatarP: Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] } | null> | null = null;
+function loadAvatar() {
+  avatarP ??= new Promise((res) => new GLTFLoader().load(AVATAR_URL, (g) => res(g), undefined, () => res(null)));
+  return avatarP;
+}
+const WORKER_COLORS: Record<string, number> = { "Charcoal navy 1980s suit": 0x4c4f55, "Warm ivory shirt": 0xd8d4c4, "Muted burgundy tie": 0x3a4058, "Polished black leather shoes": 0x25272a };
+function attachAvatar(r: Rig) {
+  void loadAvatar().then((g) => {
+    if (!g) return;
+    const root = cloneSkinned(g.scene) as THREE.Group;
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mat = (m.material as THREE.MeshStandardMaterial).clone();
+      const c = WORKER_COLORS[mat.name];
+      if (c !== undefined) mat.color.setHex(c);
+      mat.emissive = mat.color.clone();
+      mat.emissiveIntensity = 0.5;
+      m.material = mat;
+    });
+    const box = new THREE.Box3().setFromObject(root);
+    const sc = 1.85 / Math.max(0.01, box.max.y - box.min.y);
+    root.scale.setScalar(sc);
+    root.position.y = -box.min.y * sc;
+    r.group.children.forEach((c) => { if (!((c as THREE.Mesh).material as THREE.Material | undefined)?.type?.includes("Basic")) c.visible = false; });
+    r.group.add(root);
+    const mixer = new THREE.AnimationMixer(root);
+    const actions: Record<string, THREE.AnimationAction> = {};
+    for (const c of g.animations) actions[c.name] = mixer.clipAction(c);
+    actions.idle?.play();
+    r.glb = { mixer, actions, cur: "idle" };
+  });
+}
+
 export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const g = new THREE.Group();
   const suitC = visitorTint ? new THREE.Color().setHSL(visitorTint, 0.3, 0.34).getHex() : look.suit;
@@ -492,6 +530,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const role = isPlayer ? (a.identity === "girl" ? "girl" : "boy") : a.kind ?? "visitor";
         const tint = role === "visitor" ? ((rigs.size * 0.17) % 1) : 0;
         r = buildPerson(LOOKS[role] ?? LOOKS.visitor, tint, rigs.size);
+        if (isPlayer && role === "boy") attachAvatar(r);
         r.group.position.set(a.x + 0.5, 0, a.y + 0.5);
         rigs.set(id, r);
         scene.add(r.group);
@@ -511,6 +550,14 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         r.phase += dt * 8;
       } else {
         r.phase *= 0.9;
+      }
+      if (r.glb) {
+        const want = dist > 0.01 ? "walk" : "idle";
+        const g = r.glb;
+        if (want !== g.cur && g.actions[want]) { g.actions[want].reset().play(); g.actions[g.cur]?.crossFadeTo(g.actions[want], 0.25, false); g.cur = want; }
+        g.mixer.update(dt);
+        p.y = 0;
+        return;
       }
       // natural gait: hips swing, knees and elbows bend, torso counter-twists, small bob and lean; idle breathes and looks about
       const moving = dist > 0.01;

@@ -1,14 +1,20 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { CELL, asciiShader, buildPerson, glyphAtlas, type Look, type Rig } from "./LobbyScene3D";
 
-type Props = { look: Look; walking: boolean; className?: string };
+export type GlbSlots = { suit?: number; shirt?: number; tie?: number; shoe?: number; hair?: number; glasses?: boolean; noTie?: boolean };
+type Props = { look: Look; walking: boolean; className?: string; modelUrl?: string; slots?: GlbSlots };
+const GLB_SLOT: Record<string, keyof GlbSlots> = {
+  "Charcoal navy 1980s suit": "suit", "Warm ivory shirt": "shirt", "Muted burgundy tie": "tie",
+  "Polished black leather shoes": "shoe", "Procedural salt-and-pepper hair": "hair",
+};
 
 /** Live 3D person through the same ASCII shader as the world: slow turntable, drag to turn, idle or walk animation. */
-export function PersonPreview3D({ look, walking, className }: Props) {
+export function PersonPreview3D({ look, walking, className, modelUrl, slots }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ look, walking });
-  stateRef.current = { look, walking };
+  const stateRef = useRef({ look, walking, slots });
+  stateRef.current = { look, walking, slots };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -47,6 +53,30 @@ export function PersonPreview3D({ look, walking, className }: Props) {
     rim2.position.set(-3, 1.5, -3);
     scene.add(rim2);
 
+    // real rigged model (the repo's salaryman avatar) with its own idle and walk animations
+    let glb: THREE.Group | null = null;
+    let mixer: THREE.AnimationMixer | null = null;
+    const actions: Record<string, THREE.AnimationAction> = {};
+    let curAct = "";
+    let lastSlots = "";
+    let failed = false;
+    if (modelUrl) {
+      new GLTFLoader().load(modelUrl, (g) => {
+        const root = g.scene;
+        root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = (m.material as THREE.Material).clone(); });
+        const box = new THREE.Box3().setFromObject(root);
+        const sc = 1.95 / Math.max(0.01, box.max.y - box.min.y);
+        root.scale.setScalar(sc);
+        root.position.y = -box.min.y * sc;
+        glb = new THREE.Group();
+        glb.add(root);
+        scene.add(glb);
+        mixer = new THREE.AnimationMixer(root);
+        for (const c of g.animations) actions[c.name] = mixer.clipAction(c);
+        actions.idle?.play();
+        curAct = "idle";
+      }, undefined, () => { failed = true; });
+    }
     let rig: Rig | null = null;
     let lastKey = "";
     let yaw = 0.5;
@@ -84,6 +114,35 @@ export function PersonPreview3D({ look, walking, className }: Props) {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       const st = stateRef.current;
+      if (modelUrl && !failed) {
+        if (!glb || !mixer) return;
+        if (!dragging) yaw += dt * 0.45;
+        glb.rotation.y = yaw;
+        const want = st.walking ? "walk" : "idle";
+        if (want !== curAct && actions[want]) { actions[want].reset().play(); actions[curAct]?.crossFadeTo(actions[want], 0.25, false); curAct = want; }
+        mixer.update(dt);
+        const sk = JSON.stringify(st.slots ?? {});
+        if (sk !== lastSlots) {
+          lastSlots = sk;
+          glb.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            const mat = m.material as THREE.MeshStandardMaterial;
+            if (mat.name === "Procedural dark glasses frame") { m.visible = st.slots?.glasses !== false; }
+            const slot = GLB_SLOT[mat.name];
+            if (slot === "tie") m.visible = !st.slots?.noTie;
+            const col = slot ? (st.slots?.[slot] as number | undefined) : undefined;
+            if (col !== undefined) mat.color.setHex(col);
+            mat.emissive = mat.color.clone();
+            mat.emissiveIntensity = 0.85;
+          });
+        }
+        renderer.setRenderTarget(target);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.render(post, postCam);
+        return;
+      }
       const k = JSON.stringify(st.look);
       if (k !== lastKey) {
         if (rig) scene.remove(rig.group);
@@ -128,7 +187,7 @@ export function PersonPreview3D({ look, walking, className }: Props) {
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, []);
+  }, [modelUrl]);
 
   return <div ref={hostRef} className={className} />;
 }
