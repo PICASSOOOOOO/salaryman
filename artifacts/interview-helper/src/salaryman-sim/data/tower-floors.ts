@@ -64,6 +64,12 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     for (const dx of [-1, 1]) {
       props.push({ id: `sign-${u.slotId}-${dx}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: u.doorX + dx, y: wallY, solid: true });
     }
+    if (u.business?.name === "Hostel") {
+      // two free-trial beds at the back of the hostel
+      for (const dx of [-3, 3]) {
+        props.push({ id: `bed-${u.slotId}-${dx}`, kind: "bed", sprite: "bed-hostel", x: u.doorX + dx, y: u.north ? 3 : 24, solid: true, interaction: "sleep" });
+      }
+    }
     if (u.business) {
       npcs.push({
         id: `shop:${u.business.id}`,

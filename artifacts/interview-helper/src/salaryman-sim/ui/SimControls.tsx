@@ -13,6 +13,7 @@ type Props = {
   input: InputState;
   canTurn: boolean;
   onExit: () => void;
+  pocketItems: { primary: string | null; secondary: string | null };
 };
 
 const amber = "#ffb347";
@@ -118,7 +119,7 @@ function PadButton({ label, onPress, testId }: { label: string; onPress: () => v
 const POCKET_SLOTS = ["PRIMARY", "SECONDARY"] as const;
 
 /** POCKETS: two quick slots, primary and secondary, like Zelda. Everything else lives in the SUITCASE; bags add carry room. Items arrive with the item system. */
-function PocketsWheel({ onClose }: { onClose: () => void }) {
+function PocketsWheel({ onClose, items }: { onClose: () => void; items: { primary: string | null; secondary: string | null } }) {
   return (
     <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/55" data-testid="panel-pockets" onClick={onClose}>
       <div className="relative h-60 w-60">
@@ -131,7 +132,7 @@ function PocketsWheel({ onClose }: { onClose: () => void }) {
             className="absolute grid h-20 w-20 place-items-center rounded-full border border-[#ffb347]/60 bg-black/70 font-mono text-[9px] tracking-widest text-[#ffb347]/60"
             style={{ left: `calc(50% + ${i === 0 ? -64 : 64}px - 40px)`, top: "calc(50% - 40px)" }}
           >
-            {slot}
+            {(slot === "PRIMARY" ? items.primary : items.secondary) ?? slot}
           </button>
         ))}
         <div className="absolute left-1/2 top-[calc(50%+56px)] -translate-x-1/2 font-mono text-[10px] tracking-[0.3em] text-[#ffb347]">POCKETS</div>
@@ -140,7 +141,7 @@ function PocketsWheel({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function SimControls({ input, canTurn, onExit }: Props) {
+export function SimControls({ input, canTurn, onExit, pocketItems }: Props) {
   const touch = useCoarsePointer();
   const [pockets, setPockets] = useState(false);
   useGamepad(input, canTurn, onExit);
@@ -156,7 +157,7 @@ export function SimControls({ input, canTurn, onExit }: Props) {
       >
         EXIT
       </button>
-      {touch && pockets && <PocketsWheel onClose={() => setPockets(false)} />}
+      {touch && pockets && <PocketsWheel onClose={() => setPockets(false)} items={pocketItems} />}
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">

@@ -28,6 +28,7 @@ type LobbyHudProps = {
   currentFloorId: string;
   detailOpen: boolean;
   nearLabel: string;
+  voucherDays: number | null;
   panel: LobbyPanel | null;
   typedText: string;
   floors: readonly TowerFloor[];
@@ -71,6 +72,7 @@ export function LobbyHud({
   floorHeight,
   detailOpen,
   nearLabel,
+  voucherDays,
   panel,
   typedText,
   floors,
@@ -114,6 +116,7 @@ export function LobbyHud({
             <div>CREDIT —</div>
             <div>ORG —</div>
             <div>JOB TITLE —</div>
+            <div>HOSTEL VOUCHER {voucherDays === null ? "—" : `${voucherDays} DAYS`}</div>
           </div>
         )}
         <div data-testid="text-lobby-time" className="mt-1 font-mono text-sm tracking-widest">{timeLabel}</div>

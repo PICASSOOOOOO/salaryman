@@ -114,6 +114,14 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
       mon.position.set(x, 1.35, -0.2);
       g.add(mon);
     }
+  } else if (k.startsWith("bed")) {
+    g.add(box(1.5, 0.35, 2.4, mat(0x2a2d3a)));
+    const mattress = box(1.35, 0.25, 2.2, mat(0x7c9bb8, 0x1c2c3c, 0.5));
+    mattress.position.y = 0.4;
+    g.add(mattress);
+    const pillow = box(0.9, 0.18, 0.5, mat(0xe8e2d0, 0x3a3830, 0.4));
+    pillow.position.set(0, 0.7, -0.8);
+    g.add(pillow);
   } else if (k.startsWith("shopsign")) {
     const [, type, side] = k.split("-");
     const col = type === "shop" ? NEON.magenta : type === "service" ? NEON.cyan : type === "office" ? NEON.amber : 0x303640;

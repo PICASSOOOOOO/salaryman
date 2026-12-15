@@ -161,6 +161,10 @@ export default function SalarymanSimWidget() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [clock, setClock] = useState(realTime);
   const [nearLabel, setNearLabel] = useState("");
+  /** Starting kit: a water bottle in the primary pocket and, from Reception, a 7-day hostel voucher. */
+  const [pocketItems] = useState<{ primary: string | null; secondary: string | null }>({ primary: "WATER BOTTLE", secondary: null });
+  const [voucherDays, setVoucherDays] = useState<number | null>(null);
+  const voucherRef = useRef<number | null>(null);
   const [notice, setNotice] = useState("");
   const worldRef = useRef<World | null>(null);
   const inputRef = useRef(new InputState());
@@ -281,6 +285,21 @@ export default function SalarymanSimWidget() {
             const target = current.props.get(interaction.targetId);
             if (target?.id === "reception") {
               setPanel({ type: "dialogue", ...DIALOGUE.receptionist });
+              if (voucherRef.current === null) {
+                voucherRef.current = 7;
+                setVoucherDays(7);
+                flash("HOSTEL VOUCHER · 7 FREE DAYS");
+              }
+            } else if (target?.interaction === "sleep") {
+              if (voucherRef.current === null) flash("SEE RECEPTION FOR A BED");
+              else if (voucherRef.current <= 0) flash("VOUCHER USED UP");
+              else {
+                voucherRef.current -= 1;
+                setVoucherDays(voucherRef.current);
+                staminaRef.current = MAX_STAMINA;
+                setStamina(MAX_STAMINA);
+                flash(`RESTED · ${voucherRef.current} FREE DAYS LEFT`);
+              }
             } else if (target?.interaction === "lift") {
               setPanel({ type: "lift", title: "TOWER LIFTS" });
             } else if (target?.interaction === "atm") {
@@ -365,6 +384,11 @@ export default function SalarymanSimWidget() {
     const world = worldRef.current;
     if (!world || panelRef.current) return;
     pathRef.current = nearestWalkablePath(world, destination);
+  }, []);
+
+  const flash = useCallback((text: string) => {
+    setNotice(text);
+    window.setTimeout(() => setNotice(""), 2400);
   }, []);
 
   const selectFloor = useCallback((floorId: string) => {
@@ -462,6 +486,7 @@ export default function SalarymanSimWidget() {
         currentFloorId={floorId}
         detailOpen={detailsOpen}
         nearLabel={nearLabel}
+        voucherDays={voucherDays}
         panel={panel}
         typedText={typedText}
         floors={SHADOW_TOWER.floors}
@@ -473,7 +498,7 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
       />
-      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={exitSim} />
+      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={exitSim} pocketItems={pocketItems} />
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">
           {notice}
