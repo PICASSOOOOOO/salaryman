@@ -13,7 +13,7 @@ import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./
 const RAMP = " .:-=+*#%@";
 const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
 const GLYPHS = RAMP + EDGES;
-const CELL = 7; // css px per ASCII cell
+const CELL = 8; // css px per ASCII cell
 const WALL_H = 3;
 
 const NEON = { magenta: 0xff2fd0, cyan: 0x16e6ff, amber: 0xffb347, green: 0x52ff8a };
@@ -27,7 +27,7 @@ function glyphAtlas(): THREE.CanvasTexture {
   g.fillStyle = "#000";
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = "#fff";
-  g.font = `bold ${Math.floor(size * 0.9)}px monospace`;
+  g.font = `900 ${Math.floor(size * 1.0)}px monospace`;
   g.textAlign = "center";
   g.textBaseline = "middle";
   for (let i = 0; i < GLYPHS.length; i++) g.fillText(GLYPHS[i], i * size + size / 2, size / 2 + 2);
@@ -77,11 +77,13 @@ const asciiShader = {
         // contrast curve: dark areas fall away to blank, lit subjects get dense glyphs
         float t = smoothstep(0.015, 0.6, l);
         gi = floor(clamp(t, 0.0, 0.999) * nRamp);
-        col = c * 1.9 + 0.01;
+        col = c * 2.3 + 0.02;
       }
       vec2 f = fract(px / cell);
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
-      gl_FragColor = vec4(col * m, 1.0);
+      // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
+      vec3 wash = c * 0.22;
+      gl_FragColor = vec4(mix(wash, col, m), 1.0);
     }`,
 };
 
@@ -192,63 +194,79 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
 
 type Rig = { group: THREE.Group; legL: THREE.Object3D; legR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; target: THREE.Vector3; phase: number };
 
-const LOOKS: Record<string, { suit: number; shirt: number; hair: number; skin: number; tie?: number; long?: boolean; cap?: number }> = {
-  boy: { suit: 0x1c2230, shirt: 0xf2f2ea, hair: 0x15151a, skin: 0xd9a882, tie: 0xb0203a },
-  girl: { suit: 0x2c1f33, shirt: 0xece6d6, hair: 0x3b2433, skin: 0xe2b394, long: true },
-  receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, long: true },
+const LOOKS: Record<string, { suit: number; shirt: number; hair: number; skin: number; tie?: number; long?: boolean; cap?: number; skirt?: boolean; briefcase?: boolean }> = {
+  // the hero: sharp charcoal-navy suit, white shirt, neon-red tie, briefcase
+  boy: { suit: 0x2a3552, shirt: 0xf4f4ee, hair: 0x16161c, skin: 0xd9a882, tie: 0xff2f5a, briefcase: true },
+  girl: { suit: 0x3a2a4a, shirt: 0xf2ecdc, hair: 0x3b2433, skin: 0xe2b394, long: true, skirt: true, briefcase: true },
+  receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, long: true, skirt: true },
   security: { suit: 0x14213f, shirt: 0x2b3b66, hair: 0x101010, skin: 0xc79a76, cap: 0x0c1428 },
   visitor: { suit: 0x5a4a3a, shirt: 0xc9c2b0, hair: 0x2b2018, skin: 0xd5a585 },
 };
 
+function part(geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D) {
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+/** A low-poly office worker: shoulders, jacket, shirt and tie, real head and hair, sleeves with hands, shoes. */
 function buildPerson(look: (typeof LOOKS)[string], visitorTint = 0): Rig {
   const g = new THREE.Group();
   const suitC = visitorTint ? new THREE.Color().setHSL(visitorTint, 0.45, 0.32).getHex() : look.suit;
   const suit = mat(suitC);
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.75, 10), suit);
-  torso.position.y = 1.15;
-  g.add(torso);
-  const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.05), mat(look.shirt));
-  shirt.position.set(0, 1.32, 0.25);
-  g.add(shirt);
-  if (look.tie) {
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.05), mat(look.tie));
-    tie.position.set(0, 1.25, 0.28);
-    g.add(tie);
-  }
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), mat(look.skin));
-  head.position.y = 1.75;
-  g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.215, 14, 10, 0, Math.PI * 2, 0, Math.PI / 1.9), mat(look.hair));
-  hair.position.y = 1.78;
-  g.add(hair);
-  if (look.long) {
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.45, 0.12), mat(look.hair));
-    back.position.set(0, 1.55, -0.16);
-    g.add(back);
-  }
-  if (look.cap) {
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 12), mat(look.cap));
-    cap.position.y = 1.93;
-    g.add(cap);
-  }
-  const limb = (w: number, h: number, m: THREE.Material, x: number, y: number) => {
+  const skin = mat(look.skin);
+  const hairM = mat(look.hair);
+  const dark = mat(0x0c0d12);
+
+  // jacket: tapered, flatter front-to-back, with squared shoulders
+  const jacket = part(new THREE.CylinderGeometry(0.27, 0.23, 0.62, 8), suit, 0, 1.22, 0, g);
+  jacket.scale.z = 0.7;
+  part(new THREE.BoxGeometry(0.66, 0.16, 0.34), suit, 0, 1.5, 0, g);
+  // shirt V and tie
+  const v = part(new THREE.CylinderGeometry(0.09, 0.0, 0.3, 3), mat(look.shirt), 0, 1.42, 0.18, g);
+  v.rotation.y = Math.PI;
+  if (look.tie) part(new THREE.BoxGeometry(0.06, 0.34, 0.03), mat(look.tie), 0, 1.3, 0.2, g);
+  // neck, head, hair
+  part(new THREE.CylinderGeometry(0.07, 0.08, 0.12, 8), skin, 0, 1.62, 0, g);
+  const head = part(new THREE.SphereGeometry(0.19, 16, 12), skin, 0, 1.8, 0, g);
+  head.scale.set(1, 1.12, 1);
+  part(new THREE.SphereGeometry(0.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hairM, 0, 1.83, -0.01, g);
+  part(new THREE.BoxGeometry(0.3, 0.07, 0.1), hairM, 0.03, 1.94, 0.13, g).rotation.z = -0.25; // side-swept fringe
+  if (look.long) part(new THREE.BoxGeometry(0.34, 0.5, 0.1), hairM, 0, 1.6, -0.16, g);
+  if (look.cap) part(new THREE.CylinderGeometry(0.21, 0.22, 0.1, 12), mat(look.cap), 0, 1.97, 0, g);
+
+  const limb = (parts: Array<[THREE.BufferGeometry, THREE.Material, number]>, x: number, y: number) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
-    const l = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), m);
-    l.position.y = -h / 2;
-    pivot.add(l);
+    for (const [geo, m, py] of parts) part(geo, m, 0, py, 0, pivot);
     g.add(pivot);
     return pivot;
   };
-  const legM = mat(0x16181f);
-  const legL = limb(0.15, 0.78, legM, -0.11, 0.8);
-  const legR = limb(0.15, 0.78, legM, 0.11, 0.8);
-  const armL = limb(0.11, 0.62, suit, -0.36, 1.48);
-  const armR = limb(0.11, 0.62, suit, 0.36, 1.48);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.35, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6 }));
+  // legs: trousers (or skirt + dark tights) and shoes, pivoting at the hip
+  const legM = look.skirt ? dark : mat(new THREE.Color(suitC).multiplyScalar(0.75).getHex());
+  const shoe = new THREE.BoxGeometry(0.13, 0.08, 0.26);
+  const legL = limb([[new THREE.BoxGeometry(0.14, 0.82, 0.16), legM, -0.41], [shoe, dark, -0.86]], -0.11, 0.92);
+  const legR = limb([[new THREE.BoxGeometry(0.14, 0.82, 0.16), legM, -0.41], [shoe, dark, -0.86]], 0.11, 0.92);
+  legL.children[1].position.z = 0.05;
+  legR.children[1].position.z = 0.05;
+  if (look.skirt) part(new THREE.CylinderGeometry(0.24, 0.29, 0.36, 8), suit, 0, 0.78, 0, g).scale.z = 0.75;
+  // arms: sleeves with hands, pivoting at the shoulder
+  const sleeve = new THREE.BoxGeometry(0.12, 0.56, 0.14);
+  const hand = new THREE.SphereGeometry(0.06, 8, 6);
+  const armL = limb([[sleeve, suit, -0.28], [hand, skin, -0.6]], -0.37, 1.52);
+  const armR = limb([[sleeve, suit, -0.28], [hand, skin, -0.6]], 0.37, 1.52);
+  if (look.briefcase) {
+    const bag = new THREE.Group();
+    part(new THREE.BoxGeometry(0.08, 0.28, 0.38), mat(0x5a3418), 0, -0.82, 0, bag);
+    part(new THREE.BoxGeometry(0.03, 0.05, 0.12), mat(0xffb347), 0, -0.66, 0, bag);
+    armR.add(bag);
+  }
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6 }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.01;
   g.add(shadow);
+  g.scale.setScalar(1.12);
   // people glow slightly from their own colours so they read as bright, dense glyphs against the floor
   g.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -268,7 +286,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.4;
+    renderer.toneMappingExposure = 1.9;
     host.appendChild(renderer.domElement);
     renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
@@ -307,7 +325,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       t.repeat.set(W / 4, H / 4);
       return t;
     })();
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: 0xc4c4c4, roughness: 0.9, metalness: 0.05 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: 0xa8a8a8, roughness: 0.9, metalness: 0.05 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, H / 2);
     scene.add(floor);
@@ -333,8 +351,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     sign.position.set(W / 2, 3.4, 1.1);
     scene.add(sign);
 
-    scene.add(new THREE.AmbientLight(0x5a5f70, 1.3));
-    scene.add(new THREE.HemisphereLight(0x8aa0cc, 0x101018, 0.6));
+    scene.add(new THREE.AmbientLight(0x6a7088, 2.4));
+    scene.add(new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.4));
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {
       const l = new THREE.PointLight(c, i * 3, d * 1.3, 1.4);
       l.position.set(x, y, z);
@@ -347,14 +365,14 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     pl(NEON.green, 18, W - 4, 2.5, 4);
     pl(0x88aaff, 16, 8, 3, 17);
     pl(0x88aaff, 16, W - 8, 3, 17);
-    const playerLight = pl(NEON.amber, 14, 0, 3, 0, 5.5); // small key light on the player, not a floodlight on the floor
+    const playerLight = pl(NEON.amber, 5, 0, 3, 0, 2.6); // small key light on the player, not a floodlight on the floor
 
     // Building lighting: warm-white ceiling fixtures on a grid so every part of
     // the lobby is lit like a real office, with the neon accents on top.
     const FIXTURE = 0xffe9c4;
     for (let fx = 8; fx < W; fx += 12) {
       for (let fz = 8; fz < H; fz += 12) {
-        const l = new THREE.PointLight(FIXTURE, 18, 16, 1.2);
+        const l = new THREE.PointLight(FIXTURE, 30, 20, 1.1);
         l.position.set(fx, 2.8, fz);
         scene.add(l);
       }
@@ -457,7 +475,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const pr = renderer.getPixelRatio();
       target.setSize(Math.floor(w * pr), Math.floor(h * pr));
       shader.uniforms.res.value.set(w * pr, h * pr);
-      shader.uniforms.cell.value = (w < 600 ? CELL : CELL + 3) * pr;
+      shader.uniforms.cell.value = (w < 600 ? CELL - 1 : CELL) * pr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
@@ -488,9 +506,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       yaw += (targetYaw - yaw) * Math.min(1, dt * 10);
       // portrait phones get a farther camera so the room around the player stays readable
       const portrait = Math.max(1, host.clientHeight / Math.max(1, host.clientWidth));
-      const dist = (13 * Math.pow(portrait, 0.85)) / Math.max(0.5, p.zoom);
-      const back = dist * 0.62;
-      camera.position.set(pp.x - Math.sin(yaw) * back, dist * 0.85, pp.z + Math.cos(yaw) * back);
+      const dist = (10.5 * Math.pow(portrait, 0.85)) / Math.max(0.5, p.zoom);
+      const back = dist * 0.78; // lower 3/4 angle so faces show, not just the tops of heads
+      camera.position.set(pp.x - Math.sin(yaw) * back, dist * 0.7, pp.z + Math.cos(yaw) * back);
       camera.lookAt(pp.x, 0.6, pp.z);
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
