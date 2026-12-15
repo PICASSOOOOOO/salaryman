@@ -171,25 +171,8 @@ export function LobbyHud({
         </div>
       </div>
 
-      <div className="pointer-events-none absolute bottom-5 left-5 flex items-end gap-2 sm:bottom-8 sm:left-8 [@media(pointer:coarse)]:bottom-6">
+      <div className="pointer-events-none absolute left-5 flex items-end gap-2 sm:left-8" style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}>
         <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} />
-        <svg
-          data-testid="minimap-lobby"
-          viewBox="0 0 120 84"
-          width="120"
-          height="84"
-          role="img"
-          aria-label="Lobby minimap with player location"
-          className="overflow-visible opacity-80"
-        >
-          <path d="M8 10h104v64H8z M8 42h104 M60 10v64" fill="none" stroke="rgba(93,210,117,.42)" strokeWidth="1" />
-          <path
-            d="M0 -7l6 10h-12z"
-            transform={`translate(${8 + (playerX / Math.max(1, floorWidth - 1)) * 104} ${10 + (playerY / Math.max(1, floorHeight - 1)) * 64})`}
-            fill="#ffb347"
-          />
-          <path d="M52 49l8 12 8-12z" fill="rgba(93,210,117,.55)" />
-        </svg>
       </div>
 
       {panel && (

@@ -83,7 +83,8 @@ function Joystick({ input }: { input: InputState }) {
   return (
     <div
       data-testid="sim-joystick"
-      className="absolute bottom-6 left-6 h-32 w-32 touch-none rounded-full"
+      className="absolute left-6 h-32 w-32 touch-none rounded-full"
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         origin.current = { x: r.left + r.width / 2, y: r.top + r.height / 2, id: e.pointerId };
@@ -116,20 +117,59 @@ function PadButton({ label, onPress, testId }: { label: string; onPress: () => v
   );
 }
 
+/** Right stick: push left or right to turn the view a quarter, like an Xbox right stick. */
+function TurnStick({ input }: { input: InputState }) {
+  const [knob, setKnob] = useState(0);
+  const origin = useRef<{ x: number; id: number } | null>(null);
+  const armed = useRef(true);
+  const R = 40;
+  const move = (e: ReactPointerEvent) => {
+    const o = origin.current;
+    if (!o || o.id !== e.pointerId) return;
+    const dx = Math.max(-R, Math.min(R, e.clientX - o.x));
+    setKnob(dx);
+    const v = dx / R;
+    if (armed.current && Math.abs(v) > 0.6) { armed.current = false; input.pressTurn(v < 0 ? -1 : 1); }
+    else if (Math.abs(v) < 0.25) armed.current = true;
+  };
+  const end = () => { origin.current = null; armed.current = true; setKnob(0); };
+  return (
+    <div
+      data-testid="sim-turn-stick"
+      className="absolute right-6 h-24 w-28 touch-none rounded-full"
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}
+      onPointerDown={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        origin.current = { x: r.left + r.width / 2, id: e.pointerId };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        move(e);
+      }}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+    >
+      <div
+        className={`pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 rounded-full bg-[#ffb347]/30 ${knob ? "" : "opacity-0"}`}
+        style={{ transform: `translate(calc(-50% + ${knob}px), -50%)` }}
+      />
+    </div>
+  );
+}
+
 const POCKET_SLOTS = ["PRIMARY", "SECONDARY"] as const;
 
 /** POCKETS: two quick slots, primary and secondary, like Zelda. Everything else lives in the SUITCASE; bags add carry room. Items arrive with the item system. */
-function PocketsWheel({ onClose, items }: { onClose: () => void; items: { primary: string | null; secondary: string | null } }) {
+function PocketsWheel({ onClose, items, hover, active, onPick }: { onClose: () => void; items: { primary: string | null; secondary: string | null }; hover: number | null; active: number; onPick: (slot: number) => void }) {
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/55" data-testid="panel-pockets" onClick={onClose}>
+    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/55" data-testid="panel-pockets">
       <div className="relative h-60 w-60">
         {POCKET_SLOTS.map((slot, i) => (
           <button
             key={slot}
             type="button"
             data-testid={`pockets-slot-${slot.toLowerCase()}`}
-            onClick={onClose}
-            className="absolute grid h-20 w-20 place-items-center rounded-full border border-[#ffb347]/60 bg-black/70 font-mono text-[9px] tracking-widest text-[#ffb347]/60"
+            onClick={(e) => { e.stopPropagation(); onPick(i); }}
+            className={`pointer-events-auto absolute grid h-20 w-20 place-items-center rounded-full border bg-black/70 font-mono text-[9px] tracking-widest ${hover === i ? "border-[#fff0c6] text-[#fff0c6]" : active === i ? "border-[#ffb347] text-[#ffb347]" : "border-[#ffb347]/40 text-[#ffb347]/60"}`}
             style={{ left: `calc(50% + ${i === 0 ? -64 : 64}px - 40px)`, top: "calc(50% - 40px)" }}
           >
             {(slot === "PRIMARY" ? items.primary : items.secondary) ?? slot}
@@ -144,7 +184,12 @@ function PocketsWheel({ onClose, items }: { onClose: () => void; items: { primar
 export function SimControls({ input, canTurn, onExit, pocketItems }: Props) {
   const touch = useCoarsePointer();
   const [pockets, setPockets] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
+  const [active, setActive] = useState(0);
+  const hold = useRef<{ x: number; id: number; at: number; moved: boolean } | null>(null);
   useGamepad(input, canTurn, onExit);
+  const slotAt = (dx: number) => (dx < -18 ? 0 : dx > 18 ? 1 : null);
+  const pick = (slot: number) => { setActive(slot); setPockets(false); setHover(null); };
   return (
     <>
       <button
@@ -157,20 +202,43 @@ export function SimControls({ input, canTurn, onExit, pocketItems }: Props) {
       >
         MENU
       </button>
-      {touch && pockets && <PocketsWheel onClose={() => setPockets(false)} items={pocketItems} />}
+      {touch && pockets && <PocketsWheel onClose={() => setPockets(false)} items={pocketItems} hover={hover} active={active} onPick={pick} />}
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">
             <Joystick input={input} />
+            {canTurn && <TurnStick input={input} />}
           </div>
-          <div className="pointer-events-auto absolute bottom-6 right-6 flex items-end gap-3">
-            {canTurn && <PadButton testId="button-sim-turn-left" label="⟲" onPress={() => input.pressTurn(-1)} />}
-            {canTurn && <PadButton testId="button-sim-turn-right" label="⟳" onPress={() => input.pressTurn(1)} />}
+          <div
+            className="pointer-events-auto absolute right-6 flex items-end gap-3"
+            style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 136px)" }}
+          >
             <PadButton testId="button-sim-use" label="USE" onPress={() => input.pressInteract()} />
             <button
               type="button"
               data-testid="button-sim-pockets"
-              onClick={() => setPockets((v) => !v)}
+              // hold and swipe left (primary) or right (secondary), release to pick; a quick tap opens the wheel to tap a slot
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                hold.current = { x: e.clientX, id: e.pointerId, at: Date.now(), moved: false };
+                setPockets(true);
+              }}
+              onPointerMove={(e) => {
+                const h = hold.current;
+                if (!h || h.id !== e.pointerId) return;
+                const slot = slotAt(e.clientX - h.x);
+                if (slot !== null) h.moved = true;
+                setHover(slot);
+              }}
+              onPointerUp={(e) => {
+                const h = hold.current;
+                hold.current = null;
+                if (!h) return;
+                const slot = slotAt(e.clientX - h.x);
+                if (slot !== null) pick(slot);
+                else if (Date.now() - h.at > 400) { setPockets(false); setHover(null); }
+              }}
+              onPointerCancel={() => { hold.current = null; setPockets(false); setHover(null); }}
               className="h-16 w-16 touch-none select-none rounded-full border border-[#ffb347]/60 bg-black/40 font-mono text-[9px] tracking-widest"
               style={{ color: amber }}
             >
