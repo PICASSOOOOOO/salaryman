@@ -34,7 +34,7 @@ const ONBOARDING_BOOTSTRAP_TIMEOUT_MS = 7000;
 
 async function readOnboardingState(path: string): Promise<Response> {
   let response = await apiFetch(path, { skipSessionExpiryRedirect: true });
-  // Clerk can finish the browser sign-in before the API middleware sees the
+  // Browser sign-in can finish before the API middleware sees the
   // newly established session. Retry that narrow bootstrap race instead of
   // letting apiFetch redirect the user back to the sign-in form. JIT user
   // provisioning can take longer than one render tick, so use a bounded

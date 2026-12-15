@@ -23,6 +23,18 @@ describe("social credential encryption", () => {
     });
   });
 
+  it("uses the dedicated helper key when configured", () => {
+    process.env.SOCIAL_CREDENTIALS_ENCRYPTION_KEY = "test-only-social-key";
+    const credentials = { accessToken: "private-social-token" };
+    const stored = encryptSocialCredentials(credentials, "user-1", "threads");
+    expect(stored.__socialCredentials).toBe("v1");
+    expect(JSON.stringify(stored)).not.toContain("private-social-token");
+    expect(decryptSocialCredentials(stored, "user-1", "threads")).toEqual({
+      credentials,
+      needsEncryption: false,
+    });
+  });
+
   it("binds ciphertext to its user and platform", () => {
     const stored = encryptSocialCredentials({ token: "private-value" }, "user-1", "threads");
     expect(() => decryptSocialCredentials(stored, "user-2", "threads")).toThrow();

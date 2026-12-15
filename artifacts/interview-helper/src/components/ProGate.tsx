@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { Lock, Zap, Clock } from "lucide-react";
 import { invalidatePlanCache, usePlan, type FeatureKey } from "@/hooks/use-plan";
 import { apiFetch } from "@/lib/api-client";
+import { useAuth } from "@/hooks/use-auth";
 
 interface ProGateProps {
   children?: React.ReactNode;
@@ -13,6 +14,7 @@ interface ProGateProps {
 
 export function ProGate({ children, feature, featureKey, inline }: ProGateProps) {
   const { isPro, features, isOwner, trials, loading, loadError } = usePlan();
+  const { isAuthenticated, login } = useAuth();
 
   const trial = featureKey ? trials.find((t) => t.featureKey === featureKey) : undefined;
   const hasPaidAccess = isOwner || (featureKey ? features.has(featureKey) : isPro);
@@ -51,10 +53,12 @@ export function ProGate({ children, feature, featureKey, inline }: ProGateProps)
   }
 
   const displayName = feature ?? "Premium";
-  return <CatalogGate feature={displayName} featureKey={featureKey} inline={inline} />;
+  const returnTo = `${window.location.pathname}${window.location.search}`;
+  return <CatalogGate feature={displayName} featureKey={featureKey} inline={inline}
+    onLogin={isAuthenticated ? undefined : () => login(returnTo)} />;
 }
 
-function CatalogGate({ feature, featureKey, inline }: { feature: string; featureKey?: FeatureKey; inline?: boolean }) {
+function CatalogGate({ feature, featureKey, inline, onLogin }: { feature: string; featureKey?: FeatureKey; inline?: boolean; onLogin?: () => void }) {
   const [price, setPrice] = useState<number | undefined>();
   useEffect(() => {
     let cancelled = false;
@@ -70,12 +74,14 @@ function CatalogGate({ feature, featureKey, inline }: { feature: string; feature
       .catch(() => { /* Never invent a price when the catalog is unavailable. */ });
     return () => { cancelled = true; };
   }, [featureKey]);
-  return <PaidAccessNotice feature={feature} priceUsd={price} inline={inline} />;
+  return <PaidAccessNotice feature={feature} priceUsd={price} inline={inline} onLogin={onLogin} />;
 }
 
 /** Presentation only: never renders protected children or starts checkout. */
-export function PaidAccessNotice({ feature, priceUsd, inline, preview = false }: {
+export function PaidAccessNotice({ feature, priceUsd, inline, preview = false, onLogin }: {
   feature: string; priceUsd?: number; inline?: boolean; preview?: boolean;
+  /** Set when signed out: shows LOG IN so existing subscribers can get in. */
+  onLogin?: () => void;
 }) {
   const [, navigate] = useLocation();
   const price = priceUsd !== undefined ? `USD $${priceUsd.toFixed(2)} / month` : "View current pricing";
@@ -92,19 +98,28 @@ export function PaidAccessNotice({ feature, priceUsd, inline, preview = false }:
       </button>
     );
   }
-  return (
-    <section className="border border-black/20 bg-white p-4 text-black" aria-label={`${feature} paid access`}>
+  const card = (
+    <section role={preview ? undefined : "dialog"} aria-modal={preview ? undefined : true} data-testid="paid-feature-popup"
+      className="w-full max-w-sm border border-black bg-white p-6 text-black shadow-[6px_6px_0_#000]" aria-label={`${feature} paid access`}>
       <p className="flex items-center gap-2 text-sm font-bold"><Lock className="h-4 w-4" />{feature} — Paid access required</p>
       <p className="mt-2 text-sm">{price}</p>
       <p className="mt-2 text-xs text-black/60">
-        {preview ? "Preview only. No payment or access changes." : "Review the plan before subscribing. Opening pricing does not charge you."}
+        {preview ? "Preview only. No payment or access changes." : "Already subscribed? Log in. Opening pricing does not charge you."}
       </p>
-      <div className="mt-4 flex flex-wrap gap-4 text-sm">
-        {!preview && <button type="button" onClick={() => navigate("/pricing")} className="underline underline-offset-2">View pricing</button>}
-        <button type="button" onClick={() => navigate("/")} className="underline underline-offset-2">Not now — home</button>
-      </div>
+      {!preview && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {onLogin && (
+            <button type="button" onClick={onLogin} data-testid="paid-feature-login"
+              className="flex-1 border border-black bg-white px-4 py-2.5 text-xs font-bold tracking-widest">LOG IN</button>
+          )}
+          <button type="button" onClick={() => navigate("/pricing")} data-testid="paid-feature-upgrade"
+            className="flex-1 border border-black bg-black px-4 py-2.5 text-xs font-bold tracking-widest text-white">UPGRADE</button>
+        </div>
+      )}
+      <button type="button" onClick={() => navigate("/")} className="mt-4 text-xs underline underline-offset-2">Not now — home</button>
     </section>
   );
+  return preview ? card : <div className="grid min-h-[70dvh] place-items-center bg-[#FFFAF0] p-4">{card}</div>;
 }
 
 export function ProBadge() {

@@ -1,0 +1,411 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LOBBY_SPRITES } from "./assets";
+import { LOBBY_FLOOR_DATA, LOBBY_NPCS } from "./data/lobby";
+import { SHADOW_TOWER } from "./data/shadow-tower";
+import { STEP_SECONDS, step } from "./engine/sim";
+import { findPath, npcMovementIntents } from "./engine/nav";
+import { InputState, isSimKey } from "./engine/input";
+import { createLoop } from "./engine/loop";
+import type { LobbyPoint } from "./render/ascii";
+import { LobbyCanvas } from "./render/LobbyCanvas";
+import { LobbyScene3D } from "./render/LobbyScene3D";
+
+const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") === "3d";
+import { LobbyHud } from "./ui/LobbyHud";
+import type { LobbyPanel } from "./ui/LobbyHud";
+import { loadLobbyFloor } from "./content";
+import { createNpc, createWorld } from "./engine/world";
+import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
+
+const PLAYER_ID = "player-local";
+const MAX_STAMINA = 5;
+
+const DIALOGUE: Record<string, { title: string; script: string; portrait: string }> = {
+  receptionist: {
+    title: "MARA CHEN · RECEPTION",
+    script: "Welcome to Shadow Tower. Floor 1 is open. The upper floors are still under construction; I can point you to the lifts or the services here in the lobby.",
+    portrait: "Reception",
+  },
+  security: {
+    title: "TOWER SECURITY",
+    script: "Keep the entrance clear and follow the lobby signs. If you need help finding a service, reception can direct you.",
+    portrait: "Security",
+  },
+  visitor: {
+    title: "TOWER VISITOR",
+    script: "I thought the lifts were open. Looks like Floor 1 is all we can reach today.",
+    portrait: "Visitor",
+  },
+};
+
+type ActorSnapshot = { id: string; x: number; y: number; kind?: string };
+type PropSnapshot = { id: string; x: number; y: number; spriteKey: string };
+type SceneSnapshot = {
+  player: Entity;
+  npcs: ActorSnapshot[];
+  props: PropSnapshot[];
+  tick: number;
+};
+
+function asPoint(entity: Pick<Entity, "x" | "y">): LobbyPoint {
+  return { x: entity.x, y: entity.y };
+}
+
+function getNpcScript(entity: Entity) {
+  const role = entity.npcRole ?? "visitor";
+  return DIALOGUE[role];
+}
+
+function spriteForProp(prop: SimProp): string {
+  const openKey = `${prop.sprite}-open`;
+  if (prop.open && Object.prototype.hasOwnProperty.call(LOBBY_SPRITES, openKey)) return openKey;
+  return prop.sprite;
+}
+
+function sceneSnapshot(world: World): SceneSnapshot {
+  const player = world.entities.get(PLAYER_ID);
+  if (!player) throw new Error("The local player entity is missing from the lobby world");
+  return {
+    player: { ...player },
+    npcs: [...world.entities.values()]
+      .filter((entity) => entity.kind === "npc")
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole })),
+    props: [...world.props.values()].map((prop) => ({
+      id: prop.id,
+      x: prop.x,
+      y: prop.y,
+      spriteKey: spriteForProp(prop),
+    })),
+    tick: world.tick,
+  };
+}
+
+function nearestWalkablePath(world: World, destination: LobbyPoint) {
+  const player = world.entities.get(PLAYER_ID);
+  if (!player) return [];
+  for (let radius = 0; radius <= 3; radius += 1) {
+    const candidates: LobbyPoint[] = [];
+    for (let dy = -radius; dy <= radius; dy += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        if (Math.abs(dx) + Math.abs(dy) !== radius) continue;
+        const point = { x: Math.round(destination.x) + dx, y: Math.round(destination.y) + dy };
+        if (point.x < 1 || point.y < 1 || point.x >= world.floor.width - 1 || point.y >= world.floor.height - 1) continue;
+        candidates.push(point);
+      }
+    }
+    for (const target of candidates) {
+      const path = findPath(world, player, target, player.id);
+      if (path.length || (player.x === target.x && player.y === target.y)) return path;
+    }
+  }
+  return [];
+}
+
+function formatTime(tick: number): string {
+  const total = 8 * 60 + Math.floor(tick / 300);
+  const hours = Math.floor(total / 60) % 24;
+  const minutes = total % 60;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+const SceneRenderer = USE_3D ? LobbyScene3D : LobbyCanvas;
+
+export default function SalarymanSimWidget() {
+  const floor = useMemo(() => loadLobbyFloor(), []);
+  const [identity, setIdentity] = useState<PlayerCharacter | null>(null);
+  const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [panel, setPanel] = useState<LobbyPanel | null>(null);
+  const [typedText, setTypedText] = useState("");
+  const [stamina, setStamina] = useState(MAX_STAMINA);
+  const [cashFiat, setCashFiat] = useState(0);
+  const [bankFiat, setBankFiat] = useState(0);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [bannerVisible, setBannerVisible] = useState(false);
+  const [notice, setNotice] = useState("");
+  const worldRef = useRef<World | null>(null);
+  const inputRef = useRef(new InputState());
+  const pathRef = useRef<LobbyPoint[]>([]);
+  const panelRef = useRef<LobbyPanel | null>(null);
+  const staminaRef = useRef(MAX_STAMINA);
+  const lastStaminaChangeTick = useRef(0);
+  const lastPlayerMoveTick = useRef(0);
+
+  useEffect(() => {
+    panelRef.current = panel;
+  }, [panel]);
+
+  useEffect(() => {
+    const show = window.setTimeout(() => setBannerVisible(true), 120);
+    const hide = window.setTimeout(() => setBannerVisible(false), 3800);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (panel?.type !== "dialogue") {
+      setTypedText("");
+      return;
+    }
+    let offset = 0;
+    setTypedText("");
+    const timer = window.setInterval(() => {
+      offset = Math.min(panel.script.length, offset + 1);
+      setTypedText(panel.script.slice(0, offset));
+      if (offset >= panel.script.length) window.clearInterval(timer);
+    }, 24);
+    return () => window.clearInterval(timer);
+  }, [panel]);
+
+  useEffect(() => {
+    if (!identity) return;
+    const world = createWorld(floor);
+    lastStaminaChangeTick.current = world.tick;
+    lastPlayerMoveTick.current = world.tick;
+    const player = world.entities.get(PLAYER_ID);
+    if (!player) throw new Error("Could not create the local player");
+    player.character = identity;
+    for (const npc of LOBBY_NPCS) {
+      world.entities.set(npc.id, createNpc(
+        npc.id,
+        npc.displayName,
+        npc.npcRole,
+        npc.x,
+        npc.y,
+        [...npc.waypoints],
+      ));
+    }
+    worldRef.current = world;
+    setSnapshot(sceneSnapshot(world));
+
+    const loop = createLoop({
+      stepMs: STEP_SECONDS * 1000,
+      update: () => {
+        const current = worldRef.current;
+        if (!current) return;
+        const playerEntity = current.entities.get(PLAYER_ID);
+        if (!playerEntity) return;
+
+        const userIntents = inputRef.current.drain(PLAYER_ID);
+        const userMove = userIntents.some((intent) => intent.type === "move");
+        if (userMove) pathRef.current = [];
+        const intents = [...userIntents];
+
+        if (!userMove && pathRef.current.length) {
+          const next = pathRef.current[0];
+          if (playerEntity.x === next.x && playerEntity.y === next.y) pathRef.current.shift();
+          const stepTo = pathRef.current[0];
+          if (stepTo) {
+            intents.push({
+              type: "move",
+              entityId: PLAYER_ID,
+              dx: Math.sign(stepTo.x - playerEntity.x) as -1 | 0 | 1,
+              dy: Math.sign(stepTo.y - playerEntity.y) as -1 | 0 | 1,
+            });
+          }
+        }
+        intents.push(...npcMovementIntents(current));
+        const events = step(current, intents);
+        const interaction = events.find((event) => event.type === "interacted");
+        if (interaction?.type === "interacted") {
+          inputRef.current.clear();
+          pathRef.current = [];
+          if (interaction.targetKind === "npc") {
+            const target = current.entities.get(interaction.targetId);
+            if (target) {
+              const script = getNpcScript(target);
+              setPanel({ type: "dialogue", ...script });
+            }
+          } else {
+            const target = current.props.get(interaction.targetId);
+            if (target?.id === "reception") {
+              setPanel({ type: "dialogue", ...DIALOGUE.receptionist });
+            } else if (target?.interaction === "lift") {
+              setPanel({ type: "lift", title: "TOWER LIFTS" });
+            } else if (target?.interaction === "atm") {
+              setPanel({ type: "atm", title: "ATM · FIAT" });
+            } else if (target?.interaction === "vending") {
+              setPanel({ type: "vending", title: "VENDING · FIAT" });
+            } else if (target?.interaction === "payphone") {
+              setPanel({ type: "payphone", title: "PAYPHONE · FIAT" });
+            }
+          }
+        }
+        const moved = events.some((event) => event.type === "moved" && event.entityId === PLAYER_ID);
+        if (moved) {
+          lastPlayerMoveTick.current = current.tick;
+          if (current.tick - lastStaminaChangeTick.current >= 300) {
+            staminaRef.current = Math.max(0, staminaRef.current - 1);
+            lastStaminaChangeTick.current = current.tick;
+            setStamina(staminaRef.current);
+          }
+        } else if (
+          current.tick - lastPlayerMoveTick.current >= 300
+          && current.tick - lastStaminaChangeTick.current >= 600
+          && staminaRef.current < MAX_STAMINA
+        ) {
+          staminaRef.current += 1;
+          lastStaminaChangeTick.current = current.tick;
+          setStamina(staminaRef.current);
+        }
+        if (current.tick % 4 === 0) setSnapshot(sceneSnapshot(current));
+      },
+      render: () => undefined,
+    });
+    return () => {
+      loop.stop();
+      worldRef.current = null;
+      inputRef.current.clear();
+      pathRef.current = [];
+    };
+  }, [floor, identity]);
+
+  useEffect(() => {
+    if (!identity) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code === "Escape" && panelRef.current) {
+        event.preventDefault();
+        panelRef.current = null;
+        setPanel(null);
+        inputRef.current.clear();
+        return;
+      }
+      if (!isSimKey(event.code)) return;
+      event.preventDefault();
+      inputRef.current.keyDown(event.code, event.repeat);
+    };
+    const onKeyUp = (event: KeyboardEvent) => inputRef.current.keyUp(event.code);
+    const onBlur = () => inputRef.current.clear();
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [identity]);
+
+  const closePanel = useCallback(() => {
+    panelRef.current = null;
+    setPanel(null);
+    inputRef.current.clear();
+  }, []);
+
+  const tapToWalk = useCallback((destination: LobbyPoint) => {
+    const world = worldRef.current;
+    if (!world || panelRef.current) return;
+    pathRef.current = nearestWalkablePath(world, destination);
+  }, []);
+
+  const selectFloor = useCallback((floorId: string) => {
+    if (floorId === "01") {
+      closePanel();
+      return;
+    }
+    setNotice(`${floorId} · UNDER CONSTRUCTION`);
+    window.setTimeout(() => setNotice(""), 1800);
+  }, [closePanel]);
+
+  const deposit = useCallback(() => {
+    if (cashFiat <= 0) return;
+    setBankFiat((value) => value + cashFiat);
+    setCashFiat(0);
+  }, [cashFiat]);
+
+  const withdraw = useCallback(() => {
+    if (bankFiat <= 0) return;
+    setCashFiat((value) => value + bankFiat);
+    setBankFiat(0);
+  }, [bankFiat]);
+
+  const buyVendingItem = useCallback((_itemId: string, price: number) => {
+    setCashFiat((balance) => {
+      if (balance < price) return balance;
+      return balance - price;
+    });
+  }, []);
+
+  const handleTapToWalk = useCallback((destination: LobbyPoint) => tapToWalk(destination), [tapToWalk]);
+  const player = snapshot?.player;
+  const propFixtures = snapshot?.props ?? [];
+
+  if (!identity) {
+    return (
+      <main data-testid="salaryman-sim-character-select" className="salaryman-sim fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-black font-mono text-[#ffb347]">
+        <div className="w-full max-w-xl px-6 text-center">
+          <p className="mb-3 text-xs tracking-[0.28em] text-[#83d18c]">SHADOW TOWER · FLOOR 1</p>
+          <h1 className="mb-8 text-xl tracking-[0.18em] sm:text-2xl">CHOOSE YOUR SALARYMAN</h1>
+          <div className="flex justify-center gap-8 sm:gap-16">
+            {(["boy", "girl"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                data-testid={`button-character-${option}`}
+                onClick={() => setIdentity(option)}
+                className="group flex flex-col items-center gap-3 text-[#ffb347] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ffb347]"
+              >
+                <span className="grid h-32 w-24 place-items-center text-4xl leading-none text-[#53b96d] transition-transform group-hover:-translate-y-1">
+                  {option === "boy" ? <pre aria-hidden="true">{" .--.\n( o.)\n/####\\\n|| ||"}</pre> : <pre aria-hidden="true">{" .##.\n( o.)\n/####\\\n|| ||"}</pre>}
+                </span>
+                <span className="text-sm tracking-[0.2em]">{option.toUpperCase()}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main data-testid="salaryman-sim-widget" className="salaryman-sim fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">
+      {player && (
+        <SceneRenderer
+          floorWidth={floor.width}
+          floorHeight={floor.height}
+          floorRows={LOBBY_FLOOR_DATA.rows}
+          cameraFocus={asPoint(player)}
+          zoom={zoom}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking" }}
+          npcs={snapshot?.npcs ?? []}
+          props={propFixtures}
+          onZoomChange={setZoom}
+          onTapToWalk={handleTapToWalk}
+          className="absolute inset-0"
+          ariaLabel="Shadow Tower Floor 1 playable lobby"
+        />
+      )}
+
+      <LobbyHud
+        timeLabel={formatTime(snapshot?.tick ?? 0)}
+        stamina={stamina}
+        cashFiat={cashFiat}
+        bankFiat={bankFiat}
+        netWorthFiat={cashFiat + bankFiat}
+        playerX={player?.x ?? 20}
+        playerY={player?.y ?? 23}
+        floorWidth={40}
+        floorHeight={28}
+        detailOpen={detailsOpen}
+        bannerVisible={bannerVisible}
+        panel={panel}
+        typedText={typedText}
+        floors={SHADOW_TOWER.floors}
+        basements={SHADOW_TOWER.basements}
+        onToggleDetails={() => setDetailsOpen((open) => !open)}
+        onClosePanel={closePanel}
+        onSelectFloor={selectFloor}
+        onDeposit={deposit}
+        onWithdraw={withdraw}
+        onBuyVendingItem={buyVendingItem}
+      />
+      {notice && (
+        <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">
+          {notice}
+        </div>
+      )}
+    </main>
+  );
+}

@@ -4,14 +4,17 @@ import {
   PabloAutomationNav,
   type PabloAutomationCapability,
 } from "@/components/PabloAutomationNav";
+import { FIELD_ENABLED } from "@/field/release";
 
 const Workflows = lazy(() => import("./Autopilot"));
 const AgentTools = lazy(() => import("./BotFactory"));
 const AdBots = lazy(() => import("./Marketing"));
 const Secretary = lazy(() => import("./phone/PhoneSecretaryPage"));
+const TheField = lazy(() => import("@/field/TheField"));
 
-export function getPabloAutomationCapability(search: string): PabloAutomationCapability {
+export function getPabloAutomationCapability(search: string, fieldEnabled = FIELD_ENABLED): PabloAutomationCapability {
   const value = new URLSearchParams(search).get("cap");
+  if (value === "field") return fieldEnabled ? value : "workflows";
   return value === "agents" || value === "ads" || value === "secretary"
     ? value
     : "workflows";
@@ -55,6 +58,7 @@ export default function PabloAutomationWorkspace() {
         {activeCapability === "agents" && <AgentTools embedded />}
         {activeCapability === "ads" && <AdBots />}
         {activeCapability === "secretary" && <Secretary embedded />}
+        {FIELD_ENABLED && activeCapability === "field" && <TheField />}
       </Suspense>
     </div>
   );

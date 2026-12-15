@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requiresAppSignIn } from "./app-route-access";
+import { requiresAppSignIn, routeAccess } from "./app-route-access";
 
 describe("application route sign-in boundary", () => {
   it("keeps account entry and public information available", () => {
@@ -8,17 +8,18 @@ describe("application route sign-in boundary", () => {
     }
   });
 
-  it("requires sign-in for feature routes and account onboarding", () => {
-    for (const path of [
-      "/workspace",
-      "/business/autopilot",
-      "/phone",
-      "/onboarding",
-      "/settings",
-      "/desktop",
-      "/download",
-    ]) {
-      expect(requiresAppSignIn(path)).toBe(true);
+  it("keeps the Updates page available without sign-in, including trailing slashes", () => {
+    expect(routeAccess("/updates").kind).toBe("free");
+    expect(routeAccess("/updates/").kind).toBe("free");
+  });
+
+  it("opens free features and keeps paid and account routes gated", () => {
+    for (const path of ["/", "/console", "/tower", "/desktop", "/office", "/1999", "/creative/writer", "/workspace"]) {
+      expect(routeAccess(path).kind).toBe("free");
     }
+    expect(routeAccess("/phone").kind).toBe("paid");
+    expect(routeAccess("/business/autopilot").kind).toBe("paid");
+    expect(routeAccess("/settings").kind).toBe("account");
+    expect(routeAccess("/onboarding").kind).toBe("account");
   });
 });

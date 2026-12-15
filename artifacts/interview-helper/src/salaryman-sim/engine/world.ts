@@ -1,0 +1,148 @@
+import type { Entity, Floor, FloorData, NpcRole, Seat, SeatKind, SimProp, TileDef, TileSet, World } from "./types";
+
+const DIRS: ReadonlyArray<readonly [number, number]> = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+export function seatKey(x: number, y: number): string {
+  return `${x},${y}`;
+}
+
+/** Build a runtime floor from JSON content. Throws on malformed data. */
+export function loadFloor(data: FloorData, tiles: TileSet): Floor {
+  const height = data.rows.length;
+  const width = data.rows[0]?.length ?? 0;
+  if (!height || !width) throw new Error(`Floor ${data.id} is empty`);
+  const cells: string[] = [];
+  data.rows.forEach((row, y) => {
+    if (row.length !== width) throw new Error(`Floor ${data.id} row ${y} is ${row.length} wide, expected ${width}`);
+    for (const key of row) {
+      if (!tiles[key]) throw new Error(`Floor ${data.id} uses unknown tile "${key}" on row ${y}`);
+      cells.push(key);
+    }
+  });
+
+  const props = (data.props ?? []).map((prop) => ({ ...prop }));
+  const propIds = new Set<string>();
+  props.forEach((prop) => {
+    if (propIds.has(prop.id)) throw new Error(`Floor ${data.id} has duplicate prop id "${prop.id}"`);
+    propIds.add(prop.id);
+    if (prop.x < 0 || prop.y < 0 || prop.x >= width || prop.y >= height) {
+      throw new Error(`Floor ${data.id} prop "${prop.id}" is outside the map`);
+    }
+  });
+  const floor: Floor = {
+    id: data.id,
+    label: data.label,
+    width,
+    height,
+    cells,
+    tiles,
+    rooms: data.rooms,
+    spawn: { ...data.spawn },
+    seats: new Map(),
+    props,
+  };
+
+  // A chair next to a desk is a workstation; next to a table it's a meeting seat.
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (tileAt(floor, x, y)?.kind !== "chair") continue;
+      let kind: SeatKind | null = null;
+      for (const [dx, dy] of DIRS) {
+        const neighbor = tileAt(floor, x + dx, y + dy)?.kind;
+        if (neighbor === "desk") kind = "desk";
+        else if (neighbor === "table" && kind === null) kind = "meeting";
+      }
+      const seat: Seat = { id: `seat-${x}-${y}`, x, y, kind: kind ?? "meeting" };
+      floor.seats.set(seatKey(x, y), seat);
+    }
+  }
+
+  if (!isWalkable(floor, floor.spawn.x, floor.spawn.y)
+    || floor.props.some((prop) => prop.solid && prop.x === floor.spawn.x && prop.y === floor.spawn.y)) {
+    throw new Error(`Floor ${data.id} spawn is not walkable`);
+  }
+  return floor;
+}
+
+export function tileAt(floor: Floor, x: number, y: number): TileDef | undefined {
+  if (x < 0 || y < 0 || x >= floor.width || y >= floor.height) return undefined;
+  return floor.tiles[floor.cells[y * floor.width + x]];
+}
+
+export function isWalkable(floor: Floor, x: number, y: number): boolean {
+  const tile = tileAt(floor, x, y);
+  return tile !== undefined && !tile.solid;
+}
+
+/** World-level collision includes solid props and other living entities. */
+export function isWorldWalkable(world: World, x: number, y: number, entityId?: string): boolean {
+  if (!isWalkable(world.floor, x, y)) return false;
+  for (const prop of world.props.values()) {
+    if (prop.solid && prop.x === x && prop.y === y) return false;
+  }
+  for (const entity of world.entities.values()) {
+    if (entity.id !== entityId && entity.x === x && entity.y === y) return false;
+  }
+  return true;
+}
+
+export function seatAt(floor: Floor, x: number, y: number): Seat | undefined {
+  return floor.seats.get(seatKey(x, y));
+}
+
+export function roomAt(floor: Floor, x: number, y: number): string | null {
+  for (const room of floor.rooms) {
+    const [rx, ry, rw, rh] = room.rect;
+    if (x >= rx && y >= ry && x < rx + rw && y < ry + rh) return room.id;
+  }
+  return null;
+}
+
+export function createPlayer(id: string, x: number, y: number): Entity {
+  return {
+    id,
+    kind: "player",
+    x,
+    y,
+    facing: "s",
+    pose: "stand",
+    seatId: null,
+    activity: "idle",
+    moveCooldown: 0,
+    wasMoving: false,
+  };
+}
+
+export function createNpc(
+  id: string,
+  displayName: string,
+  npcRole: NpcRole,
+  x: number,
+  y: number,
+  waypoints: Array<{ x: number; y: number }>,
+): Entity {
+  return {
+    id,
+    kind: "npc",
+    displayName,
+    npcRole,
+    x,
+    y,
+    facing: "s",
+    pose: "stand",
+    seatId: null,
+    activity: "idle",
+    moveCooldown: 0,
+    wasMoving: false,
+    npcWaypoints: waypoints.map(({ x: wx, y: wy }) => ({ x: wx, y: wy })),
+    npcWaypointIndex: 0,
+    npcPath: [],
+  };
+}
+
+export function createWorld(floor: Floor, playerId = "player-local"): World {
+  const entities = new Map<string, Entity>();
+  entities.set(playerId, createPlayer(playerId, floor.spawn.x, floor.spawn.y));
+  const props = new Map<string, SimProp>(floor.props.map((prop) => [prop.id, { ...prop }]));
+  return { floor, entities, props, tick: 0 };
+}

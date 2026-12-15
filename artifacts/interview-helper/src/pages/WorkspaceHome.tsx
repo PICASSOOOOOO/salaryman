@@ -188,7 +188,11 @@ export default function WorkspaceHome() {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [pabloUnreadCount, setPabloUnreadCount] = useState(0);
   const [syncAttempt, setSyncAttempt] = useState(0);
+  // Consecutive sync failures. Blips (tab sleep, wifi hiccup) retry quietly;
+  // the user only sees a message once sync has failed several times in a row.
+  const [syncFailures, setSyncFailures] = useState(0);
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
+  const [transientFeaturePath, setTransientFeaturePath] = useState<string | null>(null);
   const [mobileSlot, setMobileSlot] = useState(0);
   const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -358,7 +362,12 @@ export default function WorkspaceHome() {
       const serverLayout = await readAccountWorkspaceLayout(signal);
       if (signal?.aborted || localDirtyRef.current) return;
       if (serverLayout) {
-        setSlots(serverLayout.slots);
+        // Only swap the layout when it really changed. Replacing it with an
+        // identical copy on every focus re-rendered every widget and made
+        // busy panels (the autodialer) flicker after the tab woke up.
+        if (JSON.stringify(serverLayout.slots) !== JSON.stringify(slotsRef.current)) {
+          setSlots(serverLayout.slots);
+        }
       } else {
         await writeAccountWorkspaceLayout({ version: 2, slots: slotsRef.current }, signal);
       }
@@ -388,6 +397,39 @@ export default function WorkspaceHome() {
     };
   }, [accountAuthenticated, key, serverReadyKey, refreshAccountLayout]);
 
+  // Quiet self-healing sync: retry on its own with growing waits, and right
+  // away when the tab comes back or the network returns. Success resets it.
+  useEffect(() => {
+    if (syncStatus !== "error") {
+      if (syncStatus === null) setSyncFailures(0);
+      return;
+    }
+    setSyncFailures((count) => count + 1);
+  }, [syncStatus]);
+
+  useEffect(() => {
+    if (syncStatus !== "error" || !accountAuthenticated) return;
+    const waits = [2_000, 5_000, 15_000, 30_000];
+    const retry = () => {
+      setSyncError(null);
+      setSyncAttempt((attempt) => attempt + 1);
+    };
+    const timer = window.setTimeout(retry, waits[Math.min(Math.max(syncFailures - 1, 0), waits.length - 1)]);
+    const retryNow = () => {
+      if (document.visibilityState === "visible" && navigator.onLine !== false) {
+        window.clearTimeout(timer);
+        retry();
+      }
+    };
+    window.addEventListener("online", retryNow);
+    document.addEventListener("visibilitychange", retryNow);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", retryNow);
+      document.removeEventListener("visibilitychange", retryNow);
+    };
+  }, [syncStatus, syncFailures, accountAuthenticated]);
+
   useEffect(() => {
     const query = window.matchMedia("(max-width: 767px)");
     const update = () => setIsMobile(query.matches);
@@ -396,7 +438,7 @@ export default function WorkspaceHome() {
   }, []);
 
   const featureByPath = useMemo(() => new Map(features.map((feature) => [feature.path, feature])), [features]);
-  const activePath = activeSlot === null ? null : slots[activeSlot];
+  const activePath = transientFeaturePath ?? (activeSlot === null ? null : slots[activeSlot]);
   const activeFeature = activePath ? featureByPath.get(activePath) : undefined;
   const boundedMobileSlot = Math.min(mobileSlot, slots.length - 1);
   const gridColumns = slots.length === 1 ? 1 : slots.length === 2 ? 2 : slots.length === 4 ? 2 : slots.length === 5 || slots.length === 7 || slots.length === 8 ? 6 : 3;
@@ -525,9 +567,9 @@ export default function WorkspaceHome() {
       <header className="workspace-toolbar">
         {(isLoading || (syncStatus && accountAuthenticated)) && (
           <span className="workspace-sync-status" role="status" aria-live="polite">
-            {isLoading ? "Checking account…" : syncStatus === "loading" ? "Syncing…" : syncStatus === "saving" ? "Saving…" : (
+            {isLoading ? "Checking account…" : syncStatus === "loading" ? "Syncing…" : syncStatus === "saving" ? "Saving…" : syncFailures < 3 ? "Reconnecting…" : (
               <>
-                Workspace sync unavailable{syncError ? ` (${syncError})` : ""}
+                Can't reach salaryman right now. Your changes are safe; trying again.
                 <button
                   type="button"
                   onClick={() => {

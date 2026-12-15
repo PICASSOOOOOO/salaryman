@@ -1,6 +1,6 @@
 // GitHub OAuth2 helpers. Like Discord, GitHub is a plain OAuth2 provider (not
 // OIDC), so its authorization-code flow is implemented directly. It is used
-// only to connect a GitHub identity to a Clerk-authenticated local account.
+// only to connect a GitHub identity to an already authenticated local account.
 
 export const GITHUB_AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
 export const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";

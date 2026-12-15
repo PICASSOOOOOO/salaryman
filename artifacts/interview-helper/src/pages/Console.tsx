@@ -11,11 +11,9 @@ import { ProGate } from '@/components/ProGate';
 import { usePlan } from '@/hooks/use-plan';
 import { PABLO_PRODUCTS } from '@/lib/product-names';
 import { BOOMER_MODE_ENABLED } from '@/lib/vocabulary';
-import { SignInPage } from '@/components/SignInPrompt';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'wouter';
 import { TowerLifeHub } from '@/components/TowerLifeHub';
-import { useAuth } from '@/hooks/use-auth';
 
 const LANGUAGES = [
   'Python', 'JavaScript', 'TypeScript', 'Java', 'C++', 'Go', 'Rust', 'C#', 'Ruby', 'Swift'
@@ -147,7 +145,6 @@ export default function Console() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const { isAuthenticated: _consoleAuth } = useAuth();
   const isAnyBusy = isStreaming || isRecording || isListenProcessing || isConnecting || isAnalyzing || media.isAnalyzing;
 
   const handleMediaFile = useCallback((file: File) => {
@@ -181,9 +178,6 @@ export default function Console() {
   };
   const typingProgress = displayedText.length / (getTypableText().length || 1);
 
-  if (!_consoleAuth) {
-    return <SignInPage context={boomerMode ? t('console.signInContext') : t('console.signInContextCodename')} returnTo="/console" />;
-  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background relative overflow-x-hidden font-sans">

@@ -1,8 +1,8 @@
 import { tryResolveAnthropicClientConfig } from "@workspace/integrations-anthropic-ai/config";
 import { tryResolveOpenAIClientConfig } from "@workspace/integrations-openai-ai-server/config";
 import { validateAppDataKeyring } from "./app-data-crypto";
-import { isClerkAuthConfigured, resolveAuthProvider } from "./clerk-auth";
 import { getObjectStorageStatus } from "./object-storage-backends";
+import { isReplitAuthFallbackEnabled } from "./replit-auth";
 
 export interface IntegrationStatusSummary {
   auth: string;
@@ -48,17 +48,7 @@ export function getIntegrationStatusSummary(): IntegrationStatusSummary {
   const replicateEnabled = Boolean(process.env.REPLICATE_API_TOKEN?.trim());
   const replitAuthEnabled = Boolean(process.env.REPL_ID?.trim());
 
-  let authStatus = "disabled";
-  try {
-    const provider = resolveAuthProvider();
-    if (provider === "clerk") {
-      authStatus = isClerkAuthConfigured() ? "enabled(clerk)" : "disabled";
-    } else {
-      authStatus = replitAuthEnabled ? "enabled(replit)" : "disabled";
-    }
-  } catch {
-    authStatus = "disabled";
-  }
+  const authStatus = "enabled(salaryman)";
 
   let keyringEnabled = false;
   try {
@@ -82,7 +72,7 @@ export function getIntegrationStatusSummary(): IntegrationStatusSummary {
     githubFeedback: githubFeedbackEnabled ? "enabled" : "disabled",
     elevenlabs: elevenlabsEnabled ? "enabled" : "disabled",
     replicate: replicateEnabled ? "enabled" : "disabled",
-    replitAuth: replitAuthEnabled ? "enabled" : "disabled",
+    replitAuth: replitAuthEnabled && isReplitAuthFallbackEnabled() ? "enabled(fallback)" : "disabled",
     appDataKeyring: keyringEnabled ? "enabled" : "disabled",
   };
 }

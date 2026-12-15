@@ -2462,7 +2462,7 @@ function SoundLabInner({ onClose }: { onClose?: () => void }) {
 
       {/* Live music-bot coach. Ownership-gated inside the component. */}
       <TerrenceAssistDrawer
-        surface="soundlab"
+        surface="1999"
         getContext={() => ({
           genre: 'electronic',
           bpm,

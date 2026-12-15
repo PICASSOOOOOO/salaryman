@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   decryptProtectedRecord,
+  decryptProtectedRecordWithStatus,
   encryptProtectedRecord,
   maskProtectedRecord,
 } from "./org-protected-records-crypto";
@@ -30,6 +31,17 @@ describe("organization protected-record encryption", () => {
     expect(encrypted).toMatch(/^app:v2:k1:/);
     expect(encrypted).not.toContain("98-7654321");
     expect(decryptProtectedRecord(encrypted, 42)).toBe("98-7654321");
+    expect(() => decryptProtectedRecord(encrypted, 43)).toThrow();
+  });
+
+  it("uses the dedicated helper key when configured", () => {
+    process.env.ORG_RECORDS_ENCRYPTION_KEY = "test-only-org-records-key";
+    const encrypted = encryptProtectedRecord("dedicated-tax-id", 42);
+    expect(encrypted).toMatch(/^v1:/);
+    expect(decryptProtectedRecordWithStatus(encrypted, 42)).toEqual({
+      value: "dedicated-tax-id",
+      needsReencryption: false,
+    });
     expect(() => decryptProtectedRecord(encrypted, 43)).toThrow();
   });
 

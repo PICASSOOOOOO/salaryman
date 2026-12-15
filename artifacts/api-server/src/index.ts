@@ -38,6 +38,7 @@ import { setupDeviceControlBridge } from './device-control-bridge';
 import { startPhoneHealthScheduler } from './lib/phone-health-scheduler';
 import { startTowerShopLogisticsScheduler } from './routes/items';
 import { logStartupIntegrations } from './lib/startup-integrations';
+import { missingEncryptionKeys } from './lib/encryption-keys';
 
 const rawPort = process.env["PORT"] ?? "8080";
 
@@ -54,6 +55,16 @@ setupGodotRenderBridge(httpServer);
 setupDeviceControlBridge(httpServer);
 
 const ownerEmails = (process.env.OWNER_EMAILS ?? "").split(",").map(e => e.trim()).filter(Boolean);
+
+// Dedicated helper keys are optional when the shared app-data keyring exists.
+// Warn loudly at boot only when neither encryption configuration is available.
+const missingKeys = missingEncryptionKeys();
+if (missingKeys.length) {
+  console.error(
+    `[Security] Missing encryption keys: ${missingKeys.join(", ")}. ` +
+    "Configure these keys or APP_DATA_ENCRYPTION_KEYRING before storing credentials.",
+  );
+}
 
 // Heavy boot work deferred off the readiness path so the server can answer
 // health probes the instant it starts listening.  Seeders and bot rehydration

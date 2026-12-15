@@ -18,10 +18,11 @@ export type Tier = "free" | "pro";
 // getUserFeatures() below. The other entries are kept for back-compat with
 // any code still reading individual prices, but Pricing/Upgrade pages no
 // longer sell them standalone.
+// price 0 = not sold on its own; Live Listen, Screen Scan and Say This come only with PABLO PRIME.
 export const FEATURE_CATALOG: Record<FeatureKey, { name: string; codename: string; price: number; desc: string }> = {
-  live_listen: { name: "Live Listen",  codename: "ECHO-7", price: 0, desc: "Included with Pablo AI." },
-  screen_scan: { name: "Screen Scan",  codename: "OPTIC-9", price: 0, desc: "Included with Pablo AI." },
-  say_this:    { name: "Say This",     codename: "VOX-4", price: 0, desc: "Included with Pablo AI." },
+  live_listen: { name: "Live Listen",  codename: "ECHO-7", price: 0, desc: "Included with PABLO PRIME." },
+  screen_scan: { name: "Screen Scan",  codename: "OPTIC-9", price: 0, desc: "Included with PABLO PRIME." },
+  say_this:    { name: "Say This",     codename: "VOX-4", price: 0, desc: "Included with PABLO PRIME." },
   phone_system:{
     name: "Phone System",
     codename: "CALLLHOME",

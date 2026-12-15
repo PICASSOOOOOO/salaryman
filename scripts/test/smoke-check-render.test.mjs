@@ -20,11 +20,11 @@ function makeResponse(status, body, headers = {}) {
 test("parseSmokeCheckArgs parses URL and flags and rejects invalid values", () => {
   const parsed = parseSmokeCheckArgs([
     "https://salaryman-ptu.onrender.com/ignored-path",
-    "--expect-auth=clerk",
+    "--expect-auth=salaryman",
     "--timeout-ms=5000",
   ]);
   assert.equal(parsed.baseUrl, "https://salaryman-ptu.onrender.com");
-  assert.equal(parsed.expectAuth, "clerk");
+  assert.equal(parsed.expectAuth, "salaryman");
   assert.equal(parsed.timeoutMs, 5000);
 
   assert.throws(() => parseSmokeCheckArgs([]), /Missing required/);
@@ -34,12 +34,16 @@ test("parseSmokeCheckArgs parses URL and flags and rejects invalid values", () =
   );
 });
 
-test("runSmokeChecks passes for a healthy Clerk-enabled Render deployment", async () => {
+test("runSmokeChecks passes for a healthy SALARYMAN-auth Render deployment", async () => {
   const mockFetch = async (url) => {
     const path = new URL(url).pathname;
     if (path === "/api/healthz") return makeResponse(200, { status: "ok" });
     if (path === "/api/auth/config") {
-      return makeResponse(200, { provider: "clerk", clerkPublishableKey: "pk_test_12345" });
+      return makeResponse(200, {
+        provider: "salaryman",
+        replitFallbackEnabled: true,
+        googleEnabled: false,
+      });
     }
     if (path === "/api/auth/user") return makeResponse(200, { user: null });
     if (path === "/api/auth/replit/emails") return makeResponse(401, { error: "Login required" });
@@ -54,12 +58,12 @@ test("runSmokeChecks passes for a healthy Clerk-enabled Render deployment", asyn
 
   const report = await runSmokeChecks({
     baseUrl: "https://salaryman-ptu.onrender.com",
-    expectAuth: "clerk",
+    expectAuth: "salaryman",
     fetchImpl: mockFetch,
   });
 
   assert.equal(report.ok, true);
-  assert.equal(report.detectedAuthProvider, "clerk");
+  assert.equal(report.detectedAuthProvider, "salaryman");
   assert.equal(report.results.length, 7);
 });
 
@@ -67,7 +71,13 @@ test("runSmokeChecks fails when auth provider mismatches or auth gate leaks 200"
   const mockFetch = async (url) => {
     const path = new URL(url).pathname;
     if (path === "/api/healthz") return makeResponse(200, { status: "ok" });
-    if (path === "/api/auth/config") return makeResponse(200, { provider: "replit" });
+    if (path === "/api/auth/config") {
+      return makeResponse(200, {
+        provider: "replit",
+        replitFallbackEnabled: true,
+        googleEnabled: false,
+      });
+    }
     if (path === "/api/auth/user") return makeResponse(200, { user: null });
     if (path === "/api/auth/replit/emails") return makeResponse(200, { emails: [] });
     if (path === "/api/login") return makeResponse(503, "unavailable");
@@ -79,7 +89,7 @@ test("runSmokeChecks fails when auth provider mismatches or auth gate leaks 200"
 
   const report = await runSmokeChecks({
     baseUrl: "https://salaryman-ptu.onrender.com",
-    expectAuth: "clerk",
+    expectAuth: "salaryman",
     fetchImpl: mockFetch,
   });
 

@@ -10,7 +10,8 @@ import {
   Bold, Italic, Heading1, Heading2, Quote, List, ListOrdered, Minus,
   Menu, X as XIcon,
 } from 'lucide-react';
-import { speakWithTTS, WRITER_VOICES, loadWriterVoice, saveWriterVoice, type WriterVoiceOption } from '@/lib/tts';
+import { WRITER_VOICES, loadWriterVoice, saveWriterVoice, type WriterVoiceOption } from '@/lib/tts';
+import { PabloVoiceToggle, speakPabloWithTTS } from '@/lib/pablo-voice';
 import {
   lineSyllables, alliterationLetters,
   fetchRhymes, fetchNearRhymes, fetchMeansLike, fetchSynonyms, fetchAdjectives,
@@ -683,11 +684,12 @@ export default function WriterStudio() {
   const speakAcappella = useCallback(() => {
     if (!chapter?.content.trim()) return;
     if (acapHandle) { acapHandle.cancel(); setAcapHandle(null); return; }
-    const handle = speakWithTTS(
+    const handle = speakPabloWithTTS(
       chapter.content,
       () => setAcapHandle(null),
       () => setAcapHandle(null),
       { character: voiceKey },
+      true,
     );
     setAcapHandle(handle);
   }, [chapter, acapHandle, voiceKey]);
@@ -1433,6 +1435,7 @@ export default function WriterStudio() {
                 onChange={setVoice}
                 label={voiceLabel}
               />
+              <PabloVoiceToggle variant="dark" />
               {/* A CAPPELLA — speak the lyrics through the chosen voice as
                   a vocal reference. Tap once to start, again to stop. */}
               <button

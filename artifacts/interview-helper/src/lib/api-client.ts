@@ -99,6 +99,9 @@ const SESSION_EXPIRY_PUBLIC_ROUTES = [
   "/desktop",
   "/phone",
   "/pablo",
+  // PABLO AI console: free without an account; memory saves fall back to local storage.
+  "/console",
+  "/business/interview",
   "/onboarding",
   "/device-link",
   "/sms-opt-in",
@@ -119,7 +122,7 @@ function isSessionExpiryPublicRoute(currentPath: string): boolean {
 
 export type ApiFetchOptions = RequestInit & {
   /**
-   * Auth/bootstrap reads can briefly receive a 401 while Clerk's browser
+   * Auth/bootstrap reads can briefly receive a 401 while the browser
    * session is becoming available to the API. Those reads should retry or
    * resolve their own state instead of redirecting the whole app mid-login.
    */

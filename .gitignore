@@ -49,3 +49,8 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Local secrets (never commit)
+.env
+.env.*
+!.env.example

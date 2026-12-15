@@ -7,7 +7,7 @@ import authRouter from "../routes/auth";
 // Route-level companion to github-auth.host-creds.test.ts. The unit test locks
 // in resolveGithubCreds()'s per-host selection; this test proves the live
 // GET /api/auth/github/connect route wires that selection into the account-link
-// redirect. GitHub is not an alternate sign-in route in the Clerk era.
+// redirect. GitHub is a linked account provider, not a primary sign-in route.
 
 const ENV_KEYS = [
   "GITHUB_OAUTH_CLIENT_ID",
@@ -23,11 +23,11 @@ let app: Express;
 
 beforeAll(() => {
   // Mirror the real mount: the auth router lives under "/api" (its own paths
-  // are "/auth/..."). Inject the local row the Clerk bridge would resolve.
+  // are "/auth/..."). Inject the local row resolved by primary SALARYMAN auth.
   app = express();
   app.use(cookieParser());
   app.use((req, _res, next) => {
-    (req as any).dbUser = { id: "clerk-test-user" };
+    (req as any).dbUser = { id: "salaryman-test-user" };
     (req as any).user = (req as any).dbUser;
     (req as any).isAuthenticated = () => true;
     next();

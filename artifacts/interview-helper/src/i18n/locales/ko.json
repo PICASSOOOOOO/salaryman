@@ -348,8 +348,8 @@
     "sayThisOutLoud": "소리 내어 읽기",
     "sayThisOutLoudDesc": "3가지 포인트. 지금 소리 내어 읽으세요.",
     "quickRead": "빠른 읽기",
-    "subscribeToUnlock": "구독하여 잠금 해제 — 월 $5",
-    "moduleSubRequired": "모듈 구독 필요 — 월 $5로 활성화"
+    "subscribeToUnlock": "PABLO PRIME에 포함 — 업그레이드하여 잠금 해제",
+    "moduleSubRequired": "PABLO PRIME 필요 — 업그레이드하여 활성화"
   },
   "botFactory": {
     "title": "Pixel Agents",

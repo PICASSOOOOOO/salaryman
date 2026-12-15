@@ -7,7 +7,7 @@ services:
     runtime: node
     plan: 2c-4g
     region: singapore
-    branch: hosting-move
+    branch: v24.7
     autoDeployTrigger: off
     healthCheckPath: /api/healthz
     buildCommand: >-
@@ -40,9 +40,13 @@ services:
           property: connectionString
       - key: DATABASE_SSL_MODE
         value: no-verify
-      - key: CLERK_PUBLISHABLE_KEY
+      - key: REPLIT_AUTH_FALLBACK_ENABLED
+        value: "true"
+      - key: REPL_ID
         sync: false
-      - key: CLERK_SECRET_KEY
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: OBJECT_STORAGE_PROVIDER
         value: r2
@@ -108,7 +112,7 @@ services:
     runtime: node
     plan: 2c-4g
     region: singapore
-    branch: hosting-move
+    branch: v24.7
     autoDeployTrigger: off
     healthCheckPath: /api/healthz
     buildCommand: >-
@@ -141,9 +145,13 @@ services:
           property: connectionString
       - key: DATABASE_SSL_MODE
         value: no-verify
-      - key: CLERK_PUBLISHABLE_KEY
+      - key: REPLIT_AUTH_FALLBACK_ENABLED
+        value: "true"
+      - key: REPL_ID
         sync: false
-      - key: CLERK_SECRET_KEY
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: OBJECT_STORAGE_PROVIDER
         value: r2

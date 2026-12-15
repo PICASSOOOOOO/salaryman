@@ -14,7 +14,7 @@ import type { StationGlyph } from '@/components/office/OfficeStationSprite';
  * A walk-up interaction point on the office floor. The player walks within
  * `radius` native px of the station's tile centre and a prompt appears; pressing
  * E / Enter (or tapping the prompt) fires `onInteract`. Stations are PORTALS to
- * EXISTING app features (classroom, comms, vending, sound lab, arcade) — the
+ * EXISTING app features (classroom, comms, vending, 1999, arcade) — the
  * office page owns the handler and any overlay; the renderer only draws the
  * sprite + drives proximity. Each station is drawn either from a reused
  * furniture PNG (`art`) or an inline-SVG pixel sprite (`glyph`).

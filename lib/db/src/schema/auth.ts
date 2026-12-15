@@ -21,6 +21,7 @@ export const usersTable = pgTable("users", {
   economicId: uuid("economic_id").notNull().defaultRandom(),
   email: encryptedTextColumn("email", "users.email").unique(),
   emailIndex: blindIndexColumn("email_index", "users.email.index"),
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   firstName: encryptedTextColumn("first_name", "users.first_name"),
   lastName: encryptedTextColumn("last_name", "users.last_name"),
   profileImageUrl: varchar("profile_image_url"),

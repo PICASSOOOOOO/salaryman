@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decryptCredentials,
   decryptCredentialsWithMetadata,
+  decryptCredentialsWithStatus,
   encryptCredentials,
   verifyTwilioSignature,
 } from "./bot-crypto";
@@ -49,6 +50,14 @@ describe("stored integration credentials", () => {
     expect(() => decryptCredentials(`${stored.slice(0, -1)}x`)).toThrow();
     expect(() => decryptCredentials(stored.replace(/^app:v2:/, "app:v3:"))).toThrow();
     expect(() => decryptCredentials(stored.replace(/^app:/, "corrupt:"))).toThrow();
+  });
+
+  it("uses the dedicated helper key when configured", () => {
+    process.env.BOT_ENCRYPTION_KEY = "test-only-dedicated-bot-key";
+    const stored = encryptCredentials("dedicated-private-token");
+    expect(stored).toMatch(/^v1:[0-9a-f]{24}:[0-9a-f]{32}:/);
+    expect(decryptCredentials(stored)).toBe("dedicated-private-token");
+    expect(decryptCredentialsWithStatus(stored).needsReencryption).toBe(false);
   });
 
   it("continues to decrypt valid legacy ciphertext and fails closed on malformed envelopes", () => {
