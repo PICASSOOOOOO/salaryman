@@ -338,16 +338,16 @@ export default function SalarymanSimWidget() {
         <div className="w-full max-w-xl px-6 text-center">
           <p className="mb-3 text-xs tracking-[0.28em] text-[#83d18c]">SHADOW TOWER · FLOOR 1</p>
           <h1 className="mb-8 text-xl tracking-[0.18em] sm:text-2xl">CHOOSE YOUR SALARYMAN</h1>
-          <div className="flex justify-center gap-8 sm:gap-16">
+          <div className="flex justify-center gap-4 sm:gap-16">
             {(["boy", "girl"] as const).map((option) => (
               <button
                 key={option}
                 type="button"
                 data-testid={`button-character-${option}`}
                 onClick={() => setIdentity(option)}
-                className="group flex flex-col items-center gap-3 text-[#ffb347] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ffb347]"
+                className="group flex min-w-0 touch-manipulation flex-col items-center gap-3 text-[#ffb347] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ffb347]"
               >
-                <span className="grid h-32 w-24 place-items-center text-4xl leading-none text-[#53b96d] transition-transform group-hover:-translate-y-1">
+                <span className="grid h-28 w-28 place-items-center overflow-hidden text-[1.6rem] leading-tight text-[#53b96d] transition-transform group-hover:-translate-y-1 sm:h-32 sm:w-32 sm:text-4xl">
                   {option === "boy" ? <pre aria-hidden="true">{" .--.\n( o.)\n/####\\\n|| ||"}</pre> : <pre aria-hidden="true">{" .##.\n( o.)\n/####\\\n|| ||"}</pre>}
                 </span>
                 <span className="text-sm tracking-[0.2em]">{option.toUpperCase()}</span>
