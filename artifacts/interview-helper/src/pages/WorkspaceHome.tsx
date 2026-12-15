@@ -8,7 +8,7 @@ import {
   type SetStateAction,
 } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Expand, GripVertical, Plus, X,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Expand, GripVertical, Plus, RotateCcw, X,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useAlpha } from "@/hooks/use-alpha";
@@ -524,6 +524,14 @@ export default function WorkspaceHome() {
     openFeaturePickerFor(target);
   };
 
+  const resetLayout = () => {
+    if (!canEditLayout) return;
+    editSlots(() => [null]);
+    setActiveSlot(null);
+    setMobileSlot(0);
+    setAssignmentNotice(null);
+  };
+
   const moveSlot = (from: number, to: number) => {
     if (!canEditLayout || to < 0 || to >= slots.length || from === to) return;
     editSlots((current) => {
@@ -595,6 +603,17 @@ export default function WorkspaceHome() {
         >
           <Plus aria-hidden="true" />
           <span>Add feature</span>
+        </button>
+        <button
+          type="button"
+          className="workspace-toolbar-button workspace-toolbar-button--labeled"
+          onClick={resetLayout}
+          aria-label="Reset the workspace to a blank layout"
+          disabled={!canEditLayout}
+          data-testid="reset-workspace-layout"
+        >
+          <RotateCcw aria-hidden="true" />
+          <span>Reset layout</span>
         </button>
       </header>
 
