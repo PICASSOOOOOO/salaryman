@@ -2838,11 +2838,8 @@ body.workspace-light .salaryman-sim {
   color: #ffb347 !important;
 }
 
-body.workspace-light .salaryman-sim button {
-  background: transparent !important;
-  border-color: transparent !important;
-  color: #ffb347 !important;
-}
+/* SALARYMAN's buttons keep their own dark backing and borders (user, Dec 17: on phones the light theme stripped them,
+   leaving JUMP, KNOCK, FIGHT and the HUD icons as bare text). Other light-theme rules already skip .salaryman-sim. */
 
 .autopilot-page .animate-pulse {
   animation-duration: 2.5s;
