@@ -39,9 +39,7 @@ export const MODULES: Module[] = [
     codename: 'PABLO',
     icon: Terminal,
     defaultPath: '/pablo',
-    subs: [
-      { id: 'pablo-deck', path: '/pablo/deck', label: 'PABLO DECK', boomerLabel: 'PABLO DECK', codename: 'PABLO-DECK', icon: Layers },
-    ],
+    subs: [],
   },
   {
     id: 'office',
@@ -164,6 +162,16 @@ export const MODULES: Module[] = [
     ],
   },
   {
+    // PABLO DECK is its own feature, not part of PABLO AI.
+    id: 'pablo-deck',
+    path: '/pablo/deck',
+    label: 'PABLO DECK',
+    codename: 'PABLO-DECK',
+    icon: Layers,
+    defaultPath: '/pablo/deck',
+    subs: [],
+  },
+  {
     id: 'marketing',
     path: '/marketing',
     label: 'MARKETING',
@@ -237,7 +245,7 @@ export function getModuleForPath(pathname: string): Module | null {
   const module = (id: string) => MODULES.find((candidate) => candidate.id === id) ?? null;
 
   if (pathname === '/hummingbird' || pathname.startsWith('/workspace')) return null;
-  if (pathname === '/pablo/deck') return module('pablo');
+  if (pathname === '/pablo/deck') return module('pablo-deck');
   if (pathname === '/pablo') return module('pablo');
   if (pathname === '/1999' || pathname.startsWith('/1999/')) return module('creative');
   if (pathname === '/phone/secretary' ||

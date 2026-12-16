@@ -457,21 +457,7 @@ function AppShell() {
     return teardown;
   }, [isAuthenticated, onboardingResolved]);
 
-  useEffect(() => {
-    if (!isAuthenticated || !onboardingResolved) return;
-    let hbInterval: ReturnType<typeof setInterval> | undefined;
-    const sendHeartbeat = () => {
-      apiFetch('/api/world/heartbeat', { method: 'POST', credentials: 'include' })
-        .then((res: Response) => {
-          // 410: the outside world is switched off; stop asking.
-          if (res?.status === 410 && hbInterval) { clearInterval(hbInterval); hbInterval = undefined; }
-        })
-        .catch(() => {});
-    };
-    hbInterval = setInterval(sendHeartbeat, 30000);
-    sendHeartbeat();
-    return () => { if (hbInterval) clearInterval(hbInterval); };
-  }, [isAuthenticated, onboardingResolved]);
+  // The outside-world heartbeat is retired (the server answers 410), so nothing pings it.
 
   useEffect(() => {
     if (isGameRoute) {
@@ -560,7 +546,7 @@ function AppShell() {
             <Route path="/landing">{() => <Redirect to="/" />}</Route>
             <Route path="/pablo/promo">{() => <Redirect to="/" />}</Route>
             <Route path="/pablo/create" component={PabloCreate} />
-            <Route path="/pablo/deck">{() => <GameLock><PabloDeck /></GameLock>}</Route>
+            <Route path="/pablo/deck" component={PabloDeck} />
             <Route path="/pablo">{() => <PabloTerminal />}</Route>
             <Route path="/sms-opt-in" component={SmsOptIn} />
             <Route path="/sms-disclaimer" component={SmsDisclaimer} />
