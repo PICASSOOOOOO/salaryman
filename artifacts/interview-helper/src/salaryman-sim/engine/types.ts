@@ -100,6 +100,8 @@ export type Entity = {
   running: boolean;
   /** True while the last move was a sneak: slow, quiet steps (stealth). */
   sneaking: boolean;
+  /** Ticks left in a hop (0 = on the ground). Purely a pose for now. */
+  jumpTicks: number;
   character?: PlayerCharacter;
   npcRole?: NpcRole;
   displayName?: string;
@@ -122,7 +124,8 @@ export type World = {
  */
 export type Intent =
   | { type: "move"; entityId: string; dx: -1 | 0 | 1; dy: -1 | 0 | 1; run?: boolean; sneak?: boolean }
-  | { type: "interact"; entityId: string };
+  | { type: "interact"; entityId: string }
+  | { type: "jump"; entityId: string };
 
 /** Things that happened during a step, for sound/FX hooks and the network layer. */
 export type SimEvent =

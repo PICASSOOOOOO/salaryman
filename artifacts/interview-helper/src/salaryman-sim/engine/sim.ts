@@ -10,6 +10,8 @@ export const MOVE_REPEAT = 0.09;
 export const MOVE_REPEAT_RUN = 0.055;
 /** Sneaking is slow and quiet. */
 export const MOVE_REPEAT_SNEAK = 0.15;
+/** A hop lasts half a second. */
+export const JUMP_TICKS = 30;
 
 function faceToward(dx: number, dy: number, current: Facing): Facing {
   if (dy < 0) return "n";
@@ -141,6 +143,8 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     if (!entity) continue;
     if (intent.type === "move") {
       if (intent.dx || intent.dy) moving.set(entity.id, { dx: intent.dx, dy: intent.dy, run: intent.run === true && intent.sneak !== true, sneak: intent.sneak === true });
+    } else if (intent.type === "jump") {
+      if (entity.pose !== "sit" && entity.jumpTicks === 0) entity.jumpTicks = JUMP_TICKS;
     } else if (intent.type === "interact") {
       if (entity.pose === "sit") {
         standUp(entity, events);
@@ -154,6 +158,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
 
   for (const entity of world.entities.values()) {
     entity.moveCooldown = Math.max(0, entity.moveCooldown - STEP_SECONDS);
+    if (entity.jumpTicks > 0) entity.jumpTicks -= 1;
     const move = moving.get(entity.id);
     if (!move) {
       entity.wasMoving = false;

@@ -2261,5 +2261,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v27.8",
+    "date": "2026-12-16",
+    "commitHash": "1daa2813d1ef504380a7767b8d99f2533c82dd03",
+    "changes": [
+      "SALARYMAN: sneaking (hold Ctrl or C: slow, quiet, crouched) and a seated pose"
+    ]
   }
 ]

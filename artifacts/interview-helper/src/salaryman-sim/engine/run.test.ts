@@ -54,3 +54,19 @@ describe("sneaking", () => {
     expect(a.drain("p")[0]).toMatchObject({ sneak: true });
   });
 });
+
+describe("jumping", () => {
+  it("Space starts a hop that ends, and a seated player cannot hop", () => {
+    const world = createWorld(loadLobbyFloor());
+    const p = world.entities.get("player-local")!;
+    const a = new InputState();
+    a.keyDown("Space");
+    step(world, a.drain("player-local"));
+    expect(p.jumpTicks).toBeGreaterThan(0);
+    for (let i = 0; i < 40; i++) step(world, []);
+    expect(p.jumpTicks).toBe(0);
+    p.pose = "sit";
+    step(world, [{ type: "jump", entityId: "player-local" }]);
+    expect(p.jumpTicks).toBe(0);
+  });
+});

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOBBY_SPRITES } from "./assets";
 import { LOBBY_FLOOR_DATA, LOBBY_NPCS } from "./data/lobby";
 import { SHADOW_TOWER } from "./data/shadow-tower";
-import { STEP_SECONDS, step } from "./engine/sim";
+import { JUMP_TICKS, STEP_SECONDS, step } from "./engine/sim";
 import { findPath, npcMovementIntents } from "./engine/nav";
 import { InputState, isSimKey } from "./engine/input";
 import { createLoop } from "./engine/loop";
@@ -618,7 +618,7 @@ export default function SalarymanSimWidget() {
           cameraFocus={asPoint(player)}
           zoom={zoom}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.pose, sneak: player.sneaking }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.pose, sneak: player.sneaking, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
           props={propFixtures}
           onZoomChange={setZoom}

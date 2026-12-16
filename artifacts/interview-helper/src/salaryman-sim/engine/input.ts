@@ -47,6 +47,7 @@ export class InputState {
   private stick = { x: 0, y: 0 };
   private runHeld = false;
   private sneakHeld = false;
+  private jumpQueued = false;
 
   keyDown(code: string, repeat = false): void {
     if (INTERACT.has(code)) {
@@ -59,7 +60,7 @@ export class InputState {
     }
     if (RUN.has(code)) { this.runHeld = true; return; }
     if (SNEAK.has(code)) { this.sneakHeld = true; return; }
-    if (JUMP.has(code)) return; // reserved
+    if (JUMP.has(code)) { if (!repeat) this.jumpQueued = true; return; }
     this.held.add(code);
   }
 
@@ -78,6 +79,10 @@ export class InputState {
     this.interactQueued = true;
   }
 
+  pressJump(): void {
+    this.jumpQueued = true;
+  }
+
   pressTurn(direction: -1 | 1): void {
     this.turnQueued += direction;
   }
@@ -92,6 +97,7 @@ export class InputState {
   clear(): void {
     this.held.clear();
     this.interactQueued = false;
+    this.jumpQueued = false;
     this.turnQueued = 0;
     this.stick = { x: 0, y: 0 };
     this.runHeld = false;
@@ -117,6 +123,10 @@ export class InputState {
     if (this.interactQueued) {
       intents.push({ type: "interact", entityId });
       this.interactQueued = false;
+    }
+    if (this.jumpQueued) {
+      intents.push({ type: "jump", entityId });
+      this.jumpQueued = false;
     }
     const sx = this.axis(LEFT, RIGHT) || sign(this.stick.x);
     const sy = this.axis(UP, DOWN) || sign(this.stick.y);

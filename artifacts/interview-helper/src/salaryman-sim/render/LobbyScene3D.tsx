@@ -607,7 +607,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       return r;
     };
 
-    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean) => {
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0) => {
       const sitting = pose === "sit";
       const p = r.group.position;
       const d = r.target.clone().sub(p);
@@ -631,7 +631,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // no seated or crouched clips on the hero yet: lower the whole figure so sitting and sneaking read
         const squash = sitting ? 0.72 : sneak ? 0.88 : 1;
         r.group.scale.y += (squash - r.group.scale.y) * Math.min(1, dt * 10);
-        p.y = 0;
+        p.y = hop > 0 ? Math.sin(hop * Math.PI) * 0.7 : 0;
         return;
       }
       // natural gait: hips swing, knees and elbows bend, torso counter-twists, small bob and lean; idle breathes and looks about
@@ -666,6 +666,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       r.torso.rotation.z = 0.04;
       r.torso.scale.y = 1 + Math.sin(t * 1.8 + r.phase) * 0.008;
       r.head.rotation.y = moving ? k * 0.05 : Math.sin(t * 0.6 + p.x) * 0.25;
+      if (hop > 0) {
+        // airborne: tuck knees, arms up, a little lean
+        const a = Math.sin(hop * Math.PI);
+        r.kneeL.rotation.x = r.kneeR.rotation.x = 0.9 * a;
+        r.legL.rotation.x = -0.5 * a; r.legR.rotation.x = -0.2 * a;
+        r.armL.rotation.x = r.armR.rotation.x = -2.1 * a;
+        p.y = a * 0.7;
+        return;
+      }
       p.y = sneak ? -0.3 : moving ? Math.abs(Math.sin(r.phase)) * 0.03 : 0;
     };
 
@@ -715,7 +724,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const p = propsRef.current;
       syncProps([...(p.fixtures ?? []), ...(p.props ?? [])]);
       const seen = new Set<string>(["__player"]);
-      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop);
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);
