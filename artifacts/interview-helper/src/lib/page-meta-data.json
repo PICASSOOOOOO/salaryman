@@ -103,6 +103,12 @@
       "description": "Acceptable use policy for the SALARYMAN platform — what is and isn't permitted. Read before using the service.",
       "ogTitle": "Use Restrictions — SALARYMAN",
       "ogDescription": "Acceptable use policy for the SALARYMAN platform."
+    },
+    "/upgrade": {
+      "title": "Pricing — SALARYMAN by Picasso AI",
+      "description": "SALARYMAN is free to start. Compare Pablo AI and CALLL HOME plans, with custom terms agreed with each client.",
+      "ogTitle": "SALARYMAN Pricing — Pablo AI and CALLL HOME",
+      "ogDescription": "Compare SALARYMAN service plans for Pablo AI and CALLL HOME."
     }
   }
 }

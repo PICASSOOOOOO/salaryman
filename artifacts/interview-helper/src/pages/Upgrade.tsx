@@ -137,13 +137,6 @@ export default function Upgrade({ embedded = false, onPrimeCheckout, primeChecko
           >
             ← Maybe Later
           </button>
-          <button
-            type="button"
-            onClick={() => navigate("/pledge")}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs font-mono uppercase tracking-widest text-amber-300 hover:bg-amber-500/20 transition-colors"
-          >
-            Pledge Store →
-          </button>
         </div>}
 
         <div className={`text-center mb-8 ${embedded ? "mt-2" : "mt-6"}`}>
@@ -373,7 +366,7 @@ export default function Upgrade({ embedded = false, onPrimeCheckout, primeChecko
                       onClick={() => {
                         if (!isAuthenticated && !onPrimeCheckout) { login(); return; }
                         if (onPrimeCheckout) onPrimeCheckout();
-                        else navigate("/pledge?view=prime");
+                        else navigate("/upgrade?view=prime");
                       }}
                       disabled={isLoading}
                       className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold tracking-wide transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-emerald-500 hover:bg-emerald-400 text-black shadow-lg shadow-emerald-500/20"

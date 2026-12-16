@@ -67,9 +67,9 @@ describe("consolidated workspace navigation", () => {
     expect(sectionsById.get("settings")?.entries[1].hint).toContain("ENDPOINTS");
   });
 
-  it("links the Pledge Store and omits browser-only game menus", () => {
+  it("has no pledge store and omits browser-only game menus", () => {
     const paths = allEntries.map((entry) => entry.path);
-    expect(paths).toContain("/pledge");
+    expect(paths).not.toContain("/pledge");
     expect(paths).not.toContain("/business/marketplace");
     expect(paths).not.toContain("/marketplace");
     expect(paths).not.toContain("/armory");
