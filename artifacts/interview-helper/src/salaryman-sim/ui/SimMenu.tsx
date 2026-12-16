@@ -8,22 +8,26 @@ type Props = {
   settings: SimSettings;
   onChange: (next: SimSettings) => void;
   onResume: () => void;
+  /** Show or hide the tower map (also the M key). */
+  onMap: () => void;
+  mapOpen: boolean;
 };
 
 const amber = "#ffb347";
 type View = "main" | "settings" | "business";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume }: Props) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen }: Props) {
   const [view, setView] = useState<View>("main");
   const hasBusiness = /picasso|pablo/i.test(status.org ?? "");
-  const btn = "flex min-h-12 items-center justify-center gap-2 border border-[#6b5433] px-3 font-mono text-xs tracking-[0.18em]";
+  const btn = "flex min-h-10 items-center justify-start gap-2 border border-[#6b5433] px-3 font-mono text-xs tracking-[0.18em]";
   const dark = { background: "#05060a", color: amber } as const;
   const seg = (on: boolean) => ({ background: on ? "#3a2a10" : "#05060a", color: on ? "#fff0c6" : amber, borderColor: on ? "#fff0c6" : "#6b5433" });
   return (
-    <div data-testid="panel-sim-menu" className="absolute inset-0 z-30 flex items-center justify-center bg-black/80" style={{ color: amber }}>
-      <div className="max-h-[92vh] w-[min(340px,calc(100vw-24px))] space-y-2 overflow-y-auto border border-[#ffb347] p-3" style={{ background: "#000" }}>
-        <div className="flex items-center justify-between font-mono" aria-label="Terminal link">
+    <div data-testid="panel-sim-menu" className="absolute inset-0 z-30" style={{ color: amber }} onClick={onResume}>
+      {/* drops down under the terminal button like the fiat board; everything left-justified */}
+      <div onClick={(e) => e.stopPropagation()} className="absolute right-3 max-h-[80vh] w-[min(250px,calc(100vw-24px))] space-y-2 overflow-y-auto border border-[#ffb347] p-2.5 text-left sm:right-6" style={{ background: "#05060a", top: 62, boxShadow: "0 0 18px rgba(0,0,0,.7)" }}>
+        <div className="flex items-center justify-start gap-2 font-mono" aria-label="Terminal link">
           <span className="flex items-center gap-2">{Icon.link}<span className="text-xs tracking-[0.25em]">TERMINAL LINK</span></span>
           {view !== "main" && <button type="button" data-testid="button-menu-back" aria-label="Back" className="h-9 w-9 border border-[#6b5433] text-lg" style={dark} onClick={() => setView("main")}>←</button>}
         </div>
@@ -33,6 +37,7 @@ export function SimMenu({ status, settings, onChange, onResume }: Props) {
             <StatusBoard s={status} />
             <div className="grid gap-1.5 pt-1">
               <button type="button" data-testid="button-menu-resume" className={btn} style={dark} onClick={onResume}>{Icon.play}<span>BACK TO WORK</span></button>
+              <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
               {hasBusiness && <button type="button" data-testid="button-menu-business" className={btn} style={dark} onClick={() => setView("business")}>{Icon.org}<span>BUSINESS</span></button>}
             </div>

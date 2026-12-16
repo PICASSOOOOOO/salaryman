@@ -218,3 +218,6 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - Routine (`data/toru.ts`): sleeps in his apartment in the morning, dances in the Pablo Corp offices often, enjoys the lobby, and rarely visits someone's office as a guest.
 - Signature dances (working names, user to rename): The Shuffle, The Sway, The Twist. He dances at every stop. The player can dance with him from his dialogue and he copies the player's dance. Tip is ƒ20 from cash.
 - Look is an assumption until the user describes the video: rumpled gray suit, loosened magenta tie.
+
+### Sim design decisions (user, Dec 16, part 16)
+- **TERMINAL LINK** is a dropdown under its button (like the fiat board), left-justified, not a full window. **The tower map is hidden by default**: M key on desktop, TOWER MAP in the terminal on mobile. (This replaces the "vertical map always at bottom left" notes.)

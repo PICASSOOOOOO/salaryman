@@ -30,6 +30,8 @@ const VENDING_ITEMS = [
 ] as const;
 
 type LobbyHudProps = {
+  /** The tower map is hidden until asked for: the M key, or TOWER MAP in the terminal. */
+  towerMap?: boolean;
   timeLabel: string;
   stamina: number;
   cashFiat: number;
@@ -237,6 +239,7 @@ function TowerSide({ floors, basements, currentFloorId, people = [] }: { floors:
 }
 
 export function LobbyHud({
+  towerMap = false,
   timeLabel,
   stamina,
   cashFiat,
@@ -355,13 +358,13 @@ export function LobbyHud({
         )}
       </div>
 
-      <div
+      {towerMap && <div
         data-testid="panel-tower-side"
-        className="pointer-events-none absolute left-2"
+        className="pointer-events-none absolute left-2 z-10"
         style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)", background: "#000", border: "1px solid #ffb347", padding: 3 }}
       >
         <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />
-      </div>
+      </div>}
 
       {panel?.type === "dialogue" && (
         <DialogueScene title={panel.title} portrait={panel.portrait} mood={panel.mood} typedText={typedText} replies={panel.replies} stats={stats} onReply={onReply} onClose={onClosePanel} />

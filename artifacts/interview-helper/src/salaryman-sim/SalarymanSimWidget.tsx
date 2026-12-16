@@ -333,6 +333,7 @@ export default function SalarymanSimWidget() {
   }, []);
   const staminaRef = useRef(saved?.stamina ?? MAX_STAMINA);
   const wakeAtClinicRef = useRef(false);
+  const [towerMap, setTowerMap] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenRef = useRef(false);
   const [simSettings, setSimSettings] = useState<SimSettings>(() => { const l = loadSimSettings(); setPaintLevel(l.paint); return l; });
@@ -686,6 +687,7 @@ export default function SalarymanSimWidget() {
         toggleMenu();
         return;
       }
+      if (event.code === "KeyM" && !event.repeat) { event.preventDefault(); setTowerMap((v) => !v); return; }
       if (menuOpenRef.current) return;
       if (!isSimKey(event.code)) return;
       event.preventDefault();
@@ -916,6 +918,7 @@ export default function SalarymanSimWidget() {
 
       {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); flash("BACK ON YOUR FEET"); }} />}
       <LobbyHud
+        towerMap={towerMap}
         identity={{ creditScore: DEFAULT_CREDIT_SCORE, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}
@@ -964,7 +967,7 @@ export default function SalarymanSimWidget() {
         onBuyVendingItem={buyVendingItem}
       />
       <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} />
-      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore: DEFAULT_CREDIT_SCORE, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} />}
+      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore: DEFAULT_CREDIT_SCORE, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">
