@@ -2676,5 +2676,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v33.7",
+    "date": "2026-12-16",
+    "commitHash": "03a4520a12d0cc5bec1ab47ad4dea4b90469edbb",
+    "changes": [
+      "Public elevators are open cabins with no doors"
+    ]
   }
 ]

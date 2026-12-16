@@ -3,7 +3,7 @@ import type { FloorData, SimProp } from "../engine/types";
 import { RADIO_TILE } from "./radio";
 import { SHADOW_TOWER } from "./shadow-tower";
 
-import { PLATE, makePlateRows, wallFixtures } from "./tower-floors";
+import { PLATE, coreMachines, makePlateRows, wallFixtures } from "./tower-floors";
 import { CORE_BLOCKS, coreSprite, coreBlock } from "./core";
 
 /**
@@ -44,6 +44,7 @@ const wall = wallFixtures("01", PLATE.lobbyEdges);
 const DECORATION_PROPS: SimProp[] = [
   ...floorFurnishing("01"),
   ...wall.props,
+  ...coreMachines("01"),
   // the street door: a security desk by it, plants either side
   { id: "lobby-security-desk", kind: "desk", sprite: "desk-front", x: MIDX + 12, y: HEIGHT - 12, solid: true },
   { id: "lobby-exit-street", kind: "exit-sign", sprite: "exit-sign", x: MIDX, y: HEIGHT - 3, solid: false },

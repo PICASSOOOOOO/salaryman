@@ -273,7 +273,11 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     g.add(box(0.8, 0.8, 0.8, mat(0x444444)));
   }
   // wall machines (cash machine, vending machine, payphone) face away from the wall, into the room
-  if (/^(atm|vending|payphone)/.test(k)) g.rotation.y = o.x < 167 ? Math.PI / 2 : -Math.PI / 2;
+  // walkway-wall machines face into the room; machines on the elevator banks face out to the ring walkway
+  if (/^(atm|vending|payphone)/.test(k)) {
+    const coreSide = o.x > 120 && o.x < 215;
+    g.rotation.y = coreSide ? (o.x < 167 ? -Math.PI / 2 : Math.PI / 2) : o.x < 167 ? Math.PI / 2 : -Math.PI / 2;
+  }
   const westLift = k.startsWith("elevator-w-");
   if (westLift) g.rotation.y = Math.PI / 2;
   // the core's two banks face each other across the lift lobby: north-bank doors face south and sit on the

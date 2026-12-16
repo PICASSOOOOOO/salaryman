@@ -1,7 +1,7 @@
 import type { FloorData, SimProp } from "../engine/types";
 import { OFFICE, officeDoorId, officeOwnerId } from "./access";
 import { SHADOW_TOWER } from "./shadow-tower";
-import { BACK, CORE_BLOCKS, coreSprite } from "./core";
+import { BACK, CORE, CORE_BLOCKS, coreSprite } from "./core";
 import { floorFurnishing } from "./furnishing";
 
 /**
@@ -104,6 +104,29 @@ function unitInfo(floorId: string, index: number) {
 }
 
 /** Machines and seats along the walkway walls, between the unit doors, so nobody crosses the plate for a snack or a seat. */
+/**
+ * The elevator banks are thick enough to hold the cabins (and the people riding in them); the other side of that
+ * thickness, on the outer walls facing the ring walkway, is where the machines live: VEND KING, BANCO OMBRA and
+ * payphones stand against it, with plants between, all facing away from the wall.
+ */
+export function coreMachines(floorId: string): SimProp[] {
+  const xw = CORE.west.back - 1, xe = CORE.east.back + 1;
+  const m = (id: string, kind: string, sprite: string, x: number, y: number, interaction?: SimProp["interaction"]): SimProp => ({ id: `${id}-${floorId}`, kind, sprite, x, y, solid: true, ...(interaction ? { interaction } : {}) });
+  const y = (slot: number) => CORE.y0 + slot * CORE.pitch + CORE.pitch / 2;
+  return [
+    m("core-vend-w1", "vending", "vending-lobby", xw, y(0), "vending"),
+    m("core-atm-w", "atm", "atm-lobby", xw, y(1), "atm"),
+    m("core-vend-w2", "vending", "vending-lobby", xw, y(2), "vending"),
+    m("core-atm-e", "atm", "atm-lobby", xe, y(0), "atm"),
+    m("core-vend-e", "vending", "vending-lobby", xe, y(1), "vending"),
+    m("core-phone-e", "payphone", "payphone-lobby", xe, y(2), "payphone"),
+    ...[CORE.y0 + CORE.pitch, CORE.y0 + 2 * CORE.pitch].flatMap((py) => [
+      m(`core-plant-w-${py}`, "plant", "plant-west", xw, py),
+      m(`core-plant-e-${py}`, "plant", "plant-west", xe, py),
+    ]),
+  ];
+}
+
 export function wallFixtures(floorId: string, edges: readonly number[]): { props: SimProp[]; restSeats: Array<{ x: number; y: number }> } {
   const props: SimProp[] = [];
   const restSeats: Array<{ x: number; y: number }> = [];
@@ -138,6 +161,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   }
   const fixtures = wallFixtures(floorId, UPPER_EDGES);
   props.push(...fixtures.props);
+  props.push(...coreMachines(floorId));
   const restSeats = [...fixtures.restSeats];
   for (const [px, py] of [[88, 53], [245, 53], [88, 330], [245, 330]]) props.push({ id: `hall-plant-${px}-${py}`, kind: "plant", sprite: "plant-west", x: px, y: py, solid: true });
   props.push(...floorFurnishing(floorId));

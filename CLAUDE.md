@@ -234,3 +234,6 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Wall machines** (cash machine, vending machine, payphone) face away from the wall, into the room.
 - **Machines need not stand along a wall:** they can be back to back, dressed with plants, storage lockers or a postal service. **Postal service (name pending, ask the user):** NPCs and players send items and packages around the building, and you can watch NPCs deliver them. Not built yet.
 - **Core layout:** the six public elevators sit in two banks, west and east of a north-south aisle, doors facing each other. Walk in from the street and you see elevators on both sides, with the STAIRS / EXIT corridor straight ahead at the back. The street entrance is 24 tiles wide.
+
+### Sim design decisions (user, Dec 16, part 19)
+- **Public elevators have no doors:** open cabins you walk into. The elevator banks are thick enough to hold the cabins and the people inside; the other side of that thickness (the outer faces toward the ring walkway) is where VEND KING, BANCO OMBRA and payphone machines live, with plants between, facing away from the wall (`coreMachines` in `data/tower-floors.ts`). Machines can also stand on other back walls.
