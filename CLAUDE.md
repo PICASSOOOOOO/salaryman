@@ -95,6 +95,11 @@ If a feature isn't on this list, ask for its name instead of inventing one.
   `godot/office-client/`. Treat these as the design source and port them.
 - Old codenames (ECHO-7, RECALL-6, CORTEX-1 and so on) can be reused as names for terminals, rooms or clearance levels.
 
+### Sim notes (from ASCII Fort)
+- Already true: the 3D scene renders through the ASCII shader, so the 3D-as-ASCII phase is the current look. Keep the brand look.
+- **Shadow Tower radio** (name as the user gave it): music from 1999/HUMMINGBIRD, Pablo Corp ads, NPC news.
+- Audio is generated, zero asset cost: murmurs, music, surface-aware footsteps (carpet/tile/metal), ambient sounds. Use the 1999 synth engine (the user's choice), not Tone.js.
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.
