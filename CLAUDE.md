@@ -147,6 +147,11 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 ### Sim design decisions (user, Dec 16, part 7)
 - **Gossip and knowledge:** an NPC knows nothing about what another does unless they are related, friends, used to work together, share a unit, or heard it as gossip. Some are friends and some enemies (RDR2 Nemesis-style), and units in the same trade are always in corporate competition. Built in `data/social.ts`: ties, rival units and bosses, gossip that spreads along ties (gossipy people always pass it on, enemies and rivals hear bad news, accuracy drops with each retelling). Shopkeepers will tell you what they have heard ("Heard anything lately?"). Still to do: player actions (stealing, debt) becoming stories, and enemies acting on grudges.
 
+### Sim design decisions (user, Dec 16, part 8)
+- **Everyone has a sleep schedule and a home.** Residential floors are mainly apartments; the poorest sleep in hostels, the middle in hotels, the better paid in apartments, by wage (rent kept within 40% of pay). Built as data in `data/lives.ts`: wages by rank and title, three shifts (day, evening, night) with the always-open units (clinic, hostel, security, jail, collections, power, water, disaster, lobby) staffed every hour, 6 to 9 hours of sleep by temperament, and a tower-wide ledger (wages = rent + shop spending + savings). Today: 311 people, ƒ33,260 a day in wages, 197 in hostels, 79 in hotels, 35 in apartments.
+- **Planned residential floors (placeholders, not built):** apartments on floors 8 to 12, a hotel on 13, a second hostel on 14. Hostel beds on floor 5 exist today.
+- Not wired into the world yet: NPCs do not walk to bed or work by these schedules.
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.

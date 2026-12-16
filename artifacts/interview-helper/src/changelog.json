@@ -2489,5 +2489,14 @@
       "sub-menu labels",
       "30.9 PISE test-only"
     ]
+  },
+  {
+    "version": "v31.2",
+    "date": "2026-12-16",
+    "commitHash": "81374c10b5384022296963a056f3180cbdb1f719",
+    "changes": [
+      "31.1 hemingway label",
+      "HEMINGWAY is labeled WORD PROCESSOR in the widget menu"
+    ]
   }
 ]
