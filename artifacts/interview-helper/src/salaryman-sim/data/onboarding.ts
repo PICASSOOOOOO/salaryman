@@ -42,7 +42,7 @@ export const ONBOARDING_KIT: Dialogue = {
     },
     last: {
       mood: "professional",
-      text: "The lifts are along the north wall. Mind the clinic bill if you collapse. Welcome to the tower.",
+      text: "The elevators are along the north wall. Mind the clinic bill if you collapse. Welcome to the tower.",
       replies: [{ label: "Enter the tower.", next: null }],
     },
   },

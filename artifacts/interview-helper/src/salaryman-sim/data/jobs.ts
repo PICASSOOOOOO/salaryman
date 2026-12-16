@@ -11,7 +11,7 @@ export const JOBS: readonly Job[] = [
   { id: "clean", title: "Clean the concourse", duty: "Lobby floor and glass", wageFiat: 70, minutes: 4 },
   { id: "paint", title: "Paint a vacant suite", duty: "One coat, floor 7", wageFiat: 140, minutes: 7 },
   { id: "wire", title: "Pull cable for a suite", duty: "Electrical, floor 7", wageFiat: 180, minutes: 9 },
-  { id: "lift", title: "Service a lift", duty: "Inspection with the lift crew", wageFiat: 220, minutes: 12 },
+  { id: "lift", title: "Service a lift", duty: "Inspection with the elevator crew", wageFiat: 220, minutes: 12 },
 ];
 export const BOARD_SIZE = 6;
 const SLOT_MS = 3600 * 1000;
@@ -22,7 +22,7 @@ export function jobsOnBoard(now: number): Job[] {
   return Array.from({ length: BOARD_SIZE }, (_, i) => JOBS[(slot + i) % JOBS.length]);
 }
 
-/** The lift crew works the board too: the first jobs each hour are already taken by them, so the board is honest. */
+/** The elevator crew works the board too: the first jobs each hour are already taken by them, so the board is honest. */
 export const CREW = ["Ode", "Reyes"] as const;
 export const jobTakenBy = (boardIndex: number): string | null => CREW[boardIndex] ?? null;
 

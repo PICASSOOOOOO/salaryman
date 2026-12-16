@@ -39,7 +39,7 @@ describe("stairs", () => {
   it("costs a quarter heart a flight and refuses long climbs", () => {
     expect(flightsBetween("02", "04")).toBe(2);
     expect(stairsPlan("02", "04", 20)).toMatchObject({ ok: true, flights: 2, quarters: 2 });
-    expect(stairsPlan("01", "07", 20)).toMatchObject({ ok: false, reason: "TAKE THE LIFT" });
+    expect(stairsPlan("01", "07", 20)).toMatchObject({ ok: false, reason: "TAKE THE ELEVATOR" });
   });
   it("refuses when too tired or already there", () => {
     expect(stairsPlan("02", "04", 1)).toMatchObject({ ok: false, reason: "TOO TIRED" });

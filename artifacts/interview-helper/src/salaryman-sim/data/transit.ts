@@ -92,7 +92,7 @@ export function stairsPlan(from: string, to: string, staminaQuarters: number): S
   if (index(to) < 0 || index(from) < 0) return { ok: false, reason: "NOT OPEN" };
   const flights = flightsBetween(from, to);
   if (flights === 0) return { ok: false, reason: "YOU ARE HERE" };
-  if (flights > STAIRS_MAX_FLIGHTS) return { ok: false, reason: "TAKE THE LIFT" };
+  if (flights > STAIRS_MAX_FLIGHTS) return { ok: false, reason: "TAKE THE ELEVATOR" };
   const quarters = flights * STAIRS_QUARTERS_PER_FLIGHT;
   if (staminaQuarters < quarters) return { ok: false, reason: "TOO TIRED" };
   return { ok: true, flights, quarters, seconds: Math.round(flights * STAIRS_SECONDS_PER_FLIGHT * 10) / 10 };

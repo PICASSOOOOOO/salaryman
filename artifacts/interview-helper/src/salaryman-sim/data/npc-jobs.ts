@@ -15,8 +15,8 @@ export const LOBBY_JOBS: Record<string, NpcJob> = {
   "lobby-receptionist": { employer: PUBLIC_EMPLOYER, title: "Receptionist", duty: "Registers new arrivals and assigns hostel beds." },
   "lobby-security-west": { employer: PUBLIC_EMPLOYER, title: "Security", duty: "Patrols the west lobby and answers witness reports." },
   "lobby-security-east": { employer: PUBLIC_EMPLOYER, title: "Security", duty: "Patrols the east lobby and answers witness reports." },
-  "lobby-builder-1": { employer: PUBLIC_EMPLOYER, title: "Lift Crew", duty: "Fits the lift doors flush into the wall." },
-  "lobby-builder-2": { employer: PUBLIC_EMPLOYER, title: "Lift Crew", duty: "Fits the lift doors flush into the wall." },
+  "lobby-builder-1": { employer: PUBLIC_EMPLOYER, title: "Elevator Crew", duty: "Fits the elevator doors flush into the wall." },
+  "lobby-builder-2": { employer: PUBLIC_EMPLOYER, title: "Elevator Crew", duty: "Fits the elevator doors flush into the wall." },
   "lobby-engineer-1": { employer: PUBLIC_EMPLOYER, title: "Systems", duty: "Wires the tower's terminals into one network." },
   "lobby-engineer-2": { employer: PUBLIC_EMPLOYER, title: "Systems", duty: "Wires the tower's terminals into one network." },
 };

@@ -5,6 +5,7 @@
  */
 import { turnovers } from "./npc-jobs";
 import { rentableSlots } from "./lease";
+import { sameRoom } from "./rooms";
 
 /** The radio device: its floor and tile. Music only plays from here, and gets quieter with distance. */
 export const RADIO_TILE = { floorId: "01", x: 300, y: 150 } as const;
@@ -13,6 +14,8 @@ export const RADIO_RANGE = 60;
 /** 0 to 1: how loud the radio sounds to a listener. Silent on other floors and past its range. */
 export function radioLoudness(floorId: string, x: number, y: number): number {
   if (floorId !== RADIO_TILE.floorId) return 0;
+  // a radio plays for its own room only: walls and doors keep the music in
+  if (!sameRoom({ x, y }, RADIO_TILE)) return 0;
   const d = Math.hypot(x - RADIO_TILE.x, y - RADIO_TILE.y);
   if (d >= RADIO_RANGE) return 0;
   const k = 1 - d / RADIO_RANGE;
@@ -30,7 +33,7 @@ const ADS: string[] = [
   "Banco Ombra. Your credit is our favorite hobby.",
   "Common Table 67. One long table. Everyone eats.",
   "Pablo Corp Real Estate, floor two. A suite of your own starts at the seventh floor.",
-  "Pablo Corp. We keep the lights on. And the lifts moving.",
+  "Pablo Corp. We keep the lights on. And the elevators moving.",
   "Mender-9 Terminal Works. If it hums, we can fix it.",
 ];
 
@@ -45,7 +48,7 @@ export function news(now: number): string[] {
   if (turnovers("lobby-receptionist", now) > 0) out.push("There is a new face at the lobby reception desk.");
   if (turnovers("lobby-security-west", now) + turnovers("lobby-security-east", now) > 0) out.push("Pablo Corp security has changed shifts on the ground floor.");
   const hour = new Date(now).getHours();
-  out.push(hour >= 22 || hour < 5 ? "It is the small hours. The clinic reminds you to drink water." : hour < 12 ? "Good morning, tower. The lifts are running." : "The tower is open. Walk, do not run.");
+  out.push(hour >= 22 || hour < 5 ? "It is the small hours. The clinic reminds you to drink water." : hour < 12 ? "Good morning, tower. The elevators are running." : "The tower is open. Walk, do not run.");
   return out;
 }
 

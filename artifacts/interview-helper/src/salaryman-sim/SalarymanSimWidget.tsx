@@ -21,6 +21,7 @@ function canUseWebGL(): boolean {
 }
 const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
 import { LobbyHud } from "./ui/LobbyHud";
+import { CORE, LIFT_LOBBY } from "./data/core";
 import { SimControls } from "./ui/SimControls";
 import { SimMenu } from "./ui/SimMenu";
 import { loadSimSettings, saveSimSettings, setPaintLevel } from "./settings";
@@ -126,11 +127,12 @@ function realTime(): string {
   return new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
-const FIXTURE_LABELS: Record<string, string> = { atm: "ATM", vending: "VENDING", payphone: "PAYPHONE", lift: "LIFTS" };
+const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "VEND KING", payphone: "PAYPHONE", lift: "ELEVATORS" };
 
 /** A label shows only when the player walks up to the thing it names. */
-function nearbyLabel(world: World, px: number, py: number): string {
+function nearbyLabel(world: World, px: number, py: number): { label: string; x: number; y: number } {
   let best = "";
+  let at = { x: 0, y: 0 };
   let bestDist = Infinity;
   for (const prop of world.props.values()) {
     let label = "";
@@ -145,9 +147,9 @@ function nearbyLabel(world: World, px: number, py: number): string {
     }
     if (!label) continue;
     const d = Math.hypot(prop.x - px, prop.y - py);
-    if (d <= reach && d < bestDist) { best = label; bestDist = d; }
+    if (d <= reach && d < bestDist) { best = label; bestDist = d; at = { x: prop.x, y: prop.y }; }
   }
-  return best;
+  return { label: best, ...at };
 }
 
 const SceneRenderer = USE_3D ? LobbyScene3D : LobbyCanvas;
@@ -291,6 +293,7 @@ export default function SalarymanSimWidget() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [clock, setClock] = useState(realTime);
   const [nearLabel, setNearLabel] = useState("");
+  const [nearAt, setNearAt] = useState<{ x: number; y: number } | null>(null);
   /** Starting kit: a water bottle in the primary pocket and, from Reception, a 7-day hostel voucher. */
   const [pocketItems] = useState<{ primary: string | null; secondary: string | null }>({ primary: "WATER BOTTLE", secondary: null });
   const [voucherDays, setVoucherDays] = useState<number | null>(saved?.voucher ?? null);
@@ -585,11 +588,11 @@ export default function SalarymanSimWidget() {
             } else if (target?.interaction === "stairs") {
               setPanel({ type: "stairs", title: "STAIRWELL" });
             } else if (target?.interaction === "lift") {
-              setPanel({ type: "lift", title: "TOWER LIFTS" });
+              setPanel({ type: "lift", title: "TOWER ELEVATORS" });
             } else if (target?.interaction === "atm") {
-              setPanel({ type: "atm", title: "ATM · FIAT" });
+              setPanel({ type: "atm", title: "BANCO OMBRA" });
             } else if (target?.interaction === "vending") {
-              setPanel({ type: "vending", title: "VENDING · FIAT" });
+              setPanel({ type: "vending", title: "VEND KING" });
             } else if (target?.interaction === "payphone") {
               setPanel({ type: "payphone", title: "PAYPHONE · FIAT" });
             }
@@ -641,7 +644,7 @@ export default function SalarymanSimWidget() {
         }
         if (current.tick % 4 === 0) {
           setSnapshot(sceneSnapshot(current));
-          setNearLabel(nearbyLabel(current, playerEntity.x, playerEntity.y));
+          { const nb = nearbyLabel(current, playerEntity.x, playerEntity.y); setNearLabel(nb.label); setNearAt(nb.label ? { x: nb.x, y: nb.y } : null); }
         }
       },
       render: () => undefined,
@@ -712,7 +715,7 @@ export default function SalarymanSimWidget() {
     const from = floorIdRef.current;
     if (to === from) return;
     if (to.startsWith("B")) {
-      if (!mayRideService(worldRef.current?.entities.get(PLAYER_ID)?.keys)) { sfx.deny(); flash(`${to} · SERVICE LIFT · STAFF ONLY`); return; }
+      if (!mayRideService(worldRef.current?.entities.get(PLAYER_ID)?.keys)) { sfx.deny(); flash(`${to} · SERVICE ELEVATOR · STAFF ONLY`); return; }
       flash(`${to} · UNDER CONSTRUCTION`);
       return;
     }
@@ -883,7 +886,9 @@ export default function SalarymanSimWidget() {
           care={care}
           floorRows={floorData.rows}
           cameraFocus={asPoint(player)}
-          zoom={zoom}
+          zoom={panel?.type === "lift" ? zoom * 1.5 : zoom}
+          labelAt={nearLabel && nearAt ? { text: nearLabel, ...nearAt } : null}
+          focusRect={panel?.type === "lift" ? { x0: LIFT_LOBBY.x0 - 1, x1: LIFT_LOBBY.x1 + 1, y0: CORE.north.front - 1, y1: CORE.south.front + 1 } : null}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
@@ -928,7 +933,7 @@ export default function SalarymanSimWidget() {
         floorHeight={floor.height}
         currentFloorId={floorId}
         detailOpen={detailsOpen}
-        nearLabel={nearLabel}
+        nearLabel={USE_3D ? "" : nearLabel}
         voucherDays={voucherDays}
         panel={panel}
         typedText={typedText}

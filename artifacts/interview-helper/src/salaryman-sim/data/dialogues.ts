@@ -20,7 +20,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         text: "Welcome to Shadow Tower. The lobby is open, and so is the Mezzanine. How can I help you?",
         replies: [
           { label: "I need somewhere to sleep.", next: "bed" },
-          { label: "Where do the lifts go?", next: "lifts" },
+          { label: "Where do the elevators go?", next: "elevators" },
           { label: "Who is in charge here?", next: "who" },
           { label: "Never mind.", next: null },
         ],
@@ -30,9 +30,9 @@ export const DIALOGUES: Record<string, Dialogue> = {
         text: "Of course. Every new arrival gets a hostel voucher: seven free nights. The Hostel is upstairs. Sleep well; your hearts come back faster in a bed.",
         replies: [{ label: "Thank you.", next: null }, { label: "What else is there?", next: "start" }],
       },
-      lifts: {
+      elevators: {
         mood: "professional",
-        text: "The lifts reach the Mezzanine and the floors above it as they open. The Clinic is on the Mezzanine, if you ever run out of strength.",
+        text: "The elevators reach the Mezzanine and the floors above it as they open. The Clinic is on the Mezzanine, if you ever run out of strength.",
         replies: [{ label: "What does the clinic cost?", next: "clinic" }, { label: "Understood.", next: "start" }],
       },
       clinic: {
@@ -68,7 +68,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
       },
       cover: { mood: "surprised", text: "You? Ha. Come back when you can take a hit. Then we talk.", replies: [{ label: "Fair.", next: null }] },
       calm: { mood: "happy", text: "Good. Keep it that way. Rest if you get tired; the hostel is cheaper than the clinic.", replies: [{ label: "Thanks.", next: null }] },
-      clinic: { mood: "professional", text: "Lumen Care Clinic, up on the Mezzanine. Take the lifts.", replies: [{ label: "Thanks.", next: null }, { label: "Anything else?", next: "start" }] },
+      clinic: { mood: "professional", text: "Lumen Care Clinic, up on the Mezzanine. Take the elevators.", replies: [{ label: "Thanks.", next: null }, { label: "Anything else?", next: "start" }] },
     },
   },
   visitor: {
@@ -77,19 +77,19 @@ export const DIALOGUES: Record<string, Dialogue> = {
     nodes: {
       start: {
         mood: "nervous",
-        text: "Excuse me, do you work here? I am looking for the lifts.",
+        text: "Excuse me, do you work here? I am looking for the elevators.",
         replies: [{ label: "North wall, by the lobby.", next: "thanks" }, { label: "Ask reception.", next: null }],
       },
       thanks: { mood: "happy", text: "Thank you!", replies: [{ label: "Good luck.", next: null }] },
     },
   },
   builder: {
-    title: "LIFT CREW",
+    title: "ELEVATOR CREW",
     portrait: "Builder",
     nodes: {
       start: {
         mood: "professional",
-        text: "Mind the cables. We are bolting the lift doors flush into the wall. The Mezzanine is open; the rest of the Tower comes floor by floor.",
+        text: "Mind the cables. We are bolting the elevator doors flush into the wall. The Mezzanine is open; the rest of the Tower comes floor by floor.",
         replies: [
           { label: "How long until the upper floors?", next: "when" },
           { label: "Can I help?", next: "help" },

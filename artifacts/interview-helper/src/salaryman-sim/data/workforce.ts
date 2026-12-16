@@ -21,7 +21,7 @@ const P = { sickness: 0.012, quirk: 0.0012, violence: 0.0006, adventure: 0.0005,
 const SICK = ["came down with a fever", "threw out their back lifting crates", "lost their voice for days", "caught the night-shift cough", "ate something from the vending machine that did not agree"];
 const QUIRK = ["stormed out after an argument over a missed lunch break", "quit over the colour of the new uniform", "walked off when the radio played the same ad nine times", "resigned after being passed over for a seat by the window", "left to follow a rumour about a hidden garden on the roof"];
 const FIGHT = ["was hurt in a fight in the basement yard", "got into it with a rival's staff over a stolen order", "was beaten up after a card game went wrong"];
-const ADV = ["set out to find the lighthouse town they keep talking about", "took a freight lift down past the last basement and has not been seen", "joined a salvage crew heading into the flooded districts"];
+const ADV = ["set out to find the lighthouse town they keep talking about", "took a freight elevator down past the last basement and has not been seen", "joined a salvage crew heading into the flooded districts"];
 const DEATH = ["died in their sleep, peacefully, after a long night shift", "was lost in a fire in the lower levels", "collapsed on the stairs and could not be revived"];
 
 const pick = <T,>(l: readonly T[], s: string) => l[Math.floor(unit(s) * l.length)];

@@ -11,6 +11,8 @@ import * as THREE from "three";
 import { getPaintMix } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
+import { PLATE } from "../data/tower-floors";
+import { roomAt } from "../data/rooms";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
 
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
@@ -526,6 +528,11 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader));
 
     // ---- static world ----
+    const tag = document.createElement("div");
+    tag.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font:600 14px ui-monospace,monospace;letter-spacing:.22em;color:#ffb347;text-shadow:0 0 6px #000,0 0 3px #000;display:none;will-change:transform";
+    host.appendChild(tag);
+    const tagV = new THREE.Vector3();
+    const roomPlanes = [new THREE.Plane(), new THREE.Plane(), new THREE.Plane(), new THREE.Plane()];
     const { floorWidth: W, floorHeight: H, floorRows } = propsRef.current;
     const floorTex = (() => {
       const c = document.createElement("canvas");
@@ -888,6 +895,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const back = dist * 0.5; // high 3/4 angle, Zelda-style
       camera.position.set(pp.x - Math.sin(yaw) * back, dist * 1.0, pp.z + Math.cos(yaw) * back);
       camera.lookAt(pp.x, 0.6, pp.z);
+      {
+        const la = propsRef.current.labelAt;
+        if (la) {
+          tagV.set(la.x + 0.5, 2.9, la.y + 0.5).project(camera);
+          tag.textContent = la.text;
+          tag.style.display = "block";
+          tag.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
+        } else tag.style.display = "none";
+      }
       renderer.setRenderTarget(target);
       {
         const care = propsRef.current.care ?? 1;
@@ -899,7 +915,18 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         neonA.intensity = 90 * neon * flick;
         neonB.intensity = 90 * neon * (1.15 - flick * 0.3);
       }
+      // each room is its own scene: clip everything outside the room the player stands in
+      const pl = propsRef.current.player;
+      if (pl && propsRef.current.floorRows && W === PLATE.width && H === PLATE.height) {
+        const rm = propsRef.current.focusRect ?? roomAt(pl.x, pl.y);
+        const m = 1.2;
+        const [a, b, c, d] = roomPlanes;
+        a.set(new THREE.Vector3(1, 0, 0), -(rm.x0 - m)); b.set(new THREE.Vector3(-1, 0, 0), rm.x1 + m);
+        c.set(new THREE.Vector3(0, 0, 1), -(rm.y0 - m)); d.set(new THREE.Vector3(0, 0, -1), rm.y1 + m);
+        renderer.clippingPlanes = roomPlanes;
+      } else renderer.clippingPlanes = [];
       renderer.render(scene, camera);
+      renderer.clippingPlanes = [];
       renderer.setRenderTarget(null);
       renderer.render(post, postCam);
       raf = requestAnimationFrame(loop);

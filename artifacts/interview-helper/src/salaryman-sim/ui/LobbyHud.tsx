@@ -166,7 +166,7 @@ function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { curre
       })}
       {basements.map((floor) => (
         <InlineAction key={floor.id} testId={`button-floor-${floor.id}`} onClick={() => onSelectFloor(floor.id)}>
-          {floor.id} · SERVICE LIFT · STAFF ONLY
+          {floor.id} · SERVICE ELEVATOR · STAFF ONLY
         </InlineAction>
       ))}
     </div>

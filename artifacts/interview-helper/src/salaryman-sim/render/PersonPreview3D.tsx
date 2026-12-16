@@ -175,9 +175,9 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
       rig.kneeR.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, c) : 0);
       const idle = !moving;
       // standing like a person: breathing, weight on one leg, loose hanging arms, a head that looks around
-      const k = st.stance === "upright" ? { lean: 0.0, arm: 0.07, sway: 0.5, head: 0.5 } : st.stance === "slouch" ? { lean: 0.12, arm: 0.16, sway: 1.1, head: 0.8 } : st.stance === "still" ? { lean: -0.02, arm: 0.04, sway: 0.2, head: 0.25 } : { lean: 0.05, arm: 0.11, sway: 0.8, head: 1 };
+      const sk = st.stance === "upright" ? { lean: 0.0, arm: 0.07, sway: 0.5, head: 0.5 } : st.stance === "slouch" ? { lean: 0.12, arm: 0.16, sway: 1.1, head: 0.8 } : st.stance === "still" ? { lean: -0.02, arm: 0.04, sway: 0.2, head: 0.25 } : { lean: 0.05, arm: 0.11, sway: 0.8, head: 1 };
       const breath = Math.sin(t * 1.7);
-      const shift = Math.sin(t * 0.37) * k.sway;
+      const shift = Math.sin(t * 0.37) * sk.sway;
       const wander = Math.sin(t * 0.43) * 0.6 + Math.sin(t * 0.71 + 1.3) * 0.4;
       rig.legL.rotation.x = moving ? s * sw : 0.02 + Math.max(0, shift) * 0.05;
       rig.legR.rotation.x = moving ? -s * sw : 0.02 + Math.max(0, -shift) * 0.05;
@@ -187,17 +187,17 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
       rig.kneeR.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, c) : Math.max(0, -shift) * 0.12);
       rig.armL.rotation.x = moving ? -s * sw * 0.8 : Math.sin(t * 0.9) * 0.02 + 0.03;
       rig.armR.rotation.x = moving ? s * sw * 0.8 * carry : Math.sin(t * 0.9 + 1) * 0.02 + 0.03;
-      rig.armL.rotation.z = idle ? -k.arm - breath * 0.008 : 0;
-      rig.armR.rotation.z = idle ? k.arm + breath * 0.008 : 0;
-      rig.elbowL.rotation.x = -(moving ? 0.2 + 0.35 * Math.max(0, s) : 0.12 + k.lean * 0.4);
-      rig.elbowR.rotation.x = -(moving ? 0.2 + 0.35 * Math.max(0, -s) : 0.14 + k.lean * 0.4) - (carry < 1 ? 0.3 : 0);
-      rig.torso.rotation.y = moving ? -s * 0.12 : wander * 0.05 * k.head;
-      rig.torso.rotation.x = moving ? 0.1 : k.lean + breath * 0.008;
+      rig.armL.rotation.z = idle ? -sk.arm - breath * 0.008 : 0;
+      rig.armR.rotation.z = idle ? sk.arm + breath * 0.008 : 0;
+      rig.elbowL.rotation.x = -(moving ? 0.2 + 0.35 * Math.max(0, s) : 0.12 + sk.lean * 0.4);
+      rig.elbowR.rotation.x = -(moving ? 0.2 + 0.35 * Math.max(0, -s) : 0.14 + sk.lean * 0.4) - (carry < 1 ? 0.3 : 0);
+      rig.torso.rotation.y = moving ? -s * 0.12 : wander * 0.05 * sk.head;
+      rig.torso.rotation.x = moving ? 0.1 : sk.lean + breath * 0.008;
       rig.torso.rotation.z = moving ? 0.04 : -shift * 0.035;
       rig.torso.scale.set(1.05 + breath * 0.006, 1 + breath * 0.012, 1.08);
-      rig.head.rotation.y = moving ? s * 0.05 : wander * 0.22 * k.head;
-      rig.head.rotation.x = moving ? 0 : -k.lean * 0.5 + Math.sin(t * 0.52 + 0.7) * 0.04 * k.head;
-      rig.head.rotation.z = moving ? 0 : Math.sin(t * 0.31) * 0.05 * k.head + shift * 0.02;
+      rig.head.rotation.y = moving ? s * 0.05 : wander * 0.22 * sk.head;
+      rig.head.rotation.x = moving ? 0 : -sk.lean * 0.5 + Math.sin(t * 0.52 + 0.7) * 0.04 * sk.head;
+      rig.head.rotation.z = moving ? 0 : Math.sin(t * 0.31) * 0.05 * sk.head + shift * 0.02;
       rig.group.position.y = moving ? Math.abs(s) * 0.03 : 0;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);

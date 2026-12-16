@@ -53,6 +53,10 @@ export type LobbyCanvasProps = {
   onZoomChange: (nextZoom: number) => void;
   /** Receives a destination in floor-tile coordinates, not canvas pixels. */
   onTapToWalk: (destination: LobbyPoint) => void;
+  /** When set, only this rectangle of the floor is shown (an elevator lobby up close); everything else is cut away. */
+  /** A name tag floating above the thing the player stands near. */
+  labelAt?: { text: string; x: number; y: number } | null;
+  focusRect?: { x0: number; x1: number; y0: number; y1: number } | null;
   className?: string;
   ariaLabel?: string;
 };
