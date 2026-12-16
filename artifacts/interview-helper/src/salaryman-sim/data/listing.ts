@@ -19,12 +19,13 @@ export function listingFor(slot: TowerUnitSlot): string[] {
   const suits = area < 25 ? "A KIOSK, A STALL, A ONE-PERSON TRADE" : area < 60 ? "A SMALL SHOP OR A PRIVATE OFFICE" : area < 120 ? "A SHOP WITH A BACK ROOM, A TEAM OFFICE" : "A FLAGSHIP STORE, A SHOWROOM, HEAD OFFICE";
   const floorNo = Number(slot.floorId);
   const zoning = lobby ? "BUSINESS ONLY" : floorNo > 10 ? "BUSINESS OR HOME" : "BUSINESS ONLY (HOMES START ABOVE FLOOR 10)";
-  const payback = Math.round(slot.buyPriceFiat / Math.max(1, slot.rentFiatPerDay));
+  const monthly = Math.round(slot.rentFiatPerDay * 30);
+  const payback = Math.round(slot.buyPriceFiat / Math.max(1, monthly));
   return [
     `${lobby ? "LOBBY" : `FLOOR ${slot.floorId}`} · SUITE ${slot.unitNumber} · ${where}`,
     `${area} SQ M · ABOUT ${w} × ${d} M · FOOT TRAFFIC ${traffic}`,
     `GOOD FOR ${suits}`,
-    `RENT ƒ${slot.rentFiatPerDay}/DAY (ƒ${(slot.rentFiatPerDay / Math.max(1, area)).toFixed(2)} PER SQ M) · BUYING PAYS BACK IN ${payback} DAYS`,
+    `TO OWN ƒ${slot.buyPriceFiat.toLocaleString()} · RENT ƒ${monthly.toLocaleString()}/MONTH (ƒ${(monthly / Math.max(1, area)).toFixed(0)} PER SQ M) · OWNING PAYS FOR ITSELF IN ${payback} MONTHS`,
     `ZONING ${zoning}`,
     `TO SIGN: CREDIT ${LEASE_CREDIT_MIN}+ AND A BUSINESS, REAL OR FICTITIOUS`,
   ];

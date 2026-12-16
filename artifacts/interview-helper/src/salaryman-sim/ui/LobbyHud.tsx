@@ -4,7 +4,7 @@ import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
 import { listingFor } from "../data/listing";
-import { leasePrice, slotById } from "../data/lease";
+import { monthlyRent, slotById } from "../data/lease";
 import { PHONEBOOK, type PhoneLine } from "../data/phonebook";
 import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
@@ -516,8 +516,8 @@ export function LobbyHud({
             <div className="space-y-2" data-testid="panel-realestate">
               {suiteLabel && <p className="text-xs">YOU HOLD {suiteLabel}</p>}
               {!suiteLabel && rentable.length === 0 && <p className="text-xs opacity-80">NOTHING FREE RIGHT NOW</p>}
-              {rentable.length > 0 && <p className="text-xs" style={{ color: "#82db93" }}>{rentable.length} SUITES FREE RIGHT NOW. TAP ONE FOR THE FULL LISTING; SHOW ME MARKS IT ON YOUR MAP.</p>}
-              {rentable.map((s) => {
+              {rentable.length > 0 && <p className="text-xs" style={{ color: "#82db93" }}>{rentable.length} SUITES FREE · CHEAPEST TO OWN FIRST. TAP ONE FOR THE FULL LISTING; SHOW ME MARKS IT ON YOUR MAP.</p>}
+              {[...rentable].sort((a, b) => a.buyPriceFiat - b.buyPriceFiat).map((s) => {
                 const sl = slotById(s.id);
                 const lines = sl ? listingFor(sl) : [];
                 return (
@@ -526,7 +526,7 @@ export function LobbyHud({
                       <div className="text-xs tracking-[0.12em]">{lines[0] ?? `SUITE ${s.id}`}</div>
                       <div className="text-[11px] text-[#e8cfa0]">{lines[1]}</div>
                       <div className="text-[11px] text-[#c9a46a]">{lines[2]}</div>
-                      <div className="text-[11px]">ƒ{s.rentFiatPerDay}/DAY · LEASE ƒ{leasePrice(s).toLocaleString()}/30 DAYS · BUY ƒ{s.buyPriceFiat.toLocaleString()}</div>
+                      <div className="text-[11px]">TO OWN ƒ{s.buyPriceFiat.toLocaleString()} · RENT ƒ{monthlyRent(s).toLocaleString()}/MONTH</div>
                     </button>
                     <div className="grid grid-cols-3 gap-1">
                       <InlineAction testId={`button-show-${s.id}`} onClick={() => onShowSuite?.(s.id)}>SHOW ME</InlineAction>
@@ -548,9 +548,8 @@ export function LobbyHud({
                       {(() => { const sl = slotById(s.id); return sl ? listingFor(sl).map((line, i) => <p key={i} className={i === 0 ? "tracking-[0.12em]" : "text-[#e8cfa0]"}>{line}</p>) : null; })()}
                       <p className="text-[#a8864f]">FROM SHADOW SPACE. TAKE IT ON THE SPOT, OR TOUR IT FIRST.</p>
                     </div>
-                    <InlineAction testId="button-forrent-rent" onClick={() => onRentSuite?.(s.id, "rent")}>RENT · ƒ{s.rentFiatPerDay}/DAY · ONE DAY UP FRONT</InlineAction>
-                    <InlineAction testId="button-forrent-lease" onClick={() => onRentSuite?.(s.id, "lease")}>LEASE · 30 DAYS · ƒ{leasePrice(s).toLocaleString()} UP FRONT · 20% OFF</InlineAction>
-                    <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>BUY · ƒ{s.buyPriceFiat.toLocaleString()} · NO RENT, EVER</InlineAction>
+                    <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>TO OWN · ƒ{s.buyPriceFiat.toLocaleString()} · NO RENT, EVER</InlineAction>
+                    <InlineAction testId="button-forrent-rent" onClick={() => onRentSuite?.(s.id, "lease")}>RENT · ƒ{monthlyRent(s).toLocaleString()}/MONTH · FIRST MONTH UP FRONT</InlineAction>
                     <InlineAction testId="button-forrent-tour" onClick={() => onTourSuite?.(s.id)}>TOUR · FREE · AN AGENT LETS YOU IN</InlineAction>
                     <InlineAction testId="button-forrent-show" onClick={() => onShowSuite?.(s.id)}>SHOW ME · MARK IT ON MY MAP</InlineAction>
                   </>

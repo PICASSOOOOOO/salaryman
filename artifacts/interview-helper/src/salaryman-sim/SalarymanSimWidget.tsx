@@ -1127,9 +1127,12 @@ export default function SalarymanSimWidget() {
     pathRef.current = nearestWalkablePath(world, destination);
   }, []);
 
+  const noticeTimer = useRef(0);
   const flash = useCallback((text: string) => {
     setNotice(text);
-    window.setTimeout(() => setNotice(""), 2400);
+    // longer messages stay up longer (about a word every 0.3 s, 2.4 s at least)
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(""), Math.max(2400, text.split(/\s+/).length * 300));
   }, []);
   // the bell: poll the app's notifications; each one becomes work a shop did for you
   useEffect(() => {
@@ -1727,13 +1730,13 @@ export default function SalarymanSimWidget() {
     if (!mayLease(slotId)) return;
     const m = moneyRef.current;
     const res = startLease(slotId, m.cash, m.bank, Date.now(), term);
-    if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? (term === "lease" ? "NOT ENOUGH FOR 30 DAYS UP FRONT" : "NOT ENOUGH FOR THE FIRST DAY") : "SUITE TAKEN"); return; }
+    if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH FOR THE FIRST MONTH" : "SUITE TAKEN"); return; }
     setCashFiat((v) => v - res.fromCash);
     setBankFiat((v) => v - res.fromBank);
     setLease(res.lease);
     { const me = worldRef.current?.entities.get(PLAYER_ID); if (me) me.keys = [...(me.keys ?? []), `card:${suiteKey(slotId)}`]; }
     sfx.coin();
-    flash(`SUITE ${slotId} · ${term === "lease" ? "LEASED 30 DAYS" : "RENTED"} · KEYCARD IN YOUR POCKET`);
+    flash(`SUITE ${slotId} · RENTED · FIRST MONTH PAID · KEYCARD IN YOUR POCKET`);
     closePanel();
   }, [closePanel, mayLease]);
 
@@ -1768,7 +1771,11 @@ export default function SalarymanSimWidget() {
       }
     }
     sfx.coin();
-    flash(`TOUR BOOKED · SUITE ${slotId} UNLOCKED FOR 10 MIN · THE AGENT MEETS YOU AT THE DOOR`);
+    {
+      const sl = slotById(slotId);
+      if (sl) { const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges); setWaypoint({ floorId: sl.floorId, x: u.doorX, y: u.doorY, shop: `SUITE ${slotId}` }); }
+    }
+    flash(`TOUR BOOKED · SUITE ${slotId} UNLOCKED FOR 10 MIN · FOLLOW THE MARKER TO THE DOOR`);
     closePanel();
     window.setTimeout(() => {
       if (tourRef.current?.slotId !== slotId) return;
@@ -2043,7 +2050,8 @@ export default function SalarymanSimWidget() {
       {hitAt > 0 && Date.now() - hitAt < 600 && <HitFlash key={hitAt} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
-        <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">
+        // every notice sits on a dark gold-edged plate so it reads over any floor
+        <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-24 z-40 -translate-x-1/2 px-4 py-2 text-center font-mono text-xs leading-5 tracking-[0.18em] text-[#ffb347]" style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, maxWidth: "min(560px, calc(100vw - 32px))", boxShadow: "0 0 18px rgba(0,0,0,.8)" }}>
           {notice}
         </div>
       )}

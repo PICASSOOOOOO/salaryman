@@ -45,8 +45,10 @@ export type StartResult = { ok: false; reason: "taken" | "short" } | { ok: true;
 /** A day's rent up front, from cash first and then the bank. Never into debt: this spending is voluntary. */
 /** A 30-day lease, paid up front, costs 20% less than renting day by day. After the term it rolls on day by day. */
 export const LEASE_DAYS = 30;
-export const LEASE_DISCOUNT = 0.8;
-export const leasePrice = (slot: TowerUnitSlot) => Math.round(slot.rentFiatPerDay * LEASE_DAYS * LEASE_DISCOUNT);
+/** Rent is quoted by the month (user, Dec 16): thirty days of the daily rate, the first month paid up front. */
+export const LEASE_DISCOUNT = 1;
+export const monthlyRent = (slot: { rentFiatPerDay: number }) => Math.round(slot.rentFiatPerDay * LEASE_DAYS);
+export const leasePrice = (slot: TowerUnitSlot) => monthlyRent(slot);
 /**
  * Take a suite: rent (one day up front, then by the hour) or lease (30 days up front at 20% off).
  * From cash first and then the bank. Never into debt: this spending is voluntary.

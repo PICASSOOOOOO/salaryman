@@ -3384,5 +3384,13 @@
     "changes": [
       "SALARYMAN: ADDRESS BOOK, save any spot and get a waypoint back to it"
     ]
+  },
+  {
+    "version": "v42.6",
+    "date": "2026-12-16",
+    "commitHash": "7d21dc0fed71d93dce15eaeac86fb5762f4016ac",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
