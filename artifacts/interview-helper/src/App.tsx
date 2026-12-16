@@ -461,15 +461,7 @@ function AppShell() {
     return teardown;
   }, [isAuthenticated, onboardingResolved]);
 
-  useEffect(() => {
-    if (!isAuthenticated || !onboardingResolved) return;
-    const sendHeartbeat = () => {
-      apiFetch('/api/world/heartbeat', { method: 'POST', credentials: 'include' }).catch(() => {});
-    };
-    sendHeartbeat();
-    const hbInterval = setInterval(sendHeartbeat, 30000);
-    return () => clearInterval(hbInterval);
-  }, [isAuthenticated, onboardingResolved]);
+  // The outside-world heartbeat is retired (the server answers 410), so nothing pings it.
 
   useEffect(() => {
     if (isGameRoute) {
@@ -564,7 +556,7 @@ function AppShell() {
             <Route path="/landing">{() => <Redirect to="/" />}</Route>
             <Route path="/pablo/promo">{() => <Redirect to="/" />}</Route>
             <Route path="/pablo/create" component={PabloCreate} />
-            <Route path="/pablo/deck">{() => <GameLock><PabloDeck /></GameLock>}</Route>
+            <Route path="/pablo/deck" component={PabloDeck} />
             <Route path="/pablo">{() => <PabloTerminal />}</Route>
             <Route path="/sms-opt-in" component={SmsOptIn} />
             <Route path="/sms-disclaimer" component={SmsDisclaimer} />

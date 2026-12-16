@@ -86,6 +86,11 @@ const rawGroups: WorkspaceWidgetGroup[] = [
     ],
   },
   {
+    id: "pablo-deck",
+    label: "PABLO DECK",
+    features: [moduleFeature("pablo-deck", "PABLO DECK")],
+  },
+  {
     id: "phone",
     label: "CALLL HOME",
     features: [

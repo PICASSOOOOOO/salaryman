@@ -56,7 +56,8 @@ export function isAppNavItemActive(item: AppNavItem, pathname: string): boolean 
     case "workspace":
       return path === "/workspace" || path.startsWith("/workspace/");
     case "pablo":
-      return path === "/pablo" || path.startsWith("/pablo/") || path === "/terminal";
+      // PABLO DECK lives at /pablo/deck but is its own feature, not part of PABLO AI.
+      return path === "/pablo" || (path.startsWith("/pablo/") && path !== "/pablo/deck" && !path.startsWith("/pablo/deck/")) || path === "/terminal";
     case "office":
       return path === "/desktop" || path === "/settings/os";
     case "bots":

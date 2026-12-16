@@ -54,12 +54,13 @@ describe("game-only route navigation boundary", () => {
       "/business/autopilot?cap=secretary",
       "/business/autopilot?cap=field", // PTU-only; hidden by visiblePabloAutomationCapabilities() on PU
     ]);
-    expect(getModuleForPath("/pablo/deck")?.id).toBe("pablo");
+    expect(getModuleForPath("/pablo/deck")?.id).toBe("pablo-deck");
     expect(getModuleForPath("/phone/coach")?.id).toBe("phone");
     expect(MODULES.find((module) => module.id === "phone")?.subs.map((sub) => sub.path))
       .toContain("/phone/coach");
+    expect(MODULES.find((module) => module.id === "pablo-deck")?.path).toBe("/pablo/deck");
     expect(MODULES.find((module) => module.id === "pablo")?.subs.map((sub) => sub.path))
-      .toContain("/pablo/deck");
+      .not.toContain("/pablo/deck");
     expect(MODULES.find((module) => module.id === "office")?.subs.map((sub) => sub.path))
       .not.toContain("/bots");
   });

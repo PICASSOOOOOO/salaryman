@@ -91,7 +91,8 @@ describe("consolidated workspace navigation", () => {
     }
     expect(getModuleForPath("/phone/coach")?.id).toBe("phone");
     expect(isAppNavItemActive(PRIMARY_NAV_ITEMS.find(({ id }) => id === "phone")!, "/phone/coach")).toBe(true);
-    expect(getModuleForPath("/pablo/deck")?.id).toBe("pablo");
-    expect(isAppNavItemActive(PRIMARY_NAV_ITEMS.find(({ id }) => id === "pablo")!, "/pablo/deck")).toBe(true);
+    // PABLO DECK is its own feature, separate from PABLO AI.
+    expect(getModuleForPath("/pablo/deck")?.id).toBe("pablo-deck");
+    expect(isAppNavItemActive(PRIMARY_NAV_ITEMS.find(({ id }) => id === "pablo")!, "/pablo/deck")).toBe(false);
   });
 });
