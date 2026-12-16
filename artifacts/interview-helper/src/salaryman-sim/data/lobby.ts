@@ -58,6 +58,8 @@ const DECORATION_PROPS: SimProp[] = [
   // the street door: a security desk by it, plants either side
   { id: "lobby-security-desk", kind: "desk", sprite: "desk-front", x: MIDX + 10, y: HEIGHT - 10, solid: true },
   { id: "lobby-exit-street", kind: "exit-sign", sprite: "exit-sign", x: MIDX, y: HEIGHT - 3, solid: false },
+  // a second directory right inside the street doors, so visitors find their floor before the elevators
+  { id: "lobby-directory-front", kind: "directory", sprite: "directory-board", x: MIDX + 14, y: HEIGHT - 20, solid: true, interaction: "directory" },
   { id: "lobby-jobboard", kind: "jobboard", sprite: "jobboard-lobby", x: MIDX - 9, y: HEIGHT - 27, solid: true, interaction: "jobs" },
   { id: "lobby-radio", kind: "radio", sprite: "radio-lobby", x: RADIO_TILE.x, y: RADIO_TILE.y, solid: true, interaction: "radio" },
   ...[[PLATE.walkX0 + 1, PLATE.frontWall + 2], [PLATE.walkX1 - 1, PLATE.frontWall + 2], [PLATE.walkX0 + 1, HEIGHT - 4], [PLATE.walkX1 - 1, HEIGHT - 4], [MIDX - 9, HEIGHT - 3], [MIDX + 9, HEIGHT - 3]].map(([x, y]): SimProp => ({ id: `plant-hall-${x}-${y}`, kind: "plant", sprite: "plant-west", x, y, solid: true })),

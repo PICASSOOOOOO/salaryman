@@ -237,3 +237,18 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 
 ### Sim design decisions (user, Dec 16, part 19)
 - **Public elevators have no doors:** open cabins you walk into. The elevator banks are thick enough to hold the cabins and the people inside; the other side of that thickness (the outer faces toward the ring walkway) is where VEND KING, BANCO OMBRA and payphone machines live, with plants between, facing away from the wall (`coreMachines` in `data/tower-floors.ts`). Machines can also stand on other back walls.
+
+### Sim design decisions (user, Dec 16, part 20)
+- **One floor plan everywhere:** every floor uses the lobby plan (284x284 plate, 15% smaller than before): four suites plus a large corner suite each side, 10 suites a floor. Corner suites are showrooms in the lobby and big offices above. Higher floors will have fewer, larger suites (not built yet).
+- **Lobby shops:** west Electronics (corner), Banco Ombra, SHADOW SPACE, 2 for rent; east Furniture (corner), Common Table 67, 3 for rent. Their old upstairs suites are vacant (`MOVED_TO_LOBBY`).
+- **Elevators:** you step out in front of the car you rode. Ride time is fixed by distance (you are already inside). The ride screen shows riders and capacity (never full yet). Service elevator is open to anyone. Live floor numbers above every car; the elevator board pops up at the top of the screen near the banks, no clicking.
+- **Passing out:** you wake in a clinic bed on the Mezzanine; black screen with a growing flower while the 15-minute lock runs.
+- **Credit score** drops 3 points an hour while in debt, recovers 1 an hour when clear; saved; sets the APR.
+- **Banco Ombra collector:** a player in debt with no payment plan is found by an agent who steps out of an elevator and walks up to them, offering the plans (back in an hour if ignored).
+- **Pablo Corp income:** the owner (Picasso/Pablo org, title Owner) banks the tower's net profit hourly.
+- **TERMINAL LINK** is the portfolio (businesses, property), not a repeat of the fiat board. You need to rent or buy a suite at SHADOW SPACE for an office, desk and terminal.
+- **POCKETS:** tap the selected slot again (or R; 1/2 pick a slot) to use the item. Water restores half a heart, leaving an empty bottle.
+- **Compass** at the bottom center turns with the camera; the needle shows facing.
+- **Directory:** boards in the lobby (by the street doors) and by the back corridor on every floor list each floor's businesses and vacancies.
+- **Restroom signs** (HOMMES, FEMMES) hang off the corridor wall like street signs.
+- **Phone vs desktop:** one build, two layouts picked by device (touch with no hover = phone). Conversations done; HUD and menus next. Light polished floors, no grid. FPS meter (setting). Input is locked to the game (Tab, gestures, overscroll).

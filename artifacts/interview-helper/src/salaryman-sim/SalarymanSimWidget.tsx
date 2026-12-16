@@ -43,7 +43,7 @@ import { dialogueNode } from "./data/dialogues";
 import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
 import { careAt } from "./data/upkeep";
-import { dayOf } from "./data/pablo-corp";
+import { dayOf, pabloBooks } from "./data/pablo-corp";
 import { gossipRound, seedMinds, somethingHeard } from "./data/social";
 import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
@@ -340,10 +340,18 @@ export default function SalarymanSimWidget() {
       if (danceTimer.current) window.clearTimeout(danceTimer.current);
       danceTimer.current = window.setTimeout(() => setDanceId(undefined), 20000);
     }
+    if (reply.action === "plan" || reply.action === "dismiss") {
+      // the agent walks off either way; back in an hour if you are still in debt with no plan (a week after talking your way out)
+      collectorBackAt.current = Date.now() + (reply.action === "dismiss" && current.node === "talk" ? 7 * 864e5 : 3600e3);
+      worldRef.current?.entities.delete(COLLECTOR_ID);
+      if (reply.action === "plan") { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); return; }
+    }
     if (next === null || next === undefined) { panelRef.current = null; setPanel(null); return; }
     openDialogue(current.key, current.vars, next);
   }, [openDialogue]);
   const [danceId, setDanceId] = useState<string | undefined>(undefined);
+  const collectorBackAt = useRef(0);
+  const lastPitch = useRef(0);
   const danceTimer = useRef<number | null>(null);
   const [stamina, setStamina] = useState(saved?.stamina ?? MAX_STAMINA);
   const [cashFiat, setCashFiat] = useState(saved?.cash ?? 0);
@@ -508,6 +516,12 @@ export default function SalarymanSimWidget() {
       if (hour === lastPaidHour) return;
       lastPaidHour = hour;
       setBankFiat((value) => value + hourlyPay(DAILY_WAGE_FIAT));
+      // the owner of Pablo Corp books the tower's net profit: rents, shop sales and real estate deals, an hour at a time
+      const e = employmentRef.current;
+      if (e && /picasso|pablo/i.test(e.orgName) && /owner/i.test(e.title)) {
+        const cut = Math.max(0, Math.round(pabloBooks(dayOf(Date.now())).netProfit / 24));
+        if (cut > 0) { setBankFiat((value) => value + cut); window.setTimeout(() => flash(`PABLO CORP PROFIT · +ƒ${cut}`), 2500); }
+      }
       setDebtFiat((value) => accrueInterest(value, aprBpsFromScore(creditRef.current)));
       // in debt the credit score slips a few points every hour; clear of debt it slowly recovers
       setCreditScore((c) => (moneyRef.current.debt > 0 ? Math.max(300, c - 3) : Math.min(850, c + 1)));
@@ -686,6 +700,8 @@ export default function SalarymanSimWidget() {
                 flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
                 saveNow();
               }
+            } else if (target?.interaction === "directory") {
+              setPanel({ type: "directory", title: "SHADOW TOWER DIRECTORY" });
             } else if (target?.interaction === "jobs") {
               setPanel({ type: "jobs", title: "CLASSIFIEDS" });
             } else if (target?.interaction === "radio") {
@@ -889,6 +905,30 @@ export default function SalarymanSimWidget() {
     } else if (item === "EMPTY BOTTLE") { sfx.deny(); flash("EMPTY · REFILL AT A COOLER"); }
     else sfx.deny();
   }, [flash]);
+  // Banco Ombra sends an agent after a player in debt with no plan: they step out of an elevator and walk up to you
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current;
+      const me = w?.entities.get(PLAYER_ID);
+      if (!w || !me) return;
+      const owing = moneyRef.current.debt > 0 && !planRef.current && Date.now() >= collectorBackAt.current && !rideRef.current;
+      let agent = w.entities.get(COLLECTOR_ID);
+      if (!owing) { if (agent) w.entities.delete(COLLECTOR_ID); return; }
+      if (!agent) {
+        const start = carExit("E1");
+        agent = createNpc(COLLECTOR_ID, "Banco Ombra Agent", "collector", start.x, start.y, [{ x: me.x, y: me.y }]);
+        w.entities.set(COLLECTOR_ID, agent);
+      }
+      if (Math.abs(agent.x - me.x) + Math.abs(agent.y - me.y) <= 2) {
+        if (!panelRef.current && Date.now() - lastPitch.current > 60000) { lastPitch.current = Date.now(); sfx.knock(); openDialogue("collector", { portrait: "Collector" }); }
+        return;
+      }
+      agent.npcWaypoints = [{ x: Math.round(me.x), y: Math.round(me.y) }];
+      agent.npcWaypointIndex = 0;
+      agent.npcPath = [];
+    }, 1500);
+    return () => window.clearInterval(t);
+  }, [openDialogue]);
   useEffect(() => () => { if (travelTimer.current) window.clearTimeout(travelTimer.current); }, []);
 
   const deposit = useCallback(() => {
@@ -1130,6 +1170,9 @@ export default function SalarymanSimWidget() {
 /** A dark car or stairwell screen with the floor counting over while you travel. */
 /** People a public elevator carries. Nobody else rides yet, so it is never full; it will be once the building is populated. */
 const ELEVATOR_CAPACITY = 12;
+/** The Banco Ombra agent who finds a player in debt with no payment plan. */
+const COLLECTOR_ID = "collector-agent";
+
 function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number }; from: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

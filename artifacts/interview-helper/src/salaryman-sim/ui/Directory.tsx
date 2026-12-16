@@ -1,0 +1,28 @@
+import { SHADOW_TOWER } from "../data/shadow-tower";
+import { LOBBY_SHOPS, MOVED_TO_LOBBY } from "../data/tower-floors";
+
+const SLOTS = 10;
+
+/** The building directory: every floor, who is on it, and how many suites stand empty. Basements are staff only. */
+export function DirectoryPanel({ here }: { here: string }) {
+  const floors = SHADOW_TOWER.floors.map((f) => {
+    const names = f.id === "01"
+      ? LOBBY_SHOPS.map((l) => l.name)
+      : SHADOW_TOWER.businesses.filter((b) => b.slotId.startsWith(`${f.id}-`) && !MOVED_TO_LOBBY.has(b.id)).map((b) => b.name);
+    return { id: f.id, label: f.label, names, vacant: SLOTS - names.length };
+  }).reverse();
+  return (
+    <div data-testid="panel-directory" className="space-y-2 font-mono text-xs">
+      {floors.map((f) => (
+        <div key={f.id} className="border-b border-[#3a2e1c] pb-1.5" style={{ color: f.id === here ? "#fff0c6" : "#ffb347" }}>
+          <div className="flex justify-between tracking-[0.2em]">
+            <span>{f.id} · {f.label.toUpperCase()}{f.id === here ? " · YOU ARE HERE" : ""}</span>
+            {f.vacant > 0 && <span style={{ color: "#82db93" }}>{f.vacant} FOR RENT</span>}
+          </div>
+          {f.names.length > 0 && <div className="mt-0.5 leading-5 text-[#c9a46a]">{f.names.map((n) => n.toUpperCase()).join(" · ")}</div>}
+        </div>
+      ))}
+      <div className="tracking-[0.2em] text-[#7a6a50]">B1–B4 · STAFF ONLY · SERVICE ELEVATOR</div>
+    </div>
+  );
+}

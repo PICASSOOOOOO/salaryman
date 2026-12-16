@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance"; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss"; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -91,6 +91,23 @@ export const DIALOGUES: Record<string, Dialogue> = {
       cover: { mood: "surprised", text: "You? Ha. Come back when you can take a hit. Then we talk.", replies: [{ label: "Fair.", next: null }] },
       calm: { mood: "happy", text: "Good. Keep it that way. Rest if you get tired; the hostel is cheaper than the clinic.", replies: [{ label: "Thanks.", next: null }] },
       clinic: { mood: "professional", text: "Lumen Care Clinic, up on the Mezzanine. Take the elevators.", replies: [{ label: "Thanks.", next: null }, { label: "Anything else?", next: "start" }] },
+    },
+  },
+  collector: {
+    title: "BANCO OMBRA · COLLECTIONS",
+    portrait: "Collector",
+    nodes: {
+      start: {
+        mood: "professional",
+        text: "There you are. Banco Ombra. You owe the bank, and the interest does not sleep. Let us put you on a plan before this gets unpleasant.",
+        replies: [
+          { label: "Show me the plans.", next: null, action: "plan" },
+          { label: "I can talk my way out of this.", next: "talk", need: { stat: "brains", min: 4 } },
+          { label: "Not now.", next: "later" },
+        ],
+      },
+      talk: { mood: "nervous", text: "...Fine. A week's grace. After that it is collections, then the Shadow Tower crews.", replies: [{ label: "Deal.", next: null, action: "dismiss" }] },
+      later: { mood: "mad", text: "Every hour costs you points on your credit. I will find you again.", replies: [{ label: "Understood.", next: null, action: "dismiss" }, { label: "Wait. Show me the plans.", next: null, action: "plan" }] },
     },
   },
   visitor: {

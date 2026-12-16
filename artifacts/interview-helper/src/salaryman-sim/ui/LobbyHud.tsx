@@ -7,6 +7,7 @@ import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
 import { PAYPHONE_CALL_FIAT } from "../data/staff";
 import { Compass } from "./Compass";
+import { DirectoryPanel } from "./Directory";
 import { CORE, CORE_Y1 } from "../data/core";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import { CARS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
@@ -23,6 +24,7 @@ export type LobbyPanel =
   | { type: "realestate"; title: string }
   | { type: "radio"; title: string }
   | { type: "jobs"; title: string }
+  | { type: "directory"; title: string }
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
   | { type: "payphone"; title: string };
@@ -452,6 +454,7 @@ export function LobbyHud({
             </div>
           )}
           {panel.type === "jobs" && <JobsPanel active={activeJob} onTake={onTakeJob} onCollect={onCollectJob} />}
+          {panel.type === "directory" && <DirectoryPanel here={currentFloorId} />}
           {panel.type === "radio" && <RadioPanel on={radioOn} onToggle={onToggleRadio} />}
           {panel.type === "realestate" && (
             <div className="space-y-2" data-testid="panel-realestate">

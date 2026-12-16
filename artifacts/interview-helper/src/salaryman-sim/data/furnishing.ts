@@ -13,7 +13,7 @@ export function floorFurnishing(floorId: string): SimProp[] {
   for (const x of [99, 184]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 200));
   for (const x of [87, 196]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 142));
   for (const x of [83, 200]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 278));
-  out.push(p("directory", "directory", "directory-board", 109, BACK.wall2 + 7));
+  out.push(p("directory", "directory", "directory-board", 109, BACK.wall2 + 7, true, "directory"));
   out.push(p("table-n", "table", "table-low", 175, BACK.wall2 + 7));
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));

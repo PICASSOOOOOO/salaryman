@@ -33,6 +33,7 @@ export const PORTRAITS: Record<string, PortraitSpec> = {
   Reception: { skin: "#dcae8c", hair: "#b07a52", hairStyle: "bob", outfit: "#1a8d98", shirt: "#f0f0f0", tie: "#ff7a59", accessory: "none" },
   Security: { skin: "#c79a76", hair: "#8a8a9a", hairStyle: "crop", outfit: "#3558a8", shirt: "#6a7fb8", accessory: "cap", accessoryColor: "#26407a" },
   Dancer: { skin: "#d9a882", hair: "#14110f", hairStyle: "slick", outfit: "#5a5d63", shirt: "#e6e0d0", tie: "#c24a8a", accessory: "none" },
+  Collector: { skin: "#b8876a", hair: "#1c1c22", hairStyle: "slick", outfit: "#1a1a24", shirt: "#d8d8d8", tie: "#ff3df2", accessory: "glasses", accessoryColor: "#9ad8ff" },
   Visitor: { skin: "#d5a585", hair: "#a8845e", hairStyle: "slick", outfit: "#8a8470", shirt: "#c9d2b8", tie: "#8a4a4a", accessory: "none" },
   Builder: { skin: "#c79a76", hair: "#9a7a5a", hairStyle: "crop", outfit: "#e0782a", shirt: "#e8d9a0", accessory: "hardhat", accessoryColor: "#f0b020" },
   Engineer: { skin: "#d5a585", hair: "#7a7aa0", hairStyle: "bob", outfit: "#3e5068", shirt: "#7ad0e0", accessory: "glasses", accessoryColor: "#9ad8ff" },
