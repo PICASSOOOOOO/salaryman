@@ -1,3 +1,4 @@
+import { parseEmployment, type Employment } from "./employment";
 import { MAX_STAMINA_QUARTERS } from "./economy";
 import type { Plan } from "./debt";
 
@@ -5,6 +6,7 @@ import type { Plan } from "./debt";
 export type SaveGame = {
   v: 1;
   character: "boy" | "girl";
+  employment?: Employment | null;
   cash: number;
   bank: number;
   debt: number;
@@ -43,6 +45,7 @@ export function parseSave(raw: string | null | undefined): SaveGame | null {
     return {
       v: 1,
       character: d.character,
+      employment: parseEmployment(d.employment),
       cash: num(d.cash, 0, 1e12, 0),
       bank: num(d.bank, 0, 1e12, 0),
       debt: num(d.debt, 0, 1e12, 0),

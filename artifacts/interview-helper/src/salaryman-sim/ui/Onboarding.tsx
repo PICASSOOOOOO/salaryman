@@ -6,9 +6,10 @@ import { ONBOARDING_INTRO, ONBOARDING_KIT, hasSeenIntro, markIntroSeen } from ".
 import type { Dialogue } from "../data/dialogues";
 import { PLAYER_START_STATS } from "../data/stats";
 import { sfx } from "../audio/sfx";
+import type { Employment } from "../data/employment";
 
 type Character = "boy" | "girl";
-type Phase = "intro" | "choose" | "kit";
+type Phase = "intro" | "choose" | "work" | "kit";
 const amber = "#ffb347";
 
 function useTyped(text: string) {
@@ -46,17 +47,42 @@ const CARD: Record<Character, { name: string; line: string }> = {
 };
 
 /** First thing a player sees: registration at Reception, then pick who walks into the tower. Same 3D ASCII look as the game. */
-export function Onboarding({ onChoose }: { onChoose: (c: Character) => void }) {
+export function Onboarding({ onChoose, employments = [] }: { onChoose: (c: Character, e: Employment | null) => void; employments?: Employment[] }) {
   const [returning] = useState(() => hasSeenIntro());
   const [phase, setPhase] = useState<Phase>(() => (hasSeenIntro() ? "choose" : "intro"));
   const [pick, setPick] = useState<Character>("boy");
   const [chosen, setChosen] = useState<Character | null>(null);
+  const [job, setJob] = useState<Employment | null>(null);
+  const finish = (c: Character, e: Employment | null) => { markIntroSeen(); onChoose(c, e); };
 
   const wrap = "salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono";
 
   if (phase === "intro") return <main data-testid="salaryman-sim-intro" className={wrap}><Scripted script={ONBOARDING_INTRO} done={() => setPhase("choose")} /></main>;
+  if (phase === "work" && chosen) {
+    const next = (e: Employment | null) => { sfx.click(); setJob(e); if (returning) finish(chosen, e); else setPhase("kit"); };
+    return (
+      <main data-testid="salaryman-sim-work" className={`${wrap} flex flex-col items-center justify-center px-5`} style={{ color: amber }}>
+        <p className="text-[11px] tracking-[0.3em] text-[#00e5ff]">REGISTRATION · RECEPTION</p>
+        <h1 className="mt-2 text-lg tracking-[0.2em]">WHO DO YOU WORK FOR?</h1>
+        <div className="mt-5 w-full max-w-[340px] space-y-2">
+          {employments.map((e) => (
+            <button key={e.orgId} type="button" data-testid={`button-employment-${e.orgId}`} onClick={() => next(e)}
+              className="block w-full border border-[#6b5433] bg-black px-4 py-3 text-left text-sm tracking-[0.12em]">
+              <div>{e.orgName.toUpperCase()}</div>
+              <div className="mt-1 text-xs opacity-80">{e.title.toUpperCase()}</div>
+            </button>
+          ))}
+          <button type="button" data-testid="button-employment-none" onClick={() => next(null)}
+            className="block w-full border border-[#6b5433] bg-black px-4 py-3 text-left text-sm tracking-[0.12em]">
+            <div>NO ONE YET</div>
+            <div className="mt-1 text-xs opacity-80">LOOKING FOR WORK</div>
+          </button>
+        </div>
+      </main>
+    );
+  }
   if (phase === "kit" && chosen) {
-    return <main data-testid="salaryman-sim-kit" className={wrap}><Scripted script={ONBOARDING_KIT} done={() => { markIntroSeen(); onChoose(chosen); }} /></main>;
+    return <main data-testid="salaryman-sim-kit" className={wrap}><Scripted script={ONBOARDING_KIT} done={() => finish(chosen, job)} /></main>;
   }
   return (
     <main data-testid="salaryman-sim-character-select" onContextMenu={(e) => e.preventDefault()} className={`${wrap} flex flex-col`} style={{ color: amber }}>
@@ -77,7 +103,7 @@ export function Onboarding({ onChoose }: { onChoose: (c: Character) => void }) {
           <div className="text-sm tracking-[0.3em]">{CARD[pick].name}</div>
           <div className="mt-1 text-xs opacity-80">{CARD[pick].line}</div>
         </div>
-        <button type="button" data-testid="button-character-confirm" onClick={() => { sfx.click(); if (returning) { onChoose(pick); return; } setChosen(pick); setPhase("kit"); }}
+        <button type="button" data-testid="button-character-confirm" onClick={() => { sfx.click(); setChosen(pick); if (employments.length > 0) { setPhase("work"); return; } if (returning) { finish(pick, null); return; } setPhase("kit"); }}
           className="w-[min(320px,100%)] border border-[#ffb347] bg-[#2a1f10] px-4 py-3 text-sm tracking-[0.25em]">REGISTER</button>
       </div>
     </main>

@@ -2302,5 +2302,13 @@
     "changes": [
       "SALARYMAN: knock (K) with sound and arm animation"
     ]
+  },
+  {
+    "version": "v28.4",
+    "date": "2026-12-16",
+    "commitHash": "a7bfb7f907c5f681ead6d17790158aa11e1a8360",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

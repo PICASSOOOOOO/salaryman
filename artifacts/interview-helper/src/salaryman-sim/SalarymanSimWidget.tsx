@@ -37,6 +37,7 @@ import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { meets, PLAYER_START_STATS } from "./data/stats";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
+import { loadEmployments, type Employment } from "./data/employment";
 import { createNpc, createWorld, surfaceAt } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
@@ -148,6 +149,15 @@ export default function SalarymanSimWidget() {
     return { floor: t.floor, floorData: t.data, floorNpcs: t.npcs };
   }, [floorId]);
   const [identity, setIdentity] = useState<PlayerCharacter | null>(saved?.character ?? null);
+  const [employment, setEmployment] = useState<Employment | null>(saved?.employment ?? null);
+  const [employments, setEmployments] = useState<Employment[]>([]);
+  useEffect(() => {
+    // the player's real orgs and titles, read from their account
+    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+    void loadEmployments((path) => fetch(`${base}${path}`, { credentials: "include" })).then(setEmployments);
+  }, []);
+  const employmentRef = useRef<Employment | null>(null);
+  employmentRef.current = employment;
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
@@ -211,7 +221,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, employment: employmentRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -609,7 +619,7 @@ export default function SalarymanSimWidget() {
   const player = snapshot?.player;
   const propFixtures = snapshot?.props ?? [];
 
-  if (!identity) return <Onboarding onChoose={setIdentity} />;
+  if (!identity) return <Onboarding employments={employments} onChoose={(c, e) => { setEmployment(e); setIdentity(c); }} />;
 
   return (
     <main ref={rootRef} data-testid="salaryman-sim-widget" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
@@ -636,6 +646,8 @@ export default function SalarymanSimWidget() {
       )}
 
       <LobbyHud
+        orgName={employment?.orgName}
+        jobTitle={employment?.title}
         timeLabel={clock}
         stamina={stamina}
         cashFiat={cashFiat}

@@ -32,6 +32,8 @@ type LobbyHudProps = {
   onEnrollPlan: (term: number) => void;
   onPayInstallment: () => void;
   netWorthFiat: number;
+  orgName?: string;
+  jobTitle?: string;
   playerX: number;
   playerY: number;
   floorWidth: number;
@@ -110,6 +112,8 @@ export function LobbyHud({
   onEnrollPlan,
   onPayInstallment,
   netWorthFiat,
+  orgName,
+  jobTitle,
   playerX,
   playerY,
   floorWidth,
@@ -167,8 +171,8 @@ export function LobbyHud({
             {plan && <div data-testid="text-plan">PLAN ƒ{fmtFiat(plan.balance)} · BANCO OMBRA</div>}
             {debtFiat > 0 && <div data-testid="text-debt">DEBT ƒ{fmtFiat(debtFiat)} · BANCO OMBRA</div>}
             <div>CREDIT —</div>
-            <div>ORG —</div>
-            <div>JOB TITLE —</div>
+            <div data-testid="text-org">ORG {orgName ? orgName.toUpperCase() : "—"}</div>
+            <div data-testid="text-job-title">JOB TITLE {jobTitle ? jobTitle.toUpperCase() : "—"}</div>
             <div>HOSTEL VOUCHER {voucherDays === null ? "—" : `${voucherDays} DAYS`}</div>
           </div>
         )}
