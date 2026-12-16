@@ -158,6 +158,15 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const glass = box(0.8, 1.4, 0.05, mat(0x000000, NEON.magenta, 2.2));
     glass.position.set(-0.05, 1.2, 0.41);
     g.add(glass);
+  } else if (k.startsWith("radio")) {
+    // a speaker stack with a glowing magenta dial
+    g.add(box(0.9, 1.1, 0.5, mat(0x24182e)));
+    const dial = box(0.5, 0.2, 0.05, mat(0x000000, NEON.magenta, 2.8));
+    dial.position.set(0, 0.8, 0.27);
+    g.add(dial);
+    const cone = box(0.5, 0.4, 0.05, mat(0x120a1a, NEON.cyan, 0.6));
+    cone.position.set(0, 0.35, 0.27);
+    g.add(cone);
   } else if (k.startsWith("payphone")) {
     g.add(box(0.7, 2.0, 0.35, mat(0x30343e)));
     const panel = box(0.4, 0.5, 0.05, mat(0x000000, NEON.amber, 1.5));

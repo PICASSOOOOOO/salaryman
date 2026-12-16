@@ -1,3 +1,4 @@
+import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
 import { isOpenTowerFloor } from "../data/tower-floors";
@@ -12,6 +13,7 @@ export type LobbyPanel =
   | { type: "lift"; title: string }
   | { type: "stairs"; title: string }
   | { type: "realestate"; title: string }
+  | { type: "radio"; title: string }
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
   | { type: "payphone"; title: string };
@@ -60,6 +62,21 @@ type LobbyHudProps = {
   onWithdraw: () => void;
   onBuyVendingItem: (itemId: string, price: number) => void;
 };
+
+function RadioPanel() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const on = broadcastAt(now);
+  return (
+    <div className="space-y-2" data-testid="panel-radio">
+      <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">{on.kind === "ad" ? "SPONSORED" : "TOWER NEWS"}</p>
+      <p data-testid="text-radio-line" className="min-h-[4.5rem] text-sm leading-snug">{on.line}</p>
+    </div>
+  );
+}
 
 function InlineAction({ children, onClick, disabled, testId }: {
   children: ReactNode;
@@ -237,6 +254,7 @@ export function LobbyHud({
               </p>
             </div>
           )}
+          {panel.type === "radio" && <RadioPanel />}
           {panel.type === "realestate" && (
             <div className="space-y-2" data-testid="panel-realestate">
               {suiteLabel && <p className="text-xs">YOU HOLD {suiteLabel}</p>}

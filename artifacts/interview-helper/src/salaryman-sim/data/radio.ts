@@ -1,0 +1,45 @@
+/**
+ * Shadow Tower radio: Pablo Corp ads and tower news, one line at a time.
+ * Music for it will come from 1999 and HUMMINGBIRD. The station never shows when a post
+ * will turn over; it only reports what has already happened.
+ */
+import { turnovers } from "./npc-jobs";
+import { rentableSlots } from "./lease";
+
+export type Broadcast = { kind: "ad" | "news"; line: string };
+
+export const STATION = "SHADOW TOWER RADIO";
+export const LINE_MS = 12000;
+
+const ADS: string[] = [
+  "Lumen Care Clinic, Mezzanine. We catch you when you fall. ƒ500, billed to your account.",
+  "Third Shift Pharmacy never closes. Neither do you.",
+  "Banco Ombra. Your credit is our favorite hobby.",
+  "Common Table 67. One long table. Everyone eats.",
+  "Pablo Corp Real Estate, floor two. A suite of your own starts at the seventh floor.",
+  "Pablo Corp. We keep the lights on. And the lifts moving.",
+  "Mender-9 Terminal Works. If it hums, we can fix it.",
+];
+
+/** News built from what is actually true in the tower right now. */
+export function news(now: number): string[] {
+  const out: string[] = [];
+  const open = rentableSlots(null);
+  if (open.length > 0) {
+    const cheapest = Math.min(...open.map((s) => s.rentFiatPerDay));
+    out.push(`Suites open on floor seven. Rent from ƒ${cheapest} a day. Ask Pablo Corp Real Estate.`);
+  }
+  if (turnovers("lobby-receptionist", now) > 0) out.push("There is a new face at the lobby reception desk.");
+  if (turnovers("lobby-security-west", now) + turnovers("lobby-security-east", now) > 0) out.push("Pablo Corp security has changed shifts on the ground floor.");
+  const hour = new Date(now).getHours();
+  out.push(hour >= 22 || hour < 5 ? "It is the small hours. The clinic reminds you to drink water." : hour < 12 ? "Good morning, tower. The lifts are running." : "The tower is open. Walk, do not run.");
+  return out;
+}
+
+/** What is on air at a moment in real time: ads and news take turns. */
+export function broadcastAt(now: number): Broadcast {
+  const slot = Math.floor(now / LINE_MS);
+  const n = news(now);
+  if (slot % 2 === 1 && n.length > 0) return { kind: "news", line: n[Math.floor(slot / 2) % n.length] };
+  return { kind: "ad", line: ADS[Math.floor(slot / 2) % ADS.length] };
+}
