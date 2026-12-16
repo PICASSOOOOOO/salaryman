@@ -3,29 +3,28 @@ import type { FloorData, SimProp } from "../engine/types";
 import { RADIO_TILE } from "./radio";
 import { SHADOW_TOWER } from "./shadow-tower";
 
-import { PLATE, makePlateRows } from "./tower-floors";
+import { PLATE, makePlateRows, wallFixtures } from "./tower-floors";
 import { CORE_BLOCKS, coreSprite, coreBlock } from "./core";
 
 /**
- * The lobby is built on the same plate as every other floor, like a real building:
- * the building core (six lifts, stairs, restrooms, storage, risers) sits in the middle, stacked over the
- * same spot on every floor, the street entrance is at the east end, a long concourse runs through the core, and the eight
- * suites to the north and south are rooms off the concourse (the car showroom is one of them).
+ * The lobby is built on the same plate as every other floor, like a real building: the street entrance is on the
+ * south wall, six elevators sit dead center with a walkway around them, units line the west and east walls
+ * (occupied ones toward the front), and the stairs, service elevators and restrooms sit behind a corridor at the back.
  */
 const WIDTH = PLATE.width;
 const HEIGHT = PLATE.height;
-const HALL_TOP = PLATE.hallTop;
-const HALL_BOTTOM = PLATE.hallBottom;
-const ENTRANCE_Y = HALL_TOP + 20;
+const MIDX = Math.floor(WIDTH / 2);
+const ENTRANCE_Y = HEIGHT - 1;
+const WX = PLATE.walkX0 + 1;
 
 type Placement = { x: number; y: number; sprite: string; interaction?: SimProp["interaction"] };
 
 const FIXTURE_POSITIONS: Record<string, Placement> = {
-  reception: { x: 29, y: HALL_TOP + 21, sprite: "reception-desk", interaction: "dialogue" },
-  "vehicle-dealership-kiosks": { x: 276, y: 60, sprite: "vehicle-kiosk-west" },
-  atm: { x: 134, y: HALL_TOP, sprite: "atm-lobby", interaction: "atm" },
-  "vending-machine": { x: 136, y: HALL_TOP, sprite: "vending-lobby", interaction: "vending" },
-  "lobby-payphone": { x: 10, y: HALL_BOTTOM, sprite: "payphone-lobby", interaction: "payphone" },
+  reception: { x: MIDX, y: HEIGHT - 32, sprite: "reception-desk", interaction: "dialogue" },
+  "vehicle-dealership-kiosks": { x: 40, y: 285, sprite: "vehicle-kiosk-west" },
+  atm: { x: WX, y: 60, sprite: "atm-lobby", interaction: "atm" },
+  "vending-machine": { x: WX, y: 64, sprite: "vending-lobby", interaction: "vending" },
+  "lobby-payphone": { x: WX, y: 86, sprite: "payphone-lobby", interaction: "payphone" },
 };
 
 const CORE_POSITIONS: Record<string, Placement> = Object.fromEntries(
@@ -36,31 +35,21 @@ const CORE_POSITIONS: Record<string, Placement> = Object.fromEntries(
 );
 void coreBlock;
 
-export const LOBBY_LAYOUT = { entranceY: ENTRANCE_Y, spawn: { x: WIDTH - 6, y: ENTRANCE_Y }, ...CORE_POSITIONS, ...FIXTURE_POSITIONS } as const;
+export const LOBBY_LAYOUT = { entranceY: ENTRANCE_Y, spawn: { x: MIDX, y: HEIGHT - 8 }, ...CORE_POSITIONS, ...FIXTURE_POSITIONS } as const;
+
+const wall = wallFixtures("01", PLATE.lobbyEdges);
 
 const DECORATION_PROPS: SimProp[] = [
   ...floorFurnishing("01"),
-  // the lounge by the street door: somewhere to wait, a security desk, a rug of light
-  { id: "lobby-security-desk", kind: "desk", sprite: "desk-front", x: WIDTH - 16, y: ENTRANCE_Y - 9, solid: true },
-  { id: "lobby-sofa-1", kind: "seating", sprite: "sofa-north", x: WIDTH - 30, y: HALL_TOP + 4, solid: true },
-  { id: "lobby-sofa-2", kind: "seating", sprite: "sofa-south", x: WIDTH - 30, y: HALL_BOTTOM - 4, solid: true },
-  { id: "lobby-exit-street", kind: "exit-sign", sprite: "exit-sign", x: WIDTH - 3, y: ENTRANCE_Y - 4, solid: false },
-  { id: "dealer-kiosk-east", kind: "vehicle-dealer-kiosk", sprite: "vehicle-kiosk-east", x: 305, y: 60, solid: true },
-  { id: "dealer-car-sedan", kind: "vehicle", sprite: "car-sedan", x: 270, y: 92, solid: true },
-  { id: "dealer-car-coupe", kind: "vehicle", sprite: "car-coupe", x: 312, y: 92, solid: true },
-  { id: "lobby-jobboard", kind: "jobboard", sprite: "jobboard-lobby", x: 29, y: HALL_TOP + 8, solid: true, interaction: "jobs" },
+  ...wall.props,
+  // the street door: a security desk by it, plants either side
+  { id: "lobby-security-desk", kind: "desk", sprite: "desk-front", x: MIDX + 12, y: HEIGHT - 12, solid: true },
+  { id: "lobby-exit-street", kind: "exit-sign", sprite: "exit-sign", x: MIDX, y: HEIGHT - 3, solid: false },
+  { id: "lobby-jobboard", kind: "jobboard", sprite: "jobboard-lobby", x: MIDX - 10, y: HEIGHT - 32, solid: true, interaction: "jobs" },
   { id: "lobby-radio", kind: "radio", sprite: "radio-lobby", x: RADIO_TILE.x, y: RADIO_TILE.y, solid: true, interaction: "radio" },
-  ...[4, 86, 128, 206, 250, 330].map((x): SimProp => ({ id: `plant-hall-${x}`, kind: "plant", sprite: "plant-west", x, y: HALL_BOTTOM, solid: true })),
-  ...[4, 330].map((x): SimProp => ({ id: `plant-top-${x}`, kind: "plant", sprite: "plant-west", x, y: HALL_TOP, solid: true })),
-  { id: "pillar-west-north", kind: "pillar", sprite: "pillar-west-north", x: 109, y: HALL_TOP + 10, solid: true },
-  { id: "pillar-east-north", kind: "pillar", sprite: "pillar-east-north", x: 225, y: HALL_TOP + 10, solid: true },
-  { id: "pillar-west-south", kind: "pillar", sprite: "pillar-west-south", x: 109, y: HALL_BOTTOM - 10, solid: true },
-  { id: "pillar-east-south", kind: "pillar", sprite: "pillar-east-south", x: 225, y: HALL_BOTTOM - 10, solid: true },
-  { id: "seating-bench-west", kind: "seating", sprite: "bench-west", x: 138, y: HALL_TOP + 18, solid: true },
-  { id: "seating-bench-east", kind: "seating", sprite: "bench-east", x: 189, y: HALL_TOP + 18, solid: true },
-  { id: "seating-chair-south", kind: "seating", sprite: "chair-south", x: 211, y: HALL_BOTTOM - 3, solid: true },
-  { id: "glass-panel-north", kind: "glass-panel", sprite: "glass-panel-west", x: WIDTH - 2, y: ENTRANCE_Y - 3, solid: true },
-  { id: "glass-panel-south", kind: "glass-panel", sprite: "glass-panel-east", x: WIDTH - 2, y: ENTRANCE_Y + 4, solid: true },
+  ...[[88, 53], [245, 53], [88, HEIGHT - 4], [245, HEIGHT - 4], [MIDX - 10, HEIGHT - 3], [MIDX + 10, HEIGHT - 3]].map(([x, y]): SimProp => ({ id: `plant-hall-${x}-${y}`, kind: "plant", sprite: "plant-west", x, y, solid: true })),
+  { id: "seating-bench-west", kind: "seating", sprite: "bench-west", x: 138, y: 167, solid: true },
+  { id: "seating-bench-east", kind: "seating", sprite: "bench-east", x: 196, y: 167, solid: true },
 ];
 
 function makeProps(): SimProp[] {
@@ -103,7 +92,7 @@ function makeProps(): SimProp[] {
       id: "entrance-door-left",
       kind: "glass-door",
       sprite: "glass-door-left",
-      x: WIDTH - 2,
+      x: MIDX - 1,
       y: ENTRANCE_Y,
       solid: true,
       interaction: "door",
@@ -114,8 +103,8 @@ function makeProps(): SimProp[] {
       id: "entrance-door-right",
       kind: "glass-door",
       sprite: "glass-door-right",
-      x: WIDTH - 2,
-      y: ENTRANCE_Y + 1,
+      x: MIDX,
+      y: ENTRANCE_Y,
       solid: true,
       interaction: "door",
       open: false,
@@ -125,8 +114,8 @@ function makeProps(): SimProp[] {
 }
 
 function makeRows(): string[] {
-  // the shared plate, with the street entrance cut into the east wall at the end of the concourse
-  return makePlateRows().map((row, y) => (y === ENTRANCE_Y || y === ENTRANCE_Y + 1 ? `${row.slice(0, WIDTH - 1)}.` : row));
+  // the shared plate, with the street entrance cut into the south wall
+  return makePlateRows([], true).map((row, y) => (y === ENTRANCE_Y ? `${row.slice(0, MIDX - 1)}..${row.slice(MIDX + 1)}` : row));
 }
 
 export const LOBBY_FLOOR_DATA: FloorData = {
@@ -135,19 +124,19 @@ export const LOBBY_FLOOR_DATA: FloorData = {
   source: "Generated from Shadow Tower Floor 1 public fixtures and the shared Tower core, on the shared floor plate.",
   spawn: LOBBY_LAYOUT.spawn,
   rows: makeRows(),
-  // the lobby benches and the chair: sit and rest
-  restSeats: [{ x: 138, y: HALL_TOP + 18 }, { x: 189, y: HALL_TOP + 18 }, { x: 211, y: HALL_BOTTOM - 3 }],
-  rooms: [{ id: "lobby", label: "01 · LOBBY", rect: [1, HALL_TOP, WIDTH - 2, HALL_BOTTOM - HALL_TOP + 1] }],
+  // benches along the walls and by the core: sit and rest
+  restSeats: [...wall.restSeats, { x: 138, y: 167 }, { x: 196, y: 167 }],
+  rooms: [{ id: "lobby", label: "01 · LOBBY", rect: [PLATE.walkX0 + 1, PLATE.frontWall + 1, PLATE.walkX1 - PLATE.walkX0 - 1, HEIGHT - PLATE.frontWall - 2] }],
   props: makeProps(),
 };
 
 export const LOBBY_NPCS = [
-  { id: "lobby-receptionist", displayName: "Mara Chen", npcRole: "receptionist" as const, sprite: "npc-receptionist-mara", x: 29, y: HALL_TOP + 19, waypoints: [{ x: 29, y: HALL_TOP + 19 }] },
-  { id: "lobby-security-west", displayName: "Security · West", npcRole: "security" as const, sprite: "npc-security-west", x: 17, y: HALL_TOP + 3, waypoints: [{ x: 17, y: HALL_TOP + 3 }, { x: 17, y: HALL_BOTTOM - 3 }, { x: 44, y: HALL_BOTTOM - 3 }] },
-  { id: "lobby-security-east", displayName: "Security · East", npcRole: "security" as const, sprite: "npc-security-east", x: WIDTH - 30, y: HALL_TOP + 3, waypoints: [{ x: WIDTH - 30, y: HALL_TOP + 3 }, { x: WIDTH - 30, y: HALL_BOTTOM - 3 }, { x: WIDTH - 60, y: HALL_BOTTOM - 3 }] },
+  { id: "lobby-receptionist", displayName: "Mara Chen", npcRole: "receptionist" as const, sprite: "npc-receptionist-mara", x: MIDX, y: HEIGHT - 34, waypoints: [{ x: MIDX, y: HEIGHT - 34 }] },
+  { id: "lobby-security-west", displayName: "Security · West", npcRole: "security" as const, sprite: "npc-security-west", x: MIDX - 14, y: HEIGHT - 14, waypoints: [{ x: MIDX - 14, y: HEIGHT - 14 }, { x: MIDX - 14, y: HEIGHT - 40 }] },
+  { id: "lobby-security-east", displayName: "Security · East", npcRole: "security" as const, sprite: "npc-security-east", x: MIDX + 14, y: HEIGHT - 14, waypoints: [{ x: MIDX + 14, y: HEIGHT - 14 }, { x: MIDX + 14, y: HEIGHT - 40 }] },
   // Everyone in the lobby is here for a reason. The crew is building out Shadow Tower; nobody wanders without a job.
-  { id: "lobby-builder-1", displayName: "Elevator Crew · Ode", npcRole: "builder" as const, sprite: "npc-builder", x: 154, y: HALL_TOP + 12, waypoints: [{ x: 154, y: HALL_TOP + 12 }, { x: 154, y: HALL_TOP + 16 }, { x: 161, y: HALL_TOP + 16 }, { x: 161, y: HALL_TOP + 12 }] },
-  { id: "lobby-builder-2", displayName: "Elevator Crew · Reyes", npcRole: "builder" as const, sprite: "npc-builder", x: 174, y: HALL_TOP + 30, waypoints: [{ x: 174, y: HALL_TOP + 30 }, { x: 182, y: HALL_TOP + 30 }, { x: 182, y: HALL_TOP + 26 }, { x: 174, y: HALL_TOP + 26 }] },
-  { id: "lobby-engineer-1", displayName: "Systems · Ines", npcRole: "engineer" as const, sprite: "npc-engineer", x: 141, y: HALL_TOP + 5, waypoints: [{ x: 141, y: HALL_TOP + 5 }, { x: 141, y: HALL_TOP + 6 }] },
-  { id: "lobby-engineer-2", displayName: "Systems · Tobias", npcRole: "engineer" as const, sprite: "npc-engineer", x: 142, y: HALL_TOP + 7, waypoints: [{ x: 142, y: HALL_TOP + 7 }, { x: 142, y: HALL_TOP + 6 }] },
+  { id: "lobby-builder-1", displayName: "Elevator Crew · Ode", npcRole: "builder" as const, sprite: "npc-builder", x: 154, y: 160, waypoints: [{ x: 154, y: 160 }, { x: 154, y: 168 }, { x: 161, y: 168 }, { x: 161, y: 160 }] },
+  { id: "lobby-builder-2", displayName: "Elevator Crew · Reyes", npcRole: "builder" as const, sprite: "npc-builder", x: 174, y: 172, waypoints: [{ x: 174, y: 172 }, { x: 182, y: 172 }, { x: 182, y: 166 }, { x: 174, y: 166 }] },
+  { id: "lobby-engineer-1", displayName: "Systems · Ines", npcRole: "engineer" as const, sprite: "npc-engineer", x: 141, y: 150, waypoints: [{ x: 141, y: 150 }, { x: 141, y: 152 }] },
+  { id: "lobby-engineer-2", displayName: "Systems · Tobias", npcRole: "engineer" as const, sprite: "npc-engineer", x: 142, y: 156, waypoints: [{ x: 142, y: 156 }, { x: 142, y: 158 }] },
 ] as const;

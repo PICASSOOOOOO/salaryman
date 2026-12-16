@@ -3,7 +3,7 @@ import { CATALOG } from "../data/build";
 import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
-import { MiniMap, StatusBoard } from "./TerminalLink";
+import { StatusBoard } from "./TerminalLink";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import { CARS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
 import { useEffect, useState, type ReactNode } from "react";
@@ -353,13 +353,6 @@ export function LobbyHud({
         )}
       </div>
 
-      <div
-        data-testid="panel-floor-hud"
-        className="pointer-events-none absolute left-1/2 -translate-x-1/2"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)", background: "transparent" }}
-      >
-        <MiniMap dots={people.map((p) => ({ x: p.x * floorWidth, y: (p.y ?? 0.5) * floorHeight, kind: p.you ? "you" : "npc" }))} floorW={floorWidth} floorH={floorHeight} floorLabel={`${currentFloorId}`} />
-      </div>
       <div
         data-testid="panel-tower-side"
         className="pointer-events-none absolute left-2"

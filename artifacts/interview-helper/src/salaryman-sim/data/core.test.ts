@@ -4,7 +4,7 @@ import { PLATE, makePlateRows } from "./tower-floors";
 
 describe("building core", () => {
   const rows = makePlateRows();
-  it("has six lifts, a service lift, two stairwells, restrooms, storage and both risers", () => {
+  it("has six elevators, two service elevators, two stairwells, restrooms, storage and both risers", () => {
     const kinds = CORE_BLOCKS.map((b) => b.kind);
     expect(kinds.filter((k) => k === "elevator")).toHaveLength(6);
     for (const k of ["service_elevator", "stairwell", "restroom", "storage", "power_riser", "water_riser"]) expect(kinds).toContain(k);
@@ -12,8 +12,10 @@ describe("building core", () => {
     expect(CORE_BLOCKS.filter((b) => b.side === "s" && b.kind === "elevator")).toHaveLength(3);
   });
   it("blocks sit inside the hall and are centred on the plate", () => {
-    for (const b of CORE_BLOCKS) { expect(b.y0).toBeGreaterThanOrEqual(PLATE.northWall); expect(b.y1).toBeLessThanOrEqual(PLATE.southWall); }
-    const x0 = Math.min(...CORE_BLOCKS.map((b) => b.x0)), x1 = Math.max(...CORE_BLOCKS.map((b) => b.x1));
+    const elevators = CORE_BLOCKS.filter((b) => b.kind === "elevator");
+    const x0 = Math.min(...elevators.map((b) => b.x0)), x1 = Math.max(...elevators.map((b) => b.x1));
+    const y0 = Math.min(...elevators.map((b) => b.y0)), y1 = Math.max(...elevators.map((b) => b.y1));
+    expect(Math.abs((y0 + y1) / 2 - PLATE.height / 2)).toBeLessThanOrEqual(1);
     expect(Math.abs((x0 + x1) / 2 - PLATE.width / 2)).toBeLessThanOrEqual(1);
     expect(coreAreaTiles()).toBeGreaterThan(0);
   });
@@ -31,6 +33,10 @@ describe("building core", () => {
       seen.add(key);
       q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }
-    for (const dx of PLATE.doorX) { expect(seen.has(`${dx},${PLATE.northWall}`)).toBe(true); expect(seen.has(`${dx},${PLATE.southWall}`)).toBe(true); }
+    for (const e of PLATE.upperEdges.slice(0, 4)) {
+      const mid = Math.floor((e + 1 + PLATE.upperEdges[PLATE.upperEdges.indexOf(e) + 1] - 1) / 2);
+      expect(seen.has(`${PLATE.walkX0},${mid}`)).toBe(true);
+      expect(seen.has(`${PLATE.walkX1},${mid}`)).toBe(true);
+    }
   });
 });

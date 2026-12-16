@@ -2602,5 +2602,15 @@
     "changes": [
       "HUD: tower side map small, dark, bottom left; minimap stays centered"
     ]
+  },
+  {
+    "version": "v32.8",
+    "date": "2026-12-16",
+    "commitHash": "cdda6107296f16ff42e65e31bfbac67af0863a68",
+    "changes": [
+      "32.7 reset icon in widget",
+      "Reset layout is an icon inside each widget, not a toolbar button",
+      "Character bust: arms hang at the sides instead of flaring out"
+    ]
   }
 ]

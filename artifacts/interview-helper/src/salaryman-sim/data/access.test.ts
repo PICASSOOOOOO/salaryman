@@ -24,8 +24,8 @@ describe("private offices", () => {
     const { data } = buildTowerFloor("03");
     const door = data.props!.find((p) => p.id === "office-03-tea")!;
     const lead = data.props!.find((p) => p.id === "leaddesk-03-tea")!;
-    expect(Math.abs(lead.x - door.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(lead.y - door.y)).toBeLessThanOrEqual(6);
-    expect(door.y < 40 || door.y > 220).toBe(true);
+    expect(Math.abs(lead.y - door.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(lead.x - door.x)).toBeLessThanOrEqual(6);
+    expect(door.x < 40 || door.x > 290).toBe(true);
   });
 });

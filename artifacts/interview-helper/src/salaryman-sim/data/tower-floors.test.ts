@@ -3,6 +3,7 @@ import { loadTowerFloor } from "../content";
 import { OPEN_TOWER_FLOOR_IDS, PLATE, buildTowerFloor } from "./tower-floors";
 import { SHADOW_TOWER } from "./shadow-tower";
 import { isWalkable } from "../engine/world";
+import { BACK, coreBlock } from "./core";
 
 describe("tower floors 02-07", () => {
   for (const id of OPEN_TOWER_FLOOR_IDS) {
@@ -22,11 +23,12 @@ describe("tower floors 02-07", () => {
       }
       // every shopkeeper's front tile (toward the door) is reachable
       for (const npc of npcs) {
-        const north = npc.y < PLATE.northWall;
-        expect(seen.has(`${npc.x},${npc.y + (north ? 1 : -1)}`), npc.id).toBe(true);
+        const west = npc.x < PLATE.width / 2;
+        expect(seen.has(`${npc.x + (west ? 1 : -1)},${npc.y}`), npc.id).toBe(true);
       }
-      // the first lift is reachable from the hallway
-      expect(seen.has(`2,${PLATE.hallTop + 8}`)).toBe(true);
+      // the first elevator's doors are reachable from the walkway, and so is the back corridor
+      expect(seen.has(`${coreBlock("E1")!.doorX},${coreBlock("E1")!.doorY + 1}`)).toBe(true);
+      expect(seen.has(`${BACK.openX0},${BACK.wall1 + 3}`)).toBe(true);
     });
   }
   it("seeds the approved rosters: 8 on floors 2-5 and 6 wait, vacant floor 7 has no shopkeepers", () => {

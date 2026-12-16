@@ -193,3 +193,16 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Furniture and exits** on every floor: sofas, coolers, bins, directory, green EXIT signs over stairwells, emergency stair doors at both ends. Lobby gets a lounge and a security desk by the street door.
 - **Desktop mouse:** left click uses, right click fights (slow fighting stance); only touch screens tap to walk. Worker walking pace is slower; diagonals take longer per step.
 - Still to do: NPCs are not in the world yet (roster is data), faction effects on prices never, fighting itself.
+
+### Sim design decisions (user, Dec 16, part 13) — lobby and floor layout (approved plan)
+- **Square plate, entrance on the SOUTH.** Street doors at the south wall. Say "elevator", never "lift" (American English).
+- **Center:** six public elevators with a ring walkway around them. Suites sit on the west and east sides; none behind the elevators.
+- **Suites are long and shallow:** the door and glass wall are the long side, facing the walkway. Only the entrance wall is glass; the other walls are solid. Half the old suite size, and every trade has its own interior layout.
+- **Lobby units (south to north; occupied spaces sit toward the front, vacant ones toward the back):** west side ELECTRONICS showroom (SW corner), BANK (Banco Ombra, teller), SHADOW SPACE (real estate), FOR RENT x2. East side FURNITURE showroom (SE corner), small RESTAURANT (Common Table 67), FOR RENT x3. The four units a side are equal in size; walls between units are one tile thin. The showrooms have a solid glass front facing the street for light and open to the walkway only, never to the street. Brand names for the two showrooms are still open.
+- **SHADOW SPACE** is the real estate company's name (replaces "Pablo Corp Real Estate" everywhere).
+- **Existing shops move down:** Furniture (Mezzanine), Office Equipment (Floor 3), Banco Ombra and the real estate office (Mezzanine), Common Table 67 move to the lobby; their old suites become rentable. No duplicates.
+- **Reception** sits just inside the south entrance and holds CLASSIFIEDS. ATMs are small machines (BANCO OMBRA); VEND KING machines and payphones sit along walls often. Staff (security, elevator crew, engineers) work and rest in the basements.
+- **Back of the building (two walls, a corridor between):** the back rooms sit against the north wall: stairwells in the NW and NE corners (about 40% smaller than first drawn), two service elevators (separate, twice the size of a public one), restrooms signed HOMMES and FEMMES in the middle. Their doors open south onto a shallow back corridor, which is bounded by a second wall. One opening from the lobby, beside the restrooms, signed STAIRS / EXIT, leads into the corridor. Nothing blocks the shops.
+- **Windows:** lots of them along every outer wall for light.
+- **Each room is its own scene** (inside a room you see only that room); music is per room if it has a radio.
+- **HUD:** the vertical tower map is small, black and bottom left; the minimap stays centered at the bottom.

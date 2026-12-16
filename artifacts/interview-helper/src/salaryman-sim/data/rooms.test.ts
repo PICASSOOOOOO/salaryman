@@ -3,14 +3,16 @@ import { roomAt, sameRoom } from "./rooms";
 import { PLATE } from "./tower-floors";
 
 describe("rooms are their own scenes", () => {
-  it("a suite, the concourse and a doorway are different rooms", () => {
-    const suite = roomAt(60, 50);
-    expect(suite.y1).toBe(PLATE.northWall);
-    expect(roomAt(60, 167).id).toBe("concourse");
-    expect(roomAt(60, PLATE.northWall).id.startsWith("door-n")).toBe(true);
+  it("a unit, the walkway, the corridor and a doorway are different rooms", () => {
+    const unit = roomAt(40, 85);
+    expect(unit.x1).toBe(PLATE.walkX0);
+    expect(roomAt(167, 250).id).toBe("walkway");
+    expect(roomAt(167, 40).id).toBe("corridor");
+    expect(roomAt(PLATE.walkX0, 85).id.endsWith("-door")).toBe(true);
   });
-  it("two suites side by side are separate", () => {
-    expect(sameRoom({ x: 60, y: 50 }, { x: 200, y: 50 })).toBe(false);
-    expect(sameRoom({ x: 20, y: 50 }, { x: 60, y: 90 })).toBe(true);
+  it("two units are separate; one unit is one room", () => {
+    expect(sameRoom({ x: 40, y: 85 }, { x: 40, y: 155 })).toBe(false);
+    expect(sameRoom({ x: 20, y: 70 }, { x: 60, y: 100 })).toBe(true);
+    expect(sameRoom({ x: 40, y: 85 }, { x: 290, y: 85 })).toBe(false);
   });
 });
