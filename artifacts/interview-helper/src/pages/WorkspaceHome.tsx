@@ -839,6 +839,7 @@ export default function WorkspaceHome() {
                     </h2>
                     <button type="button" className="workspace-icon-button" onClick={() => openFeaturePickerFor(index)} disabled={!canEditLayout} aria-label={`Change ${feature?.label ?? "feature"}`} data-testid={`change-feature-${index + 1}`}><Plus aria-hidden="true" /></button>
                     <button type="button" className="workspace-icon-button" onClick={() => setActiveSlot(index)} disabled={!feature} aria-label={`Expand ${feature?.label ?? "feature"}`} data-testid={`expand-feature-${index + 1}`}><Expand aria-hidden="true" /></button>
+                    <button type="button" className="workspace-icon-button workspace-icon-button--phone-only" onClick={() => removeSlot(index)} disabled={!canEditLayout} aria-label={`Remove ${feature?.label ?? "feature"} from the workspace`} data-testid={`remove-feature-${index + 1}`}><X aria-hidden="true" /></button>
                   </div>
                   {renderFrame && (
                     <WorkspaceFeatureFrame

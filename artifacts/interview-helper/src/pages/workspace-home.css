@@ -448,8 +448,28 @@
     padding: max(0.45rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.55rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
   }
 
+  /* Phones: the widget gets the screen. Add and reset shrink to icons, and the
+     slot bar (number, remove) folds into the widget's own title bar. */
   .workspace-toolbar {
-    min-height: 2.8rem;
+    min-height: 2.1rem;
+    padding-bottom: 0.2rem;
+  }
+
+  .workspace-toolbar-button--labeled {
+    min-height: 1.9rem;
+    padding: 0 0.55rem;
+  }
+
+  .workspace-toolbar-button--labeled span {
+    display: none;
+  }
+
+  .workspace-slot-toolbar {
+    display: none;
+  }
+
+  .workspace-icon-button--phone-only {
+    display: inline-flex;
   }
 
   /* Phones: each widget is one full-width page. A finger swipe scrolls and snaps natively,
@@ -458,7 +478,7 @@
     display: flex;
     flex-direction: row;
     flex: 1 1 auto;
-    min-height: calc(100dvh - 9.5rem);
+    min-height: calc(100dvh - 6.6rem);
     gap: 0.5rem;
     overflow-x: auto;
     overflow-y: hidden;
@@ -486,10 +506,6 @@
   .workspace-drag-handle,
   .workspace-slot-actions {
     display: none;
-  }
-
-  .workspace-slot-toolbar {
-    min-height: 2.7rem;
   }
 
   /* Save and sync status floats over the page so it never shifts the layout. */
@@ -555,5 +571,11 @@
   .workspace-slot,
   .workspace-empty-target {
     transition: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .workspace-icon-button--phone-only {
+    display: none;
   }
 }
