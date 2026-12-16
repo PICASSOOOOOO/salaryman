@@ -13,6 +13,7 @@ import { PAYPHONE_CALL_FIAT } from "../data/staff";
 import { Compass } from "./Compass";
 import { payoffAmount } from "../data/debt";
 import { Radar, type RadarPerson, type RadarPoi } from "./Radar";
+import { useCoarsePointer } from "./SimControls";
 import { DirectoryPanel } from "./Directory";
 import { CORE, CORE_Y1 } from "../data/core";
 import { isOpenTowerFloor } from "../data/tower-floors";
@@ -406,6 +407,8 @@ export function LobbyHud({
   onStartIv,
 }: LobbyHudProps) {
   const [fiatOpen, setFiatOpen] = useState(false);
+  // phones get one slim status bar and no always-on radar (user, Dec 17: the map lives in TERMINAL LINK > MAP)
+  const phone = useCoarsePointer();
   return (
     <>
       <div
@@ -416,12 +419,12 @@ export function LobbyHud({
         {nearLabel}
       </div>
 
-      <div className="absolute left-3 top-3 max-w-[70vw] rounded-lg px-3 py-2 text-[#ffb347] sm:left-6 sm:top-5" style={{ background: "#000", border: "2px solid #ffb347", boxShadow: "0 0 12px rgba(0,0,0,.8)" }}>
+      <div data-testid="panel-hud-status" className={`absolute left-3 top-3 max-w-[70vw] text-[#ffb347] sm:left-6 sm:top-5 ${phone ? "flex flex-wrap items-center gap-x-2 rounded-md px-2 py-1" : "rounded-lg px-3 py-2"}`} style={{ background: "#000", border: phone ? "1px solid #ffb347" : "2px solid #ffb347", boxShadow: "0 0 12px rgba(0,0,0,.8)" }}>
         <button
           type="button"
           data-testid="button-stamina-details"
           onClick={onToggleDetails}
-          className="block text-left font-mono text-lg tracking-[0.16em] text-[#ffb347] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ffb347]"
+          className={`block text-left font-mono text-[#ffb347] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ffb347] ${phone ? "text-sm tracking-[-0.02em]" : "text-lg tracking-[0.16em]"}`}
           aria-expanded={detailOpen}
           aria-label="Show character details"
         >
@@ -447,7 +450,7 @@ export function LobbyHud({
           })}
         </button>
         {detailOpen && (
-          <div data-testid="panel-character-details" className="mt-2 space-y-1 bg-black/75 py-1 pr-4 font-mono text-xs text-[#ffb347]">
+          <div data-testid="panel-character-details" className="mt-2 w-full space-y-1 bg-black/75 py-1 pr-4 font-mono text-xs text-[#ffb347]">
             <div>NET WORTH ƒ{fmtFiat(netWorthFiat)}</div>
             {plan && <div data-testid="text-plan">PLAN ƒ{fmtFiat(plan.balance)} · BANCO OMBRA</div>}
             {debtFiat > 0 && <div data-testid="text-debt">DEBT ƒ{fmtFiat(debtFiat)} · BANCO OMBRA</div>}
@@ -471,10 +474,10 @@ export function LobbyHud({
             <div>HOSTEL VOUCHER {voucherDays === null ? "—" : `${voucherDays} DAYS`}</div>
           </div>
         )}
-        <div data-testid="text-lobby-time" className="mt-1 font-mono text-sm tracking-widest">{timeLabel}<span data-testid="text-level" className="ml-2 text-[10px] tracking-[0.2em] text-[#8a7350]">LV {identity.level}</span></div>
-        <button type="button" data-testid="button-fiat" onClick={() => setFiatOpen((v) => !v)} aria-expanded={fiatOpen} className="pointer-events-auto mt-1 flex items-center gap-2 bg-black/60 pr-2 font-mono text-sm text-[#ffb347]">
+        <div data-testid="text-lobby-time" className={`font-mono tracking-widest ${phone ? "text-xs" : "mt-1 text-sm"}`}>{timeLabel}<span data-testid="text-level" className="ml-2 text-[10px] tracking-[0.2em] text-[#8a7350]">LV {identity.level}</span></div>
+        <button type="button" data-testid="button-fiat" onClick={() => setFiatOpen((v) => !v)} aria-expanded={fiatOpen} className={`pointer-events-auto flex items-center gap-2 pr-1 font-mono text-[#ffb347] ${phone ? "text-xs" : "mt-1 text-sm"}`} style={{ background: "transparent" }}>
           <span data-testid="text-player-cash">ƒ{fmtFiat(cashFiat)}</span>
-          <span className="h-[2px] w-20 bg-[#59452d]" aria-hidden="true">
+          <span className={`h-[2px] bg-[#59452d] ${phone ? "hidden" : "w-20"}`} aria-hidden="true">
             <span className="block h-full bg-[#ffb347] transition-[width]" style={{ width: `${Math.max(0, Math.min(100, cashFiat))}%` }} />
           </span>
           <span aria-hidden="true" className="text-[10px]">{fiatOpen ? "▲" : "▼"}</span>
@@ -489,7 +492,7 @@ export function LobbyHud({
       </div>
 
       {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
-      {!fiatOpen && !(panel && panel.type === "dialogue") && (
+      {!fiatOpen && !(panel && panel.type === "dialogue") && (!phone || towerMap) && (
         <Radar rows={planRows} px={playerX} py={playerY} heading={playerHeading} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower onToggle={() => onToggleMap?.()}
           tower={<TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />} />
       )}

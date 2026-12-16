@@ -445,7 +445,8 @@
 
   .workspace-home {
     min-height: 100dvh;
-    padding: max(0.45rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.55rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+    /* the fixed app header already clears the notch; adding the safe area again left a blank band under it (user, Dec 17) */
+    padding: 0.35rem max(0.5rem, env(safe-area-inset-right)) max(0.55rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
   }
 
   /* Phones: the widget gets the screen. Add and reset shrink to icons, and the

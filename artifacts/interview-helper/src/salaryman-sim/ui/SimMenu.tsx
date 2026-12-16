@@ -111,6 +111,12 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
               </div>
               <button type="button" data-testid="button-menu-fps" className={btn} style={seg(settings.fps)} onClick={() => onChange({ ...settings, fps: !settings.fps })}><span>FPS METER {settings.fps ? "ON" : "OFF"}</span></button>
             </div>
+            <div className="space-y-1" data-testid="panel-menu-controls">
+              <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">CONTROLS · PHONE</div>
+              {[["TAP", "WALK THERE / ACT"], ["SWIPE UP", "JUMP"], ["SWIPE DOWN", "KNEEL"], ["SWIPE ← →", "DODGE"], ["LONG PRESS", "SNEAK ON / OFF"], ["DOUBLE TAP", "STRIKE"], ["DOUBLE TAP + HOLD", "GUARD"], ["WHEEL · LIT HALF", "USE WHAT YOU HOLD"], ["WHEEL · OTHER HALF", "SWITCH HANDS"], ["HOLD WHEEL + POINT", "PICK FROM SIX (BRIEFCASE)"]].map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-2 font-mono text-[10px] text-[#ffb347]"><span>{k}</span><span className="text-[#a8864f]">{v}</span></div>
+              ))}
+            </div>
           </div>
         )}
 

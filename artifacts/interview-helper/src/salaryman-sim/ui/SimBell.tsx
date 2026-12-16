@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Errand } from "../data/errands";
 import { AsciiFrame } from "./AsciiFrame";
 import { brandOf } from "../data/brands";
+import { useCoarsePointer } from "./SimControls";
 
 const amber = "#ffb347";
 const bell = <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>;
@@ -13,13 +14,14 @@ const ago = (t: number) => { const m = Math.max(0, Math.round((Date.now() - t) /
  */
 export function SimBell({ errands, onRead, onWatch, onWaypoint }: { errands: readonly Errand[]; onRead: (id: number) => void; onWatch: (e: Errand) => void; onWaypoint: (e: Errand) => void }) {
   const [open, setOpen] = useState(false);
+  const phone = useCoarsePointer();
   const [pick, setPick] = useState<Errand | null>(null);
   const unread = errands.filter((e) => !e.read).length;
   const btn = { background: "#05060a", color: amber, border: "1px solid #6b5433" } as const;
   return (
     <>
       <button type="button" data-testid="button-sim-bell" aria-label="Notifications" onClick={() => { setOpen((v) => !v); setPick(null); }}
-        className="absolute top-3 z-20 grid h-11 w-11 place-items-center sm:top-5" style={{ right: "calc(12px + 52px)", background: "#000", color: amber, border: `1px solid ${amber}` }}>
+        className={`absolute top-3 z-20 grid place-items-center sm:top-5 ${phone ? "h-9 w-9" : "h-11 w-11"}`} style={{ right: phone ? 56 : "calc(12px + 52px)", background: "#000", color: amber, border: `1px solid ${amber}` }}>
         {bell}
         {unread > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 font-mono text-[10px]" style={{ background: "#ff3df2", color: "#000" }}>{unread}</span>}
       </button>

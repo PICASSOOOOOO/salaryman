@@ -2882,9 +2882,15 @@ body.workspace-light .salaryman-sim {
 
   /* The unread count sits on the bell's corner instead of widening it. */
   .mobile-app-nav-top .start-work-control > button span.tabular-nums {
+    /* inside the bell's corner, so it never runs over the border or the next button (user, Dec 17) */
     position: absolute;
-    top: -0.3rem;
-    right: -0.3rem;
+    top: 1px;
+    right: 1px;
+    min-width: 12px !important;
+    height: 12px !important;
+    padding: 0 2px !important;
+    font-size: 8px !important;
+    border-width: 0 !important;
   }
 }
 

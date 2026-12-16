@@ -26,7 +26,13 @@ type Props = {
   onSuitcase?: () => void;
   /** Number keys 3-6 (or keypad 3-6): the hidden briefcase slots. */
   onQuickSlot?: (n: number) => void;
+  /** The four briefcase slots (3-6) and whether a briefcase is carried: holding the wheel opens all six. */
+  extraItems?: readonly (string | null)[];
+  hasBriefcase?: boolean;
 };
+
+/** One size for the two circles at the bottom: the walk stick and the weapon wheel (user, Dec 17). */
+const WHEEL = 116;
 
 const amber = "#ffb347";
 
@@ -113,12 +119,10 @@ function Joystick({ input }: { input: InputState }) {
       onPointerUp={end}
       onPointerCancel={end}
     >
-      {base && (
-        <div
-          className="pointer-events-none absolute h-12 w-12 rounded-full bg-[#ffb347]/30"
-          style={{ left: base.x + knob.x - 24, top: base.y + knob.y - 24 }}
-        />
-      )}
+      {/* the walk stick: a ring the same size as the weapon wheel, resting in the corner; it follows your thumb */}
+      <div className="pointer-events-none absolute rounded-full" style={{ width: WHEEL, height: WHEEL, ...(base ? { left: base.x - WHEEL / 2, top: base.y - WHEEL / 2 } : { left: 18, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }), background: "rgba(0,0,0,.35)", boxShadow: `0 0 0 3px ${amber}` }}>
+        <div className="absolute rounded-full" style={{ width: 40, height: 40, left: WHEEL / 2 - 20 + (base ? knob.x : 0), top: WHEEL / 2 - 20 + (base ? knob.y : 0), background: "#000", border: `2px solid ${amber}` }} />
+      </div>
     </div>
   );
 }
@@ -129,15 +133,159 @@ function PadButton({ label, onPress, testId, small, on }: { label: string; onPre
       type="button"
       data-testid={testId}
       onPointerDown={(e) => { e.preventDefault(); onPress(); }}
-      className={`${small ? "h-14 w-14 text-[11px]" : "h-20 w-20 text-base"} touch-none select-none rounded-full border-2 font-mono font-semibold tracking-wider ${on ? "border-[#fff0c6] bg-[#3a2a10]" : "border-[#ffb347] bg-black/85"}`}
-      style={{ color: on ? "#fff0c6" : amber }}
+      className={`${small ? "h-14 w-14 text-[11px]" : "h-20 w-20 text-base"} touch-none select-none rounded-full border-2 font-mono font-semibold tracking-wider`}
+      style={{ color: on ? "#fff0c6" : amber, background: on ? "#3a2a10" : "#000", borderColor: on ? "#fff0c6" : amber }}
     >
       {label}
     </button>
   );
 }
 
-/** POCKETS: two round quick slots at the bottom right, primary (larger) and secondary. Icons only. Everything else lives in the SUITCASE. */
+
+/**
+ * The weapon wheel (POCKETS), bottom-right. Two halves: the lit half is what is in your hand (tap it to use it),
+ * the other half is your other hand (tap it to switch). With a briefcase, hold the wheel and it opens into six:
+ * point at an item and let go to put it in your hand. The small case beside it opens the SUITCASE.
+ */
+function WeaponWheel({ items, extra, briefcase, active, onUse, onSwitch, onPickExtra, onSuitcase }: { items: { primary: string | null; secondary: string | null }; extra: readonly (string | null)[]; briefcase: boolean; active: number; onUse: (slot: number) => void; onSwitch: (slot: number) => void; onPickExtra: (n: number) => void; onSuitcase?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [aim, setAim] = useState<number | null>(null);
+  const press = useRef<{ x: number; y: number; t: number; timer: number; cx: number; cy: number } | null>(null);
+  // six around the ring when open: your two hands and the four briefcase slots
+  const ring: Array<{ label: string | null; slot: number }> = [{ label: items.primary, slot: 0 }, { label: items.secondary, slot: 1 }, ...extra.map((label, i) => ({ label, slot: i + 3 }))];
+  const sectorAt = (x: number, y: number, cx: number, cy: number) => {
+    const a = (Math.atan2(y - cy, x - cx) * 180) / Math.PI; // -180..180, 0 = east
+    // the ring fans out up and to the left of the corner: from straight up (-90) round to straight left (180)
+    const t = ((a + 360) % 360); // 0..360
+    const from = 180, to = 270; // left .. up, measured on the 0..360 circle
+    const clamped = Math.min(to, Math.max(from, t < 90 ? 360 : t));
+    return Math.min(5, Math.floor(((clamped - from) / (to - from)) * 6));
+  };
+  const end = (e: ReactPointerEvent) => {
+    const p = press.current;
+    press.current = null;
+    if (!p) return;
+    window.clearTimeout(p.timer);
+    if (open) {
+      const pick = aim;
+      setOpen(false); setAim(null);
+      if (pick === null) return;
+      const r = ring[pick];
+      if (r.slot <= 1) onSwitch(r.slot); else onPickExtra(r.slot);
+      return;
+    }
+    // a tap: which half? the lit (held) half is up-left of the diagonal, the other hand down-right
+    const upLeft = (e.clientX - p.cx) + (e.clientY - p.cy) < 0;
+    const half = upLeft ? 0 : 1;
+    if (half === active) onUse(active); else onSwitch(half);
+  };
+  const R = 160; // ring radius when open: six 40 px items fit on the quarter circle up and left of the corner
+  return (
+    <>
+      <button type="button" data-testid="button-suitcase" aria-label="SUITCASE"
+        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onSuitcase?.(); }}
+        className="sm-pocket grid touch-none place-items-center rounded-full"
+        style={{ position: "absolute", right: 18 + WHEEL + 10, bottom: "calc(env(safe-area-inset-bottom, 0px) + 22px)", width: 40, height: 40, background: "#000", border: `1px solid ${amber}`, color: amber, zIndex: 20 }}
+      >{Icon.case}</button>
+      <div
+        data-testid="panel-pockets"
+        className="sm-pocket pointer-events-auto touch-none select-none"
+        onPointerDown={(e) => {
+          e.preventDefault(); e.stopPropagation();
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const timer = briefcase ? window.setTimeout(() => setOpen(true), 320) : 0;
+          press.current = { x: e.clientX, y: e.clientY, t: Date.now(), timer, cx, cy };
+        }}
+        onPointerMove={(e) => { const p = press.current; if (p && open) setAim(sectorAt(e.clientX, e.clientY, p.cx, p.cy)); }}
+        onPointerUp={end}
+        onPointerCancel={() => { const p = press.current; if (p) window.clearTimeout(p.timer); press.current = null; setOpen(false); setAim(null); }}
+        style={{ position: "absolute", right: 18, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: WHEEL, height: WHEEL, borderRadius: "50%", background: "#000", boxShadow: `0 0 0 3px ${amber}, 0 0 14px rgba(0,0,0,.7)`, zIndex: 20, overflow: "visible" }}
+      >
+        <svg aria-hidden="true" viewBox="0 0 100 100" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
+          <circle cx="50" cy="50" r="50" fill="#000" />
+          {/* the lit half: the hand you are holding */}
+          <path d={active === 0 ? "M 14.6 85.4 A 50 50 0 0 1 85.4 14.6 Z" : "M 85.4 14.6 A 50 50 0 0 1 14.6 85.4 Z"} fill="rgba(255,179,71,.22)" />
+          <line x1="14.6" y1="85.4" x2="85.4" y2="14.6" stroke={amber} strokeWidth="1.5" />
+          <circle cx="50" cy="50" r="11" fill="#000" stroke={amber} strokeWidth="1.5" />
+        </svg>
+        <span data-testid="pockets-slot-primary" style={{ position: "absolute", left: "18%", top: "18%", color: active === 0 ? "#fff0c6" : amber, opacity: active === 0 ? 1 : 0.55, transform: "scale(1.25)" }}>{pocketIcon(items.primary)}</span>
+        <span data-testid="pockets-slot-secondary" style={{ position: "absolute", right: "18%", bottom: "18%", color: active === 1 ? "#fff0c6" : amber, opacity: active === 1 ? 1 : 0.55, transform: "scale(1.25)" }}>{pocketIcon(items.secondary)}</span>
+        {open && (
+          <div data-testid="panel-wheel-open" style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0, pointerEvents: "none" }}>
+            {ring.map((r, i) => {
+              const ang = ((180 + (i + 0.5) * (90 / 6)) * Math.PI) / 180;
+              const x = Math.cos(ang) * R, y = Math.sin(ang) * R;
+              const on = aim === i;
+              return (
+                <div key={i} style={{ position: "absolute", left: x - 20, top: y - 20, width: 40, height: 40, borderRadius: "50%", background: "#000", border: `2px solid ${on ? "#fff0c6" : amber}`, color: on ? "#fff0c6" : amber, display: "grid", placeItems: "center", boxShadow: on ? "0 0 10px rgba(255,240,198,.6)" : "none", transform: on ? "scale(1.15)" : "none" }}>
+                  {r.label ? pocketIcon(r.label) : <span style={{ fontSize: 10, opacity: 0.6 }}>{r.slot <= 1 ? (r.slot === 0 ? "L" : "R") : r.slot}</span>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Phone gestures on the floor (no action buttons): swipe up jumps, down kneels, left or right dodges, a long press
+ *  toggles sneaking, a double tap strikes and a double tap held guards. Single taps still walk and act. */
+function useFloorGestures(enabled: boolean, h: { jump: () => void; kneel: () => void; dodge?: () => void; sneak: () => void; strike?: () => void; guard?: (on: boolean) => void }) {
+  const ref = useRef(h);
+  ref.current = h;
+  useEffect(() => {
+    if (!enabled) return;
+    let start: { x: number; y: number; t: number; id: number } | null = null;
+    let lastTap: { x: number; y: number; t: number } | null = null;
+    let longTimer = 0, guardTimer = 0, guarding = false, consumed = false;
+    const onUi = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("button, input, [data-testid='sim-joystick'], [data-testid='panel-pockets'], [role='dialog'], .ascii-frame");
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" || onUi(e.target)) return;
+      start = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
+      consumed = false;
+      longTimer = window.setTimeout(() => { consumed = true; ref.current.sneak(); }, 600);
+      // a second tap that stays down guards
+      if (lastTap && Date.now() - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+        window.clearTimeout(longTimer);
+        consumed = true;
+        ref.current.strike?.();
+        guardTimer = window.setTimeout(() => { guarding = true; ref.current.guard?.(true); }, 260);
+        lastTap = null;
+      }
+    };
+    const move = (e: PointerEvent) => {
+      if (!start || e.pointerId !== start.id) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) window.clearTimeout(longTimer);
+    };
+    const up = (e: PointerEvent) => {
+      window.clearTimeout(longTimer); window.clearTimeout(guardTimer);
+      if (guarding) { guarding = false; ref.current.guard?.(false); }
+      if (!start || e.pointerId !== start.id) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y, dt = Date.now() - start.t;
+      const dist = Math.hypot(dx, dy);
+      if (!consumed && dist > 50 && dt < 450) {
+        if (Math.abs(dy) > Math.abs(dx)) (dy < 0 ? ref.current.jump : ref.current.kneel)();
+        else ref.current.dodge?.();
+      } else if (!consumed && dist < 14 && dt < 250) lastTap = { x: e.clientX, y: e.clientY, t: Date.now() };
+      start = null;
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, [enabled]);
+}
+
+/** POCKETS (old two-disc cluster, kept for reference): two round quick slots at the bottom right, primary (larger) and secondary. Icons only. Everything else lives in the SUITCASE. */
 function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: string | null; secondary: string | null }; active: number; onPick: (slot: number) => void; onSuitcase?: () => void }) {
   return (
     <div
@@ -182,7 +330,8 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
   );
 }
 
-export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard, onSuitcase, onQuickSlot , onDodge}: Props) {
+export { useCoarsePointer };
+export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard, onSuitcase, onQuickSlot, onDodge, extraItems, hasBriefcase }: Props) {
   const quickRef = useRef(onQuickSlot);
   quickRef.current = onQuickSlot;
   const suitRef = useRef(onSuitcase);
@@ -209,6 +358,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const [sneakOn, setSneakOn] = useState(false);
+  useFloorGestures(touch, { jump: () => input.pressJump(), kneel: () => input.pressKneel(), dodge: onDodge, sneak: () => setSneakOn(input.toggleSneak()), strike: onStrike, guard: onGuard });
   useGamepad(input, _canTurn, onExit);
   return (
     <>
@@ -217,40 +367,17 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
         data-testid="button-sim-menu"
         onClick={onExit}
         aria-label="Terminal link"
-        className="absolute right-3 top-3 z-20 grid h-11 w-11 place-items-center border sm:right-6 sm:top-5"
+        className={`absolute right-3 top-3 z-20 grid place-items-center border sm:right-6 sm:top-5 ${touch ? "h-9 w-9" : "h-11 w-11"}`}
         style={{ color: amber, background: "#000", borderColor: amber }}
       >
         {Icon.link}
       </button>
-      <PocketSlots onSuitcase={onSuitcase} items={pocketItems} active={active} onPick={(i) => { setActive(i); onUseItem?.(i); }} />
+      <WeaponWheel items={pocketItems} extra={extraItems ?? [null, null, null, null]} briefcase={!!hasBriefcase} active={active} onSuitcase={onSuitcase}
+        onUse={(i) => onUseItem?.(i)} onSwitch={(i) => setActive(i)} onPickExtra={(n) => { setActive(0); onQuickSlot?.(n); }} />
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">
             <Joystick input={input} />
-          </div>
-          <div
-            className="pointer-events-auto absolute right-6 flex items-end gap-3"
-            style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 100px)" }}
-          >
-            <div className="grid grid-cols-2 items-end gap-2">
-              <PadButton small testId="button-sim-jump" label="JUMP" onPress={() => input.pressJump()} />
-              <PadButton small testId="button-sim-knock" label="KNOCK" onPress={() => input.pressKnock()} />
-              <PadButton small testId="button-sim-kneel" label="KNEEL" onPress={() => input.pressKneel()} />
-              <PadButton small testId="button-sim-sneak" label="SNEAK" on={sneakOn} onPress={() => setSneakOn(input.toggleSneak())} />
-              {onDodge && <PadButton small testId="button-sim-dodge" label="DODGE" onPress={() => onDodge()} />}
-            </div>
-            <div className="flex flex-col items-center gap-3">
-              <button
-                type="button"
-                data-testid="button-sim-fight"
-                onPointerDown={(e) => { e.preventDefault(); onStrike?.(); const t = window.setTimeout(() => onGuard?.(true), 260); (e.currentTarget as HTMLButtonElement).dataset.t = String(t); }}
-                onPointerUp={(e) => { window.clearTimeout(Number((e.currentTarget as HTMLButtonElement).dataset.t)); onGuard?.(false); }}
-                onPointerCancel={() => onGuard?.(false)}
-                className="h-16 w-16 touch-none select-none rounded-full border-2 border-[#ff5a6e] bg-black/85 font-mono text-[11px] font-semibold tracking-wider"
-                style={{ color: "#ff5a6e" }}
-              >FIGHT</button>
-              <PadButton testId="button-sim-use" label="USE" onPress={() => input.pressInteract()} />
-            </div>
           </div>
         </div>
       )}
