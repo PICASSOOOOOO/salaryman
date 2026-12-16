@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARRIVAL, CORE_BLOCKS, LIFT_LOBBY, coreAreaTiles } from "./core";
-import { PLATE, makePlateRows } from "./tower-floors";
+import { suitesFor, unitGeom, PLATE, makePlateRows } from "./tower-floors";
 
 describe("building core", () => {
   const rows = makePlateRows();
@@ -33,10 +33,9 @@ describe("building core", () => {
       seen.add(key);
       q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }
-    for (const e of PLATE.upperEdges.slice(0, 4)) {
-      const mid = Math.floor((e + 1 + PLATE.upperEdges[PLATE.upperEdges.indexOf(e) + 1] - 1) / 2);
-      expect(seen.has(`${PLATE.walkX0},${mid}`)).toBe(true);
-      expect(seen.has(`${PLATE.walkX1},${mid}`)).toBe(true);
+    for (let i = 0; i < suitesFor(PLATE.upperEdges); i++) {
+      const u = unitGeom(i);
+      expect(seen.has(`${u.doorX},${u.doorY}`)).toBe(true);
     }
   });
 });

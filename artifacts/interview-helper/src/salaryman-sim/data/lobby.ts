@@ -2,7 +2,7 @@ import { floorFurnishing } from "./furnishing";
 import type { FloorData, SimProp } from "../engine/types";
 import { SHADOW_TOWER } from "./shadow-tower";
 
-import { DOOR_HALF, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, suitesFor, unitGeom, wallFixtures } from "./tower-floors";
+import { DOOR_HALF, doorHalf, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, suitesFor, unitGeom, wallFixtures } from "./tower-floors";
 import type { TowerFloorNpc } from "./tower-floors";
 import { CORE_BLOCKS, coreSprite, coreBlock } from "./core";
 
@@ -17,7 +17,7 @@ const MIDX = Math.floor(WIDTH / 2);
 const ENTRANCE_Y = HEIGHT - 1;
 /** The street entrance is grand: 24 tiles of glass doors, with plenty of room for the crowds in the building. */
 const ENTRANCE_HALF = 9;
-const WX = PLATE.walkX0 + 1;
+const WX = 96; // clear of the staggered fronts
 
 type Placement = { x: number; y: number; sprite: string; interaction?: SimProp["interaction"] };
 
@@ -48,8 +48,8 @@ const LOBBY_SIGNS: SimProp[] = Array.from({ length: suitesFor(PLATE.lobbyEdges) 
   const side = u.west ? "n" : "s";
   const hz = u.face === "n" || u.face === "s";
   return [
-    ...[-(DOOR_HALF + 1), DOOR_HALF + 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true, ...(shop ? {} : { interaction: "forrent" as const }) })),
-    ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY, !shop, hz),
+    ...[-(doorHalf(u) + 1), doorHalf(u) + 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true, ...(shop ? {} : { interaction: "forrent" as const }) })),
+    ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY, !shop, hz, doorHalf(u)),
   ];
 }).flat();
 

@@ -25,7 +25,23 @@ const WALK_X1 = 143;  // east inner suites' glass front
 const OUTER_X0 = 36, BACK_X0 = 44, BACK_X1 = 184, OUTER_X1 = 192;
 // eight rows of suites a side; a cross hall (y 19-23) along the north and a south hall (y 202-208) link every walkway,
 // so the service walkways wrap round to the other side. No more giant corner showrooms: the space is split into suites.
-const LOBBY_EDGES = [24, 46, 68, 90, 112, 134, 156, 178, 201] as const;
+// a west-east hall (y 113-117) runs through to the elevators and splits each side's eight rows into two sets of four
+const LOBBY_EDGES = [24, 46, 68, 90, 112, 118, 139, 160, 180, 201] as const;
+export const MID_HALL = [112, 118] as const;
+/** The rows of suites between the edges: every gap between two edges except the middle hall. */
+export const rowsOf = (edges: readonly number[]): Array<[number, number]> => edges.slice(0, -1).map((e, k): [number, number] => [e, edges[k + 1]]).filter(([a, b]) => !(a === MID_HALL[0] && b === MID_HALL[1]));
+const inMidHall = (y: number) => y > MID_HALL[0] && y < MID_HALL[1];
+/**
+ * Staggered fronts (user, Dec 16): the inner suites step back toward the middle hall, so the walkway opens into a
+ * slight diamond around the elevators. West glass front per row (north to south); the east side mirrors it.
+ */
+const FRONT_W = [95, 91, 87, 83, 83, 87, 91, 95] as const;
+export const frontX = (row: number, west: boolean) => { const f = FRONT_W[Math.max(0, Math.min(FRONT_W.length - 1, row))]; return west ? f : W - 1 - f; };
+/** The inner row's front at a tile row y, or null in a hall. */
+export function frontAtY(y: number, west: boolean, edges: readonly number[] = LOBBY_EDGES): number | null {
+  const k = rowsOf(edges).findIndex(([a, b]) => y >= a && y <= b);
+  return k < 0 ? null : frontX(k, west);
+}
 /** The south hall and the row of suites along the south wall (doors on the hall); the lobby keeps its middle open for the street doors. */
 const SOUTH_HALL_Y1 = 209;
 // every floor follows the lobby plan (user, Dec 16): six suites and a large corner suite a side (14 a floor); most businesses do not need much space; only the lobby has reception
@@ -38,13 +54,15 @@ const hs = (x0: number, x1: number, back: boolean): HSuite => back
   ? { x0, x1, y0: 1, y1: BACK.wall2 - 1, doorX: Math.floor((x0 + x1) / 2), doorY: BACK.wall2, face: "s" }
   : { x0, x1, y0: SOUTH_HALL_Y1 + 1, y1: 227, doorX: Math.floor((x0 + x1) / 2), doorY: SOUTH_HALL_Y1, face: "n" };
 // the corner lots are cut in two (user, Dec 16): small shops right in the building's corners
-const BACK_CORNERS: HSuite[] = [hs(1, 13, true), hs(15, 27, true), hs(29, 56, true), hs(172, 199, true), hs(201, 213, true), hs(215, 227, true)];
-const SOUTH_SIDES: HSuite[] = [hs(1, 13, false), hs(15, 27, false), hs(29, 55, false), hs(57, 84, false), hs(144, 171, false), hs(173, 199, false), hs(201, 213, false), hs(215, 227, false)];
+// cut in half, then in half again: four little lots in each corner
+const quarters = (x0: number, back: boolean) => [0, 1, 2, 3].map((k) => hs(x0 + k * 7, x0 + k * 7 + 5, back));
+const BACK_CORNERS: HSuite[] = [...quarters(1, true), hs(29, 56, true), hs(172, 199, true), ...quarters(200, true)];
+const SOUTH_SIDES: HSuite[] = [...quarters(1, false), hs(29, 55, false), hs(57, 84, false), hs(144, 171, false), hs(173, 199, false), ...quarters(200, false)];
 const SOUTH_MIDDLE: HSuite[] = [hs(86, 113, false), hs(115, 142, false)];
 const hSuites = (edges: readonly number[]) => [...BACK_CORNERS, ...SOUTH_SIDES, ...(edges === LOBBY_EDGES ? [] : SOUTH_MIDDLE)];
 /** The suites on an east-west wall, for the room map. */
 export const hSuiteRects = (lobby: boolean) => hSuites(lobby ? LOBBY_EDGES : UPPER_EDGES);
-export const suitesFor = (edges: readonly number[]) => 2 * (edges.length - 1) + 2 * (edges.length - 1) + hSuites(edges).length;
+export const suitesFor = (edges: readonly number[]) => 4 * rowsOf(edges).length + hSuites(edges).length;
 /** The corner showrooms now line up with the walkway wall. */
 const SHOW_X0 = WALK_X0;
 const SHOW_X1 = WALK_X1;
@@ -83,8 +101,8 @@ export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67"
 /** The sliding glass panels across a suite's doorway: they part when someone walks up and close behind them. */
 /** Vacant suites are locked: a keycard (`card:suite:<id>`) comes with a lease, a purchase, or a SHADOW SPACE tour. */
 export const suiteKey = (id: string) => `suite:${id}`;
-export function suiteDoors(id: string, x: number, doorY: number, locked = false, horizontal = false): SimProp[] {
-  return Array.from({ length: DOOR_HALF * 2 + 1 }, (_, k): SimProp => ({ id: `slide-${id}-${k}`, kind: "glass-door", sprite: horizontal ? "slidedoor-h" : "slidedoor-v", x: horizontal ? x - DOOR_HALF + k : x, y: horizontal ? doorY : doorY - DOOR_HALF + k, solid: true, interaction: "door", open: false, auto: true, ...(locked ? { lock: { method: "keycard" as const, key: suiteKey(id) } } : {}) }));
+export function suiteDoors(id: string, x: number, doorY: number, locked = false, horizontal = false, half = DOOR_HALF): SimProp[] {
+  return Array.from({ length: half * 2 + 1 }, (_, k): SimProp => ({ id: `slide-${id}-${k}`, kind: "glass-door", sprite: horizontal ? "slidedoor-h" : "slidedoor-v", x: horizontal ? x - half + k : x, y: horizontal ? doorY : doorY - half + k, solid: true, interaction: "door", open: false, auto: true, ...(locked ? { lock: { method: "keycard" as const, key: suiteKey(id) } } : {}) }));
 }
 
 export type UnitGeom = { index: number; west: boolean; outer: boolean; /** which way the door faces out of the suite */ face: "e" | "w" | "n" | "s"; x0: number; x1: number; y0: number; y1: number; doorX: number; doorY: number };
@@ -94,18 +112,20 @@ export type UnitGeom = { index: number; west: boolean; outer: boolean; /** which
  * east-west wall: the four back corners and the south row.
  */
 export function unitGeom(index: number, edges: readonly number[] = UPPER_EDGES): UnitGeom {
-  const per = edges.length - 1;
+  const rows = rowsOf(edges);
+  const per = rows.length;
   if (index < 2 * per) {
     const west = index < per;
     const row = index % per;
-    const y0 = edges[row] + 1, y1 = edges[row + 1] - 1;
-    return { index, west, outer: false, face: west ? "e" : "w", x0: west ? BACK_X0 + 1 : WALK_X1 + 1, x1: west ? WALK_X0 - 1 : BACK_X1 - 1, y0, y1, doorX: west ? WALK_X0 : WALK_X1, doorY: Math.floor((y0 + y1) / 2) };
+    const y0 = rows[row][0] + 1, y1 = rows[row][1] - 1;
+    const f = frontX(row, west);
+    return { index, west, outer: false, face: west ? "e" : "w", x0: west ? BACK_X0 + 1 : f + 1, x1: west ? f - 1 : BACK_X1 - 1, y0, y1, doorX: f, doorY: Math.floor((y0 + y1) / 2) };
   }
   if (index < 4 * per) {
     const k = index - 2 * per;
     const west = k < per;
     const row = k % per;
-    const y0 = edges[row] + 1, y1 = edges[row + 1] - 1;
+    const y0 = rows[row][0] + 1, y1 = rows[row][1] - 1;
     return { index, west, outer: true, face: west ? "e" : "w", x0: west ? 1 : OUTER_X1 + 1, x1: west ? OUTER_X0 - 1 : W - 2, y0, y1, doorX: west ? OUTER_X0 : OUTER_X1, doorY: Math.floor((y0 + y1) / 2) };
   }
   const h = hSuites(edges)[index - 4 * per] ?? hSuites(edges)[0];
@@ -114,12 +134,16 @@ export function unitGeom(index: number, edges: readonly number[] = UPPER_EDGES):
 /** The step from a suite's door into the suite, and along the door's wall. */
 export const inward = (u: UnitGeom): [number, number] => (u.face === "e" ? [-1, 0] : u.face === "w" ? [1, 0] : u.face === "n" ? [0, 1] : [0, -1]);
 const horizontalDoor = (u: UnitGeom) => u.face === "n" || u.face === "s";
+/** Narrow lots get a narrower door (three panels). */
+export const doorHalf = (u: UnitGeom) => (u.x1 - u.x0 < 10 ? 1 : DOOR_HALF);
 
 /** Where a shop front is glass: the walkway walls, the outer suites' fronts on the service walkways, and the east-west fronts. "v" runs north-south, "h" east-west. */
 export function glassFrontAt(x: number, y: number, lobby: boolean): "v" | "h" | null {
   const edges = lobby ? LOBBY_EDGES : UPPER_EDGES;
   const y0 = edges[0], y1 = edges[edges.length - 1];
-  if ((x === WALK_X0 || x === WALK_X1 || x === OUTER_X0 || x === OUTER_X1) && y > y0 && y < y1) return "v";
+  if ((x === OUTER_X0 || x === OUTER_X1) && y > y0 && y < y1 && !inMidHall(y)) return "v";
+  const fw = frontAtY(y, true, edges), fe = frontAtY(y, false, edges);
+  if ((x === fw || x === fe) && !rowsOf(edges).some(([a, b]) => y === a || y === b)) return "v";
   if ((y === BACK.wall2 || y === SOUTH_HALL_Y1) && hSuites(edges).some((h) => h.doorY === y && x > h.x0 && x < h.x1)) return "h";
   return null;
 }
@@ -136,7 +160,7 @@ export function officeRoom(u: UnitGeom): OfficeRoom {
 export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false): string[] {
   const edges = lobby ? LOBBY_EDGES : UPPER_EDGES;
   const rows = Array.from({ length: H }, () => Array.from({ length: W }, () => "."));
-  const set = (x: number, y: number, c: string) => { rows[y][x] = c; };
+  const set = (x: number, y: number, c: string) => { if (y >= 0 && y < H && x >= 0 && x < W) rows[y][x] = c; };
   for (let x = 0; x < W; x++) { set(x, 0, "#"); set(x, H - 1, "#"); }
   for (let y = 0; y < H; y++) { set(0, y, "#"); set(W - 1, y, "#"); }
   // the back strip's front wall (one opening by the restrooms), the short corridor's ends, and the back-corner suites
@@ -146,11 +170,15 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
   // the inner suites' glass fronts on the main walkway, the service walkways behind them, and the thin walls
   // between suites; the cross hall (north) and the south hall link every walkway
   const top = edges[0], bottom = edges[edges.length - 1];
-  for (const wx of [WALK_X0, WALK_X1]) for (let y = top; y <= bottom; y++) set(wx, y, "#");
-  for (const cx of [OUTER_X0, BACK_X0, BACK_X1, OUTER_X1]) for (let y = top; y <= bottom; y++) set(cx, y, "#");
+  // staggered glass fronts: each row's front, joined by short steps along the edges
+  rowsOf(edges).forEach(([a, b], k) => { for (const west of [true, false]) for (let y = a; y <= b; y++) set(frontX(k, west), y, "#"); });
+  for (const cx of [OUTER_X0, BACK_X0, BACK_X1, OUTER_X1]) for (let y = top; y <= bottom; y++) if (!inMidHall(y)) set(cx, y, "#");
   for (const e of edges) {
-    for (let x = 0; x <= WALK_X0; x++) if (x <= OUTER_X0 || x >= BACK_X0) set(x, e, "#");
-    for (let x = WALK_X1; x < W; x++) if (x <= BACK_X1 || x >= OUTER_X1) set(x, e, "#");
+    // how far this edge reaches: to the further-out front of the rows on either side of it
+    const ks = rowsOf(edges).map(([a, b], k) => (a === e || b === e ? k : -1)).filter((k) => k >= 0);
+    const fw = Math.max(...ks.map((k) => frontX(k, true))), fe = Math.min(...ks.map((k) => frontX(k, false)));
+    for (let x = 0; x <= fw; x++) if (x <= OUTER_X0 || x >= BACK_X0) set(x, e, "#");
+    for (let x = fe; x < W; x++) if (x <= BACK_X1 || x >= OUTER_X1) set(x, e, "#");
   }
   // the south row: its front wall on the south hall and the walls between its suites (the lobby keeps its middle open)
   for (const h of hSuites(edges)) {
@@ -159,7 +187,8 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
   }
   for (let i = 0; i < suitesFor(edges); i++) {
     const u = unitGeom(i, edges);
-    for (let d = -DOOR_HALF; d <= DOOR_HALF; d++) { if (horizontalDoor(u)) set(u.doorX + d, u.doorY, "+"); else set(u.doorX, u.doorY + d, "+"); }
+    const dh = doorHalf(u);
+    for (let d = -dh; d <= dh; d++) { if (horizontalDoor(u)) set(u.doorX + d, u.doorY, "+"); else set(u.doorX, u.doorY + d, "+"); }
   }
   for (const o of offices) {
     for (let x = o.x0; x <= o.x1; x++) { set(x, o.y0, "#"); set(x, o.y1, "#"); }
@@ -179,7 +208,7 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
       if (lobby && !LOBBY_SHOPS.some((l) => l.index === i)) continue;
       const u = unitGeom(i, edges);
       const [ix, iy] = inward(u);
-      if (horizontalDoor(u)) { const cy = u.doorY + iy * COUNTER_DEPTH; for (let x = u.doorX - COUNTER_HALF; x <= u.doorX + COUNTER_HALF; x++) set(x, cy, "R"); }
+      if (horizontalDoor(u)) { const cy = u.doorY + iy * COUNTER_DEPTH; for (let x = Math.max(u.x0, u.doorX - COUNTER_HALF); x <= Math.min(u.x1, u.doorX + COUNTER_HALF); x++) set(x, cy, "R"); }
       else { const cx = u.doorX + ix * COUNTER_DEPTH; for (let y = u.doorY - COUNTER_HALF; y <= u.doorY + COUNTER_HALF; y++) set(cx, y, "R"); }
     }
   }
@@ -226,9 +255,10 @@ export function wallFixtures(floorId: string, edges: readonly number[]): { props
   const restSeats: Array<{ x: number; y: number }> = [];
   const mk = (id: string, kind: string, sprite: string, x: number, y: number, interaction?: SimProp["interaction"]): SimProp => ({ id: `${id}-${floorId}`, kind, sprite, x, y, solid: true, ...(interaction ? { interaction } : {}) });
   // a machine bay on every other wall between suites
-  for (const e of edges.slice(1, edges === LOBBY_EDGES ? -2 : -1).filter((_, k) => k % 2 === 0)) {
+  for (const e of edges.slice(1, -1).filter((e) => !MID_HALL.includes(e as 112 | 118)).filter((_, k) => k % 2 === 0)) {
     for (const west of [true, false]) {
-      const x = west ? WALK_X0 + 1 : WALK_X1 - 1;
+      // against the further-out front of the two rows the bay spans
+      const x = west ? Math.max(frontAtY(e - 4, true, edges) ?? WALK_X0, frontAtY(e + 5, true, edges) ?? WALK_X0) + 1 : Math.min(frontAtY(e - 4, false, edges) ?? WALK_X1, frontAtY(e + 5, false, edges) ?? WALK_X1) - 1;
       const t = west ? "w" : "e";
       props.push(mk(`atm-${t}-${e}`, "atm", "atm-lobby", x, e - 4, "atm"));
       props.push(mk(`vend-${t}-${e}`, "vending", "vending-lobby", x, e - 2, "vending"));
@@ -258,7 +288,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   props.push(...fixtures.props);
   props.push(...coreMachines(floorId));
   const restSeats: Array<{ x: number; y: number }> = [...fixtures.restSeats];
-  for (const [px, py] of [[WALK_X0 + 1, LOBBY_EDGES[0] + 2], [WALK_X1 - 1, LOBBY_EDGES[0] + 2], [WALK_X0 + 1, 205], [WALK_X1 - 1, 205]]) props.push({ id: `hall-plant-${px}-${py}`, kind: "plant", sprite: "plant-west", x: px, y: py, solid: true });
+  for (const [px, py] of [[frontX(0, true) + 1, LOBBY_EDGES[0] + 2], [frontX(0, false) - 1, LOBBY_EDGES[0] + 2], [WALK_X0 + 1, 205], [WALK_X1 - 1, 205]]) props.push({ id: `hall-plant-${px}-${py}`, kind: "plant", sprite: "plant-west", x: px, y: py, solid: true });
   props.push(...floorFurnishing(floorId));
   const npcs: TowerFloorNpc[] = [];
   const offices: OfficeRoom[] = [];
@@ -266,11 +296,11 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     const u = unitInfo(floorId, i);
     const type = u.business ? u.business.type : "vacant";
     const side = u.west ? "n" : "s";
-    for (const dy of [-(DOOR_HALF + 1), DOOR_HALF + 1]) {
+    for (const dy of [-(doorHalf(u) + 1), doorHalf(u) + 1]) {
       const hz = u.face === "n" || u.face === "s";
       props.push({ id: `sign-${u.slotId}-${dy}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true, ...(u.business ? {} : { interaction: "forrent" as const }) });
     }
-    props.push(...suiteDoors(u.slotId, u.doorX, u.doorY, !u.business, u.face === "n" || u.face === "s"));
+    props.push(...suiteDoors(u.slotId, u.doorX, u.doorY, !u.business, u.face === "n" || u.face === "s", doorHalf(u)));
     if (u.business?.name === "Lumen Care Clinic") {
       // the recovery bed: where you wake after passing out (not solid, so you can step out of it)
       props.push({ id: `bed-${u.slotId}-clinic`, kind: "bed", sprite: "bed-hostel", x: CLINIC_SPAWN.x, y: CLINIC_SPAWN.y, solid: false });

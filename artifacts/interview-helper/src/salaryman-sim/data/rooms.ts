@@ -1,4 +1,4 @@
-import { PLATE, hSuiteRects } from "./tower-floors";
+import { MID_HALL, PLATE, frontAtY, frontX, hSuiteRects, rowsOf } from "./tower-floors";
 import { BACK } from "./core";
 
 /**
@@ -22,25 +22,26 @@ export function roomAt(x: number, y: number, edges: readonly number[] = EDGES): 
   if (ty < frontWall && tx >= BACK.x0 && tx <= BACK.x1) return { id: "corridor", x0: BACK.x0, x1: BACK.x1, y0: backWall, y1: frontWall };
   // the cross hall, the main walkway and the south hall are one open space
   const top = edges[0], bottom = edges[edges.length - 1];
-  if (ty < top || ty > bottom || (tx > walkX0 && tx < walkX1)) return { id: "walkway", x0: walkX0, x1: walkX1, y0: frontWall, y1: height };
-  const west = tx <= walkX0;
+  const fw = frontAtY(ty, true, edges) ?? walkX0, fe = frontAtY(ty, false, edges) ?? walkX1;
+  if (ty < top || ty > bottom || (ty > MID_HALL[0] && ty < MID_HALL[1]) || (tx > fw && tx < fe)) return { id: "walkway", x0: walkX0, x1: walkX1, y0: frontWall, y1: height };
+  const west = tx <= fw;
   const s = west ? "w" : "e";
-  const row = edges.findIndex((e, k) => k < edges.length - 1 && ty >= e && ty <= edges[k + 1]);
-  const r0 = row >= 0 ? edges[row] : top, r1 = row >= 0 ? edges[row + 1] : bottom;
+  const rows = rowsOf(edges);
+  const row = rows.findIndex(([a, b]) => ty >= a && ty <= b);
+  const r0 = row >= 0 ? rows[row][0] : top, r1 = row >= 0 ? rows[row][1] : bottom;
   // service walkway between the rows
   if (west ? tx > outerX0 && tx < backX0 : tx > backX1 && tx < outerX1) return { id: `${s}-service`, x0: west ? outerX0 : backX1, x1: west ? backX0 : outerX1, y0: top, y1: bottom };
   const outer = west ? tx <= outerX0 : tx >= outerX1;
   if (outer) return { id: `${s}o${row}${tx === outerX0 || tx === outerX1 ? "-door" : ""}`, x0: west ? 0 : outerX1, x1: west ? outerX0 : width, y0: r0, y1: r1 };
-  return { id: `${s}${row}${tx === walkX0 || tx === walkX1 ? "-door" : ""}`, x0: west ? backX0 : walkX1, x1: west ? walkX0 : backX1, y0: r0, y1: r1 };
+  return { id: `${s}${row}${tx === fw || tx === fe ? "-door" : ""}`, x0: west ? backX0 : fe, x1: west ? fw : backX1, y0: r0, y1: r1 };
 }
 
 /** Every closed room on the plate (not the walkways): the renderer lays a haze over each one you are not in. */
 export function plateRooms(edges: readonly number[] = EDGES): Array<{ x0: number; x1: number; y0: number; y1: number }> {
-  const { walkX0, walkX1, width, backWall, frontWall, outerX0, backX0, backX1, outerX1 } = PLATE;
+  const { width, backWall, frontWall, outerX0, backX0, backX1, outerX1 } = PLATE;
   const out = [{ x0: BACK.x0, x1: BACK.x1, y0: 0, y1: backWall }, { x0: BACK.x0, x1: BACK.x1, y0: backWall, y1: frontWall }];
-  for (let k = 0; k < edges.length - 1; k++) {
-    const y0 = edges[k], y1 = edges[k + 1];
-    out.push({ x0: 0, x1: outerX0, y0, y1 }, { x0: backX0, x1: walkX0, y0, y1 }, { x0: walkX1, x1: backX1, y0, y1 }, { x0: outerX1, x1: width, y0, y1 });
+  for (const [k, [y0, y1]] of rowsOf(edges).entries()) {
+    out.push({ x0: 0, x1: outerX0, y0, y1 }, { x0: backX0, x1: frontX(k, true), y0, y1 }, { x0: frontX(k, false), x1: backX1, y0, y1 }, { x0: outerX1, x1: width, y0, y1 });
   }
   for (const r of hSuiteRects(edges === PLATE.lobbyEdges)) out.push({ x0: r.x0 - 1, x1: r.x1 + 1, y0: Math.min(r.y0, r.doorY) - (r.doorY < r.y0 ? 0 : 1), y1: Math.max(r.y1, r.doorY) + (r.doorY > r.y1 ? 0 : 1) });
   return out;

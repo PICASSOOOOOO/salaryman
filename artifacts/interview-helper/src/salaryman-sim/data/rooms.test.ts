@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { roomAt, sameRoom } from "./rooms";
-import { PLATE } from "./tower-floors";
+import { PLATE, frontX } from "./tower-floors";
 
 describe("rooms are their own scenes", () => {
   it("a unit, the walkway, the corridor and a doorway are different rooms", () => {
     const unit = roomAt(60, 85);
-    expect(unit.x1).toBe(PLATE.walkX0);
+    expect(unit.x1).toBe(frontX(2, true));
     expect(roomAt(114, 185).id).toBe("walkway");
     expect(roomAt(114, 15).id).toBe("corridor");
-    expect(roomAt(PLATE.walkX0, 72).id.endsWith("-door")).toBe(true);
+    expect(roomAt(frontX(2, true), 79).id.endsWith("-door")).toBe(true);
     expect(roomAt(40, 90).id).toBe("w-service");
   });
   it("two units are separate; one unit is one room", () => {

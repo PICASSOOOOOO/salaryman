@@ -21,22 +21,22 @@ export function floorFurnishing(floorId: string): SimProp[] {
   for (const x of [106, 122]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 161));
   out.push(p("table-lounge-n", "table", "table-low", 114, 71));
   out.push(p("table-lounge-s", "table", "table-low", 114, 157));
-  for (const x of [88, 140]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 115, true, "cooler"));
-  for (const x of [88, 140]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 199));
+  for (const x of [86, 142]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 115, true, "cooler"));
+  for (const x of [100, 128]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 199));
   out.push(p("directory", "directory", "directory-board", 96, BACK.wall2 + 7, true, "directory"));
   out.push(p("table-n", "table", "table-low", 132, BACK.wall2 + 7));
   // the floor's radio sits on the west lounge; walk up and press F to switch it off or on
   if (floorHasRadio(floorId)) out.push(p("radio", "radio", "radio-lobby", RADIO_SPOT.x, RADIO_SPOT.y, true, "radio"));
   // the lobby gets proper guest seating: two lounges of facing sofas around a low table, near the street doors
   if (floorId === "01") {
-    for (const x of [93, 135]) {
+    for (const x of [100, 128]) {
       out.push(p(`guest-sofa-a-${x}`, "seating", "sofa-south", x, 184));
       out.push(p(`guest-table-${x}`, "table", "table-low", x, 188));
       out.push(p(`guest-sofa-b-${x}`, "seating", "sofa-north", x, 192));
       out.push(p(`guest-chair-${x}`, "seating", "chair-south", x + (x < 114 ? 6 : -6), 188));
     }
-    rug("rug-guest-w", "teal", 94, 188, 12, 14);
-    rug("rug-guest-e", "garnet", 134, 188, 12, 14);
+    rug("rug-guest-w", "teal", 102, 188, 12, 14);
+    rug("rug-guest-e", "garnet", 126, 188, 12, 14);
   }
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));
@@ -50,11 +50,11 @@ export function floorFurnishing(floorId: string): SimProp[] {
   rug("rug-service-e", "indigo", 188, 112, 5, 176);
   rug("rug-south-hall", "indigo", 114, 205, 200, 4);
   for (const y of [52, 84, 120, 180, 196]) {
-    out.push(p(`planter-w-${y}`, "planter", "planter-long", 89, y));
-    out.push(p(`planter-e-${y}`, "planter", "planter-long", 139, y));
+    out.push(p(`planter-w-${y}`, "planter", "planter-long", 99, y));
+    out.push(p(`planter-e-${y}`, "planter", "planter-long", 129, y));
   }
-  rug("rug-runner-w", "garnet", 94, 132, 3, 120);
-  rug("rug-runner-e", "garnet", 134, 132, 3, 120);
+  rug("rug-runner-w", "garnet", 98, 112, 3, 170);
+  rug("rug-runner-e", "garnet", 130, 112, 3, 170);
   rug("rug-corridor", "teal", 114, BACK.wall2 + 3, 30, 4);
   rug("rug-lounge-mid-w", "amber", 95, 132, 8, 10);
   rug("rug-lounge-mid-e", "plum", 133, 132, 8, 10);
@@ -66,7 +66,7 @@ export function floorFurnishing(floorId: string): SimProp[] {
   const hall = (word: string, x: number, y: number, k: number) => out.push(p(`hallsign-${word}-${k}`, "sign", `hallsign-${word}`, x, y, false));
   hall("north", 114, BACK.wall2 + 8, 0);
   hall("north", 40, BACK.wall2 + 3, 1); hall("north", 188, BACK.wall2 + 3, 2);
-  for (const [k, y] of [66, 114, 157, 195].entries()) { hall("west", 93, y, k); hall("east", 135, y, k); }
+  for (const [k, y] of [66, 115, 157, 195].entries()) { hall("west", 99, y, k); hall("east", 129, y, k); }
   hall("south", 114, 152, 0); hall("south", 96, 204, 1); hall("south", 132, 204, 2);
   // restrooms: a row of stalls along the back wall and sinks by the door. A stall is a real break (see TOILET_BREAK_MS).
   for (const id of ["restroom-n", "restroom-s"]) {
