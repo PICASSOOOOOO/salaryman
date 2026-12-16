@@ -16,6 +16,7 @@ import { Router, type Request, type Response } from "express";
 import { db, serviceListingsTable, serviceRatingsTable, bankAccountsTable, bankTransactionsTable, playerLedgerTable, cfSubmissionsTable, orgMembersTable, hasRoleAccess, type OrgRole } from "@workspace/db";
 import { getShadowTowerServiceTenant } from "@workspace/api-zod/shadow-tower";
 import { eq, and, desc, sql, or, isNull, lte, inArray } from "drizzle-orm";
+import { creditFiat } from "../lib/fiat-wallet";
 
 const router = Router();
 
@@ -272,7 +273,7 @@ router.post("/services/:id/claim", async (req: Request, res: Response) => {
 
     const result = await db.transaction(async (tx) => {
       const [row] = await tx.select().from(serviceListingsTable)
-        .where(eq(serviceListingsTable.id, id)).limit(1);
+        .where(eq(serviceListingsTable.id, id)).for("update").limit(1);
       if (!row) return { status: 404, body: { error: "listing not found" } };
       if (row.status !== "open") return { status: 409, body: { error: `listing is ${row.status}` } };
       if (row.posterUserId === userId) return { status: 400, body: { error: "cannot claim your own listing" } };
@@ -299,8 +300,9 @@ router.post("/services/:id/complete", async (req: Request, res: Response) => {
     const id = parseInt(String(req.params.id || ""), 10);
 
     const result = await db.transaction(async (tx) => {
+      // Lock the listing so two quick "complete" clicks cannot both pay out.
       const [row] = await tx.select().from(serviceListingsTable)
-        .where(eq(serviceListingsTable.id, id)).limit(1);
+        .where(eq(serviceListingsTable.id, id)).for("update").limit(1);
       if (!row) return { status: 404, body: { error: "listing not found" } };
       if (row.status !== "claimed") return { status: 409, body: { error: `listing is ${row.status}, not claimed` } };
       if (row.posterUserId !== userId) return { status: 403, body: { error: "only the poster can mark complete" } };
@@ -350,20 +352,15 @@ router.post("/services/:id/complete", async (req: Request, res: Response) => {
           benefitingOrgName: row.posterOrgName ?? null,
         });
       } else {
-        // Normal path: release escrow to claimer's bank checking account.
-        const claimerAcct = await getCheckingAccount(row.claimerUserId);
-        if (claimerAcct) {
-          const newBal = claimerAcct.balance + row.escrowFiat;
-          await tx.update(bankAccountsTable)
-            .set({ balance: newBal, updatedAt: new Date() })
-            .where(eq(bankAccountsTable.id, claimerAcct.id));
-          await tx.insert(bankTransactionsTable).values({
+        // Normal path: pay the claimer. creditFiat locks their wallet, opens one
+        // if they have none (so the pay is never lost), and is idempotent per gig.
+        if (row.escrowFiat > 0) {
+          await creditFiat(tx, {
             userId: row.claimerUserId,
-            accountId: claimerAcct.id,
+            amountFiat: row.escrowFiat,
             kind: "escrow_release",
             description: `ESCROW RELEASE: service gig #${id} — ${row.title.slice(0, 60)}`,
-            amount: row.escrowFiat,
-            balanceAfter: newBal,
+            idempotencyKey: `service-gig-${id}-complete`,
           });
         }
       }
@@ -398,7 +395,7 @@ router.post("/services/:id/dispute", async (req: Request, res: Response) => {
 
     const result = await db.transaction(async (tx) => {
       const [row] = await tx.select().from(serviceListingsTable)
-        .where(eq(serviceListingsTable.id, id)).limit(1);
+        .where(eq(serviceListingsTable.id, id)).for("update").limit(1);
       if (!row) return { status: 404, body: { error: "listing not found" } };
       if (row.status !== "claimed") return { status: 409, body: { error: `listing is ${row.status}` } };
       const isPoster = row.posterUserId === userId;
@@ -414,19 +411,13 @@ router.post("/services/:id/dispute", async (req: Request, res: Response) => {
       }
 
       // Return escrow to poster
-      const posterAcct = await getCheckingAccount(row.posterUserId);
-      if (posterAcct && row.escrowFiat > 0) {
-        const newBal = posterAcct.balance + row.escrowFiat;
-        await tx.update(bankAccountsTable)
-          .set({ balance: newBal, updatedAt: new Date() })
-          .where(eq(bankAccountsTable.id, posterAcct.id));
-        await tx.insert(bankTransactionsTable).values({
+      if (row.escrowFiat > 0) {
+        await creditFiat(tx, {
           userId: row.posterUserId,
-          accountId: posterAcct.id,
+          amountFiat: row.escrowFiat,
           kind: "escrow_return",
           description: `ESCROW RETURN (dispute): service gig #${id} — ${row.title.slice(0, 60)}`,
-          amount: row.escrowFiat,
-          balanceAfter: newBal,
+          idempotencyKey: `service-gig-${id}-dispute`,
         });
       }
 
@@ -452,7 +443,7 @@ router.post("/services/:id/cancel", async (req: Request, res: Response) => {
 
     const result = await db.transaction(async (tx) => {
       const [row] = await tx.select().from(serviceListingsTable)
-        .where(eq(serviceListingsTable.id, id)).limit(1);
+        .where(eq(serviceListingsTable.id, id)).for("update").limit(1);
       if (!row) return { status: 404, body: { error: "listing not found" } };
 
       // Allow: poster themselves, OR an org manager if this listing was posted under an org
@@ -473,19 +464,13 @@ router.post("/services/:id/cancel", async (req: Request, res: Response) => {
       }
 
       // Return escrow — always to the original POSTER, not the canceller
-      const acct = await getCheckingAccount(row.posterUserId);
-      if (acct && row.escrowFiat > 0) {
-        const newBal = acct.balance + row.escrowFiat;
-        await tx.update(bankAccountsTable)
-          .set({ balance: newBal, updatedAt: new Date() })
-          .where(eq(bankAccountsTable.id, acct.id));
-        await tx.insert(bankTransactionsTable).values({
+      if (row.escrowFiat > 0) {
+        await creditFiat(tx, {
           userId: row.posterUserId,
-          accountId: acct.id,
+          amountFiat: row.escrowFiat,
           kind: "escrow_return",
           description: `ESCROW RETURN (cancel): service gig #${id} — ${row.title.slice(0, 60)}`,
-          amount: row.escrowFiat,
-          balanceAfter: newBal,
+          idempotencyKey: `service-gig-${id}-cancel`,
         });
       }
 
