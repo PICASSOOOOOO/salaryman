@@ -3480,5 +3480,13 @@
     "changes": [
       "Header button reads THE OFFICE whenever signed in (desktop too)"
     ]
+  },
+  {
+    "version": "v43.8",
+    "date": "2026-12-16",
+    "commitHash": "7bcdfc177f8198de95478f3efc51ccdfd7b0e108",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
