@@ -26,3 +26,13 @@ describe("clinic bill and debt", () => {
     expect(accrueInterest(0, 1800, 10)).toBe(0);
   });
 });
+
+describe("pass out lock", () => {
+  it("counts down 15 minutes and then ends", async () => {
+    const { PASS_OUT_LOCK_MS, lockRemainingMs } = await import("./economy");
+    expect(PASS_OUT_LOCK_MS).toBe(900000);
+    expect(lockRemainingMs(1000 + PASS_OUT_LOCK_MS, 1000)).toBe(PASS_OUT_LOCK_MS);
+    expect(lockRemainingMs(1000, 5000)).toBe(0);
+    expect(lockRemainingMs(null, 5000)).toBe(0);
+  });
+});

@@ -36,7 +36,9 @@ import { enrollPlan, nextPayment, payPlan, quotePlan, tickPlan, PLAN_TERMS, type
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { meets, PLAYER_START_STATS } from "./data/stats";
+import { PASS_OUT_LOCK_MS } from "./data/economy";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
+import { PassedOut } from "./ui/PassedOut";
 import { rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -214,6 +216,9 @@ export default function SalarymanSimWidget() {
   const [bankFiat, setBankFiat] = useState(saved?.bank ?? 0);
   /** Owed to Banco Ombra. Only involuntary charges (like the clinic) can create it; it accrues interest. */
   const [debtFiat, setDebtFiat] = useState(saved?.debt ?? 0);
+  const [lockUntil, setLockUntil] = useState<number | null>(saved?.lockUntil ?? null);
+  const lockRef = useRef<number | null>(null);
+  lockRef.current = lockUntil;
   const [lease, setLease] = useState<Lease | null>(saved?.lease ?? null);
   const leaseRef = useRef<Lease | null>(null);
   leaseRef.current = lease;
@@ -227,7 +232,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -397,7 +402,8 @@ export default function SalarymanSimWidget() {
           quarterRef.current += turns;
           setViewQuarter(quarterRef.current);
         }
-        const userIntents = inputRef.current.drain(PLAYER_ID, USE_3D ? quarterRef.current : 0);
+        if (lockRef.current && lockRef.current > Date.now()) { inputRef.current.clear(); pathRef.current = []; }
+        const userIntents = lockRef.current && lockRef.current > Date.now() ? [] : inputRef.current.drain(PLAYER_ID, USE_3D ? quarterRef.current : 0);
         const userMove = userIntents.some((intent) => intent.type === "move");
         if (userMove) pathRef.current = [];
         const intents = [...userIntents];
@@ -478,6 +484,7 @@ export default function SalarymanSimWidget() {
             if (staminaRef.current <= 0) {
               // out of hearts: you collapse and wake at Lumen Care Clinic, fully rested, and the clinic bills you
               sfx.collapse();
+              setLockUntil(Date.now() + PASS_OUT_LOCK_MS);
               staminaRef.current = MAX_STAMINA;
               setStamina(MAX_STAMINA);
               pathRef.current = [];
@@ -681,6 +688,7 @@ export default function SalarymanSimWidget() {
         />
       )}
 
+      {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); flash("BACK ON YOUR FEET"); }} />}
       <LobbyHud
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}

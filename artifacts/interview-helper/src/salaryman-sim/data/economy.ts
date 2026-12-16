@@ -17,7 +17,10 @@ export const MS_PER_HEART_EARNED = 60 * 60 * 1000;
 export const fmtFiat = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 // ---- Clinic bill and debt (mirrors the server rules in .agents/memory/debt-payment-plans.md and routes/credit.ts) ----
-/** Placeholder price of a Lumen Care Clinic stay until the user sets it. */
+/** After passing out you rest at the clinic and cannot play for 15 minutes (real time). */
+export const PASS_OUT_LOCK_MS = 15 * 60 * 1000;
+export const lockRemainingMs = (lockUntil: number | null | undefined, now: number) => Math.max(0, (lockUntil ?? 0) - now);
+/** Price of a Lumen Care Clinic stay. */
 export const CLINIC_FEE_FIAT = 500;
 /** New players start at an average credit score until the credit system is wired in. */
 export const DEFAULT_CREDIT_SCORE = 680;
