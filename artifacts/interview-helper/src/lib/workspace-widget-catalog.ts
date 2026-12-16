@@ -16,6 +16,8 @@ export type WorkspaceWidgetFeature = {
   label: string;
   icon: Module["icon"];
   restrictedTo?: "admin" | "moderator";
+  /** One line under the label that says what it is. Only set where the label alone isn't clear. */
+  hint?: string;
 };
 
 export type WorkspaceWidgetGroup = {
@@ -176,7 +178,7 @@ const rawGroups: WorkspaceWidgetGroup[] = [
     id: "hemingway",
     label: "HEMINGWAY",
     features: [
-      moduleFeature("creative", "HEMINGWAY", "/creative/writer"),
+      { ...moduleFeature("creative", "HEMINGWAY", "/creative/writer"), hint: "WORD PROCESSOR" },
       standalone("workspace-notes", "/workspace/notepad", "NOTES", FileText),
       standalone("workspace-documents", "/business/documents", "DOCUMENTS", FileText),
     ],

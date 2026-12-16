@@ -102,6 +102,7 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
         id: feature.id,
         path: feature.path,
         label: feature.label,
+        hint: feature.hint,
         icon: feature.icon,
       }))
     : [
