@@ -21,6 +21,20 @@ export function floorFurnishing(floorId: string): SimProp[] {
   out.push(p("table-n", "table", "table-low", 149, BACK.wall2 + 6));
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));
+  // decor to break up the white floor: patterned rugs under the lounges and around the elevators, long planters of
+  // greenery down the walkway, and neon floor inlays along the shop fronts (rugs and inlays are flat: you walk over them)
+  const rug = (id: string, color: string, x: number, y: number, w: number, h: number) => out.push(p(id, "rug", `rug-${color}-${w}x${h}`, x, y, false));
+  rug("rug-lounge-nw", "garnet", 84, BACK.wall2 + 34, 14, 9);
+  rug("rug-lounge-ne", "teal", 156, BACK.wall2 + 34, 14, 9);
+  rug("rug-lounge-sw", "plum", 84, 170, 14, 9);
+  rug("rug-lounge-se", "amber", 156, 170, 14, 9);
+  rug("rug-core-n", "indigo", 120, 102, 34, 8);
+  rug("rug-core-s", "indigo", 120, 140, 34, 8);
+  for (const y of [55, 88, 152, 190, 222]) {
+    out.push(p(`planter-w-${y}`, "planter", "planter-long", 92, y));
+    out.push(p(`planter-e-${y}`, "planter", "planter-long", 148, y));
+  }
+  for (const x of [66, 175]) out.push(p(`inlay-${x}`, "inlay", x < 120 ? "inlay-magenta" : "inlay-cyan", x, 139, false));
   // restrooms: a row of stalls along the back wall and sinks by the door. A stall is a real break (see TOILET_BREAK_MS).
   for (const id of ["restroom-n", "restroom-s"]) {
     const b = coreBlock(id);

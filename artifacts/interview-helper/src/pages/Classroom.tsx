@@ -23,10 +23,10 @@ import { translateText } from '@/lib/translate';
 import { getCurrentLanguage } from '@/i18n';
 import { useFeatureLabel } from '@/hooks/use-feature-label';
 
-const CRT = '#38bdf8';
+const CRT = '#0369a1';
 const FONT = "var(--font-sans)";
-/** The page is drawn in light text, so it needs its own dark ground; on the cream theme it was unreadable. */
-const PAGE_BG: React.CSSProperties = { background: '#0b0d12', minHeight: '100%', color: 'rgba(228,228,231,0.9)' };
+/** White page, black text (user, Dec 16). */
+const PAGE_BG: React.CSSProperties = { background: '#ffffff', minHeight: '100%', color: '#111114' };
 
 interface ClassroomSummary {
   id: number;
@@ -61,14 +61,14 @@ const LEARN_TOOLS = [
 ];
 
 const inputStyle: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',
-  color: 'rgba(228,228,231,0.9)', fontFamily: FONT, fontSize: '0.85rem',
+  background: '#ffffff', border: '1px solid rgba(0,0,0,0.25)',
+  color: 'rgba(17,17,20,0.9)', fontFamily: FONT, fontSize: '0.85rem',
   padding: '10px 12px', outline: 'none', width: '100%', borderRadius: 6,
 };
 
 const primaryBtn: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 16px',
-  background: CRT, color: '#04121c', border: 'none', borderRadius: 6,
+  background: CRT, color: '#ffffff', border: 'none', borderRadius: 6,
   fontFamily: FONT, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer',
 };
 
@@ -103,7 +103,7 @@ export default function Classroom() {
 
   if (!isAuthenticated) {
     return (
-      <div style={{ ...PAGE_BG, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, color: 'rgba(228,228,231,0.9)' }}>
+      <div style={{ ...PAGE_BG, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, color: 'rgba(17,17,20,0.9)' }}>
         <div style={{ textAlign: 'center' }}>
           <GraduationCap size={40} color={CRT} style={{ marginBottom: 16 }} />
           <h1 style={{ color: CRT, fontSize: '1.2rem', marginBottom: 8 }}>{label.toUpperCase()}</h1>
@@ -181,7 +181,7 @@ function ClassroomList({
   }, [joinCode, joining, onChanged]);
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '28px 20px', fontFamily: FONT, color: 'rgba(228,228,231,0.9)' }}>
+    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '28px 20px', fontFamily: FONT, color: 'rgba(17,17,20,0.9)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
         <GraduationCap size={26} color={CRT} />
         <h1 style={{ color: CRT, fontSize: '1.4rem', letterSpacing: '0.06em', margin: 0 }}>{label.toUpperCase()}</h1>
@@ -189,7 +189,7 @@ function ClassroomList({
       <p style={{ fontSize: '0.82rem', opacity: 0.6, marginBottom: 24 }}>Host live sessions, join with a code, collaborate with an embedded assistant.</p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, marginBottom: 28 }}>
-        <div style={{ border: '1px solid rgba(56,189,248,0.25)', borderRadius: 8, background: 'rgba(56,189,248,0.04)', padding: 18 }}>
+        <div style={{ border: '1px solid rgba(3,105,161,0.25)', borderRadius: 8, background: 'rgba(3,105,161,0.04)', padding: 18 }}>
           <div style={{ color: CRT, fontSize: '0.82rem', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}><Plus size={15} /> CREATE A {label.toUpperCase()}</div>
           <input style={{ ...inputStyle, marginBottom: 10 }} placeholder={`${label} name`} value={name} onChange={(e) => setName(e.target.value)} />
           <input style={{ ...inputStyle, marginBottom: 12 }} placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -198,7 +198,7 @@ function ClassroomList({
           </button>
         </div>
 
-        <div style={{ border: '1px solid rgba(56,189,248,0.25)', borderRadius: 8, background: 'rgba(56,189,248,0.04)', padding: 18 }}>
+        <div style={{ border: '1px solid rgba(3,105,161,0.25)', borderRadius: 8, background: 'rgba(3,105,161,0.04)', padding: 18 }}>
           <div style={{ color: CRT, fontSize: '0.82rem', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}><LogIn size={15} /> JOIN WITH A CODE</div>
           <input
             style={{ ...inputStyle, marginBottom: 12, letterSpacing: '0.2em', textTransform: 'uppercase' }}
@@ -227,20 +227,20 @@ function ClassroomList({
               key={c.id}
               onClick={() => onOpen(c.id)}
               style={{
-                textAlign: 'left', border: '1px solid rgba(56,189,248,0.2)', borderRadius: 8,
-                background: 'rgba(255,255,255,0.02)', padding: 16, cursor: 'pointer', color: 'inherit', fontFamily: FONT,
+                textAlign: 'left', border: '1px solid rgba(3,105,161,0.2)', borderRadius: 8,
+                background: 'rgba(0,0,0,0.02)', padding: 16, cursor: 'pointer', color: 'inherit', fontFamily: FONT,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ color: 'rgba(228,228,231,0.95)', fontSize: '0.95rem', fontWeight: 600 }}>{c.name}</span>
+                <span style={{ color: 'rgba(17,17,20,0.95)', fontSize: '0.95rem', fontWeight: 600 }}>{c.name}</span>
                 <ChevronRight size={16} color={CRT} />
               </div>
               {c.description && <p style={{ fontSize: '0.74rem', opacity: 0.6, margin: '6px 0 10px' }}>{c.description}</p>}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
                 <span style={{
                   fontSize: '0.62rem', padding: '2px 8px', borderRadius: 99,
-                  background: c.myRole === 'teacher' ? 'rgba(56,189,248,0.15)' : 'rgba(255,255,255,0.06)',
-                  color: c.myRole === 'teacher' ? CRT : 'rgba(228,228,231,0.6)',
+                  background: c.myRole === 'teacher' ? 'rgba(3,105,161,0.15)' : 'rgba(0,0,0,0.06)',
+                  color: c.myRole === 'teacher' ? CRT : 'rgba(17,17,20,0.6)',
                 }}>{c.myRole.toUpperCase()}</span>
                 {c.liveActive && <span style={{ fontSize: '0.62rem', color: '#f87171' }}>● LIVE</span>}
               </div>
@@ -274,7 +274,7 @@ function ClassroomView({ classroomId, onBack }: { classroomId: number; onBack: (
 
   if (loading) return <div style={{ padding: 40, color: CRT, fontFamily: FONT }}><Loader2 className="animate-spin" /></div>;
   if (!detail) return (
-    <div style={{ padding: 40, fontFamily: FONT, color: 'rgba(228,228,231,0.8)' }}>
+    <div style={{ padding: 40, fontFamily: FONT, color: 'rgba(17,17,20,0.8)' }}>
       <button onClick={onBack} style={{ ...primaryBtn, marginBottom: 16 }}><ArrowLeft size={14} /> Back</button>
       <div>Couldn't load this classroom (you may not be a member).</div>
     </div>
@@ -305,7 +305,7 @@ function ClassroomView({ classroomId, onBack }: { classroomId: number; onBack: (
   ];
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 20px', fontFamily: FONT, color: 'rgba(228,228,231,0.9)' }}>
+    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 20px', fontFamily: FONT, color: 'rgba(17,17,20,0.9)' }}>
       <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', color: CRT, fontFamily: FONT, fontSize: '0.78rem', cursor: 'pointer', marginBottom: 14, padding: 0 }}>
         <ArrowLeft size={14} /> All classrooms
       </button>
@@ -316,8 +316,8 @@ function ClassroomView({ classroomId, onBack }: { classroomId: number; onBack: (
             <h1 style={{ color: CRT, fontSize: '1.3rem', margin: 0 }}>{c.name}</h1>
             <span style={{
               fontSize: '0.62rem', padding: '2px 8px', borderRadius: 99,
-              background: isTeacher ? 'rgba(56,189,248,0.15)' : 'rgba(255,255,255,0.06)',
-              color: isTeacher ? CRT : 'rgba(228,228,231,0.6)',
+              background: isTeacher ? 'rgba(3,105,161,0.15)' : 'rgba(0,0,0,0.06)',
+              color: isTeacher ? CRT : 'rgba(17,17,20,0.6)',
             }}>{detail.myRole.toUpperCase()}</span>
           </div>
           {c.description && <p style={{ fontSize: '0.8rem', opacity: 0.6, margin: '6px 0 0' }}>{c.description}</p>}
@@ -327,7 +327,7 @@ function ClassroomView({ classroomId, onBack }: { classroomId: number; onBack: (
           <CurrencySelector />
           <button
             onClick={() => { navigator.clipboard?.writeText(c.joinCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(56,189,248,0.3)', background: 'rgba(56,189,248,0.06)', color: CRT, borderRadius: 6, padding: '8px 12px', fontFamily: FONT, fontSize: '0.85rem', cursor: 'pointer', letterSpacing: '0.15em' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(3,105,161,0.3)', background: 'rgba(3,105,161,0.06)', color: CRT, borderRadius: 6, padding: '8px 12px', fontFamily: FONT, fontSize: '0.85rem', cursor: 'pointer', letterSpacing: '0.15em' }}
             title="Copy join code"
           >
             {copied ? <Check size={14} /> : <Copy size={14} />} {c.joinCode}
@@ -335,14 +335,14 @@ function ClassroomView({ classroomId, onBack }: { classroomId: number; onBack: (
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid rgba(56,189,248,0.15)', marginBottom: 18, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid rgba(3,105,161,0.15)', marginBottom: 18, flexWrap: 'wrap' }}>
         {tabs.filter((t) => t.show).map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
             style={{
               padding: '8px 14px', background: 'none', border: 'none', borderBottom: tab === t.id ? `2px solid ${CRT}` : '2px solid transparent',
-              color: tab === t.id ? CRT : 'rgba(228,228,231,0.55)', fontFamily: FONT, fontSize: '0.76rem', cursor: 'pointer', letterSpacing: '0.05em',
+              color: tab === t.id ? CRT : 'rgba(17,17,20,0.55)', fontFamily: FONT, fontSize: '0.76rem', cursor: 'pointer', letterSpacing: '0.05em',
             }}
           >{t.label}</button>
         ))}
@@ -422,7 +422,7 @@ function LessonsTab({ detail, isTeacher, onChanged }: { detail: ClassroomDetail;
   return (
     <div>
       {isTeacher && (
-        <div style={{ border: '1px solid rgba(56,189,248,0.2)', borderRadius: 8, background: 'rgba(56,189,248,0.04)', padding: 16, marginBottom: 18 }}>
+        <div style={{ border: '1px solid rgba(3,105,161,0.2)', borderRadius: 8, background: 'rgba(3,105,161,0.04)', padding: 16, marginBottom: 18 }}>
           <div style={{ color: CRT, fontSize: '0.78rem', marginBottom: 10 }}>NEW LESSON / MATERIAL</div>
           <input style={{ ...inputStyle, marginBottom: 10 }} placeholder="Lesson title" value={title} onChange={(e) => setTitle(e.target.value)} />
           <textarea style={{ ...inputStyle, marginBottom: 10, resize: 'vertical' }} rows={4} placeholder="Lesson content / notes…" value={body} onChange={(e) => setBody(e.target.value)} />
@@ -438,9 +438,9 @@ function LessonsTab({ detail, isTeacher, onChanged }: { detail: ClassroomDetail;
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {detail.lessons.map((l) => (
-            <div key={l.id} style={{ border: '1px solid rgba(56,189,248,0.15)', borderRadius: 8, padding: 14, background: 'rgba(255,255,255,0.02)' }}>
+            <div key={l.id} style={{ border: '1px solid rgba(3,105,161,0.15)', borderRadius: 8, padding: 14, background: 'rgba(0,0,0,0.02)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(228,228,231,0.95)', fontSize: '0.92rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(17,17,20,0.95)', fontSize: '0.92rem' }}>
                   <BookOpen size={15} color={CRT} /> {l.title}
                 </div>
                 {isTeacher && (
@@ -463,8 +463,8 @@ function LessonsReadonly({ lessons }: { lessons: Lesson[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {lessons.map((l) => (
-        <div key={l.id} style={{ border: '1px solid rgba(56,189,248,0.15)', borderRadius: 8, padding: 12, background: 'rgba(255,255,255,0.02)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(228,228,231,0.95)', fontSize: '0.86rem' }}>
+        <div key={l.id} style={{ border: '1px solid rgba(3,105,161,0.15)', borderRadius: 8, padding: 12, background: 'rgba(0,0,0,0.02)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(17,17,20,0.95)', fontSize: '0.86rem' }}>
             <BookOpen size={14} color={CRT} /> {l.title}
           </div>
           {l.body && <div style={{ marginTop: 6 }}><Translatable text={l.body} style={{ fontSize: '0.76rem', opacity: 0.75, lineHeight: 1.5, margin: 0 }} /></div>}
@@ -496,7 +496,7 @@ function TranslatorScratch() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span style={{ color: CRT, fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Languages size={14} /> TRANSLATOR</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ display: 'inline-flex', border: '1px solid rgba(56,189,248,0.25)', borderRadius: 6, overflow: 'hidden' }}>
+          <span style={{ display: 'inline-flex', border: '1px solid rgba(3,105,161,0.25)', borderRadius: 6, overflow: 'hidden' }}>
             {([['language', 'LANGUAGE'], ['grey', GREY.name.toUpperCase()]] as const).map(([m, label]) => (
               <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
                 style={{ padding: '2px 8px', fontSize: '0.62rem', fontWeight: 700, color: mode === m ? '#0b1020' : CRT, background: mode === m ? CRT : 'transparent', border: 'none', cursor: 'pointer' }}>
@@ -519,7 +519,7 @@ function TranslatorScratch() {
       </button>
       {err && <div style={{ color: '#f87171', fontSize: '0.72rem' }}>Translation unavailable.</div>}
       {out && (
-        <div style={{ border: '1px solid rgba(56,189,248,0.18)', borderRadius: 6, background: 'rgba(56,189,248,0.03)', padding: 12, fontSize: '0.82rem', lineHeight: 1.5, whiteSpace: 'pre-wrap', overflow: 'auto' }}>{out}</div>
+        <div style={{ border: '1px solid rgba(3,105,161,0.18)', borderRadius: 6, background: 'rgba(3,105,161,0.03)', padding: 12, fontSize: '0.82rem', lineHeight: 1.5, whiteSpace: 'pre-wrap', overflow: 'auto' }}>{out}</div>
       )}
       </>)}
     </div>
@@ -567,8 +567,8 @@ function ToolsTab({
             <Link key={t.path} href={t.path}>
               <a style={{
                 display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', padding: 14,
-                border: '1px solid rgba(56,189,248,0.2)', borderRadius: 8, background: 'rgba(255,255,255,0.02)',
-                color: 'rgba(228,228,231,0.9)', textDecoration: 'none', fontFamily: FONT, fontSize: '0.78rem',
+                border: '1px solid rgba(3,105,161,0.2)', borderRadius: 8, background: 'rgba(0,0,0,0.02)',
+                color: 'rgba(17,17,20,0.9)', textDecoration: 'none', fontFamily: FONT, fontSize: '0.78rem',
               }}>
                 <t.icon size={18} color={CRT} /> {t.label}
               </a>
@@ -583,18 +583,18 @@ function ToolsTab({
           <div style={{ color: CRT, fontSize: '0.78rem', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}><Users size={14} /> MEMBERS</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {members.map((m) => (
-              <div key={m.userId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 12px', border: '1px solid rgba(56,189,248,0.12)', borderRadius: 6, background: 'rgba(255,255,255,0.02)' }}>
+              <div key={m.userId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 12px', border: '1px solid rgba(3,105,161,0.12)', borderRadius: 6, background: 'rgba(0,0,0,0.02)' }}>
                 <span style={{ fontSize: '0.8rem' }}>
                   {m.displayName || m.userId.slice(0, 8)}
-                  <span style={{ marginLeft: 8, fontSize: '0.62rem', color: m.role === 'teacher' ? CRT : 'rgba(228,228,231,0.5)' }}>{m.role.toUpperCase()}</span>
+                  <span style={{ marginLeft: 8, fontSize: '0.62rem', color: m.role === 'teacher' ? CRT : 'rgba(17,17,20,0.5)' }}>{m.role.toUpperCase()}</span>
                 </span>
                 {isTeacher && m.role !== 'teacher' && (
-                  <button onClick={() => void setRole(m.userId, 'teacher')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: '1px solid rgba(56,189,248,0.3)', color: CRT, borderRadius: 5, padding: '4px 8px', fontFamily: FONT, fontSize: '0.66rem', cursor: 'pointer' }}>
+                  <button onClick={() => void setRole(m.userId, 'teacher')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: '1px solid rgba(3,105,161,0.3)', color: CRT, borderRadius: 5, padding: '4px 8px', fontFamily: FONT, fontSize: '0.66rem', cursor: 'pointer' }}>
                     <UserCog size={12} /> Make teacher
                   </button>
                 )}
                 {isTeacher && m.role === 'teacher' && m.displayName && (
-                  <button onClick={() => void setRole(m.userId, 'student')} style={{ background: 'none', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(228,228,231,0.55)', borderRadius: 5, padding: '4px 8px', fontFamily: FONT, fontSize: '0.66rem', cursor: 'pointer' }}>
+                  <button onClick={() => void setRole(m.userId, 'student')} style={{ background: 'none', border: '1px solid rgba(0,0,0,0.12)', color: 'rgba(17,17,20,0.55)', borderRadius: 5, padding: '4px 8px', fontFamily: FONT, fontSize: '0.66rem', cursor: 'pointer' }}>
                     Demote
                   </button>
                 )}
@@ -646,7 +646,7 @@ function WorkTab({ classroomId, isTeacher, lessons }: { classroomId: number; isT
       {isTeacher && <PlagiarismChecker classroomId={classroomId} />}
 
       {!isTeacher && (
-        <div style={{ border: '1px solid rgba(56,189,248,0.2)', borderRadius: 8, background: 'rgba(56,189,248,0.04)', padding: 16 }}>
+        <div style={{ border: '1px solid rgba(3,105,161,0.2)', borderRadius: 8, background: 'rgba(3,105,161,0.04)', padding: 16 }}>
           <div style={{ color: CRT, fontSize: '0.78rem', marginBottom: 10 }}>SUBMIT WORK</div>
           <input style={{ ...inputStyle, marginBottom: 10 }} placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
           {lessons.length > 0 && (

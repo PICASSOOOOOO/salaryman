@@ -94,6 +94,7 @@ export function isWalkable(floor: Floor, x: number, y: number): boolean {
 /** How many extra tiles a wide prop blocks on each side of its centre tile (its model is wider than one tile). */
 export function propHalfWidth(sprite: string): number {
   if (sprite.startsWith("reception")) return 3;
+  if (sprite.startsWith("planter")) return 2;
   if (sprite.startsWith("bench") || sprite.startsWith("sofa") || sprite.startsWith("desk") || sprite.startsWith("car")) return 1;
   return 0;
 }

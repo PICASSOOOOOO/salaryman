@@ -109,6 +109,27 @@ function box(w: number, h: number, d: number, m: THREE.Material) {
 }
 
 /** One unique model per object kind, built from simple shapes. */
+const RUG_COLORS: Record<string, [string, string, string]> = {
+  garnet: ["#6e1a26", "#c9963a", "#3a0d14"], teal: ["#0f5a5a", "#d6c38a", "#063232"], plum: ["#4a1d4f", "#e2a6d8", "#260c29"],
+  amber: ["#8a5412", "#f2d38a", "#4a2c08"], indigo: ["#1d2460", "#9ad8ff", "#0d1133"],
+};
+const rugCache = new Map<string, THREE.Texture>();
+function rugTexture(color: string): THREE.Texture {
+  const hit = rugCache.get(color);
+  if (hit) return hit;
+  const [field, trim, dark] = RUG_COLORS[color] ?? RUG_COLORS.garnet;
+  const cv = document.createElement("canvas"); cv.width = 128; cv.height = 96;
+  const c = cv.getContext("2d")!;
+  c.fillStyle = trim; c.fillRect(0, 0, 128, 96);
+  c.fillStyle = dark; c.fillRect(5, 5, 118, 86);
+  c.fillStyle = field; c.fillRect(9, 9, 110, 78);
+  c.fillStyle = trim;
+  for (let x = 20; x < 120; x += 22) for (let y = 22; y < 90; y += 26) { c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 8, y); c.lineTo(x, y + 8); c.lineTo(x - 8, y); c.fill(); }
+  const t = new THREE.CanvasTexture(cv);
+  rugCache.set(color, t);
+  return t;
+}
+
 function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   const k = o.spriteKey;
   const g = new THREE.Group();
@@ -251,6 +272,29 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const plat = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.12, 32), mat(0x1a1d26, NEON.cyan, 0.25));
     plat.position.y = 0.06;
     g.add(plat);
+  } else if (k.startsWith("rug-")) {
+    // a patterned rug: border, field and a repeating diamond, flat on the floor
+    const m = /^rug-(\w+)-(\d+)x(\d+)$/.exec(k);
+    const [w, h] = m ? [Number(m[2]), Number(m[3])] : [8, 6];
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: rugTexture(m?.[1] ?? "garnet"), roughness: 0.95 }));
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = 0.02;
+    g.add(plane);
+  } else if (k === "planter-long") {
+    // a long concrete planter overflowing with green
+    const bed = box(5, 0.7, 1.3, mat(0x3a3f48));
+    bed.position.y = 0.35;
+    g.add(bed);
+    for (let i = -2; i <= 2; i++) {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.55 + (i & 1) * 0.15, 7, 5), mat(0x1f6b34, 0x0b3a18, 0.6));
+      leaf.position.set(i * 0.95, 1.0 + (i & 1) * 0.2, 0);
+      g.add(leaf);
+    }
+  } else if (k.startsWith("inlay-")) {
+    // a neon line set into the floor along the shop fronts
+    const strip = box(0.25, 0.03, 200, mat(0x000000, k.endsWith("magenta") ? NEON.magenta : NEON.cyan, 1.3));
+    strip.position.y = 0.02;
+    g.add(strip);
   } else if (k.startsWith("plant")) {
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.7, 10), mat(0x5a4636));
     pot.position.y = 0.35;
@@ -581,6 +625,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.9;
+    // shadows from the ceiling lights: one shadow-casting key light hangs at the fixture nearest the player
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
     renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
@@ -629,7 +676,26 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: propsRef.current.bright ? 0xd8d8d8 : 0xffffff, roughness: 0.9, metalness: 0.05 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, H / 2);
+    floor.receiveShadow = true;
     scene.add(floor);
+    const keyLight = new THREE.DirectionalLight(0xfff2dd, 1.6);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.left = -16; keyLight.shadow.camera.right = 16;
+    keyLight.shadow.camera.top = 16; keyLight.shadow.camera.bottom = -16;
+    keyLight.shadow.camera.near = 1; keyLight.shadow.camera.far = 40;
+    keyLight.shadow.bias = -0.0008;
+    keyLight.shadow.radius = 4;
+    scene.add(keyLight, keyLight.target);
+    // a second fixture throws a second, fainter shadow in another direction, like a real room with several lights
+    // (phones keep one shadow-casting light for speed)
+    const fillLight = keyLight.clone() as THREE.DirectionalLight;
+    fillLight.intensity = 0.9;
+    fillLight.shadow = keyLight.shadow.clone();
+    fillLight.castShadow = window.innerWidth >= 700;
+    scene.add(fillLight, fillLight.target);
+    /** Everything solid casts a shadow under the lights; flat things (rugs, inlays) only take them. */
+    const shade = (o: THREE.Object3D, cast = true) => o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.castShadow = cast; c.receiveShadow = true; } });
 
     if (!propsRef.current.bright) {
       // lobby identity: a lit runner from the entrance to reception, floor inlay at the lifts, wall sconces
@@ -687,6 +753,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         const h = south ? 0.4 : low ? 1.5 : WALL_H;
         const w = box(1, h, 1, wallM);
+        w.castShadow = true; w.receiveShadow = true;
         w.position.set(x + 0.5, h / 2, y + 0.5);
         scene.add(w);
         if (low) {
@@ -794,6 +861,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         if (existing) scene.remove(existing);
         const m = buildProp(o);
+        shade(m, !/^(rug|inlay|exit-sign)/.test(o.spriteKey));
         if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");
         propMeshes.set(key, m);
         scene.add(m);
@@ -824,6 +892,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         r.group.position.set(a.x + 0.5, 0, a.y + 0.5);
         rigs.set(id, r);
+        shade(r.group);
         scene.add(r.group);
       }
       r.target.set(a.x + 0.5, 0, a.y + 0.5);
@@ -1074,6 +1143,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       neonA.position.set(pp.x - 6, 5, pp.z + 4);
       neonB.position.set(pp.x + 6, 5, pp.z - 4);
       if (bigFloor) lightFixtures(pp.x, pp.z);
+      {
+        // the key light sits at the ceiling fixture nearest the player (fixtures every 10 tiles), so shadows fall away from it
+        const fx = Math.round((pp.x - 5) / 10) * 10 + 5, fz = Math.round((pp.z - 5) / 10) * 10 + 5;
+        keyLight.position.set(fx, 16, fz - 4);
+        keyLight.target.position.set(pp.x, 0, pp.z);
+        // the next fixture over, on the other side of the player, gives the second shadow
+        const ox = pp.x >= fx ? fx + 10 : fx - 10, oz = pp.z >= fz ? fz + 10 : fz - 10;
+        fillLight.position.set(ox, 14, oz);
+        fillLight.target.position.set(pp.x, 0, pp.z);
+      }
       if (towerLights.cool.length) {
         const cx = Math.round(pp.x / 14) * 14;
         towerLights.cool.forEach((l, i) => l.position.set(Math.min(W - 4, Math.max(8, cx + (i - 3) * 14)), 3, H / 2));
