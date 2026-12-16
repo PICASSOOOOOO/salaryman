@@ -11,7 +11,7 @@ export function floorFurnishing(floorId: string): SimProp[] {
   const out: SimProp[] = [];
   for (const x of [99, 184]) out.push(p(`sofa-n-${x}`, "seating", "sofa-north", x, BACK.wall2 + 40));
   for (const x of [99, 184]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 200));
-  for (const x of [87, 196]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 142));
+  for (const x of [87, 196]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 142, true, "cooler"));
   for (const x of [83, 200]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 278));
   out.push(p("directory", "directory", "directory-board", 109, BACK.wall2 + 7, true, "directory"));
   out.push(p("table-n", "table", "table-low", 175, BACK.wall2 + 7));

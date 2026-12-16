@@ -700,6 +700,13 @@ export default function SalarymanSimWidget() {
                 flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
                 saveNow();
               }
+            } else if (target?.interaction === "cooler") {
+              // free water: refill an empty bottle, or take a sip
+              const pk = pocketRef.current;
+              const key = pk.primary === "EMPTY BOTTLE" ? "primary" : pk.secondary === "EMPTY BOTTLE" ? "secondary" : null;
+              if (key) { setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash("BOTTLE REFILLED"); }
+              else if (Date.now() - lastSipAt < 600000) flash("YOU ARE NOT THIRSTY");
+              else { lastSipAt = Date.now(); staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 1); setStamina(staminaRef.current); sfx.rest(); flash("A SIP OF WATER · +¼ HEART"); }
             } else if (target?.interaction === "directory") {
               setPanel({ type: "directory", title: "SHADOW TOWER DIRECTORY" });
             } else if (target?.interaction === "jobs") {
@@ -1172,6 +1179,8 @@ export default function SalarymanSimWidget() {
 const ELEVATOR_CAPACITY = 12;
 /** The Banco Ombra agent who finds a player in debt with no payment plan. */
 const COLLECTOR_ID = "collector-agent";
+/** A sip at a cooler helps once every ten minutes. */
+let lastSipAt = 0;
 
 function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number }; from: string }) {
   const [now, setNow] = useState(() => Date.now());
