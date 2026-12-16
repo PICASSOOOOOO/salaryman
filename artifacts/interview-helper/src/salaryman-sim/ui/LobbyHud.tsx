@@ -7,6 +7,7 @@ import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
 import { PAYPHONE_CALL_FIAT } from "../data/staff";
 import { Compass } from "./Compass";
+import { payoffAmount } from "../data/debt";
 import { Radar, type RadarPerson, type RadarPoi } from "./Radar";
 import { DirectoryPanel } from "./Directory";
 import { CORE, CORE_Y1 } from "../data/core";
@@ -58,7 +59,7 @@ type LobbyHudProps = {
   plan: Plan | null;
   planQuotes: Array<{ term: number; installment: number; total: number }>;
   onEnrollPlan: (term: number) => void;
-  onPayInstallment: () => void;
+  onPayInstallment: (all?: boolean) => void;
   netWorthFiat: number;
   orgName?: string;
   people?: readonly TowerPerson[];
@@ -95,8 +96,8 @@ type LobbyHudProps = {
   onToggleDetails: () => void;
   onClosePanel: () => void;
   onSelectFloor: (floorId: string, stairs?: boolean) => void;
-  onDeposit: () => void;
-  onWithdraw: () => void;
+  onDeposit: (amount?: number) => void;
+  onWithdraw: (amount?: number) => void;
   onBuyVendingItem: (itemId: string, price: number) => void;
 };
 
@@ -501,38 +502,8 @@ export function LobbyHud({
           {panel.type === "stairs" && <StairsPanel currentFloorId={currentFloorId} floors={floors} stamina={stamina} onSelectFloor={onSelectFloor} />}
           {panel.type === "lift" && <LiftPanel currentFloorId={currentFloorId} floors={floors} basements={basements} onSelectFloor={onSelectFloor} />}
           {panel.type === "atm" && (
-            <div className="space-y-2 text-xs">
-              <div data-testid="text-atm-balance">CASH ƒ{fmtFiat(cashFiat)} · BANK ƒ{fmtFiat(bankFiat)}</div>
-              <InlineAction testId="button-atm-deposit" onClick={onDeposit} disabled={cashFiat <= 0}>
-                DEPOSIT ALL CASH
-              </InlineAction>
-              {debtFiat > 0 && (
-                <InlineAction testId="button-atm-pay-debt" onClick={onPayDebt} disabled={cashFiat + bankFiat <= 0}>
-                  PAY DEBT ƒ{fmtFiat(debtFiat)}
-                </InlineAction>
-              )}
-              {debtFiat > 0 && !plan && (
-                <div className="space-y-1" data-testid="panel-plan-offers">
-                  <div className="opacity-70">PAYMENT PLAN · BANCO OMBRA</div>
-                  {planQuotes.map((q) => (
-                    <InlineAction key={q.term} testId={`button-plan-${q.term}`} onClick={() => onEnrollPlan(q.term)}>
-                      {q.term} × ƒ{fmtFiat(q.installment)} · TOTAL ƒ{fmtFiat(q.total)}
-                    </InlineAction>
-                  ))}
-                </div>
-              )}
-              {plan && (
-                <div className="space-y-1" data-testid="panel-plan">
-                  <div>PLAN BALANCE ƒ{fmtFiat(plan.balance)} · MISSED {plan.missed}/3</div>
-                  <InlineAction testId="button-plan-pay" onClick={onPayInstallment} disabled={cashFiat + bankFiat <= 0}>
-                    PAY INSTALLMENT ƒ{fmtFiat(Math.min(plan.installment, plan.balance))}
-                  </InlineAction>
-                </div>
-              )}
-              <InlineAction testId="button-atm-withdraw" onClick={onWithdraw} disabled={bankFiat <= 0}>
-                WITHDRAW ALL
-              </InlineAction>
-            </div>
+            <AtmPanel cash={cashFiat} bank={bankFiat} debt={debtFiat} plan={plan} planQuotes={planQuotes}
+              onDeposit={onDeposit} onWithdraw={onWithdraw} onPayDebt={onPayDebt} onEnrollPlan={onEnrollPlan} onPayInstallment={onPayInstallment} />
           )}
           {panel.type === "vending" && (
             <div className="space-y-2 text-xs">
@@ -562,5 +533,58 @@ export function LobbyHud({
         </AsciiFrame>
       )}
     </>
+  );
+}
+
+/** BANCO OMBRA's machine: deposit or withdraw any amount, clear debt outright, or set up or pay off a plan. */
+function AtmPanel({ cash, bank, debt, plan, planQuotes, onDeposit, onWithdraw, onPayDebt, onEnrollPlan, onPayInstallment }: {
+  cash: number; bank: number; debt: number; plan: { balance: number; installment: number; missed: number; principal: number; aprBps: number; term: number } | null;
+  planQuotes: Array<{ term: number; installment: number; total: number }>;
+  onDeposit: (amount?: number) => void; onWithdraw: (amount?: number) => void; onPayDebt: () => void; onEnrollPlan: (term: number) => void; onPayInstallment: (all?: boolean) => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const n = Math.max(0, Math.floor(Number(amount) || 0));
+  const chip = { background: "#05060a", color: "#ffb347", border: "1px solid #6b5433" } as const;
+  const payoff = plan ? payoffAmount(plan as Parameters<typeof payoffAmount>[0]) : 0;
+  return (
+    <div className="space-y-2 text-xs">
+      <div data-testid="text-atm-balance">CASH ƒ{fmtFiat(cash)} · BANK ƒ{fmtFiat(bank)}</div>
+      <div className="flex items-center gap-1">
+        <span>ƒ</span>
+        <input data-testid="input-atm-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))} placeholder="AMOUNT"
+          className="w-24 px-2 py-1 font-mono outline-none" style={{ background: "#000", color: "#ffb347", border: "1px solid #6b5433" }} />
+        {[20, 100, 500, 1000].map((v) => <button key={v} type="button" className="px-1.5 py-1" style={chip} onClick={() => setAmount(String(v))}>{v}</button>)}
+      </div>
+      <div className="grid grid-cols-2 gap-1">
+        <InlineAction testId="button-atm-deposit" onClick={() => onDeposit(n || undefined)} disabled={cash <= 0}>{n ? `DEPOSIT ƒ${fmtFiat(Math.min(n, cash))}` : "DEPOSIT ALL"}</InlineAction>
+        <InlineAction testId="button-atm-withdraw" onClick={() => onWithdraw(n || undefined)} disabled={bank <= 0}>{n ? `WITHDRAW ƒ${fmtFiat(Math.min(n, bank))}` : "WITHDRAW ALL"}</InlineAction>
+      </div>
+      {debt > 0 && (
+        <InlineAction testId="button-atm-pay-debt" onClick={onPayDebt} disabled={cash + bank <= 0}>
+          PAY DEBT NOW ƒ{fmtFiat(debt)} · NO MORE INTEREST
+        </InlineAction>
+      )}
+      {debt > 0 && !plan && (
+        <div className="space-y-1" data-testid="panel-plan-offers">
+          <div className="opacity-70">OR A PAYMENT PLAN</div>
+          {planQuotes.map((q) => (
+            <InlineAction key={q.term} testId={`button-plan-${q.term}`} onClick={() => onEnrollPlan(q.term)}>
+              {q.term} × ƒ{fmtFiat(q.installment)} · TOTAL ƒ{fmtFiat(q.total)}
+            </InlineAction>
+          ))}
+        </div>
+      )}
+      {plan && (
+        <div className="space-y-1" data-testid="panel-plan">
+          <div>PLAN BALANCE ƒ{fmtFiat(plan.balance)} · MISSED {plan.missed}/3</div>
+          <InlineAction testId="button-plan-pay" onClick={() => onPayInstallment()} disabled={cash + bank <= 0}>
+            PAY INSTALLMENT ƒ{fmtFiat(Math.min(plan.installment, plan.balance))}
+          </InlineAction>
+          <InlineAction testId="button-plan-payoff" onClick={() => onPayInstallment(true)} disabled={cash + bank < payoff}>
+            PAY OFF EARLY ƒ{fmtFiat(payoff)} · SKIP THE REST OF THE INTEREST
+          </InlineAction>
+        </div>
+      )}
+    </div>
   );
 }

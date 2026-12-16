@@ -63,3 +63,14 @@ export function payPlan(plan: Plan, amount: number): { plan: Plan | null; paid: 
 
 /** The amount the next payment should be: one installment, or whatever is left. */
 export const nextPayment = (plan: Plan) => Math.min(plan.installment, plan.balance);
+
+/**
+ * Paying a plan off early skips the interest you have not reached yet: you owe what is left of the principal
+ * (and any fees and interest already accrued), not the full term's interest.
+ */
+export function payoffAmount(plan: Plan): number {
+  const totalInterest = Math.round(plan.principal * (plan.aprBps / 10_000) * (plan.term / 12));
+  const total = plan.principal + totalInterest;
+  if (total <= 0) return plan.balance;
+  return Math.max(0, Math.ceil(plan.balance * (plan.principal / total)));
+}

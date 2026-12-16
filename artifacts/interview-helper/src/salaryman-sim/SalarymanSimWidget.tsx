@@ -24,6 +24,7 @@ function canUseWebGL(): boolean {
 }
 const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
 import { LobbyHud } from "./ui/LobbyHud";
+import { Suitcase } from "./ui/Suitcase";
 import type { RadarPoi } from "./ui/Radar";
 import { CORE, CORE_BLOCKS, CORE_Y1, LIFT_LOBBY, carExit } from "./data/core";
 import { SimControls } from "./ui/SimControls";
@@ -41,7 +42,7 @@ import { roomAt } from "./data/rooms";
 import { music } from "./audio/music";
 import { clearSave, loadSave, writeSave } from "./data/save";
 import { SEEN_INTRO_KEY } from "./data/onboarding";
-import { enrollPlan, nextPayment, payPlan, quotePlan, tickPlan, PLAN_TERMS, type Plan } from "./data/debt";
+import { enrollPlan, nextPayment, payPlan, payoffAmount, quotePlan, tickPlan, PLAN_TERMS, type Plan } from "./data/debt";
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { ROSTER, counterPerson } from "./data/roster";
@@ -442,7 +443,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, grantFiat: grantFiatRef.current, gold: goldOz, credit: creditRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, grantFiat: grantFiatRef.current, gold: goldOz, credit: creditRef.current, bag: bagRef.current, pockets: pocketRef.current, extra: extraRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -456,7 +457,14 @@ export default function SalarymanSimWidget() {
   const [nearLabel, setNearLabel] = useState("");
   const [nearAt, setNearAt] = useState<{ x: number; y: number } | null>(null);
   /** Starting kit: a water bottle in the primary pocket and, from Reception, a 7-day hostel voucher. */
-  const [pocketItems, setPocketItems] = useState<{ primary: string | null; secondary: string | null }>({ primary: "WATER BOTTLE", secondary: null });
+  const [pocketItems, setPocketItems] = useState<{ primary: string | null; secondary: string | null }>(saved?.pockets ?? { primary: "WATER BOTTLE", secondary: null });
+  const [bag, setBag] = useState<string[]>(saved?.bag ?? []);
+  const [extra, setExtra] = useState<(string | null)[]>(saved?.extra ?? [null, null, null, null]);
+  const extraRef = useRef(extra);
+  extraRef.current = extra;
+  const bagRef = useRef(bag);
+  bagRef.current = bag;
+  const [suitcaseOpen, setSuitcaseOpen] = useState(false);
   const pocketRef = useRef(pocketItems);
   pocketRef.current = pocketItems;
 
@@ -1039,6 +1047,15 @@ export default function SalarymanSimWidget() {
   const useHeldItem = useCallback((slot: number) => {
     const key = slot === 0 ? "primary" : "secondary";
     const item = pocketRef.current[key];
+    if (item === "TEA" || item === "SNACK") {
+      // tea and snacks are eaten up: tea a quarter heart, a snack half a heart
+      staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + (item === "TEA" ? 1 : 2));
+      setStamina(staminaRef.current);
+      setPocketItems({ ...pocketRef.current, [key]: null });
+      sfx.rest();
+      flash(item === "TEA" ? "HOT TEA · +¼ HEART" : "SNACK · +½ HEART");
+      return;
+    }
     if (item === "WATER BOTTLE") {
       staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 2);
       setStamina(staminaRef.current);
@@ -1138,11 +1155,14 @@ export default function SalarymanSimWidget() {
   }, [openDialogue]);
   useEffect(() => () => { if (travelTimer.current) window.clearTimeout(travelTimer.current); }, []);
 
-  const deposit = useCallback(() => {
-    if (cashFiat <= 0) return;
-    setBankFiat((value) => value + cashFiat);
-    setCashFiat(0);
-  }, [cashFiat]);
+  const deposit = useCallback((amount?: number) => {
+    const c = moneyRef.current.cash;
+    const n = Math.min(c, amount ?? c);
+    if (n <= 0) return;
+    setBankFiat((value) => value + n);
+    setCashFiat((value) => value - n);
+    sfx.coin();
+  }, []);
 
   const payDebt = useCallback(() => {
     const m = moneyRef.current;
@@ -1283,33 +1303,75 @@ export default function SalarymanSimWidget() {
     sfx.click();
   }, []);
 
-  const payInstallment = useCallback(() => {
+  const payInstallment = useCallback((all = false) => {
     const current = planRef.current;
     if (!current) return;
     const m = moneyRef.current;
-    const split = splitCharge(nextPayment(current), m.cash, m.bank);
+    const due = all ? payoffAmount(current) : nextPayment(current);
+    if (all && m.cash + m.bank < due) { sfx.deny(); return; }
+    const split = splitCharge(due, m.cash, m.bank);
     const paid = split.fromCash + split.fromBank;
     if (paid <= 0) { sfx.deny(); return; }
-    const result = payPlan(current, paid);
+    // paying off early clears the whole balance, the interest not yet reached included
+    const result = all ? { plan: null, paid } : payPlan(current, paid);
     setCashFiat(m.cash - split.fromCash);
     setBankFiat(m.bank - split.fromBank);
     setPlan(result.plan);
     sfx.pay();
-  }, []);
+    if (!result.plan) { setCreditScore((c) => Math.min(850, c + 25)); flash("PLAN PAID OFF · CREDIT +25"); }
+  }, [flash]);
 
-  const withdraw = useCallback(() => {
-    if (bankFiat <= 0) return;
-    setCashFiat((value) => value + bankFiat);
-    setBankFiat(0);
-  }, [bankFiat]);
-
-  const buyVendingItem = useCallback((_itemId: string, price: number) => {
+  const withdraw = useCallback((amount?: number) => {
+    const b = moneyRef.current.bank;
+    const n = Math.min(b, amount ?? b);
+    if (n <= 0) return;
+    setCashFiat((value) => value + n);
+    setBankFiat((value) => value - n);
     sfx.coin();
-    setCashFiat((balance) => {
-      if (balance < price) return balance;
-      return balance - price;
-    });
   }, []);
+
+  // what you buy goes into the SUITCASE; from there you put it in a POCKETS slot to use it
+  const buyVendingItem = useCallback((itemId: string, price: number) => {
+    if (moneyRef.current.cash < price) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
+    sfx.coin();
+    setCashFiat((balance) => balance - price);
+    const name = itemId === "water" ? "WATER BOTTLE" : itemId.toUpperCase();
+    setBag((b) => [...b, name]);
+    flash(`${name} · IN YOUR SUITCASE (I)`);
+  }, [flash]);
+  const hasBriefcase = bag.includes("BRIEFCASE") || pocketItems.primary === "BRIEFCASE" || pocketItems.secondary === "BRIEFCASE";
+  const slotItem = (n: number) => (n === 0 ? pocketRef.current.primary : n === 1 ? pocketRef.current.secondary : extraRef.current[n - 2] ?? null);
+  const setSlot = (n: number, item: string | null) => {
+    if (n === 0) setPocketItems({ ...pocketRef.current, primary: item });
+    else if (n === 1) setPocketItems({ ...pocketRef.current, secondary: item });
+    else setExtra((e) => e.map((v, i) => (i === n - 2 ? item : v)));
+  };
+  const equipFromBag = useCallback((index: number, slot: number) => {
+    const item = bagRef.current[index];
+    if (!item) return;
+    const old = slotItem(slot);
+    setBag((b) => { const n = b.filter((_, i) => i !== index); return old ? [...n, old] : n; });
+    setSlot(slot, item);
+    sfx.click();
+  }, []);
+  const stowPocket = useCallback((slot: number) => {
+    const item = slotItem(slot);
+    if (!item) return;
+    setBag((b) => [...b, item]);
+    setSlot(slot, null);
+    sfx.click();
+  }, []);
+  /** Keys 3-6 (or the keypad): swap that hidden briefcase slot into your hand (slot 1). */
+  const quickSlot = useCallback((n: number) => {
+    const briefcase = bagRef.current.includes("BRIEFCASE") || pocketRef.current.primary === "BRIEFCASE" || pocketRef.current.secondary === "BRIEFCASE";
+    if (!briefcase) { sfx.deny(); flash("CARRY A BRIEFCASE FOR SLOTS 3-6"); return; }
+    const item = extraRef.current[n - 3] ?? null;
+    const hand = pocketRef.current.primary;
+    setExtra((e) => e.map((v, i) => (i === n - 3 ? hand : v)));
+    setPocketItems({ ...pocketRef.current, primary: item });
+    sfx.click();
+    flash(item ? `${item} · IN HAND` : `SLOT ${n} IS EMPTY`);
+  }, [flash]);
 
   const handleTapToWalk = useCallback((destination: LobbyPoint) => tapToWalk(destination), [tapToWalk]);
   const player = snapshot?.player;
@@ -1417,7 +1479,8 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
       />
-      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
+      {suitcaseOpen && <Suitcase bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
+      <SimControls onQuickSlot={quickSlot} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
       {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}

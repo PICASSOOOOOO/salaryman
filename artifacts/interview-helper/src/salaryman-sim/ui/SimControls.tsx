@@ -21,6 +21,10 @@ type Props = {
   onActiveSlot?: (slot: number) => void;
   onStrike?: () => void;
   onGuard?: (on: boolean) => void;
+  /** Open or close the SUITCASE (also the I key). */
+  onSuitcase?: () => void;
+  /** Number keys 3-6 (or keypad 3-6): the hidden briefcase slots. */
+  onQuickSlot?: (n: number) => void;
 };
 
 const amber = "#ffb347";
@@ -163,7 +167,11 @@ function PocketSlots({ items, active, onPick }: { items: { primary: string | nul
   );
 }
 
-export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard }: Props) {
+export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard, onSuitcase, onQuickSlot }: Props) {
+  const quickRef = useRef(onQuickSlot);
+  quickRef.current = onQuickSlot;
+  const suitRef = useRef(onSuitcase);
+  suitRef.current = onSuitcase;
   const touch = useCoarsePointer();
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
@@ -175,9 +183,12 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === "Digit1") setActive(0);
-      else if (e.code === "Digit2") setActive(1);
+      const num = /^(Digit|Numpad)([1-6])$/.exec(e.code);
+      if (num && num[2] === "1") setActive(0);
+      else if (num && num[2] === "2") setActive(1);
+      else if (num) quickRef.current?.(Number(num[2]));
       else if (e.code === "KeyR") useRefFn.current?.(activeRef.current);
+      else if (e.code === "KeyI") suitRef.current?.();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -196,6 +207,14 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
       >
         {Icon.link}
       </button>
+      <button
+        type="button"
+        data-testid="button-suitcase"
+        aria-label="SUITCASE"
+        onPointerDown={(e) => { e.preventDefault(); onSuitcase?.(); }}
+        className="pointer-events-auto absolute z-20 grid h-11 w-11 touch-none place-items-center rounded-full"
+        style={{ right: "calc(1rem + 132px)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", background: "#000", boxShadow: "inset 0 0 0 44px #000", border: `2px solid ${amber}`, color: amber }}
+      >{Icon.case}</button>
       <PocketSlots items={pocketItems} active={active} onPick={(i) => { if (i === activeRef.current) onUseItem?.(i); else setActive(i); }} />
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">

@@ -28,6 +28,11 @@ export type SaveGame = {
   grantFiat?: number;
   /** Gold held, in troy ounces. */
   gold?: number;
+  /** SUITCASE contents and the two POCKETS slots. */
+  bag?: string[];
+  pockets?: { primary: string | null; secondary: string | null };
+  /** The four hidden quick slots a briefcase adds (keys 3-6). */
+  extra?: (string | null)[];
   credit?: number;
   cash: number;
   bank: number;
@@ -84,6 +89,9 @@ export function parseSave(raw: string | null | undefined): SaveGame | null {
       granted: d.granted === true,
       grantFiat: num(d.grantFiat, 0, 1e9, d.granted === true ? 1000 : 0),
       gold: num(d.gold, 0, 1e9, 0),
+      extra: Array.isArray(d.extra) ? [0, 1, 2, 3].map((i) => (typeof (d.extra as unknown[])[i] === "string" ? (d.extra as string[])[i] : null)) : undefined,
+      bag: Array.isArray(d.bag) ? (d.bag as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 60) : [],
+      pockets: d.pockets && typeof d.pockets === "object" ? { primary: typeof (d.pockets as { primary?: unknown }).primary === "string" ? (d.pockets as { primary: string }).primary : null, secondary: typeof (d.pockets as { secondary?: unknown }).secondary === "string" ? (d.pockets as { secondary: string }).secondary : null } : undefined,
       credit: num(d.credit, 300, 850, 680),
       cash: num(d.cash, 0, 1e12, 0),
       bank: num(d.bank, 0, 1e12, 0),
