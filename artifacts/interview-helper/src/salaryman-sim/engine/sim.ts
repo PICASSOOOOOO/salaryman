@@ -8,6 +8,8 @@ export const MOVE_FIRST_REPEAT = 0.18;
 export const MOVE_REPEAT = 0.09;
 /** Running is a little over half again as fast as walking. */
 export const MOVE_REPEAT_RUN = 0.055;
+/** Sneaking is slow and quiet. */
+export const MOVE_REPEAT_SNEAK = 0.15;
 
 function faceToward(dx: number, dy: number, current: Facing): Facing {
   if (dy < 0) return "n";
@@ -132,13 +134,13 @@ function interact(world: World, entity: Entity, events: SimEvent[]): boolean {
  */
 export function step(world: World, intents: readonly Intent[]): SimEvent[] {
   const events: SimEvent[] = [];
-  const moving = new Map<string, { dx: number; dy: number; run: boolean }>();
+  const moving = new Map<string, { dx: number; dy: number; run: boolean; sneak: boolean }>();
 
   for (const intent of intents) {
     const entity = world.entities.get(intent.entityId);
     if (!entity) continue;
     if (intent.type === "move") {
-      if (intent.dx || intent.dy) moving.set(entity.id, { dx: intent.dx, dy: intent.dy, run: intent.run === true });
+      if (intent.dx || intent.dy) moving.set(entity.id, { dx: intent.dx, dy: intent.dy, run: intent.run === true && intent.sneak !== true, sneak: intent.sneak === true });
     } else if (intent.type === "interact") {
       if (entity.pose === "sit") {
         standUp(entity, events);
@@ -156,6 +158,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     if (!move) {
       entity.wasMoving = false;
       entity.running = false;
+      entity.sneaking = false;
       entity.moveCooldown = 0;
       if (entity.activity === "walking") entity.activity = "idle";
       continue;
@@ -165,7 +168,8 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     if (!firstPress && entity.moveCooldown > 0) continue;
     entity.facing = faceToward(move.dx, move.dy, entity.facing);
     entity.running = move.run && entity.pose !== "sit";
-    entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : entity.running ? MOVE_REPEAT_RUN : MOVE_REPEAT;
+    entity.sneaking = move.sneak && entity.pose !== "sit";
+    entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : entity.running ? MOVE_REPEAT_RUN : entity.sneaking ? MOVE_REPEAT_SNEAK : MOVE_REPEAT;
 
     if (entity.pose === "sit") {
       // Any direction gets you out of the chair; the next step walks.

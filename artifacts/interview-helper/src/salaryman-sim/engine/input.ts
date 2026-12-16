@@ -7,7 +7,7 @@ import type { Intent } from "./types";
  * values and stick readings.
  *
  * Controls: WASD/arrows move, Q/E turn the view, F (or Enter) uses.
- * Hold Shift (or push the stick to its edge) to run. Space is reserved for jump (not built yet).
+ * Hold Shift (or push the stick to its edge) to run, hold Ctrl or C to sneak. Space is reserved for jump (not built yet).
  */
 const UP = new Set(["KeyW", "ArrowUp"]);
 const DOWN = new Set(["KeyS", "ArrowDown"]);
@@ -18,11 +18,12 @@ const TURN_LEFT = new Set(["KeyQ"]);
 const TURN_RIGHT = new Set(["KeyE"]);
 const JUMP = new Set(["Space"]);
 const RUN = new Set(["ShiftLeft", "ShiftRight"]);
+const SNEAK = new Set(["ControlLeft", "KeyC"]);
 
 export function isSimKey(code: string): boolean {
   return (
     UP.has(code) || DOWN.has(code) || LEFT.has(code) || RIGHT.has(code) ||
-    INTERACT.has(code) || TURN_LEFT.has(code) || TURN_RIGHT.has(code) || JUMP.has(code) || RUN.has(code)
+    INTERACT.has(code) || TURN_LEFT.has(code) || TURN_RIGHT.has(code) || JUMP.has(code) || RUN.has(code) || SNEAK.has(code)
   );
 }
 
@@ -45,6 +46,7 @@ export class InputState {
   private turnQueued = 0;
   private stick = { x: 0, y: 0 };
   private runHeld = false;
+  private sneakHeld = false;
 
   keyDown(code: string, repeat = false): void {
     if (INTERACT.has(code)) {
@@ -56,12 +58,14 @@ export class InputState {
       return;
     }
     if (RUN.has(code)) { this.runHeld = true; return; }
+    if (SNEAK.has(code)) { this.sneakHeld = true; return; }
     if (JUMP.has(code)) return; // reserved
     this.held.add(code);
   }
 
   keyUp(code: string): void {
     if (RUN.has(code)) this.runHeld = false;
+    if (SNEAK.has(code)) this.sneakHeld = false;
     this.held.delete(code);
   }
 
@@ -91,6 +95,7 @@ export class InputState {
     this.turnQueued = 0;
     this.stick = { x: 0, y: 0 };
     this.runHeld = false;
+    this.sneakHeld = false;
   }
 
   /** True while any movement key or the stick is active (used to cancel tap-to-walk). */
@@ -119,7 +124,7 @@ export class InputState {
       const { dx, dy } = rotateStep(sx, sy, viewQuarter);
       // hold Shift, or push the stick all the way out, to run
       const run = this.runHeld || Math.hypot(this.stick.x, this.stick.y) >= RUN_STICK;
-      intents.push({ type: "move", entityId, dx, dy, run });
+      intents.push({ type: "move", entityId, dx, dy, run, sneak: this.sneakHeld });
     }
     return intents;
   }

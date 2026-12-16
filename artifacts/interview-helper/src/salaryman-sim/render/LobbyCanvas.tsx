@@ -11,6 +11,9 @@ import type { LobbyPoint } from "./ascii";
 export type LobbyActorPosition = LobbyPoint & {
   kind?: string;
   id?: string;
+  /** "sit" while seated. */
+  pose?: string;
+  sneak?: boolean;
 };
 
 export type LobbyCanvasObject = LobbyPoint & {

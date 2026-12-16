@@ -607,7 +607,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       return r;
     };
 
-    const animate = (r: Rig, dt: number) => {
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean) => {
+      const sitting = pose === "sit";
       const p = r.group.position;
       const d = r.target.clone().sub(p);
       const dist = d.length();
@@ -627,30 +628,45 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const g = r.glb;
         if (want !== g.cur && g.actions[want]) { g.actions[want].reset().play(); g.actions[g.cur]?.crossFadeTo(g.actions[want], 0.25, false); g.cur = want; }
         g.mixer.update(dt);
+        // no seated or crouched clips on the hero yet: lower the whole figure so sitting and sneaking read
+        const squash = sitting ? 0.72 : sneak ? 0.88 : 1;
+        r.group.scale.y += (squash - r.group.scale.y) * Math.min(1, dt * 10);
         p.y = 0;
         return;
       }
       // natural gait: hips swing, knees and elbows bend, torso counter-twists, small bob and lean; idle breathes and looks about
       const moving = dist > 0.01;
+      if (sitting) {
+        // seated: thighs forward, shins down, hands in the lap, hips at seat height
+        r.legL.rotation.x = r.legR.rotation.x = -1.45;
+        r.kneeL.rotation.x = r.kneeR.rotation.x = 1.45;
+        r.armL.rotation.x = r.armR.rotation.x = -0.55;
+        r.elbowL.rotation.x = r.elbowR.rotation.x = -0.95;
+        r.torso.rotation.set(0.04, 0, 0.02);
+        r.head.rotation.y = Math.sin(performance.now() / 1000 * 0.5 + p.x) * 0.2;
+        p.y = -0.42;
+        return;
+      }
       const k = Math.sin(r.phase);
       const c = Math.cos(r.phase);
-      const sw = moving ? 0.5 : 0;
+      const sw = moving ? (sneak ? 0.3 : 0.5) : 0;
       const carry = (r.group.userData.carry as number) ?? 1;
       const t = performance.now() / 1000;
       r.legL.rotation.x = k * sw;
       r.legR.rotation.x = -k * sw;
-      r.kneeL.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, -c) : 0);
-      r.kneeR.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, c) : 0);
+      const crouch = sneak ? 0.8 : 0;
+      r.kneeL.rotation.x = 0.06 + crouch + (moving ? 0.75 * Math.max(0, -c) : 0);
+      r.kneeR.rotation.x = 0.06 + crouch + (moving ? 0.75 * Math.max(0, c) : 0);
       r.armL.rotation.x = -k * sw * 0.8;
       r.armR.rotation.x = k * sw * 0.8 * carry;
       r.elbowL.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, k) : 0));
       r.elbowR.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, -k) : 0)) - (carry < 1 ? 0.3 : 0);
       r.torso.rotation.y = moving ? -k * 0.12 : 0;
-      r.torso.rotation.x = moving ? 0.1 : 0.05;
+      r.torso.rotation.x = sneak ? 0.55 : moving ? 0.1 : 0.05;
       r.torso.rotation.z = 0.04;
       r.torso.scale.y = 1 + Math.sin(t * 1.8 + r.phase) * 0.008;
       r.head.rotation.y = moving ? k * 0.05 : Math.sin(t * 0.6 + p.x) * 0.25;
-      p.y = moving ? Math.abs(Math.sin(r.phase)) * 0.03 : 0;
+      p.y = sneak ? -0.3 : moving ? Math.abs(Math.sin(r.phase)) * 0.03 : 0;
     };
 
     // ---- input ----
@@ -699,11 +715,11 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const p = propsRef.current;
       syncProps([...(p.fixtures ?? []), ...(p.props ?? [])]);
       const seen = new Set<string>(["__player"]);
-      animate(rigFor(p.player, true), dt);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak);
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);
-        animate(r, dt);
+        animate(r, dt, n.pose);
       }
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       const pp = rigs.get("__player")!.group.position;

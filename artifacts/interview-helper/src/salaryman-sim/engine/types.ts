@@ -98,6 +98,8 @@ export type Entity = {
   wasMoving: boolean;
   /** True while the last move was a run: faster steps, and it costs stamina twice as fast. */
   running: boolean;
+  /** True while the last move was a sneak: slow, quiet steps (stealth). */
+  sneaking: boolean;
   character?: PlayerCharacter;
   npcRole?: NpcRole;
   displayName?: string;
@@ -119,7 +121,7 @@ export type World = {
  * stream can come from the keyboard, a replay, a bot, or the network.
  */
 export type Intent =
-  | { type: "move"; entityId: string; dx: -1 | 0 | 1; dy: -1 | 0 | 1; run?: boolean }
+  | { type: "move"; entityId: string; dx: -1 | 0 | 1; dy: -1 | 0 | 1; run?: boolean; sneak?: boolean }
   | { type: "interact"; entityId: string };
 
 /** Things that happened during a step, for sound/FX hooks and the network layer. */

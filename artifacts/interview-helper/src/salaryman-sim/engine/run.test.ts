@@ -33,3 +33,24 @@ describe("running", () => {
     expect(c.drain("p")[0]).toMatchObject({ run: false });
   });
 });
+
+describe("sneaking", () => {
+  it("is slower than walking and sets the sneaking flag", () => {
+    const tiles = (sneak: boolean) => {
+      const world = createWorld(loadLobbyFloor());
+      const p = world.entities.get("player-local")!;
+      p.x = 20; p.y = 24;
+      for (let i = 0; i < 60; i++) step(world, [{ type: "move", entityId: "player-local", dx: 0, dy: -1, sneak }]);
+      return { tiles: 24 - p.y, sneaking: p.sneaking };
+    };
+    const walk = tiles(false);
+    const sneak = tiles(true);
+    expect(sneak.tiles).toBeLessThan(walk.tiles);
+    expect(sneak.sneaking).toBe(true);
+  });
+  it("Ctrl or C while moving becomes a sneak, and wins over running", () => {
+    const a = new InputState();
+    a.keyDown("KeyW"); a.keyDown("KeyC"); a.keyDown("ShiftLeft");
+    expect(a.drain("p")[0]).toMatchObject({ sneak: true });
+  });
+});

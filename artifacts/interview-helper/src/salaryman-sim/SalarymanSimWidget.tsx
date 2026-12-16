@@ -70,7 +70,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole, pose: entity.pose })),
     props: [...world.props.values()].map((prop) => ({
       id: prop.id,
       x: prop.x,
@@ -438,7 +438,7 @@ export default function SalarymanSimWidget() {
         const moved = events.some((event) => event.type === "moved" && event.entityId === PLAYER_ID);
         if (moved) {
           lastPlayerMoveTick.current = current.tick;
-          if (current.tick - lastStepSoundTick.current >= 14) { lastStepSoundTick.current = current.tick; sfx.step(); }
+          if (current.tick - lastStepSoundTick.current >= 14 && !current.entities.get(PLAYER_ID)?.sneaking) { lastStepSoundTick.current = current.tick; sfx.step(); }
           if (current.tick - lastStaminaChangeTick.current >= (current.entities.get(PLAYER_ID)?.running ? TICKS_PER_QUARTER_SPENT / 2 : TICKS_PER_QUARTER_SPENT)) {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
             lastStaminaChangeTick.current = current.tick;
@@ -618,7 +618,7 @@ export default function SalarymanSimWidget() {
           cameraFocus={asPoint(player)}
           zoom={zoom}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking" }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.pose, sneak: player.sneaking }}
           npcs={snapshot?.npcs ?? []}
           props={propFixtures}
           onZoomChange={setZoom}
