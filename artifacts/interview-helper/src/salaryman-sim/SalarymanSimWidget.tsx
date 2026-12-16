@@ -74,12 +74,12 @@ import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
-import { buySuite, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
+import { buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
-import { combatTick, strike, weaponFor } from "./engine/combat";
+import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
 import { errandFor, isPlayerNotice, type AppNotice, type Errand } from "./data/errands";
@@ -679,6 +679,7 @@ export default function SalarymanSimWidget() {
         if (ticked.defaultedAmount > 0) {
           // a defaulted secured loan: the bank keeps what was pledged and sells it against the balance
           const pv = bankRef.current.pledged.reduce((s, n) => s + (COLLATERAL_VALUE[n] ?? 0), 0);
+          if (planRef.current?.mortgageSlot && leaseRef.current?.slotId === planRef.current.mortgageSlot) { setLease(null); flash("MORTGAGE DEFAULTED · BANCO OMBRA TOOK THE SUITE BACK"); }
           if (pv > 0) setBank((b) => ({ ...b, pledged: [] }));
           setDebtFiat((v) => v + Math.max(0, ticked.defaultedAmount - pv));
           flash(pv > 0 ? "LOAN DEFAULTED · THE BANK KEPT YOUR COLLATERAL" : "PLAN DEFAULTED · COLLECTORS"); sfx.deny();
@@ -850,6 +851,7 @@ export default function SalarymanSimWidget() {
         const events = step(current, intents);
         // fights: hostile people close in and swing; blows on the player come off their hearts
         for (const b of combatTick(current, PLAYER_ID, guardRef.current)) {
+          if (b.dodged) { sfx.click(); flash("SLIPPED IT"); continue; }
           if (b.damage > 0) {
             staminaRef.current = Math.max(0, staminaRef.current - (buffOn("iron") ? Math.ceil(b.damage / 2) : b.damage));
             setStamina(staminaRef.current);
@@ -1609,11 +1611,17 @@ export default function SalarymanSimWidget() {
     const pk = pocketRef.current;
     const weapon = weaponFor(heldSlotRef.current === 0 ? pk.primary : pk.secondary);
     const before = new Map([...w.entities.values()].map((e) => [e.id, e.hostileTo]));
+    // every swing costs breath: about 20 heart points (more with a heavy weapon)
+    const swingCost = weapon.id === "bat" || weapon.id === "pipe" ? 0.12 : 0.08;
+    if ((me.attackCooldown ?? 0) === 0) { staminaRef.current = Math.max(0, staminaRef.current - swingCost); setStamina(staminaRef.current); }
     const r = strike(w, me, { ...weapon, damage: Math.max(1, Math.round(weapon.damage * strikeFactor(bodyRef.current))) }, statsRef.current.attack ?? 0, 0);
     if (!r) return;
-    sfx.hit();
     const t = w.entities.get(r.targetId);
-    if (r.knockedDown) flash(`${(t?.displayName ?? "THEY").toUpperCase()} IS DOWN`);
+    if (r.dodged) { sfx.click(); flash(`${(t?.displayName ?? "THEY").toUpperCase()} SLIPPED IT`); return; }
+    sfx.hit();
+    if (r.killed) { flash(`${(t?.displayName ?? "THEY").toUpperCase()} IS DEAD`); sfx.deny(); }
+    else if (r.knockedDown) flash(`${(t?.displayName ?? "THEY").toUpperCase()} IS DOWN`);
+    else if (r.staggered) flash(`COMBO ×3 · ${(t?.displayName ?? "THEY").toUpperCase()} STAGGERS`);
     // you threw the first punch: if security can see it, you pay for it
     if (t && before.get(t.id) !== PLAYER_ID) {
       const guard = [...w.entities.values()].find((e) => e.npcRole === "security" && (e.downTicks ?? 0) === 0 && Math.max(Math.abs(e.x - me.x), Math.abs(e.y - me.y)) <= 25);
@@ -1632,6 +1640,11 @@ export default function SalarymanSimWidget() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code === "KeyG" && !e.repeat) playerStrike();
+      // V: sidestep (blows miss for a moment); costs a little breath
+      if (e.code === "KeyV" && !e.repeat) {
+        const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+        if (w && me && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.06); setStamina(staminaRef.current); }
+      }
       if (e.code === "KeyB") guardRef.current = true;
     };
     const up = (e: KeyboardEvent) => { if (e.code === "KeyB") guardRef.current = false; };
@@ -2080,6 +2093,26 @@ export default function SalarymanSimWidget() {
         onBuyMedicine={buyMedicine}
         onBuyShopItem={buyShopItem}
         onGoTo={(n) => { goTo(n); closePanel(); }}
+        aprBps={aprBpsFromScore(creditScore)}
+        onMortgage={(id, term) => {
+          // buy with a Banco Ombra mortgage: 20% down now, the rest monthly at your credit's APR
+          if (!mayLease(id)) return;
+          if (planRef.current) { sfx.deny(); flash("PAY OFF YOUR OPEN LOAN OR PLAN FIRST"); return; }
+          const sl = slotById(id);
+          if (!sl) return;
+          const down = mortgageDown(sl);
+          const m = moneyRef.current;
+          if (m.cash + m.bank < down) { sfx.deny(); flash(`THE DOWN PAYMENT IS ƒ${down.toLocaleString()}`); return; }
+          const p0 = enrollPlan(sl.buyPriceFiat - down, aprBpsFromScore(creditRef.current), term, Date.now());
+          if (!p0) return;
+          const split = splitCharge(down, m.cash, m.bank);
+          setCashFiat(m.cash - split.fromCash); setBankFiat(m.bank - split.fromBank);
+          setPlan({ ...p0, loan: true, intervalMs: MONTH_MS, mortgageSlot: id, nextDueAt: Date.now() + MONTH_MS });
+          setLease({ slotId: id, startedAt: Date.now(), paidThrough: Date.now(), arrears: 0, owned: true });
+          { const me = worldRef.current?.entities.get(PLAYER_ID); if (me) me.keys = [...(me.keys ?? []), `card:${suiteKey(id)}`]; }
+          sfx.coin(); closePanel();
+          flash(`SUITE ${id} IS YOURS · MORTGAGE ${term} × ƒ${p0.installment.toLocaleString()} A MONTH · KEYCARD IN YOUR POCKET`);
+        }}
         onShowSuite={(id) => {
           // the suite's door, marked on the map
           const sl = slotById(id);
@@ -2094,7 +2127,7 @@ export default function SalarymanSimWidget() {
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} onClose={() => setSuitcaseOpen(false)} />}
-      <SimControls onQuickSlot={quickSlot} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
+      <SimControls onQuickSlot={quickSlot} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.06); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />

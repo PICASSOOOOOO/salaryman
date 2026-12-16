@@ -4,7 +4,8 @@ import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
 import { listingFor } from "../data/listing";
-import { monthlyRent, slotById } from "../data/lease";
+import { monthlyRent, mortgageDown, slotById } from "../data/lease";
+import { quotePlan } from "../data/debt";
 import { PHONEBOOK, type PhoneLine } from "../data/phonebook";
 import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
@@ -119,6 +120,9 @@ type LobbyHudProps = {
   onBuyShopItem?: (shop: string, item: string) => void;
   onGoTo?: (tradeName: string) => void;
   onShowSuite?: (slotId: string) => void;
+  /** The APR the player's credit earns, for the mortgage numbers in listings. */
+  aprBps?: number;
+  onMortgage?: (slotId: string, term: number) => void;
   onOpenListing?: (slotId: string) => void;
   /** The Banco Ombra teller panel, rendered by the widget (it owns the bank state). */
   bankPanel?: ReactNode;
@@ -390,6 +394,8 @@ export function LobbyHud({
   onBuyShopItem,
   onGoTo,
   onShowSuite,
+  aprBps,
+  onMortgage,
   onOpenListing,
   bankPanel,
   onStartIv,
@@ -526,7 +532,7 @@ export function LobbyHud({
                       <div className="text-xs tracking-[0.12em]">{lines[0] ?? `SUITE ${s.id}`}</div>
                       <div className="text-[11px] text-[#e8cfa0]">{lines[1]}</div>
                       <div className="text-[11px] text-[#c9a46a]">{lines[2]}</div>
-                      <div className="text-[11px]">TO OWN ƒ{s.buyPriceFiat.toLocaleString()} · RENT ƒ{monthlyRent(s).toLocaleString()}/MONTH</div>
+                      <div className="text-[11px]">TO OWN ƒ{s.buyPriceFiat.toLocaleString()} (ƒ{Math.round(s.buyPriceFiat / Math.max(1, s.sizeSqM)).toLocaleString()}/SQ M) · RENT ƒ{monthlyRent(s).toLocaleString()}/MONTH · UNFURNISHED · MORTGAGE AVAILABLE</div>
                     </button>
                     <div className="grid grid-cols-3 gap-1">
                       <InlineAction testId={`button-show-${s.id}`} onClick={() => onShowSuite?.(s.id)}>SHOW ME</InlineAction>
@@ -545,10 +551,14 @@ export function LobbyHud({
                 {!s ? <p className="text-xs">{suiteLabel ? `YOU ALREADY HOLD ${suiteLabel}` : "THIS SUITE IS TAKEN"}</p> : (
                   <>
                     <div className="space-y-1 text-[11px] leading-4" data-testid="text-listing">
-                      {(() => { const sl = slotById(s.id); return sl ? listingFor(sl).map((line, i) => <p key={i} className={i === 0 ? "tracking-[0.12em]" : "text-[#e8cfa0]"}>{line}</p>) : null; })()}
+                      {(() => { const sl = slotById(s.id); return sl ? listingFor(sl, aprBps).map((line, i) => <p key={i} className={i === 0 ? "tracking-[0.12em]" : "text-[#e8cfa0]"}>{line}</p>) : null; })()}
                       <p className="text-[#a8864f]">FROM SHADOW SPACE. TAKE IT ON THE SPOT, OR TOUR IT FIRST.</p>
                     </div>
-                    <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>TO OWN · ƒ{s.buyPriceFiat.toLocaleString()} · NO RENT, EVER</InlineAction>
+                    <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>TO OWN · ƒ{s.buyPriceFiat.toLocaleString()} CASH · NO RENT, EVER</InlineAction>
+                    {[12, 24].map((t) => {
+                      const down = mortgageDown(s), q = quotePlan(s.buyPriceFiat - down, aprBps ?? 1800, t);
+                      return <InlineAction key={t} testId={`button-forrent-mortgage-${t}`} onClick={() => onMortgage?.(s.id, t)}>TO OWN · ƒ{down.toLocaleString()} DOWN · {t} × ƒ{q.installment.toLocaleString()}/MONTH · BANCO OMBRA</InlineAction>;
+                    })}
                     <InlineAction testId="button-forrent-rent" onClick={() => onRentSuite?.(s.id, "lease")}>RENT · ƒ{monthlyRent(s).toLocaleString()}/MONTH · FIRST MONTH UP FRONT</InlineAction>
                     <InlineAction testId="button-forrent-tour" onClick={() => onTourSuite?.(s.id)}>TOUR · FREE · AN AGENT LETS YOU IN</InlineAction>
                     <InlineAction testId="button-forrent-show" onClick={() => onShowSuite?.(s.id)}>SHOW ME · MARK IT ON MY MAP</InlineAction>

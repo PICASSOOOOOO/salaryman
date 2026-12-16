@@ -120,6 +120,18 @@ export type Entity = {
   punchTicks?: number;
   /** Combat (engine/combat.ts): hit points in quarter hearts (NPCs; the player's are their stamina). */
   hp?: number;
+  /** Combo: which hit of a chain this is (1-3) and when the last one landed (tick). */
+  comboStep?: number;
+  lastStrikeTick?: number;
+  /** Sidestep: ticks of a dodge in progress (blows miss). */
+  dodgeTicks?: number;
+  /** Staggered: can't swing until this runs out. */
+  staggerTicks?: number;
+  /** An NPC's wind-up before a swing lands (the tell you can read and answer). */
+  windupTicks?: number;
+  /** Hits taken while down; enough of them kill (realistic fights). */
+  downHits?: number;
+  dead?: boolean;
   attackCooldown?: number;
   /** Holding a guard: blows land at a quarter strength. */
   guardTicks?: number;

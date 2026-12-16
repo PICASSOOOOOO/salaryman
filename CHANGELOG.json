@@ -3416,5 +3416,13 @@
     "changes": [
       "Header: keep the fiat sign a lowercase ƒ (no uppercase transform)"
     ]
+  },
+  {
+    "version": "v43.0",
+    "date": "2026-12-16",
+    "commitHash": "ddda8de4aa7ba2063be09e7a2a90e48cdc080a42",
+    "changes": [
+      "SALARYMAN: drop items, litter, bins and paid cleanup; UTC+7 is HUDA CITY"
+    ]
   }
 ]

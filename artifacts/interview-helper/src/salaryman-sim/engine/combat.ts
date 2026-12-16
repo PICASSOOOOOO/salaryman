@@ -57,7 +57,15 @@ export function targetInReach(world: World, a: Entity, reach: number): Entity | 
   return best;
 }
 
-export type StrikeResult = { targetId: string; damage: number; blocked: boolean; knockedDown: boolean } | null;
+export type StrikeResult = { targetId: string; damage: number; blocked: boolean; knockedDown: boolean; dodged?: boolean; combo?: number; staggered?: boolean; killed?: boolean } | null;
+/** Chains: hits within this many ticks of each other build a combo (jab, cross, hook). */
+export const COMBO_WINDOW = 50;
+export const COMBO_MULT = [1, 1, 1.25, 1.7];
+export const STAGGER_TICKS = 40;
+export const DODGE_TICKS = 20;
+export const WINDUP_TICKS = 24;
+/** Realistic (user, Dec 16): beating someone who is already down kills them after a few hits. */
+export const DOWN_HITS_TO_KILL = 3;
 
 /**
  * One swing. `power` is the attacker's attack stat, `toughness` the target's defense stat.
@@ -65,25 +73,61 @@ export type StrikeResult = { targetId: string; damage: number; blocked: boolean;
  * The victim turns hostile toward the attacker (or backs off if they are not the fighting kind).
  */
 export function strike(world: World, a: Entity, weapon: Weapon, power = 0, toughness = 0): StrikeResult {
-  if ((a.attackCooldown ?? 0) > 0 || (a.downTicks ?? 0) > 0) return null;
+  if ((a.attackCooldown ?? 0) > 0 || (a.downTicks ?? 0) > 0 || (a.staggerTicks ?? 0) > 0 || a.dead) return null;
+  // a chain: quick follow-ups build a combo, the third lands hardest and staggers
+  const chained = a.lastStrikeTick !== undefined && world.tick - a.lastStrikeTick <= COMBO_WINDOW + weapon.cooldown;
+  a.comboStep = chained ? Math.min(3, (a.comboStep ?? 1) + 1) : 1;
+  a.lastStrikeTick = world.tick;
   a.attackCooldown = weapon.cooldown;
   a.fightTicks = Math.max(a.fightTicks ?? 0, 240);
   a.punchTicks = 36;
   const t = targetInReach(world, a, weapon.reach);
-  if (!t) return null;
+  if (!t) { a.comboStep = 0; return null; }
   a.facing = Math.abs(t.x - a.x) >= Math.abs(t.y - a.y) ? (t.x > a.x ? "e" : "w") : t.y > a.y ? "s" : "n";
-  let damage = Math.max(1, Math.round(weapon.damage + power / 3 - toughness / 4));
+  // a sidestep in progress: the blow cuts air
+  if ((t.dodgeTicks ?? 0) > 0) { a.comboStep = 0; return { targetId: t.id, damage: 0, blocked: false, knockedDown: false, dodged: true }; }
+  const step = a.comboStep ?? 1;
+  let damage = Math.max(1, Math.round((weapon.damage + power / 3 - toughness / 4) * COMBO_MULT[step]));
   const blocked = (t.guardTicks ?? 0) > 0;
   if (blocked) damage = Math.max(0, Math.floor(damage * GUARD_FACTOR));
   t.hurtTicks = HURT_TICKS;
-  let knockedDown = false;
+  // the finisher staggers (no swing back for a moment) and shoves them back a tile
+  let staggered = false;
+  if (step === 3 && !blocked) {
+    t.staggerTicks = STAGGER_TICKS; t.windupTicks = 0; staggered = true;
+    const nx = t.x + Math.sign(t.x - a.x), ny = t.y + Math.sign(t.y - a.y);
+    if (isWorldWalkable(world, nx, ny, t.id)) { t.x = nx; t.y = ny; }
+  }
+  let knockedDown = false, killed = false;
   if (t.kind === "npc") {
+    if ((t.downTicks ?? 0) > 0) {
+      // hitting someone on the floor: realistic, it can kill
+      t.downHits = (t.downHits ?? 0) + 1;
+      if (t.downHits >= DOWN_HITS_TO_KILL || weapon.id === "knife") { t.dead = true; t.downTicks = Number.MAX_SAFE_INTEGER; killed = true; }
+      return { targetId: t.id, damage, blocked: false, knockedDown: false, combo: step, killed };
+    }
     t.hp = hpOf(t) - damage;
-    if (t.hp <= 0) { t.hp = 0; t.downTicks = KNOCKDOWN_TICKS; t.hostileTo = undefined; knockedDown = true; }
+    if (t.hp <= 0) {
+      t.hp = 0; t.downTicks = KNOCKDOWN_TICKS; t.hostileTo = undefined; knockedDown = true;
+      // a knife or a crushing finisher can kill outright
+      if (weapon.id === "knife" && Math.random() < 0.35) { t.dead = true; t.downTicks = Number.MAX_SAFE_INTEGER; killed = true; }
+    }
     else if (FIGHTS_BACK.has(t.npcRole ?? "")) t.hostileTo = a.id;
     else fleeFrom(world, t, a);
   }
-  return { targetId: t.id, damage, blocked, knockedDown };
+  return { targetId: t.id, damage, blocked, knockedDown, combo: step, staggered, killed };
+}
+
+/** Sidestep: one tile to the side of where you face (or back if the side is blocked), a moment where blows miss. */
+export function dodge(world: World, e: Entity): boolean {
+  if ((e.dodgeTicks ?? 0) > 0 || (e.downTicks ?? 0) > 0) return false;
+  const side: Array<[number, number]> = e.facing === "n" || e.facing === "s" ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]];
+  const back: [number, number] = e.facing === "n" ? [0, 1] : e.facing === "s" ? [0, -1] : e.facing === "e" ? [-1, 0] : [1, 0];
+  for (const [dx, dy] of [...side.sort(() => Math.random() - 0.5), back]) {
+    if (isWorldWalkable(world, e.x + dx, e.y + dy, e.id)) { e.x += dx; e.y += dy; e.dodgeTicks = DODGE_TICKS; return true; }
+  }
+  e.dodgeTicks = DODGE_TICKS; // nowhere to go: a duck in place still slips one blow
+  return true;
 }
 
 function fleeFrom(world: World, t: Entity, a: Entity) {
@@ -96,16 +140,19 @@ function fleeFrom(world: World, t: Entity, a: Entity) {
  * Per tick: timers run down, knocked-down people get back up (sore, half health, no longer angry),
  * and hostile NPCs close in and swing at whoever they are angry with. Returns the blows that landed on the player.
  */
-export function combatTick(world: World, playerId: string, playerGuard: boolean): Array<{ from: string; damage: number; blocked: boolean }> {
-  const blows: Array<{ from: string; damage: number; blocked: boolean }> = [];
+export function combatTick(world: World, playerId: string, playerGuard: boolean): Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean }> {
+  const blows: Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean }> = [];
   const player = world.entities.get(playerId);
   if (player) player.guardTicks = playerGuard ? 2 : 0;
   for (const e of world.entities.values()) {
     if ((e.attackCooldown ?? 0) > 0) e.attackCooldown! -= 1;
     if ((e.hurtTicks ?? 0) > 0) e.hurtTicks! -= 1;
+    if ((e.dodgeTicks ?? 0) > 0) e.dodgeTicks! -= 1;
+    if ((e.staggerTicks ?? 0) > 0) e.staggerTicks! -= 1;
+    if (e.dead) continue;
     if ((e.downTicks ?? 0) > 0) {
       e.downTicks! -= 1;
-      if (e.downTicks === 0) e.hp = Math.ceil((HP_BY_ROLE[e.npcRole ?? "visitor"] ?? 10) / 2);
+      if (e.downTicks === 0) { e.hp = Math.ceil((HP_BY_ROLE[e.npcRole ?? "visitor"] ?? 10) / 2); e.downHits = 0; }
       continue;
     }
     if (e.kind !== "npc" || !e.hostileTo) continue;
@@ -116,10 +163,16 @@ export function combatTick(world: World, playerId: string, playerGuard: boolean)
     if (d <= 1) {
       e.pauseTicks = 30;
       const weapon = e.npcRole === "collector" ? WEAPONS.notepad : WEAPONS.fists;
-      // NPCs swing slower than their cooldown alone, so a fight can be read and answered
-      if ((e.attackCooldown ?? 0) === 0 && Math.random() < 0.04) {
-        const r = strike(world, e, weapon, e.npcRole === "security" ? 6 : 3, 0);
-        if (r && r.targetId === playerId) blows.push({ from: e.id, damage: r.damage, blocked: r.blocked });
+      // NPCs telegraph: a wind-up you can see (they pull back) before the blow lands, so you can guard or sidestep
+      if ((e.windupTicks ?? 0) > 0) {
+        e.windupTicks! -= 1;
+        e.punchTicks = 36;
+        if (e.windupTicks === 0 && (e.staggerTicks ?? 0) === 0) {
+          const r = strike(world, e, weapon, e.npcRole === "security" ? 6 : 3, 0);
+          if (r && r.targetId === playerId) blows.push({ from: e.id, damage: r.damage, blocked: r.blocked, dodged: r.dodged });
+        }
+      } else if ((e.attackCooldown ?? 0) === 0 && (e.staggerTicks ?? 0) === 0 && Math.random() < 0.04) {
+        e.windupTicks = WINDUP_TICKS;
       }
     } else if ((world.tick % 30) === 0) {
       e.npcWaypoints = [{ x: foe.x, y: foe.y }]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 0;

@@ -21,6 +21,7 @@ type Props = {
   onActiveSlot?: (slot: number) => void;
   onStrike?: () => void;
   onGuard?: (on: boolean) => void;
+  onDodge?: () => void;
   /** Open or close the SUITCASE (also the I key). */
   onSuitcase?: () => void;
   /** Number keys 3-6 (or keypad 3-6): the hidden briefcase slots. */
@@ -181,7 +182,7 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
   );
 }
 
-export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard, onSuitcase, onQuickSlot }: Props) {
+export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard, onSuitcase, onQuickSlot , onDodge}: Props) {
   const quickRef = useRef(onQuickSlot);
   quickRef.current = onQuickSlot;
   const suitRef = useRef(onSuitcase);
@@ -236,6 +237,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
               <PadButton small testId="button-sim-knock" label="KNOCK" onPress={() => input.pressKnock()} />
               <PadButton small testId="button-sim-kneel" label="KNEEL" onPress={() => input.pressKneel()} />
               <PadButton small testId="button-sim-sneak" label="SNEAK" on={sneakOn} onPress={() => setSneakOn(input.toggleSneak())} />
+              {onDodge && <PadButton small testId="button-sim-dodge" label="DODGE" onPress={() => onDodge()} />}
             </div>
             <div className="flex flex-col items-center gap-3">
               <button

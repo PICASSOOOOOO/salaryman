@@ -98,3 +98,15 @@ export function buySuite(slotId: string, cash: number, bank: number, now: number
   const fromCash = Math.min(cash, slot.buyPriceFiat);
   return { ok: true, lease: { slotId, startedAt: now, paidThrough: now, arrears: 0, owned: true }, fromCash, fromBank: slot.buyPriceFiat - fromCash };
 }
+
+/**
+ * Buying with a Banco Ombra mortgage (user, Dec 16): 20% down, the rest in monthly payments at the APR your credit
+ * earns. Default (three missed payments) and the bank takes the suite back.
+ */
+export const MORTGAGE_DOWN = 0.2;
+export const MORTGAGE_TERMS = [12, 24] as const;
+export const MONTH_MS = 30 * 24 * HOUR_MS;
+export const mortgageDown = (slot: { buyPriceFiat: number }) => Math.round(slot.buyPriceFiat * MORTGAGE_DOWN);
+/** Suites come bare. A furnishing package (desk, chairs, lights, a cooler) costs about this much per square meter. */
+export const FURNISH_PER_SQM = 45;
+export const furnishPrice = (slot: { sizeSqM: number }) => Math.round(slot.sizeSqM * FURNISH_PER_SQM);

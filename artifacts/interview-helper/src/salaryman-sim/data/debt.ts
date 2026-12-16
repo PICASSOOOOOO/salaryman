@@ -20,7 +20,13 @@ export type Plan = {
   nextDueAt: number;
   /** A loan taken at the teller (not restructured debt): on-time installments build credit. */
   loan?: boolean;
+  /** Time between installments (default one hour). A mortgage is paid monthly. */
+  intervalMs?: number;
+  /** A mortgage: the suite it buys (Banco Ombra takes it back on default). */
+  mortgageSlot?: string;
 };
+const intervalOf = (p: Plan) => p.intervalMs ?? INSTALLMENT_INTERVAL_MS;
+const graceOf = (p: Plan) => (p.intervalMs ? 3 * 86_400_000 : INSTALLMENT_GRACE_MS);
 
 /** What a plan of `term` installments would cost for `principal` at `aprBps` (12 installments = one year of APR). */
 export function quotePlan(principal: number, aprBps: number, term: number) {
@@ -44,10 +50,10 @@ export function enrollPlan(debt: number, aprBps: number, term: number, now: numb
 export function tickPlan(plan: Plan | null, now: number): { plan: Plan | null; defaultedAmount: number } {
   if (!plan || plan.balance <= 0) return { plan: null, defaultedAmount: 0 };
   let { balance, missed, nextDueAt } = plan;
-  while (balance > 0 && missed < PLAN_DEFAULT_AFTER_MISSED && now > nextDueAt + INSTALLMENT_GRACE_MS) {
+  while (balance > 0 && missed < PLAN_DEFAULT_AFTER_MISSED && now > nextDueAt + graceOf(plan)) {
     missed += 1;
     balance += Math.round(plan.installment * PLAN_LATE_FEE_RATE);
-    nextDueAt += INSTALLMENT_INTERVAL_MS;
+    nextDueAt += intervalOf(plan);
   }
   if (missed >= PLAN_DEFAULT_AFTER_MISSED && balance > 0) return { plan: null, defaultedAmount: balance };
   return { plan: { ...plan, balance, missed, nextDueAt }, defaultedAmount: 0 };
@@ -60,7 +66,7 @@ export function payPlan(plan: Plan, amount: number): { plan: Plan | null; paid: 
   const balance = plan.balance - paid;
   if (balance <= 0) return { plan: null, paid };
   const covers = paid >= Math.min(plan.installment, plan.balance);
-  return { plan: { ...plan, balance, paid: plan.paid + paid, nextDueAt: covers ? plan.nextDueAt + INSTALLMENT_INTERVAL_MS : plan.nextDueAt }, paid };
+  return { plan: { ...plan, balance, paid: plan.paid + paid, nextDueAt: covers ? plan.nextDueAt + intervalOf(plan) : plan.nextDueAt }, paid };
 }
 
 /** The amount the next payment should be: one installment, or whatever is left. */
