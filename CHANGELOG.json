@@ -2374,5 +2374,13 @@
     "changes": [
       "SALARYMAN: twist two fingers to turn the view"
     ]
+  },
+  {
+    "version": "v29.3",
+    "date": "2026-12-16",
+    "commitHash": "fcebca1f7dea99329f34debad95cd52a1f8baa46",
+    "changes": [
+      "SALARYMAN: Shadow Tower radio in the lobby (Pablo Corp ads and tower news)"
+    ]
   }
 ]

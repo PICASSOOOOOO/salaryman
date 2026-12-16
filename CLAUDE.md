@@ -120,6 +120,11 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **NPCs are bots.** All public NPCs work for Pablo Corp, which works for Picasso. Each needs a real purpose.
 - **Movement:** NPCs must not move fast or without fatigue. Pace varies by age and energy, and most people walk during work. Done so far: age-based walking pace and pauses at stops. Fatigue and visible tiredness are still to do.
 
+### Sim design decisions (user, Dec 16, part 3)
+- **Music comes only from the radio device** and is by proximity: it plays only when the radio is on, gets quieter with distance, and is silent on other floors. (Built.) The user's own album/playlist (made for Spotify, kept in HUMMINGBIRD) is the intended content for it; the generative 1999 score plays until it is wired in.
+- **Talking and comms are proximity too:** conversation is toggled open as spoken contact with whoever is near. Comms work only near a payphone terminal that is the player's own, and reach the actual person. Global chat is the only open channel, and it lives in the menu. (Not built yet.)
+- **HUD:** the bottom corners were unreadable. They need dark backing, large text and high contrast. (Done for floor panel, action buttons and POCKETS.)
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.

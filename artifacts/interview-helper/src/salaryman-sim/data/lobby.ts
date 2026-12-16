@@ -1,4 +1,5 @@
 import type { FloorData, SimProp } from "../engine/types";
+import { RADIO_TILE } from "./radio";
 import { SHADOW_TOWER } from "./shadow-tower";
 
 const WIDTH = 40;
@@ -23,7 +24,7 @@ const CORE_POSITIONS: Record<string, { x: number; y: number; sprite: string; int
 };
 
 const DECORATION_PROPS: SimProp[] = [
-  { id: "lobby-radio", kind: "radio", sprite: "radio-lobby", x: 34, y: 11, solid: true, interaction: "radio" },
+  { id: "lobby-radio", kind: "radio", sprite: "radio-lobby", x: RADIO_TILE.x, y: RADIO_TILE.y, solid: true, interaction: "radio" },
   { id: "dealer-kiosk-east", kind: "vehicle-dealer-kiosk", sprite: "vehicle-kiosk-east", x: 32, y: 16, solid: true },
   { id: "dealer-car-sedan", kind: "vehicle", sprite: "car-sedan", x: 8, y: 20, solid: true },
   { id: "dealer-car-coupe", kind: "vehicle", sprite: "car-coupe", x: 31, y: 20, solid: true },

@@ -39,7 +39,7 @@ import { meets, PLAYER_START_STATS } from "./data/stats";
 import { PASS_OUT_LOCK_MS } from "./data/economy";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
-import { STATION } from "./data/radio";
+import { STATION, radioLoudness } from "./data/radio";
 import { PassedOut } from "./ui/PassedOut";
 import { rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
@@ -286,13 +286,18 @@ export default function SalarymanSimWidget() {
   }, []);
   const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); setPaintLevel(next.paint); if (!next.muted) sfx.click(); }, []);
   useEffect(() => { sfx.setMuted(simSettings.muted); if (simSettings.muted) music.stop(); }, [simSettings.muted]);
+  // Music comes only from the radio device: it plays while the radio is on and you are near it.
+  const [radioOn, setRadioOn] = useState(false);
   useEffect(() => {
-    // the score starts on the first tap or key (browsers need a gesture) and stops when you leave
-    const begin = () => { if (!simSettings.muted) { sfx.unlock(); void music.start().catch(() => undefined); } };
-    window.addEventListener("pointerdown", begin, { once: true });
-    window.addEventListener("keydown", begin, { once: true });
-    return () => { window.removeEventListener("pointerdown", begin); window.removeEventListener("keydown", begin); };
-  }, [simSettings.muted]);
+    if (!radioOn || simSettings.muted) { music.stop(); return; }
+    sfx.unlock();
+    void music.start().catch(() => undefined);
+    const timer = window.setInterval(() => {
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      music.setLevel(me ? radioLoudness(floorId, me.x, me.y) : 0);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [radioOn, simSettings.muted, floorId]);
   useEffect(() => () => music.stop(), []);
   useEffect(() => { music.setFloor(floorId); }, [floorId]);
   useEffect(() => {
@@ -469,6 +474,7 @@ export default function SalarymanSimWidget() {
                 saveNow();
               }
             } else if (target?.interaction === "radio") {
+              setRadioOn((v) => !v);
               setPanel({ type: "radio", title: STATION });
             } else if (target?.interaction === "stairs") {
               setPanel({ type: "stairs", title: "STAIRWELL" });
@@ -703,6 +709,8 @@ export default function SalarymanSimWidget() {
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}
         onRentSuite={rentSuite}
+        radioOn={radioOn}
+        onToggleRadio={() => setRadioOn((v) => !v)}
         orgName={employment?.orgName}
         jobTitle={employment?.title}
         timeLabel={clock}

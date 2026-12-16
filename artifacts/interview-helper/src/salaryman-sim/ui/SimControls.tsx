@@ -118,7 +118,7 @@ function PadButton({ label, onPress, testId, small, on }: { label: string; onPre
       type="button"
       data-testid={testId}
       onPointerDown={(e) => { e.preventDefault(); onPress(); }}
-      className={`${small ? "h-11 w-11 text-[9px]" : "h-14 w-14 text-xs"} touch-none select-none rounded-full border font-mono tracking-widest ${on ? "border-[#fff0c6] bg-[#2a1f10]" : "border-[#ffb347]/50 bg-black/40"}`}
+      className={`${small ? "h-14 w-14 text-[11px]" : "h-20 w-20 text-base"} touch-none select-none rounded-full border-2 font-mono font-semibold tracking-wider ${on ? "border-[#fff0c6] bg-[#3a2a10]" : "border-[#ffb347] bg-black/85"}`}
       style={{ color: on ? "#fff0c6" : amber }}
     >
       {label}
@@ -140,7 +140,7 @@ function PocketSlots({ items, active, onPick }: { items: { primary: string | nul
           type="button"
           data-testid={`pockets-slot-${slot.toLowerCase()}`}
           onPointerDown={(e) => { e.preventDefault(); onPick(i); }}
-          className={`grid h-14 w-14 touch-none select-none place-items-center border bg-black/70 font-mono text-[8px] tracking-widest ${active === i ? "border-[#fff0c6] text-[#fff0c6]" : "border-[#ffb347]/50 text-[#ffb347]/70"}`}
+          className={`grid h-16 w-16 touch-none select-none place-items-center border-2 bg-black/90 font-mono text-[10px] font-semibold tracking-wider ${active === i ? "border-[#fff0c6] text-[#fff0c6]" : "border-[#ffb347] text-[#ffb347]"}`}
         >
           {(i === 0 ? items.primary : items.secondary) ?? slot}
         </button>

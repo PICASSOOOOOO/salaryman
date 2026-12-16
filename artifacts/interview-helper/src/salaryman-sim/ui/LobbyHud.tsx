@@ -37,6 +37,8 @@ type LobbyHudProps = {
   onPayInstallment: () => void;
   netWorthFiat: number;
   orgName?: string;
+  radioOn?: boolean;
+  onToggleRadio?: () => void;
   suiteLabel?: string;
   rentable?: Array<{ id: string; floorId: string; sizeSqM: number; rentFiatPerDay: number }>;
   onRentSuite?: (slotId: string) => void;
@@ -63,7 +65,7 @@ type LobbyHudProps = {
   onBuyVendingItem: (itemId: string, price: number) => void;
 };
 
-function RadioPanel() {
+function RadioPanel({ on: radioOn, onToggle }: { on: boolean; onToggle?: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -73,6 +75,10 @@ function RadioPanel() {
   return (
     <div className="space-y-2" data-testid="panel-radio">
       <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">{on.kind === "ad" ? "SPONSORED" : "TOWER NEWS"}</p>
+      <button type="button" data-testid="button-radio-toggle" onClick={onToggle} className="min-h-11 w-full border border-[#ffb347] bg-black px-3 font-mono text-sm tracking-[0.25em] text-[#ffb347]">
+        {radioOn ? "RADIO ON · TURN OFF" : "RADIO OFF · TURN ON"}
+      </button>
+      <p className="text-[10px] text-[#a8864f]">THE MUSIC GETS QUIETER THE FARTHER YOU WALK FROM THE RADIO.</p>
       <p data-testid="text-radio-line" className="min-h-[4.5rem] text-sm leading-snug">{on.line}</p>
     </div>
   );
@@ -104,7 +110,7 @@ function TowerSide({ floors, basements, currentFloorId }: { floors: readonly Tow
   const rowH = Math.min(9, 84 / n);
   const groundIndex = floors.length;
   return (
-    <svg data-testid="tower-side" viewBox={`0 0 40 ${n * rowH + 4}`} width="40" height={n * rowH + 4} role="img" aria-label="Tower side view with your floor marked" className="overflow-visible opacity-90">
+    <svg data-testid="tower-side" viewBox={`0 0 40 ${n * rowH + 4}`} width="56" height={Math.round((n * rowH + 4) * 1.4)} role="img" aria-label="Tower side view with your floor marked" className="overflow-visible">
       {stack.map((floor, i) => {
         const here = floor.id === currentFloorId;
         const y = 2 + i * rowH;
@@ -135,6 +141,8 @@ export function LobbyHud({
   onPayInstallment,
   netWorthFiat,
   orgName,
+  radioOn = false,
+  onToggleRadio,
   suiteLabel,
   rentable = [],
   onRentSuite,
@@ -214,8 +222,17 @@ export function LobbyHud({
         </div>
       </div>
 
-      <div className="pointer-events-none absolute left-5 flex items-end gap-2 sm:left-8" style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}>
+      <div
+        data-testid="panel-floor-hud"
+        className="pointer-events-none absolute left-3 flex items-end gap-3 border border-[#6b5433] bg-black/85 px-3 py-2 sm:left-8"
+        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)" }}
+      >
         <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} />
+        <div className="pb-1 font-mono text-[#ffb347]">
+          <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">FLOOR</div>
+          <div data-testid="text-floor-now" className="text-lg font-semibold leading-none tracking-widest">{currentFloorId}</div>
+          <div className="mt-1 max-w-[7rem] text-[10px] leading-tight tracking-widest">{[...floors, ...basements].find((f) => f.id === currentFloorId)?.label?.toUpperCase() ?? ""}</div>
+        </div>
       </div>
 
       {panel?.type === "dialogue" && (
@@ -254,7 +271,7 @@ export function LobbyHud({
               </p>
             </div>
           )}
-          {panel.type === "radio" && <RadioPanel />}
+          {panel.type === "radio" && <RadioPanel on={radioOn} onToggle={onToggleRadio} />}
           {panel.type === "realestate" && (
             <div className="space-y-2" data-testid="panel-realestate">
               {suiteLabel && <p className="text-xs">YOU HOLD {suiteLabel}</p>}

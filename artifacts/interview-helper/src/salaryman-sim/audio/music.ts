@@ -29,7 +29,7 @@ const preset = (id: string) => vaEngine.presets.find((p) => p.id === id)!;
 
 async function build(ctx: AudioContext): Promise<Voices> {
   bus = ctx.createGain();
-  bus.gain.value = 0.32;
+  bus.gain.value = 0;
   bus.connect(ctx.destination);
   const make = (id: string) => vaEngine.create({ context: ctx, output: bus!, patch: { presetId: id, params: preset(id).params } });
   return { pad: await make("warm-pad"), bass: await make("sub-bass"), pluck: await make("pluck") };
@@ -80,6 +80,11 @@ export const music = {
     } finally {
       starting = false;
     }
+  },
+  /** 0 to 1, how loud the radio is for the listener right now. */
+  setLevel(level: number) {
+    const ctx = simAudio();
+    if (bus && ctx) bus.gain.setTargetAtTime(0.32 * Math.max(0, Math.min(1, level)), ctx.currentTime, 0.25);
   },
   stop() {
     on = false;
