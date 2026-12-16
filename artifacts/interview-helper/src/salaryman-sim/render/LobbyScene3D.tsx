@@ -383,6 +383,7 @@ function loadAvatar() {
   return avatarP;
 }
 const WORKER_COLORS: Record<string, number> = { "Charcoal navy 1980s suit": 0x4c4f55, "Warm ivory shirt": 0xd8d4c4, "Muted burgundy tie": 0x3a4058, "Polished black leather shoes": 0x25272a };
+const USE_HERO_MODEL = false;
 function attachAvatar(r: Rig) {
   void loadAvatar().then((g) => {
     if (!g) return;
@@ -808,7 +809,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const role = isPlayer ? (a.identity === "girl" ? "girl" : "boy") : a.kind ?? "visitor";
         const tint = role === "visitor" ? ((rigs.size * 0.17) % 1) : 0;
         r = buildPerson(LOOKS[role] ?? LOOKS.visitor, tint, rigs.size);
-        if (isPlayer && role === "boy") attachAvatar(r);
+        // the imported hero model reads as a hunched monster through the ASCII pass; the hero uses the same slender
+        // hand-built body as everyone else until a proper model is made
+        if (USE_HERO_MODEL && isPlayer && role === "boy") attachAvatar(r);
         if (role === "collector") {
           // the Banco Ombra notepad: always in hand, and it doubles as a weapon
           const pad = new THREE.Group();

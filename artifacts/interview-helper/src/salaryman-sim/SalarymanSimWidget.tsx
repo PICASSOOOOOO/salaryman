@@ -244,7 +244,7 @@ export default function SalarymanSimWidget() {
   const employmentRef = useRef<Employment | null>(null);
   employmentRef.current = employment;
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
-  const [zoom, setZoom] = useState(liveView.current?.zoom ?? 1);
+  const [zoom, setZoom] = useState(Math.min(1.4, Math.max(0.6, liveView.current?.zoom ?? 1)));
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
   const rootRef = useRef<HTMLElement | null>(null);

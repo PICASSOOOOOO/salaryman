@@ -2951,5 +2951,13 @@
     "changes": [
       "Conference: dark page ground so the light text is readable on the cream theme"
     ]
+  },
+  {
+    "version": "v37.2",
+    "date": "2026-12-16",
+    "commitHash": "6f724e17ed1462475bf2db75f5dcdd6b955ebbfb",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
