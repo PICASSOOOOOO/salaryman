@@ -203,8 +203,6 @@ export default function SalarymanSimWidget() {
     }, 1000);
     return () => window.clearInterval(t);
   }, []);
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
   /** What the radar marks on this floor: exits (elevators, stairs, the street doors) and every business door. */
   const radarPois = useMemo((): RadarPoi[] => {
     const out: RadarPoi[] = [];
@@ -742,7 +740,8 @@ export default function SalarymanSimWidget() {
                 // they stop to talk, and can tell you where they were going
                 target.pauseTicks = 60 * 90;
                 const goal = target.npcWaypoints?.[(target.npcWaypointIndex ?? 0) % (target.npcWaypoints.length || 1)];
-                const place = goal ? roomAt(goal.x, goal.y).label.split("·").pop()!.trim().toLowerCase() : "nowhere";
+                const rid = goal ? roomAt(goal.x, goal.y).id : "";
+                const place = !goal ? "nowhere" : rid === "walkway" ? "walkway" : rid === "corridor" ? "back corridor" : rid.startsWith("back") ? "back rooms" : "suites along the wall";
                 openDialogue(target.npcRole ?? "visitor", { ...(target.npcRole === "collector" ? collectorVars() : {}), ...(jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {}), where: headingLine(target.npcRole ?? "visitor", place) });
               }
             }
