@@ -41,6 +41,7 @@ import { completeInternalText, getInternalOpenAiModel, selectClaudeTools } from 
 import { getPabloChatMemoryContext, savePabloChatMemories } from "../lib/pablo-chat-memory";
 import { isPabloNavPath } from "../lib/pablo-navigation";
 import { getOpenAiTextModel, isAstraRequested, isAstraVerified } from "../lib/openai-models";
+import { PABLO_FEATURE_MAP, buildPabloBusinessSnapshot } from "../lib/pablo-business-context";
 import { logger } from "../lib/logger";
 import { canDoInOrg } from "../lib/org-permissions";
 import {
@@ -1992,8 +1993,9 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
     const directMemoryContext = privacyMode
       ? ""
       : await getPabloChatMemoryContext(userId, trimmedContent);
+    const businessSnapshot = privacyMode ? "" : await buildPabloBusinessSnapshot(userId);
     const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
-      { role: "system", content: `${PABLO_SYSTEM_PROMPT}\n\n${PABLO_SINGLE_ASSISTANT_POLICY}${orgIndustryContext ? `\n\n${orgIndustryContext}` : ""}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}${privacyMode ? "" : `\n\n${PABLO_MEMORY_CAPABILITY}`}\n\n${PABLO_IMAGE_CAPABILITY}\n\n${PABLO_FINANCE_CAPABILITY}${sheetsAccess?.canView ? `\n\n${PABLO_SHEETS_CAPABILITY}` : ""}${crmAttachmentContext ? `\n\n${crmAttachmentContext}` : ""}\n\n${liveContext}` },
+      { role: "system", content: `${PABLO_SYSTEM_PROMPT}\n\n${PABLO_FEATURE_MAP}\n\n${PABLO_SINGLE_ASSISTANT_POLICY}${orgIndustryContext ? `\n\n${orgIndustryContext}` : ""}${businessSnapshot ? `\n\n${businessSnapshot}` : ""}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}${privacyMode ? "" : `\n\n${PABLO_MEMORY_CAPABILITY}`}\n\n${PABLO_IMAGE_CAPABILITY}\n\n${PABLO_FINANCE_CAPABILITY}${sheetsAccess?.canView ? `\n\n${PABLO_SHEETS_CAPABILITY}` : ""}${crmAttachmentContext ? `\n\n${crmAttachmentContext}` : ""}\n\n${liveContext}` },
     ];
 
     if (privacyMode) {

@@ -3472,5 +3472,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v43.7",
+    "date": "2026-12-16",
+    "commitHash": "ecc0f9da1328039e8d5c8f7334c3289ac6f5a6b5",
+    "changes": [
+      "Header button reads THE OFFICE whenever signed in (desktop too)"
+    ]
   }
 ]
