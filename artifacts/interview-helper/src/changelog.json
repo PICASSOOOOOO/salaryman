@@ -3023,5 +3023,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v38.1",
+    "date": "2026-12-16",
+    "commitHash": "63ffff172433e7493198b727fe656348df42a11b",
+    "changes": [
+      "SALARYMAN: fix crash on load (power check used flash before it existed)"
+    ]
   }
 ]

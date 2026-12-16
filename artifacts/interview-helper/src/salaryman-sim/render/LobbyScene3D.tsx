@@ -501,7 +501,8 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const body = mk(new THREE.LatheGeometry(prof, 14), suit, 0, 0, 0, torso);
   body.scale.z = 0.62;
   // rounded padded shoulders that slope into the arms
-  for (const sx of [-1, 1]) mk(new THREE.SphereGeometry(0.082, 12, 10), suit, sx * 0.255 * w, 0.52 - (sx < 0 ? 0.035 : 0), 0, torso).scale.set(1.05, 0.9, 1.0);
+  // square-cut tailored shoulders (round puffs read as a blouse from above)
+  for (const sx of [-1, 1]) mk(new THREE.SphereGeometry(0.082, 12, 10), suit, sx * 0.26 * w, 0.5 - (sx < 0 ? 0.035 : 0), 0, torso).scale.set(1.1, 0.55, 0.85);
   // shirt V, collar, lapels, buttons, striped tie with a pin
   const v = mk(new THREE.CylinderGeometry(0.11, 0.0, 0.42, 3), shirtM, 0, 0.45, 0.13, torso);
   v.rotation.y = Math.PI;
@@ -539,10 +540,10 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   mk(new THREE.BoxGeometry(0.05, 0.01, 0.02), mat(0x7a2a2a), 0, -0.08, 0.12, head);
   mk(new THREE.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hairM, 0, 0.03, -0.012, head);
   if (hairStyle === "slick") {
-    mk(new THREE.SphereGeometry(0.115, 12, 8), hairM, 0, 0.02, -0.07, head).scale.set(1, 1.05, 1); // swept-back volume
-    mk(new THREE.SphereGeometry(0.075, 10, 8), hairM, -0.045, 0.14, 0.075, head).scale.set(1.5, 0.55, 1); // side part wave
-    for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.026, 0.09, 0.06), hairM, sx * 0.123, -0.01, 0.02, head);
-    for (const [tx, tz, rz] of [[0.07, 0.1, -0.7], [-0.09, 0.05, 0.8], [0.02, -0.12, 0.3]]) mk(new THREE.BoxGeometry(0.05, 0.07, 0.04), hairM, tx, 0.15, tz, head).rotation.z = rz;
+    // a short, flat 1980s office cut: combed back close to the head, a side part, trimmed sides (no tufts or bun on top)
+    mk(new THREE.SphereGeometry(0.118, 12, 8), hairM, 0, 0.0, -0.055, head).scale.set(1, 0.9, 1);
+    mk(new THREE.SphereGeometry(0.07, 10, 8), hairM, -0.045, 0.1, 0.075, head).scale.set(1.5, 0.35, 1);
+    for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.022, 0.07, 0.06), hairM, sx * 0.124, -0.01, 0.02, head);
   } else if (hairStyle === "bob") {
     const bob = mk(new THREE.SphereGeometry(0.165, 14, 10), hairM, 0, -0.01, -0.035, head);
     bob.scale.set(1.05, 1.0, 1.0);
