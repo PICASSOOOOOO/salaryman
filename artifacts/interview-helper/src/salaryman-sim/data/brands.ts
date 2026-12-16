@@ -18,7 +18,7 @@ export const BRANDS: Record<string, Brand> = {
   "Lumen Care Clinic": b("LUMEN CARE CLINIC", "We catch you when you fall.", "circle", "#7dffb0", "#06140c", "+"),
   "Third Shift Pharmacy": b("THIRD SHIFT PHARMACY", "Open when you are.", "hex", "#7dffb0", "#08120d", "3"),
   "Fish": b("TIDEWATER 9", "Caught at dawn, sold by noon.", "circle", "#5fd4ff", "#061218", "~"),
-  "Terminal Repair": b("FIX & FLUX", "If it hums, we can fix it.", "diamond", "#3ec8ff", "#071018", "9"),
+  "Terminal Repair": b("FIX & FLUX", "If it hums, we can fix it.", "diamond", "#3ec8ff", "#071018", "F"),
   "Phone": b("SIGNAL & SONS", "Every line, every bar.", "ring", "#3ec8ff", "#071018", "))"),
   "Liquor/Alcohol and Cigarettes": b("SMOKE & AMBER", "Last call is a state of mind.", "circle", "#ffb347", "#140c04", "&"),
   "Tools": b("IRONCLAD TOOLWORKS", "Built to outlast you.", "hex", "#c8ccd2", "#101214", "T"),
