@@ -36,6 +36,7 @@ import { enrollPlan, nextPayment, payPlan, quotePlan, tickPlan, PLAN_TERMS, type
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { counterPerson } from "./data/roster";
+import { gossipRound, seedMinds, somethingHeard } from "./data/social";
 import { registerPortrait } from "./data/portraits";
 import { meets, PLAYER_START_STATS } from "./data/stats";
 import { PASS_OUT_LOCK_MS } from "./data/economy";
@@ -155,6 +156,13 @@ export default function SalarymanSimWidget() {
     return { ...g, plan: ticked.plan, debt: g.debt + ticked.defaultedAmount };
   });
   const [floorId, setFloorId] = useState(saved?.bed?.floorId ?? "01");
+  const mindsRef = useRef(seedMinds());
+  useEffect(() => {
+    // the tower talks: stories pass from person to person every so often
+    let round = 0;
+    const t = window.setInterval(() => gossipRound(mindsRef.current, ++round), 20000);
+    return () => window.clearInterval(t);
+  }, []);
   const bedRef = useRef(saved?.bed ?? null);
   const wakeInBedRef = useRef(!!saved?.bed);
   const { floor, floorData, floorNpcs } = useMemo(() => {
@@ -500,7 +508,7 @@ export default function SalarymanSimWidget() {
               else if (shop) {
                 const who = counterPerson(shop.businessId, new Date().getHours());
                 if (who) registerPortrait(who.id, who.face);
-                openDialogue("shopkeeper", { shop: shop.name.toUpperCase(), who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+                openDialogue("shopkeeper", { gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: shop.name.toUpperCase(), who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
               else openDialogue(target.npcRole ?? "visitor", jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {});
             }

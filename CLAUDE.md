@@ -144,6 +144,9 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **AI split:** the roster is dealt into 12 groups and only one group thinks per tick (`thinkersAt`).
 - Not wired into the world yet: the roster is data. Spawning them in shops and basements, schedules and their own jobs come next.
 
+### Sim design decisions (user, Dec 16, part 7)
+- **Gossip and knowledge:** an NPC knows nothing about what another does unless they are related, friends, used to work together, share a unit, or heard it as gossip. Some are friends and some enemies (RDR2 Nemesis-style), and units in the same trade are always in corporate competition. Built in `data/social.ts`: ties, rival units and bosses, gossip that spreads along ties (gossipy people always pass it on, enemies and rivals hear bad news, accuracy drops with each retelling). Shopkeepers will tell you what they have heard ("Heard anything lately?"). Still to do: player actions (stealing, debt) becoming stories, and enemies acting on grudges.
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.

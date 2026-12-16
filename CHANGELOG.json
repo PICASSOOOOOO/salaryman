@@ -2479,5 +2479,15 @@
       "30.7 phone overview",
       "30.6 phone: widget gets the screen"
     ]
+  },
+  {
+    "version": "v31.0",
+    "date": "2026-12-16",
+    "commitHash": "3de56f9ecfc2590574e24a0921202ffa855c8630",
+    "changes": [
+      "30.10 keep Add feature, sub-menu labels",
+      "sub-menu labels",
+      "30.9 PISE test-only"
+    ]
   }
 ]

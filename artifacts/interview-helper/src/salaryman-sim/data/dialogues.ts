@@ -128,8 +128,9 @@ export const DIALOGUES: Record<string, Dialogue> = {
       start: {
         mood: "professional",
         text: "{who} here. Welcome to {shop}. What can I do for you?",
-        replies: [{ label: "What do you sell?", next: "stock" }, { label: "Just browsing.", next: null }],
+        replies: [{ label: "What do you sell?", next: "stock" }, { label: "Heard anything lately?", next: "gossip" }, { label: "Just browsing.", next: null }],
       },
+      gossip: { mood: "nervous", text: "{gossip}", replies: [{ label: "Thanks.", next: null }, { label: "Back.", next: "start" }] },
       stock: { mood: "nervous", text: "The shelves are still being stocked. Come back soon, I promise it will be worth it.", replies: [{ label: "I will.", next: null }, { label: "Back.", next: "start" }] },
     },
   },
