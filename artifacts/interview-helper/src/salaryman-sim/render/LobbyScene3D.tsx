@@ -607,7 +607,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       return r;
     };
 
-    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0) => {
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0) => {
       const sitting = pose === "sit";
       const kneeling = pose === "kneel";
       const p = r.group.position;
@@ -656,6 +656,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         r.elbowL.rotation.x = r.elbowR.rotation.x = -0.5;
         r.torso.rotation.set(0.3, 0, 0);
         p.y = -0.38;
+        return;
+      }
+      if (knock > 0) {
+        // right fist up at the door, three raps
+        r.armR.rotation.x = -1.5 + Math.sin(knock * 0.55) * 0.35;
+        r.elbowR.rotation.x = -1.1 + Math.sin(knock * 0.55) * 0.3;
+        r.armL.rotation.x = 0.1; r.legL.rotation.x = r.legR.rotation.x = 0;
+        r.kneeL.rotation.x = r.kneeR.rotation.x = 0.06;
+        r.torso.rotation.set(0.08, 0, 0);
+        p.y = 0;
         return;
       }
       const k = Math.sin(r.phase);
@@ -735,7 +745,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const p = propsRef.current;
       syncProps([...(p.fixtures ?? []), ...(p.props ?? [])]);
       const seen = new Set<string>(["__player"]);
-      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock);
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);

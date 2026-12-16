@@ -393,6 +393,11 @@ export default function SalarymanSimWidget() {
         }
         intents.push(...npcMovementIntents(current));
         const events = step(current, intents);
+        const knocked = events.find((event) => event.type === "knocked" && event.entityId === PLAYER_ID);
+        if (knocked?.type === "knocked") {
+          sfx.knock();
+          if (knocked.target === "door") flash("KNOCK KNOCK · NO ANSWER");
+        }
         const interaction = events.find((event) => event.type === "interacted");
         if (interaction?.type === "interacted") {
           inputRef.current.clear();
@@ -618,7 +623,7 @@ export default function SalarymanSimWidget() {
           cameraFocus={asPoint(player)}
           zoom={zoom}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
           props={propFixtures}
           onZoomChange={setZoom}

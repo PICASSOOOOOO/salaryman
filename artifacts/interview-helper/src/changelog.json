@@ -2286,5 +2286,13 @@
     "changes": [
       "SALARYMAN: surface-aware footsteps (tile, carpet, metal)"
     ]
+  },
+  {
+    "version": "v28.1",
+    "date": "2026-12-16",
+    "commitHash": "6e283c6c75edf392da2be718210727042303e668",
+    "changes": [
+      "SALARYMAN: kneel (X) pose"
+    ]
   }
 ]

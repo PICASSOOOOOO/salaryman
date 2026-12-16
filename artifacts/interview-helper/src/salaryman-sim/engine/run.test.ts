@@ -98,3 +98,21 @@ describe("kneeling", () => {
     expect(p.kneeling).toBe(false);
   });
 });
+
+describe("knocking", () => {
+  it("K raps on a closed door in front, otherwise on nothing", () => {
+    const world = createWorld(loadLobbyFloor());
+    const p = world.entities.get("player-local")!;
+    const door = [...world.props.values()].find((d) => d.interaction === "door" && !d.open)!;
+    p.x = door.x; p.y = door.y - 1; p.facing = "s";
+    const a = new InputState();
+    a.keyDown("KeyK");
+    const ev = step(world, a.drain("player-local"));
+    expect(ev.find((e) => e.type === "knocked")).toMatchObject({ target: "door" });
+    expect(p.knockTicks).toBeGreaterThan(0);
+    for (let i = 0; i < 40; i++) step(world, []);
+    p.x = 20; p.y = 24; p.facing = "n";
+    const ev2 = step(world, [{ type: "knock", entityId: "player-local" }]);
+    expect(ev2.find((e) => e.type === "knocked")).toMatchObject({ target: "none" });
+  });
+});

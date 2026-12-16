@@ -12,6 +12,8 @@ export const MOVE_REPEAT_RUN = 0.055;
 export const MOVE_REPEAT_SNEAK = 0.15;
 /** A hop lasts half a second. */
 export const JUMP_TICKS = 30;
+/** A knock is three raps. */
+export const KNOCK_TICKS = 36;
 
 function faceToward(dx: number, dy: number, current: Facing): Facing {
   if (dy < 0) return "n";
@@ -102,6 +104,21 @@ function interactionOrder(entity: Entity): Array<[number, number]> {
   ];
 }
 
+/** Knock on whatever is directly in front: a closed door, a person, or nothing. */
+function knock(world: World, entity: Entity, events: SimEvent[]): void {
+  if (entity.pose === "sit" || entity.knockTicks > 0) return;
+  entity.knockTicks = KNOCK_TICKS;
+  entity.kneeling = false;
+  const [dx, dy] = facingDelta(entity.facing);
+  const x = entity.x + dx;
+  const y = entity.y + dy;
+  const door = [...world.props.values()].find((p) => p.x === x && p.y === y && p.interaction === "door" && !p.open);
+  if (door) { events.push({ type: "knocked", entityId: entity.id, target: "door", targetId: door.id }); return; }
+  const npc = [...world.entities.values()].find((e) => e.kind === "npc" && e.x === x && e.y === y);
+  if (npc) { events.push({ type: "knocked", entityId: entity.id, target: "npc", targetId: npc.id }); return; }
+  events.push({ type: "knocked", entityId: entity.id, target: "none" });
+}
+
 function interact(world: World, entity: Entity, events: SimEvent[]): boolean {
   for (const [dx, dy] of interactionOrder(entity)) {
     const x = entity.x + dx;
@@ -143,6 +160,8 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     if (!entity) continue;
     if (intent.type === "move") {
       if (intent.dx || intent.dy) moving.set(entity.id, { dx: intent.dx, dy: intent.dy, run: intent.run === true && intent.sneak !== true, sneak: intent.sneak === true });
+    } else if (intent.type === "knock") {
+      knock(world, entity, events);
     } else if (intent.type === "kneel") {
       if (entity.pose !== "sit") entity.kneeling = !entity.kneeling;
     } else if (intent.type === "jump") {
@@ -161,6 +180,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
   for (const entity of world.entities.values()) {
     entity.moveCooldown = Math.max(0, entity.moveCooldown - STEP_SECONDS);
     if (entity.jumpTicks > 0) entity.jumpTicks -= 1;
+    if (entity.knockTicks > 0) entity.knockTicks -= 1;
     const move = moving.get(entity.id);
     if (!move) {
       entity.wasMoving = false;

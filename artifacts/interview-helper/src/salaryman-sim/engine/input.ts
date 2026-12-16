@@ -20,11 +20,12 @@ const JUMP = new Set(["Space"]);
 const RUN = new Set(["ShiftLeft", "ShiftRight"]);
 const SNEAK = new Set(["ControlLeft", "KeyC"]);
 const KNEEL = new Set(["KeyX"]);
+const KNOCK = new Set(["KeyK"]);
 
 export function isSimKey(code: string): boolean {
   return (
     UP.has(code) || DOWN.has(code) || LEFT.has(code) || RIGHT.has(code) ||
-    INTERACT.has(code) || TURN_LEFT.has(code) || TURN_RIGHT.has(code) || JUMP.has(code) || RUN.has(code) || SNEAK.has(code) || KNEEL.has(code)
+    INTERACT.has(code) || TURN_LEFT.has(code) || TURN_RIGHT.has(code) || JUMP.has(code) || RUN.has(code) || SNEAK.has(code) || KNEEL.has(code) || KNOCK.has(code)
   );
 }
 
@@ -50,6 +51,7 @@ export class InputState {
   private sneakHeld = false;
   private jumpQueued = false;
   private kneelQueued = false;
+  private knockQueued = false;
 
   keyDown(code: string, repeat = false): void {
     if (INTERACT.has(code)) {
@@ -62,6 +64,7 @@ export class InputState {
     }
     if (RUN.has(code)) { this.runHeld = true; return; }
     if (SNEAK.has(code)) { this.sneakHeld = true; return; }
+    if (KNOCK.has(code)) { if (!repeat) this.knockQueued = true; return; }
     if (KNEEL.has(code)) { if (!repeat) this.kneelQueued = true; return; }
     if (JUMP.has(code)) { if (!repeat) this.jumpQueued = true; return; }
     this.held.add(code);
@@ -80,6 +83,10 @@ export class InputState {
 
   pressInteract(): void {
     this.interactQueued = true;
+  }
+
+  pressKnock(): void {
+    this.knockQueued = true;
   }
 
   pressKneel(): void {
@@ -106,6 +113,7 @@ export class InputState {
     this.interactQueued = false;
     this.jumpQueued = false;
     this.kneelQueued = false;
+    this.knockQueued = false;
     this.turnQueued = 0;
     this.stick = { x: 0, y: 0 };
     this.runHeld = false;
@@ -131,6 +139,10 @@ export class InputState {
     if (this.interactQueued) {
       intents.push({ type: "interact", entityId });
       this.interactQueued = false;
+    }
+    if (this.knockQueued) {
+      intents.push({ type: "knock", entityId });
+      this.knockQueued = false;
     }
     if (this.kneelQueued) {
       intents.push({ type: "kneel", entityId });

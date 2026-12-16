@@ -104,6 +104,8 @@ export type Entity = {
   jumpTicks: number;
   /** Down on one knee (bend to pick up, hide, pray). Any step stands the entity up. */
   kneeling: boolean;
+  /** Ticks left in a knock animation (0 = not knocking). */
+  knockTicks: number;
   character?: PlayerCharacter;
   npcRole?: NpcRole;
   displayName?: string;
@@ -128,7 +130,8 @@ export type Intent =
   | { type: "move"; entityId: string; dx: -1 | 0 | 1; dy: -1 | 0 | 1; run?: boolean; sneak?: boolean }
   | { type: "interact"; entityId: string }
   | { type: "jump"; entityId: string }
-  | { type: "kneel"; entityId: string };
+  | { type: "kneel"; entityId: string }
+  | { type: "knock"; entityId: string };
 
 /** Things that happened during a step, for sound/FX hooks and the network layer. */
 export type SimEvent =
@@ -137,7 +140,8 @@ export type SimEvent =
   | { type: "sat"; entityId: string; seatId: string; seatKind: SeatKind }
   | { type: "stood"; entityId: string }
   | { type: "interacted"; entityId: string; targetId: string; targetKind: "prop" | "npc" }
-  | { type: "door-toggled"; propId: string; open: boolean };
+  | { type: "door-toggled"; propId: string; open: boolean }
+  | { type: "knocked"; entityId: string; target: "door" | "npc" | "none"; targetId?: string };
 
 export type TowerBusinessType = "shop" | "service" | "office";
 export type TowerFloorId = `${number}`;

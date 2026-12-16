@@ -16,6 +16,8 @@ export type LobbyActorPosition = LobbyPoint & {
   sneak?: boolean;
   /** 0 on the ground, 0..1 through a hop. */
   hop?: number;
+  /** Ticks left in a knock (0 = none). */
+  knock?: number;
 };
 
 export type LobbyCanvasObject = LobbyPoint & {

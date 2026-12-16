@@ -65,6 +65,8 @@ export const sfx = {
     else if (surface === "metal") { noise(0.05, 0.2, 2400 + Math.random() * 600); tone(260 + Math.random() * 40, 0.12, "triangle", 0.035); }
     else { noise(0.04, 0.22, 1700 + Math.random() * 500); tone(140, 0.03, "square", 0.02); }
   },
+  /** Three knuckle raps on wood. */
+  knock() { for (let i = 0; i < 3; i++) { tone(150, 0.05, "triangle", 0.12, 90, i * 0.17); } },
   click() { tone(660, 0.05, "square", 0.08); },
   /** One letter of speech: a tiny blip whose pitch follows the speaker. */
   blip(pitch = 1) { tone((300 + Math.random() * 90) * pitch, 0.04, "square", 0.045); },
