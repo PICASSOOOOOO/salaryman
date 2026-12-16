@@ -2719,5 +2719,13 @@
     "changes": [
       "Wake in the clinic bed after passing out, also after a reload (v34.1)"
     ]
+  },
+  {
+    "version": "v34.3",
+    "date": "2026-12-16",
+    "commitHash": "9f70fd2c8f0c358618da5eb6e717ae4f73559f81",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

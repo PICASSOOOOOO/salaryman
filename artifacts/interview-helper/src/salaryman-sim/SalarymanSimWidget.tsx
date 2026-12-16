@@ -217,6 +217,55 @@ export default function SalarymanSimWidget() {
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
   const rootRef = useRef<HTMLElement | null>(null);
+  // while the game is live it owns the keyboard and the screen: Tab never walks out into the app, and the phone's own
+  // gestures (pull to refresh, pinch zoom, swipe back, page bounce) do nothing underneath it
+  useEffect(() => {
+    const root = rootRef.current;
+    const onTab = (e: KeyboardEvent) => {
+      if (e.code !== "Tab") return;
+      e.preventDefault();
+      e.stopPropagation();
+      root?.focus({ preventScroll: true });
+    };
+    const scrollable = (node: EventTarget | null) => {
+      let el = node instanceof Element ? node : null;
+      while (el && el !== root) {
+        const o = getComputedStyle(el).overflowY;
+        if ((o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight) return true;
+        el = el.parentElement;
+      }
+      return false;
+    };
+    const onTouchMove = (e: TouchEvent) => { if (!scrollable(e.target)) e.preventDefault(); };
+    const onGesture = (e: Event) => e.preventDefault();
+    const html = document.documentElement, body = document.body;
+    const prev = { ho: html.style.overscrollBehavior, bo: body.style.overscrollBehavior, hv: html.style.overflow, bv: body.style.overflow, ta: html.style.touchAction };
+    html.style.overscrollBehavior = body.style.overscrollBehavior = "none";
+    html.style.overflow = body.style.overflow = "hidden";
+    html.style.touchAction = "none";
+    window.addEventListener("keydown", onTab, true);
+    document.addEventListener("touchmove", onTouchMove, { passive: false });
+    for (const g of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(g, onGesture);
+    root?.focus({ preventScroll: true });
+    // full screen: ask the browser to hand over Tab and friends too (where it supports keyboard lock)
+    const kb = (navigator as unknown as { keyboard?: { lock?: (keys: string[]) => Promise<void>; unlock?: () => void } }).keyboard;
+    const onFs = () => {
+      if (document.fullscreenElement) kb?.lock?.(["Tab", "Escape", "KeyW", "KeyA", "KeyS", "KeyD"]).catch(() => undefined);
+      else kb?.unlock?.();
+      root?.focus({ preventScroll: true });
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      kb?.unlock?.();
+      window.removeEventListener("keydown", onTab, true);
+      document.removeEventListener("touchmove", onTouchMove);
+      for (const g of ["gesturestart", "gesturechange", "gestureend"]) document.removeEventListener(g, onGesture);
+      html.style.overscrollBehavior = prev.ho; body.style.overscrollBehavior = prev.bo;
+      html.style.overflow = prev.hv; body.style.overflow = prev.bv; html.style.touchAction = prev.ta;
+    };
+  }, []);
+
   // zoom works from anywhere on the widget: mouse wheel, or a two-finger pinch, even over the on-screen controls
   useEffect(() => {
     const el = rootRef.current;
@@ -931,7 +980,7 @@ export default function SalarymanSimWidget() {
   if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
 
   return (
-    <main ref={rootRef} data-testid="salaryman-sim-widget" onContextMenu={(e) => { e.preventDefault(); const pl = worldRef.current?.entities.get(PLAYER_ID); if (pl && !panelRef.current) { pl.fightTicks = 300; if ((pl.punchTicks ?? 0) === 0) pl.punchTicks = 36; } }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
+    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" style={{ touchAction: "none", overscrollBehavior: "none", outline: "none" }} onContextMenu={(e) => { e.preventDefault(); const pl = worldRef.current?.entities.get(PLAYER_ID); if (pl && !panelRef.current) { pl.fightTicks = 300; if ((pl.punchTicks ?? 0) === 0) pl.punchTicks = 36; } }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
       {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
       <style>{".salaryman-sim button:not([class*=\"bg-\"]):not([style*=\"background\"]){background-color:transparent;-webkit-appearance:none;appearance:none;color:inherit}"}</style>
       {player && (
