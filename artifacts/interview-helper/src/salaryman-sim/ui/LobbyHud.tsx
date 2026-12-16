@@ -119,6 +119,9 @@ type LobbyHudProps = {
   onBuyMedicine?: (id: string) => void;
   onBuyShopItem?: (shop: string, item: string) => void;
   onGoTo?: (tradeName: string) => void;
+  /** How many of each item are on a shop's shelf, and minutes to the next delivery from the B1 dock. */
+  shelfCount?: (shop: string, item: string, price: number) => number;
+  nextDeliveryMin?: number;
   onShowSuite?: (slotId: string) => void;
   /** The APR the player's credit earns, for the mortgage numbers in listings. */
   aprBps?: number;
@@ -393,6 +396,8 @@ export function LobbyHud({
   onBuyMedicine,
   onBuyShopItem,
   onGoTo,
+  shelfCount,
+  nextDeliveryMin,
   onShowSuite,
   aprBps,
   onMortgage,
@@ -606,11 +611,15 @@ export function LobbyHud({
           {panel.type === "shop" && (
             <div className="space-y-2 text-xs" data-testid="panel-shop">
               <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
-              {tradeFor(panel.shop).stock.map((it) => (
-                <InlineAction key={it.name} testId={`button-buy-${it.name.toLowerCase().replace(/\W+/g, "-")}`} onClick={() => onBuyShopItem?.(panel.shop, it.name)} disabled={cashFiat < it.price}>
-                  {it.name} · ƒ{it.price.toLocaleString()} · {it.note}
-                </InlineAction>
-              ))}
+              {tradeFor(panel.shop).stock.map((it) => {
+                const left = it.service ? null : shelfCount?.(panel.shop, it.name, it.price) ?? null;
+                return (
+                  <InlineAction key={it.name} testId={`button-buy-${it.name.toLowerCase().replace(/\W+/g, "-")}`} onClick={() => onBuyShopItem?.(panel.shop, it.name)} disabled={left === 0}>
+                    {it.name} · ƒ{it.price.toLocaleString()} · {it.note}{left === null ? "" : left === 0 ? " · SOLD OUT" : ` · ${left} LEFT`}
+                  </InlineAction>
+                );
+              })}
+              {nextDeliveryMin !== undefined && <div className="text-[10px] tracking-[0.2em] text-[#a8864f]">STOCK COMES UP FROM THE B1 DOCK · NEXT DELIVERY IN {nextDeliveryMin} MIN</div>}
             </div>
           )}
           {panel.type === "payphone" && (

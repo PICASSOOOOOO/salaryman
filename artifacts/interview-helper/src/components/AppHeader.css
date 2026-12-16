@@ -425,7 +425,8 @@
 
 .start-work-fiat-mark {
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: 400;
+  font-style: normal;
   line-height: 1;
   /* the fiat sign is a lowercase ƒ: the button's uppercase styling must not turn it into Ƒ */
   text-transform: none !important;

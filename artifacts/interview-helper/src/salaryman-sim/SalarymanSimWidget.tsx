@@ -61,6 +61,7 @@ import { accrueCard, BANK_KEY, cardOffer, cardRoom, COLLATERAL_VALUE, loadBank, 
 import { BankPanel } from "./ui/BankPanel";
 import { cityName } from "./data/city";
 import { loadPlaces, savePlaces, type Place } from "./data/places";
+import { capFor, deliver, loadShelves, minutesToDelivery, onShelf, SUPPLY_KEY, takeOne, type Shelves } from "./data/supply";
 import { CLEANUP_FIAT, CLEANUP_XP, LITTER_CAP, LITTER_EVERY_MS, litterId, litterItem, TRASH_ITEM } from "./data/trash";
 import { loadFile, pointsAvailable, SKILL_KEY, spendFolder, spendStat, withFile, type SkillFile } from "./data/skills";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
@@ -239,6 +240,18 @@ export default function SalarymanSimWidget() {
   const [bedMark, setBedMark] = useState<{ floorId: string; x: number; y: number } | null>(saved?.bed ?? null);
   const [waypoint, setWaypoint] = useState<{ floorId: string; x: number; y: number; shop: string } | null>(null);
   const goToRef = useRef<((tradeName: string) => void) | null>(null);
+  // shop shelves: buying empties them, hourly deliveries from the B1 dock fill them back up
+  const [shelves, setShelves] = useState<Shelves>(() => loadShelves());
+  const shelvesRef = useRef(shelves);
+  shelvesRef.current = shelves;
+  useEffect(() => { try { localStorage.setItem(SUPPLY_KEY, JSON.stringify(shelves)); } catch { /* storage full */ } }, [shelves]);
+  useEffect(() => {
+    const capOf = (k: string) => { const [shop, item] = k.split("::"); return capFor(tradeFor(shop).stock.find((s) => s.name === item)?.price ?? 0); };
+    const run = () => setShelves((s) => deliver(s, Date.now(), capOf));
+    run();
+    const t = window.setInterval(run, 60_000);
+    return () => window.clearInterval(t);
+  }, []);
   const [places, setPlaces] = useState<Place[]>(() => loadPlaces());
   useEffect(() => savePlaces(places), [places]);
   const [watch, setWatch] = useState<{ x: number; y: number } | null>(null);
@@ -1471,7 +1484,14 @@ export default function SalarymanSimWidget() {
   const buyShopItem = useCallback((shopName: string, itemName: string) => {
     const it = tradeFor(shopName).stock.find((s) => s.name === itemName);
     if (!it) return;
+    // goods come off the shelf (services never run out)
+    let next: Shelves | null = shelvesRef.current;
+    if (!it.service) {
+      next = takeOne(shelvesRef.current, shopName, it.name, it.price);
+      if (!next) { sfx.deny(); flash(`SOLD OUT · NEXT DELIVERY FROM THE B1 DOCK IN ${minutesToDelivery(shelvesRef.current, Date.now())} MIN`); return; }
+    }
     if (!spend(it.price)) return;
+    if (next && next !== shelvesRef.current) setShelves(next);
     sfx.coin();
     if (it.service) {
       // done on the spot: a night's bunk, a haircut, a class, a desk hour
@@ -2094,6 +2114,8 @@ export default function SalarymanSimWidget() {
         onBuyVendingItem={buyVendingItem}
         onBuyMedicine={buyMedicine}
         onBuyShopItem={buyShopItem}
+        shelfCount={(shop, item, price) => onShelf(shelves, shop, item, price)}
+        nextDeliveryMin={minutesToDelivery(shelves, Date.now())}
         onGoTo={(n) => { goTo(n); closePanel(); }}
         aprBps={aprBpsFromScore(creditScore)}
         onMortgage={(id, term) => {
