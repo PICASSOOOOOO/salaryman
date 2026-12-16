@@ -39,3 +39,12 @@ export function isGameOnlyBrowserPath(path: string): boolean {
     pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
+
+/**
+ * Features still being built show only on the test build (or in dev), never on live.
+ * PISE is the first: it comes back to live when it is a full editing studio.
+ */
+export function isTestBuild(): boolean {
+  const env = import.meta.env as Record<string, string | boolean | undefined>;
+  return !env.PROD || String(env.VITE_GAME_RELEASE_CHANNEL ?? "").toLowerCase() === "ptu";
+}
