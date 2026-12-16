@@ -2823,5 +2823,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v35.6",
+    "date": "2026-12-16",
+    "commitHash": "45d4c082bfa4d1d69cabe6f520b73883c009871d",
+    "changes": [
+      "SALARYMAN: water coolers refill the bottle or give a sip"
+    ]
   }
 ]

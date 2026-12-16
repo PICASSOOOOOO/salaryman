@@ -20,10 +20,14 @@ const H = 284;
 const WALK_X0 = 74;   // west units' walkway wall
 const WALK_X1 = 209;  // east units' walkway wall
 const LOBBY_EDGES = [43, 82, 122, 162, 202, 283] as const;  // every floor: four equal units and a large corner unit a side (a showroom in the lobby, a big office above)
-const UPPER_EDGES = LOBBY_EDGES;                            // the lobby plan is the plan of every floor, so any suite can be rented and customized
+// the lower floors (02-07) split the same plate into more, smaller suites: seven a side. Higher floors keep the lobby plan, ten suites.
+const UPPER_EDGES = [43, 77, 111, 145, 179, 213, 247, 283] as const;
+export const HIGH_EDGES = LOBBY_EDGES;
+/** Suites a floor holds with a given set of edges: one column each side. */
+export const suitesFor = (edges: readonly number[]) => 2 * (edges.length - 1);
 const COUNTER_DEPTH = 21;
 const KEEPER_DEPTH = 27;
-const COUNTER_HALF = 16;
+const COUNTER_HALF = 12;
 
 export const PLATE = {
   width: W, height: H, walkX0: WALK_X0, walkX1: WALK_X1,
@@ -48,10 +52,11 @@ export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: strin
 export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
 
 export type UnitGeom = { index: number; west: boolean; x0: number; x1: number; y0: number; y1: number; doorX: number; doorY: number };
-/** A unit's interior and its door on the walkway wall. Index 0-4 are the west column top to bottom, 5-9 the east column. */
+/** A unit's interior and its door on the walkway wall. Index 0..n-1 are the west column top to bottom, then the east column. */
 export function unitGeom(index: number, edges: readonly number[] = UPPER_EDGES): UnitGeom {
-  const west = index < 5;
-  const row = index % 5;
+  const per = edges.length - 1;
+  const west = index < per;
+  const row = index % per;
   const y0 = edges[row] + 1, y1 = edges[row + 1] - 1;
   return { index, west, x0: west ? 1 : WALK_X1 + 1, x1: west ? WALK_X0 - 1 : W - 2, y0, y1, doorX: west ? WALK_X0 : WALK_X1, doorY: Math.floor((y0 + y1) / 2) };
 }
@@ -98,9 +103,9 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
   }
   {
     // shop counters just inside each door, with the keeper behind them (the lobby counters only where a shop stands)
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < suitesFor(edges); i++) {
       if (lobby && !LOBBY_SHOPS.some((l) => l.index === i)) continue;
-      const u = unitGeom(i);
+      const u = unitGeom(i, edges);
       const cx = u.west ? WALK_X0 - COUNTER_DEPTH : WALK_X1 + COUNTER_DEPTH;
       for (let y = u.doorY - COUNTER_HALF; y <= u.doorY + COUNTER_HALF; y++) set(cx, y, "R");
     }
@@ -183,7 +188,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   props.push(...floorFurnishing(floorId));
   const npcs: TowerFloorNpc[] = [];
   const offices: OfficeRoom[] = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < suitesFor(UPPER_EDGES); i++) {
     const u = unitInfo(floorId, i);
     const type = u.business ? u.business.type : "vacant";
     const side = u.west ? "n" : "s";
@@ -196,7 +201,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     }
     if (u.business?.name === "Hostel") {
       // two free-trial beds at the back of the hostel
-      for (const dy of [-14, 14]) {
+      for (const dy of [-11, 11]) {
         props.push({ id: `bed-${u.slotId}-${dy}`, kind: "bed", sprite: "bed-hostel", x: u.west ? 4 : W - 5, y: u.doorY + dy, solid: true, interaction: "sleep" });
       }
     }
@@ -228,7 +233,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   const data: FloorData = {
     id: `floor-${floorId}`,
     label: `${floorId} · ${label.toUpperCase()}`,
-    source: "Generated from the Shadow Tower roster (data/shadow-tower.ts): shared floor plate, 10 suites.",
+    source: "Generated from the Shadow Tower roster (data/shadow-tower.ts): shared floor plate, 14 suites.",
     spawn: { x: Math.floor(W / 2), y: H - 6 },
     rows: makePlateRows(offices),
     rooms: [

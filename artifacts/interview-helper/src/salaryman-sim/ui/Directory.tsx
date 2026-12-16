@@ -1,7 +1,6 @@
 import { SHADOW_TOWER } from "../data/shadow-tower";
 import { LOBBY_SHOPS, MOVED_TO_LOBBY } from "../data/tower-floors";
 
-const SLOTS = 10;
 
 /** The building directory: every floor, who is on it, and how many suites stand empty. Basements are staff only. */
 export function DirectoryPanel({ here }: { here: string }) {
@@ -9,7 +8,7 @@ export function DirectoryPanel({ here }: { here: string }) {
     const names = f.id === "01"
       ? LOBBY_SHOPS.map((l) => l.name)
       : SHADOW_TOWER.businesses.filter((b) => b.slotId.startsWith(`${f.id}-`) && !MOVED_TO_LOBBY.has(b.id)).map((b) => b.name);
-    return { id: f.id, label: f.label, names, vacant: SLOTS - names.length };
+    return { id: f.id, label: f.label, names, vacant: (f.id === "01" ? 10 : 14) - names.length };
   }).reverse();
   return (
     <div data-testid="panel-directory" className="space-y-2 font-mono text-xs">

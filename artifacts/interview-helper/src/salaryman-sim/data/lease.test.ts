@@ -7,7 +7,7 @@ describe("lease", () => {
     const slots = rentableSlots(null);
     expect(slots.length).toBeGreaterThan(0);
     expect(slots.some((s) => s.floorId === "07")).toBe(true);
-    expect(slots.every((s) => s.floorId === "07" || /-(09|10)$/.test(s.id))).toBe(true);
+    expect(slots.every((s) => s.floorId === "07" || /-(09|1[0-4])$/.test(s.id))).toBe(true);
   });
   it("takes a day's deposit from cash then bank, never into debt", () => {
     const slot = rentableSlots(null)[0];

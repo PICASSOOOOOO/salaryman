@@ -20,7 +20,9 @@ type FloorSeed = {
   tenants: TenantSeed[];
 };
 
-const FLOOR_UNIT_COUNT = 10;
+const FLOOR_UNIT_COUNT = 14;
+/** Higher floors keep the lobby plan: ten larger suites. */
+const HIGH_FLOOR_UNIT_COUNT = 10;
 const SLOT_ACCESS_CELLS = ["hallway-west", "hallway-entry", "hallway-center", "hallway-east"] as const;
 
 const FLOOR_SEEDS: FloorSeed[] = [
@@ -288,7 +290,7 @@ export const SHADOW_TOWER: TowerBuildingData = {
     trigger: "all-slots-on-current-top-floor-occupied",
     action: "open-next-floor",
     firstNextFloorNumber: 8,
-    slotsPerNewFloor: FLOOR_UNIT_COUNT,
+    slotsPerNewFloor: HIGH_FLOOR_UNIT_COUNT,
     reuseSharedFloorPlate: true,
     newBusinessNamesMustBeUnique: true,
   },
