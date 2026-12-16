@@ -800,6 +800,28 @@ export default function SalarymanSimWidget() {
             }
           } else {
             const target = current.props.get(interaction.targetId);
+            if (target?.interaction === "door" && target.lock) {
+              // a locked door you have no key for. STAFF ONLY doors can be picked (a LOCKPICK and tech) or forced
+              // (a crowbar, pipe or bat and strength); bare hands rarely do it. Loud tries can be heard.
+              const me = current.entities.get(PLAYER_ID);
+              const held = (heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary) ?? "";
+              const st = statsRef.current as Record<string, number | undefined>;
+              const staff = target.lock.key.startsWith("staff:");
+              const pick = held === "LOCKPICK", force = /CROWBAR|PIPE|BAT/.test(held);
+              if (!staff || !me) { sfx.deny(); flash("LOCKED"); }
+              else {
+                const odds = pick ? 0.2 + (st.tech ?? 0) * 0.1 + (st.hands ?? 0) * 0.05 : force ? 0.15 + (st.attack ?? 0) * 0.08 : 0.02 + (st.attack ?? 0) * 0.02;
+                if (Math.random() < Math.min(0.9, odds)) {
+                  me.keys = [...(me.keys ?? []), `visit:${target.id}`];
+                  window.setTimeout(() => { me.keys = (me.keys ?? []).filter((k) => k !== `visit:${target.id}`); }, 60000);
+                  sfx.door();
+                  flash(pick ? "LOCK PICKED · STAFF ONLY" : "DOOR FORCED · STAFF ONLY");
+                } else {
+                  if (force || !pick) sfx.hit(); else sfx.deny();
+                  flash(pick ? "THE PICK SLIPS" : force ? "THE DOOR HOLDS · THAT WAS LOUD" : "STAFF ONLY · NEEDS A LOCKPICK OR A CROWBAR");
+                }
+              }
+            } else
             if (target?.id === "reception") {
               openDialogue("receptionist");
               if (voucherRef.current === null) {

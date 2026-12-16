@@ -1,14 +1,14 @@
 import { PLATE, suitesFor } from "../data/tower-floors";
 import { SHADOW_TOWER } from "../data/shadow-tower";
-import { LOBBY_SHOPS, MOVED_TO_LOBBY } from "../data/tower-floors";
+import { floorBusinessNames } from "../data/tower-floors";
 
 
 /** The building directory: every floor, who is on it, and how many suites stand empty. Basements are staff only. */
 export function DirectoryPanel({ here }: { here: string }) {
   const floors = SHADOW_TOWER.floors.map((f) => {
     const names = f.id === "01"
-      ? LOBBY_SHOPS.map((l) => l.name)
-      : SHADOW_TOWER.businesses.filter((b) => b.slotId.startsWith(`${f.id}-`) && !MOVED_TO_LOBBY.has(b.id)).map((b) => b.name);
+      ? floorBusinessNames("01")
+      : floorBusinessNames(f.id);
     return { id: f.id, label: f.label, names, vacant: suitesFor(PLATE.upperEdges) - names.length };
   }).reverse();
   return (

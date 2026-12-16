@@ -101,7 +101,7 @@ export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonl
  * The lobby's units (index 0-4 west column north to south, 5-9 east). Occupied spaces sit toward the front, vacant ones toward the back;
  * the two corner units by the street are showrooms. These shops moved down from the upper floors, whose old suites now stand vacant.
  */
-export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: string; type: "shop" | "service" | "office" }> = [
+const BASE_LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: string; type: "shop" | "service" | "office" }> = [
   // as on the approved plan: west SHADOW SPACE, for rent, BANK, for rent, ELECTRONICS showroom; east RESTAURANT, three for rent, FURNITURE showroom
   // seven units a side now (indexes 0-6 west, 7-13 east); occupied ones toward the street, vacant ones toward the back
   // eight inner units a side (0-7 west, 8-15 east); occupied ones toward the street
@@ -111,8 +111,59 @@ export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: strin
   { index: 14, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
   { index: 15, id: "01-furniture", name: "Furniture", type: "shop" },
 ];
+/**
+ * Consolidation (user, Dec 16): every company that can be moves down to the lobby, the clinic included. The rest
+ * (the Hostel's beds, and second shops of a trade already in the lobby) sit on the Mezzanine. Floors 3 and up stand vacant.
+ * Businesses keep their ids, so their staff and records follow them.
+ */
+const STAY_ON_02 = new Set(["02-hostel", "05-antique", "05-phone"]);
+const ALREADY_IN_LOBBY = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
+/** Lobby slots in the order they fill: the clinic and pharmacy right off the elevators, then the inner suites, then the rest. */
+const LOBBY_PINS: Record<string, number> = { "02-lumen-care-clinic": 2, "02-third-shift-pharmacy": 10 };
+const lobbyMoves = (() => {
+  const taken = new Set<number>([...BASE_LOBBY_SHOPS.map((l) => l.index), ...Object.values(LOBBY_PINS)]);
+  const order = Array.from({ length: suitesFor(LOBBY_EDGES) }, (_, i) => i).filter((i) => !taken.has(i));
+  const out: Array<{ index: number; id: string; name: string; type: "shop" | "service" | "office" }> = [];
+  for (const b of SHADOW_TOWER.businesses) {
+    if (STAY_ON_02.has(b.id) || ALREADY_IN_LOBBY.has(b.id)) continue;
+    const index = LOBBY_PINS[b.id] ?? order.shift();
+    if (index === undefined) continue;
+    out.push({ index, id: b.id, name: b.name, type: b.type as "shop" | "service" | "office" });
+  }
+  return out;
+})();
+export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: string; type: "shop" | "service" | "office" }> = [...BASE_LOBBY_SHOPS, ...lobbyMoves];
+/** Businesses from higher floors placed on the Mezzanine, by suite index. */
+const ON_02: ReadonlyMap<number, string> = (() => {
+  const m = new Map<number, string>();
+  const used = new Set<number>(SHADOW_TOWER.businesses.filter((b) => b.slotId.startsWith("02-") && STAY_ON_02.has(b.id)).map((b) => Number(b.slotId.slice(3)) - 1));
+  let i = 0;
+  for (const id of STAY_ON_02) {
+    const b = SHADOW_TOWER.businesses.find((x) => x.id === id);
+    if (!b || b.slotId.startsWith("02-")) continue;
+    while (used.has(i)) i++;
+    m.set(i, id); used.add(i);
+  }
+  return m;
+})();
+/** The business drawn in a suite: lobby-bound and relocated ones are drawn at their new home, not their old slot. */
+export function businessAt(floorId: string, index: number) {
+  if (floorId === "02" && ON_02.has(index)) return SHADOW_TOWER.businesses.find((b) => b.id === ON_02.get(index));
+  const slotId = `${floorId}-${String(index + 1).padStart(2, "0")}`;
+  const slot = SHADOW_TOWER.slots.find((s) => s.id === slotId);
+  const found = slot?.businessId ? SHADOW_TOWER.businesses.find((b) => b.id === slot.businessId) : undefined;
+  if (!found) return undefined;
+  if (MOVED_TO_LOBBY.has(found.id)) return undefined;
+  if (!found.slotId.startsWith("02-") && STAY_ON_02.has(found.id)) return undefined;
+  return found;
+}
+/** The names of the businesses a floor holds now (for the directory boards). */
+export const floorBusinessNames = (floorId: string): string[] => floorId === "01"
+  ? LOBBY_SHOPS.map((l) => l.name)
+  : Array.from({ length: suitesFor(UPPER_EDGES) }, (_, i) => businessAt(floorId, i)?.name).filter((n): n is string => !!n);
+
 /** Businesses that now live in the lobby; their old suites upstairs are drawn vacant. */
-export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
+export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set([...ALREADY_IN_LOBBY, ...lobbyMoves.map((l) => l.id)]);
 
 /** The sliding glass panels across a suite's doorway: they part when someone walks up and close behind them. */
 /** Vacant suites are locked: a keycard (`card:suite:<id>`) comes with a lease, a purchase, or a SHADOW SPACE tour. */
@@ -198,7 +249,39 @@ export function officeRoom(u: UnitGeom): OfficeRoom {
     : { x0: u.x1 - 1 - OFFICE.depth, y0, x1: u.x1 - 1, y1, doorX: u.x1 - 1 - OFFICE.depth, doorY: u.doorY };
 }
 
-export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false): string[] {
+/**
+ * A shop's fit-out (user, Dec 16): a real wall across the suite with a STAFF ONLY door (the back of house: stock,
+ * the manager's office), a countertop a little forward of it with a worker's path between, a gap in the counter where
+ * the keeper serves, and stools for the trades where you sit (food and drink).
+ */
+const SEATED_TRADES = /restaurant|cafe|tea|common table|liquor|fish|bar/i;
+export type ShopFit = { wall: Array<[number, number]>; door: [number, number]; counter: Array<[number, number]>; stools: Array<[number, number]>; keeper: [number, number] };
+export function shopFit(u: UnitGeom, name = ""): ShopFit {
+  const [ix, iy] = inward(u);
+  const hz = horizontalDoor(u);
+  const at = (along: number, depth: number): [number, number] => (hz ? [along, u.doorY + iy * depth] : [u.doorX + ix * depth, along]);
+  const lo = hz ? u.x0 : u.y0, hi = hz ? u.x1 : u.y1, mid = hz ? u.doorX : u.doorY;
+  const wall: Array<[number, number]> = [], counter: Array<[number, number]> = [], stools: Array<[number, number]> = [];
+  for (let a = lo; a <= hi; a++) {
+    if (a !== mid) wall.push(at(a, COUNTER_DEPTH));
+    if (a > lo && a < hi && Math.abs(a - mid) > 1) {
+      counter.push(at(a, COUNTER_DEPTH - 2));
+      if (SEATED_TRADES.test(name) && (a - lo) % 2 === 0) stools.push(at(a, COUNTER_DEPTH - 3));
+    }
+  }
+  return { wall, door: at(mid, COUNTER_DEPTH), counter, stools, keeper: at(mid, COUNTER_DEPTH - 1) };
+}
+/** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */
+export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
+  const f = shopFit(u, name);
+  return [
+    ...f.counter.map(([x, y], k): SimProp => ({ id: `countertop-${id}-${k}`, kind: "counter", sprite: "countertop", x, y, solid: true })),
+    ...f.stools.map(([x, y], k): SimProp => ({ id: `stool-${id}-${k}`, kind: "seating", sprite: "stool", x, y, solid: true })),
+    { id: `staffdoor-${id}`, kind: "glass-door", sprite: horizontalDoor(u) ? "staff-door-h" : "staff-door-v", x: f.door[0], y: f.door[1], solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: `staff:${id}` } },
+  ];
+}
+
+export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false, occupied: ReadonlySet<number> = new Set()): string[] {
   const edges = lobby ? LOBBY_EDGES : UPPER_EDGES;
   const rows = Array.from({ length: H }, () => Array.from({ length: W }, () => "."));
   const set = (x: number, y: number, c: string) => { if (y >= 0 && y < H && x >= 0 && x < W) rows[y][x] = c; };
@@ -246,13 +329,12 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
     if (b.kind === "restroom") set(b.doorX, b.doorY, "+");
   }
   {
-    // shop counters just inside each door, with the keeper behind them (the lobby counters only where a shop stands)
+    // occupied suites get their back-of-house wall, with a STAFF ONLY door (a prop) in it
     for (let i = 0; i < suitesFor(edges); i++) {
-      if (lobby && !LOBBY_SHOPS.some((l) => l.index === i)) continue;
-      const u = unitGeom(i, edges);
-      const [ix, iy] = inward(u);
-      if (horizontalDoor(u)) { const cy = u.doorY + iy * COUNTER_DEPTH; for (let x = Math.max(u.x0, u.doorX - COUNTER_HALF); x <= Math.min(u.x1, u.doorX + COUNTER_HALF); x++) set(x, cy, "R"); }
-      else { const cx = u.doorX + ix * COUNTER_DEPTH; for (let y = Math.max(u.y0 + 2, u.doorY - COUNTER_HALF); y <= Math.min(u.y1 - 2, u.doorY + COUNTER_HALF); y++) set(cx, y, "R"); }
+      if (lobby ? !LOBBY_SHOPS.some((l) => l.index === i) : !occupied.has(i)) continue;
+      const f = shopFit(unitGeom(i, edges));
+      for (const [x, y] of f.wall) set(x, y, "#");
+      set(f.door[0], f.door[1], "+");
     }
   }
   return rows.map((row) => row.join(""));
@@ -263,10 +345,7 @@ export type TowerFloorNpc = { id: string; displayName: string; x: number; y: num
 function unitInfo(floorId: string, index: number) {
   const g = unitGeom(index);
   const slotId = `${floorId}-${String(index + 1).padStart(2, "0")}`;
-  const slot = SHADOW_TOWER.slots.find((s) => s.id === slotId);
-  const found = slot?.businessId ? SHADOW_TOWER.businesses.find((b) => b.id === slot.businessId) : undefined;
-  const business = found && !MOVED_TO_LOBBY.has(found.id) ? found : undefined;
-  return { ...g, slotId, business };
+  return { ...g, slotId, business: businessAt(floorId, index) };
 }
 
 /** Machines and seats along the walkway walls, between the unit doors, so nobody crosses the plate for a snack or a seat. */
@@ -335,6 +414,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   props.push(...floorFurnishing(floorId));
   const npcs: TowerFloorNpc[] = [];
   const offices: OfficeRoom[] = [];
+  const occupied = new Set<number>();
   for (let i = 0; i < suitesFor(UPPER_EDGES); i++) {
     const u = unitInfo(floorId, i);
     const type = u.business ? u.business.type : "vacant";
@@ -344,7 +424,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       props.push({ id: `sign-${u.slotId}-${dy}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true, ...(u.business ? {} : { interaction: "forrent" as const }) });
     }
     props.push(...suiteDoors(u.slotId, u.doorX, u.doorY, !u.business, u.face === "n" || u.face === "s", doorHalf(u)));
-    if (u.business) props.push(nameSign(u, u.slotId, u.business.type, u.business.name));
+    if (u.business) { props.push(nameSign(u, u.slotId, u.business.type, u.business.name)); props.push(...shopFitProps(u, u.business.id, u.business.name)); occupied.add(i); }
     if (u.business?.name === "Lumen Care Clinic") {
       // the recovery bed: where you wake after passing out (not solid, so you can step out of it)
       props.push({ id: `bed-${u.slotId}-clinic`, kind: "bed", sprite: "bed-hostel", x: CLINIC_SPAWN.x, y: CLINIC_SPAWN.y, solid: false });
@@ -352,17 +432,18 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     if (u.business?.name === "Hostel") {
       // two free-trial beds at the back of the hostel
       for (const dy of [-7, 7]) {
-        props.push({ id: `bed-${u.slotId}-${dy}`, kind: "bed", sprite: "bed-hostel", x: u.west ? u.x0 + 3 : u.x1 - 3, y: u.doorY + dy, solid: true, interaction: "sleep" });
+        // on the public side of the hostel's STAFF ONLY wall
+        props.push({ id: `bed-${u.slotId}-${dy}`, kind: "bed", sprite: "bed-hostel", x: u.doorX + inward(u)[0] * 5, y: u.doorY + dy, solid: true, interaction: "sleep" });
         // your briefcase waits beside the bed (pick it up and it goes in a POCKETS slot)
-        if (dy < 0) props.push({ id: `briefcase-${u.slotId}`, kind: "item", sprite: "briefcase-floor", x: u.west ? u.x0 + 6 : u.x1 - 6, y: u.doorY + dy, solid: true, interaction: "pickup" });
+        if (dy < 0) props.push({ id: `briefcase-${u.slotId}`, kind: "item", sprite: "briefcase-floor", x: u.doorX + inward(u)[0] * 3, y: u.doorY + dy, solid: true, interaction: "pickup" });
       }
     }
     if (u.business && (u.face === "n" || u.face === "s")) {
       // a small suite on an east-west wall: just the counter and the keeper behind it
-      npcs.push({ id: `shop:${u.business.id}`, displayName: u.business.name, x: u.doorX, y: u.doorY + inward(u)[1] * KEEPER_DEPTH, businessId: u.business.id, type: u.business.type, name: u.business.name });
+      npcs.push({ id: `shop:${u.business.id}`, displayName: u.business.name, x: shopFit(u).keeper[0], y: shopFit(u).keeper[1], businessId: u.business.id, type: u.business.type, name: u.business.name });
     } else if (u.business && (u.y1 - u.y0 < OFFICE.width + 2 || u.x1 - u.x0 < 32)) {
       // a half-height suite: no room for a back office, just the counter and the keeper
-      npcs.push({ id: `shop:${u.business.id}`, displayName: u.business.name, x: u.doorX + inward(u)[0] * KEEPER_DEPTH, y: u.doorY, businessId: u.business.id, type: u.business.type, name: u.business.name });
+      npcs.push({ id: `shop:${u.business.id}`, displayName: u.business.name, x: shopFit(u).keeper[0], y: shopFit(u).keeper[1], businessId: u.business.id, type: u.business.type, name: u.business.name });
     } else if (u.business) {
       // the manager's private office against the outer wall, with the shift lead's desk right outside its door
       const room = officeRoom(u);
@@ -379,8 +460,8 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       npcs.push({
         id: `shop:${u.business.id}`,
         displayName: u.business.name,
-        x: u.west ? u.doorX - KEEPER_DEPTH : u.doorX + KEEPER_DEPTH,
-        y: u.doorY,
+        x: shopFit(u).keeper[0],
+        y: shopFit(u).keeper[1],
         businessId: u.business.id,
         type: u.business.type,
         name: u.business.name,
@@ -394,7 +475,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     label: `${floorId} · ${label.toUpperCase()}`,
     source: "Generated from the Shadow Tower roster (data/shadow-tower.ts): shared floor plate, 14 suites.",
     spawn: { x: Math.floor(W / 2), y: 205 },
-    rows: makePlateRows(offices),
+    rows: makePlateRows(offices, false, occupied),
     rooms: [
       { id: "walkway", label: `${floorId} · WALKWAY`, rect: [WALK_X0 + 1, BACK.wall2 + 1, WALK_X1 - WALK_X0 - 1, SOUTH_HALL_Y1 - BACK.wall2 - 1] },
     ],
@@ -407,7 +488,8 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
 export const TOWER_FLOOR_SIZE = { width: W, height: H } as const;
 
 /** Lumen Care Clinic is unit 02-02 on the Mezzanine; you wake up in its bed, at the back of the clinic, when your hearts run out. */
-export const CLINIC_FLOOR_ID = "02";
-/** The recovery bed in Lumen Care Clinic, wherever the clinic's suite is: you wake here after passing out. */
-const CLINIC_INDEX = Number(SHADOW_TOWER.businesses.find((b) => b.id === "02-lumen-care-clinic")?.slotId.slice(3) ?? "3") - 1;
-export const CLINIC_SPAWN = { x: unitGeom(CLINIC_INDEX).west ? unitGeom(CLINIC_INDEX).x0 + 3 : unitGeom(CLINIC_INDEX).x1 - 3, y: unitGeom(CLINIC_INDEX).doorY } as const;
+export const CLINIC_FLOOR_ID = "01";
+/** The recovery bed in Lumen Care Clinic (now in the lobby), at the back of the clinic: you wake here after passing out. */
+const CLINIC_UNIT = unitGeom(LOBBY_SHOPS.find((l) => l.name === "Lumen Care Clinic")?.index ?? 2, LOBBY_EDGES);
+// in the front of the clinic (the public side of its STAFF ONLY wall), so you can walk out
+export const CLINIC_SPAWN = { x: CLINIC_UNIT.west ? CLINIC_UNIT.doorX - 5 : CLINIC_UNIT.doorX + 5, y: CLINIC_UNIT.doorY - 5 } as const;

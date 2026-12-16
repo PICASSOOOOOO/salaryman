@@ -183,6 +183,18 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     panel.position.set(0, 2.6, 0);
     panel.rotation.x = -0.35;
     g.add(panel);
+  } else if (k === "countertop") {
+    // a shop counter: dark body, a lit amber top, waist high
+    g.add(Object.assign(box(1, 1.05, 1, mat(0x2a2d3a)), {}));
+    const top = box(1.02, 0.06, 1.02, mat(0x000000, NEON.amber, 0.9)); top.position.y = 1.08; g.add(top);
+  } else if (k === "stool") {
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12), mat(0x8a1f2e)); seat.position.y = 0.75; g.add(seat);
+    const leg = box(0.06, 0.7, 0.06, mat(0x2a2d3a)); leg.position.y = 0.38; g.add(leg);
+  } else if (k.startsWith("staff-door")) {
+    // a solid door with a STAFF ONLY plate, set in the back-of-house wall
+    const v = k.endsWith("-v");
+    const panel = box(v ? 0.14 : 1.0, 2.6, v ? 1.0 : 0.14, mat(0x3a3e4c)); g.add(panel);
+    const plate = box(v ? 0.18 : 0.6, 0.18, v ? 0.6 : 0.18, mat(0x000000, NEON.amber, 2)); plate.position.y = 1.9; g.add(plate);
   } else if (k.startsWith("namesign")) {
     // the store's name in lights over its door, mounted on the wall and tipped toward the walkway
     const [, face, type, ...rest] = k.split("-");

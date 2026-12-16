@@ -2,7 +2,7 @@ import { floorFurnishing } from "./furnishing";
 import type { FloorData, SimProp } from "../engine/types";
 import { SHADOW_TOWER } from "./shadow-tower";
 
-import { DOOR_HALF, doorHalf, nameSign, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, suitesFor, unitGeom, wallFixtures } from "./tower-floors";
+import { CLINIC_SPAWN, DOOR_HALF, doorHalf, nameSign, shopFit, shopFitProps, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, suitesFor, unitGeom, wallFixtures } from "./tower-floors";
 import type { TowerFloorNpc } from "./tower-floors";
 import { CORE_BLOCKS, coreSprite, coreBlock } from "./core";
 
@@ -50,7 +50,9 @@ const LOBBY_SIGNS: SimProp[] = Array.from({ length: suitesFor(PLATE.lobbyEdges) 
   return [
     ...[-(doorHalf(u) + 1), doorHalf(u) + 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true, ...(shop ? {} : { interaction: "forrent" as const }) })),
     ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY, !shop, hz, doorHalf(u)),
-    ...(shop ? [nameSign(u, `01-${String(i + 1).padStart(2, "0")}`, shop.type, shop.name)] : []),
+    ...(shop ? [nameSign(u, `01-${String(i + 1).padStart(2, "0")}`, shop.type, shop.name), ...shopFitProps(u, shop.id, shop.name)] : []),
+    // the clinic's recovery bed, at the back of the clinic: you wake here after passing out
+    ...(shop?.name === "Lumen Care Clinic" ? [{ id: "bed-clinic-lobby", kind: "bed", sprite: "bed-hostel", x: CLINIC_SPAWN.x, y: CLINIC_SPAWN.y, solid: false } as SimProp] : []),
   ];
 }).flat();
 
@@ -72,8 +74,8 @@ const DECORATION_PROPS: SimProp[] = [
 
 export const LOBBY_SHOP_NPCS: TowerFloorNpc[] = LOBBY_SHOPS.map((l) => {
   const u = unitGeom(l.index, PLATE.lobbyEdges);
-  const keeperDepth = 13;
-  return { id: `shop:${l.id}`, displayName: l.name, x: u.west ? u.doorX - keeperDepth : u.doorX + keeperDepth, y: u.doorY, businessId: l.id, type: l.type, name: l.name };
+  const [kx, ky] = shopFit(u, l.name).keeper;
+  return { id: `shop:${l.id}`, displayName: l.name, x: kx, y: ky, businessId: l.id, type: l.type, name: l.name };
 });
 
 function makeProps(): SimProp[] {

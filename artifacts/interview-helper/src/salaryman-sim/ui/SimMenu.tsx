@@ -85,7 +85,7 @@ function Portfolio({ org, job, hasPablo, property }: { org: string; job: string 
       {org ? (
         <div className="space-y-1 px-2 py-2" style={card} data-testid="portfolio-org">
           <div className="flex items-center gap-2 text-sm">{Icon.org}<span className="truncate">{org.toUpperCase()}</span></div>
-          <div className="text-[11px] tracking-[0.2em] text-[#a8864f]">{(job ?? "MEMBER").toUpperCase()} · REAL BUSINESS</div>
+          <div className="text-[11px] tracking-[0.2em] text-[#a8864f]">{(job ?? "MEMBER").toUpperCase()} · SAAS SERVICES</div>
         </div>
       ) : (
         <div className="px-2 py-2 text-xs text-[#a8864f]" style={card}>NO BUSINESS YET. PICK ONE AT RECEPTION.</div>
@@ -93,7 +93,7 @@ function Portfolio({ org, job, hasPablo, property }: { org: string; job: string 
       {hasPablo && (
         <div className="space-y-1 px-2 py-2" style={card} data-testid="portfolio-pablo">
           <div className="flex items-center gap-2 text-sm">{Icon.org}<span>PABLO CORP</span></div>
-          <div className="text-[11px] tracking-[0.2em] text-[#a8864f]">OWNER · THE TOWER</div>
+          <div className="text-[11px] tracking-[0.2em] text-[#a8864f]">OWNER · SHADOW TOWER</div>
           <BusinessPanel orgName="" compact />
         </div>
       )}

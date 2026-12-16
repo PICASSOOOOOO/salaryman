@@ -5,11 +5,15 @@ import { Icon } from "./TerminalLink";
 
 const UNITS = buildUnits().length;
 
-function Row({ icon, value, tone = "#ffb347", testId }: { icon: JSX.Element; value: string; tone?: string; testId?: string }) {
+/** Short money: ƒ40.5K, ƒ1.2M, so nothing gets cut off. */
+const short = (v: number) => { const a = Math.abs(v), s = v < 0 ? "−" : ""; return a >= 1e6 ? `${s}${(a / 1e6).toFixed(1)}M` : a >= 1e4 ? `${s}${(a / 1e3).toFixed(1)}K` : `${s}${fmtFiat(a)}`; };
+
+/** A tile: the icon and number, with a plain word underneath so anyone can read it. */
+function Row({ icon, value, label, tone = "#ffb347", testId }: { icon: JSX.Element; value: string; label: string; tone?: string; testId?: string }) {
   return (
-    <div data-testid={testId} className="flex items-center gap-2 border border-[#6b5433] px-2 py-2 font-mono text-sm" style={{ background: "#05060a", color: tone }}>
-      <span className="shrink-0">{icon}</span>
-      <span className="truncate">{value}</span>
+    <div data-testid={testId} className="border border-[#6b5433] px-2 py-1.5 font-mono" style={{ background: "#05060a", color: tone }}>
+      <div className="flex items-center gap-2 text-sm"><span className="shrink-0">{icon}</span><span className="truncate">{value}</span></div>
+      <div className="mt-0.5 truncate text-[9px] tracking-[0.18em] text-[#a8864f]">{label}</div>
     </div>
   );
 }
@@ -23,14 +27,14 @@ export function BusinessPanel({ orgName, compact = false }: { orgName: string; c
     <div data-testid="panel-business" className="space-y-2">
       {!compact && <div className="flex items-center gap-2 font-mono text-xs tracking-[0.25em]">{Icon.org}<span>{orgName.toUpperCase()} · PABLO CORP</span></div>}
       <div className="grid grid-cols-2 gap-1.5">
-        <Row testId="biz-people" icon={Icon.people} value={`${ROSTER.length}`} />
-        <Row testId="biz-units" icon={Icon.floor} value={`${UNITS}`} />
-        <Row testId="biz-revenue" icon={Icon.cash} value={`ƒ${fmtFiat(b.totalRevenue)}`} />
-        <Row testId="biz-costs" icon={Icon.debt} value={`ƒ${fmtFiat(b.totalCosts)}`} tone="#ff5fa2" />
-        <Row testId="biz-profit" icon={Icon.worth} value={`ƒ${fmtFiat(b.netProfit)}`} tone={b.netProfit >= 0 ? "#82db93" : "#ff5fa2"} />
-        <Row testId="biz-margin" icon={Icon.percent} value={`${Math.round(b.margin * 100)}`} />
-        <Row testId="biz-btc" icon={Icon.coin} value={`ƒ${fmtFiat(m.btcFiat)}`} />
-        <Row testId="biz-prices" icon={Icon.tag} value={`${m.priceIndex.toFixed(2)}`} />
+        <Row testId="biz-people" icon={Icon.people} value={`${ROSTER.length}`} label="STAFF" />
+        <Row testId="biz-units" icon={Icon.floor} value={`${UNITS}`} label="SHOPS & CREWS" />
+        <Row testId="biz-revenue" icon={Icon.cash} value={`ƒ${short(b.totalRevenue)}`} label="TAKEN IN TODAY" />
+        <Row testId="biz-costs" icon={Icon.debt} value={`ƒ${short(b.totalCosts)}`} label="PAID OUT TODAY" tone="#ff5fa2" />
+        <Row testId="biz-profit" icon={Icon.worth} value={`ƒ${short(b.netProfit)}`} label="PROFIT TODAY" tone={b.netProfit >= 0 ? "#82db93" : "#ff5fa2"} />
+        <Row testId="biz-margin" icon={Icon.percent} value={`${Math.round(b.margin * 100)}%`} label="PROFIT MARGIN" />
+        <Row testId="biz-btc" icon={Icon.coin} value={`ƒ${short(m.btcFiat)}`} label="1 BITCOIN IN ƒ" />
+        <Row testId="biz-prices" icon={Icon.tag} value={`×${m.priceIndex.toFixed(2)}`} label="PRICE LEVEL" />
       </div>
     </div>
   );

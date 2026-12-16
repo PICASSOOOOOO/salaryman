@@ -128,7 +128,10 @@ function interact(world: World, entity: Entity, events: SimEvent[]): boolean {
       candidate.x === x && candidate.y === y && candidate.interaction,
     );
     if (prop) {
-      if (prop.interaction === "door") {
+      if (prop.interaction === "door" && prop.lock && !prop.open && !mayPass(prop, entity)) {
+        // locked and you have no key: the game decides (pick it, force it, or just a denied buzz)
+        events.push({ type: "interacted", entityId: entity.id, targetId: prop.id, targetKind: "prop" });
+      } else if (prop.interaction === "door") {
         prop.open = !prop.open;
         prop.solid = !prop.open;
         events.push({ type: "door-toggled", propId: prop.id, open: prop.open });

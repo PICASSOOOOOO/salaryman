@@ -25,7 +25,7 @@ export function Radar({ heading = 0, px, py, pois, people, expanded, onToggle, t
   { let d = ((heading - turnRef.current) % 360 + 540) % 360 - 180; turnRef.current += d; }
   const turn = turnRef.current;
   const showTower = mode !== "radar";
-  const size = expanded ? (phone ? 220 : 250) : phone ? 104 : 120;
+  const size = expanded ? (phone ? 220 : 250) : phone ? 112 : 124;
   const range = expanded ? 110 : 40; // tiles from the center to the ring
   const r = size / 2 - 4;
   const s = r / range;
@@ -35,10 +35,10 @@ export function Radar({ heading = 0, px, py, pois, people, expanded, onToggle, t
   return (
     <div data-testid="panel-radar" data-ui-panel="" className={`pointer-events-auto absolute z-10 flex gap-2 ${phone ? "right-3 flex-row-reverse items-start" : "left-3 items-end"}`} style={phone ? { top: 64 } : { bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }}>
       {showTower && tower && (
-        <div role="button" tabIndex={0} aria-label="Building map: tap to switch views" onClick={cycle} style={{ ...frame, borderRadius: 12, padding: 5, cursor: "pointer" }}>{tower}</div>
+        <div role="button" tabIndex={0} aria-label="Building map: tap to switch views" onClick={cycle} style={{ ...frame, borderRadius: 12, padding: "6px 10px", cursor: "pointer", height: size, boxSizing: "border-box", display: "flex", alignItems: "center", overflow: "hidden" }}>{tower}</div>
       )}
       {showRadar && (
-        <div role="button" tabIndex={0} aria-label="Radar: tap to switch views" onClick={cycle} style={{ ...frame, width: size, height: size, borderRadius: "50%", overflow: "hidden", cursor: "pointer" }}>
+        <div role="button" tabIndex={0} aria-label="Radar: tap to switch views" onClick={cycle} style={{ ...frame, width: size, height: size, boxSizing: "border-box", borderRadius: "50%", overflow: "hidden", cursor: "pointer" }}>
           <svg viewBox={`0 0 ${size} ${size}`} width={size - 4} height={size - 4} aria-hidden="true" style={{ display: "block" }}>
             <rect width={size} height={size} fill="#000" />
             <defs><clipPath id="radar-clip"><circle cx={size / 2} cy={size / 2} r={r} /></clipPath></defs>
