@@ -62,6 +62,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen }
                   <button key={label} type="button" data-testid={`button-menu-gfx-${label.toLowerCase()}`} className={btn} style={seg(settings.paint === i)} onClick={() => onChange({ ...settings, paint: i as PaintLevel })}>{label}</button>
                 ))}
               </div>
+              <button type="button" data-testid="button-menu-fps" className={btn} style={seg(settings.fps)} onClick={() => onChange({ ...settings, fps: !settings.fps })}><span>FPS METER {settings.fps ? "ON" : "OFF"}</span></button>
             </div>
           </div>
         )}

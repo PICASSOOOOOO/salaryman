@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { getPaintMix } from "../settings";
+import { getPaintMix, perf } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { PLATE } from "../data/tower-floors";
@@ -295,7 +295,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   return g;
 }
 
-export type Rig = { group: THREE.Group; torso: THREE.Object3D; head: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D; kneeL: THREE.Object3D; kneeR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; elbowL: THREE.Object3D; elbowR: THREE.Object3D; target: THREE.Vector3; phase: number; glb?: { mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; cur: string } };
+export type Rig = { group: THREE.Group; torso: THREE.Object3D; head: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D; kneeL: THREE.Object3D; kneeR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; elbowL: THREE.Object3D; elbowR: THREE.Object3D; target: THREE.Vector3; phase: number; glb?: { mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; cur: string; armL?: THREE.Object3D; armR?: THREE.Object3D } };
 
 type Hair = "slick" | "bob" | "long" | "crop";
 export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: boolean; suit: number; shirt: number; hair: number; skin: number; tie?: number; stripe?: number; hairStyle: Hair; cap?: number; skirt?: boolean; briefcase?: boolean; purse?: boolean; umbrella?: boolean; pocket?: number; wide?: number };
@@ -357,7 +357,7 @@ function attachAvatar(r: Rig) {
     const actions: Record<string, THREE.AnimationAction> = {};
     for (const c of g.animations) actions[c.name] = mixer.clipAction(c);
     actions.idle?.play();
-    r.glb = { mixer, actions, cur: "idle" };
+    r.glb = { mixer, actions, cur: "idle", armL: root.getObjectByName("arm-left") ?? undefined, armR: root.getObjectByName("arm-right") ?? undefined };
   });
 }
 
@@ -527,7 +527,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const host = hostRef.current;
     if (!host) return;
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.9;
     host.appendChild(renderer.domElement);
@@ -560,11 +560,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       c.width = 512;
       c.height = 512;
       const g = c.getContext("2d")!;
-      g.fillStyle = "#1a1e27";
+      // light polished floor: no dark grid, only a faint soft seam so large areas do not look flat
+      g.fillStyle = "#8d94a3";
       g.fillRect(0, 0, 512, 512);
-      g.strokeStyle = "#2c3442";
-      g.lineWidth = 3;
-      for (let i = 0; i <= 512; i += 64) {
+      g.strokeStyle = "#868d9c";
+      g.lineWidth = 2;
+      for (let i = 0; i <= 512; i += 128) {
         g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
         g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke();
       }
@@ -573,7 +574,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       t.repeat.set(W / 4, H / 4);
       return t;
     })();
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: propsRef.current.bright ? 0xa8a8a8 : 0xd0d0d0, roughness: 0.9, metalness: 0.05 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: propsRef.current.bright ? 0xd8d8d8 : 0xffffff, roughness: 0.9, metalness: 0.05 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, H / 2);
     scene.add(floor);
@@ -758,6 +759,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const g = r.glb;
         if (want !== g.cur && g.actions[want]) { g.actions[want].reset().play(); g.actions[g.cur]?.crossFadeTo(g.actions[want], 0.25, false); g.cur = want; }
         g.mixer.update(dt);
+        // the model's own clips hold the arms out like a scarecrow: let them hang loose at the sides and swing against the stride
+        {
+          const sw = dist > 0.01 ? Math.sin(r.phase) * (want === "run" ? 0.9 : 0.5) : 0;
+          const breathe = Math.sin(performance.now() / 1000 * 1.6 + r.phase) * 0.03;
+          if (g.armL) g.armL.rotation.set(0, sw, -1.38 + breathe);
+          if (g.armR) g.armR.rotation.set(0, sw, 1.38 - breathe);
+        }
         // no seated or crouched clips on the hero yet: lower the whole figure so sitting and sneaking read
         const squash = sitting ? 0.72 : kneeling ? 0.8 : sneak ? 0.88 : 1;
         r.group.scale.y += (squash - r.group.scale.y) * Math.min(1, dt * 10);
@@ -900,7 +908,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       renderer.domElement.style.width = `${w}px`;
       renderer.domElement.style.height = `${h}px`;
       const pr = renderer.getPixelRatio();
-      target.setSize(Math.floor(w * pr), Math.floor(h * pr));
+      // the lit scene only needs about one sample per letter cell, so it renders at half size: the big speed-up
+      target.setSize(Math.max(2, Math.floor(w * 0.5)), Math.max(2, Math.floor(h * 0.5)));
       shader.uniforms.res.value.set(w * pr, h * pr);
       shader.uniforms.paint.value = getPaintMix();
       shader.uniforms.cell.value = (w < 600 ? CELL - 1 : CELL) * pr;
@@ -914,7 +923,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     let raf = 0;
     let last = performance.now();
     let yaw = (propsRef.current.viewQuarter ?? 0) * (Math.PI / 2);
+    let fpsFrames = 0, fpsAt = performance.now();
     const loop = (now: number) => {
+      fpsFrames++;
+      if (now - fpsAt >= 500) { perf.fps = Math.round((fpsFrames * 1000) / (now - fpsAt)); fpsFrames = 0; fpsAt = now; }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const p = propsRef.current;

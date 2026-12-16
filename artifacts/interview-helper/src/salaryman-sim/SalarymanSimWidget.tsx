@@ -57,10 +57,11 @@ import { STATION, radioLoudness } from "./data/radio";
 import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
+import { FpsMeter } from "./ui/FpsMeter";
 import { rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
-import { loadAccess, markStaffGrant, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, staffGrantTaken, type Access } from "./data/staff";
+import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
@@ -206,10 +207,11 @@ export default function SalarymanSimWidget() {
     const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
     void loadAccess((path) => fetch(`${base}${path}`, { credentials: "include" })).then((a) => {
       setAccess(a);
-      // testers, moderators and admins get ƒ1000 cash to play with, once
-      if (a.staff && !staffGrantTaken()) { markStaffGrant(); setCashFiat((v) => v + STAFF_GRANT_FIAT); }
     });
   }, []);
+  const grantedRef = useRef(saved?.granted === true);
+  /** Gold held in troy ounces (nothing buys it yet; it shows in the fiat board and the terminal). */
+  const [goldOz] = useState(saved?.gold ?? 0);
   const employmentRef = useRef<Employment | null>(null);
   employmentRef.current = employment;
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
@@ -355,7 +357,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, gold: goldOz, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -789,6 +791,14 @@ export default function SalarymanSimWidget() {
     setNotice(text);
     window.setTimeout(() => setNotice(""), 2400);
   }, []);
+  // testers, moderators and admins get ƒ1000 cash to play with, once per save, paid in as soon as they are in the game
+  useEffect(() => {
+    if (!access.staff || !identity || grantedRef.current) return;
+    grantedRef.current = true;
+    setCashFiat((v) => v + STAFF_GRANT_FIAT);
+    flash(`STAFF GRANT · ƒ${STAFF_GRANT_FIAT} CASH`);
+    window.setTimeout(() => saveNow(), 400);
+  }, [access.staff, identity, flash, saveNow]);
   const placeCall = useCallback(() => {
     if (!access.plan) {
       if (moneyRef.current.cash < PAYPHONE_CALL_FIAT) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
@@ -1011,7 +1021,7 @@ export default function SalarymanSimWidget() {
         phonePlan={access.plan}
         onPlaceCall={placeCall}
         towerMap={towerMap}
-        identity={{ creditScore: DEFAULT_CREDIT_SCORE, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
+        identity={{ creditScore: DEFAULT_CREDIT_SCORE, goldOz: goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}
         onRentSuite={rentSuite}
@@ -1060,7 +1070,8 @@ export default function SalarymanSimWidget() {
       />
       <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
-      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore: DEFAULT_CREDIT_SCORE, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} />}
+      {simSettings.fps && <FpsMeter />}
+      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore: DEFAULT_CREDIT_SCORE, goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">

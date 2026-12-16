@@ -70,7 +70,7 @@ type LobbyHudProps = {
   detailOpen: boolean;
   nearLabel: string;
   voucherDays: number | null;
-  identity?: { creditScore: number; level: number; faction: string; race: string };
+  identity?: { creditScore: number; goldOz?: number; level: number; faction: string; race: string };
   panel: LobbyPanel | null;
   typedText: string;
   onReply: (index: number) => void;

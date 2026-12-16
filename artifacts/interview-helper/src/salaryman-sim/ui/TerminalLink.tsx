@@ -17,6 +17,8 @@ export type Status = {
   job: string | null;
   voucherDays: number | null;
   creditScore: number;
+  /** Gold held, in troy ounces. */
+  goldOz?: number;
   level: number;
   faction: string;
   race: string;
@@ -119,6 +121,7 @@ export function StatusBoard({ s, compact }: { s: Status; compact?: boolean }) {
       <Group title="MONEY">
         <Row testId="status-cash" label="CASH" value={`ƒ${fmtFiat(s.cash)}`} />
         <Row testId="status-bank" label="SAVINGS" value={`ƒ${fmtFiat(s.bank)}`} />
+        <Row testId="status-gold" label="GOLD" value={`${(s.goldOz ?? 0).toFixed(2)} OZ`} />
         <Row testId="status-worth" label="NET WORTH" value={`ƒ${fmtFiat(s.netWorth)}`} tone={worthTone} />
         <Row testId="status-debt" label="DEBT" value={s.debt > 0 ? `ƒ${fmtFiat(s.debt)}` : "NONE"} tone={s.debt > 0 ? "#ff5fa2" : "#8a7350"} />
         <Row testId="status-credit" label="CREDIT SCORE" value={String(credit)} tone={creditTone} />

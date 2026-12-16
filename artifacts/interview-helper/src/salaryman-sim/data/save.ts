@@ -22,6 +22,10 @@ export type SaveGame = {
   bed?: { floorId: string; x: number; y: number } | null;
   /** Real time when the clinic lets the player go after passing out. */
   lockUntil?: number | null;
+  /** The one-time staff grant has been paid into this save. */
+  granted?: boolean;
+  /** Gold held, in troy ounces. */
+  gold?: number;
   cash: number;
   bank: number;
   debt: number;
@@ -74,6 +78,8 @@ export function parseSave(raw: string | null | undefined): SaveGame | null {
       job: parseActiveJob(d.job),
       bed: parseBed(d.bed),
       lockUntil: typeof d.lockUntil === "number" && d.lockUntil > Date.now() && d.lockUntil < Date.now() + 3600e3 ? d.lockUntil : null,
+      granted: d.granted === true,
+      gold: num(d.gold, 0, 1e9, 0),
       cash: num(d.cash, 0, 1e12, 0),
       bank: num(d.bank, 0, 1e12, 0),
       debt: num(d.debt, 0, 1e12, 0),
