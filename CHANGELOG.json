@@ -3344,5 +3344,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v42.1",
+    "date": "2026-12-16",
+    "commitHash": "e67d414f7ab90153c26d13e0e63f9b2f006f8e10",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

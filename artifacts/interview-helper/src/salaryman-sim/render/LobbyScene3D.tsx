@@ -1122,7 +1122,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // the legs turn over with the distance actually covered this frame (no gliding)
         r.phase += (step / G.stride) * Math.PI * 2;
       } else {
-        r.phase *= 0.9;
+        // stopping: settle the stride to the nearest feet-together point. (Shrinking the phase toward zero spun the
+        // legs back through every step it had taken, so people walked in place after they stopped.)
+        const rest = Math.round(r.phase / Math.PI) * Math.PI;
+        r.phase += (rest - r.phase) * Math.min(1, dt * 8);
       }
       if (r.glb) {
         const g0 = r.glb;
