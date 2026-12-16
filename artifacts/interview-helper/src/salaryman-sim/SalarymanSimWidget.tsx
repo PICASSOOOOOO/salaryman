@@ -381,14 +381,14 @@ export default function SalarymanSimWidget() {
       const next = enrollPlan(moneyRef.current.debt, Math.round(aprBpsFromScore(creditRef.current) * cut), reply.term, Date.now());
       if (next) { setDebtFiat(0); setPlan(next); sfx.pay(); flash(`PLAN SET · ${reply.term} × ƒ${next.installment} · PAY AT ANY ATM`); }
       collectorBackAt.current = Date.now() + 3600e3;
-      worldRef.current?.entities.delete(COLLECTOR_ID);
+      sendCollectorAway(worldRef.current);
       panelRef.current = null; setPanel(null); return;
     }
     if (current.key === "collector" && next === "later") collectorAnger.current += 1;
     if (reply.action === "plan" || reply.action === "dismiss") {
       // the agent walks off either way; back in an hour if you are still in debt with no plan (a week after talking your way out)
       collectorBackAt.current = Date.now() + (reply.action === "dismiss" && current.node === "talk" ? 7 * 864e5 : 3600e3);
-      worldRef.current?.entities.delete(COLLECTOR_ID);
+      sendCollectorAway(worldRef.current);
       if (reply.action === "plan") { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); return; }
     }
     if (next === null || next === undefined) { panelRef.current = null; setPanel(null); return; }
@@ -1085,7 +1085,13 @@ export default function SalarymanSimWidget() {
       if (!w || !me) return;
       const owing = moneyRef.current.debt > 0 && !planRef.current && Date.now() >= collectorBackAt.current && !rideRef.current;
       let agent = w.entities.get(COLLECTOR_ID);
-      if (!owing) { if (agent) w.entities.delete(COLLECTOR_ID); return; }
+      // walking off: back to the elevators, then gone
+      if (agent?.leaving) {
+        const exit = carExit("E1");
+        if (Math.abs(agent.x - exit.x) + Math.abs(agent.y - exit.y) <= 1) w.entities.delete(COLLECTOR_ID);
+        return;
+      }
+      if (!owing) { if (agent) sendCollectorAway(w); return; }
       if (!agent) {
         const start = carExit("E1");
         agent = createNpc(COLLECTOR_ID, "Banco Ombra Agent", "collector", start.x, start.y, [{ x: me.x, y: me.y }]);
@@ -1419,6 +1425,15 @@ export default function SalarymanSimWidget() {
 const ELEVATOR_CAPACITY = 12;
 /** The Banco Ombra agent who finds a player in debt with no payment plan. */
 const COLLECTOR_ID = "collector-agent";
+/** The agent doesn't vanish: he turns around and walks back to the elevators. */
+function sendCollectorAway(w: World | null) {
+  const a = w?.entities.get(COLLECTOR_ID);
+  if (!a) return;
+  const exit = carExit("E1");
+  a.leaving = true;
+  a.hostileTo = undefined;
+  a.npcWaypoints = [exit]; a.npcWaypointIndex = 0; a.npcPath = []; a.pauseTicks = 30;
+}
 /** Floors that draw power today: the lobby and the open floors. */
 const POWER_FLOORS = ["01", "02", "03", "04", "05", "06", "07"];
 /** What someone says when asked where they are going: their job, and the place they are walking to. */

@@ -127,6 +127,8 @@ export type Entity = {
   downTicks?: number;
   /** Who this NPC is fighting. */
   hostileTo?: string;
+  /** Walking away to leave the floor (then removed). */
+  leaving?: boolean;
   character?: PlayerCharacter;
   npcRole?: NpcRole;
   displayName?: string;

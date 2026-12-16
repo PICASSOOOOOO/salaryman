@@ -271,7 +271,8 @@ export function dialogueNode(key: string, node: string, vars: Record<string, str
   } else if (!replies.some((r) => r.next === "start")) {
     replies = [{ label: "Ask something else.", next: "start" }, ...replies];
   }
-  if (!replies.some((r) => r.next === null)) replies = [...replies, { label: "Goodbye.", next: null }];
+  // there is always a plain way out of a conversation
+  if (!replies.some((r) => r.next === null && !r.action)) replies = [...replies, { label: "Goodbye.", next: null }];
   replies = replies.map((r) => (r.label.includes("{") ? { ...r, label: fill(r.label) } : r));
   return {
     title: fill(dialogue.title),
