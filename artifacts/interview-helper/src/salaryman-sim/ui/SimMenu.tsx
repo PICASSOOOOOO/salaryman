@@ -4,6 +4,7 @@ import { Icon, type Status } from "./TerminalLink";
 import { BusinessPanel } from "./BusinessPanel";
 import { AsciiFrame } from "./AsciiFrame";
 import { STAT_LABEL, type StatKey } from "../data/stats";
+import type { Place } from "../data/places";
 import { BUSINESS_INDUSTRY_GROUPS } from "../../lib/business-industries";
 
 type Props = {
@@ -23,10 +24,10 @@ type Props = {
 };
 
 const amber = "#ffb347";
-type View = "main" | "settings" | "skills" | "wardrobe";
+type View = "main" | "settings" | "skills" | "wardrobe" | "places";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder }: Props & { skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void }) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace }: Props & { skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void }) {
   const [view, setView] = useState<View>("main");
   const org = (status.org ?? "").trim();
   const hasPablo = /picasso|pablo/i.test(org);
@@ -52,6 +53,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
               <button type="button" data-testid="button-menu-body" className={btn} style={dark} onClick={onBody}>{Icon.people}<span>BODY &amp; STATS</span></button>
               <button type="button" data-testid="button-menu-skills" className={btn} style={dark} onClick={() => setView("skills")}>{Icon.org}<span>SKILL CABINET</span></button>
               <button type="button" data-testid="button-menu-wardrobe" className={btn} style={dark} onClick={() => setView("wardrobe")}>{Icon.tag}<span>WARDROBE</span></button>
+              <button type="button" data-testid="button-menu-places" className={btn} style={dark} onClick={() => setView("places")}>{Icon.tag}<span>ADDRESS BOOK</span></button>
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
             </div>
@@ -83,6 +85,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
             <div className="text-[10px] leading-4" style={{ color: (skills?.points ?? 0) > 0 ? "#82db93" : "#a8864f" }}>{(skills?.points ?? 0) > 0 ? `${skills!.points} SKILL POINT${skills!.points > 1 ? "S" : ""} TO PLACE · TAP + · CHOICES ARE PERMANENT` : "ONE SKILL POINT PER LEVEL. LEVEL UP TO EARN THE NEXT."}</div>
           </div>
         )}
+        {view === "places" && <PlacesView places={places ?? []} here={here} onSave={onSavePlace} onGo={onGoPlace} onDelete={onDeletePlace} />}
         {view === "wardrobe" && (
           <div data-testid="panel-wardrobe" className="space-y-2 font-mono text-xs leading-5 text-[#a8864f]">
             <div>CLOTHES, HAIR AND BODY MODIFICATIONS CHANGE HERE.</div>
@@ -144,6 +147,28 @@ function Portfolio({ org, job, hasPablo, property }: { org: string; job: string 
       ) : (
         <div className="px-2 py-2 text-xs leading-5 text-[#a8864f]" style={card} data-testid="portfolio-property">NO OFFICE, NO DESK, NO TERMINAL. BUY OR RENT A SUITE AT SHADOW SPACE.</div>
       )}
+    </div>
+  );
+}
+
+/** The address book: name the spot you are standing on, and go back to any saved place with a waypoint. */
+function PlacesView({ places, here, onSave, onGo, onDelete }: { places: Place[]; here?: string; onSave?: (name: string) => void; onGo?: (p: Place) => void; onDelete?: (id: string) => void }) {
+  const [name, setName] = useState("");
+  const b = { background: "#05060a", border: "1px solid #6b5433", color: "#ffb347" };
+  return (
+    <div data-testid="panel-places" className="space-y-2 font-mono text-xs">
+      <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">MARK WHERE YOU STAND{here ? ` · ${here}` : ""}</div>
+      <div className="flex gap-1">
+        <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" && name.trim()) { onSave?.(name.trim()); setName(""); } }} placeholder="NAME IT (MY DESK, THE GOOD COFFEE)" className="min-w-0 flex-1 px-2 py-1.5 uppercase" style={b} data-testid="input-place-name" />
+        <button type="button" className="px-3" style={b} onClick={() => { if (!name.trim()) return; onSave?.(name.trim()); setName(""); }} data-testid="button-place-save">SAVE</button>
+      </div>
+      {places.length === 0 && <div className="text-[#a8864f]">NOTHING SAVED YET.</div>}
+      {places.map((p) => (
+        <div key={p.id} className="flex items-center gap-1">
+          <button type="button" className="flex-1 truncate px-2 py-1.5 text-left" style={b} onClick={() => onGo?.(p)} data-testid={`button-place-go-${p.id}`}>{p.name.toUpperCase()} · FLOOR {p.floorId}</button>
+          <button type="button" className="px-2 py-1.5" style={{ ...b, color: "#ff6b5a" }} onClick={() => onDelete?.(p.id)} aria-label={`Forget ${p.name}`}>✕</button>
+        </div>
+      ))}
     </div>
   );
 }

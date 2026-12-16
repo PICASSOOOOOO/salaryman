@@ -330,3 +330,4 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **No walking in place after stopping:** the stride settles to the nearest feet-together point instead of unwinding through every step taken (that made people at rest, like the receptionist, look like they were walking).
 - **POCKETS discs** also draw their black fill as an SVG circle behind the icon, which page styles cannot strip (the CSS background alone still showed see-through on the live page).
 - **Fighting stance** (right click) is a boxer's stance: feet a little apart, knees soft, elbows in, fists at the chin (no arms in the air). The guard drops on any right-button release, leaving the window, or switching away.
+- **ADDRESS BOOK** (user, Dec 16; `data/places.ts`): in TERMINAL LINK, name the spot you stand on and save it; tap a saved place for a waypoint back to it (other floors say to take the elevator); ✕ forgets it. Saved on the device.

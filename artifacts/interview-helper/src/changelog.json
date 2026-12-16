@@ -3368,5 +3368,13 @@
     "changes": [
       "SALARYMAN: natural boxer's stance on right click; guard never sticks"
     ]
+  },
+  {
+    "version": "v42.4",
+    "date": "2026-12-16",
+    "commitHash": "11ae465331bd8b18d7129cc76715a549faa7a3b1",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
