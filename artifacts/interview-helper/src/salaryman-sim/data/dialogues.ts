@@ -162,6 +162,15 @@ export const DIALOGUES: Record<string, Dialogue> = {
           { label: "{h12}", next: null, action: "deal", term: 12 },
         ],
       },
+      afterhit: {
+        mood: "mad",
+        text: ["That was a reminder, not a punishment. The punishment is the interest. Now: are we organizing this debt or not?", "Paper cuts heal. Credit scores do not. Let's talk numbers.", "Next time I bring the ledger. It is heavier. What can you pay?"],
+        replies: [
+          { label: "Okay, okay. What can you do for me?", next: "offer" },
+          { label: "Show me the bank's plans.", next: null, action: "plan" },
+          { label: "Not now.", next: "later" },
+        ],
+      },
       talk: { mood: "nervous", text: "...Fine. A week's grace. After that it is collections, then the Shadow Tower crews.", replies: [{ label: "Deal.", next: null, action: "dismiss" }] },
       later: { mood: "mad", text: ["Every hour costs you points on your credit. I will find you again.", "Your credit score drops while you stand there. I can wait. Can you?"], replies: [{ label: "Understood.", next: null, action: "dismiss" }, { label: "Wait. What can you do for me?", next: "offer" }] },
     },

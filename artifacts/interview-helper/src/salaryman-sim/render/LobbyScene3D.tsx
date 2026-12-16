@@ -340,6 +340,7 @@ export const LOOKS: Record<string, Look> = {
   // made, not born: pale cool skin, a dark plain suit, a single cyan line at the throat
   replicant: { suit: 0x2a2e36, shirt: 0xcfd6dc, hair: 0x0e1216, skin: 0xc6ced4, tie: 0x16c6e0, hairStyle: "crop" },
   receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, tie: 0xff7a59, hairStyle: "bob", skirt: true },
+  collector: { suit: 0x16161e, shirt: 0xd8d8d8, hair: 0x1c1c22, skin: 0xb8876a, hairStyle: "slick" },
   security: { suit: 0x1c2a4f, shirt: 0x3b4b78, hair: 0x101010, skin: 0xc79a76, hairStyle: "crop", cap: 0x0c1428 },
   builder: { suit: 0xc8641e, shirt: 0xe8d9a0, hair: 0x2a1a12, skin: 0xc79a76, hairStyle: "crop", cap: 0xf0b020 },
   engineer: { suit: 0x2e3a48, shirt: 0x7ad0e0, hair: 0x1a1a22, skin: 0xd5a585, hairStyle: "bob" },
@@ -774,6 +775,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const tint = role === "visitor" ? ((rigs.size * 0.17) % 1) : 0;
         r = buildPerson(LOOKS[role] ?? LOOKS.visitor, tint, rigs.size);
         if (isPlayer && role === "boy") attachAvatar(r);
+        if (role === "collector") {
+          // the Banco Ombra notepad: always in hand, and it doubles as a weapon
+          const pad = new THREE.Group();
+          const sheet = box(0.2, 0.28, 0.04, mat(0xf2efe4, 0x2a2a20, 0.4));
+          const spine = box(0.2, 0.04, 0.05, mat(0xff3df2, 0xff3df2, 1.2));
+          spine.position.y = 0.14;
+          pad.add(sheet, spine);
+          pad.position.set(0, -0.42, 0.08);
+          r.elbowL.add(pad);
+        }
         r.group.position.set(a.x + 0.5, 0, a.y + 0.5);
         rigs.set(id, r);
         scene.add(r.group);
@@ -999,7 +1010,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);
         // Toru dances at every stop, and copies the player's dance when they dance too
-        animate(r, dt, n.pose, undefined, 0, 0, 0, 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : undefined);
+        animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : undefined);
       }
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       const pp = rigs.get("__player")!.group.position;

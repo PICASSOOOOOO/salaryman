@@ -68,7 +68,7 @@ import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
 
-type ActorSnapshot = { id: string; x: number; y: number; kind?: string };
+type ActorSnapshot = { id: string; x: number; y: number; kind?: string; fight?: number; punch?: number };
 type PropSnapshot = { id: string; x: number; y: number; spriteKey: string };
 type SceneSnapshot = {
   player: Entity;
@@ -96,7 +96,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole, pose: entity.pose })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole, pose: entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0 })),
     props: [...world.props.values()].map((prop) => ({
       id: prop.id,
       x: prop.x,
@@ -351,6 +351,7 @@ export default function SalarymanSimWidget() {
       worldRef.current?.entities.delete(COLLECTOR_ID);
       panelRef.current = null; setPanel(null); return;
     }
+    if (current.key === "collector" && next === "later") collectorAnger.current += 1;
     if (reply.action === "plan" || reply.action === "dismiss") {
       // the agent walks off either way; back in an hour if you are still in debt with no plan (a week after talking your way out)
       collectorBackAt.current = Date.now() + (reply.action === "dismiss" && current.node === "talk" ? 7 * 864e5 : 3600e3);
@@ -363,6 +364,8 @@ export default function SalarymanSimWidget() {
   const [danceId, setDanceId] = useState<string | undefined>(undefined);
   const collectorBackAt = useRef(0);
   const lastPitch = useRef(0);
+  const collectorAnger = useRef(0);
+  const [hitAt, setHitAt] = useState(0);
   const danceTimer = useRef<number | null>(null);
   const [stamina, setStamina] = useState(saved?.stamina ?? MAX_STAMINA);
   const [cashFiat, setCashFiat] = useState(saved?.cash ?? 0);
@@ -951,7 +954,23 @@ export default function SalarymanSimWidget() {
         w.entities.set(COLLECTOR_ID, agent);
       }
       if (Math.abs(agent.x - me.x) + Math.abs(agent.y - me.y) <= 2) {
-        if (!panelRef.current && Date.now() - lastPitch.current > 60000) { lastPitch.current = Date.now(); sfx.knock(); openDialogue("collector", collectorVars()); }
+        if (!panelRef.current && Date.now() - lastPitch.current > 60000) {
+          lastPitch.current = Date.now();
+          // sometimes he opens with the notepad: likelier if you brushed him off before, or your credit is poor
+          const odds = Math.min(0.85, 0.12 + collectorAnger.current * 0.3 + (creditRef.current < 600 ? 0.2 : 0));
+          if (Math.random() < odds) {
+            agent.fightTicks = 120; agent.punchTicks = 36; agent.pauseTicks = 150;
+            agent.facing = me.x > agent.x ? "e" : me.x < agent.x ? "w" : me.y > agent.y ? "s" : "n";
+            window.setTimeout(() => {
+              sfx.hit();
+              setHitAt(Date.now());
+              staminaRef.current = Math.max(0, staminaRef.current - 1);
+              setStamina(staminaRef.current);
+              flash("WHACK · THE NOTEPAD · −¼ HEART");
+            }, 300);
+            window.setTimeout(() => openDialogue("collector", collectorVars(), "afterhit"), 1300);
+          } else { sfx.knock(); openDialogue("collector", collectorVars()); }
+        }
         return;
       }
       agent.npcWaypoints = [{ x: Math.round(me.x), y: Math.round(me.y) }];
@@ -1188,6 +1207,7 @@ export default function SalarymanSimWidget() {
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
       {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
+      {hitAt > 0 && Date.now() - hitAt < 600 && <HitFlash key={hitAt} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">
@@ -1219,6 +1239,15 @@ function headingLine(role: string, place: string): string {
 }
 /** A sip at a cooler helps once every ten minutes. */
 let lastSipAt = 0;
+
+/** A blow lands: the screen jolts and the edges flush red for a moment. */
+function HitFlash() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[35]" style={{ animation: "sm-hit 0.55s ease-out forwards", boxShadow: "inset 0 0 160px 40px rgba(255,30,60,0.75)" }}>
+      <style>{"@keyframes sm-hit{0%{opacity:1;transform:translate(9px,-6px)}15%{transform:translate(-8px,5px)}30%{transform:translate(6px,3px)}45%{transform:translate(-4px,-2px)}100%{opacity:0;transform:none}}"}</style>
+    </div>
+  );
+}
 
 function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number }; from: string }) {
   const [now, setNow] = useState(() => Date.now());
