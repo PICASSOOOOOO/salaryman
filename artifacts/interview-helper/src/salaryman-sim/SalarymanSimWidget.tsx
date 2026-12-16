@@ -36,6 +36,8 @@ import { enrollPlan, nextPayment, payPlan, quotePlan, tickPlan, PLAN_TERMS, type
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { counterPerson } from "./data/roster";
+import { careAt } from "./data/upkeep";
+import { dayOf } from "./data/pablo-corp";
 import { gossipRound, seedMinds, somethingHeard } from "./data/social";
 import { registerPortrait } from "./data/portraits";
 import { meets, PLAYER_START_STATS } from "./data/stats";
@@ -156,6 +158,12 @@ export default function SalarymanSimWidget() {
     return { ...g, plan: ticked.plan, debt: g.debt + ticked.defaultedAmount };
   });
   const [floorId, setFloorId] = useState(saved?.bed?.floorId ?? "01");
+  // how well the tower is kept today: the crews clear work orders, and the look follows
+  const [care, setCare] = useState(() => careAt(dayOf(Date.now())));
+  useEffect(() => {
+    const t = window.setInterval(() => setCare(careAt(dayOf(Date.now()))), 600000);
+    return () => window.clearInterval(t);
+  }, []);
   const mindsRef = useRef(seedMinds());
   useEffect(() => {
     // the tower talks: stories pass from person to person every so often
@@ -491,6 +499,10 @@ export default function SalarymanSimWidget() {
         }
         intents.push(...npcMovementIntents(current));
         const events = step(current, intents);
+        for (const ev of events) {
+          if (ev.type === "door-toggled" && ev.open) sfx.door();
+          if (ev.type === "door-denied") { sfx.deny(); flash(ev.method === "keycard" ? "LOCKED · KEYCARD NEEDED" : ev.method === "fingerprint" ? "LOCKED · FINGERPRINT NOT RECOGNISED" : "LOCKED · PASSCODE NEEDED"); }
+        }
         const knocked = events.find((event) => event.type === "knocked" && event.entityId === PLAYER_ID);
         if (knocked?.type === "knocked") {
           sfx.knock();
@@ -808,6 +820,7 @@ export default function SalarymanSimWidget() {
           floorHeight={floor.height}
           key={floorData.id}
           bright={floorId !== "01"}
+          care={care}
           floorRows={floorData.rows}
           cameraFocus={asPoint(player)}
           zoom={zoom}

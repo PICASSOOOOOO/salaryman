@@ -554,8 +554,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     }
 
     const lift = propsRef.current.bright ? 3.4 : 1.6;
-    scene.add(new THREE.AmbientLight(0x6a7088, 2.4 * lift));
-    scene.add(new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.4 * lift));
+    const ambient = new THREE.AmbientLight(0x6a7088, 2.4 * lift);
+    const hemi = new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.4 * lift);
+    scene.add(ambient, hemi);
+    // neon that rings out when the building is neglected: magenta and cyan lights that follow the player and flicker
+    const neonA = new THREE.PointLight(0xff2fd0, 0, 40, 1.2);
+    const neonB = new THREE.PointLight(0x00e5ff, 0, 40, 1.2);
+    scene.add(neonA, neonB);
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {
       const l = new THREE.PointLight(c, i * 3, d * 1.3, 1.4);
       l.position.set(x, y, z);
@@ -799,6 +804,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       const pp = rigs.get("__player")!.group.position;
       playerLight.position.set(pp.x - Math.sin(yaw) * 1.1, 1.5, pp.z + Math.cos(yaw) * 1.1);
+      neonA.position.set(pp.x - 6, 5, pp.z + 4);
+      neonB.position.set(pp.x + 6, 5, pp.z - 4);
       if (bigFloor) lightFixtures(pp.x, pp.z);
       if (towerLights.cool.length) {
         const cx = Math.round(pp.x / 14) * 14;
@@ -816,6 +823,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       camera.position.set(pp.x - Math.sin(yaw) * back, dist * 1.0, pp.z + Math.cos(yaw) * back);
       camera.lookAt(pp.x, 0.6, pp.z);
       renderer.setRenderTarget(target);
+      {
+        const care = propsRef.current.care ?? 1;
+        const dim = 0.55 + 0.45 * Math.max(0, Math.min(1, care));
+        ambient.intensity = 2.4 * lift * dim;
+        hemi.intensity = 1.4 * lift * dim;
+        const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
+        const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
+        neonA.intensity = 90 * neon * flick;
+        neonB.intensity = 90 * neon * (1.15 - flick * 0.3);
+      }
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
       renderer.render(post, postCam);

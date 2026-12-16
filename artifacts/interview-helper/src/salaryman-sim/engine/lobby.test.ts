@@ -84,13 +84,11 @@ describe("Floor 1 lobby runtime", () => {
     player.x = LOBBY_FLOOR_DATA.rows[0].length - 3;
     player.y = LOBBY_LAYOUT.entranceY;
     player.facing = "e";
-    expect(step(world, [{ type: "interact", entityId: player.id }])).toContainEqual({
-      type: "door-toggled",
-      propId: "entrance-door-left",
-      open: true,
-    });
+    // the entrance doors slide open by themselves when you walk up, and close once you walk away
+    expect(step(world, [])).toContainEqual({ type: "door-toggled", propId: "entrance-door-left", open: true });
     expect(world.props.get("entrance-door-left")?.solid).toBe(false);
-    step(world, [{ type: "interact", entityId: player.id }]);
+    player.x = 40;
+    step(world, []);
     expect(world.props.get("entrance-door-left")?.solid).toBe(true);
   });
 

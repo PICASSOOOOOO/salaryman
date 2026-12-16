@@ -102,6 +102,7 @@ function makeProps(): SimProp[] {
       solid: true,
       interaction: "door",
       open: false,
+      auto: true,
     },
     {
       id: "entrance-door-right",
@@ -112,6 +113,7 @@ function makeProps(): SimProp[] {
       solid: true,
       interaction: "door",
       open: false,
+      auto: true,
     },
   ];
 }

@@ -2506,5 +2506,13 @@
     "changes": [
       "31.3 deck labels"
     ]
+  },
+  {
+    "version": "v31.5",
+    "date": "2026-12-16",
+    "commitHash": "0cc904bb92ff96d73a88b078610cd0027eac4ed8",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

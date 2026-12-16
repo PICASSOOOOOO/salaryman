@@ -144,3 +144,38 @@ describe("phone sneak toggle", () => {
     expect(a.toggleSneak()).toBe(false);
   });
 });
+
+import { mayPass } from "./sim";
+describe("automatic and locked doors", () => {
+  const mk = (lock?: { method: "passcode" | "keycard" | "fingerprint"; key: string }) => {
+    const world = createWorld(loadLobbyFloor());
+    const door = { id: "t-door", kind: "door", sprite: "glass-door-left", x: 10, y: 10, solid: true, interaction: "door" as const, open: false, auto: true, lock };
+    world.props.set(door.id, door);
+    const p = world.entities.get("player-local")!;
+    return { world, door, p };
+  };
+  it("opens when you walk up and closes when you leave", () => {
+    const { world, door, p } = mk();
+    p.x = 12; p.y = 10; step(world, []);
+    expect(door.open).toBe(true);
+    expect(door.solid).toBe(false);
+    p.x = 20; step(world, []);
+    expect(door.open).toBe(false);
+    expect(door.solid).toBe(true);
+  });
+  it("stays shut for locked doors until you hold the card, code or are that person", () => {
+    for (const [lock, keys] of [[{ method: "keycard" as const, key: "A1" }, ["card:A1"]], [{ method: "passcode" as const, key: "4821" }, ["pass:4821"]]] as const) {
+      const { world, door, p } = mk(lock);
+      p.x = 11; p.y = 10; step(world, []);
+      expect(door.open).toBe(false);
+      p.keys = [...keys]; step(world, []);
+      expect(door.open).toBe(true);
+    }
+    const { world, door, p } = mk({ method: "fingerprint", key: "someone-else" });
+    p.x = 11; p.y = 10;
+    const ev = Array.from({ length: 41 }, () => step(world, [])).flat();
+    expect(door.open).toBe(false);
+    expect(ev.some((e) => e.type === "door-denied")).toBe(true);
+    expect(mayPass(door, { ...p, id: "someone-else" })).toBe(true);
+  });
+});

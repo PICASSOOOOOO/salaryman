@@ -75,6 +75,10 @@ export type SimProp = {
   solid: boolean;
   interaction?: InteractionKind;
   open?: boolean;
+  /** Opens by itself when someone allowed walks up, and closes behind them. */
+  auto?: boolean;
+  /** A locked door needs a passcode, a keycard or a fingerprint (you must be that person). */
+  lock?: { method: "passcode" | "keycard" | "fingerprint"; key: string };
 };
 
 export type Pose = "stand" | "sit";
@@ -82,6 +86,8 @@ export type Pose = "stand" | "sit";
 export type Activity = "idle" | "walking" | "working" | "meeting" | "resting";
 
 export type Entity = {
+  /** Credentials this person holds: `pass:<code>`, `card:<id>`. A fingerprint is the person themselves. */
+  keys?: string[];
   /** Stable id: the key the multiplayer layer will broadcast (player_move.id). */
   id: string;
   kind: "player" | "npc";
@@ -145,6 +151,7 @@ export type SimEvent =
   | { type: "stood"; entityId: string }
   | { type: "interacted"; entityId: string; targetId: string; targetKind: "prop" | "npc" }
   | { type: "door-toggled"; propId: string; open: boolean }
+  | { type: "door-denied"; propId: string; entityId: string; method: "passcode" | "keycard" | "fingerprint" }
   | { type: "knocked"; entityId: string; target: "door" | "npc" | "none"; targetId?: string };
 
 export type TowerBusinessType = "shop" | "service" | "office";

@@ -72,6 +72,8 @@ export const sfx = {
   blip(pitch = 1) { tone((300 + Math.random() * 90) * pitch, 0.04, "square", 0.045); },
   coin() { tone(988, 0.07, "square", 0.08); tone(1319, 0.14, "square", 0.08, undefined, 0.07); },
   lift() { tone(880, 0.35, "sine", 0.12); tone(660, 0.5, "sine", 0.1, undefined, 0.3); },
+  /** A door sliding open. */
+  door() { noise(0.2, 0.09, 900); tone(420, 0.14, "sine", 0.05, 560); },
   deny() { tone(180, 0.16, "sawtooth", 0.09, 110); },
   collapse() { tone(220, 0.7, "sawtooth", 0.14, 45); noise(0.5, 0.25, 300); },
   rest() { tone(523, 0.4, "sine", 0.08); tone(659, 0.4, "sine", 0.08, undefined, 0.15); tone(784, 0.6, "sine", 0.08, undefined, 0.3); },

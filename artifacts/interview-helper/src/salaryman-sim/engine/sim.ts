@@ -1,5 +1,5 @@
 import { isWorldWalkable, seatAt } from "./world";
-import type { Entity, Facing, Intent, Seat, SimEvent, World } from "./types";
+import type { Entity, Facing, Intent, Seat, SimEvent, SimProp, World } from "./types";
 
 /** Fixed simulation rate. Movement and timers advance in these steps only. */
 export const STEP_SECONDS = 1 / 60;
@@ -151,6 +151,32 @@ function interact(world: World, entity: Entity, events: SimEvent[]): boolean {
  * Advance the world by exactly one fixed step. Intents are consumed here only,
  * so input timing never leaks into simulation results.
  */
+/** Whether this person may go through this door: unlocked, or holding the passcode or card, or the person the fingerprint belongs to. */
+export function mayPass(prop: SimProp, entity: Entity): boolean {
+  const lock = prop.lock;
+  if (!lock) return true;
+  if (lock.method === "passcode") return !!entity.keys?.includes(`pass:${lock.key}`);
+  if (lock.method === "keycard") return !!entity.keys?.includes(`card:${lock.key}`);
+  return entity.id === lock.key;
+}
+const DOOR_OPEN_RANGE = 2;
+const DOOR_CLOSE_RANGE = 3;
+/** Automatic doors open for anyone allowed who comes near and close once nobody is close. Locked doors stay shut and say so. */
+function autoDoors(world: World, events: SimEvent[]): void {
+  for (const prop of world.props.values()) {
+    if (!prop.auto || prop.interaction !== "door") continue;
+    let allowed = false, denied: Entity | null = null;
+    for (const e of world.entities.values()) {
+      const d = Math.abs(e.x - prop.x) + Math.abs(e.y - prop.y);
+      if (d <= DOOR_OPEN_RANGE) { if (mayPass(prop, e)) allowed = true; else if (e.kind === "player" && d <= 1) denied = e; }
+    }
+    const near = [...world.entities.values()].some((e) => Math.abs(e.x - prop.x) + Math.abs(e.y - prop.y) <= DOOR_CLOSE_RANGE && mayPass(prop, e));
+    if (allowed && !prop.open) { prop.open = true; prop.solid = false; events.push({ type: "door-toggled", propId: prop.id, open: true }); }
+    else if (!near && prop.open) { prop.open = false; prop.solid = true; events.push({ type: "door-toggled", propId: prop.id, open: false }); }
+    if (denied && !prop.open && world.tick % 40 === 0 && prop.lock) events.push({ type: "door-denied", propId: prop.id, entityId: denied.id, method: prop.lock.method });
+  }
+}
+
 export function step(world: World, intents: readonly Intent[]): SimEvent[] {
   const events: SimEvent[] = [];
   const moving = new Map<string, { dx: number; dy: number; run: boolean; sneak: boolean }>();
@@ -212,6 +238,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     }
   }
 
+  autoDoors(world, events);
   world.tick += 1;
   return events;
 }
