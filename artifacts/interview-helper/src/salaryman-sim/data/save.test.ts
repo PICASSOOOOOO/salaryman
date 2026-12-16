@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { parseSave, SAVE_KEY, writeSave, loadSave, type SaveGame } from "./save";
+
+const base: SaveGame = { v: 1, character: "girl", cash: 12, bank: 340, debt: 0, plan: null, stamina: 14, voucher: 5, savedAt: 1 };
+const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+
+describe("save game", () => {
+  it("round-trips", () => {
+    const s = mem(); writeSave(base, s);
+    expect(loadSave(s)).toEqual(base);
+  });
+  it("rejects garbage and unknown versions", () => {
+    expect(parseSave("nope")).toBeNull();
+    expect(parseSave(JSON.stringify({ ...base, v: 2 }))).toBeNull();
+    expect(parseSave(JSON.stringify({ ...base, character: "cat" }))).toBeNull();
+    expect(parseSave(null)).toBeNull();
+  });
+  it("clamps bad numbers instead of trusting them", () => {
+    const r = parseSave(JSON.stringify({ ...base, stamina: 999, cash: -5, bank: "lots" }))!;
+    expect(r.stamina).toBe(20);
+    expect(r.cash).toBe(0);
+    expect(r.bank).toBe(0);
+  });
+  it("keeps an active plan and drops an empty one", () => {
+    const plan = { balance: 500, principal: 400, aprBps: 1800, installment: 130, term: 4, paid: 0, missed: 1, nextDueAt: 99 };
+    expect(parseSave(JSON.stringify({ ...base, plan }))!.plan).toEqual(plan);
+    expect(parseSave(JSON.stringify({ ...base, plan: { ...plan, balance: 0 } }))!.plan).toBeNull();
+  });
+  it("uses the documented key", () => { expect(SAVE_KEY).toBe("salaryman.sim.save"); });
+});

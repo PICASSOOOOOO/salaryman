@@ -2237,5 +2237,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v27.4",
+    "date": "2026-12-16",
+    "commitHash": "dd185a74e5cd2023a850adf40afd0c9c4fc1f535",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

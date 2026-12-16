@@ -30,6 +30,8 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
 import { sfx } from "./audio/sfx";
 import { music } from "./audio/music";
+import { clearSave, loadSave, writeSave } from "./data/save";
+import { SEEN_INTRO_KEY } from "./data/onboarding";
 import { enrollPlan, nextPayment, payPlan, quotePlan, tickPlan, PLAN_TERMS, type Plan } from "./data/debt";
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
@@ -132,13 +134,20 @@ function nearbyLabel(world: World, px: number, py: number): string {
 const SceneRenderer = USE_3D ? LobbyScene3D : LobbyCanvas;
 
 export default function SalarymanSimWidget() {
+  // a saved game resumes where the money, debt, plan and stamina left off (plan misses are charged for the time away)
+  const [saved] = useState(() => {
+    const g = loadSave();
+    if (!g) return null;
+    const ticked = tickPlan(g.plan, Date.now());
+    return { ...g, plan: ticked.plan, debt: g.debt + ticked.defaultedAmount };
+  });
   const [floorId, setFloorId] = useState("01");
   const { floor, floorData, floorNpcs } = useMemo(() => {
     if (floorId === "01") return { floor: loadLobbyFloor(), floorData: LOBBY_FLOOR_DATA, floorNpcs: [] };
     const t = loadTowerFloor(floorId);
     return { floor: t.floor, floorData: t.data, floorNpcs: t.npcs };
   }, [floorId]);
-  const [identity, setIdentity] = useState<PlayerCharacter | null>(null);
+  const [identity, setIdentity] = useState<PlayerCharacter | null>(saved?.character ?? null);
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
@@ -187,14 +196,28 @@ export default function SalarymanSimWidget() {
     if (next === null || next === undefined) { panelRef.current = null; setPanel(null); return; }
     openDialogue(current.key, current.vars, next);
   }, [openDialogue]);
-  const [stamina, setStamina] = useState(MAX_STAMINA);
-  const [cashFiat, setCashFiat] = useState(0);
-  const [bankFiat, setBankFiat] = useState(0);
+  const [stamina, setStamina] = useState(saved?.stamina ?? MAX_STAMINA);
+  const [cashFiat, setCashFiat] = useState(saved?.cash ?? 0);
+  const [bankFiat, setBankFiat] = useState(saved?.bank ?? 0);
   /** Owed to Banco Ombra. Only involuntary charges (like the clinic) can create it; it accrues interest. */
-  const [debtFiat, setDebtFiat] = useState(0);
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [debtFiat, setDebtFiat] = useState(saved?.debt ?? 0);
+  const [plan, setPlan] = useState<Plan | null>(saved?.plan ?? null);
   const planRef = useRef<Plan | null>(null);
   planRef.current = plan;
+  const identityRef = useRef<PlayerCharacter | null>(null);
+  identityRef.current = identity;
+  const skipSaveRef = useRef(false);
+  const saveNow = useCallback(() => {
+    const who = identityRef.current;
+    if (!who || skipSaveRef.current) return;
+    const m = moneyRef.current;
+    writeSave({ v: 1, character: who, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+  }, []);
+  useEffect(() => {
+    const t = window.setInterval(saveNow, 15000);
+    window.addEventListener("pagehide", saveNow);
+    return () => { window.clearInterval(t); window.removeEventListener("pagehide", saveNow); saveNow(); };
+  }, [saveNow]);
   const moneyRef = useRef({ cash: 0, bank: 0, debt: 0 });
   moneyRef.current = { cash: cashFiat, bank: bankFiat, debt: debtFiat };
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -202,8 +225,8 @@ export default function SalarymanSimWidget() {
   const [nearLabel, setNearLabel] = useState("");
   /** Starting kit: a water bottle in the primary pocket and, from Reception, a 7-day hostel voucher. */
   const [pocketItems] = useState<{ primary: string | null; secondary: string | null }>({ primary: "WATER BOTTLE", secondary: null });
-  const [voucherDays, setVoucherDays] = useState<number | null>(null);
-  const voucherRef = useRef<number | null>(null);
+  const [voucherDays, setVoucherDays] = useState<number | null>(saved?.voucher ?? null);
+  const voucherRef = useRef<number | null>(saved?.voucher ?? null);
   const [notice, setNotice] = useState("");
   const worldRef = useRef<World | null>(null);
   const inputRef = useRef(new InputState());
@@ -220,7 +243,7 @@ export default function SalarymanSimWidget() {
       window.location.assign("/");
     }
   }, []);
-  const staminaRef = useRef(MAX_STAMINA);
+  const staminaRef = useRef(saved?.stamina ?? MAX_STAMINA);
   const wakeAtClinicRef = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenRef = useRef(false);
@@ -398,7 +421,8 @@ export default function SalarymanSimWidget() {
                 setVoucherDays(voucherRef.current);
                 staminaRef.current = MAX_STAMINA;
                 setStamina(MAX_STAMINA);
-                flash(`RESTED · ${voucherRef.current} FREE DAYS LEFT`);
+                flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
+                saveNow();
               }
             } else if (target?.interaction === "lift") {
               setPanel({ type: "lift", title: "TOWER LIFTS" });
@@ -638,7 +662,7 @@ export default function SalarymanSimWidget() {
         onBuyVendingItem={buyVendingItem}
       />
       <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} />
-      {menuOpen && <SimMenu settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onQuit={exitSim} />}
+      {menuOpen && <SimMenu onNewGame={() => { skipSaveRef.current = true; clearSave(); try { localStorage.removeItem(SEEN_INTRO_KEY); } catch { /* private mode */ } window.location.reload(); }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onQuit={exitSim} />}
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">
           {notice}

@@ -1,0 +1,67 @@
+import { MAX_STAMINA_QUARTERS } from "./economy";
+import type { Plan } from "./debt";
+
+/** What the game keeps between visits. Autosaved, and saved again when you sleep in a bed. */
+export type SaveGame = {
+  v: 1;
+  character: "boy" | "girl";
+  cash: number;
+  bank: number;
+  debt: number;
+  plan: Plan | null;
+  stamina: number;
+  voucher: number | null;
+  savedAt: number;
+};
+
+export const SAVE_KEY = "salaryman.sim.save";
+const num = (x: unknown, min: number, max: number, fallback: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(max, Math.max(min, x)) : fallback);
+
+function parsePlan(x: unknown): Plan | null {
+  if (!x || typeof x !== "object") return null;
+  const p = x as Record<string, unknown>;
+  const balance = num(p.balance, 0, 1e12, 0);
+  if (balance <= 0) return null;
+  return {
+    balance,
+    principal: num(p.principal, 0, 1e12, balance),
+    aprBps: num(p.aprBps, 0, 10_000, 1800),
+    installment: num(p.installment, 1, 1e12, balance),
+    term: num(p.term, 1, 120, 12),
+    paid: num(p.paid, 0, 1e12, 0),
+    missed: num(p.missed, 0, 3, 0),
+    nextDueAt: num(p.nextDueAt, 0, 1e15, Date.now()),
+  };
+}
+
+/** Reads a save defensively: anything missing or wrong falls back to a safe value; garbage returns null. */
+export function parseSave(raw: string | null | undefined): SaveGame | null {
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw) as Record<string, unknown>;
+    if (d.v !== 1 || (d.character !== "boy" && d.character !== "girl")) return null;
+    return {
+      v: 1,
+      character: d.character,
+      cash: num(d.cash, 0, 1e12, 0),
+      bank: num(d.bank, 0, 1e12, 0),
+      debt: num(d.debt, 0, 1e12, 0),
+      plan: parsePlan(d.plan),
+      stamina: num(d.stamina, 0, MAX_STAMINA_QUARTERS, MAX_STAMINA_QUARTERS),
+      voucher: d.voucher === null ? null : num(d.voucher, 0, 7, 0),
+      savedAt: num(d.savedAt, 0, 1e15, Date.now()),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function loadSave(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): SaveGame | null {
+  try { return parseSave(storage?.getItem(SAVE_KEY)); } catch { return null; }
+}
+export function writeSave(save: SaveGame, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
+  try { storage?.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* storage full or private mode */ }
+}
+export function clearSave(storage: Pick<Storage, "removeItem"> | undefined = globalThis.localStorage): void {
+  try { storage?.removeItem(SAVE_KEY); } catch { /* ignore */ }
+}
