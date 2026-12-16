@@ -43,6 +43,7 @@ import { isPabloNavPath } from "../lib/pablo-navigation";
 import { getOpenAiTextModel, isAstraRequested, isAstraVerified } from "../lib/openai-models";
 import { PABLO_FEATURE_MAP, buildPabloBusinessSnapshot } from "../lib/pablo-business-context";
 import { PABLO_CRM_LOOKUP_TOOL, PABLO_CRM_LOOKUP_CAPABILITY, executePabloCrmLookup } from "../lib/pablo-crm-tools";
+import { PABLO_LIVE_SEARCH_TOOL, PABLO_LIVE_SEARCH_CAPABILITY, executePabloLiveSearch, pabloLiveSearchAvailable } from "../lib/pablo-live-search";
 import { logger } from "../lib/logger";
 import { canDoInOrg } from "../lib/org-permissions";
 import {
@@ -1456,6 +1457,7 @@ async function runPabloCompletion(
       if ((name === "pablo_get_automation_status" || name === "pablo_update_automation") && !tools.includes(tool)) tools.push(tool);
     }
   }
+  if (pabloLiveSearchAvailable(latestUserText)) tools.push(PABLO_LIVE_SEARCH_TOOL);
   if (userId && memoryEnabled) tools.push(PABLO_MEMORY_TOOL);
    if (userId && attachedCrmFile) tools.push(PABLO_CRM_IMPORT_TOOL);
   let first: any;
@@ -1625,6 +1627,14 @@ async function runPabloCompletion(
         }
       }
       followMessages.push({ role: "tool", tool_call_id: tc.id, content: toolResult.slice(0, 20000) });
+    } else if (tc.function?.name === "search_live_web") {
+      let toolResult = JSON.stringify({ error: "Live search is unavailable right now." });
+      try {
+        toolResult = await executePabloLiveSearch(tc.function.arguments || "{}");
+      } catch (error) {
+        log.warn({ phase: "pablo-live-search", ...safePabloErrorFields(error) }, "Pablo live search failed");
+      }
+      followMessages.push({ role: "tool", tool_call_id: tc.id, content: toolResult });
     } else if (tc.function?.name === "find_crm_leads") {
       let toolResult = JSON.stringify({ error: "CRM lookup is unavailable right now." });
       if (userId) {
@@ -2020,7 +2030,7 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
       : await getPabloChatMemoryContext(userId, trimmedContent);
     const businessSnapshot = privacyMode ? "" : await buildPabloBusinessSnapshot(userId);
     const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
-      { role: "system", content: `${PABLO_SYSTEM_PROMPT}\n\n${PABLO_FEATURE_MAP}\n\n${PABLO_SINGLE_ASSISTANT_POLICY}${orgIndustryContext ? `\n\n${orgIndustryContext}` : ""}${businessSnapshot ? `\n\n${businessSnapshot}` : ""}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}${privacyMode ? "" : `\n\n${PABLO_MEMORY_CAPABILITY}`}\n\n${PABLO_IMAGE_CAPABILITY}\n\n${PABLO_FINANCE_CAPABILITY}\n\n${PABLO_CRM_LOOKUP_CAPABILITY}${sheetsAccess?.canView ? `\n\n${PABLO_SHEETS_CAPABILITY}` : ""}${crmAttachmentContext ? `\n\n${crmAttachmentContext}` : ""}\n\n${liveContext}` },
+      { role: "system", content: `${PABLO_SYSTEM_PROMPT}\n\n${PABLO_FEATURE_MAP}\n\n${PABLO_SINGLE_ASSISTANT_POLICY}${orgIndustryContext ? `\n\n${orgIndustryContext}` : ""}${businessSnapshot ? `\n\n${businessSnapshot}` : ""}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}${privacyMode ? "" : `\n\n${PABLO_MEMORY_CAPABILITY}`}\n\n${PABLO_IMAGE_CAPABILITY}\n\n${PABLO_FINANCE_CAPABILITY}\n\n${PABLO_CRM_LOOKUP_CAPABILITY}${process.env.XAI_API_KEY ? `\n\n${PABLO_LIVE_SEARCH_CAPABILITY}` : ""}${sheetsAccess?.canView ? `\n\n${PABLO_SHEETS_CAPABILITY}` : ""}${crmAttachmentContext ? `\n\n${crmAttachmentContext}` : ""}\n\n${liveContext}` },
     ];
 
     if (privacyMode) {
