@@ -7,6 +7,10 @@
 import { createNpc, isWalkable, isWorldWalkable, solidGrid } from "./world";
 import type { Entity, World } from "./types";
 import { floorLife, isLifeId, lifeId, type LifePlan } from "../data/tower-life";
+import { HOUSEHOLDS, homeNow } from "../data/households";
+import { ROSTER } from "../data/roster";
+import { isWorking } from "../data/lives";
+import { suiteKey, type HomeSuite } from "../data/tower-floors";
 
 export type LifeSpots = {
   /** Where people step out of the public elevators. */
@@ -147,4 +151,38 @@ export function lifeSpots(world: World, shops: Array<{ businessId: string; x: nu
     if (p) lounge.push(p);
   }
   return { elevators, service, lounge, shops: new Map(shops.map((s) => [s.businessId, { x: s.x, y: s.y }])) };
+}
+
+/** People at home on a residential floor: whoever lives in each home and is awake and off work is inside it. */
+export function syncHomeLife(world: World, homes: readonly HomeSuite[], now: Date): number {
+  const hour = now.getHours();
+  const elevators = nearestWalkable(world, 114, 114, 8) ?? { x: world.floor.spawn.x, y: world.floor.spawn.y };
+  const wanted = new Set<string>();
+  for (const home of homes) {
+    const h = HOUSEHOLDS.find((x) => x.id === home.householdId);
+    if (!h) continue;
+    const spots = home.spots.map((p) => nearestWalkable(world, p.x, p.y, 3)).filter((p): p is { x: number; y: number } => !!p);
+    if (!spots.length) continue;
+    for (const person of homeNow(h, hour)) {
+      const id = lifeId(person.id);
+      wanted.add(id);
+      if (world.entities.has(id)) continue;
+      const start = nearestWalkable(world, spots[0].x, spots[0].y, 4);
+      if (!start) continue;
+      const e = createNpc(id, person.name, "visitor", start.x, start.y, [...spots.slice(1), spots[0]]);
+      e.keys = [suiteKey(home.slotId)];
+      e.restsAtStops = true;
+      e.lifeSig = person.adult ? "home" : "child";
+      e.bedSide = spots[1] ?? spots[0];
+      world.entities.set(id, e);
+    }
+  }
+  // off to work or to bed: out through their door (people asleep are behind it; workers take the elevator down)
+  for (const e of world.entities.values()) {
+    if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd) continue;
+    const working = e.lifeSig === "home" && (() => { const p = ROSTER.find((n) => lifeId(n.id) === e.id); return p ? isWorking(p, hour) : false; })();
+    // off to work: out to the elevators; off to bed (or a child's bedtime): to the bed, where they stay out of sight
+    sendHome(e, { elevators: working || !e.bedSide ? elevators : e.bedSide, service: elevators, lounge: [], shops: new Map() });
+  }
+  return wanted.size;
 }

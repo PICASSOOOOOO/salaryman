@@ -123,10 +123,19 @@ export const isLifeId = (id: string) => id.startsWith("life:");
 /** What someone out on the floor says when you stop them, by what they are doing (from the entity's life signature). */
 export function lifeLine(sig: string, unitName: string, tired: boolean): string {
   const [kind, brk] = sig.split(":");
+  if (kind === "home") return tired ? "Home. Off the clock, finally. Knock next time." : "This is my home. Off the clock, so keep it short.";
   if (kind === "courier") return "Stock up from the B1 dock. Hourly run, three shops. Mind the trolley.";
   if (kind === "arriving") return `Shift starts now. Nobody is late at ${unitName}.`;
   if (kind === "leaving") return "Done for today. My bed is calling my name.";
   if (kind === "offduty") return tired ? "Off today. Just need to sit somewhere warm for a bit." : "Day off. Watching the tower go by.";
   if (brk === "true") return `On my break. Ten minutes, then back to ${unitName}.`;
   return tired ? `Six hours on my feet. Not long now at ${unitName}.` : `Can't stop long, ${unitName} is busy.`;
+}
+
+/** A child at home. */
+export function childLine(age: number, h: { surname: string; adults: Array<{ title: string }> }): string {
+  const job = h.adults[0]?.title.toLowerCase() ?? "work";
+  if (age < 8) return `I am ${age}. My parent is a ${job}. Do you have a snack?`;
+  if (age < 13) return `Are you here for my parents? They work all the time. I'm doing homework. Kind of.`;
+  return `We live here. ${h.surname} home. My parents are probably at work, the tower never sleeps.`;
 }

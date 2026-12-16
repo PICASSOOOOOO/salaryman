@@ -31,7 +31,7 @@ export const payerOf = (n: RosterNpc): "shop profit" | "Pablo Corp" => (n.rank =
 export const HOUSING: Record<HomeKind, { landlord: string; floors: string[]; capacity: number; rentPerDay: number; label: string }> = {
   hostel: { landlord: "Hostel", floors: ["01", "14"], capacity: 240, rentPerDay: 18, label: "a hostel bed" },
   hotel: { landlord: "Hotel", floors: ["13"], capacity: 90, rentPerDay: 40, label: "a hotel room" },
-  apartment: { landlord: "Pablo Corp Real Estate", floors: ["08", "09", "10", "11", "12"], capacity: 200, rentPerDay: 70, label: "an apartment" },
+  apartment: { landlord: "SHADOW SPACE", floors: ["11", "12"], capacity: 200, rentPerDay: 70, label: "an apartment" },
 };
 const APARTMENT_TIERS = [{ minWage: 0, rent: 70 }, { minWage: 150, rent: 110 }, { minWage: 300, rent: 190 }, { minWage: 500, rent: 320 }] as const;
 const RENT_SHARE = 0.4;

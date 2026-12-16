@@ -165,6 +165,8 @@ export type Entity = {
   pathFails?: number;
   /** A keeper at a counter gap: tower crew may pass through them. */
   yields?: boolean;
+  /** A resident's spot beside their bed (where they go to sleep). */
+  bedSide?: { x: number; y: number };
   npcWaypoints?: Array<{ x: number; y: number }>;
   npcWaypointIndex?: number;
   npcPath?: Array<{ x: number; y: number }>;

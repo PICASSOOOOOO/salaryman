@@ -3,6 +3,7 @@ import { OFFICE, officeDoorId, officeOwnerId } from "./access";
 import { SHADOW_TOWER } from "./shadow-tower";
 import { BACK, CORE, CORE_BLOCKS, coreSprite } from "./core";
 import { floorFurnishing } from "./furnishing";
+import { householdsOn, residenceName } from "./households";
 
 /**
  * Floors 02-07 of Shadow Tower, generated from the tower roster in shadow-tower.ts
@@ -94,7 +95,8 @@ export const PLATE = {
   backWall: BACK.wall1, frontWall: BACK.wall2, upperEdges: UPPER_EDGES, lobbyEdges: LOBBY_EDGES,
 } as const;
 
-export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07"] as const;
+// 11 and 12 are the first residential floors (homes are zoned from floor 11 up)
+export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07", "11", "12"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
 
 /**
@@ -456,7 +458,10 @@ export function wallFixtures(floorId: string, edges: readonly number[]): { props
   return { props, restSeats };
 }
 
-export function buildTowerFloor(floorId: string): { data: FloorData; npcs: TowerFloorNpc[] } {
+/** A home on a residential floor: who lives there and where their sofa and the room's middle are. */
+export type HomeSuite = { householdId: string; slotId: string; rect: { x0: number; y0: number; x1: number; y1: number }; spots: Array<{ x: number; y: number }> };
+
+export function buildTowerFloor(floorId: string): { data: FloorData; npcs: TowerFloorNpc[]; homes: HomeSuite[] } {
   if (!isOpenTowerFloor(floorId)) throw new Error(`Floor ${floorId} is not open`);
   const props: SimProp[] = [];
   for (const b of CORE_BLOCKS) {
@@ -479,8 +484,33 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   const npcs: TowerFloorNpc[] = [];
   const offices: OfficeRoom[] = [];
   const occupied = new Set<number>();
+  const homesHere = new Map(householdsOn(floorId).map((h) => [h.suite, h]));
+  const homes: HomeSuite[] = [];
   for (let i = 0; i < suitesFor(UPPER_EDGES); i++) {
     const u = unitInfo(floorId, i);
+    const home = homesHere.get(i);
+    if (home && !u.business) {
+      // someone's home: a keyed door, their name over it, and a lived-in room (sofa, low table, bed at the back)
+      const side = u.west ? "n" : "s";
+      for (const dy of [-(doorHalf(u) + 1), doorHalf(u) + 1]) {
+        const hz = u.face === "n" || u.face === "s";
+        props.push({ id: `sign-${u.slotId}-${dy}`, kind: "shopsign", sprite: `shopsign-office-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true });
+      }
+      const rect = { x0: u.x0, y0: u.y0, x1: u.x1, y1: u.y1 };
+      props.push(...suiteDoors(u.slotId, u.doorX, u.doorY, true, u.face === "n" || u.face === "s", doorHalf(u), rect));
+      props.push(nameSign(u, u.slotId, "office", residenceName(home)));
+      const [ix, iy] = inward(u);
+      const depth = ix ? u.x1 - u.x0 : u.y1 - u.y0;
+      const at = (d: number, side = 0) => ({ x: u.doorX + ix * d + (iy ? side : 0), y: u.doorY + iy * d + (ix ? side : 0) });
+      const sofa = at(5), table = at(8), bed = at(Math.max(10, depth - 4));
+      props.push({ id: `home-sofa-${u.slotId}`, kind: "seating", sprite: "sofa-south", x: sofa.x, y: sofa.y, solid: true });
+      props.push({ id: `home-table-${u.slotId}`, kind: "table", sprite: "table-low", x: table.x, y: table.y, solid: true });
+      props.push({ id: `home-bed-${u.slotId}`, kind: "bed", sprite: "bed-hostel", x: bed.x, y: bed.y, solid: true });
+      if (home.children.length) props.push({ id: `home-bed2-${u.slotId}`, kind: "bed", sprite: "bed-hostel", x: bed.x + (iy ? 4 : 0), y: bed.y + (ix ? 4 : 0), solid: true });
+      // the first spot is right beside the sofa (it runs east-west), so whoever stops there sits down
+      homes.push({ householdId: home.id, slotId: u.slotId, rect, spots: [ix ? at(5, 1) : at(4, 0), at(10, -3), at(7, 3)] });
+      continue;
+    }
     const type = u.business ? u.business.type : "vacant";
     const side = u.west ? "n" : "s";
     for (const dy of [-(doorHalf(u) + 1), doorHalf(u) + 1]) {
@@ -545,7 +575,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     props,
     restSeats,
   };
-  return { data, npcs };
+  return { data, npcs, homes };
 }
 
 export const TOWER_FLOOR_SIZE = { width: W, height: H } as const;

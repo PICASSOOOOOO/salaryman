@@ -80,8 +80,10 @@ import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
-import { lifeSpots, syncTowerLife, type LifeSpots } from "./engine/life";
-import { isLifeId, lifeId, lifeLine } from "./data/tower-life";
+import { lifeSpots, syncHomeLife, syncTowerLife, type LifeSpots } from "./engine/life";
+import type { HomeSuite } from "./data/tower-floors";
+import { householdOf } from "./data/households";
+import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
@@ -220,10 +222,10 @@ export default function SalarymanSimWidget() {
   }, []);
   const bedRef = useRef(saved?.bed ?? null);
   const wakeInBedRef = useRef(!!saved?.bed);
-  const { floor, floorData, floorNpcs } = useMemo(() => {
-    if (floorId === "01") return { floor: loadLobbyFloor(), floorData: LOBBY_FLOOR_DATA, floorNpcs: LOBBY_SHOP_NPCS };
+  const { floor, floorData, floorNpcs, floorHomes } = useMemo(() => {
+    if (floorId === "01") return { floor: loadLobbyFloor(), floorData: LOBBY_FLOOR_DATA, floorNpcs: LOBBY_SHOP_NPCS, floorHomes: [] as HomeSuite[] };
     const t = loadTowerFloor(floorId);
-    return { floor: t.floor, floorData: t.data, floorNpcs: t.npcs };
+    return { floor: t.floor, floorData: t.data, floorNpcs: t.npcs, floorHomes: t.homes };
   }, [floorId]);
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -595,6 +597,7 @@ export default function SalarymanSimWidget() {
   const arriveRef = useRef<{ x: number; y: number } | null>(null);
   const worldRef = useRef<World | null>(null);
   const lifeSpotsRef = useRef<LifeSpots | null>(null);
+  const homesRef = useRef<HomeSuite[]>([]);
   const inputRef = useRef(new InputState());
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
@@ -825,6 +828,8 @@ export default function SalarymanSimWidget() {
     // tower life: crews on shift, shift changes, breaks, off-duty visitors and B1 couriers (lobby, where every shop is)
     lifeSpotsRef.current = floorId === "01" ? lifeSpots(world, LOBBY_SHOP_NPCS) : null;
     if (lifeSpotsRef.current) syncTowerLife(world, lifeSpotsRef.current, new Date());
+    homesRef.current = floorHomes;
+    if (floorHomes.length) syncHomeLife(world, floorHomes, new Date());
     const l0 = leaseRef.current;
     if (l0 && floorId === l0.slotId.slice(0, 2)) {
       for (const piece of builtRef.current) {
@@ -920,7 +925,10 @@ export default function SalarymanSimWidget() {
                 // someone on shift, on a break, off duty or on the B1 run: they tell you what they are doing
                 const who = ROSTER.find((n) => lifeId(n.id) === target.id);
                 target.pauseTicks = 60 * 30;
-                if (who) openDialogue("towerlife", { who: who.name.toUpperCase(), job: who.title.toUpperCase(), line: lifeLine(target.lifeSig ?? "crew", brandOf(who.unitName).name, (target.pace ?? 1) > 1.25), gossip: somethingHeard(mindsRef.current, who.id) || "Nothing worth repeating. Quiet day.", portrait: who.id });
+                const kid = !who ? householdOf(target.id.slice(5)) : undefined;
+                const child = kid?.children.find((c) => lifeId(c.id) === target.id);
+                if (kid && child) openDialogue("towerlife", { who: child.name.toUpperCase(), job: `${child.age} · ${kid.surname.toUpperCase()} HOME`, line: childLine(child.age, kid), gossip: child.age < 9 ? "My dad says the elevators are haunted. They are not. Probably." : "Everyone on this floor knows everything. Nobody says it out loud.", portrait: "Visitor" });
+                else if (who) openDialogue("towerlife", { who: who.name.toUpperCase(), job: who.title.toUpperCase(), line: lifeLine(target.lifeSig ?? "crew", brandOf(who.unitName).name, (target.pace ?? 1) > 1.25), gossip: somethingHeard(mindsRef.current, who.id) || "Nothing worth repeating. Quiet day.", portrait: who.id });
               }
               else {
                 // they stop to talk, and can tell you where they were going
@@ -1456,6 +1464,7 @@ export default function SalarymanSimWidget() {
     const t = window.setInterval(() => {
       const w = worldRef.current, spots = lifeSpotsRef.current;
       if (w && spots) syncTowerLife(w, spots, new Date());
+      if (w && homesRef.current.length) syncHomeLife(w, homesRef.current, new Date());
     }, 15000);
     return () => window.clearInterval(t);
   }, []);

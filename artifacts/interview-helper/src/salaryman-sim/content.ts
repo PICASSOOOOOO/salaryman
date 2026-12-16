@@ -21,6 +21,6 @@ export function loadLobbyFloor(): Floor {
 }
 
 export function loadTowerFloor(floorId: string) {
-  const { data, npcs } = buildTowerFloor(floorId);
-  return { floor: loadFloor(data, TILESET), data, npcs };
+  const { data, npcs, homes } = buildTowerFloor(floorId);
+  return { floor: loadFloor(data, TILESET), data, npcs, homes };
 }
