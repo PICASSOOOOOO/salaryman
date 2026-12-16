@@ -270,3 +270,4 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Vacant suites are locked.** A keycard comes with a lease or a purchase. A SHADOW SPACE tour (free, from the FOR RENT sign or the SHADOW SPACE list) unlocks the suite for 10 minutes and an agent waits at the door.
 - **Performance rule:** walls never cast shadows (thousands of tiles); one shadow-casting light; only people and furniture cast.
 - **No briefcase in hand at the start** (user, Dec 16): it waits beside your hostel bed; pick it up and it goes into POCKETS. The FPS meter is off by default (SETTINGS > GRAPHICS), shown top right on a black chip.
+- **Credit** (user, Dec 16): new debt is reported at once (−20, and −1 per ƒ50 owed). Open debt with no plan: −8 an hour. A payment plan slows it to −1 an hour; each missed installment −15. Debt-free: +1 an hour.

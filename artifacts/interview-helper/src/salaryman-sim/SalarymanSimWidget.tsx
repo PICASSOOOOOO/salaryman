@@ -413,6 +413,13 @@ export default function SalarymanSimWidget() {
   const [creditScore, setCreditScore] = useState(saved?.credit ?? DEFAULT_CREDIT_SCORE);
   const creditRef = useRef(creditScore);
   creditRef.current = creditScore;
+  // new debt is reported to the bureau at once: a hit of 20 points plus 1 per ƒ50 owed
+  const lastDebtRef = useRef(debtFiat);
+  useEffect(() => {
+    const added = debtFiat - lastDebtRef.current;
+    lastDebtRef.current = debtFiat;
+    if (added > 0.5) setCreditScore((c) => Math.max(300, c - 20 - Math.floor(added / 50)));
+  }, [debtFiat]);
   const [lockUntil, setLockUntil] = useState<number | null>(saved?.lockUntil ?? null);
   const lockRef = useRef<number | null>(null);
   lockRef.current = lockUntil;
@@ -554,6 +561,9 @@ export default function SalarymanSimWidget() {
       // missed installments cost late fees; three misses default the plan and the collectors take it back as debt
       const ticked = tickPlan(planRef.current, Date.now());
       if (ticked.plan !== planRef.current) {
+        // every missed installment is a mark on your credit
+        const newMisses = (ticked.plan?.missed ?? 3) - (planRef.current?.missed ?? 0);
+        if (newMisses > 0) { setCreditScore((c) => Math.max(300, c - 15 * newMisses)); flash(`MISSED PAYMENT · CREDIT −${15 * newMisses}`); }
         setPlan(ticked.plan);
         if (ticked.defaultedAmount > 0) { setDebtFiat((v) => v + ticked.defaultedAmount); flash("PLAN DEFAULTED · COLLECTORS"); sfx.deny(); }
       }
@@ -577,7 +587,9 @@ export default function SalarymanSimWidget() {
       }
       setDebtFiat((value) => accrueInterest(value, aprBpsFromScore(creditRef.current)));
       // in debt the credit score slips a few points every hour; clear of debt it slowly recovers
-      setCreditScore((c) => (moneyRef.current.debt > 0 ? Math.max(300, c - 3) : Math.min(850, c + 1)));
+      // credit, hour by hour: open debt with no plan sinks it fast; a plan being paid slows the fall to a trickle;
+      // debt-free, it slowly recovers
+      setCreditScore((c) => (moneyRef.current.debt > 0 ? Math.max(300, c - 8) : planRef.current ? Math.max(300, c - 1) : Math.min(850, c + 1)));
       sfx.pay();
       flash("PAY RECEIVED");
     }, 20000);

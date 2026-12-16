@@ -153,7 +153,7 @@ function PocketSlots({ items, active, onPick }: { items: { primary: string | nul
             aria-label={item ?? `${slot.toLowerCase()} slot, empty`}
             onPointerDown={(e) => { e.preventDefault(); onPick(i); }}
             className="grid touch-none select-none place-items-center rounded-full"
-            style={{ width: size, height: size, background: "#000", border: `2px solid ${on ? "#fff0c6" : amber}`, color: on ? "#fff0c6" : amber, boxShadow: on ? "0 0 10px rgba(255,240,198,.35)" : "none" }}
+            style={{ width: size, height: size, background: "#000", backgroundColor: "#000", border: `2px solid ${on ? "#fff0c6" : amber}`, color: on ? "#fff0c6" : amber, boxShadow: `inset 0 0 0 ${size}px #000${on ? ", 0 0 10px rgba(255,240,198,.35)" : ""}` }}
           >
             {pocketIcon(item)}
           </button>
