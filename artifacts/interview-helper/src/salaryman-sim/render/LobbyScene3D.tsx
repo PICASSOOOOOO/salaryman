@@ -439,8 +439,8 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   };
   const aL = mkArm(-1);
   const aR = mkArm(1);
-  aL.shoulder.rotation.z = -0.14;
-  aR.shoulder.rotation.z = 0.14;
+  aL.shoulder.rotation.z = 0.05; // arms hang close to the body, not out like a scarecrow
+  aR.shoulder.rotation.z = -0.05;
   if (look.briefcase) {
     const bag = new THREE.Group();
     bag.position.set(0, -0.36, 0);
@@ -799,18 +799,21 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const sw = moving ? (sneak ? 0.3 : 0.5) : 0;
       const carry = (r.group.userData.carry as number) ?? 1;
       const t = performance.now() / 1000;
+      // reset anything a dance or stance bent sideways, then relax: loose arms, weight shifting from foot to foot
+      r.armL.rotation.z = 0.05; r.armR.rotation.z = -0.05; r.legL.rotation.z = r.legR.rotation.z = 0; r.head.rotation.z = 0;
+      const shift = moving ? 0 : Math.sin(t * 0.7 + r.phase);
       r.legL.rotation.x = k * sw;
       r.legR.rotation.x = -k * sw;
       const crouch = sneak ? 0.8 : 0;
       r.kneeL.rotation.x = 0.06 + crouch + (moving ? 0.75 * Math.max(0, -c) : 0);
       r.kneeR.rotation.x = 0.06 + crouch + (moving ? 0.75 * Math.max(0, c) : 0);
-      r.armL.rotation.x = -k * sw * 0.8;
-      r.armR.rotation.x = k * sw * 0.8 * carry;
+      r.armL.rotation.x = -k * sw * 0.8 + (moving ? 0 : 0.03 * shift);
+      r.armR.rotation.x = k * sw * 0.8 * carry - (moving ? 0 : 0.03 * shift);
       r.elbowL.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, k) : 0));
       r.elbowR.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, -k) : 0)) - (carry < 1 ? 0.3 : 0);
       r.torso.rotation.y = moving ? -k * 0.12 : 0;
-      r.torso.rotation.x = sneak ? 0.55 : moving ? 0.1 : 0.05;
-      r.torso.rotation.z = 0.04;
+      r.torso.rotation.z = moving ? 0.02 : 0.02 + shift * 0.025;
+      r.torso.rotation.x = sneak ? 0.55 : moving ? 0.08 : 0.01;
       r.torso.scale.y = 1 + Math.sin(t * 1.8 + r.phase) * 0.008;
       r.head.rotation.y = moving ? k * 0.05 : Math.sin(t * 0.6 + p.x) * 0.25;
       if (hop > 0) {

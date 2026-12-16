@@ -4,7 +4,7 @@
  * no wage, he lives on tips. He dances in the lobby and in the Pablo Corp offices, and rarely visits
  * someone's office as a guest. Players can dance with him: he copies whatever dance the player is doing.
  */
-export const TORU = { id: "lobby-toru", displayName: "Toru Utsumi", homeFloorId: "08", apartmentRentPerDay: 0 } as const;
+export const TORU = { id: "lobby-toru", displayName: "Toru Utsumi", homeFloorId: "52", apartmentRentPerDay: 0 } as const;
 
 /** Working names, for the user to rename. `id` is what the animation code keys on. */
 export const DANCES = [

@@ -63,9 +63,9 @@ export const sfx = {
   step(surface: "tile" | "carpet" | "metal" = "tile") {
     // quiet by design: marble and tile give a faint dry tick, carpet a soft pad, metal a light ring
     const j = Math.random();
-    if (surface === "carpet") noise(0.04, 0.012, 600 + j * 200);
-    else if (surface === "metal") noise(0.04, 0.02, 2800 + j * 600);
-    else noise(0.025, 0.018, 1800 + j * 700);
+    if (surface === "carpet") noise(0.04, 0.003, 600 + j * 200);
+    else if (surface === "metal") noise(0.04, 0.005, 2800 + j * 600);
+    else noise(0.025, 0.004, 1800 + j * 700);
   },
   /** Three knuckle raps on wood. */
   knock() { for (let i = 0; i < 3; i++) { tone(150, 0.05, "triangle", 0.12, 90, i * 0.17); } },
