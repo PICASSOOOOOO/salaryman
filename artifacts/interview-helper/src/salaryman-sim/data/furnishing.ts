@@ -1,5 +1,5 @@
 import type { SimProp } from "../engine/types";
-import { BACK } from "./core";
+import { BACK, coreBlock } from "./core";
 
 /**
  * Basic furniture and exits for every floor on the shared plate: sofas, water coolers, bins, a directory board,
@@ -17,5 +17,10 @@ export function floorFurnishing(floorId: string): SimProp[] {
   out.push(p("table-n", "table", "table-low", 175, BACK.wall2 + 7));
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));
+  // restroom signs hang off the corridor wall like street signs, beside each restroom door
+  for (const [id, word] of [["restroom-n", "hommes"], ["restroom-s", "femmes"]] as const) {
+    const b = coreBlock(id);
+    if (b) out.push(p(`bladesign-${word}`, "sign", `bladesign-${word}`, b.doorX + 3, BACK.wall1 + 1, false));
+  }
   return out;
 }

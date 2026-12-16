@@ -131,6 +131,27 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const pillow = box(0.9, 0.18, 0.5, mat(0xe8e2d0, 0x3a3830, 0.4));
     pillow.position.set(0, 0.7, -0.8);
     g.add(pillow);
+  } else if (k.startsWith("bladesign")) {
+    // a street-style blade sign: a bracket off the wall behind, the panel hanging under it, readable from both sides of the corridor
+    const word = k.split("-")[1].toUpperCase();
+    const col = word === "HOMMES" ? NEON.cyan : NEON.magenta;
+    const arm = box(0.06, 0.06, 1.1, mat(0x2a2d3a));
+    arm.position.set(0, 2.55, -0.05);
+    g.add(arm);
+    for (const z of [-0.35, 0.35]) { const hook = box(0.03, 0.12, 0.03, mat(0x2a2d3a)); hook.position.set(0, 2.47, z); g.add(hook); }
+    const cv = document.createElement("canvas"); cv.width = 256; cv.height = 96;
+    const c2 = cv.getContext("2d");
+    if (c2) {
+      c2.fillStyle = "#000"; c2.fillRect(0, 0, 256, 96);
+      const hex = `#${col.toString(16).padStart(6, "0")}`;
+      c2.strokeStyle = hex; c2.lineWidth = 6; c2.strokeRect(5, 5, 246, 86);
+      c2.fillStyle = hex; c2.font = "bold 48px monospace"; c2.textAlign = "center"; c2.textBaseline = "middle"; c2.fillText(word, 128, 50);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.38), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
+    panel.rotation.y = Math.PI / 2;
+    panel.position.set(0, 2.2, 0);
+    g.add(panel);
   } else if (k.startsWith("shopsign")) {
     const [, type, side] = k.split("-");
     const col = type === "shop" ? NEON.magenta : type === "service" ? NEON.cyan : type === "office" ? NEON.amber : 0x303640;

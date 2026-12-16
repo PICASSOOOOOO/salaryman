@@ -30,7 +30,7 @@ describe("Floor 1 lobby runtime", () => {
     ]));
     expect(new Set(props.map(({ id }) => id)).size).toBe(props.length);
     expect(props.every(({ sprite }) => Boolean(sprite))).toBe(true);
-    expect(props.every(({ sprite }) => sprite in LOBBY_SPRITES || sprite.startsWith("elevator-w-") || sprite.startsWith("shopsign-"))).toBe(true);
+    expect(props.every(({ sprite }) => sprite in LOBBY_SPRITES || sprite.startsWith("elevator-w-") || sprite.startsWith("shopsign-") || sprite.startsWith("bladesign-"))).toBe(true);
     expect(props.every(({ x, y }) => x >= 0 && y >= 0 && x < floor.width && y < floor.height)).toBe(true);
     const world = createWorld(floor);
     const elevator = world.props.get("E1")!;
