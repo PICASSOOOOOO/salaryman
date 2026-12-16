@@ -1,7 +1,9 @@
 /**
  * Dialogue portraits: large shaded ASCII busts in the same look as the world, generated from a small
  * spec per character (hair, skin, outfit, accessory) so the portrait matches the 3D person.
- * Expressions: professional, happy, sad, mad, nervous, surprised. Heads stay still; both eyes blink together.
+ * Expressions: professional, happy, sad, mad, nervous, surprised. Both eyes blink together, but the portrait
+ * is alive: people blink on their own rhythm (sometimes twice), glance around, move their mouth while they talk,
+ * and their hair sways. How much depends on who they are and their mood (personalityFor).
  */
 export type Expression = "professional" | "happy" | "sad" | "mad" | "nervous" | "surprised";
 export type PortraitSpec = {
@@ -39,6 +41,31 @@ export const PORTRAITS: Record<string, PortraitSpec> = {
 /** Roster people register their own face so their portrait matches them. */
 export const registerPortrait = (id: string, spec: PortraitSpec) => { PORTRAITS[id] = spec; };
 
+/** How a face behaves: a pure function of who they are and how they feel, so each person is recognisable. */
+export type Personality = { blinkEveryMs: number; swayAmp: number; glanceEveryMs: number; doubleBlink: number };
+export function personalityFor(id: string, mood: Expression): Personality {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  const u = (h % 1000) / 1000;
+  const moodBlink: Record<Expression, number> = { professional: 1, happy: 0.9, sad: 1.25, mad: 1.9, nervous: 0.45, surprised: 1.4 };
+  const moodGlance: Record<Expression, number> = { professional: 1, happy: 0.8, sad: 1.6, mad: 2.4, nervous: 0.35, surprised: 1.2 };
+  return {
+    blinkEveryMs: Math.round((2400 + u * 3400) * moodBlink[mood]),
+    swayAmp: (0.9 + u * 1.2) * (mood === "happy" ? 1.3 : mood === "mad" ? 0.5 : 1),
+    glanceEveryMs: Math.round((2200 + (1 - u) * 3000) * moodGlance[mood]),
+    doubleBlink: 0.15 + u * 0.25,
+  };
+}
+
+/** Eyelid closure 0..1 for a blink that started `ms` ago: lids drop fast, pause shut, then lift a little slower. */
+export function blinkAmount(ms: number): number {
+  if (ms < 0 || ms > 260) return 0;
+  if (ms < 70) return 0.5;
+  if (ms < 150) return 1;
+  if (ms < 210) return 0.5;
+  return 0.2;
+}
+
 const RAMP = ".:-=+*#%@";
 const shade = (b: number) => RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.round(b * (RAMP.length - 1))))];
 
@@ -53,7 +80,14 @@ const EYES: Record<Expression, string> = { professional: "(o)", happy: "^-^", sa
 const MOUTH: Record<Expression, string> = { professional: "-----", happy: "\\___/", sad: "/---\\", mad: "=====", nervous: "~~~~~", surprised: " (O) " };
 
 /** Build the portrait as a grid of coloured cells. */
-export function buildPortrait(spec: PortraitSpec, expression: Expression, blink: boolean): Cell[][] {
+export type Motion = { /** seconds, drives the hair */ t?: number; sway?: number; /** -1 left, 0 centre, 1 right */ gaze?: number; talk?: boolean; talkPhase?: number };
+export function buildPortrait(spec: PortraitSpec, expression: Expression, blinkIn: boolean | number, motion: Motion = {}): Cell[][] {
+  const closure = typeof blinkIn === "number" ? blinkIn : blinkIn ? 1 : 0;
+  const blink = closure >= 0.75;
+  const half = closure > 0 && closure < 0.75;
+  const t = motion.t ?? 0, amp = motion.sway ?? 0;
+  // hair swings from the roots: nothing at the crown, a cell or two at the tips
+  const swing = (y: number, k = 1) => Math.round(Math.sin(t * 1.5 + y * 0.35) * amp * k * Math.max(0, (y - 5) / 14));
   const grid: Cell[][] = Array.from({ length: PORTRAIT_H }, () => Array.from({ length: PORTRAIT_W }, () => ({ ch: " ", color: "#000" })));
   const cx = 22;
   const lit = (x: number, y: number, rx: number, ry: number, cxx: number, cyy: number) => {
@@ -80,9 +114,15 @@ export function buildPortrait(spec: PortraitSpec, expression: Expression, blink:
   if (spec.hairStyle === "bob") {
     for (let y = 6; y < 24; y++) for (let x = cx - 12; x <= cx + 12; x++) {
       const nx = (x - cx) / 12, ny = (y - 14) / 11;
-      if (nx * nx + ny * ny < 1) grid[y][x] = { ch: shade(0.5 + 0.2 * Math.sin(x + y)), color: spec.hair };
+      const sw = swing(y);
+      if (nx * nx + ny * ny < 1) {
+        const gx = x + sw;
+        if (gx >= 0 && gx < PORTRAIT_W) grid[y][gx] = { ch: (x + y) % 5 === 0 ? "|" : shade(0.5 + 0.2 * Math.sin(x + y)), color: spec.hair };
+      }
     }
   }
+  // ears
+  for (const dx of [-10, 10]) put(grid, cx + dx, 15, dx < 0 ? "(" : ")", spec.skin);
   // face
   for (let y = 3; y < 26; y++) for (let x = cx - 10; x <= cx + 10; x++) {
     const nx = (x - cx) / 9, ny = (y - 14) / 11;
@@ -93,7 +133,12 @@ export function buildPortrait(spec: PortraitSpec, expression: Expression, blink:
     for (let y = 2; y < 14; y++) for (let x = cx - 12; x <= cx + 12; x++) {
       const nx = (x - cx) / 11, ny = (y - 12) / 11;
       const fringe = spec.hairStyle === "slick" ? y < 8 + Math.abs(x - cx) * 0.25 : y < 9 + Math.abs(x - cx) * 0.35;
-      if (nx * nx + ny * ny < 1 && fringe) grid[y][x] = { ch: shade(0.45 + 0.25 * Math.sin(x * 1.3)), color: spec.hair };
+      // the fringe tips lift and settle
+      const tip = y >= 7 ? Math.round(Math.max(0, Math.sin(t * 1.8 + x * 0.6)) * amp * 0.9) : 0;
+      if (nx * nx + ny * ny < 1 && fringe) {
+        const gx = x + (spec.hairStyle === "bob" ? 0 : tip);
+        if (gx >= 0 && gx < PORTRAIT_W) grid[y][gx] = { ch: (x * 3 + y) % 7 === 0 ? "/" : shade(0.45 + 0.25 * Math.sin(x * 1.3)), color: spec.hair };
+      }
     }
   }
   // cap / hard hat
@@ -107,14 +152,18 @@ export function buildPortrait(spec: PortraitSpec, expression: Expression, blink:
   }
   // brows and eyes
   const eyeY = 13;
-  const eye = blink ? "---" : EYES[expression];
+  const eye = blink ? "---" : half ? "(-)" : EYES[expression];
   const browL = expression === "mad" ? "\\\\\\" : expression === "sad" || expression === "nervous" ? "///" : expression === "surprised" ? "___" : "---";
   const browR = expression === "mad" ? "///" : expression === "sad" || expression === "nervous" ? "\\\\\\" : expression === "surprised" ? "___" : "---";
   put(grid, cx - 7, eyeY - 2, browL, spec.hair);
   put(grid, cx + 4, eyeY - 2, browR, spec.hair);
   put(grid, cx - 7, eyeY, eye, "#f4f4f4");
   put(grid, cx + 4, eyeY, eye, "#f4f4f4");
-  if (!blink && expression !== "happy") { put(grid, cx - 6, eyeY, "o", "#1a1a22"); put(grid, cx + 5, eyeY, "o", "#1a1a22"); }
+  if (!blink && !half && expression !== "happy") {
+    // the eyes wander: the pupils shift a cell when they look to the side
+    const g = Math.max(-1, Math.min(1, Math.round(motion.gaze ?? 0)));
+    put(grid, cx - 6 + g, eyeY, "o", "#1a1a22"); put(grid, cx + 5 + g, eyeY, "o", "#1a1a22");
+  }
   if (spec.accessory === "glasses") {
     const c = spec.accessoryColor ?? "#9ad8ff";
     put(grid, cx - 9, eyeY - 1, "[=====]", c); put(grid, cx - 9, eyeY + 1, "[=====]", c);
@@ -123,7 +172,11 @@ export function buildPortrait(spec: PortraitSpec, expression: Expression, blink:
   }
   // nose, mouth, sweat
   put(grid, cx - 1, 17, "'.", "#7a5a48");
-  put(grid, cx - 2, 20, MOUTH[expression], expression === "happy" ? "#d86a6a" : "#7a3a3a");
+  const talkOpen = motion.talk && Math.floor((motion.talkPhase ?? 0) * 7) % 3 !== 0;
+  put(grid, cx - 2, 20, talkOpen ? "\\ O /" : MOUTH[expression], expression === "happy" ? "#d86a6a" : "#9a4a52");
+  if (talkOpen) put(grid, cx - 2, 21, " \\_/ ", "#6a3038");
+  // cheeks and jaw so the face has some weight
+  put(grid, cx - 8, 17, ":", "#c47a6a"); put(grid, cx + 8, 17, ":", "#c47a6a");
   if (expression === "nervous") put(grid, cx + 10, 10, "'", "#9ad8ff");
   return grid;
 }
