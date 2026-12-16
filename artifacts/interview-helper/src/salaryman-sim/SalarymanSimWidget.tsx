@@ -53,7 +53,7 @@ import { gossipRound, seedMinds, somethingHeard } from "./data/social";
 import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
 import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, startStats, type Origin } from "./data/origins";
-import { PASS_OUT_LOCK_MS } from "./data/economy";
+import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
 import { IDLE_GRACE_MS } from "./data/economy";
@@ -69,6 +69,7 @@ import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
 import { combatTick, strike, weaponFor } from "./engine/combat";
+import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
@@ -407,10 +408,17 @@ export default function SalarymanSimWidget() {
   const [hitAt, setHitAt] = useState(0);
   const danceTimer = useRef<number | null>(null);
   const [stamina, setStamina] = useState(saved?.stamina ?? MAX_STAMINA);
-  const [cashFiat, setCashFiat] = useState(saved?.cash ?? 0);
-  const [bankFiat, setBankFiat] = useState(saved?.bank ?? 0);
+  const [cashFiat, setCashRaw] = useState(floorCents(saved?.cash ?? 0));
+  const [bankFiat, setBankRaw] = useState(floorCents(saved?.bank ?? 0));
+  // money is held to the cent: fractions of a cent round down and go to the bank (Pablo Corp owns Banco Ombra)
+  const bankSkimRef = useRef(0);
+  const centsSetter = (raw: typeof setCashRaw, round: (v: number) => number) => (v: number | ((prev: number) => number)) =>
+    raw((prev) => { const n = typeof v === "function" ? v(prev) : v; const c = round(n); bankSkimRef.current += Math.abs(n - c); return c; });
+  const setCashFiat = useMemo(() => centsSetter(setCashRaw, floorCents), []);
+  const setBankFiat = useMemo(() => centsSetter(setBankRaw, floorCents), []);
   /** Owed to Banco Ombra. Only involuntary charges (like the clinic) can create it; it accrues interest. */
-  const [debtFiat, setDebtFiat] = useState(saved?.debt ?? 0);
+  const [debtFiat, setDebtRaw] = useState(ceilCents(saved?.debt ?? 0));
+  const setDebtFiat = useMemo(() => centsSetter(setDebtRaw, ceilCents), []);
   const [creditScore, setCreditScore] = useState(saved?.credit ?? DEFAULT_CREDIT_SCORE);
   const creditRef = useRef(creditScore);
   creditRef.current = creditScore;
@@ -443,7 +451,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, grantFiat: grantFiatRef.current, gold: goldOz, credit: creditRef.current, bag: bagRef.current, pockets: pocketRef.current, extra: extraRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, grantFiat: grantFiatRef.current, gold: goldOz, credit: creditRef.current, bag: bagRef.current, pockets: pocketRef.current, extra: extraRef.current, body: bodyRef.current, deaths: deathsRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -459,6 +467,11 @@ export default function SalarymanSimWidget() {
   /** Starting kit: a water bottle in the primary pocket and, from Reception, a 7-day hostel voucher. */
   const [pocketItems, setPocketItems] = useState<{ primary: string | null; secondary: string | null }>(saved?.pockets ?? { primary: "WATER BOTTLE", secondary: null });
   const [bag, setBag] = useState<string[]>(saved?.bag ?? []);
+  // the body: what kills you (exhaustion only ever knocks you out)
+  const bodyRef = useRef(parseBody(saved?.body));
+  const deathsRef = useRef(saved?.deaths ?? 0);
+  const [bodyTick, setBodyTick] = useState(0);
+  const [deathCause, setDeathCause] = useState<CauseOfDeath | null>(null);
   const [extra, setExtra] = useState<(string | null)[]>(saved?.extra ?? [null, null, null, null]);
   const extraRef = useRef(extra);
   extraRef.current = extra;
@@ -736,6 +749,7 @@ export default function SalarymanSimWidget() {
             setStamina(staminaRef.current);
             sfx.hit();
             setHitAt(Date.now());
+            woundRef.current?.(b.damage, "blunt");
           } else { sfx.click(); flash("BLOCKED"); }
         }
         for (const ev of events) {
@@ -809,7 +823,13 @@ export default function SalarymanSimWidget() {
               const key = pk.primary === "EMPTY BOTTLE" ? "primary" : pk.secondary === "EMPTY BOTTLE" ? "secondary" : null;
               if (key) { setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash("BOTTLE REFILLED"); }
               else if (Date.now() - lastSipAt < 600000) flash("YOU ARE NOT THIRSTY");
-              else { lastSipAt = Date.now(); staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 1); setStamina(staminaRef.current); sfx.rest(); flash("A SIP OF WATER · +¼ HEART"); }
+              else { lastSipAt = Date.now(); bodyRef.current.lastDrinkAt = Date.now(); staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 1); setStamina(staminaRef.current); sfx.rest(); flash("A SIP OF WATER · +¼ HEART"); }
+            } else if (target?.interaction === "pickup" && target.fiat) {
+              const found = target.fiat;
+              current.props.delete(target.id);
+              setCashFiat((c) => c + found);
+              sfx.coin();
+              flash(`YOU PICK UP ƒ${found}`);
             } else if (target?.interaction === "pickup") {
               const pk = pocketRef.current;
               if (pk.secondary && pk.primary) { sfx.deny(); flash("POCKETS FULL"); }
@@ -867,6 +887,8 @@ export default function SalarymanSimWidget() {
               // out of hearts: you collapse and wake at Lumen Care Clinic, fully rested, and the clinic bills you
               sfx.collapse();
               setLockUntil(Date.now() + PASS_OUT_LOCK_MS);
+              // the doctors give fluids: bleeding stopped, blood topped up
+              bodyRef.current.bleed = 0; bodyRef.current.blood = Math.max(bodyRef.current.blood, 90); bodyRef.current.lastDrinkAt = Date.now();
               staminaRef.current = MAX_STAMINA;
               setStamina(MAX_STAMINA);
               pathRef.current = [];
@@ -1047,6 +1069,8 @@ export default function SalarymanSimWidget() {
   const useHeldItem = useCallback((slot: number) => {
     const key = slot === 0 ? "primary" : "secondary";
     const item = pocketRef.current[key];
+    if (item === "TEA" || item === "WATER BOTTLE") bodyRef.current.lastDrinkAt = Date.now();
+    if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
     if (item === "TEA" || item === "SNACK") {
       // tea and snacks are eaten up: tea a quarter heart, a snack half a heart
       staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + (item === "TEA" ? 1 : 2));
@@ -1072,13 +1096,62 @@ export default function SalarymanSimWidget() {
     return { portrait: "Collector", debt: d.toFixed(2), d4: line(4, 0.8), d8: line(8, 0.8), d12: line(12, 0.8), h4: line(4, 0.5), h8: line(8, 0.5), h12: line(12, 0.5) };
   }, []);
   /** A swing with whatever is in hand (fists if nothing). Starting a fight in front of security costs a fine. */
+  // a blow lands on a part of the body; the body is what can kill you
+  const woundRef = useRef<((quarters: number, kind: "blunt" | "sharp" | "gunshot") => void) | null>(null);
+  const die = useCallback((cause: CauseOfDeath) => {
+    const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+    const m = moneyRef.current;
+    // killed: you drop a share of the cash you carry where you fell (10%, one point more per earlier death)
+    const dropped = Math.floor(m.cash * deathDropShare(deathsRef.current));
+    if (w && me && dropped > 0) {
+      const id = `cash-drop-${Date.now()}`;
+      w.props.set(id, { id, kind: "item", sprite: "cash-drop", x: Math.round(me.x), y: Math.round(me.y), solid: false, interaction: "pickup", fiat: dropped });
+    }
+    deathsRef.current += 1;
+    const bill = splitCharge(REVIVE_FEE_FIAT, m.cash - dropped, m.bank);
+    setCashFiat(m.cash - dropped - bill.fromCash);
+    setBankFiat(m.bank - bill.fromBank);
+    setDebtFiat(m.debt + bill.toDebt);
+    sfx.collapse();
+    setDeathCause(cause);
+    setLockUntil(Date.now() + REVIVE_LOCK_MS);
+    bodyRef.current = { ...freshBody(), lastDrinkAt: bodyRef.current.lastDrinkAt, lastMealAt: bodyRef.current.lastMealAt };
+    staminaRef.current = MAX_STAMINA; setStamina(MAX_STAMINA);
+    pathRef.current = [];
+    flash(dropped > 0 ? `KILLED · ƒ${dropped} DROPPED WHERE YOU FELL` : "KILLED");
+    if (floorIdRef.current === CLINIC_FLOOR_ID) { if (me) { me.x = CLINIC_SPAWN.x; me.y = CLINIC_SPAWN.y; } }
+    else { wakeAtClinicRef.current = true; setFloorId(CLINIC_FLOOR_ID); }
+  }, [flash]);
+  woundRef.current = (quarters, kind) => {
+    const wound = hitBody(bodyRef.current, quarters, kind);
+    setBodyTick((t) => t + 1);
+    const dead = causeOfDeath(bodyRef.current);
+    if (dead) { die(dead); return; }
+    if (wound && (wound.organ || wound.bleeding || bodyRef.current.parts[wound.part] < 25)) {
+      const part = wound.part.replace(/([A-Z])/g, " $1").toUpperCase();
+      window.setTimeout(() => flash(wound.organ ? `HIT TO THE ${part} · ${wound.organ.toUpperCase()} HURT` : wound.bleeding ? `${part} · BLEEDING` : `${part} · BADLY HURT`), 400);
+    }
+  };
+  // time works on the body: bleeding, clotting, poison, mending; checked every five seconds
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if ((lockRef.current ?? 0) > Date.now()) return;
+      const b = bodyRef.current;
+      tickBody(b, 5 / 60);
+      const dead = causeOfDeath(b);
+      if (dead) die(dead);
+      else if (b.bleed > 0.2) { setBodyTick((n) => n + 1); if (Math.random() < 0.25) flash(b.bleed >= 3 ? "BLEEDING HEAVILY · GET TO THE CLINIC" : "YOU ARE BLEEDING"); }
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [die, flash]);
+
   const playerStrike = useCallback(() => {
     const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
     if (!w || !me || panelRef.current || (lockRef.current ?? 0) > Date.now()) return;
     const pk = pocketRef.current;
     const weapon = weaponFor(heldSlotRef.current === 0 ? pk.primary : pk.secondary);
     const before = new Map([...w.entities.values()].map((e) => [e.id, e.hostileTo]));
-    const r = strike(w, me, weapon, statsRef.current.attack ?? 0, 0);
+    const r = strike(w, me, { ...weapon, damage: Math.max(1, Math.round(weapon.damage * strikeFactor(bodyRef.current))) }, statsRef.current.attack ?? 0, 0);
     if (!r) return;
     sfx.hit();
     const t = w.entities.get(r.targetId);
@@ -1141,6 +1214,7 @@ export default function SalarymanSimWidget() {
               staminaRef.current = Math.max(0, staminaRef.current - 1);
               setStamina(staminaRef.current);
               flash("WHACK · THE NOTEPAD · −¼ HEART");
+              woundRef.current?.(1, "blunt");
             }, 300);
             window.setTimeout(() => openDialogue("collector", collectorVars(), "afterhit"), 1300);
           } else { sfx.knock(); openDialogue("collector", collectorVars()); }
@@ -1419,7 +1493,14 @@ export default function SalarymanSimWidget() {
         flash(q >= TOILET_QUARTERS ? "BREAK OVER · +1 HEART" : q > 0 ? `CUT SHORT · +${q}/4 HEART` : early ? "TOO SOON · NO REST" : "BREAK OVER");
         sfx.door();
       }} />}
-      {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); flash("BACK ON YOUR FEET"); }} />}
+      {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); setDeathCause(null); flash("BACK ON YOUR FEET"); }} />}
+      {deathCause && lockUntil && lockUntil > Date.now() && (
+        <div data-testid="text-death-cause" className="pointer-events-none absolute inset-x-0 top-[18%] z-[95] text-center font-mono tracking-[0.3em]" style={{ color: "#ff3b6b" }}>
+          <div className="text-lg">YOU WERE KILLED</div>
+          <div className="mt-2 text-xs text-[#ffb347]">CAUSE OF DEATH · {deathCause}</div>
+          <div className="mt-1 text-[10px] text-[#a8864f]">REVIVED IN THE ICU · LUMEN CARE CLINIC</div>
+        </div>
+      )}
       <LobbyHud
         phonePlan={access.plan}
         onPlaceCall={placeCall}
@@ -1479,7 +1560,7 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
       />
-      {suitcaseOpen && <Suitcase bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
+      {suitcaseOpen && <Suitcase body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={MAX_STAMINA} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
       <SimControls onQuickSlot={quickSlot} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}

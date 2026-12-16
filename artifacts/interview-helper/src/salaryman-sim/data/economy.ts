@@ -14,7 +14,11 @@ export const TICKS_PER_QUARTER_SPENT = 60 * 120;
 /** One full heart comes back every real hour. */
 export const MS_PER_HEART_EARNED = 60 * 60 * 1000;
 
-export const fmtFiat = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+/** Money is kept to the cent. What you hold rounds down; the fraction goes to the bank (Banco Ombra, owned by Pablo Corp). */
+export const floorCents = (value: number) => Math.floor(value * 100 + 1e-6) / 100;
+/** What you owe rounds up to the cent, in the bank's favor. */
+export const ceilCents = (value: number) => Math.ceil(value * 100 - 1e-6) / 100;
+export const fmtFiat = (value: number) => floorCents(value).toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(floorCents(value)) ? 0 : 2, maximumFractionDigits: 2 });
 
 // ---- Clinic bill and debt (mirrors the server rules in .agents/memory/debt-payment-plans.md and routes/credit.ts) ----
 /** After passing out you rest at the clinic and cannot play for 15 minutes (real time). */

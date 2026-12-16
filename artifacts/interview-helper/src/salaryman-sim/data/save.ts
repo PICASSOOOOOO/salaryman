@@ -31,6 +31,10 @@ export type SaveGame = {
   /** SUITCASE contents and the two POCKETS slots. */
   bag?: string[];
   pockets?: { primary: string | null; secondary: string | null };
+  /** The body: parts, organs, blood, poison, thirst and hunger. */
+  body?: unknown;
+  /** How many times this player has been killed (each death drops one more percent of carried cash). */
+  deaths?: number;
   /** The four hidden quick slots a briefcase adds (keys 3-6). */
   extra?: (string | null)[];
   credit?: number;
@@ -90,6 +94,8 @@ export function parseSave(raw: string | null | undefined): SaveGame | null {
       grantFiat: num(d.grantFiat, 0, 1e9, d.granted === true ? 1000 : 0),
       gold: num(d.gold, 0, 1e9, 0),
       extra: Array.isArray(d.extra) ? [0, 1, 2, 3].map((i) => (typeof (d.extra as unknown[])[i] === "string" ? (d.extra as string[])[i] : null)) : undefined,
+      body: d.body && typeof d.body === "object" ? d.body : undefined,
+      deaths: typeof d.deaths === "number" && d.deaths >= 0 ? Math.floor(d.deaths) : 0,
       bag: Array.isArray(d.bag) ? (d.bag as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 60) : [],
       pockets: d.pockets && typeof d.pockets === "object" ? { primary: typeof (d.pockets as { primary?: unknown }).primary === "string" ? (d.pockets as { primary: string }).primary : null, secondary: typeof (d.pockets as { secondary?: unknown }).secondary === "string" ? (d.pockets as { secondary: string }).secondary : null } : undefined,
       credit: num(d.credit, 300, 850, 680),

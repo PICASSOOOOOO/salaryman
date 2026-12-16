@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { conditions, ORGAN_LABEL, type Body, type OrganId, type PartId } from "../data/body";
 import { AsciiFrame } from "./AsciiFrame";
 import { pocketIcon } from "./TerminalLink";
 
@@ -7,14 +9,21 @@ type Pockets = { primary: string | null; secondary: string | null };
  * SUITCASE: everything you own that isn't in your hands. Pick an item and send it to POCKETS (the two quick slots);
  * whatever was in that slot goes back into the case. Opens from the case button by the POCKETS, or the I key.
  */
-export function Suitcase({ bag, pockets, extra, briefcase, onEquip, onStow, onClose }: { bag: readonly string[]; pockets: Pockets; extra: readonly (string | null)[]; briefcase: boolean; onEquip: (index: number, slot: number) => void; onStow: (slot: number) => void; onClose: () => void }) {
+export function Suitcase({ body, bodyTick, stamina, maxStamina, bag, pockets, extra, briefcase, onEquip, onStow, onClose }: { body: Body; bodyTick: number; stamina: number; maxStamina: number; bag: readonly string[]; pockets: Pockets; extra: readonly (string | null)[]; briefcase: boolean; onEquip: (index: number, slot: number) => void; onStow: (slot: number) => void; onClose: () => void }) {
   const amber = "#ffb347";
   const btn = { background: "#05060a", color: amber, border: "1px solid #6b5433" } as const;
   // slots 1 and 2 are the POCKETS you see; a briefcase adds 3 to 6, hidden from the HUD and reached by number keys
   const slots: (string | null)[] = [pockets.primary, pockets.secondary, ...(briefcase ? extra : [])];
+  const [tab, setTab] = useState<"case" | "body">("case");
   return (
     <AsciiFrame modal title="SUITCASE" onClose={onClose} testId="panel-suitcase" className="absolute bottom-28 right-3 z-30 max-h-[60vh] w-[min(320px,calc(100vw-24px))] overflow-y-auto text-left">
       <div className="space-y-3 font-mono text-xs">
+        <div className="flex gap-2">
+          {(["case", "body"] as const).map((t) => (
+            <button key={t} type="button" data-testid={`tab-${t}`} className="flex-1 py-1 tracking-[0.25em]" style={{ ...btn, borderColor: tab === t ? amber : "#3a2c18" }} onClick={() => setTab(t)}>{t === "case" ? "CASE" : "BODY"}</button>
+          ))}
+        </div>
+        {tab === "body" ? <BodyStatus key={bodyTick} body={body} stamina={stamina} maxStamina={maxStamina} /> : <>
         <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">IN YOUR HANDS</div>
         {slots.map((item, n) => (
           <div key={n} className="flex items-center gap-2">
@@ -33,7 +42,38 @@ export function Suitcase({ bag, pockets, extra, briefcase, onEquip, onStow, onCl
             {slots.map((_, n) => <button key={n} type="button" className="px-2 py-1" style={btn} onClick={() => onEquip(i, n)}>{n + 1}</button>)}
           </div>
         ))}
+        </>}
       </div>
     </AsciiFrame>
+  );
+}
+
+/** Health as a color: green when fine, amber when hurt, red when it is failing. */
+const tone = (v: number) => (v >= 75 ? "#6fdc8c" : v >= 40 ? "#ffb347" : v > 0 ? "#ff3b6b" : "#6b6b6b");
+
+/** The body screen: an ASCII figure colored part by part, the organs, blood, and the plain-word conditions. */
+function BodyStatus({ body, stamina, maxStamina }: { body: Body; stamina: number; maxStamina: number }) {
+  const p = body.parts;
+  const c = (id: PartId, ch: string) => <span style={{ color: tone(p[id]) }}>{ch}</span>;
+  const list = conditions(body, Date.now(), { stamina, maxStamina, hour: new Date().getHours() });
+  return (
+    <div className="space-y-3">
+      <pre className="mx-auto w-max text-[13px] leading-[1.05]">
+        {"   "}{c("head", "( )")}{"\n"}
+        {"    "}{c("neck", "|")}{"\n"}
+        {" "}{c("rightArm", "/")}{c("torso", "[###]")}{c("leftArm", "\\")}{"\n"}
+        {c("rightHand", "o")}{" "}{c("torso", "[###]")}{" "}{c("leftHand", "o")}{"\n"}
+        {"  "}{c("rightLeg", "/")}{"   "}{c("leftLeg", "\\")}{"\n"}
+        {"  "}{c("rightLeg", "|")}{"   "}{c("leftLeg", "|")}{"\n"}
+        {" "}{c("rightFoot", "_|")}{"   "}{c("leftFoot", "|_")}
+      </pre>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+        <span>BLOOD</span><span style={{ color: tone(body.blood) }}>{(body.blood * 0.05).toFixed(1)} L</span>
+        {(Object.keys(ORGAN_LABEL) as OrganId[]).map((o) => [<span key={o}>{ORGAN_LABEL[o]}</span>, <span key={o + "v"} style={{ color: tone(body.organs[o]) }}>{Math.round(body.organs[o])}%</span>])}
+      </div>
+      <div className="space-y-0.5">
+        {list.length === 0 ? <div style={{ color: "#6fdc8c" }}>FEELING FINE</div> : list.map((t) => <div key={t} style={{ color: /FAILING|HEAVILY|BADLY|BROKEN|STARVING|PARCHED|LOST/.test(t) ? "#ff3b6b" : "#ffb347" }}>· {t}</div>)}
+      </div>
+    </div>
   );
 }

@@ -507,7 +507,7 @@ export function LobbyHud({
           )}
           {panel.type === "vending" && (
             <div className="space-y-2 text-xs">
-              <div>AVAILABLE ƒ{cashFiat}</div>
+              <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
               {VENDING_ITEMS.map((item) => (
                 <InlineAction
                   key={item.id}
@@ -522,7 +522,7 @@ export function LobbyHud({
           )}
           {panel.type === "payphone" && (
             <div className="space-y-2 text-xs leading-5">
-              <div data-testid="text-payphone-balance">AVAILABLE ƒ{cashFiat}</div>
+              <div data-testid="text-payphone-balance">AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
               <div>{phonePlan ? "CALLL HOME PLAN: CALLS ARE FREE." : `NO PLAN: ƒ${PAYPHONE_CALL_FIAT} A CALL, PAID IN CASH.`}</div>
               <InlineAction testId="button-payphone-call" disabled={!phonePlan && cashFiat < PAYPHONE_CALL_FIAT} onClick={() => onPlaceCall?.()}>
                 {phonePlan ? "PLACE CALL (FREE)" : `PLACE CALL (ƒ${PAYPHONE_CALL_FIAT})`}

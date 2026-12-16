@@ -79,6 +79,8 @@ export type SimProp = {
   auto?: boolean;
   /** A locked door needs a passcode, a keycard or a fingerprint (you must be that person). */
   lock?: { method: "passcode" | "keycard" | "fingerprint"; key: string };
+  /** Cash lying on the floor (dropped by someone who was killed). */
+  fiat?: number;
 };
 
 export type Pose = "stand" | "sit";
