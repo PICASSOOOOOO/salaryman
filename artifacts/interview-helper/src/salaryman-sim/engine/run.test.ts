@@ -40,7 +40,7 @@ describe("sneaking", () => {
     const tiles = (sneak: boolean) => {
       const world = createWorld(loadLobbyFloor());
       const p = world.entities.get("player-local")!;
-      p.x = 20; p.y = 66;
+      p.x = 20; p.y = 79;
       for (let i = 0; i < 60; i++) step(world, [{ type: "move", entityId: "player-local", dx: 0, dy: -1, sneak }]);
       return { tiles: 24 - p.y, sneaking: p.sneaking };
     };

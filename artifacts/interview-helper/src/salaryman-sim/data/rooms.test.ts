@@ -4,15 +4,17 @@ import { PLATE } from "./tower-floors";
 
 describe("rooms are their own scenes", () => {
   it("a unit, the walkway, the corridor and a doorway are different rooms", () => {
-    const unit = roomAt(40, 85);
+    const unit = roomAt(60, 85);
     expect(unit.x1).toBe(PLATE.walkX0);
     expect(roomAt(114, 185).id).toBe("walkway");
     expect(roomAt(114, 28).id).toBe("corridor");
-    expect(roomAt(PLATE.walkX0, 62).id.endsWith("-door")).toBe(true);
+    expect(roomAt(PLATE.walkX0, 72).id.endsWith("-door")).toBe(true);
+    expect(roomAt(40, 90).id).toBe("w-service");
   });
   it("two units are separate; one unit is one room", () => {
-    expect(sameRoom({ x: 40, y: 60 }, { x: 40, y: 100 })).toBe(false);
-    expect(sameRoom({ x: 20, y: 60 }, { x: 50, y: 70 })).toBe(true);
-    expect(sameRoom({ x: 40, y: 60 }, { x: 200, y: 60 })).toBe(false);
+    expect(sameRoom({ x: 60, y: 70 }, { x: 60, y: 90 })).toBe(false);
+    expect(sameRoom({ x: 20, y: 70 }, { x: 60, y: 70 })).toBe(false);
+    expect(sameRoom({ x: 50, y: 65 }, { x: 80, y: 75 })).toBe(true);
+    expect(sameRoom({ x: 60, y: 70 }, { x: 170, y: 70 })).toBe(false);
   });
 });

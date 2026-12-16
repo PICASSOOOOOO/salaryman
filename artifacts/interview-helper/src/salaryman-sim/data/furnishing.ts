@@ -14,56 +14,59 @@ export const TOILET_QUARTERS = 4;
 export function floorFurnishing(floorId: string): SimProp[] {
   const p = (id: string, kind: string, sprite: string, x: number, y: number, solid = true, interaction?: SimProp["interaction"]): SimProp => ({ id: `${id}-${floorId}`, kind, sprite, x, y, solid, ...(interaction ? { interaction } : {}) });
   const out: SimProp[] = [];
-  for (const x of [80, 148]) out.push(p(`sofa-n-${x}`, "seating", "sofa-north", x, BACK.wall2 + 32));
-  for (const x of [80, 148]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 161));
-  for (const x of [70, 159]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 115, true, "cooler"));
-  for (const x of [67, 161]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 224));
-  out.push(p("directory", "directory", "directory-board", 88, BACK.wall2 + 6, true, "directory"));
-  out.push(p("table-n", "table", "table-low", 142, BACK.wall2 + 6));
+  // the main walkway is narrower now that the shops come in toward the middle (west band x 86-101, east 128-142,
+  // open across the middle north and south of the elevators); lounges sit in the open middle
+  const rug = (id: string, color: string, x: number, y: number, w: number, h: number) => out.push(p(id, "rug", `rug-${color}-${w}x${h}`, x, y, false));
+  for (const x of [106, 122]) out.push(p(`sofa-n-${x}`, "seating", "sofa-north", x, 67));
+  for (const x of [106, 122]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 161));
+  out.push(p("table-lounge-n", "table", "table-low", 114, 71));
+  out.push(p("table-lounge-s", "table", "table-low", 114, 157));
+  for (const x of [88, 140]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 115, true, "cooler"));
+  for (const x of [88, 140]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 224));
+  out.push(p("directory", "directory", "directory-board", 96, BACK.wall2 + 7, true, "directory"));
+  out.push(p("table-n", "table", "table-low", 132, BACK.wall2 + 7));
   // the floor's radio sits on the west lounge; walk up and press F to switch it off or on
   if (floorHasRadio(floorId)) out.push(p("radio", "radio", "radio-lobby", RADIO_SPOT.x, RADIO_SPOT.y, true, "radio"));
   // the lobby gets proper guest seating: two lounges of facing sofas around a low table, near the street doors
   if (floorId === "01") {
-    for (const x of [80, 148]) {
+    for (const x of [93, 135]) {
       out.push(p(`guest-sofa-a-${x}`, "seating", "sofa-south", x, 184));
       out.push(p(`guest-table-${x}`, "table", "table-low", x, 188));
       out.push(p(`guest-sofa-b-${x}`, "seating", "sofa-north", x, 192));
-      out.push(p(`guest-chair-${x}`, "seating", "chair-south", x + (x < 114 ? -8 : 8), 188));
+      out.push(p(`guest-chair-${x}`, "seating", "chair-south", x + (x < 114 ? 6 : -6), 188));
     }
-    out.push(p("rug-guest-w", "rug", "rug-teal-16x14", 80, 188, false));
-    out.push(p("rug-guest-e", "rug", "rug-garnet-16x14", 148, 188, false));
+    rug("rug-guest-w", "teal", 94, 188, 12, 14);
+    rug("rug-guest-e", "garnet", 134, 188, 12, 14);
   }
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));
-  // decor to break up the white floor: patterned rugs under the lounges and around the elevators, long planters of
-  // greenery down the walkway, and neon floor inlays along the shop fronts (rugs and inlays are flat: you walk over them)
-  const rug = (id: string, color: string, x: number, y: number, w: number, h: number) => out.push(p(id, "rug", `rug-${color}-${w}x${h}`, x, y, false));
-  rug("rug-lounge-nw", "garnet", 80, BACK.wall2 + 32, 14, 9);
-  rug("rug-lounge-ne", "teal", 148, BACK.wall2 + 32, 14, 9);
-  rug("rug-lounge-sw", "plum", 80, 161, 14, 9);
-  rug("rug-lounge-se", "amber", 148, 161, 14, 9);
+  // decor to break up the white floor: patterned rugs under the lounges and around the elevators, planters of greenery,
+  // runners down the walkway and darker runners down the service walkways behind the shops
+  rug("rug-lounge-n", "garnet", 114, 69, 24, 10);
+  rug("rug-lounge-s", "plum", 114, 159, 24, 10);
   rug("rug-core-n", "indigo", 114, 97, 32, 8);
   rug("rug-core-s", "indigo", 114, 133, 32, 8);
-  for (const y of [52, 84, 144, 180, 211]) {
-    out.push(p(`planter-w-${y}`, "planter", "planter-long", 87, y));
-    out.push(p(`planter-e-${y}`, "planter", "planter-long", 141, y));
+  rug("rug-service-w", "indigo", 40, 102, 5, 120);
+  rug("rug-service-e", "indigo", 188, 102, 5, 120);
+  for (const y of [52, 84, 120, 180, 211]) {
+    out.push(p(`planter-w-${y}`, "planter", "planter-long", 89, y));
+    out.push(p(`planter-e-${y}`, "planter", "planter-long", 139, y));
   }
-  // runners down both sides of the walkway, a long rug in front of the back corridor, and lounge corners
-  rug("rug-runner-w", "garnet", 72, 132, 5, 150);
-  rug("rug-runner-e", "garnet", 157, 132, 5, 150);
+  rug("rug-runner-w", "garnet", 94, 132, 3, 120);
+  rug("rug-runner-e", "garnet", 134, 132, 3, 120);
   rug("rug-corridor", "teal", 114, BACK.wall2 + 6, 40, 6);
-  rug("rug-lounge-mid-w", "amber", 84, 132, 10, 12);
-  rug("rug-lounge-mid-e", "plum", 144, 132, 10, 12);
-  // floor lamps by the lounges and framed art along the corridor wall
-  for (const [x, y] of [[73, BACK.wall2 + 32], [155, BACK.wall2 + 32], [73, 161], [155, 161]]) out.push(p(`lamp-${x}-${y}`, "lamp", "floorlamp", x, y));
-  for (const [k, x] of [64, 86, 142, 164].entries()) out.push(p(`art-${x}`, "art", `wallart-${k % 4}`, x, BACK.wall2 + 1, false));
-  for (const [x, y] of [[80, 132], [148, 132]]) out.push(p(`armchair-${x}`, "seating", "chair-south", x, y));
+  rug("rug-lounge-mid-w", "amber", 95, 132, 8, 10);
+  rug("rug-lounge-mid-e", "plum", 133, 132, 8, 10);
+  // floor lamps by the lounges and framed art along the north wall
+  for (const [x, y] of [[100, 67], [128, 67], [100, 161], [128, 161]]) out.push(p(`lamp-${x}-${y}`, "lamp", "floorlamp", x, y));
+  for (const [k, x] of [20, 60, 168, 208].entries()) out.push(p(`art-${x}`, "art", `wallart-${k % 4}`, x, BACK.wall2 + 1, false));
+  for (const [x, y] of [[95, 133], [133, 133]]) out.push(p(`armchair-${x}`, "seating", "chair-south", x, y));
   // the halls are named, like streets: signs hang from the ceiling so nobody gets lost on a floor this big
   const hall = (word: string, x: number, y: number, k: number) => out.push(p(`hallsign-${word}-${k}`, "sign", `hallsign-${word}`, x, y, false));
   hall("north", 114, BACK.wall2 + 11, 0);
-  hall("north", 93, BACK.wall2 + 21, 1); hall("north", 135, BACK.wall2 + 21, 2);
-  for (const [k, y] of [66, 114, 157, 195].entries()) { hall("west", 68, y, k); hall("east", 161, y, k); }
-  hall("south", 114, 152, 0); hall("south", 95, 204, 1); hall("south", 133, 204, 2);
+  hall("north", 40, BACK.wall2 + 3, 1); hall("north", 188, BACK.wall2 + 3, 2);
+  for (const [k, y] of [66, 114, 157, 195].entries()) { hall("west", 93, y, k); hall("east", 135, y, k); }
+  hall("south", 114, 152, 0); hall("south", 96, 204, 1); hall("south", 132, 204, 2);
   // restrooms: a row of stalls along the back wall and sinks by the door. A stall is a real break (see TOILET_BREAK_MS).
   for (const id of ["restroom-n", "restroom-s"]) {
     const b = coreBlock(id);

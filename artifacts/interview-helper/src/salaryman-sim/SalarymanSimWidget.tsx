@@ -633,14 +633,16 @@ export default function SalarymanSimWidget() {
     // the line is murmured (voices from the murmur lab) and the text types at the same pace
     const voiceId = panel.portrait === "Reception" ? "lobby-receptionist" : panel.portrait === "Security" ? "lobby-security-west" : `portrait:${panel.portrait}`;
     const seconds = murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood));
-    const perChar = Math.max(24, Math.min(90, seconds > 0 ? (seconds * 1000) / Math.max(1, panel.script.length) : 24));
+    const perChar = Math.max(24, Math.min(140, seconds > 0 ? (seconds * 1000) / Math.max(1, panel.script.length) : 24));
+    let tail = 0;
     const timer = window.setInterval(() => {
       offset = Math.min(panel.script.length, offset + 1);
       setTypedText(panel.script.slice(0, offset));
-      if (offset >= panel.script.length) window.clearInterval(timer);
+      // the voice stops when the words do: no murmur running on after the line is on screen
+      if (offset >= panel.script.length) { window.clearInterval(timer); tail = window.setTimeout(hush, 180); }
     }, perChar);
     skipLineRef.current = () => { offset = panel.script.length; window.clearInterval(timer); hush(); setTypedText(panel.script); };
-    return () => { window.clearInterval(timer); hush(); };
+    return () => { window.clearInterval(timer); window.clearTimeout(tail); hush(); };
   }, [panel]);
 
   useEffect(() => {

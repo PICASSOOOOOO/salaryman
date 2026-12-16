@@ -26,6 +26,6 @@ describe("private offices", () => {
     const lead = data.props!.find((p) => p.id === "leaddesk-03-tea")!;
     expect(Math.abs(lead.y - door.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(lead.x - door.x)).toBeLessThanOrEqual(6);
-    expect(door.x < 33 || door.x > 195).toBe(true);
+    expect(door.x < 60 || door.x > 168).toBe(true);
   });
 });

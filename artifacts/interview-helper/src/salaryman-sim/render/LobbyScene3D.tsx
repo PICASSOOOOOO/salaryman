@@ -12,7 +12,7 @@ import { getPaintMix, perf } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { PLATE } from "../data/tower-floors";
-import { roomAt } from "../data/rooms";
+import { roomAt, plateRooms } from "../data/rooms";
 import { toruDance } from "../data/toru";
 import { carAt } from "../data/transit";
 import type { CarId } from "../data/transit";
@@ -781,7 +781,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const south = y === H - 1;
         const outer = x === 0 || y === 0 || x === row.length - 1 || y === H - 1;
         const low = propsRef.current.bright && !outer;
-        const shopFront = (x === PLATE.walkX0 || x === PLATE.walkX1 || x === PLATE.showX0 || x === PLATE.showX1) && y > PLATE.frontWall && y < H - 1;
+        const shopFront = ((x === PLATE.walkX0 || x === PLATE.walkX1) && y > PLATE.frontWall && y < H - 1) || ((x === PLATE.outerX0 || x === PLATE.outerX1) && y > PLATE.lobbyEdges[0] && y < PLATE.lobbyEdges[PLATE.lobbyEdges.length - 2]);
         const showroom = south && (x < PLATE.showX0 || x > PLATE.showX1) && x > 0 && x < row.length - 1;
         const window_ = outer && !south && (y === 0 || x === 0 || x === row.length - 1) && ((y === 0 ? x : y) % 5 < 3) && (y === 0 || y > PLATE.backWall);
         if (shopFront) { put("glass-v", 0.25, WALL_H, 1, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
@@ -810,15 +810,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     if (W === PLATE.width && H === PLATE.height && floorRows.length) {
       const lobbyPlan = floorRows[H - 1]?.[Math.floor(W / 2)] === ".";
       const edges = lobbyPlan ? PLATE.lobbyEdges : PLATE.upperEdges;
-      const rects: Array<{ x0: number; x1: number; y0: number; y1: number }> = [
-        { x0: 0, x1: W, y0: 0, y1: PLATE.backWall },
-        { x0: 0, x1: W, y0: PLATE.backWall, y1: PLATE.frontWall },
-      ];
-      for (let k = 0; k < edges.length - 1; k++) {
-        const show = lobbyPlan && k === edges.length - 2;
-        const wx0 = show ? PLATE.showX0 : PLATE.walkX0, wx1 = show ? PLATE.showX1 : PLATE.walkX1;
-        rects.push({ x0: 0, x1: wx0, y0: edges[k], y1: edges[k + 1] }, { x0: wx1, x1: W, y0: edges[k], y1: edges[k + 1] });
-      }
+      const rects = plateRooms(edges);
       for (const r of rects) {
         // a haze, not a wall of black: you still make out shapes in the rooms around you, fainter the farther they are
         const mat = new THREE.MeshBasicMaterial({ color: 0x0b0f18, transparent: true, opacity: 0.5, depthWrite: false });
