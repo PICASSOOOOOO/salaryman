@@ -456,12 +456,7 @@
   }
 
   .workspace-toolbar-button--labeled {
-    min-height: 1.9rem;
-    padding: 0 0.55rem;
-  }
-
-  .workspace-toolbar-button--labeled span {
-    display: none;
+    min-height: 2rem;
   }
 
   .workspace-overview {
