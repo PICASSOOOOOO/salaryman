@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadTowerFloor } from "../content";
-import { OPEN_TOWER_FLOOR_IDS } from "./tower-floors";
+import { OPEN_TOWER_FLOOR_IDS, buildTowerFloor } from "./tower-floors";
 import { SHADOW_TOWER } from "./shadow-tower";
 import { isWalkable } from "../engine/world";
 
@@ -35,5 +35,15 @@ describe("tower floors 02-07", () => {
       expect(loadTowerFloor(id).npcs.length).toBe(expected);
     }
     expect(loadTowerFloor("07").npcs.length).toBe(0);
+  });
+});
+
+describe("stairwells", () => {
+  it("every open floor has a stairwell at each end of the hall, reachable from the hall", () => {
+    for (const id of OPEN_TOWER_FLOOR_IDS) {
+      const { data } = buildTowerFloor(id);
+      const stairs = data.props!.filter((p) => p.interaction === "stairs");
+      expect(stairs.map((s) => s.id).sort()).toEqual(["stairs-east", "stairs-west"]);
+    }
   });
 });

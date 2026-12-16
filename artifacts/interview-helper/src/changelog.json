@@ -2318,5 +2318,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v28.6",
+    "date": "2026-12-16",
+    "commitHash": "964edef12a80dbb924107907180be6a5010bd15f",
+    "changes": [
+      "SALARYMAN: NPCs stroll at age-based paces and linger at stops; design notes"
+    ]
   }
 ]

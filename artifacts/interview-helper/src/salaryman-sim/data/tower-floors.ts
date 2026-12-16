@@ -58,6 +58,9 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   const props: SimProp[] = ["e1", "e2", "e3", "e4"].map((id, i) => ({
     id: `lift-${id}`, kind: "elevator", sprite: `elevator-w-${id}`, x: 1, y: HALL_TOP + 4 + i * 2, solid: true, interaction: "lift" as const,
   }));
+  // a stairwell at each end of the hall: slower than the lifts and it costs a quarter heart per flight
+  props.push({ id: "stairs-west", kind: "stairwell", sprite: "stairwell-west", x: 1, y: HALL_TOP + 1, solid: true, interaction: "stairs" });
+  props.push({ id: "stairs-east", kind: "stairwell", sprite: "stairwell-east", x: W - 2, y: HALL_TOP + 1, solid: true, interaction: "stairs" });
   // hallway furniture so the big floors are lived in: a cash machine and vending machine by the lifts,
   // benches to rest on between the suites, plants along the south wall
   props.push({ id: "hall-atm", kind: "atm", sprite: "atm-lobby", x: 6, y: HALL_TOP, solid: true, interaction: "atm" });

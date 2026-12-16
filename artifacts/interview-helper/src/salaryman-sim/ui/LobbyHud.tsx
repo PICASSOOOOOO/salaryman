@@ -10,6 +10,7 @@ import type { TowerBasement, TowerFloor } from "../engine/types";
 export type LobbyPanel =
   | { type: "dialogue"; title: string; script: string; portrait: string; mood: Expression; replies: { label: string; next: string | null; need?: { stat: StatKey; min: number } }[]; key: string; node: string; vars: Record<string, string> }
   | { type: "lift"; title: string }
+  | { type: "stairs"; title: string }
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
   | { type: "payphone"; title: string };
@@ -50,7 +51,7 @@ type LobbyHudProps = {
   basements: readonly TowerBasement[];
   onToggleDetails: () => void;
   onClosePanel: () => void;
-  onSelectFloor: (floorId: string) => void;
+  onSelectFloor: (floorId: string, stairs?: boolean) => void;
   onDeposit: () => void;
   onWithdraw: () => void;
   onBuyVendingItem: (itemId: string, price: number) => void;
@@ -226,6 +227,16 @@ export function LobbyHud({
                 {typedText}
                 <span className="animate-pulse text-[#ffb347]">▌</span>
               </p>
+            </div>
+          )}
+          {panel.type === "stairs" && (
+            <div className="space-y-2" data-testid="panel-stairs">
+              {[...floors].map((f) => f.id).filter((id) => Math.abs(Number(id) - Number(currentFloorId)) === 1 && (id === "01" || isOpenTowerFloor(id))).map((id) => (
+                <InlineAction key={id} testId={`button-stairs-${id}`} onClick={() => onSelectFloor(id, true)}>
+                  {Number(id) > Number(currentFloorId) ? "UP" : "DOWN"} · {id}
+                </InlineAction>
+              ))}
+              <p className="text-xs opacity-70">A QUARTER HEART PER FLIGHT</p>
             </div>
           )}
           {panel.type === "lift" && (

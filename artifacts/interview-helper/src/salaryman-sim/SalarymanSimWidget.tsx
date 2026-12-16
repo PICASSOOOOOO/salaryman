@@ -439,6 +439,8 @@ export default function SalarymanSimWidget() {
                 flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
                 saveNow();
               }
+            } else if (target?.interaction === "stairs") {
+              setPanel({ type: "stairs", title: "STAIRWELL" });
             } else if (target?.interaction === "lift") {
               setPanel({ type: "lift", title: "TOWER LIFTS" });
             } else if (target?.interaction === "atm") {
@@ -552,10 +554,16 @@ export default function SalarymanSimWidget() {
     window.setTimeout(() => setNotice(""), 2400);
   }, []);
 
-  const selectFloor = useCallback((floorId: string) => {
+  const selectFloor = useCallback((floorId: string, stairs = false) => {
     if (floorId === "01" || isOpenTowerFloor(floorId)) {
       closePanel();
-      sfx.lift();
+      if (stairs) {
+        // the stairs are the slow way: a quarter heart per flight
+        staminaRef.current = Math.max(0, staminaRef.current - 1);
+        setStamina(staminaRef.current);
+        sfx.step("metal");
+        flash("CLIMBING · −¼ ♥");
+      } else sfx.lift();
       setFloorId(floorId);
       return;
     }
