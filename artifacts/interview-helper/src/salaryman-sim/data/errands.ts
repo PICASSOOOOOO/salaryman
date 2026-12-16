@@ -1,3 +1,4 @@
+import { brandOf } from "./brands";
 /**
  * Errands (user, Dec 16): the features in salaryman's widgets are run by the same people who run the tower's shops.
  * When something happens through a widget (a call, a campaign, a ticket, a job, an org change), the shop that does
@@ -26,7 +27,7 @@ export function errandFor(n: AppNotice, sessionStart: number, now = Date.now()):
   const at = Date.parse(n.createdAt) || now;
   const title = n.title || "A job for you";
   const story = [
-    `You hired ${shop} for this. The crew ${verb}.`,
+    `You hired ${brandOf(shop).name} for this. The crew ${verb}.`,
     n.body ? `"${n.body}"` : "",
     at >= sessionStart ? "They are on it now. Go and watch them work, or set a waypoint and walk over." : "It was done while you were away. They remember you; stop by any time.",
   ].filter(Boolean);

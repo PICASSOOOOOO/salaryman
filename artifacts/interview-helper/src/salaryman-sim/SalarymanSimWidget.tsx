@@ -70,6 +70,8 @@ import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
 import { combatTick, strike, weaponFor } from "./engine/combat";
+import { brandOf } from "./data/brands";
+import { LEASE_CREDIT_MIN } from "./data/listing";
 import { errandFor, type AppNotice, type Errand } from "./data/errands";
 import { SimBell } from "./ui/SimBell";
 import { ARTIFICIAL_HEART_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
@@ -814,7 +816,7 @@ export default function SalarymanSimWidget() {
                 const who = counterPerson(shop.businessId, new Date().getHours());
                 if (who) registerPortrait(who.id, who.face);
                 const job = errands.find((e) => e.shop === shop.name);
-                openDialogue("shopkeeper", { ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: shop.name.toUpperCase(), who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+                openDialogue("shopkeeper", { ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
               else {
                 // they stop to talk, and can tell you where they were going
@@ -900,8 +902,10 @@ export default function SalarymanSimWidget() {
             } else if (target?.interaction === "forrent") {
               // the FOR RENT sign: rent or buy right here, or walk to SHADOW SPACE for the full list
               const m = /^sign-(\d{2}-\d{2})-/.exec(target.id);
-              if (m) setPanel({ type: "forrent", title: `FOR RENT · SUITE ${m[1]}`, slotId: m[1] });
-              else flash("LOBBY SUITES · ASK AT SHADOW SPACE");
+              const lm = /^lobby-sign-(\d+)-/.exec(target.id);
+              const slotId = m ? m[1] : lm ? `01-${String(Number(lm[1]) + 1).padStart(2, "0")}` : null;
+              if (slotId) setPanel({ type: "forrent", title: `FOR RENT · SUITE ${slotId}`, slotId });
+              else flash("ASK AT SHADOW SPACE");
             } else if (target?.interaction === "directory") {
               setPanel({ type: "directory", title: "SHADOW TOWER DIRECTORY" });
             } else if (target?.interaction === "jobs") {
@@ -1074,16 +1078,16 @@ export default function SalarymanSimWidget() {
   const errandWaypoint = useCallback((e: Errand) => {
     const s = shopSpot(e.shop);
     if (!s) { flash("THAT SHOP IS NOT IN THE TOWER YET"); return; }
-    setWaypoint({ ...s, shop: e.shop.toUpperCase() });
-    flash(`WAYPOINT · ${e.shop.toUpperCase()} · LOBBY`);
+    setWaypoint({ ...s, shop: brandOf(e.shop).name });
+    flash(`WAYPOINT · ${brandOf(e.shop).name} · LOBBY`);
   }, [flash, shopSpot]);
   const errandWatch = useCallback((e: Errand) => {
     const s = shopSpot(e.shop);
     if (!s) { flash("THAT SHOP IS NOT IN THE TOWER YET"); return; }
-    setWaypoint({ ...s, shop: e.shop.toUpperCase() });
+    setWaypoint({ ...s, shop: brandOf(e.shop).name });
     if (floorIdRef.current !== "01") { flash(`THEY WORK IN THE LOBBY · WAYPOINT SET`); return; }
     setWatch({ x: s.x, y: s.y });
-    flash(`WATCHING ${e.shop.toUpperCase()} · ANY KEY OR TAP TO COME BACK`);
+    flash(`WATCHING ${brandOf(e.shop).name} · ANY KEY OR TAP TO COME BACK`);
   }, [flash, shopSpot]);
   // any key, tap, wheel or a real mouse move brings the camera back to you
   useEffect(() => {
@@ -1464,8 +1468,14 @@ export default function SalarymanSimWidget() {
     flash(solved ? `PAID ƒ${pay} · BONUS` : `PAID ƒ${pay}`);
   }, [flash]);
 
+  /** SHADOW SPACE's terms: a credit score of 600 or more and a business (an org, real or fictitious). */
+  const mayLease = useCallback(() => {
+    if (creditRef.current < LEASE_CREDIT_MIN) { sfx.deny(); flash(`SHADOW SPACE NEEDS CREDIT ${LEASE_CREDIT_MIN}+ · YOURS IS ${Math.round(creditRef.current)}`); return false; }
+    if (!employmentRef.current?.orgName) { sfx.deny(); flash("A BUSINESS FIRST · FIND WORK AT CLASSIFIEDS OR START ONE"); return false; }
+    return true;
+  }, [flash]);
   const rentSuite = useCallback((slotId: string) => {
-    if (leaseRef.current) return;
+    if (leaseRef.current || !mayLease()) return;
     const m = moneyRef.current;
     const res = startLease(slotId, m.cash, m.bank, Date.now());
     if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH FOR THE DEPOSIT" : "SUITE TAKEN"); return; }
@@ -1476,9 +1486,10 @@ export default function SalarymanSimWidget() {
     sfx.coin();
     flash(`SUITE ${slotId} · LEASED · KEYCARD IN YOUR POCKET`);
     closePanel();
-  }, [closePanel]);
+  }, [closePanel, mayLease]);
 
   const buySuiteNow = useCallback((slotId: string) => {
+    if (!mayLease()) return;
     if (leaseRef.current) return;
     const m = moneyRef.current;
     const res = buySuite(slotId, m.cash, m.bank, Date.now());
@@ -1490,7 +1501,7 @@ export default function SalarymanSimWidget() {
     sfx.coin();
     flash(`SUITE ${slotId} · YOURS · KEYCARD IN YOUR POCKET`);
     closePanel();
-  }, [closePanel]);
+  }, [closePanel, mayLease]);
 
   const tourRef = useRef<{ slotId: string; until: number } | null>(null);
   /** A free tour: a SHADOW SPACE agent meets you at the suite door and unlocks it for ten minutes. */

@@ -3,6 +3,8 @@ import { CATALOG } from "../data/build";
 import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
+import { listingFor } from "../data/listing";
+import { slotById } from "../data/lease";
 import { PHONEBOOK, type PhoneLine } from "../data/phonebook";
 import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
@@ -510,7 +512,10 @@ export function LobbyHud({
               <div className="space-y-2" data-testid="panel-forrent">
                 {!s ? <p className="text-xs">{suiteLabel ? `YOU ALREADY HOLD ${suiteLabel}` : "THIS SUITE IS TAKEN"}</p> : (
                   <>
-                    <p className="text-xs leading-5">SUITE {s.id} · {s.sizeSqM} SQ M · AVAILABLE NOW FROM SHADOW SPACE. SCAN TO TAKE IT ON THE SPOT.</p>
+                    <div className="space-y-1 text-[11px] leading-4" data-testid="text-listing">
+                      {(() => { const sl = slotById(s.id); return sl ? listingFor(sl).map((line, i) => <p key={i} className={i === 0 ? "tracking-[0.12em]" : "text-[#e8cfa0]"}>{line}</p>) : null; })()}
+                      <p className="text-[#a8864f]">FROM SHADOW SPACE. TAKE IT ON THE SPOT, OR TOUR IT FIRST.</p>
+                    </div>
                     <InlineAction testId="button-forrent-rent" onClick={() => onRentSuite?.(s.id)}>RENT · ƒ{s.rentFiatPerDay}/DAY · ONE DAY UP FRONT</InlineAction>
                     <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>BUY · ƒ{s.buyPriceFiat.toLocaleString()} · NO RENT, EVER</InlineAction>
                     <InlineAction testId="button-forrent-tour" onClick={() => onTourSuite?.(s.id)}>TOUR · FREE · AN AGENT LETS YOU IN</InlineAction>

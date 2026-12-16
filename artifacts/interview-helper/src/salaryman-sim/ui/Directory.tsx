@@ -1,3 +1,4 @@
+import { brandOf } from "../data/brands";
 import { PLATE, suitesFor } from "../data/tower-floors";
 import { SHADOW_TOWER } from "../data/shadow-tower";
 import { floorBusinessNames } from "../data/tower-floors";
@@ -7,8 +8,8 @@ import { floorBusinessNames } from "../data/tower-floors";
 export function DirectoryPanel({ here }: { here: string }) {
   const floors = SHADOW_TOWER.floors.map((f) => {
     const names = f.id === "01"
-      ? floorBusinessNames("01")
-      : floorBusinessNames(f.id);
+      ? floorBusinessNames("01").map((n) => brandOf(n).name)
+      : floorBusinessNames(f.id).map((n) => brandOf(n).name);
     return { id: f.id, label: f.label, names, vacant: suitesFor(PLATE.upperEdges) - names.length };
   }).reverse();
   return (

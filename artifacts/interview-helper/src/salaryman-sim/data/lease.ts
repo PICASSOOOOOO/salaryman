@@ -6,6 +6,18 @@
  */
 import { SHADOW_TOWER } from "./shadow-tower";
 import type { TowerUnitSlot } from "../engine/types";
+import { LOBBY_SHOPS, PLATE, businessAt, suitesFor, unitGeom } from "./tower-floors";
+
+/** A suite's floor area from its walls (a tile is half a meter: four tiles a square meter). */
+export const areaSqM = (index: number, lobby: boolean) => { const u = unitGeom(index, lobby ? PLATE.lobbyEdges : PLATE.upperEdges); return Math.round(((u.x1 - u.x0 + 1) * (u.y1 - u.y0 + 1)) / 4); };
+/** The lobby's empty suites, priced at a premium for the foot traffic. */
+const LOBBY_SLOTS: TowerUnitSlot[] = Array.from({ length: suitesFor(PLATE.lobbyEdges) }, (_, i) => i)
+  .filter((i) => !LOBBY_SHOPS.some((l) => l.index === i))
+  .map((i): TowerUnitSlot => {
+    const sizeSqM = areaSqM(i, true);
+    const rentFiatPerDay = Math.round(40 + sizeSqM * 1.6);
+    return { id: `01-${String(i + 1).padStart(2, "0")}`, floorId: "01" as TowerUnitSlot["floorId"], unitNumber: i + 1, sizeSqM, rentFiatPerDay, buyPriceFiat: rentFiatPerDay * 220, owner: { kind: "vacant" } as TowerUnitSlot["owner"], hallwayAccess: { cellId: "lobby", doorId: `slide-01-${String(i + 1).padStart(2, "0")}-0` } };
+  });
 
 export const EVICT_AFTER_DAYS = 3;
 const HOUR_MS = 3600 * 1000;
@@ -13,22 +25,27 @@ const HOUR_MS = 3600 * 1000;
 export type Lease = { slotId: string; startedAt: number; paidThrough: number; arrears: number; /** Bought outright: no rent. */ owned?: boolean };
 
 export function slotById(slotId: string): TowerUnitSlot | undefined {
-  return SHADOW_TOWER.slots.find((s) => s.id === slotId);
+  return SHADOW_TOWER.slots.find((s) => s.id === slotId) ?? LOBBY_SLOTS.find((s) => s.id === slotId);
 }
 
 /** Suites nobody holds: vacant in the tower plan and not already leased by the player. */
 export function rentableSlots(leased: string | null): TowerUnitSlot[] {
-  return SHADOW_TOWER.slots.filter((s) => s.owner.kind === "vacant" && s.id !== leased);
+  // a suite whose business moved down to the lobby (or closed) stands empty, so it is for rent too
+  const upstairs = SHADOW_TOWER.slots.filter((s) => s.id !== leased && (s.owner.kind === "vacant" || !businessAt(s.floorId, s.unitNumber - 1)));
+  return [...LOBBY_SLOTS.filter((s) => s.id !== leased), ...upstairs];
 }
 
 export const hourlyRent = (slot: TowerUnitSlot) => slot.rentFiatPerDay / 24;
+
+/** Free to take: vacant in the plan, or its business has moved down to the lobby or closed. */
+const isFree = (slot: TowerUnitSlot) => slot.owner.kind === "vacant" || (slot.floorId !== "01" && !businessAt(slot.floorId, slot.unitNumber - 1));
 
 export type StartResult = { ok: false; reason: "taken" | "short" } | { ok: true; lease: Lease; fromCash: number; fromBank: number };
 
 /** A day's rent up front, from cash first and then the bank. Never into debt: this spending is voluntary. */
 export function startLease(slotId: string, cash: number, bank: number, now: number): StartResult {
   const slot = slotById(slotId);
-  if (!slot || slot.owner.kind !== "vacant") return { ok: false, reason: "taken" };
+  if (!slot || !isFree(slot)) return { ok: false, reason: "taken" };
   const deposit = slot.rentFiatPerDay;
   if (cash + bank < deposit) return { ok: false, reason: "short" };
   const fromCash = Math.min(cash, deposit);
@@ -66,7 +83,7 @@ export function parseLease(raw: unknown): Lease | null {
 /** Buy a vacant suite outright: the full price from cash then bank, never into debt. No rent after that. */
 export function buySuite(slotId: string, cash: number, bank: number, now: number): StartResult {
   const slot = slotById(slotId);
-  if (!slot || slot.owner.kind !== "vacant") return { ok: false, reason: "taken" };
+  if (!slot || !isFree(slot)) return { ok: false, reason: "taken" };
   if (cash + bank < slot.buyPriceFiat) return { ok: false, reason: "short" };
   const fromCash = Math.min(cash, slot.buyPriceFiat);
   return { ok: true, lease: { slotId, startedAt: now, paidThrough: now, arrears: 0, owned: true }, fromCash, fromBank: slot.buyPriceFiat - fromCash };

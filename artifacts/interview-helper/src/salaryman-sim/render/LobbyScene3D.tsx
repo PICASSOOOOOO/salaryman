@@ -1,3 +1,4 @@
+import { brandOf } from "../data/brands";
 /**
  * SALARYMAN sim — 3D renderer with an ASCII post-process.
  *
@@ -197,19 +198,35 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const plate = box(v ? 0.18 : 0.6, 0.18, v ? 0.6 : 0.18, mat(0x000000, NEON.amber, 2)); plate.position.y = 1.9; g.add(plate);
   } else if (k.startsWith("namesign")) {
     // the store's name in lights over its door, mounted on the wall and tipped toward the walkway
-    const [, face, type, ...rest] = k.split("-");
-    const name = rest.join("-").toUpperCase();
-    const col = type === "shop" ? NEON.magenta : type === "service" ? NEON.cyan : NEON.amber;
-    const hex = `#${col.toString(16).padStart(6, "0")}`;
+    const [, face, , ...rest] = k.split("-");
+    // the shop's brand and logo (data/brands.ts), not its trade name
+    const brand = brandOf(rest.join("-"));
+    const name = brand.name;
+    const hex = brand.logo.fg;
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 96;
     const c2 = cv.getContext("2d");
     if (c2) {
       c2.fillStyle = "#05060a"; c2.fillRect(0, 0, 512, 96);
       c2.strokeStyle = hex; c2.lineWidth = 5; c2.strokeRect(4, 4, 504, 88);
       c2.fillStyle = hex; c2.textAlign = "center"; c2.textBaseline = "middle";
-      let size = 56; c2.font = `bold ${size}px monospace`;
-      while (c2.measureText(name).width > 480 && size > 20) { size -= 4; c2.font = `bold ${size}px monospace`; }
-      c2.shadowColor = hex; c2.shadowBlur = 12; c2.fillText(name, 256, 50);
+      // the logo mark on the left, the brand name beside it
+      const L = brand.logo, lx = 50, ly = 48, lr = 34;
+      c2.save();
+      c2.fillStyle = L.bg; c2.strokeStyle = L.fg; c2.lineWidth = 4;
+      c2.beginPath();
+      if (L.shape === "circle" || L.shape === "ring") c2.arc(lx, ly, lr, 0, Math.PI * 2);
+      else if (L.shape === "diamond") { c2.moveTo(lx, ly - lr); c2.lineTo(lx + lr, ly); c2.lineTo(lx, ly + lr); c2.lineTo(lx - lr, ly); c2.closePath(); }
+      else if (L.shape === "hex") { for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + Math.PI / 6; c2.lineTo(lx + Math.cos(a) * lr, ly + Math.sin(a) * lr); } c2.closePath(); }
+      else if (L.shape === "triangle") { c2.moveTo(lx, ly - lr); c2.lineTo(lx + lr, ly + lr * 0.8); c2.lineTo(lx - lr, ly + lr * 0.8); c2.closePath(); }
+      else c2.rect(lx - lr, ly - lr, lr * 2, lr * 2);
+      c2.fill(); c2.stroke();
+      if (L.shape === "ring") { c2.beginPath(); c2.arc(lx, ly, lr - 9, 0, Math.PI * 2); c2.stroke(); }
+      c2.fillStyle = L.fg; c2.font = `bold ${L.glyph.length > 1 ? 26 : 34}px monospace`; c2.textAlign = "center"; c2.textBaseline = "middle";
+      c2.fillText(L.glyph, lx, ly + 2);
+      c2.restore();
+      let size = 50; c2.font = `bold ${size}px monospace`;
+      while (c2.measureText(name).width > 400 && size > 18) { size -= 3; c2.font = `bold ${size}px monospace`; }
+      c2.shadowColor = hex; c2.shadowBlur = 12; c2.textAlign = "center"; c2.fillText(name, 300, 50);
     }
     const holder = new THREE.Group();
     holder.rotation.y = face === "e" ? Math.PI / 2 : face === "w" ? -Math.PI / 2 : face === "n" ? Math.PI : 0;

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Errand } from "../data/errands";
 import { AsciiFrame } from "./AsciiFrame";
+import { brandOf } from "../data/brands";
 
 const amber = "#ffb347";
 const bell = <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>;
@@ -23,13 +24,13 @@ export function SimBell({ errands, onRead, onWatch, onWaypoint }: { errands: rea
         {unread > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 font-mono text-[10px]" style={{ background: "#ff3df2", color: "#000" }}>{unread}</span>}
       </button>
       {open && (
-        <AsciiFrame modal title={pick ? pick.shop.toUpperCase() : "WORK DONE FOR YOU"} onClose={() => setOpen(false)} testId="panel-sim-bell" className="absolute z-30 max-h-[70vh] w-[min(340px,calc(100vw-24px))] overflow-y-auto text-left" style={{ right: 12, top: 62 }}>
+        <AsciiFrame modal title={pick ? brandOf(pick.shop).name : "WORK DONE FOR YOU"} onClose={() => setOpen(false)} testId="panel-sim-bell" className="absolute z-30 max-h-[70vh] w-[min(340px,calc(100vw-24px))] overflow-y-auto text-left" style={{ right: 12, top: 62 }}>
           <div className="space-y-2 font-mono text-xs">
             {!pick && errands.length === 0 && <div className="leading-5 text-[#a8864f]">NOTHING YET. WHEN YOU ASK SALARYMAN TO DO SOMETHING, THE SHOP THAT DOES IT SHOWS UP HERE.</div>}
             {!pick && errands.map((e) => (
               <button key={e.id} type="button" data-testid={`errand-${e.id}`} className="block w-full px-2 py-2 text-left" style={{ ...btn, borderColor: e.read ? "#3a2c18" : amber }} onClick={() => { setPick(e); onRead(e.id); }}>
                 <div className="flex justify-between gap-2"><span className="truncate tracking-[0.12em]">{e.title.toUpperCase()}</span>{e.live && <span style={{ color: "#82db93" }}>LIVE</span>}</div>
-                <div className="mt-0.5 text-[10px] tracking-[0.15em] text-[#a8864f]">{e.shop.toUpperCase()} · {ago(e.at)}</div>
+                <div className="mt-0.5 text-[10px] tracking-[0.15em] text-[#a8864f]">{brandOf(e.shop).name} · {ago(e.at)}</div>
               </button>
             ))}
             {pick && (

@@ -413,7 +413,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   props.push(...fixtures.props);
   props.push(...coreMachines(floorId));
   const restSeats: Array<{ x: number; y: number }> = [...fixtures.restSeats];
-  for (const [px, py] of [[frontX(0, true) + 1, LOBBY_EDGES[0] + 2], [frontX(0, false) - 1, LOBBY_EDGES[0] + 2], [WALK_X0 + 1, 205], [WALK_X1 - 1, 205]]) props.push({ id: `hall-plant-${px}-${py}`, kind: "plant", sprite: "plant-west", x: px, y: py, solid: true });
+  // no potted trees standing in the halls (user, Dec 16): greenery lives in the planters and beside the machines
   props.push(...floorFurnishing(floorId));
   const npcs: TowerFloorNpc[] = [];
   const offices: OfficeRoom[] = [];
