@@ -13,7 +13,7 @@
  */
 export type TradeItem = { name: string; price: number; note: string; use?: string; service?: boolean };
 /** What the counter opens: a stock list (default), or one of the tower's own panels. */
-export type TradeOpens = "stock" | "atm" | "realestate" | "medicine";
+export type TradeOpens = "stock" | "atm" | "realestate" | "medicine" | "bank";
 export type Trade = { hello: string[]; ask: string; opens?: TradeOpens; stock: TradeItem[] };
 
 const food = (name: string, price: number, key: string, note: string): TradeItem => ({ name, price, note, use: `regen:${key}` });
@@ -22,7 +22,7 @@ const svc = (name: string, price: number, note: string, use?: string): TradeItem
 
 export const TRADES: Record<string, Trade> = {
   "Shadow Space": { hello: ["Every square meter in this tower passes through this desk.", "Looking to rent, buy, or just dreaming?"], ask: "Show me the listings.", opens: "realestate", stock: [] },
-  "Banco Ombra": { hello: ["Banco Ombra. Pablo Corp's bank, and so yours.", "Deposits, withdrawals, debts. We keep it all."], ask: "I need the teller.", opens: "atm", stock: [] },
+  "Banco Ombra": { hello: ["Banco Ombra. Pablo Corp's bank, and so yours.", "Deposits, withdrawals, debts. We keep it all."], ask: "I need the teller.", opens: "bank", stock: [] },
   Electronics: { hello: ["If it plugs in, we stock it.", "New stock off the dock this morning."], ask: "What's new?", stock: [keep("EARBUDS", 60, "BLOCK THE MURMUR"), keep("POWER BANK", 45, "KEEPS A PHONE ALIVE"), keep("FLASHLIGHT", 25, "FOR BLACKOUTS"), keep("USB KEY", 15, "CARRY FILES")] },
   "Common Table 67": { hello: ["Sit anywhere. The soup is hot.", "Long table, short menu, honest food."], ask: "What's cooking?", stock: [food("SOUP", 9, "SOUP", "+15 PTS/S · 40S"), food("RICE BOWL", 12, "MEAL", "+20 PTS/S · 60S"), food("SODA", 3, "SODA", "+8 PTS/S · 20S · FASTER"), food("WATER BOTTLE", 2, "WATER BOTTLE", "+12 PTS/S · 30S")] },
   Furniture: { hello: ["An office is only as good as its chair.", "Desks, sofas, coolers. Delivered to your suite."], ask: "Show me the floor models.", stock: [keep("WATER COOLER", 3000, "FOR YOUR OFFICE"), keep("DESK", 900, "FOR YOUR OFFICE"), keep("OFFICE CHAIR", 400, "FOR YOUR OFFICE"), keep("SOFA", 1200, "FOR YOUR OFFICE"), keep("FLOOR LAMP", 220, "FOR YOUR OFFICE")] },

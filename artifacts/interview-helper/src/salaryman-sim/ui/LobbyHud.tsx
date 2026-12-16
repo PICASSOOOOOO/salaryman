@@ -37,6 +37,7 @@ export type LobbyPanel =
   | { type: "vending"; title: string }
   | { type: "medicine"; title: string }
   | { type: "shop"; title: string; shop: string }
+  | { type: "bank"; title: string }
   | { type: "payphone"; title: string };
 
 const VENDING_ITEMS = [
@@ -115,6 +116,8 @@ type LobbyHudProps = {
   onBuyMedicine?: (id: string) => void;
   onBuyShopItem?: (shop: string, item: string) => void;
   onGoTo?: (tradeName: string) => void;
+  /** The Banco Ombra teller panel, rendered by the widget (it owns the bank state). */
+  bankPanel?: ReactNode;
   onStartIv?: () => void;
 };
 
@@ -382,6 +385,7 @@ export function LobbyHud({
   onBuyMedicine,
   onBuyShopItem,
   onGoTo,
+  bankPanel,
   onStartIv,
 }: LobbyHudProps) {
   const [fiatOpen, setFiatOpen] = useState(false);
@@ -571,6 +575,7 @@ export function LobbyHud({
               ))}
             </div>
           )}
+          {panel.type === "bank" && bankPanel}
           {panel.type === "shop" && (
             <div className="space-y-2 text-xs" data-testid="panel-shop">
               <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>

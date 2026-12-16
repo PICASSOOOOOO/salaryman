@@ -18,6 +18,8 @@ export type Plan = {
   paid: number;
   missed: number;
   nextDueAt: number;
+  /** A loan taken at the teller (not restructured debt): on-time installments build credit. */
+  loan?: boolean;
 };
 
 /** What a plan of `term` installments would cost for `principal` at `aprBps` (12 installments = one year of APR). */

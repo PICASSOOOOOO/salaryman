@@ -1092,10 +1092,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk") => {
       // each gait has its own stride (tiles per full two-step cycle) and swing: the legs move with the ground covered,
       // so feet never skate. A walk is short and even, a jog longer and bouncier, a tired shuffle short and slumped.
-      const G = sneak ? { stride: 0.9, sw: 0.26, arm: 0.5, bob: 0.01, lean: 0.55, slump: 0 }
-        : gait === "jog" ? { stride: 1.9, sw: 0.5, arm: 1.0, bob: 0.05, lean: 0.1, slump: 0 }
-        : gait === "tired" ? { stride: 1.0, sw: 0.24, arm: 0.35, bob: 0.012, lean: 0.14, slump: 0.18 }
-        : { stride: 1.5, sw: 0.3, arm: 0.5, bob: 0.018, lean: 0.03, slump: 0 };
+      const G = sneak ? { stride: 1.4, sw: 0.26, arm: 0.5, bob: 0.006, lean: 0.55, slump: 0 }
+        : gait === "jog" ? { stride: 3.2, sw: 0.55, arm: 1.0, bob: 0.03, lean: 0.1, slump: 0 }
+        : gait === "tired" ? { stride: 1.9, sw: 0.26, arm: 0.3, bob: 0.006, lean: 0.14, slump: 0.18 }
+        : { stride: 2.6, sw: 0.42, arm: 0.5, bob: 0.008, lean: 0.03, slump: 0 };
       const sitting = pose === "sit";
       // knocked down: flat on the floor; hurt: a flinch back
       const tipTo = pose === "down" ? -Math.PI / 2 : 0;
@@ -1220,8 +1220,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       r.legR.rotation.x = -k * sw;
       const crouch = sneak ? 0.8 : 0;
       // the knee folds only while that leg swings through, then straightens for the heel strike
-      r.kneeL.rotation.x = 0.04 + crouch + (moving ? 0.55 * Math.max(0, -c) * Math.max(0, -k + 0.3) : 0);
-      r.kneeR.rotation.x = 0.04 + crouch + (moving ? 0.55 * Math.max(0, c) * Math.max(0, k + 0.3) : 0);
+      r.kneeL.rotation.x = 0.04 + crouch + (moving ? (gait === "jog" ? 0.7 : 0.32) * Math.max(0, -c) * Math.max(0, -k + 0.3) : 0);
+      r.kneeR.rotation.x = 0.04 + crouch + (moving ? (gait === "jog" ? 0.7 : 0.32) * Math.max(0, c) * Math.max(0, k + 0.3) : 0);
       const lag = Math.sin(r.phase - 0.45);
       r.armL.rotation.x = -k * sw * G.arm + (moving ? 0 : 0.02 * shift) - (gait === "jog" && moving ? 0.2 : 0);
       r.armR.rotation.x = k * sw * G.arm * carry - (moving ? 0 : 0.02 * shift) - (gait === "jog" && moving ? 0.2 : 0);

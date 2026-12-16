@@ -57,6 +57,8 @@ import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
 import { CONSUMABLE_REGEN, RUSH, regenQuarters, type Regen } from "./data/effects";
 import { tradeFor, tradeItem } from "./data/trades";
 import { deskFace, frontDesk } from "./data/front-desk";
+import { accrueCard, BANK_KEY, cardOffer, cardRoom, COLLATERAL_VALUE, loadBank, loanLimit, securedApr, type BankState } from "./data/banking";
+import { BankPanel } from "./ui/BankPanel";
 import { loadFile, pointsAvailable, SKILL_KEY, spendFolder, spendStat, withFile, type SkillFile } from "./data/skills";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
@@ -418,7 +420,7 @@ export default function SalarymanSimWidget() {
       // the counter: each trade opens its own stock, or the tower panel it runs (teller, listings, medicine)
       const shopName = current.vars.shopName ?? "";
       const t = tradeFor(shopName);
-      const p: LobbyPanel = t.opens === "atm" ? { type: "atm", title: "BANCO OMBRA" } : t.opens === "medicine" ? { type: "medicine", title: brandOf(shopName).name } : t.opens === "realestate" ? { type: "realestate", title: "SHADOW SPACE" } : { type: "shop", title: brandOf(shopName).name, shop: shopName };
+      const p: LobbyPanel = t.opens === "bank" ? { type: "bank", title: "BANCO OMBRA · TELLER" } : t.opens === "atm" ? { type: "atm", title: "BANCO OMBRA" } : t.opens === "medicine" ? { type: "medicine", title: brandOf(shopName).name } : t.opens === "realestate" ? { type: "realestate", title: "SHADOW SPACE" } : { type: "shop", title: brandOf(shopName).name, shop: shopName };
       panelRef.current = p; setPanel(p);
       return;
     }
@@ -488,6 +490,11 @@ export default function SalarymanSimWidget() {
   const [creditScore, setCreditScore] = useState(saved?.credit ?? DEFAULT_CREDIT_SCORE);
   const creditRef = useRef(creditScore);
   creditRef.current = creditScore;
+  // Banco Ombra: the card and anything pledged against a loan (saved on this device)
+  const [bank, setBank] = useState<BankState>(() => loadBank());
+  const bankRef = useRef(bank);
+  bankRef.current = bank;
+  useEffect(() => { try { localStorage.setItem(BANK_KEY, JSON.stringify(bank)); } catch { /* storage full */ } }, [bank]);
   // new debt is reported to the bureau at once: a hit of 20 points plus 1 per ƒ50 owed
   const lastDebtRef = useRef(debtFiat);
   useEffect(() => {
@@ -663,7 +670,13 @@ export default function SalarymanSimWidget() {
         const newMisses = (ticked.plan?.missed ?? 3) - (planRef.current?.missed ?? 0);
         if (newMisses > 0) { setCreditScore((c) => Math.max(300, c - 15 * newMisses)); flash(`MISSED PAYMENT · CREDIT −${15 * newMisses}`); }
         setPlan(ticked.plan);
-        if (ticked.defaultedAmount > 0) { setDebtFiat((v) => v + ticked.defaultedAmount); flash("PLAN DEFAULTED · COLLECTORS"); sfx.deny(); }
+        if (ticked.defaultedAmount > 0) {
+          // a defaulted secured loan: the bank keeps what was pledged and sells it against the balance
+          const pv = bankRef.current.pledged.reduce((s, n) => s + (COLLATERAL_VALUE[n] ?? 0), 0);
+          if (pv > 0) setBank((b) => ({ ...b, pledged: [] }));
+          setDebtFiat((v) => v + Math.max(0, ticked.defaultedAmount - pv));
+          flash(pv > 0 ? "LOAN DEFAULTED · THE BANK KEPT YOUR COLLATERAL" : "PLAN DEFAULTED · COLLECTORS"); sfx.deny();
+        }
       }
       // rent comes out of cash, then the bank, every hour; three days behind and the suite is gone
       const rent = tickLease(leaseRef.current, moneyRef.current.cash, moneyRef.current.bank, Date.now());
@@ -687,7 +700,15 @@ export default function SalarymanSimWidget() {
       // in debt the credit score slips a few points every hour; clear of debt it slowly recovers
       // credit, hour by hour: open debt with no plan sinks it fast; a plan being paid slows the fall to a trickle;
       // debt-free, it slowly recovers
-      setCreditScore((c) => (moneyRef.current.debt > 0 ? Math.max(300, c - 8) : planRef.current ? Math.max(300, c - 1) : Math.min(850, c + 1)));
+      setCreditScore((c) => (moneyRef.current.debt > 0 ? Math.max(300, c - 8) : planRef.current && !planRef.current.loan ? Math.max(300, c - 1) : Math.min(850, c + 1)));
+      {
+        // the card: unpaid balances grow 1.5% an hour; running it over 80% of the limit costs credit
+        const c = bankRef.current.card;
+        if (c && c.balance > 0) {
+          setBank((b) => ({ ...b, card: b.card ? accrueCard(b.card, 1) : b.card }));
+          if (c.balance > c.limit * 0.8) setCreditScore((v) => Math.max(300, v - 2));
+        }
+      }
       sfx.pay();
       flash("PAY RECEIVED");
     }, 20000);
@@ -1295,6 +1316,59 @@ export default function SalarymanSimWidget() {
     }, 250);
     return () => window.clearInterval(t);
   }, []);
+  /** Pay for something: cash first; if cash is short, the Banco Ombra card covers it (up to its limit). */
+  const spend = useCallback((price: number): boolean => {
+    if (moneyRef.current.cash >= price) { setCashFiat((v) => v - price); return true; }
+    const card = bankRef.current.card;
+    if (card && cardRoom(card) >= price) {
+      setBank((b) => ({ ...b, card: b.card ? { ...b.card, balance: Math.round((b.card.balance + price) * 100) / 100 } : b.card }));
+      flash(`ON YOUR CARD · ƒ${price}`);
+      return true;
+    }
+    sfx.deny(); flash(card ? "CARD LIMIT REACHED · NOT ENOUGH CASH" : "NOT ENOUGH CASH");
+    return false;
+  }, [flash]);
+  const takeLoan = useCallback((amount: number, term: number, items: string[]) => {
+    if (planRef.current) { sfx.deny(); flash("ONE LOAN OR PLAN AT A TIME"); return; }
+    const have = [...bagRef.current];
+    const pledge: string[] = [];
+    for (const it of items) { const i = have.indexOf(it); if (i >= 0) { pledge.push(it); have.splice(i, 1); } }
+    const pv = pledge.reduce((s, n) => s + (COLLATERAL_VALUE[n] ?? 0), 0);
+    if (amount > loanLimit(creditRef.current, pv)) { sfx.deny(); flash("OVER YOUR LIMIT"); return; }
+    const p = enrollPlan(amount, securedApr(aprBpsFromScore(creditRef.current), pv), term, Date.now());
+    if (!p) return;
+    setPlan({ ...p, loan: true });
+    setBag(have);
+    setBank((b) => ({ ...b, pledged: [...b.pledged, ...pledge] }));
+    setCashFiat((v) => v + amount);
+    sfx.coin();
+    flash(`LOAN · +ƒ${amount.toLocaleString()} · ${term} HOURLY PAYMENTS${pledge.length ? " · SECURED" : ""}`);
+  }, [flash]);
+  const applyCard = useCallback(() => {
+    const lim = cardOffer(creditRef.current);
+    if (!lim || bankRef.current.card) { sfx.deny(); return; }
+    setBank((b) => ({ ...b, card: { limit: lim, balance: 0, secured: false, deposit: 0, lastPaidAt: Date.now() } }));
+    sfx.coin(); flash(`BANCO OMBRA CARD · LIMIT ƒ${lim.toLocaleString()}`);
+  }, [flash]);
+  const securedCard = useCallback((deposit: number) => {
+    if (bankRef.current.card || moneyRef.current.cash < deposit) { sfx.deny(); return; }
+    setCashFiat((v) => v - deposit);
+    setBank((b) => ({ ...b, card: { limit: deposit, balance: 0, secured: true, deposit, lastPaidAt: Date.now() } }));
+    sfx.coin(); flash(`SECURED CARD · LIMIT ƒ${deposit} · PAY IT DOWN TO BUILD CREDIT`);
+  }, [flash]);
+  const payCard = useCallback(() => {
+    const c = bankRef.current.card;
+    if (!c || c.balance <= 0) return;
+    const m = moneyRef.current;
+    const split = splitCharge(c.balance, m.cash, m.bank);
+    const paid = split.fromCash + split.fromBank;
+    if (paid <= 0) { sfx.deny(); return; }
+    setCashFiat(m.cash - split.fromCash); setBankFiat(m.bank - split.fromBank);
+    const left = Math.round((c.balance - paid) * 100) / 100;
+    setBank((b) => ({ ...b, card: b.card ? { ...b.card, balance: left, lastPaidAt: Date.now() } : b.card }));
+    sfx.pay();
+    if (left <= 0) { setCreditScore((v) => Math.min(850, v + 5)); flash("CARD PAID OFF · CREDIT +5"); } else flash(`CARD · ƒ${left.toFixed(2)} LEFT`);
+  }, [flash]);
   // speed perks: the player's walk speeds up for a while (soda, coffee, espresso, beer)
   const rushUntil = useRef(0);
   const applyRush = useCallback((name: string) => {
@@ -1325,9 +1399,8 @@ export default function SalarymanSimWidget() {
   const buyShopItem = useCallback((shopName: string, itemName: string) => {
     const it = tradeFor(shopName).stock.find((s) => s.name === itemName);
     if (!it) return;
-    if (moneyRef.current.cash < it.price) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
+    if (!spend(it.price)) return;
     sfx.coin();
-    setCashFiat((balance) => balance - it.price);
     if (it.service) {
       // done on the spot: a night's bunk, a haircut, a class, a desk hour
       const [kind, arg] = (it.use ?? "").split(":");
@@ -1358,9 +1431,8 @@ export default function SalarymanSimWidget() {
   const buyMedicine = useCallback((id: string) => {
     const m = MEDICINE.find((x) => x.id === id);
     if (!m) return;
-    if (moneyRef.current.cash < m.price) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
+    if (!spend(m.price)) return;
     sfx.coin();
-    setCashFiat((balance) => balance - m.price);
     const pk = pocketRef.current;
     if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: m.name } : { ...pk, secondary: m.name }); flash(`${m.name} · IN HAND · TAP IT TO USE`); return; }
     setBag((b) => [...b, m.name]);
@@ -1368,8 +1440,7 @@ export default function SalarymanSimWidget() {
   }, [flash]);
   // the IV drip: a doctor walks you to a ward bed and puts you on fluids; full hearts when the bag runs out
   const startIv = useCallback(() => {
-    if (moneyRef.current.cash < IV_FIAT) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
-    setCashFiat((balance) => balance - IV_FIAT);
+    if (!spend(IV_FIAT)) return;
     const me = worldRef.current?.entities.get(PLAYER_ID);
     if (me && floorIdRef.current === CLINIC_FLOOR_ID) { me.x = CLINIC_SPAWN.x; me.y = CLINIC_SPAWN.y; }
     setPanel(null);
@@ -1717,6 +1788,13 @@ export default function SalarymanSimWidget() {
     if (paid <= 0) { sfx.deny(); return; }
     // paying off early clears the whole balance, the interest not yet reached included
     const result = all ? { plan: null, paid } : payPlan(current, paid);
+    if (current.loan && !all && result.plan) setCreditScore((c) => Math.min(850, c + 3));
+    if (current.loan && !result.plan && bankRef.current.pledged.length) {
+      // the loan is paid: the bank hands back what you pledged
+      const back = bankRef.current.pledged;
+      setBag((b) => [...b, ...back]);
+      setBank((b) => ({ ...b, pledged: [] }));
+    }
     setCashFiat(m.cash - split.fromCash);
     setBankFiat(m.bank - split.fromBank);
     setPlan(result.plan);
@@ -1928,6 +2006,7 @@ export default function SalarymanSimWidget() {
         onBuyMedicine={buyMedicine}
         onBuyShopItem={buyShopItem}
         onGoTo={(n) => { goTo(n); closePanel(); }}
+        bankPanel={<BankPanel credit={creditScore} aprBps={aprBpsFromScore(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
