@@ -4,6 +4,7 @@ import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
 import { isOpenTowerFloor } from "../data/tower-floors";
+import { CARS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Expression } from "../data/portraits";
 import type { StatKey, Stats } from "../data/stats";
@@ -125,6 +126,62 @@ function RadioPanel({ on: radioOn, onToggle }: { on: boolean; onToggle?: () => v
       </button>
       <p className="text-[10px] text-[#a8864f]">THE MUSIC GETS QUIETER THE FARTHER YOU WALK FROM THE RADIO.</p>
       <p data-testid="text-radio-line" className="min-h-[4.5rem] text-sm leading-snug">{on.line}</p>
+    </div>
+  );
+}
+
+
+function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; basements: readonly TowerBasement[]; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+  const arrow = (d: "up" | "down") => (d === "up" ? "▲" : "▼");
+  return (
+    <div className="space-y-2" data-testid="panel-lift">
+      <div className="grid grid-cols-4 gap-1 text-[11px]" data-testid="lift-cars">
+        {CARS.map((id) => {
+          const s = carAt(id, now);
+          const wait = etaSeconds(id, currentFloorId, now);
+          return (
+            <div key={id} className="border border-[#a8864f] bg-black px-1 py-1 text-center text-[#ffb347]" data-testid={`lift-car-${id}`}>
+              <div>{id}</div>
+              <div>{s.floorId} {s.moving ? arrow(s.direction) : "·"}</div>
+              <div className="opacity-70">{wait === 0 ? "OPEN" : `${Math.ceil(wait)}S`}</div>
+            </div>
+          );
+        })}
+      </div>
+      {floors.map((floor) => {
+        const open = SERVED_FLOORS.includes(floor.id);
+        const here = floor.id === currentFloorId;
+        const wait = here ? 0 : Math.ceil(nextCar(currentFloorId, now).wait);
+        return (
+          <InlineAction key={floor.id} testId={`button-floor-${floor.id}`} onClick={() => onSelectFloor(floor.id)} disabled={here}>
+            {floor.id} · {floor.label}{here ? " · YOU ARE HERE" : open ? ` · ${wait === 0 ? "CAR HERE" : `~${wait}S`}` : " · UNDER CONSTRUCTION"}
+          </InlineAction>
+        );
+      })}
+      {basements.map((floor) => (
+        <InlineAction key={floor.id} testId={`button-floor-${floor.id}`} onClick={() => onSelectFloor(floor.id)}>
+          {floor.id} · SERVICE LIFT · STAFF ONLY
+        </InlineAction>
+      ))}
+    </div>
+  );
+}
+
+function StairsPanel({ currentFloorId, floors, stamina, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; stamina: number; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
+  const options = floors.map((f) => ({ f, plan: stairsPlan(currentFloorId, f.id, stamina) })).filter(({ f, plan }) => f.id !== currentFloorId && (plan.ok || plan.reason !== "NOT OPEN"));
+  return (
+    <div className="space-y-2" data-testid="panel-stairs">
+      {options.map(({ f, plan }) => (
+        <InlineAction key={f.id} testId={`button-stairs-${f.id}`} disabled={!plan.ok} onClick={() => onSelectFloor(f.id, true)}>
+          {Number(f.id) > Number(currentFloorId) ? "UP" : "DOWN"} · {f.id}{plan.ok ? ` · ${plan.flights} FLIGHT${plan.flights > 1 ? "S" : ""} · −${plan.quarters}/4 ♥` : ` · ${plan.reason}`}
+        </InlineAction>
+      ))}
+      <p className="text-xs opacity-70">A QUARTER HEART PER FLIGHT · FOUR FLIGHTS AT MOST</p>
     </div>
   );
 }
@@ -349,30 +406,8 @@ export function LobbyHud({
               {rentable.length > 0 && <p className="text-xs opacity-70">ONE DAY UP FRONT, THEN BY THE HOUR. THREE DAYS BEHIND AND YOU ARE OUT.</p>}
             </div>
           )}
-          {panel.type === "stairs" && (
-            <div className="space-y-2" data-testid="panel-stairs">
-              {[...floors].map((f) => f.id).filter((id) => Math.abs(Number(id) - Number(currentFloorId)) === 1 && (id === "01" || isOpenTowerFloor(id))).map((id) => (
-                <InlineAction key={id} testId={`button-stairs-${id}`} onClick={() => onSelectFloor(id, true)}>
-                  {Number(id) > Number(currentFloorId) ? "UP" : "DOWN"} · {id}
-                </InlineAction>
-              ))}
-              <p className="text-xs opacity-70">A QUARTER HEART PER FLIGHT</p>
-            </div>
-          )}
-          {panel.type === "lift" && (
-            <div className="space-y-2">
-              {floors.map((floor) => (
-                <InlineAction key={floor.id} testId={`button-floor-${floor.id}`} onClick={() => onSelectFloor(floor.id)}>
-                  {floor.id} · {floor.label}{floor.id === currentFloorId ? " · CURRENT" : floor.id === "01" || isOpenTowerFloor(floor.id) ? " · OPEN" : " · UNDER CONSTRUCTION"}
-                </InlineAction>
-              ))}
-              {basements.map((floor) => (
-                <InlineAction key={floor.id} testId={`button-floor-${floor.id}`} onClick={() => onSelectFloor(floor.id)}>
-                  {floor.id} · UNDER CONSTRUCTION
-                </InlineAction>
-              ))}
-            </div>
-          )}
+          {panel.type === "stairs" && <StairsPanel currentFloorId={currentFloorId} floors={floors} stamina={stamina} onSelectFloor={onSelectFloor} />}
+          {panel.type === "lift" && <LiftPanel currentFloorId={currentFloorId} floors={floors} basements={basements} onSelectFloor={onSelectFloor} />}
           {panel.type === "atm" && (
             <div className="space-y-2 text-xs">
               <div data-testid="text-atm-balance">CASH ƒ{fmtFiat(cashFiat)} · BANK ƒ{fmtFiat(bankFiat)}</div>

@@ -28,6 +28,7 @@ import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
+import { ARRIVAL, SERVED_FLOORS, mayRideService, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { sfx } from "./audio/sfx";
 import { music } from "./audio/music";
 import { clearSave, loadSave, writeSave } from "./data/save";
@@ -288,6 +289,10 @@ export default function SalarymanSimWidget() {
   const [voucherDays, setVoucherDays] = useState<number | null>(saved?.voucher ?? null);
   const voucherRef = useRef<number | null>(saved?.voucher ?? null);
   const [notice, setNotice] = useState("");
+  type Ride = { label: string; to: string; stairs: boolean; startedAt: number; endAt: number };
+  const [ride, setRide] = useState<Ride | null>(null);
+  const rideRef = useRef<Ride | null>(null);
+  const arriveRef = useRef<{ x: number; y: number } | null>(null);
   const worldRef = useRef<World | null>(null);
   const inputRef = useRef(new InputState());
   const pathRef = useRef<LobbyPoint[]>([]);
@@ -441,6 +446,12 @@ export default function SalarymanSimWidget() {
       player.y = bedRef.current.y;
     }
     wakeInBedRef.current = false;
+    if (arriveRef.current) {
+      // stepping out of the lift or the stairwell: the core stacks at the same west spot on every floor
+      player.x = arriveRef.current.x;
+      player.y = arriveRef.current.y;
+      arriveRef.current = null;
+    }
     if (floorId === "01") {
       for (const npc of LOBBY_NPCS) {
         world.entities.set(npc.id, createNpc(
@@ -684,22 +695,49 @@ export default function SalarymanSimWidget() {
     window.setTimeout(() => setNotice(""), 2400);
   }, []);
 
-  const selectFloor = useCallback((floorId: string, stairs = false) => {
-    if (floorId === "01" || isOpenTowerFloor(floorId)) {
-      closePanel();
-      if (stairs) {
-        // the stairs are the slow way: a quarter heart per flight
-        staminaRef.current = Math.max(0, staminaRef.current - 1);
-        setStamina(staminaRef.current);
-        sfx.step("metal");
-        flash("CLIMBING · −¼ ♥");
-      } else sfx.lift();
-      setFloorId(floorId);
+  /** Moving between floors takes real time: wait for a car (or climb), then the overlay runs until you step out. */
+  const travelTimer = useRef<number | null>(null);
+  const selectFloor = useCallback((to: string, stairs = false) => {
+    if (rideRef.current) return;
+    const from = floorIdRef.current;
+    if (to === from) return;
+    if (to.startsWith("B")) {
+      if (!mayRideService(worldRef.current?.entities.get(PLAYER_ID)?.keys)) { sfx.deny(); flash(`${to} · SERVICE LIFT · STAFF ONLY`); return; }
+      flash(`${to} · UNDER CONSTRUCTION`);
       return;
     }
-    setNotice(`${floorId} · UNDER CONSTRUCTION`);
-    window.setTimeout(() => setNotice(""), 1800);
-  }, [closePanel]);
+    if (!SERVED_FLOORS.includes(to)) { flash(`${to} · UNDER CONSTRUCTION`); return; }
+    let seconds: number;
+    let label: string;
+    if (stairs) {
+      const plan = stairsPlan(from, to, staminaRef.current);
+      if (!plan.ok) { sfx.deny(); flash(plan.reason); return; }
+      staminaRef.current = Math.max(0, staminaRef.current - plan.quarters);
+      setStamina(staminaRef.current);
+      seconds = plan.seconds;
+      label = `STAIRS · ${from} → ${to}`;
+      sfx.step("metal");
+    } else {
+      const next = nextCar(from, Date.now());
+      seconds = Math.ceil(next.wait) + rideSeconds(from, to);
+      label = `${next.car} · ${from} → ${to}`;
+      sfx.lift();
+    }
+    closePanel();
+    const startedAt = Date.now();
+    const r = { label, to, stairs, startedAt, endAt: startedAt + seconds * 1000 };
+    rideRef.current = r;
+    setRide(r);
+    travelTimer.current = window.setTimeout(() => {
+      arriveRef.current = stairs ? ARRIVAL.stairs : ARRIVAL.lift;
+      rideRef.current = null;
+      setRide(null);
+      if (stairs) sfx.step("metal"); else sfx.lift();
+      setFloorId(to);
+      flash(`${to} · ${SHADOW_TOWER.floors.find((f) => f.id === to)?.label ?? ""}`.toUpperCase());
+    }, seconds * 1000);
+  }, [closePanel, flash]);
+  useEffect(() => () => { if (travelTimer.current) window.clearTimeout(travelTimer.current); }, []);
 
   const deposit = useCallback(() => {
     if (cashFiat <= 0) return;
@@ -897,11 +935,35 @@ export default function SalarymanSimWidget() {
       />
       <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} />
       {menuOpen && <SimMenu onNewGame={() => { skipSaveRef.current = true; clearSave(); try { localStorage.removeItem(SEEN_INTRO_KEY); } catch { /* private mode */ } window.location.reload(); }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onQuit={exitSim} />}
+      {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">
           {notice}
         </div>
       )}
     </main>
+  );
+}
+
+
+/** A dark car or stairwell screen with the floor counting over while you travel. */
+function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number }; from: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(timer);
+  }, []);
+  const total = Math.max(1, ride.endAt - ride.startedAt);
+  const t = Math.min(1, Math.max(0, (now - ride.startedAt) / total));
+  const a = SERVED_FLOORS.indexOf(from);
+  const b = SERVED_FLOORS.indexOf(ride.to);
+  const shown = SERVED_FLOORS[Math.round(a + (b - a) * Math.max(0, (t - 0.25) / 0.7))] ?? ride.to;
+  const left = Math.max(0, Math.ceil((ride.endAt - now) / 1000));
+  return (
+    <div data-testid="overlay-transit" className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black font-mono text-[#ffb347]">
+      <div className="text-xs tracking-[0.3em] opacity-80">{ride.label}</div>
+      <div className="my-4 text-7xl tracking-widest" data-testid="text-transit-floor">{shown}</div>
+      <div className="text-xs tracking-[0.2em] opacity-70">{ride.stairs ? "CLIMBING" : "RIDING"} · {left}S</div>
+    </div>
   );
 }

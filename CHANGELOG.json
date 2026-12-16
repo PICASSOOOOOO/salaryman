@@ -2530,5 +2530,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v31.8",
+    "date": "2026-12-16",
+    "commitHash": "774ea71aacf44da304b97bc19d2efe450aef59a5",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
