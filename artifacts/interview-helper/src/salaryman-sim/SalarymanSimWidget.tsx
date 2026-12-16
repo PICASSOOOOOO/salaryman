@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOBBY_SPRITES } from "./assets";
 import { LOBBY_FLOOR_DATA, LOBBY_NPCS } from "./data/lobby";
+import { TIP_FIAT, toruDance, whereToru } from "./data/toru";
 import { SHADOW_TOWER } from "./data/shadow-tower";
 import { JUMP_TICKS, STEP_SECONDS, step } from "./engine/sim";
 import { findPath, npcMovementIntents } from "./engine/nav";
@@ -250,10 +251,22 @@ export default function SalarymanSimWidget() {
     if (!current || current.type !== "dialogue") return;
     const reply = current.replies[index];
     if (!reply || !meets(statsRef.current, reply.need)) return;
-    const next = reply.next;
+    let next = reply.next;
+    if (reply.action === "tip") {
+      // Toru works for tips: ƒ20 from cash
+      if (moneyRef.current.cash >= TIP_FIAT) { setCashFiat((v) => Math.max(0, v - TIP_FIAT)); } else next = "nocash";
+    }
+    if (reply.action === "dance") {
+      // the player dances with him for 20 seconds; any dance in the rotation, he copies it
+      setDanceId(toruDance(Date.now()));
+      if (danceTimer.current) window.clearTimeout(danceTimer.current);
+      danceTimer.current = window.setTimeout(() => setDanceId(undefined), 20000);
+    }
     if (next === null || next === undefined) { panelRef.current = null; setPanel(null); return; }
     openDialogue(current.key, current.vars, next);
   }, [openDialogue]);
+  const [danceId, setDanceId] = useState<string | undefined>(undefined);
+  const danceTimer = useRef<number | null>(null);
   const [stamina, setStamina] = useState(saved?.stamina ?? MAX_STAMINA);
   const [cashFiat, setCashFiat] = useState(saved?.cash ?? 0);
   const [bankFiat, setBankFiat] = useState(saved?.bank ?? 0);
@@ -465,6 +478,7 @@ export default function SalarymanSimWidget() {
     }
     if (floorId === "01") {
       for (const npc of LOBBY_NPCS) {
+        if (npc.id === "lobby-toru" && whereToru(new Date().getHours(), Math.floor(Date.now() / 864e5)) !== "lobby") continue;
         world.entities.set(npc.id, createNpc(
           npc.id,
           incumbentName(npc.id, npc.displayName, Date.now()),
@@ -890,7 +904,7 @@ export default function SalarymanSimWidget() {
           labelAt={nearLabel && nearAt ? { text: nearLabel, ...nearAt } : null}
           focusRect={panel?.type === "lift" ? { x0: LIFT_LOBBY.x0 - 1, x1: LIFT_LOBBY.x1 + 1, y0: CORE.north.front - 1, y1: CORE.south.front + 1 } : null}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
           props={propFixtures}
           onZoomChange={setZoom}

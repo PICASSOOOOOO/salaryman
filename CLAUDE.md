@@ -212,3 +212,9 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 
 ### Sim design decisions (user, Dec 16, part 14)
 - **POCKETS:** the weapons shell (the slot look) is the better design, keep it. Add a quick key to switch between the two slots (primary and secondary). Whichever slot is toggled always appears in the player's hand, and the held item can be used, thrown, dropped, set down, drunk and so on, by item type. There must be an option to **put the item away** (hands empty). A drawn weapon is alarming around people in the workspace, so putting it away matters (NPCs react to a visible weapon). Exact key and phone gesture still to name with the user.
+
+### Sim design decisions (user, Dec 16, part 15) — Toru Utsumi (easter egg)
+- **Toru Utsumi** is a salaryman in a suit who quit his corporate job long ago and just dances in the building. Pablo likes him, lets him dance, and gave him a small apartment on a higher floor (floor 08, planned). He is decoration: no job, no wage, works for tips.
+- Routine (`data/toru.ts`): sleeps in his apartment in the morning, dances in the Pablo Corp offices often, enjoys the lobby, and rarely visits someone's office as a guest.
+- Signature dances (working names, user to rename): The Shuffle, The Sway, The Twist. He dances at every stop. The player can dance with him from his dialogue and he copies the player's dance. Tip is ƒ20 from cash.
+- Look is an assumption until the user describes the video: rumpled gray suit, loosened magenta tie.

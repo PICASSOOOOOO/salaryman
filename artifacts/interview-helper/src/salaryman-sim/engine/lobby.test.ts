@@ -69,7 +69,7 @@ describe("Floor 1 lobby runtime", () => {
 
   it("spawns the seven lobby roles and opens and closes the entrance doors", () => {
     const world = createWorld(loadLobbyFloor());
-    for (const npc of LOBBY_NPCS) {
+    for (const npc of LOBBY_NPCS.filter((n) => n.id !== "lobby-toru")) {
       world.entities.set(npc.id, createNpc(
         npc.id,
         npc.displayName,

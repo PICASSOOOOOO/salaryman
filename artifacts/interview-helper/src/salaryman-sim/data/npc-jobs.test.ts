@@ -4,7 +4,7 @@ import { LOBBY_JOBS, PUBLIC_EMPLOYER, incumbentName, turnovers } from "./npc-job
 
 describe("npc jobs", () => {
   it("every lobby NPC works for Pablo Corp with a duty", () => {
-    for (const npc of LOBBY_NPCS) {
+    for (const npc of LOBBY_NPCS.filter((n) => n.id !== "lobby-toru")) { // Toru lives on tips, not a Pablo Corp wage
       expect(LOBBY_JOBS[npc.id]?.employer).toBe(PUBLIC_EMPLOYER);
       expect(LOBBY_JOBS[npc.id]?.duty.length).toBeGreaterThan(5);
     }

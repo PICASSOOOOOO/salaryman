@@ -139,4 +139,6 @@ export const LOBBY_NPCS = [
   { id: "lobby-builder-2", displayName: "Elevator Crew · Reyes", npcRole: "builder" as const, sprite: "npc-builder", x: 174, y: 172, waypoints: [{ x: 174, y: 172 }, { x: 182, y: 172 }, { x: 182, y: 166 }, { x: 174, y: 166 }] },
   { id: "lobby-engineer-1", displayName: "Systems · Ines", npcRole: "engineer" as const, sprite: "npc-engineer", x: 141, y: 150, waypoints: [{ x: 141, y: 150 }, { x: 141, y: 152 }] },
   { id: "lobby-engineer-2", displayName: "Systems · Tobias", npcRole: "engineer" as const, sprite: "npc-engineer", x: 142, y: 156, waypoints: [{ x: 142, y: 156 }, { x: 142, y: 158 }] },
+  // Easter egg: Toru Utsumi dances at his stops. Only spawned when his routine puts him in the lobby (data/toru.ts).
+  { id: "lobby-toru", displayName: "Toru Utsumi", npcRole: "dancer" as const, sprite: "npc-dancer", x: MIDX - 20, y: 200, waypoints: [{ x: MIDX - 20, y: 200 }, { x: MIDX + 20, y: 205 }, { x: MIDX + 10, y: 230 }, { x: MIDX - 25, y: 235 }] },
 ] as const;

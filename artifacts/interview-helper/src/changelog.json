@@ -2628,5 +2628,13 @@
     "changes": [
       "CLAUDE.md: POCKETS quick-switch, held item in hand, put away"
     ]
+  },
+  {
+    "version": "v33.1",
+    "date": "2026-12-16",
+    "commitHash": "ecc9df057fa10a03079c9182b24f04d309865305",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

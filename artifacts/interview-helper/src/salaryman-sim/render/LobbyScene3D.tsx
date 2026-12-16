@@ -13,6 +13,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { PLATE } from "../data/tower-floors";
 import { roomAt } from "../data/rooms";
+import { toruDance } from "../data/toru";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
 
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
@@ -292,6 +293,8 @@ export const LOOKS: Record<string, Look> = {
   security: { suit: 0x1c2a4f, shirt: 0x3b4b78, hair: 0x101010, skin: 0xc79a76, hairStyle: "crop", cap: 0x0c1428 },
   builder: { suit: 0xc8641e, shirt: 0xe8d9a0, hair: 0x2a1a12, skin: 0xc79a76, hairStyle: "crop", cap: 0xf0b020 },
   engineer: { suit: 0x2e3a48, shirt: 0x7ad0e0, hair: 0x1a1a22, skin: 0xd5a585, hairStyle: "bob" },
+  // rumpled gray suit, loosened magenta tie: the man who quit and kept the suit
+  dancer: { suit: 0x5a5d63, shirt: 0xe6e0d0, hair: 0x14110f, skin: 0xd9a882, tie: 0xc24a8a, hairStyle: "slick" },
   visitor: { suit: 0x6e6858, shirt: 0xc9d2b8, hair: 0x2b2018, skin: 0xd5a585, tie: 0x6a3a3a, stripe: 0xd8d0a0, hairStyle: "slick" },
 };
 const VISITOR_HAIR: Hair[] = ["slick", "crop", "bob", "slick", "long"];
@@ -715,7 +718,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       return r;
     };
 
-    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0) => {
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string) => {
       const sitting = pose === "sit";
       const kneeling = pose === "kneel";
       const p = r.group.position;
@@ -820,6 +823,34 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         return;
       }
       p.y = sneak ? -0.3 : moving ? Math.abs(Math.sin(r.phase)) * 0.03 : 0;
+      if (dance && !moving) {
+        const td = performance.now() / 1000;
+        const beat = dance === "sway" ? 1.1 : dance === "twist" ? 3.0 : 2.2;
+        const s = Math.sin(td * beat * Math.PI), c2 = Math.cos(td * beat * Math.PI);
+        if (dance === "shuffle") {
+          r.legL.rotation.x = s * 0.5; r.legR.rotation.x = -s * 0.5;
+          r.kneeL.rotation.x = 0.3 + Math.max(0, s) * 0.6; r.kneeR.rotation.x = 0.3 + Math.max(0, -s) * 0.6;
+          r.armL.rotation.x = -s * 0.9; r.armR.rotation.x = s * 0.9;
+          r.elbowL.rotation.x = r.elbowR.rotation.x = -1.0;
+          r.torso.rotation.y = s * 0.3; r.torso.rotation.z = c2 * 0.08;
+          p.y = Math.abs(s) * 0.07;
+        } else if (dance === "sway") {
+          r.legL.rotation.z = s * 0.12; r.legR.rotation.z = s * 0.12;
+          r.kneeL.rotation.x = r.kneeR.rotation.x = 0.2 + Math.abs(s) * 0.2;
+          r.armL.rotation.x = -2.4 + s * 0.4; r.armR.rotation.x = -2.4 - s * 0.4;
+          r.elbowL.rotation.x = r.elbowR.rotation.x = -0.3;
+          r.torso.rotation.z = s * 0.2; r.head.rotation.z = -s * 0.15;
+          p.y = Math.abs(c2) * 0.03;
+        } else {
+          r.legL.rotation.x = 0.2; r.legR.rotation.x = -0.2;
+          r.kneeL.rotation.x = r.kneeR.rotation.x = 0.5 + Math.abs(s) * 0.3;
+          r.armL.rotation.x = -1.2; r.armR.rotation.x = -1.2;
+          r.armL.rotation.z = 0.5 + c2 * 0.3; r.armR.rotation.z = -0.5 - c2 * 0.3;
+          r.elbowL.rotation.x = r.elbowR.rotation.x = -0.8;
+          r.torso.rotation.y = s * 0.7; r.head.rotation.y = -s * 0.4;
+          p.y = -0.08 + Math.abs(c2) * 0.05;
+        }
+      }
     };
 
     // ---- input ----
@@ -868,11 +899,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const p = propsRef.current;
       syncProps([...(p.fixtures ?? []), ...(p.props ?? [])]);
       const seen = new Set<string>(["__player"]);
-      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance);
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);
-        animate(r, dt, n.pose);
+        // Toru dances at every stop, and copies the player's dance when they dance too
+        animate(r, dt, n.pose, undefined, 0, 0, 0, 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : undefined);
       }
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       const pp = rigs.get("__player")!.group.position;

@@ -6,11 +6,31 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance"; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
 export const DIALOGUES: Record<string, Dialogue> = {
+  dancer: {
+    title: "TORU UTSUMI",
+    portrait: "Dancer",
+    nodes: {
+      start: {
+        mood: "happy",
+        text: "Oh! A new face. I used to sit up on 40, in the cubicles. Now the building is my floor. Dance with me?",
+        replies: [
+          { label: "Dance with him.", next: "dancing", action: "dance" },
+          { label: "Leave a tip. (ƒ20)", next: "tipped", action: "tip" },
+          { label: "Why did you quit?", next: "quit" },
+          { label: "Never mind.", next: null },
+        ],
+      },
+      quit: { mood: "happy", text: "Nobody ever danced at that desk. Mr. Pablo noticed. He gave me a little apartment upstairs. I work for tips, and for the music.", replies: [{ label: "Dance with him.", next: "dancing", action: "dance" }, { label: "Back.", next: "start" }] },
+      dancing: { mood: "happy", text: "Yes! Follow my lead. Move around and I will follow you, too.", replies: [{ label: "Thanks.", next: null }] },
+      tipped: { mood: "happy", text: "Arigato! The best money I have ever made.", replies: [{ label: "Dance with him.", next: "dancing", action: "dance" }, { label: "Bye.", next: null }] },
+      nocash: { mood: "nervous", text: "No worries. Dancing is free. The tips are just for ramen.", replies: [{ label: "Dance with him.", next: "dancing", action: "dance" }, { label: "Bye.", next: null }] },
+    },
+  },
   receptionist: {
     title: "MARA CHEN · RECEPTION",
     portrait: "Reception",
