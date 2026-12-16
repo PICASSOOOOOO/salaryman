@@ -33,7 +33,7 @@ export function voiceFor(id: string): Voice {
   if (KNOWN[id]) return KNOWN[id];
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return { pitch: 100 + (h % 260), speed: 0.8 + ((h >> 4) % 80) / 100, wave: WAVES[(h >> 8) % WAVES.length], mood: "neutral" };
+  return { pitch: 100 + (h % 260), speed: 0.8 + ((h >> 4) % 80) / 100, wave: WAVES[(h >>> 8) % WAVES.length] ?? "triangle", mood: "neutral" };
 }
 /** The dialogue moods used in the sim, mapped onto murmur moods. */
 export function moodFor(m: string | undefined): Mood | undefined {
@@ -56,7 +56,7 @@ function syllable(ctx: AudioContext, out: AudioNode, t: number, ch: string, v: V
   const vowel = VK.includes(lower) ? lower : VK[code % 5];
   const f = v.pitch * Math.pow(2, (m.semi + semi) / 12);
   const osc = ctx.createOscillator();
-  osc.type = v.wave;
+  osc.type = v.wave ?? "triangle";
   osc.frequency.setValueAtTime(f * 1.04, t);
   osc.frequency.exponentialRampToValueAtTime(f, t + dur * 0.4);
   const g = ctx.createGain();

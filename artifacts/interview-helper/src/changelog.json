@@ -3360,5 +3360,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v42.3",
+    "date": "2026-12-16",
+    "commitHash": "be1edf939d48a37c055ab76bb69c50074bb52ba2",
+    "changes": [
+      "SALARYMAN: natural boxer's stance on right click; guard never sticks"
+    ]
   }
 ]

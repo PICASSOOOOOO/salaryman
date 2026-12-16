@@ -10,6 +10,10 @@ function audio(): AudioContext | null {
   if (muted || typeof window === "undefined") return null;
   const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
+  // browsers refuse to start sound before the player has clicked, tapped or pressed a key: wait for that instead of
+  // creating a context that only logs a warning
+  const act = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  if (!ctx && act && !act.hasBeenActive) return null;
   if (!ctx) {
     ctx = new Ctor();
     master = ctx.createGain();
