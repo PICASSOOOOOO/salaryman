@@ -59,6 +59,8 @@ export type LobbyCanvasProps = {
   /** A name tag floating above the thing the player stands near. */
   labelAt?: { text: string; x: number; y: number } | null;
   focusRect?: { x0: number; x1: number; y0: number; y1: number } | null;
+  /** When set, the camera travels here to watch (a shop at work) instead of following the player. */
+  watch?: { x: number; y: number } | null;
   className?: string;
   ariaLabel?: string;
 };

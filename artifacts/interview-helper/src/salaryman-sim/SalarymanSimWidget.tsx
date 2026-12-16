@@ -33,7 +33,7 @@ import { loadSimSettings, saveSimSettings, setPaintLevel } from "./settings";
 import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
-import { CLINIC_FLOOR_ID, CLINIC_SPAWN, PLATE, isOpenTowerFloor, suiteKey } from "./data/tower-floors";
+import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
 import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { sfx } from "./audio/sfx";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
@@ -70,6 +70,8 @@ import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
 import { combatTick, strike, weaponFor } from "./engine/combat";
+import { errandFor, type AppNotice, type Errand } from "./data/errands";
+import { SimBell } from "./ui/SimBell";
 import { ARTIFICIAL_HEART_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
 import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
@@ -213,8 +215,15 @@ export default function SalarymanSimWidget() {
     return () => window.clearInterval(t);
   }, []);
   /** What the radar marks on this floor: exits (elevators, stairs, the street doors) and every business door. */
+  // ---- errands: work done for you by the tower's shops (the same people run the widgets) ----
+  const sessionStart = useRef(Date.now());
+  const [errands, setErrands] = useState<Errand[]>(() => { try { return JSON.parse(localStorage.getItem("salaryman.errands") ?? "[]") as Errand[]; } catch { return []; } });
+  useEffect(() => { try { localStorage.setItem("salaryman.errands", JSON.stringify(errands.slice(0, 40))); } catch { /* storage full */ } }, [errands]);
+  const [waypoint, setWaypoint] = useState<{ floorId: string; x: number; y: number; shop: string } | null>(null);
+  const [watch, setWatch] = useState<{ x: number; y: number } | null>(null);
   const radarPois = useMemo((): RadarPoi[] => {
     const out: RadarPoi[] = [];
+    if (waypoint && waypoint.floorId === floorData.id.replace("floor-", "")) out.push({ x: waypoint.x, y: waypoint.y, kind: "waypoint", label: waypoint.shop });
     for (const p of floorData.props ?? []) {
       if (p.interaction === "lift") out.push({ x: p.x, y: p.y, kind: "elevator", label: p.id.startsWith("lift-e") || /^E\d/.test(p.id) ? undefined : "SVC" });
       else if (p.interaction === "stairs") out.push({ x: p.x, y: p.y, kind: "stairs", label: "STAIRS" });
@@ -224,7 +233,7 @@ export default function SalarymanSimWidget() {
     }
     for (const n of floorNpcs) out.push({ x: n.x, y: n.y, kind: n.type === "shop" ? "shop" : n.type === "office" ? "office" : "service", label: n.name.toUpperCase().slice(0, 14) });
     return out;
-  }, [floorData, floorNpcs]);
+  }, [floorData, floorNpcs, waypoint]);
   const [identity, setIdentity] = useState<PlayerCharacter | null>(saved?.character ?? null);
   const [origin, setOrigin] = useState<Origin>(saved?.origin ?? DEFAULT_ORIGIN);
   const originRef = useRef(origin);
@@ -804,7 +813,8 @@ export default function SalarymanSimWidget() {
               else if (shop) {
                 const who = counterPerson(shop.businessId, new Date().getHours());
                 if (who) registerPortrait(who.id, who.face);
-                openDialogue("shopkeeper", { manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: shop.name.toUpperCase(), who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+                const job = errands.find((e) => e.shop === shop.name);
+                openDialogue("shopkeeper", { ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: shop.name.toUpperCase(), who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
               else {
                 // they stop to talk, and can tell you where they were going
@@ -1030,6 +1040,70 @@ export default function SalarymanSimWidget() {
     setNotice(text);
     window.setTimeout(() => setNotice(""), 2400);
   }, []);
+  // the bell: poll the app's notifications; each one becomes work a shop did for you
+  useEffect(() => {
+    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+    let stop = false;
+    const pull = async () => {
+      try {
+        const res = await fetch(`${base}api/notifications`, { credentials: "include" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { notifications?: AppNotice[] };
+        if (stop) return;
+        setErrands((prev) => {
+          const known = new Set(prev.map((e) => e.id));
+          const fresh = (data.notifications ?? []).filter((n) => !known.has(n.id)).map((n) => errandFor(n, sessionStart.current));
+          if (!fresh.length) return prev;
+          const live = fresh.find((e) => e.live);
+          if (live) { sfx.knock(); flash(`🔔 ${live.shop.toUpperCase()} · ${live.title.toUpperCase()}`); }
+          return [...fresh, ...prev].sort((a, b) => b.at - a.at).slice(0, 40);
+        });
+      } catch { /* offline: try again later */ }
+    };
+    void pull();
+    const t = window.setInterval(pull, 45_000);
+    return () => { stop = true; window.clearInterval(t); };
+  }, [flash]);
+  /** Where a shop's head worker stands (the lobby, where every business is now). */
+  const shopSpot = useCallback((name: string) => {
+    const l = LOBBY_SHOPS.find((s) => s.name === name);
+    if (!l) return null;
+    const [x, y] = shopFit(unitGeom(l.index, PLATE.lobbyEdges), l.name).keeper;
+    return { floorId: "01", x, y };
+  }, []);
+  const errandWaypoint = useCallback((e: Errand) => {
+    const s = shopSpot(e.shop);
+    if (!s) { flash("THAT SHOP IS NOT IN THE TOWER YET"); return; }
+    setWaypoint({ ...s, shop: e.shop.toUpperCase() });
+    flash(`WAYPOINT · ${e.shop.toUpperCase()} · LOBBY`);
+  }, [flash, shopSpot]);
+  const errandWatch = useCallback((e: Errand) => {
+    const s = shopSpot(e.shop);
+    if (!s) { flash("THAT SHOP IS NOT IN THE TOWER YET"); return; }
+    setWaypoint({ ...s, shop: e.shop.toUpperCase() });
+    if (floorIdRef.current !== "01") { flash(`THEY WORK IN THE LOBBY · WAYPOINT SET`); return; }
+    setWatch({ x: s.x, y: s.y });
+    flash(`WATCHING ${e.shop.toUpperCase()} · ANY KEY OR TAP TO COME BACK`);
+  }, [flash, shopSpot]);
+  // any key, tap, wheel or a real mouse move brings the camera back to you
+  useEffect(() => {
+    if (!watch) return;
+    const since = Date.now();
+    let moved = 0;
+    const back = () => { if (Date.now() - since > 500) setWatch(null); };
+    const onMove = (ev: PointerEvent) => { moved += Math.abs(ev.movementX) + Math.abs(ev.movementY); if (moved > 40) back(); };
+    window.addEventListener("keydown", back); window.addEventListener("pointerdown", back); window.addEventListener("wheel", back); window.addEventListener("pointermove", onMove);
+    return () => { window.removeEventListener("keydown", back); window.removeEventListener("pointerdown", back); window.removeEventListener("wheel", back); window.removeEventListener("pointermove", onMove); };
+  }, [watch]);
+  // reaching the waypoint clears it
+  useEffect(() => {
+    if (!waypoint) return;
+    const t = window.setInterval(() => {
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      if (me && floorIdRef.current === waypoint.floorId && Math.abs(me.x - waypoint.x) + Math.abs(me.y - waypoint.y) <= 3) { setWaypoint(null); flash(`ARRIVED · ${waypoint.shop}`); }
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [waypoint, flash]);
   // XP for playing: a little for every real minute you are up and about
   useEffect(() => {
     const t = window.setInterval(() => { if (Date.now() - lastInputAt.current < 60_000) setXp((x) => x + XP_PER_ACTIVE_MINUTE); }, 60_000);
@@ -1568,6 +1642,7 @@ export default function SalarymanSimWidget() {
           zoom={cabin ? zoom * 1.5 : zoom}
           labelAt={nearLabel && nearAt ? { text: nearLabel, ...nearAt } : null}
           focusRect={cabin}
+          watch={watch}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
@@ -1662,6 +1737,7 @@ export default function SalarymanSimWidget() {
       <SimControls onQuickSlot={quickSlot} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
+      <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
       {menuOpen && <SimMenu level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
       {hitAt > 0 && Date.now() - hitAt < 600 && <HitFlash key={hitAt} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}

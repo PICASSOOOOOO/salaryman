@@ -151,7 +151,7 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
         aria-label="SUITCASE"
         onPointerDown={(e) => { e.preventDefault(); onSuitcase?.(); }}
         className="grid touch-none place-items-center rounded-full"
-        style={{ position: "absolute", right: 100, bottom: 0, width: 56, height: 56, background: "#000", boxShadow: "inset 0 0 0 60px #000", border: `2px solid ${amber}`, color: amber }}
+        style={{ position: "absolute", right: 100, bottom: 0, width: 56, height: 56, background: "#000", boxShadow: `0 0 0 2px ${amber}, 0 0 12px rgba(0,0,0,.8)`, border: "none", color: amber }}
       >{Icon.case}</button>
       {(["SECONDARY", "PRIMARY"] as const).map((slot) => {
         const i = slot === "PRIMARY" ? 0 : 1;
@@ -167,7 +167,7 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
             aria-label={item ?? `${slot.toLowerCase()} slot, empty`}
             onPointerDown={(e) => { e.preventDefault(); onPick(i); }}
             className="grid touch-none select-none place-items-center rounded-full"
-            style={{ position: "absolute", ...(i === 0 ? { right: 0, bottom: 0 } : { right: 76, bottom: 58 }), width: size, height: size, background: "#000", backgroundColor: "#000", border: `2px solid ${amber}`, outline: on ? "2px solid #fff0c6" : "none", outlineOffset: 2, color: on ? "#fff0c6" : amber, boxShadow: `inset 0 0 0 ${size}px #000${on ? ", 0 0 10px rgba(255,240,198,.35)" : ""}` }}
+            style={{ position: "absolute", ...(i === 0 ? { right: 0, bottom: 0 } : { right: 76, bottom: 58 }), width: size, height: size, background: "#000", backgroundColor: "#000", border: "none", color: on ? "#fff0c6" : amber, boxShadow: `0 0 0 2px ${amber}${on ? ", 0 0 0 4px #000, 0 0 0 6px #fff0c6" : ""}, 0 0 12px rgba(0,0,0,.8)` }}
           >
             {pocketIcon(item)}
           </button>

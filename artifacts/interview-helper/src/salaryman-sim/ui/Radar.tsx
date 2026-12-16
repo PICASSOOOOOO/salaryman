@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useDevice } from "./device";
 
-export type RadarPoi = { x: number; y: number; kind: "elevator" | "stairs" | "entrance" | "shop" | "service" | "office" | "vacant" | "machine"; label?: string };
+export type RadarPoi = { x: number; y: number; kind: "elevator" | "stairs" | "entrance" | "shop" | "service" | "office" | "vacant" | "machine" | "waypoint"; label?: string };
 export type RadarPerson = { x: number; y: number; hostile?: boolean; role?: string };
 
 const COLOR: Record<RadarPoi["kind"], string> = {
   elevator: "#35ff6a", stairs: "#35ff6a", entrance: "#35ff6a",
-  shop: "#ff3df2", service: "#00e5ff", office: "#ffb347", vacant: "#6b6b6b", machine: "#9a9a9a",
+  shop: "#ff3df2", service: "#00e5ff", office: "#ffb347", vacant: "#6b6b6b", machine: "#9a9a9a", waypoint: "#ff3df2",
 };
 
 /**
@@ -48,9 +48,9 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
             <defs>
               <clipPath id="radar-clip"><circle cx={size / 2} cy={size / 2} r={r} /></clipPath>
               {/* glass: the plan bends near the rim like looking through a lens */}
-              <filter id="radar-lens" x="0" y="0" width="100%" height="100%">
+              <filter id="radar-lens" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
                 <feImage href={lens} result="map" x="0" y="0" width={size} height={size} preserveAspectRatio="none" />
-                <feDisplacementMap in="SourceGraphic" in2="map" scale={size * 0.16} xChannelSelector="R" yChannelSelector="G" />
+                <feDisplacementMap in="SourceGraphic" in2="map" scale={size * 0.1} xChannelSelector="R" yChannelSelector="G" />
               </filter>
               <radialGradient id="radar-glass" cx="38%" cy="32%" r="75%">
                 <stop offset="0%" stopColor="#ffffff" stopOpacity="0.16" />
@@ -63,11 +63,19 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
             <g filter="url(#radar-lens)">
             {/* the map turns so the way you are going is always up */}
             <g style={{ transform: `rotate(${-turn}deg)`, transformOrigin: `${size / 2}px ${size / 2}px`, transition: "transform 0.35s ease-out" }}>
-              {plan && rows && <image href={plan} x={size / 2 - px * s} y={size / 2 - py * s} width={rows[0].length * s} height={rows.length * s} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />}
+              {plan && rows && <image href={plan} x={size / 2 - px * s} y={size / 2 - py * s} width={rows[0].length * s} height={rows.length * s} preserveAspectRatio="none"  />}
               {[0.33, 0.66].map((f) => <circle key={f} cx={size / 2} cy={size / 2} r={r * f} fill="none" stroke="rgba(255,179,71,.25)" />)}
               <path d={`M${size / 2} 4V${size - 4}M4 ${size / 2}H${size - 4}`} stroke="rgba(255,179,71,.15)" />
               {pois.map((p, i) => {
-                const q = at(p.x, p.y);
+                const q0 = at(p.x, p.y);
+                if (p.kind === "waypoint") {
+                  // a waypoint is always shown: inside the ring where it is, or pinned to the rim pointing at it
+                  const dx = q0.cx - size / 2, dy = q0.cy - size / 2, d = Math.hypot(dx, dy) || 1;
+                  const lim = r - 7, k = d > lim ? lim / d : 1;
+                  const wx = size / 2 + dx * k, wy = size / 2 + dy * k;
+                  return <g key={i}><circle cx={wx} cy={wy} r="5" fill="none" stroke="#ff3df2" strokeWidth="2" /><circle cx={wx} cy={wy} r="1.8" fill="#ff3df2" /></g>;
+                }
+                const q = q0;
                 if (!q.inside) return null;
                 // the plan itself shows the rooms; only exits keep a marker
                 if (!(p.kind === "elevator" || p.kind === "stairs" || p.kind === "entrance")) return null;
@@ -102,23 +110,26 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
 function planImage(rows?: readonly string[]): string | null {
   if (!rows || !rows.length || typeof document === "undefined") return null;
   const w = rows[0].length, h = rows.length;
-  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  // drawn big (8 px a tile) so the lines stay crisp on high-resolution screens
+  const S = 8;
+  const cv = document.createElement("canvas"); cv.width = w * S; cv.height = h * S;
   const c = cv.getContext("2d");
   if (!c) return null;
-  const img = c.createImageData(w, h);
+  c.fillStyle = "#12141c"; c.fillRect(0, 0, w * S, h * S);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const ch = rows[y][x], i = (y * w + x) * 4;
-    const [r, g, b, a] = ch === "#" ? [214, 190, 140, 235] : ch === "+" ? [62, 200, 255, 255] : [18, 20, 28, 255];
-    img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = a;
+    const ch = rows[y][x];
+    if (ch === "#") { c.fillStyle = "#d6be8c"; c.fillRect(x * S + S * 0.3, y * S + S * 0.3, S * 0.4, S * 0.4);
+      if (rows[y][x + 1] === "#") c.fillRect(x * S + S * 0.3, y * S + S * 0.3, S, S * 0.4);
+      if (rows[y + 1]?.[x] === "#") c.fillRect(x * S + S * 0.3, y * S + S * 0.3, S * 0.4, S); }
+    else if (ch === "+") { c.fillStyle = "#3ec8ff"; c.fillRect(x * S + S * 0.2, y * S + S * 0.2, S * 0.6, S * 0.6); }
   }
-  c.putImageData(img, 0, 0);
   return cv.toDataURL();
 }
 
 /** A lens map for the glass: no shift in the middle, a growing pull toward the center near the rim. */
 function lensMap(size: number): string {
   if (typeof document === "undefined") return "";
-  const n = 64;
+  const n = 256;
   const cv = document.createElement("canvas"); cv.width = n; cv.height = n;
   const c = cv.getContext("2d");
   if (!c) return "";
@@ -126,7 +137,7 @@ function lensMap(size: number): string {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const dx = (x + 0.5) / n * 2 - 1, dy = (y + 0.5) / n * 2 - 1;
     const d = Math.min(1, Math.hypot(dx, dy));
-    const k = Math.pow(Math.max(0, d - 0.55) / 0.45, 2); // only the outer ring bends
+    const k = Math.pow(Math.max(0, d - 0.86) / 0.14, 2); // only a thin ring at the very edge bends
     const i = (y * n + x) * 4;
     img.data[i] = Math.round(128 - dx * k * 127);
     img.data[i + 1] = Math.round(128 - dy * k * 127);

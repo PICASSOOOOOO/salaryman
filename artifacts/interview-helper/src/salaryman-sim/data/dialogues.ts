@@ -265,6 +265,8 @@ function pickLine(text: string | string[], seed: string): string {
 const BYE = /goodbye|bye\.|never mind|carry on|just (looking|browsing)|nothing, thanks|not now|understood\.$/i;
 /** Where someone is going, asked of anyone. */
 const WHERE: DialogueNode = { mood: "professional", text: "{where}", replies: [] };
+/** A shop that has done work for you remembers you, like an old customer. */
+const ERRAND: DialogueNode = { mood: "happy", text: "{errand}", replies: [] };
 
 /**
  * A conversation never dead-ends: answers lead back to the other questions ("Ask something else") until you say goodbye,
@@ -286,12 +288,13 @@ export function dialogueNode(key: string, node: string, vars: Record<string, str
     return { title: fillBye(dialogue.title), portrait: vars.portrait || dialogue.portrait, script: pickLine(FAREWELL.text, `${key}:bye:${vars.who ?? ""}`), mood: FAREWELL.mood, replies: FAREWELL.replies };
   }
   const again = node === "__again";
-  const n = node === "__where" && vars.where ? WHERE : again ? dialogue.nodes.start : dialogue.nodes[node] ?? dialogue.nodes.start;
+  const n = node === "__errand" && vars.errand ? ERRAND : node === "__where" && vars.where ? WHERE : again ? dialogue.nodes.start : dialogue.nodes[node] ?? dialogue.nodes.start;
   const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
   const isStart = n === dialogue.nodes.start;
   // a closing answer on a later node says goodbye; "Back." style links to the top skip the introduction
   let replies: DialogueReply[] = n.replies.map((r) => (!isStart && r.next === null && !r.action && !BYE.test(r.label) ? { ...r, next: "__bye" } : r.next === "start" ? { ...r, next: "__again" } : r));
   if (isStart) {
+    if (vars.errand) replies = [{ label: "About the job you did for me.", next: "__errand" }, ...replies];
     if (vars.where) replies = [...replies.filter((r) => !BYE.test(r.label) && r.next !== null || r.action), { label: "Where are you headed?", next: "__where" }, ...replies.filter((r) => r.next === null && !r.action)];
   } else if (!replies.some((r) => r.next === "__again")) {
     replies = [{ label: "Ask something else.", next: "__again" }, ...replies];

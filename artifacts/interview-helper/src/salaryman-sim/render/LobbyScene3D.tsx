@@ -615,7 +615,8 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const sleeveU = new THREE.CylinderGeometry(0.056, 0.048, 0.3, 16);
   const sleeveL = new THREE.CylinderGeometry(0.047, 0.04, 0.29, 16);
   const mkArm = (sx: number) => {
-    const shoulder = pivot(torso, sx * 0.29 * w, 0.52 - (sx < 0 ? 0.035 : 0));
+    // shoulders sit in the jacket, not out past it: arms hang close to the body
+    const shoulder = pivot(torso, sx * 0.255 * w, 0.52 - (sx < 0 ? 0.02 : 0));
     mk(sleeveU, suit, 0, -0.15, 0, shoulder);
     const elbow = pivot(shoulder, 0, -0.3);
     mk(new THREE.SphereGeometry(0.05, 8, 6), suit, 0, 0, 0, elbow);
@@ -1101,26 +1102,32 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       }
       const k = Math.sin(r.phase);
       const c = Math.cos(r.phase);
-      const sw = moving ? (sneak ? 0.3 : 0.5) : 0;
+      // a business walk (Wall Street at 9 a.m.): upright, an efficient stride, arms close and swinging from the shoulder
+      // with the forearm lagging, shoulders countering the hips, a soft double bob per stride, the head held level
+      const sw = moving ? (sneak ? 0.28 : 0.4) : 0;
       const carry = (r.group.userData.carry as number) ?? 1;
       const t = performance.now() / 1000;
       // reset anything a dance or stance bent sideways, then relax: loose arms, weight shifting from foot to foot
-      r.armL.rotation.z = 0.05; r.armR.rotation.z = -0.05; r.legL.rotation.z = r.legR.rotation.z = 0; r.head.rotation.z = 0;
+      r.armL.rotation.z = 0.035; r.armR.rotation.z = -0.035; r.legL.rotation.z = r.legR.rotation.z = 0; r.head.rotation.z = 0;
       const shift = moving ? 0 : Math.sin(t * 0.7 + r.phase);
       r.legL.rotation.x = k * sw;
       r.legR.rotation.x = -k * sw;
       const crouch = sneak ? 0.8 : 0;
-      r.kneeL.rotation.x = 0.06 + crouch + (moving ? 0.75 * Math.max(0, -c) : 0);
-      r.kneeR.rotation.x = 0.06 + crouch + (moving ? 0.75 * Math.max(0, c) : 0);
-      r.armL.rotation.x = -k * sw * 0.8 + (moving ? 0 : 0.03 * shift);
-      r.armR.rotation.x = k * sw * 0.8 * carry - (moving ? 0 : 0.03 * shift);
-      r.elbowL.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, k) : 0));
-      r.elbowR.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, -k) : 0)) - (carry < 1 ? 0.3 : 0);
-      r.torso.rotation.y = moving ? -k * 0.12 : 0;
-      r.torso.rotation.z = moving ? 0.02 : 0.02 + shift * 0.025;
-      r.torso.rotation.x = sneak ? 0.55 : moving ? 0.08 : 0.01;
-      r.torso.scale.y = 1 + Math.sin(t * 1.8 + r.phase) * 0.008;
-      r.head.rotation.y = moving ? k * 0.05 : Math.sin(t * 0.6 + p.x) * 0.25;
+      // the knee folds only while that leg swings through, then straightens for the heel strike
+      r.kneeL.rotation.x = 0.04 + crouch + (moving ? 0.55 * Math.max(0, -c) * Math.max(0, -k + 0.3) : 0);
+      r.kneeR.rotation.x = 0.04 + crouch + (moving ? 0.55 * Math.max(0, c) * Math.max(0, k + 0.3) : 0);
+      const lag = Math.sin(r.phase - 0.45);
+      r.armL.rotation.x = -k * sw * 0.6 + (moving ? 0 : 0.02 * shift);
+      r.armR.rotation.x = k * sw * 0.6 * carry - (moving ? 0 : 0.02 * shift);
+      r.elbowL.rotation.x = -(0.14 + (moving ? 0.22 * Math.max(0, lag) : 0));
+      r.elbowR.rotation.x = -(0.14 + (moving ? 0.22 * Math.max(0, -lag) : 0)) - (carry < 1 ? 0.3 : 0);
+      r.torso.rotation.y = moving ? -k * 0.06 : 0;
+      r.torso.rotation.z = moving ? k * 0.015 : 0.01 + shift * 0.015;
+      r.torso.rotation.x = sneak ? 0.55 : moving ? 0.035 : 0.0;
+      r.torso.scale.y = 1 + Math.sin(t * 1.6 + r.phase) * 0.006;
+      // the head stays level and forward while walking (eyes on the destination); idle, a slow look around
+      r.head.rotation.y = moving ? -r.torso.rotation.y * 0.8 : Math.sin(t * 0.5 + p.x) * 0.22;
+      r.head.rotation.x = moving ? -0.03 : 0;
       if (hop > 0) {
         // airborne: tuck knees, arms up, a little lean
         const a = Math.sin(hop * Math.PI);
@@ -1130,7 +1137,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         p.y = a * 0.7;
         return;
       }
-      p.y = sneak ? -0.3 : moving ? Math.abs(Math.sin(r.phase)) * 0.03 : 0;
+      p.y = sneak ? -0.3 : moving ? Math.abs(Math.sin(r.phase)) * 0.018 : 0;
       if (dance && !moving) {
         const td = performance.now() / 1000;
         const beat = dance === "sway" ? 1.1 : dance === "twist" ? 3.0 : 2.2;
@@ -1202,6 +1209,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     let raf = 0;
     let last = performance.now();
     let yaw = (propsRef.current.viewQuarter ?? 0) * (Math.PI / 2);
+    // the camera's center eases between the player and whatever it is sent to watch
+    const camC = new THREE.Vector3();
+    let camReady = false;
     let fpsFrames = 0, fpsAt = performance.now(), liftAt = 0;
     const loop = (now: number) => {
       fpsFrames++;
@@ -1277,8 +1287,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const portrait = Math.max(1, host.clientHeight / Math.max(1, host.clientWidth));
       const dist = (10.5 * Math.pow(portrait, 0.85)) / Math.max(0.5, p.zoom);
       const back = dist * 0.5; // high 3/4 angle, Zelda-style
-      camera.position.set(pp.x - Math.sin(yaw) * back, dist * 1.0, pp.z + Math.cos(yaw) * back);
-      camera.lookAt(pp.x, 0.6, pp.z);
+      {
+        const w = propsRef.current.watch;
+        const tx = w ? w.x + 0.5 : pp.x, tz = w ? w.y + 0.5 : pp.z;
+        if (!camReady) { camC.set(tx, 0, tz); camReady = true; }
+        const k = Math.min(1, dt * (w ? 1.6 : 4));
+        camC.x += (tx - camC.x) * k; camC.z += (tz - camC.z) * k;
+      }
+      camera.position.set(camC.x - Math.sin(yaw) * back, dist * 1.0, camC.z + Math.cos(yaw) * back);
+      camera.lookAt(camC.x, 0.6, camC.z);
       {
         const la = propsRef.current.labelAt;
         if (la) {
@@ -1311,7 +1328,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const pl = propsRef.current.player;
       if (pl && propsRef.current.floorRows && W === PLATE.width && H === PLATE.height) {
         const lobbyPlan = propsRef.current.floorRows[H - 1]?.[Math.floor(W / 2)] === ".";
-        const want = propsRef.current.focusRect ?? roomAt(pl.x, pl.y, lobbyPlan ? PLATE.lobbyEdges : PLATE.upperEdges);
+        const wt = propsRef.current.watch;
+        const want = propsRef.current.focusRect ?? roomAt(wt ? wt.x : pl.x, wt ? wt.y : pl.y, lobbyPlan ? PLATE.lobbyEdges : PLATE.upperEdges);
         if (!viewRect) viewRect = { ...want };
         const k = Math.min(1, dt * 2.2);
         viewRect.x0 += (want.x0 - viewRect.x0) * k; viewRect.x1 += (want.x1 - viewRect.x1) * k;
