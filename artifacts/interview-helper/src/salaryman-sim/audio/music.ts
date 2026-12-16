@@ -23,6 +23,7 @@ let nextBar = 0;
 let barIndex = 0;
 let keyRoot = 45; // A2
 let starting = false;
+let muffle: BiquadFilterNode | null = null;
 let on = false;
 
 const preset = (id: string) => vaEngine.presets.find((p) => p.id === id)!;
@@ -30,7 +31,12 @@ const preset = (id: string) => vaEngine.presets.find((p) => p.id === id)!;
 async function build(ctx: AudioContext): Promise<Voices> {
   bus = ctx.createGain();
   bus.gain.value = 0;
-  bus.connect(ctx.destination);
+  // through a wall the music loses its highs (muffled); in the same room the filter opens all the way
+  muffle = ctx.createBiquadFilter();
+  muffle.type = "lowpass";
+  muffle.frequency.value = 18000;
+  bus.connect(muffle);
+  muffle.connect(ctx.destination);
   const make = (id: string) => vaEngine.create({ context: ctx, output: bus!, patch: { presetId: id, params: preset(id).params } });
   return { pad: await make("warm-pad"), bass: await make("sub-bass"), pluck: await make("pluck") };
 }
@@ -80,6 +86,11 @@ export const music = {
     } finally {
       starting = false;
     }
+  },
+  /** 0 (clear, same room) to 1 (heavy wall between): how muffled the radio sounds. */
+  setMuffle(amount: number) {
+    const ctx = simAudio();
+    if (muffle && ctx) muffle.frequency.setTargetAtTime(18000 * Math.pow(1 - Math.max(0, Math.min(1, amount)), 2) + 350, ctx.currentTime, 0.4);
   },
   /** 0 to 1, how loud the radio is for the listener right now. */
   setLevel(level: number) {

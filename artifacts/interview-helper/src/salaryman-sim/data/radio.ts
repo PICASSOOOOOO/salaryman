@@ -14,13 +14,15 @@ export const RADIO_RANGE = 60;
 /** 0 to 1: how loud the radio sounds to a listener. Silent on other floors and past its range. */
 export function radioLoudness(floorId: string, x: number, y: number): number {
   if (floorId !== RADIO_TILE.floorId) return 0;
-  // a radio plays for its own room only: walls and doors keep the music in
-  if (!sameRoom({ x, y }, RADIO_TILE)) return 0;
   const d = Math.hypot(x - RADIO_TILE.x, y - RADIO_TILE.y);
   if (d >= RADIO_RANGE) return 0;
   const k = 1 - d / RADIO_RANGE;
-  return k * k;
+  // like Metal Gear Solid: through a wall you still hear it, just quieter and muffled (see radioMuffle)
+  return sameRoom({ x, y }, RADIO_TILE) ? k * k : k * k * 0.35;
 }
+
+/** 0 in the radio's own room, 0.8 through a wall: how muffled it sounds. */
+export const radioMuffle = (x: number, y: number) => (sameRoom({ x, y }, RADIO_TILE) ? 0 : 0.8);
 
 export type Broadcast = { kind: "ad" | "news"; line: string };
 

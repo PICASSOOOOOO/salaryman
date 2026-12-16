@@ -57,7 +57,7 @@ import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFA
 import { angleDelta, twistStep } from "./engine/gesture";
 import { IDLE_GRACE_MS } from "./data/economy";
 import { hush, moodFor, murmur, voiceFor } from "./audio/murmur";
-import { STATION, radioLoudness } from "./data/radio";
+import { STATION, radioLoudness, radioMuffle } from "./data/radio";
 import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
@@ -514,6 +514,7 @@ export default function SalarymanSimWidget() {
     const timer = window.setInterval(() => {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       music.setLevel(me ? radioLoudness(floorId, me.x, me.y) : 0);
+      if (me) music.setMuffle(radioMuffle(me.x, me.y));
     }, 250);
     return () => window.clearInterval(timer);
   }, [radioOn, simSettings.muted, floorId]);

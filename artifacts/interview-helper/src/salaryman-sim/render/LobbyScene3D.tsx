@@ -399,6 +399,9 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const coreSide = o.x > 81 && o.x < 149;
     g.rotation.y = coreSide ? (o.x < 114 ? -Math.PI / 2 : Math.PI / 2) : o.x < 114 ? Math.PI / 2 : -Math.PI / 2;
   }
+  // wall benches stand with their backs to the walkway wall, the long side running along it
+  if (k === "bench-west") g.rotation.y = Math.PI / 2;
+  if (k === "bench-east") g.rotation.y = -Math.PI / 2;
   const westLift = k.startsWith("elevator-w-");
   if (westLift) g.rotation.y = Math.PI / 2;
   // the core's two banks face each other across the lift lobby: north-bank doors face south and sit on the

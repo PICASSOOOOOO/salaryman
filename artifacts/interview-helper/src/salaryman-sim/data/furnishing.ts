@@ -44,7 +44,6 @@ export function floorFurnishing(floorId: string): SimProp[] {
   for (const [x, y] of [[73, BACK.wall2 + 32], [155, BACK.wall2 + 32], [73, 161], [155, 161]]) out.push(p(`lamp-${x}-${y}`, "lamp", "floorlamp", x, y));
   for (const [k, x] of [64, 86, 142, 164].entries()) out.push(p(`art-${x}`, "art", `wallart-${k % 4}`, x, BACK.wall2 + 1, false));
   for (const [x, y] of [[80, 132], [148, 132]]) out.push(p(`armchair-${x}`, "seating", "chair-south", x, y));
-  for (const x of [63, 166]) out.push(p(`inlay-${x}`, "inlay", x < 114 ? "inlay-magenta" : "inlay-cyan", x, 132, false));
   // the halls are named, like streets: signs hang from the ceiling so nobody gets lost on a floor this big
   const hall = (word: string, x: number, y: number, k: number) => out.push(p(`hallsign-${word}-${k}`, "sign", `hallsign-${word}`, x, y, false));
   hall("north", 114, BACK.wall2 + 11, 0);

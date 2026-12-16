@@ -103,7 +103,11 @@ export function propHalfWidth(sprite: string): number {
 export function isWorldWalkable(world: World, x: number, y: number, entityId?: string): boolean {
   if (!isWalkable(world.floor, x, y)) return false;
   for (const prop of world.props.values()) {
-    if (prop.solid && prop.y === y && Math.abs(prop.x - x) <= propHalfWidth(prop.sprite)) return false;
+    if (!prop.solid) continue;
+    // wall benches run north-south along the walkway wall; everything else that is wide runs east-west
+    const hw = propHalfWidth(prop.sprite);
+    if (prop.sprite === "bench-west" || prop.sprite === "bench-east") { if (prop.x === x && Math.abs(prop.y - y) <= hw) return false; }
+    else if (prop.y === y && Math.abs(prop.x - x) <= hw) return false;
   }
   for (const entity of world.entities.values()) {
     if (entity.id !== entityId && entity.x === x && entity.y === y) return false;
