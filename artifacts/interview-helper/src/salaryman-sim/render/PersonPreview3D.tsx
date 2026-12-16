@@ -22,7 +22,7 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
     if (!host) return;
     const renderer = new THREE.WebGLRenderer({ antialias: false });
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.9;

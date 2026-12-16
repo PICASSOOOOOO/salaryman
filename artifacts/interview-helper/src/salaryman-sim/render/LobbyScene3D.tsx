@@ -642,7 +642,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     renderer.toneMappingExposure = 1.9;
     // shadows from the ceiling lights: one shadow-casting key light hangs at the fixture nearest the player
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
     renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
