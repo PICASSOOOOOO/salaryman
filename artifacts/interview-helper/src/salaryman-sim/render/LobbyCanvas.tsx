@@ -63,6 +63,8 @@ export type LobbyCanvasProps = {
   focusRect?: { x0: number; x1: number; y0: number; y1: number } | null;
   /** When set, the camera travels here to watch (a shop at work) instead of following the player. */
   watch?: { x: number; y: number } | null;
+  /** The marked destination on this floor: a magenta beacon over it, pinned to the screen edge when it is off screen. */
+  waypoint?: { x: number; y: number; label: string } | null;
   className?: string;
   ariaLabel?: string;
 };

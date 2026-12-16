@@ -5,7 +5,7 @@ import { floorBusinessNames } from "../data/tower-floors";
 
 
 /** The building directory: every floor, who is on it, and how many suites stand empty. Basements are staff only. */
-export function DirectoryPanel({ here }: { here: string }) {
+export function DirectoryPanel({ here, onGo }: { here: string; /** tap a lobby business to mark it on the map */ onGo?: (tradeName: string) => void }) {
   const floors = SHADOW_TOWER.floors.map((f) => {
     const names = f.id === "01"
       ? floorBusinessNames("01").map((n) => brandOf(n).name)
@@ -20,9 +20,16 @@ export function DirectoryPanel({ here }: { here: string }) {
             <span>{f.id} · {f.label.toUpperCase()}{f.id === here ? " · YOU ARE HERE" : ""}</span>
             {f.vacant > 0 && <span style={{ color: "#82db93" }}>{f.vacant} FOR RENT</span>}
           </div>
-          {f.names.length > 0 && <div className="mt-0.5 leading-5 text-[#c9a46a]">{f.names.map((n) => n.toUpperCase()).join(" · ")}</div>}
+          {f.id === "01" && onGo ? (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {floorBusinessNames("01").map((n) => (
+                <button key={n} type="button" data-testid={`directory-go-${n}`} onClick={() => onGo(n)} className="px-1.5 py-0.5 tracking-[0.1em]" style={{ background: "#05060a", border: "1px solid #3a2e1c", color: "#c9a46a" }}>{brandOf(n).name.toUpperCase()}</button>
+              ))}
+            </div>
+          ) : f.names.length > 0 && <div className="mt-0.5 leading-5 text-[#c9a46a]">{f.names.map((n) => n.toUpperCase()).join(" · ")}</div>}
         </div>
       ))}
+      {onGo && <div className="tracking-[0.2em] text-[#82db93]">TAP A NAME TO MARK IT ON YOUR MAP</div>}
       <div className="tracking-[0.2em] text-[#7a6a50]">B1–B4 · STAFF ONLY · SERVICE ELEVATOR</div>
     </div>
   );

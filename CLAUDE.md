@@ -317,3 +317,9 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Sitting** is relaxed: arms close, forearms on the thighs (no arm held out), a slight slouch, slow breathing, a glance around.
 - **NPCs never walk in place:** one that cannot get anywhere for about two seconds (a shut door, a wall, someone in the way) gives up on that stop and heads for the next.
 - **Mara Chen** (reception) lives in an apartment on floor 12 (reception pays well); she points new arrivals to Bunk 69 in the lobby.
+- **Waypoints for finding things** (user, Dec 16: "this place is so big"): tap any lobby business on a directory board, or ask reception ("Where is everything?", "Show me the way.", "Mark the clinic for me."), and it is marked: a magenta beacon over the place with its name and distance (pinned to the screen edge when off screen), plus the marker on the radar. It clears when you arrive.
+- **The front desk works three shifts** (`data/front-desk.ts`): Mara Chen 6 AM-2 PM (apartment on 12), Yuki Lopes 2-10 PM (Bunk 69), Mira Park 10 PM-6 AM (the hostel on 14). Whoever is on shift answers, with their own face and home.
+- **Smoother walking:** the body moves at the pace the sim is actually stepping (measured), so it travels evenly instead of lunging to each tile and stopping.
+- **Calmer NPCs:** people stay 8 to 40 seconds at each stop; the systems engineers work at their panels instead of pacing two tiles back and forth.
+- **Friendlier 3D faces:** eye whites with small irises (no black slits), thin relaxed brows, soft rose lips.
+- **Rugs** each sit at their own height so overlapping rugs no longer flicker in stripes.

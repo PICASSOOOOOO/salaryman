@@ -56,6 +56,7 @@ import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, startStats, type Origin } fro
 import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
 import { CONSUMABLE_REGEN, RUSH, regenQuarters, type Regen } from "./data/effects";
 import { tradeFor, tradeItem } from "./data/trades";
+import { deskFace, frontDesk } from "./data/front-desk";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
@@ -230,6 +231,7 @@ export default function SalarymanSimWidget() {
   // your bed (where you saved last), shown on the radar
   const [bedMark, setBedMark] = useState<{ floorId: string; x: number; y: number } | null>(saved?.bed ?? null);
   const [waypoint, setWaypoint] = useState<{ floorId: string; x: number; y: number; shop: string } | null>(null);
+  const goToRef = useRef<((tradeName: string) => void) | null>(null);
   const [watch, setWatch] = useState<{ x: number; y: number } | null>(null);
   const radarPois = useMemo((): RadarPoi[] => {
     const out: RadarPoi[] = [];
@@ -402,6 +404,11 @@ export default function SalarymanSimWidget() {
     if (reply.action === "tip") {
       // Toru works for tips: ƒ20 from cash
       if (moneyRef.current.cash >= TIP_FIAT) { setCashFiat((v) => Math.max(0, v - TIP_FIAT)); } else next = "nocash";
+    }
+    if (reply.action === "waypoint" && reply.target) {
+      goToRef.current?.(reply.target);
+      panelRef.current = null; setPanel(null);
+      return;
     }
     if (reply.action === "shop") {
       // the counter: each trade opens its own stock, or the tower panel it runs (teller, listings, medicine)
@@ -889,7 +896,11 @@ export default function SalarymanSimWidget() {
               }
             } else
             if (target?.id === "reception") {
-              openDialogue("receptionist");
+              // whoever is on shift at the front desk right now (three shifts, around the clock)
+              const desk = frontDesk(new Date().getHours());
+              const face = deskFace(desk.name);
+              if (face && desk.portrait !== "Reception") registerPortrait(desk.portrait, face);
+              openDialogue("receptionist", { desk: desk.name.toUpperCase(), deskHome: desk.home, portrait: desk.portrait });
               if (voucherRef.current === null) {
                 voucherRef.current = 7;
                 setVoucherDays(7);
@@ -1114,6 +1125,16 @@ export default function SalarymanSimWidget() {
     const [x, y] = shopFit(unitGeom(l.index, PLATE.lobbyEdges), l.name).keeper;
     return { floorId: "01", x, y };
   }, []);
+  /** Mark a lobby business on the map (directory boards, reception, any "show me the way"). */
+  const goTo = useCallback((tradeName: string) => {
+    const s = shopSpot(tradeName);
+    if (!s) { flash("THAT PLACE IS NOT IN THE TOWER YET"); return; }
+    const name = brandOf(tradeName).name;
+    setWaypoint({ ...s, shop: name });
+    sfx.click();
+    flash(`WAYPOINT · ${name} · FOLLOW THE MAGENTA MARKER`);
+  }, [flash, shopSpot]);
+  goToRef.current = goTo;
   const errandWaypoint = useCallback((e: Errand) => {
     const s = shopSpot(e.shop);
     if (!s) { flash("THAT SHOP IS NOT IN THE TOWER YET"); return; }
@@ -1796,6 +1817,7 @@ export default function SalarymanSimWidget() {
           labelAt={nearLabel && nearAt ? { text: nearLabel, ...nearAt } : null}
           focusRect={cabin}
           watch={watch}
+          waypoint={waypoint && waypoint.floorId === floorId ? { x: waypoint.x, y: waypoint.y, label: waypoint.shop } : null}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
@@ -1898,6 +1920,7 @@ export default function SalarymanSimWidget() {
         onBuyVendingItem={buyVendingItem}
         onBuyMedicine={buyMedicine}
         onBuyShopItem={buyShopItem}
+        onGoTo={(n) => { goTo(n); closePanel(); }}
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}

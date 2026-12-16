@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop"; term?: number; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -34,7 +34,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
     },
   },
   receptionist: {
-    title: "MARA CHEN · RECEPTION",
+    title: "{desk} · RECEPTION",
     portrait: "Reception",
     nodes: {
       start: {
@@ -48,6 +48,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [
           { label: "What is this building, really?", next: "tower" },
           { label: "I need somewhere to sleep.", next: "bed" },
+          { label: "Where is everything?", next: "where2" },
           { label: "Where do the elevators go?", next: "elevators" },
           { label: "Who is in charge here?", next: "who" },
           { label: "Never mind.", next: null },
@@ -56,17 +57,29 @@ export const DIALOGUES: Record<string, Dialogue> = {
       bed: {
         mood: "happy",
         text: "Of course. Every new arrival gets a hostel voucher: seven free nights. Bunk 69, the hostel, is right here in the lobby. Sleep well; your hearts come back faster in a bed.",
-        replies: [{ label: "Thank you.", next: null }, { label: "What else is there?", next: "start" }],
+        replies: [{ label: "Show me the way.", next: null, action: "waypoint", target: "Hostel" }, { label: "Thank you.", next: null }, { label: "What else is there?", next: "start" }],
+      },
+      where2: {
+        mood: "happy",
+        text: "It is a big lobby. Tell me where you are going and I will mark it on your map. Or read the directory boards by the doors.",
+        replies: [
+          { label: "The hostel.", next: null, action: "waypoint", target: "Hostel" },
+          { label: "The clinic.", next: null, action: "waypoint", target: "Lumen Care Clinic" },
+          { label: "Something to eat.", next: null, action: "waypoint", target: "Common Table 67" },
+          { label: "The bank.", next: null, action: "waypoint", target: "Banco Ombra" },
+          { label: "Real estate.", next: null, action: "waypoint", target: "Shadow Space" },
+          { label: "Back.", next: "start" },
+        ],
       },
       elevators: {
         mood: "professional",
-        text: "The elevators reach the Mezzanine and the floors above it as they open. The Clinic is on the Mezzanine, if you ever run out of strength.",
+        text: "The elevators reach every floor that is open. The clinic is here in the lobby, if you ever run out of strength.",
         replies: [{ label: "What does the clinic cost?", next: "clinic" }, { label: "Understood.", next: "start" }],
       },
       clinic: {
         mood: "nervous",
         text: "They will patch you up, but they will bill you. If you cannot pay, it becomes a debt at Banco Ombra, with interest. I would rather you slept at the hostel.",
-        replies: [{ label: "Noted.", next: "start" }, { label: "Goodbye.", next: null }],
+        replies: [{ label: "Mark the clinic for me.", next: null, action: "waypoint", target: "Lumen Care Clinic" }, { label: "Noted.", next: "start" }, { label: "Goodbye.", next: null }],
       },
       tower: {
         mood: "professional",
@@ -74,7 +87,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [{ label: "Who lives here?", next: "lives" }],
       },
       lives: { mood: "nervous", text: "The poor in the hostels, the middle in the hotel, the paid in the apartments. Rent stays under forty percent of pay, that is the rule. Not everyone keeps it.", replies: [{ label: "And you?", next: "mara" }] },
-      mara: { mood: "happy", text: "An apartment on twelve. One bedroom, a window over the street, a plant I keep forgetting to water. Reception pays better than people think.", replies: [{ label: "Sounds nice.", next: "start" }] },
+      mara: { mood: "happy", text: "{deskHome}", replies: [{ label: "Sounds nice.", next: "start" }] },
       who: {
         mood: "professional",
         text: "Pablo Corp runs the Tower. I just keep the front desk and the visitors' log.",

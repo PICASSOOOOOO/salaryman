@@ -114,6 +114,7 @@ type LobbyHudProps = {
   onBuyVendingItem: (itemId: string, price: number) => void;
   onBuyMedicine?: (id: string) => void;
   onBuyShopItem?: (shop: string, item: string) => void;
+  onGoTo?: (tradeName: string) => void;
   onStartIv?: () => void;
 };
 
@@ -380,6 +381,7 @@ export function LobbyHud({
   onBuyVendingItem,
   onBuyMedicine,
   onBuyShopItem,
+  onGoTo,
   onStartIv,
 }: LobbyHudProps) {
   const [fiatOpen, setFiatOpen] = useState(false);
@@ -498,7 +500,7 @@ export function LobbyHud({
             </div>
           )}
           {panel.type === "jobs" && <JobsPanel active={activeJob} onTake={onTakeJob} onCollect={onCollectJob} />}
-          {panel.type === "directory" && <DirectoryPanel here={currentFloorId} />}
+          {panel.type === "directory" && <DirectoryPanel here={currentFloorId} onGo={onGoTo} />}
           {panel.type === "radio" && <RadioPanel on={radioOn} onToggle={onToggleRadio} />}
           {panel.type === "realestate" && (
             <div className="space-y-2" data-testid="panel-realestate">

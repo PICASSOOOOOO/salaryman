@@ -367,7 +367,8 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const [w, h] = m ? [Number(m[2]), Number(m[3])] : [8, 6];
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: rugTexture(m?.[1] ?? "garnet"), roughness: 0.95 }));
     plane.rotation.x = -Math.PI / 2;
-    plane.position.y = 0.02;
+    // every rug sits at its own height so overlapping rugs never fight for the same depth (striped glitches)
+    plane.position.y = 0.02 + ((rugLayer++ % 40) * 0.0015);
     g.add(plane);
   } else if (k === "floorlamp") {
     // a tall floor lamp: thin pole, warm glowing shade
@@ -391,7 +392,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     }
   } else if (k.startsWith("inlay-")) {
     // a neon line set into the floor along the shop fronts
-    const strip = box(0.25, 0.03, 200, mat(0x000000, k.endsWith("magenta") ? NEON.magenta : NEON.cyan, 1.3));
+    const strip = box(0.25, 0.034, 200, mat(0x000000, k.endsWith("magenta") ? NEON.magenta : NEON.cyan, 1.3));
     strip.position.y = 0.02;
     g.add(strip);
   } else if (k.startsWith("plant")) {
@@ -509,6 +510,7 @@ type Hair = "slick" | "bob" | "long" | "crop";
 export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: boolean; suit: number; shirt: number; hair: number; skin: number; tie?: number; stripe?: number; hairStyle: Hair; cap?: number; skirt?: boolean; briefcase?: boolean; purse?: boolean; umbrella?: boolean; pocket?: number; wide?: number };
 
 // 1983 Tokyo office swag: big boxy double-breasted suits in olive, tan and gray, pale shirts, striped ties with a pin
+let rugLayer = 0;
 export const LOOKS: Record<string, Look> = {
   // the hero is a poor worker: one cheap, worn gray suit, a dingy shirt, a dull plain tie, an old briefcase
   boy: { suit: 0x1b2540, shirt: 0x9fb8dc, hair: 0x1c1a1a, skin: 0xd9a882, tie: 0x8a1f2e, hairStyle: "slick", briefcase: false },
@@ -631,12 +633,17 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   mk(new THREE.SphereGeometry(0.095, 12, 10), skin, 0, -0.07, 0.035, head).scale.set(0.9, 0.9, 0.95); // jaw and chin
   const faceSkin = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.skin).multiplyScalar(0.85) });
   for (const sx of [-1, 1]) {
-    mk(new THREE.BoxGeometry(0.034, 0.024, 0.02), dark, sx * 0.05, 0.015, 0.123, head);
-    mk(new THREE.BoxGeometry(0.058, 0.012, 0.02), hairM, sx * 0.05, 0.05, 0.127, head).rotation.z = sx * 0.12;
+    // friendly eyes: a white with a small dark iris (no black slits), thin relaxed brows set a little higher
+    mk(new THREE.BoxGeometry(0.036, 0.017, 0.012), mat(0xf2ece0), sx * 0.05, 0.015, 0.124, head);
+    mk(new THREE.BoxGeometry(0.014, 0.016, 0.01), dark, sx * 0.05, 0.015, 0.131, head);
+    mk(new THREE.BoxGeometry(0.05, 0.008, 0.016), hairM, sx * 0.05, 0.052, 0.126, head).rotation.z = -sx * 0.05;
     mk(new THREE.SphereGeometry(0.03, 8, 6), skin, sx * 0.128, -0.005, 0, head).scale.set(0.5, 1, 0.8);
   }
   mk(new THREE.BoxGeometry(0.024, 0.05, 0.035), faceSkin, 0, -0.03, 0.133, head);
-  mk(new THREE.BoxGeometry(0.05, 0.01, 0.02), mat(0x7a2a2a), 0, -0.08, 0.12, head);
+  // lips in a soft rose, a touch wider, corners slightly up: a neutral, approachable face
+  const lip = mat(new THREE.Color(look.skin).lerp(new THREE.Color(0xb05a58), 0.55).getHex());
+  mk(new THREE.BoxGeometry(0.044, 0.009, 0.016), lip, 0, -0.078, 0.122, head);
+  for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.008, 0.006, 0.014), lip, sx * 0.024, -0.074, 0.121, head);
   mk(new THREE.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hairM, 0, 0.03, -0.012, head);
   if (hairStyle === "slick") {
     // a professional office cut: full on top but tidy, a clean side part swept to one side, tapered sides; nothing
@@ -774,6 +781,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // store signs as crisp overlays (user, Dec 16): the ASCII pass blurs small lettering when zoomed out, so each lit
     // name sign also gets its brand's logo and name drawn as real text over the door, readable at any zoom
     const signTags = new Map<string, HTMLDivElement>();
+    // the waypoint beacon: a magenta marker over the destination with its name and distance; pinned to the edge when off screen
+    const beacon = document.createElement("div");
+    beacon.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;flex-direction:column;align-items:center;font:700 12px ui-monospace,monospace;letter-spacing:.18em;color:#ff4fd8;text-shadow:0 0 8px #000,0 0 4px #000;will-change:transform;z-index:5";
+    const beaconText = document.createElement("div");
+    beaconText.style.cssText = "padding:3px 8px;background:#05060a;border:1.5px solid #ff4fd8;border-radius:3px;box-shadow:0 0 12px #ff4fd866";
+    const beaconArrow = document.createElement("div");
+    beaconArrow.textContent = "▼";
+    beaconArrow.style.cssText = "font-size:18px;line-height:18px";
+    beacon.append(beaconText, beaconArrow);
+    host.appendChild(beacon);
     const SHAPE_CSS: Record<string, string> = { circle: "border-radius:50%", ring: "border-radius:50%;background:transparent!important", diamond: "transform:rotate(45deg) scale(.8)", hex: "clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)", square: "border-radius:2px", triangle: "clip-path:polygon(50% 0,100% 100%,0 100%)" };
     const signTag = (id: string, key: string) => {
       let el = signTags.get(id);
@@ -1061,6 +1078,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         shade(r.group);
         scene.add(r.group);
       }
+      if (r.target.x !== a.x + 0.5 || r.target.z !== a.y + 0.5) {
+        // measure the stepping pace from how often the tile changes (smoothed)
+        const tNow = performance.now(), last = (r.group.userData.lastStepAt as number) ?? 0;
+        const gap = (tNow - last) / 1000;
+        if (last && gap > 0.08 && gap < 1.2) { const tilesPerSec = Math.hypot(a.x + 0.5 - r.target.x, a.y + 0.5 - r.target.z) / gap; r.group.userData.pace = ((r.group.userData.pace as number) ?? tilesPerSec) * 0.6 + tilesPerSec * 0.4; }
+        r.group.userData.lastStepAt = tNow;
+      }
       r.target.set(a.x + 0.5, 0, a.y + 0.5);
       return r;
     };
@@ -1085,7 +1109,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       if (dist > 0.01) {
         // glide, don't hop: follow the sim at about its own pace so the body keeps moving between tiles (no stop-start),
         // and turn smoothly toward where it is heading
-        const speed = Math.min(10, Math.max(2.2, dist * 4.6));
+        // move at the pace the sim is stepping (tiles per second, measured between target changes), so the body
+        // travels at an even speed instead of lunging to each tile and stopping; catch up only if it falls behind
+        const pace = (r.group.userData.pace as number) ?? 3;
+        const speed = dist > 1.6 ? Math.min(12, pace * 2) : dist > 1.05 ? pace * 1.25 : pace;
         const step = Math.min(dist, dt * speed);
         p.add(d.multiplyScalar(step / dist));
         const want = Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
@@ -1398,6 +1425,22 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           if (on) el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-50%) scale(${sc})`;
         }
         for (const [id, el] of signTags) if (!propMeshes.has(id)) { el.remove(); signTags.delete(id); }
+        {
+          const wp = propsRef.current.waypoint;
+          if (wp) {
+            tagV.set(wp.x + 0.5, 3.4, wp.y + 0.5).project(camera);
+            const W2 = host.clientWidth, H2 = host.clientHeight;
+            let sx = ((tagV.x + 1) / 2) * W2, sy = ((1 - tagV.y) / 2) * H2;
+            const off = tagV.z > 1 || sx < 40 || sx > W2 - 40 || sy < 60 || sy > H2 - 40;
+            if (tagV.z > 1) { sx = W2 - sx; sy = H2 - sy; }
+            sx = Math.max(70, Math.min(W2 - 70, sx)); sy = Math.max(70, Math.min(H2 - 60, sy));
+            const m = Math.round(Math.hypot(wp.x + 0.5 - pp.x, wp.y + 0.5 - pp.z) / 2);
+            beaconText.textContent = `${wp.label} · ${m} M`;
+            beaconArrow.textContent = off ? "◆" : "▼";
+            beacon.style.display = "flex";
+            beacon.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-100%) translateY(${Math.sin(now / 300) * 4}px)`;
+          } else beacon.style.display = "none";
+        }
       }
       renderer.setRenderTarget(target);
       {

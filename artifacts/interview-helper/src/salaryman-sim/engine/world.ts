@@ -162,7 +162,8 @@ export function npcPace(id: string): number {
 
 /** How long an NPC lingers at a stop: 2 to 8 seconds, different for each person. */
 export function npcLingerTicks(id: string, visit: number): number {
-  return Math.round(120 + idHash(`${id}:${visit}`) * 360);
+  // people stop to do something at each stop (a task, a chat, a look at a panel): 8 to 40 seconds, not a quick turn
+  return Math.round(480 + idHash(`${id}:${visit}`) * 1920);
 }
 
 export function createNpc(

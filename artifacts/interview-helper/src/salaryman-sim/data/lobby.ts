@@ -172,8 +172,8 @@ export const LOBBY_NPCS = [
   // Everyone in the lobby is here for a reason. The crew is building out Shadow Tower; nobody wanders without a job.
   { id: "lobby-builder-1", displayName: "Elevator Crew · Ode", npcRole: "builder" as const, sprite: "npc-builder", x: 110, y: 108, waypoints: [{ x: 110, y: 108 }, { x: 110, y: 120 }, { x: 119, y: 120 }, { x: 119, y: 108 }] },
   { id: "lobby-builder-2", displayName: "Elevator Crew · Reyes", npcRole: "builder" as const, sprite: "npc-builder", x: 112, y: 124, waypoints: [{ x: 112, y: 124 }, { x: 119, y: 124 }, { x: 119, y: 127 }, { x: 112, y: 127 }] },
-  { id: "lobby-engineer-1", displayName: "Systems · Ines", npcRole: "engineer" as const, sprite: "npc-engineer", x: 114, y: 121, waypoints: [{ x: 114, y: 121 }, { x: 114, y: 123 }] },
-  { id: "lobby-engineer-2", displayName: "Systems · Tobias", npcRole: "engineer" as const, sprite: "npc-engineer", x: 115, y: 126, waypoints: [{ x: 115, y: 126 }, { x: 115, y: 128 }] },
+  { id: "lobby-engineer-1", displayName: "Systems · Ines", npcRole: "engineer" as const, sprite: "npc-engineer", x: 114, y: 121, waypoints: [{ x: 114, y: 121 }] }, // works at the panel; no pacing
+  { id: "lobby-engineer-2", displayName: "Systems · Tobias", npcRole: "engineer" as const, sprite: "npc-engineer", x: 115, y: 126, waypoints: [{ x: 115, y: 126 }] },
   // Easter egg: Toru Utsumi dances at his stops. Only spawned when his routine puts him in the lobby (data/toru.ts).
   { id: "lobby-toru", displayName: "Toru Utsumi", npcRole: "dancer" as const, sprite: "npc-dancer", x: MIDX - 13, y: 138, waypoints: [{ x: MIDX - 13, y: 138 }, { x: MIDX + 13, y: 141 }, { x: MIDX + 8, y: 159 }, { x: MIDX - 17, y: 161 }] },
 ] as const;
