@@ -1020,7 +1020,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         r.elbowL.rotation.x = r.elbowR.rotation.x = -0.95;
         r.torso.rotation.set(0.04, 0, 0.02);
         r.head.rotation.y = Math.sin(performance.now() / 1000 * 0.5 + p.x) * 0.2;
-        p.y = -0.42;
+        p.y = -0.3; // hips on the seat cushion, not sunk through it
         return;
       }
       if (kneeling) {
@@ -1189,6 +1189,19 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const p = propsRef.current;
       syncProps([...(p.fixtures ?? []), ...(p.props ?? [])]);
       const seen = new Set<string>(["__player"]);
+      // seated people turn to face out of the seat (back to the backrest), so they sit on it, not inside it
+      const seatTurn = (r: Rig, a: { x: number; y: number; pose?: string }) => {
+        if (a.pose !== "sit") return;
+        for (const m of propMeshes.values()) {
+          const sk = String(m.userData.spriteKey ?? "");
+          if (!/^(bench|chair|sofa)/.test(sk)) continue;
+          if (Math.abs(m.position.x - (a.x + 0.5)) > 1.6 || Math.abs(m.position.z - (a.y + 0.5)) > 0.6) continue;
+          r.group.rotation.y = m.rotation.y + (sk.endsWith("south") && sk.startsWith("sofa") ? Math.PI : 0);
+          return;
+        }
+      };
+      seatTurn(rigFor(p.player, true), p.player);
+      for (const n of p.npcs ?? []) seatTurn(rigFor(n, false), n);
       animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance);
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
