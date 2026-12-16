@@ -158,21 +158,26 @@ export function syncHomeLife(world: World, homes: readonly HomeSuite[], now: Dat
   const hour = now.getHours();
   const elevators = nearestWalkable(world, 114, 114, 8) ?? { x: world.floor.spawn.x, y: world.floor.spawn.y };
   const wanted = new Set<string>();
+  const homeSpots = new Map(homes.map((home) => [home.householdId, home.spots.map((p) => nearestWalkable(world, p.x, p.y, 3)).filter((p): p is { x: number; y: number } => !!p)]));
+  const apartments = homes.filter((home) => HOUSEHOLDS.find((x) => x.id === home.householdId)?.kind !== "hotel" && HOUSEHOLDS.find((x) => x.id === home.householdId)?.kind !== "dorm");
   for (const home of homes) {
     const h = HOUSEHOLDS.find((x) => x.id === home.householdId);
     if (!h) continue;
-    const spots = home.spots.map((p) => nearestWalkable(world, p.x, p.y, 3)).filter((p): p is { x: number; y: number } => !!p);
-    if (!spots.length) continue;
+    const own = homeSpots.get(home.householdId) ?? [];
+    if (!own.length) continue;
     for (const person of homeNow(h, hour)) {
+      // evenings on the apartment floors: some neighbors spend the hour at someone else's place
+      const visit = visitFor(person.id, hour, home, apartments);
+      const spots = visit ? homeSpots.get(visit.householdId) ?? own : own;
       const id = lifeId(person.id);
       wanted.add(id);
       if (world.entities.has(id)) continue;
       const start = nearestWalkable(world, spots[0].x, spots[0].y, 4);
       if (!start) continue;
       const e = createNpc(id, person.name, "visitor", start.x, start.y, [...spots.slice(1), spots[0]]);
-      e.keys = [suiteKey(home.slotId)];
+      e.keys = [suiteKey(home.slotId), ...(visit ? [suiteKey(visit.slotId)] : [])];
       e.restsAtStops = true;
-      e.lifeSig = person.adult ? "home" : "child";
+      e.lifeSig = visit ? `visiting:${HOUSEHOLDS.find((x) => x.id === visit.householdId)?.surname ?? ""}` : person.adult ? "home" : "child";
       e.bedSide = spots[1] ?? spots[0];
       world.entities.set(id, e);
     }
@@ -185,4 +190,14 @@ export function syncHomeLife(world: World, homes: readonly HomeSuite[], now: Dat
     sendHome(e, { elevators: working || !e.bedSide ? elevators : e.bedSide, service: elevators, lounge: [], shops: new Map() });
   }
   return wanted.size;
+}
+
+/** A neighbor's home to spend this evening hour in (5 to 10 PM, about one person in six), or none. */
+function visitFor(personId: string, hour: number, home: HomeSuite, apartments: readonly HomeSuite[]): HomeSuite | null {
+  if (hour < 17 || hour >= 22 || !apartments.includes(home) || apartments.length < 2) return null;
+  let h = 0;
+  for (const c of `${personId}:visit:${hour}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  if (h % 6 !== 0) return null;
+  const others = apartments.filter((x) => x !== home);
+  return others[(h >>> 3) % others.length];
 }

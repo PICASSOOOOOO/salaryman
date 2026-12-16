@@ -123,6 +123,7 @@ export const isLifeId = (id: string) => id.startsWith("life:");
 /** What someone out on the floor says when you stop them, by what they are doing (from the entity's life signature). */
 export function lifeLine(sig: string, unitName: string, tired: boolean): string {
   const [kind, brk] = sig.split(":");
+  if (kind === "visiting") return `Just visiting the ${sig.split(":")[1] ?? "neighbors"} family. They make better coffee than I do.`;
   if (kind === "home") return tired ? "Home. Off the clock, finally. Knock next time." : "This is my home. Off the clock, so keep it short.";
   if (kind === "courier") return "Stock up from the B1 dock. Hourly run, three shops. Mind the trolley.";
   if (kind === "arriving") return `Shift starts now. Nobody is late at ${unitName}.`;
