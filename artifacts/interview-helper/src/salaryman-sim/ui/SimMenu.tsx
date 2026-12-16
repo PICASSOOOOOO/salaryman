@@ -26,7 +26,7 @@ const amber = "#ffb347";
 type View = "main" | "settings" | "skills" | "wardrobe";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level }: Props) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder }: Props & { skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void }) {
   const [view, setView] = useState<View>("main");
   const org = (status.org ?? "").trim();
   const hasPablo = /picasso|pablo/i.test(org);
@@ -50,7 +50,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
               <button type="button" data-testid="button-menu-resume" className={btn} style={dark} onClick={onResume}>{Icon.play}<span>BACK TO WORK</span></button>
               <button type="button" data-testid="button-menu-inventory" className={btn} style={dark} onClick={onInventory}>{Icon.case}<span>INVENTORY (I)</span></button>
               <button type="button" data-testid="button-menu-body" className={btn} style={dark} onClick={onBody}>{Icon.people}<span>BODY &amp; STATS</span></button>
-              <button type="button" data-testid="button-menu-skills" className={btn} style={dark} onClick={() => setView("skills")}>{Icon.org}<span>SKILL FILE</span></button>
+              <button type="button" data-testid="button-menu-skills" className={btn} style={dark} onClick={() => setView("skills")}>{Icon.org}<span>SKILL CABINET</span></button>
               <button type="button" data-testid="button-menu-wardrobe" className={btn} style={dark} onClick={() => setView("wardrobe")}>{Icon.tag}<span>WARDROBE</span></button>
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
@@ -60,16 +60,27 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
 
         {view === "skills" && (
           <div data-testid="panel-skill-file" className="space-y-2 font-mono text-xs">
+            {(skills?.points ?? 0) > 0 && <div className="px-2 py-1 tracking-[0.2em]" style={{ border: "1px solid #82db93", color: "#82db93" }}>{skills!.points} POINT{skills!.points > 1 ? "S" : ""} TO PLACE</div>}
             {level && <div className="flex justify-between tracking-[0.2em]"><span>LEVEL {level.level}</span><span className="text-[#a8864f]">{level.into} / {level.need} XP</span></div>}
             <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">THE BODY</div>
             <div className="grid grid-cols-2 gap-1">
-              {(Object.keys(STAT_LABEL) as StatKey[]).map((k) => <div key={k} className="flex justify-between px-2 py-1" style={card}><span>{STAT_LABEL[k]}</span><span>{stats[k] ?? 0}</span></div>)}
+              {(Object.keys(STAT_LABEL) as StatKey[]).map((k) => (
+                <div key={k} className="flex items-center justify-between px-2 py-1" style={card}>
+                  <span>{STAT_LABEL[k]}</span>
+                  <span className="flex items-center gap-2">{stats[k] ?? 0}{(skills?.points ?? 0) > 0 && <button type="button" data-testid={`button-spend-${k}`} onClick={() => onSpendStat?.(k)} className="px-1.5" style={{ background: "#05060a", border: "1px solid #82db93", color: "#82db93" }}>+</button>}</span>
+                </div>
+              ))}
             </div>
-            <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">THE FILE CABINET · ONE FOLDER PER INDUSTRY</div>
+            <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">SKILL CABINET · ONE FOLDER PER INDUSTRY</div>
             <div className="space-y-1">
-              {BUSINESS_INDUSTRY_GROUPS.map((g) => <div key={g.label} className="flex justify-between px-2 py-1" style={card}><span className="truncate">{g.label.toUpperCase()}</span><span className="text-[#a8864f]">0/20</span></div>)}
+              {BUSINESS_INDUSTRY_GROUPS.map((g) => (
+                <div key={g.label} className="flex items-center justify-between px-2 py-1" style={card}>
+                  <span className="truncate">{g.label.toUpperCase()}</span>
+                  <span className="flex items-center gap-2 text-[#a8864f]">{skills?.folders[g.label] ?? 0}/20{(skills?.points ?? 0) > 0 && <button type="button" data-testid={`button-folder-${g.label}`} onClick={() => onSpendFolder?.(g.label)} className="px-1.5" style={{ background: "#05060a", border: "1px solid #82db93", color: "#82db93" }}>+</button>}</span>
+                </div>
+              ))}
             </div>
-            <div className="text-[10px] leading-4 text-[#a8864f]">SKILL POINTS COME FROM LEVELS. PLACING THEM IN A FOLDER COMES NEXT.</div>
+            <div className="text-[10px] leading-4" style={{ color: (skills?.points ?? 0) > 0 ? "#82db93" : "#a8864f" }}>{(skills?.points ?? 0) > 0 ? `${skills!.points} SKILL POINT${skills!.points > 1 ? "S" : ""} TO PLACE · TAP + · CHOICES ARE PERMANENT` : "ONE SKILL POINT PER LEVEL. LEVEL UP TO EARN THE NEXT."}</div>
           </div>
         )}
         {view === "wardrobe" && (

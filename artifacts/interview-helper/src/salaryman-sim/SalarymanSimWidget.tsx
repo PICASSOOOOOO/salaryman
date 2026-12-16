@@ -57,6 +57,7 @@ import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
 import { CONSUMABLE_REGEN, RUSH, regenQuarters, type Regen } from "./data/effects";
 import { tradeFor, tradeItem } from "./data/trades";
 import { deskFace, frontDesk } from "./data/front-desk";
+import { loadFile, pointsAvailable, SKILL_KEY, spendFolder, spendStat, withFile, type SkillFile } from "./data/skills";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
@@ -261,7 +262,10 @@ export default function SalarymanSimWidget() {
   const [origin, setOrigin] = useState<Origin>(saved?.origin ?? DEFAULT_ORIGIN);
   const originRef = useRef(origin);
   originRef.current = origin;
-  const playerStats = useMemo(() => startStats(origin), [origin]);
+  // skill points from levels go into the body (stats) or the file cabinet (industry folders); saved on this device
+  const [skillFile, setSkillFile] = useState<SkillFile>(() => loadFile());
+  useEffect(() => { try { localStorage.setItem(SKILL_KEY, JSON.stringify(skillFile)); } catch { /* storage full */ } }, [skillFile]);
+  const playerStats = useMemo(() => withFile(startStats(origin), skillFile), [origin, skillFile]);
   const statsRef = useRef(playerStats);
   statsRef.current = playerStats;
   const [employment, setEmployment] = useState<Employment | null>(saved?.employment ?? null);
@@ -1910,6 +1914,9 @@ export default function SalarymanSimWidget() {
         onSkipLine={() => skipLineRef.current()}
         onReply={replyDialogue}
         stats={playerStats}
+        skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }}
+        onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }}
+        onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }}
         floors={SHADOW_TOWER.floors}
         basements={SHADOW_TOWER.basements}
         onToggleDetails={() => setDetailsOpen((open) => !open)}

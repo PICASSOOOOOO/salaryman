@@ -323,3 +323,4 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Calmer NPCs:** people stay 8 to 40 seconds at each stop; the systems engineers work at their panels instead of pacing two tiles back and forth.
 - **Friendlier 3D faces:** eye whites with small irises (no black slits), thin relaxed brows, soft rose lips.
 - **Rugs** each sit at their own height so overlapping rugs no longer flicker in stripes.
+- **Skill points** (user, Dec 16; `data/skills.ts`): one per level past 1. In TERMINAL LINK > SKILL CABINET (renamed from SKILL FILE / file cabinet), tap + on a body stat (up to 10) or an industry folder (up to 20). Permanent for now; saved on the device.
