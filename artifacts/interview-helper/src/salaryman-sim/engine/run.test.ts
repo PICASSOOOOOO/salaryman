@@ -3,6 +3,7 @@ import { loadLobbyFloor } from "../content";
 import { InputState } from "./input";
 import { step } from "./sim";
 import { createWorld, surfaceAt } from "./world";
+import { npcMovementIntents } from "./nav";
 
 function distance(run: boolean) {
   const world = createWorld(loadLobbyFloor());
@@ -114,5 +115,22 @@ describe("knocking", () => {
     p.x = 20; p.y = 24; p.facing = "n";
     const ev2 = step(world, [{ type: "knock", entityId: "player-local" }]);
     expect(ev2.find((e) => e.type === "knocked")).toMatchObject({ target: "none" });
+  });
+});
+
+describe("npc pace", () => {
+  it("npcs stroll slower than the player and linger at stops", () => {
+    const world = createWorld(loadLobbyFloor());
+    const npc = [...world.entities.values()].find((e) => e.kind === "npc" && e.npcWaypoints?.length);
+    if (!npc) return;
+    expect(npc.pace).toBeGreaterThan(1.5);
+    let moves = 0, idle = 0;
+    for (let i = 0; i < 60 * 40; i++) {
+      const before = `${npc.x},${npc.y}`;
+      step(world, npcMovementIntents(world));
+      if (`${npc.x},${npc.y}` !== before) moves++; else idle++;
+    }
+    expect(moves).toBeLessThan(60 * 40 * 0.4);
+    expect(idle).toBeGreaterThan(0);
   });
 });

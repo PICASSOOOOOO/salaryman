@@ -112,6 +112,14 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Character names:** SALARYMAN and SALARYWOMAN (not boy and girl). Movement and character design still need work. Install on phone should be fast.
 - **Menus:** never white backgrounds with yellow text. All sim buttons stay dark.
 
+### Sim design decisions (user, Dec 16, part 2)
+- **Businesses:** the sim is mainly for real businesses (the player's real orgs and titles). A fictional business can be started once the player is settled in an office.
+- **Real estate:** the system still needs to be worked out, based on the earlier game design.
+- **To flesh out:** the lift and stairwell systems, every active floor, and the unique shops on each floor.
+- **ASCII polish:** more clarity so ads and brands are readable.
+- **NPCs are bots.** All public NPCs work for Pablo Corp, which works for Picasso. Each needs a real purpose.
+- **Movement:** NPCs must not move fast or without fatigue. Pace varies by age and energy, and most people walk during work. Done so far: age-based walking pace and pauses at stops. Fatigue and visible tiredness are still to do.
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.

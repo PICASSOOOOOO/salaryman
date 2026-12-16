@@ -1,4 +1,4 @@
-import { isWalkable, isWorldWalkable } from "./world";
+import { isWalkable, isWorldWalkable, npcLingerTicks } from "./world";
 import type { Entity, Floor, Intent, World } from "./types";
 
 /**
@@ -115,7 +115,9 @@ export function npcMovementIntents(world: World): Intent[] {
     if (entity.kind !== "npc" || !entity.npcWaypoints?.length) continue;
     const atGoal = nextNpcGoal(entity);
     if (!atGoal) continue;
+    if ((entity.pauseTicks ?? 0) > 0) { entity.pauseTicks = (entity.pauseTicks ?? 0) - 1; continue; }
     if (entity.x === atGoal.x && entity.y === atGoal.y) {
+      entity.pauseTicks = npcLingerTicks(entity.id, entity.npcWaypointIndex ?? 0);
       entity.npcWaypointIndex = ((entity.npcWaypointIndex ?? 0) + 1) % entity.npcWaypoints.length;
       entity.npcPath = [];
     }

@@ -109,6 +109,10 @@ export type Entity = {
   character?: PlayerCharacter;
   npcRole?: NpcRole;
   displayName?: string;
+  /** NPC step time multiplier (1 = the player's walk). Older and more tired people are higher. */
+  pace?: number;
+  /** Ticks an NPC still lingers at a waypoint before walking on. */
+  pauseTicks?: number;
   npcWaypoints?: Array<{ x: number; y: number }>;
   npcWaypointIndex?: number;
   npcPath?: Array<{ x: number; y: number }>;

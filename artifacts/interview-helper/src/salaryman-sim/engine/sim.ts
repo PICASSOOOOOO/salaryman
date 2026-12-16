@@ -197,7 +197,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     entity.running = move.run && entity.pose !== "sit";
     entity.kneeling = false;
     entity.sneaking = move.sneak && entity.pose !== "sit";
-    entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : entity.running ? MOVE_REPEAT_RUN : entity.sneaking ? MOVE_REPEAT_SNEAK : MOVE_REPEAT;
+    entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : entity.running ? MOVE_REPEAT_RUN : entity.sneaking ? MOVE_REPEAT_SNEAK : MOVE_REPEAT * (entity.pace ?? 1);
 
     if (entity.pose === "sit") {
       // Any direction gets you out of the chair; the next step walks.

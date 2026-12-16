@@ -135,6 +135,24 @@ export function createPlayer(id: string, x: number, y: number): Entity {
   };
 }
 
+function idHash(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return (h >>> 0) / 4294967296;
+}
+
+/** Step-time multipliers from brisk and young to slow and old. People mostly stroll at work. */
+const NPC_PACES = [1.7, 2.0, 2.4, 2.9, 3.6] as const;
+
+export function npcPace(id: string): number {
+  return NPC_PACES[Math.floor(idHash(id) * NPC_PACES.length)];
+}
+
+/** How long an NPC lingers at a stop: 2 to 8 seconds, different for each person. */
+export function npcLingerTicks(id: string, visit: number): number {
+  return Math.round(120 + idHash(`${id}:${visit}`) * 360);
+}
+
 export function createNpc(
   id: string,
   displayName: string,
@@ -148,6 +166,7 @@ export function createNpc(
     kind: "npc",
     displayName,
     npcRole,
+    pace: npcPace(id),
     x,
     y,
     facing: "s",
