@@ -55,7 +55,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
       },
       bed: {
         mood: "happy",
-        text: "Of course. Every new arrival gets a hostel voucher: seven free nights. The Hostel is upstairs. Sleep well; your hearts come back faster in a bed.",
+        text: "Of course. Every new arrival gets a hostel voucher: seven free nights. Bunk 69, the hostel, is right here in the lobby. Sleep well; your hearts come back faster in a bed.",
         replies: [{ label: "Thank you.", next: null }, { label: "What else is there?", next: "start" }],
       },
       elevators: {
@@ -74,7 +74,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [{ label: "Who lives here?", next: "lives" }],
       },
       lives: { mood: "nervous", text: "The poor in the hostels, the middle in the hotel, the paid in the apartments. Rent stays under forty percent of pay, that is the rule. Not everyone keeps it.", replies: [{ label: "And you?", next: "mara" }] },
-      mara: { mood: "sad", text: "Hostel, floor five, bunk twelve. Three more years and I get a window.", replies: [{ label: "I hope you get it.", next: "start" }] },
+      mara: { mood: "happy", text: "An apartment on twelve. One bedroom, a window over the street, a plant I keep forgetting to water. Reception pays better than people think.", replies: [{ label: "Sounds nice.", next: "start" }] },
       who: {
         mood: "professional",
         text: "Pablo Corp runs the Tower. I just keep the front desk and the visitors' log.",

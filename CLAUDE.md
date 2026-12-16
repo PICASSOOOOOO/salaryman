@@ -316,3 +316,4 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Taking a suite** (user, Dec 16): every vacant suite can be rented (one day up front, then by the hour), leased (30 days up front at 20% off, then day by day) or bought (no rent ever). SHADOW SPACE checks credit 600+ and, below floor 11, a business; homes on floor 11 and up need no business. One suite at a time for now, and the panel says so instead of doing nothing.
 - **Sitting** is relaxed: arms close, forearms on the thighs (no arm held out), a slight slouch, slow breathing, a glance around.
 - **NPCs never walk in place:** one that cannot get anywhere for about two seconds (a shut door, a wall, someone in the way) gives up on that stop and heads for the next.
+- **Mara Chen** (reception) lives in an apartment on floor 12 (reception pays well); she points new arrivals to Bunk 69 in the lobby.

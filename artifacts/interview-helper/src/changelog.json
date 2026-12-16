@@ -3304,5 +3304,13 @@
       "SALARYMAN: FIX & FLUX logo mark F",
       "SALARYMAN: the repair shop is FIX & FLUX"
     ]
+  },
+  {
+    "version": "v41.6",
+    "date": "2026-12-16",
+    "commitHash": "e5e6c2cff0ed1364d6f033661016f704d2bb0e28",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
