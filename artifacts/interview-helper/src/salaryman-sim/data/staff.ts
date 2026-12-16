@@ -3,7 +3,8 @@
  * (once), and a CALLL HOME or PABLO PRIME plan (or being an admin, grandfathered in) makes payphone calls free.
  * Moderators are approved testers on the site. The sim only reads this; THE OFFICE owns the data.
  */
-export const STAFF_GRANT_FIAT = 1000;
+/** Testers, moderators and admins get this much cash to play with (raised from ƒ1000 by the user, Dec 16). */
+export const STAFF_GRANT_FIAT = 10000;
 export const PAYPHONE_CALL_FIAT = 5;
 export type Access = { staff: boolean; plan: boolean };
 

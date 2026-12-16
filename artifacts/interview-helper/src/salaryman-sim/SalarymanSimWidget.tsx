@@ -35,6 +35,7 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
 import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { sfx } from "./audio/sfx";
+import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
 import { roomAt } from "./data/rooms";
 import { music } from "./audio/music";
 import { clearSave, loadSave, writeSave } from "./data/save";
@@ -171,7 +172,9 @@ export default function SalarymanSimWidget() {
     const ticked = tickPlan(g.plan, Date.now());
     return { ...g, plan: ticked.plan, debt: g.debt + ticked.defaultedAmount };
   });
-  const [floorId, setFloorId] = useState(saved?.lockUntil && saved.lockUntil > Date.now() ? CLINIC_FLOOR_ID : (saved?.bed?.floorId ?? "01"));
+  // the live view (floor, spot, zoom, camera turn) survives a remount, such as going full screen
+  const liveView = useRef(readLiveView());
+  const [floorId, setFloorId] = useState(saved?.lockUntil && saved.lockUntil > Date.now() ? CLINIC_FLOOR_ID : (liveView.current?.floorId ?? saved?.bed?.floorId ?? "01"));
   // how well the tower is kept today: the crews clear work orders, and the look follows
   const [care, setCare] = useState(() => careAt(dayOf(Date.now())));
   useEffect(() => {
@@ -192,6 +195,16 @@ export default function SalarymanSimWidget() {
     const t = loadTowerFloor(floorId);
     return { floor: t.floor, floorData: t.data, floorNpcs: t.npcs };
   }, [floorId]);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      if (!me) return;
+      try { sessionStorage.setItem(LIVE_VIEW_KEY, JSON.stringify({ floorId: floorIdRef.current, x: Math.round(me.x), y: Math.round(me.y), zoom: zoomRef.current, quarter: quarterRef.current, at: Date.now() })); } catch { /* private mode */ }
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   /** What the radar marks on this floor: exits (elevators, stairs, the street doors) and every business door. */
   const radarPois = useMemo((): RadarPoi[] => {
     const out: RadarPoi[] = [];
@@ -227,12 +240,13 @@ export default function SalarymanSimWidget() {
     });
   }, []);
   const grantedRef = useRef(saved?.granted === true);
+  const grantFiatRef = useRef(saved?.grantFiat ?? (saved?.granted ? 1000 : 0));
   /** Gold held in troy ounces (nothing buys it yet; it shows in the fiat board and the terminal). */
   const [goldOz] = useState(saved?.gold ?? 0);
   const employmentRef = useRef<Employment | null>(null);
   employmentRef.current = employment;
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(liveView.current?.zoom ?? 1);
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
   const rootRef = useRef<HTMLElement | null>(null);
@@ -381,6 +395,8 @@ export default function SalarymanSimWidget() {
   const collectorBackAt = useRef(0);
   const lastPitch = useRef(0);
   const collectorAnger = useRef(0);
+  const breakRef = useRef<{ startedAt: number; until: number } | null>(null);
+  const [breakTime, setBreakTime] = useState<{ startedAt: number; until: number } | null>(null);
   const guardRef = useRef(false);
   const heldSlotRef = useRef(0);
   const offensesRef = useRef(0);
@@ -416,7 +432,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, gold: goldOz, credit: creditRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, grantFiat: grantFiatRef.current, gold: goldOz, credit: creditRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -445,8 +461,8 @@ export default function SalarymanSimWidget() {
   const inputRef = useRef(new InputState());
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
-  const quarterRef = useRef(0);
-  const [viewQuarter, setViewQuarter] = useState(0);
+  const quarterRef = useRef(liveView.current?.quarter ?? 0);
+  const [viewQuarter, setViewQuarter] = useState(liveView.current?.quarter ?? 0);
   const exitSim = useCallback(() => {
     // The sim runs full screen at its own route; leaving returns to THE OFFICE.
     try {
@@ -609,6 +625,8 @@ export default function SalarymanSimWidget() {
       player.x = bedRef.current.x;
       player.y = bedRef.current.y;
     }
+    const lv = liveView.current;
+    if (lv && lv.floorId === floorId && !wakeAtClinicRef.current) { player.x = lv.x; player.y = lv.y; liveView.current = null; }
     wakeInBedRef.current = false;
     if (arriveRef.current) {
       // stepping out of the lift or the stairwell: the core stacks at the same west spot on every floor
@@ -655,8 +673,9 @@ export default function SalarymanSimWidget() {
           quarterRef.current += turns;
           setViewQuarter(quarterRef.current);
         }
-        if (lockRef.current && lockRef.current > Date.now()) { inputRef.current.clear(); pathRef.current = []; }
-        const userIntents = lockRef.current && lockRef.current > Date.now() ? [] : inputRef.current.drain(PLAYER_ID, USE_3D ? quarterRef.current : 0);
+        const held = (lockRef.current && lockRef.current > Date.now()) || !!breakRef.current;
+        if (held) { inputRef.current.clear(); pathRef.current = []; }
+        const userIntents = held ? [] : inputRef.current.drain(PLAYER_ID, USE_3D ? quarterRef.current : 0);
         const userMove = userIntents.some((intent) => intent.type === "move");
         if (userMove) pathRef.current = [];
         const intents = [...userIntents];
@@ -756,6 +775,12 @@ export default function SalarymanSimWidget() {
               if (key) { setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash("BOTTLE REFILLED"); }
               else if (Date.now() - lastSipAt < 600000) flash("YOU ARE NOT THIRSTY");
               else { lastSipAt = Date.now(); staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 1); setStamina(staminaRef.current); sfx.rest(); flash("A SIP OF WATER · +¼ HEART"); }
+            } else if (target?.interaction === "toilet") {
+              // a real break: five minutes in the stall, a heart back at the end (less if you leave early)
+              const until = Date.now() + TOILET_BREAK_MS;
+              breakRef.current = { startedAt: Date.now(), until };
+              setBreakTime(breakRef.current);
+              sfx.door();
             } else if (target?.interaction === "forrent") {
               // the FOR RENT sign: rent or buy right here, or walk to SHADOW SPACE for the full list
               const m = /^sign-(\d{2}-\d{2})-/.exec(target.id);
@@ -893,10 +918,12 @@ export default function SalarymanSimWidget() {
   }, []);
   // testers, moderators and admins get ƒ1000 cash to play with, once per save, paid in as soon as they are in the game
   useEffect(() => {
-    if (!access.staff || !identity || grantedRef.current) return;
+    const owed = STAFF_GRANT_FIAT - grantFiatRef.current;
+    if (!access.staff || !identity || owed <= 0) return;
     grantedRef.current = true;
-    setCashFiat((v) => v + STAFF_GRANT_FIAT);
-    flash(`STAFF GRANT · ƒ${STAFF_GRANT_FIAT} CASH`);
+    grantFiatRef.current = STAFF_GRANT_FIAT;
+    setCashFiat((v) => v + owed);
+    flash(`STAFF GRANT · ƒ${owed.toLocaleString()} CASH`);
     window.setTimeout(() => saveNow(), 400);
   }, [access.staff, identity, flash, saveNow]);
   const placeCall = useCallback(() => {
@@ -1230,6 +1257,15 @@ export default function SalarymanSimWidget() {
         />
       )}
 
+      {breakTime && <RestroomBreak b={breakTime} onEnd={(early) => {
+        const b = breakRef.current; if (!b) return;
+        const share = Math.min(1, (Date.now() - b.startedAt) / (b.until - b.startedAt));
+        const q = Math.floor(TOILET_QUARTERS * share);
+        breakRef.current = null; setBreakTime(null);
+        if (q > 0) { staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + q); setStamina(staminaRef.current); sfx.rest(); }
+        flash(q >= TOILET_QUARTERS ? "BREAK OVER · +1 HEART" : q > 0 ? `CUT SHORT · +${q}/4 HEART` : early ? "TOO SOON · NO REST" : "BREAK OVER");
+        sfx.door();
+      }} />}
       {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); flash("BACK ON YOUR FEET"); }} />}
       <LobbyHud
         phonePlan={access.plan}
@@ -1327,6 +1363,35 @@ function headingLine(role: string, place: string): string {
 let lastSipAt = 0;
 
 /** A blow lands: the screen jolts and the edges flush red for a moment. */
+/** The stall: a black screen, the minutes counting down, and the choice to cut it short. */
+function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number }; onEnd: (early: boolean) => void }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(t); }, []);
+  useEffect(() => { if (now >= b.until) onEnd(false); }, [now, b.until, onEnd]);
+  const left = Math.max(0, b.until - now);
+  const pct = 1 - left / (b.until - b.startedAt);
+  const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
+  return (
+    <div data-testid="overlay-restroom" className="absolute inset-0 z-40 flex flex-col items-center justify-center font-mono" style={{ background: "#000", color: "#ffb347" }}>
+      <pre aria-hidden="true" className="text-center text-[13px] leading-[14px]" style={{ background: "#000", color: "#6a7a8a" }}>{"┌──────────────┐\n│      ▄▄      │\n│     ████     │\n│     ▀██▀     │\n│      ██      │\n└──────────────┘"}</pre>
+      <div className="mt-4 text-xs tracking-[0.3em] opacity-80">ON A BREAK</div>
+      <div className="mt-2 text-5xl tracking-widest">{mm}:{String(ss).padStart(2, "0")}</div>
+      <div className="mt-3 h-1 w-48" style={{ background: "#222" }}><div className="h-full" style={{ width: `${pct * 100}%`, background: "#35ff6a" }} /></div>
+      <div className="mt-2 text-[11px] tracking-[0.2em] opacity-70">+{Math.floor(4 * pct)}/4 HEART SO FAR</div>
+      <button type="button" data-testid="button-restroom-leave" onClick={() => onEnd(true)} className="mt-6 border px-5 py-2 text-xs tracking-[0.3em]" style={{ background: "#05060a", borderColor: "#6b5433", color: "#ffb347" }}>LEAVE</button>
+    </div>
+  );
+}
+
+const LIVE_VIEW_KEY = "salaryman.liveView";
+type LiveView = { floorId: string; x: number; y: number; zoom: number; quarter: number; at: number };
+function readLiveView(): LiveView | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(LIVE_VIEW_KEY) ?? "null") as LiveView | null;
+    return v && Date.now() - v.at < 30 * 60 * 1000 && typeof v.x === "number" ? v : null;
+  } catch { return null; }
+}
+
 function HitFlash() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[35]" style={{ animation: "sm-hit 0.55s ease-out forwards", boxShadow: "inset 0 0 160px 40px rgba(255,30,60,0.75)" }}>

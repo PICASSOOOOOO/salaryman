@@ -131,6 +131,15 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const pillow = box(0.9, 0.18, 0.5, mat(0xe8e2d0, 0x3a3830, 0.4));
     pillow.position.set(0, 0.7, -0.8);
     g.add(pillow);
+  } else if (k === "toilet") {
+    // a stall: partitions either side, a white bowl and tank
+    for (const sx of [-1.4, 1.4]) { const wall = box(0.08, 1.9, 2.2, mat(0x5a6070)); wall.position.set(sx, 0.95, 0.6); g.add(wall); }
+    const tank = box(0.9, 0.7, 0.3, mat(0xe8e8e8, 0x202020, 0.3)); tank.position.set(0, 0.75, -0.35); g.add(tank);
+    const bowl = box(0.7, 0.45, 0.7, mat(0xf2f2f2, 0x202020, 0.3)); bowl.position.set(0, 0.23, 0.15); g.add(bowl);
+  } else if (k === "sink") {
+    const counter = box(1.2, 0.85, 0.6, mat(0x3a3f4c)); counter.position.y = 0.42; g.add(counter);
+    const basin = box(0.6, 0.06, 0.4, mat(0xe8f4ff, 0x203040, 0.5)); basin.position.y = 0.88; g.add(basin);
+    const mirror = box(0.9, 0.7, 0.04, mat(0x9fd8ff, 0x0b3a48, 0.8)); mirror.position.set(0, 1.7, 0.28); g.add(mirror);
   } else if (k.startsWith("bladesign")) {
     // a street-style blade sign: a bracket off the wall behind, the panel hanging under it, readable from both sides of the corridor
     const word = k.split("-")[1].toUpperCase();

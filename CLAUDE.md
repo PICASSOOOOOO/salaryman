@@ -230,7 +230,7 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 ### Sim design decisions (user, Dec 16, part 18)
 - **Controls (desktop):** Shift runs, Ctrl kneels (X also), C sneaks, Space jumps.
 - **Every menu and board is ASCII-style** (`ui/AsciiFrame.tsx`): black, monospace, framed in box-drawing characters. No cream or web-page panels anywhere in the sim.
-- **Payphone:** pay ƒ5 a call from cash, or free with a CALLL HOME or PABLO PRIME plan (admins are grandfathered in). Testers, moderators and admins (approved testers, approved devs, admins on the site) get ƒ1000 cash, once (`data/staff.ts`).
+- **Payphone:** pay ƒ5 a call from cash, or free with a CALLL HOME or PABLO PRIME plan (admins are grandfathered in). Testers, moderators and admins (approved testers, approved devs, admins on the site) get ƒ10,000 cash, once (`data/staff.ts`; raised from ƒ1000, earlier grants are topped up).
 - **Wall machines** (cash machine, vending machine, payphone) face away from the wall, into the room.
 - **Machines need not stand along a wall:** they can be back to back, dressed with plants, storage lockers or a postal service. **Postal service (name pending, ask the user):** NPCs and players send items and packages around the building, and you can watch NPCs deliver them. Not built yet.
 - **Core layout:** the six public elevators sit in two banks, west and east of a north-south aisle, doors facing each other. Walk in from the street and you see elevators on both sides, with the STAIRS / EXIT corridor straight ahead at the back. The street entrance is 24 tiles wide.
@@ -258,3 +258,7 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Controls:** desktop right click strikes (hold the right button to guard), G strikes, hold B to guard. Phone: FIGHT button, tap to strike, hold to guard. The held POCKETS slot is the weapon.
 - **Law:** throwing the first blow within sight of security (25 tiles) is fined: ƒ250 a time, rising, up to ƒ1000 (involuntary, so it can become debt).
 - **Collectors** carry notepads and sometimes open with a swing (more likely after "Not now" or with bad credit).
+- **Restrooms** (user, Dec 16): stalls along the back wall. Using one is a real 5-minute break (black screen, countdown) that brings back a heart; leaving early gives the share sat out.
+- **Radar:** a round white radar (bottom left on desktop, top right on phone) shows people (red when hostile), exits in green and businesses by color. Tap it (or M) to expand it with the whole tower beside it.
+- **Shop doors** are five tiles of sliding glass that glide open and shut. Room changes fade in like fog. FOR RENT signs let you rent or buy the suite on the spot (or at SHADOW SPACE).
+- **The view survives a remount** (going full screen): floor, position, zoom and camera turn are kept.

@@ -24,6 +24,8 @@ export type SaveGame = {
   lockUntil?: number | null;
   /** The one-time staff grant has been paid into this save. */
   granted?: boolean;
+  /** How much staff grant cash this save has received so far (a raised grant tops up the difference). */
+  grantFiat?: number;
   /** Gold held, in troy ounces. */
   gold?: number;
   credit?: number;
@@ -80,6 +82,7 @@ export function parseSave(raw: string | null | undefined): SaveGame | null {
       bed: parseBed(d.bed),
       lockUntil: typeof d.lockUntil === "number" && d.lockUntil > Date.now() && d.lockUntil < Date.now() + 3600e3 ? d.lockUntil : null,
       granted: d.granted === true,
+      grantFiat: num(d.grantFiat, 0, 1e9, d.granted === true ? 1000 : 0),
       gold: num(d.gold, 0, 1e9, 0),
       credit: num(d.credit, 300, 850, 680),
       cash: num(d.cash, 0, 1e12, 0),
