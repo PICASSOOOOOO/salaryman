@@ -2839,5 +2839,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v35.8",
+    "date": "2026-12-16",
+    "commitHash": "703e69f0f732f1e10e604f1b945b0e9840e7438d",
+    "changes": [
+      "SALARYMAN: portraits keep real proportions and fade into the dialogue, no frame"
+    ]
   }
 ]

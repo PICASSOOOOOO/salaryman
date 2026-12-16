@@ -34,6 +34,7 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
 import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { sfx } from "./audio/sfx";
+import { roomAt } from "./data/rooms";
 import { music } from "./audio/music";
 import { clearSave, loadSave, writeSave } from "./data/save";
 import { SEEN_INTRO_KEY } from "./data/onboarding";
@@ -676,7 +677,13 @@ export default function SalarymanSimWidget() {
                 if (who) registerPortrait(who.id, who.face);
                 openDialogue("shopkeeper", { manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: shop.name.toUpperCase(), who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
-              else openDialogue(target.npcRole ?? "visitor", jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {});
+              else {
+                // they stop to talk, and can tell you where they were going
+                target.pauseTicks = 60 * 90;
+                const goal = target.npcWaypoints?.[(target.npcWaypointIndex ?? 0) % (target.npcWaypoints.length || 1)];
+                const place = goal ? roomAt(goal.x, goal.y).label.split("·").pop()!.trim().toLowerCase() : "nowhere";
+                openDialogue(target.npcRole ?? "visitor", { ...(jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {}), where: headingLine(target.npcRole ?? "visitor", place) });
+              }
             }
           } else {
             const target = current.props.get(interaction.targetId);
@@ -1179,6 +1186,19 @@ export default function SalarymanSimWidget() {
 const ELEVATOR_CAPACITY = 12;
 /** The Banco Ombra agent who finds a player in debt with no payment plan. */
 const COLLECTOR_ID = "collector-agent";
+/** What someone says when asked where they are going: their job, and the place they are walking to. */
+function headingLine(role: string, place: string): string {
+  const to = place && place !== "nowhere" ? ` Right now, the ${place}.` : "";
+  switch (role) {
+    case "builder": return `Elevator banks. Shaft cables, door bolts, the lot. We work the cars one at a time.${to}`;
+    case "engineer": return `Following the network: the terminals, the payphones and the riser behind the elevators.${to}`;
+    case "security": return `Patrol. Street doors, reception, back again. Same loop all shift.${to}`;
+    case "receptionist": return "Nowhere. The front desk until my shift ends.";
+    case "dancer": return `Wherever the music is. The lobby, then up to Pablo Corp, then home to 52.${to}`;
+    case "collector": return "Wherever you are. That is the job.";
+    default: return `Up to the Mezzanine, to the clinic and the shops.${to}`;
+  }
+}
 /** A sip at a cooler helps once every ten minutes. */
 let lastSipAt = 0;
 

@@ -175,15 +175,31 @@ export const DIALOGUES: Record<string, Dialogue> = {
   },
 };
 
+const BYE = /goodbye|bye\.|never mind|carry on|just (looking|browsing)|nothing, thanks|not now|understood\.$/i;
+/** Where someone is going, asked of anyone. */
+const WHERE: DialogueNode = { mood: "professional", text: "{where}", replies: [] };
+
+/**
+ * A conversation never dead-ends: answers lead back to the other questions ("Ask something else") until you say goodbye,
+ * and anyone can be asked where they are headed. People stop walking while you talk to them.
+ */
 export function dialogueNode(key: string, node: string, vars: Record<string, string> = {}) {
   const dialogue = DIALOGUES[key] ?? DIALOGUES.visitor;
-  const n = dialogue.nodes[node] ?? dialogue.nodes.start;
+  const n = node === "__where" && vars.where ? WHERE : dialogue.nodes[node] ?? dialogue.nodes.start;
   const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
+  const isStart = n === dialogue.nodes.start;
+  let replies: DialogueReply[] = n.replies.map((r) => (!isStart && r.next === null && !r.action && !BYE.test(r.label) ? { ...r, next: "start" } : r));
+  if (isStart) {
+    if (vars.where) replies = [...replies.filter((r) => !BYE.test(r.label) && r.next !== null || r.action), { label: "Where are you headed?", next: "__where" }, ...replies.filter((r) => r.next === null && !r.action)];
+  } else if (!replies.some((r) => r.next === "start")) {
+    replies = [{ label: "Ask something else.", next: "start" }, ...replies];
+  }
+  if (!replies.some((r) => r.next === null)) replies = [...replies, { label: "Goodbye.", next: null }];
   return {
     title: fill(dialogue.title),
     portrait: vars.portrait || dialogue.portrait,
     script: fill(n.text),
     mood: n.mood,
-    replies: n.replies,
+    replies,
   };
 }

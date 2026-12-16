@@ -16,3 +16,15 @@ describe("dialogues", () => {
     }
   });
 });
+
+describe("conversations loop", () => {
+  it("answers lead back to the other questions, and anyone can say where they are headed", async () => {
+    const { dialogueNode } = await import("./dialogues");
+    const start = dialogueNode("security", "start", { where: "Patrol." });
+    expect(start.replies.some((r) => r.next === "__where")).toBe(true);
+    expect(dialogueNode("security", "__where", { where: "Patrol." }).script).toBe("Patrol.");
+    const leaf = dialogueNode("builder", "steady");
+    expect(leaf.replies.some((r) => r.next === "start")).toBe(true);
+    expect(leaf.replies.some((r) => r.next === null)).toBe(true);
+  });
+});
