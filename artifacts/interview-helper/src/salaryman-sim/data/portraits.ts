@@ -36,6 +36,9 @@ export const PORTRAITS: Record<string, PortraitSpec> = {
   shopkeeper: { skin: "#d9a882", hair: "#a89478", hairStyle: "slick", outfit: "#7a3a8a", shirt: "#e6e0d0", tie: "#ffb347", accessory: "none" },
 };
 
+/** Roster people register their own face so their portrait matches them. */
+export const registerPortrait = (id: string, spec: PortraitSpec) => { PORTRAITS[id] = spec; };
+
 const RAMP = ".:-=+*#%@";
 const shade = (b: number) => RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.round(b * (RAMP.length - 1))))];
 

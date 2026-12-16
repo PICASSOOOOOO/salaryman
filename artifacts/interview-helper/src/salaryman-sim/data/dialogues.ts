@@ -127,7 +127,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
     nodes: {
       start: {
         mood: "professional",
-        text: "Welcome to {shop}. What can I do for you?",
+        text: "{who} here. Welcome to {shop}. What can I do for you?",
         replies: [{ label: "What do you sell?", next: "stock" }, { label: "Just browsing.", next: null }],
       },
       stock: { mood: "nervous", text: "The shelves are still being stocked. Come back soon, I promise it will be worth it.", replies: [{ label: "I will.", next: null }, { label: "Back.", next: "start" }] },
@@ -141,7 +141,7 @@ export function dialogueNode(key: string, node: string, vars: Record<string, str
   const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
   return {
     title: fill(dialogue.title),
-    portrait: dialogue.portrait,
+    portrait: vars.portrait || dialogue.portrait,
     script: fill(n.text),
     mood: n.mood,
     replies: n.replies,

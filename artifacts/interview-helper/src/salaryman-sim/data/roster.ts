@@ -231,3 +231,16 @@ export function chainOf(id: string, roster: readonly RosterNpc[] = ROSTER): Rost
   return chain;
 }
 export const directReports = (id: string, roster: readonly RosterNpc[] = ROSTER) => roster.filter((n) => n.reportsTo === id);
+
+/** Key hours (real local time) when a shop's owner works the counter. */
+export const OWNER_HOURS = [[10, 12], [16, 18]] as const;
+/** Who stands at the counter right now: the owner at key hours, the manager in the working day, otherwise the shift lead. */
+export function counterPerson(unitId: string, hour: number, roster: readonly RosterNpc[] = ROSTER): RosterNpc | null {
+  const crew = staffOf(unitId, roster);
+  const owner = crew.find((n) => n.rank === "owner");
+  const manager = crew.find((n) => n.rank === "manager");
+  const lead = crew.find((n) => n.rank === "shift-lead");
+  if (owner && OWNER_HOURS.some(([a, b]) => hour >= a && hour < b)) return owner;
+  if (manager && hour >= 8 && hour < 18) return manager;
+  return lead ?? manager ?? owner ?? null;
+}

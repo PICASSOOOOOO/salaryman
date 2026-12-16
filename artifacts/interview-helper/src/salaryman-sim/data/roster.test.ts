@@ -53,3 +53,13 @@ describe("tower roster", () => {
     expect(directReports(director.id).every((n) => n.rank === "division-head")).toBe(true);
   });
 });
+
+import { counterPerson } from "./roster";
+describe("counter", () => {
+  it("owner at key hours, manager in the day, shift lead at night", () => {
+    expect(counterPerson("03-tea", 11)?.rank).toBe("owner");
+    expect(counterPerson("03-tea", 14)?.rank).toBe("manager");
+    expect(counterPerson("03-tea", 23)?.rank).toBe("shift-lead");
+    expect(counterPerson("02-banco-ombra", 11)?.rank).toBe("manager");
+  });
+});

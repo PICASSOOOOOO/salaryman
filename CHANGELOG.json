@@ -2470,5 +2470,14 @@
     "changes": [
       "SALARYMAN: job board is named CLASSIFIEDS"
     ]
+  },
+  {
+    "version": "v30.8",
+    "date": "2026-12-16",
+    "commitHash": "b7eb1ba660925b5a1ee37b74fd64305a10ff5c34",
+    "changes": [
+      "30.7 phone overview",
+      "30.6 phone: widget gets the screen"
+    ]
   }
 ]

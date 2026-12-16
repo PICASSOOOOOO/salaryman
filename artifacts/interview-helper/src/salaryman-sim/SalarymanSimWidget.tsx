@@ -35,6 +35,8 @@ import { SEEN_INTRO_KEY } from "./data/onboarding";
 import { enrollPlan, nextPayment, payPlan, quotePlan, tickPlan, PLAN_TERMS, type Plan } from "./data/debt";
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
+import { counterPerson } from "./data/roster";
+import { registerPortrait } from "./data/portraits";
 import { meets, PLAYER_START_STATS } from "./data/stats";
 import { PASS_OUT_LOCK_MS } from "./data/economy";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
@@ -495,7 +497,11 @@ export default function SalarymanSimWidget() {
             if (target) {
               const shop = floorNpcs.find((n) => n.id === target.id);
               if (shop?.businessId.endsWith("pablo-corp-real-estate")) setPanel({ type: "realestate", title: "PABLO CORP REAL ESTATE" });
-              else if (shop) openDialogue("shopkeeper", { shop: shop.name.toUpperCase() });
+              else if (shop) {
+                const who = counterPerson(shop.businessId, new Date().getHours());
+                if (who) registerPortrait(who.id, who.face);
+                openDialogue("shopkeeper", { shop: shop.name.toUpperCase(), who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+              }
               else openDialogue(target.npcRole ?? "visitor", jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {});
             }
           } else {
