@@ -49,6 +49,8 @@ export class InputState {
   private stick = { x: 0, y: 0 };
   private runHeld = false;
   private sneakHeld = false;
+  /** Phone: the sneak button stays on until tapped again. */
+  private sneakLatched = false;
   private jumpQueued = false;
   private kneelQueued = false;
   private knockQueued = false;
@@ -87,6 +89,12 @@ export class InputState {
 
   pressKnock(): void {
     this.knockQueued = true;
+  }
+
+  /** Toggle phone sneak. Returns the new state. */
+  toggleSneak(): boolean {
+    this.sneakLatched = !this.sneakLatched;
+    return this.sneakLatched;
   }
 
   pressKneel(): void {
@@ -158,7 +166,7 @@ export class InputState {
       const { dx, dy } = rotateStep(sx, sy, viewQuarter);
       // hold Shift, or push the stick all the way out, to run
       const run = this.runHeld || Math.hypot(this.stick.x, this.stick.y) >= RUN_STICK;
-      intents.push({ type: "move", entityId, dx, dy, run, sneak: this.sneakHeld });
+      intents.push({ type: "move", entityId, dx, dy, run, sneak: this.sneakHeld || this.sneakLatched });
     }
     return intents;
   }

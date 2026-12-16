@@ -6,7 +6,8 @@ import type { InputState } from "../engine/input";
  * On-screen controls for SALARYMAN.
  * - MENU is always visible (every device); quitting to THE OFFICE lives inside it.
  * - On touch screens: a joystick bottom left, and USE plus two turn buttons bottom right.
- * Gamepads (Xbox, ROG Ally) are polled here too: left stick moves, X uses,
+ * Gamepads (Xbox, ROG Ally) are polled here too: left stick moves (click it to sneak), X uses,
+ * A jumps, B kneels, Y knocks,
  * LB/RB turn, View exits.
  */
 type Props = {
@@ -49,6 +50,10 @@ function useGamepad(input: InputState, canTurn: boolean, onExit: () => void) {
         const pressed = (i: number) => !!pad.buttons[i]?.pressed;
         const edge = (i: number) => pressed(i) && !prev[i];
         if (edge(2)) input.pressInteract(); // X
+        if (edge(0)) input.pressJump(); // A
+        if (edge(1)) input.pressKneel(); // B
+        if (edge(3)) input.pressKnock(); // Y
+        if (edge(10)) input.toggleSneak(); // left stick click
         if (canTurn && edge(4)) input.pressTurn(-1); // LB
         if (canTurn && edge(5)) input.pressTurn(1); // RB
         if (edge(8)) exitRef.current(); // View
@@ -107,14 +112,14 @@ function Joystick({ input }: { input: InputState }) {
   );
 }
 
-function PadButton({ label, onPress, testId }: { label: string; onPress: () => void; testId: string }) {
+function PadButton({ label, onPress, testId, small, on }: { label: string; onPress: () => void; testId: string; small?: boolean; on?: boolean }) {
   return (
     <button
       type="button"
       data-testid={testId}
       onPointerDown={(e) => { e.preventDefault(); onPress(); }}
-      className="h-14 w-14 touch-none select-none rounded-full border border-[#ffb347]/50 bg-black/40 font-mono text-xs tracking-widest"
-      style={{ color: amber }}
+      className={`${small ? "h-11 w-11 text-[9px]" : "h-14 w-14 text-xs"} touch-none select-none rounded-full border font-mono tracking-widest ${on ? "border-[#fff0c6] bg-[#2a1f10]" : "border-[#ffb347]/50 bg-black/40"}`}
+      style={{ color: on ? "#fff0c6" : amber }}
     >
       {label}
     </button>
@@ -147,6 +152,7 @@ function PocketSlots({ items, active, onPick }: { items: { primary: string | nul
 export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems }: Props) {
   const touch = useCoarsePointer();
   const [active, setActive] = useState(0);
+  const [sneakOn, setSneakOn] = useState(false);
   useGamepad(input, _canTurn, onExit);
   return (
     <>
@@ -170,6 +176,12 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems }: P
             className="pointer-events-auto absolute right-6 flex items-end gap-3"
             style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)" }}
           >
+            <div className="grid grid-cols-2 items-end gap-2">
+              <PadButton small testId="button-sim-jump" label="JUMP" onPress={() => input.pressJump()} />
+              <PadButton small testId="button-sim-knock" label="KNOCK" onPress={() => input.pressKnock()} />
+              <PadButton small testId="button-sim-kneel" label="KNEEL" onPress={() => input.pressKneel()} />
+              <PadButton small testId="button-sim-sneak" label="SNEAK" on={sneakOn} onPress={() => setSneakOn(input.toggleSneak())} />
+            </div>
             <PadButton testId="button-sim-use" label="USE" onPress={() => input.pressInteract()} />
           </div>
         </div>

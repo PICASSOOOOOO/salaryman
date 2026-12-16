@@ -134,3 +134,13 @@ describe("npc pace", () => {
     expect(idle).toBeGreaterThan(0);
   });
 });
+
+describe("phone sneak toggle", () => {
+  it("stays on until tapped again", () => {
+    const a = new InputState();
+    expect(a.toggleSneak()).toBe(true);
+    a.keyDown("KeyW");
+    expect(a.drain("p")[0]).toMatchObject({ sneak: true });
+    expect(a.toggleSneak()).toBe(false);
+  });
+});
