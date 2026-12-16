@@ -42,6 +42,7 @@ import { getPabloChatMemoryContext, savePabloChatMemories } from "../lib/pablo-c
 import { isPabloNavPath } from "../lib/pablo-navigation";
 import { getOpenAiTextModel, isAstraRequested, isAstraVerified } from "../lib/openai-models";
 import { PABLO_FEATURE_MAP, buildPabloBusinessSnapshot } from "../lib/pablo-business-context";
+import { PABLO_CRM_LOOKUP_TOOL, PABLO_CRM_LOOKUP_CAPABILITY, executePabloCrmLookup } from "../lib/pablo-crm-tools";
 import { logger } from "../lib/logger";
 import { canDoInOrg } from "../lib/org-permissions";
 import {
@@ -1446,6 +1447,9 @@ async function runPabloCompletion(
   if (userId && /\b(?:automation|autopilot|my apps|custom page|organization page|github|repository|repo|source code|pull request|draft pr|branch)\b/i.test(latestUserText)) {
     tools.push(...PABLO_WORKBENCH_TOOLS);
   }
+  if (userId && /\b(?:crm|leads?|clients?|customers?|prospects?|contacts?|call(?:s|ed|ing)?|call back|follow[- ]?up|pipeline|deals?)\b/i.test(latestUserText)) {
+    tools.push(PABLO_CRM_LOOKUP_TOOL);
+  }
   if (userId && memoryEnabled) tools.push(PABLO_MEMORY_TOOL);
    if (userId && attachedCrmFile) tools.push(PABLO_CRM_IMPORT_TOOL);
   let first;
@@ -1610,6 +1614,16 @@ async function runPabloCompletion(
         }
       }
       followMessages.push({ role: "tool", tool_call_id: tc.id, content: toolResult.slice(0, 20000) });
+    } else if (tc.function?.name === "find_crm_leads") {
+      let toolResult = JSON.stringify({ error: "CRM lookup is unavailable right now." });
+      if (userId) {
+        try {
+          toolResult = await executePabloCrmLookup(userId, tc.function.arguments || "{}");
+        } catch (error) {
+          log.warn({ phase: "pablo-crm-lookup", ...safePabloErrorFields(error) }, "Pablo CRM lookup failed");
+        }
+      }
+      followMessages.push({ role: "tool", tool_call_id: tc.id, content: toolResult });
     } else if (tc.function?.name === "save_pablo_memory") {
       let toolResult = "Memory could not be saved.";
       if (userId && memoryEnabled) {
@@ -1995,7 +2009,7 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
       : await getPabloChatMemoryContext(userId, trimmedContent);
     const businessSnapshot = privacyMode ? "" : await buildPabloBusinessSnapshot(userId);
     const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
-      { role: "system", content: `${PABLO_SYSTEM_PROMPT}\n\n${PABLO_FEATURE_MAP}\n\n${PABLO_SINGLE_ASSISTANT_POLICY}${orgIndustryContext ? `\n\n${orgIndustryContext}` : ""}${businessSnapshot ? `\n\n${businessSnapshot}` : ""}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}${privacyMode ? "" : `\n\n${PABLO_MEMORY_CAPABILITY}`}\n\n${PABLO_IMAGE_CAPABILITY}\n\n${PABLO_FINANCE_CAPABILITY}${sheetsAccess?.canView ? `\n\n${PABLO_SHEETS_CAPABILITY}` : ""}${crmAttachmentContext ? `\n\n${crmAttachmentContext}` : ""}\n\n${liveContext}` },
+      { role: "system", content: `${PABLO_SYSTEM_PROMPT}\n\n${PABLO_FEATURE_MAP}\n\n${PABLO_SINGLE_ASSISTANT_POLICY}${orgIndustryContext ? `\n\n${orgIndustryContext}` : ""}${businessSnapshot ? `\n\n${businessSnapshot}` : ""}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}${privacyMode ? "" : `\n\n${PABLO_MEMORY_CAPABILITY}`}\n\n${PABLO_IMAGE_CAPABILITY}\n\n${PABLO_FINANCE_CAPABILITY}\n\n${PABLO_CRM_LOOKUP_CAPABILITY}${sheetsAccess?.canView ? `\n\n${PABLO_SHEETS_CAPABILITY}` : ""}${crmAttachmentContext ? `\n\n${crmAttachmentContext}` : ""}\n\n${liveContext}` },
     ];
 
     if (privacyMode) {
