@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { InputState } from "../engine/input";
+import { Icon, pocketIcon } from "./TerminalLink";
 
 /**
  * On-screen controls for SALARYMAN.
@@ -126,25 +127,33 @@ function PadButton({ label, onPress, testId, small, on }: { label: string; onPre
   );
 }
 
-/** POCKETS: two quick slots, primary and secondary, fixed at the bottom of the screen like Zelda. Tap one to make it the active slot. Everything else lives in the SUITCASE. */
+/** POCKETS: two round quick slots at the bottom right, primary (larger) and secondary. Icons only. Everything else lives in the SUITCASE. */
 function PocketSlots({ items, active, onPick }: { items: { primary: string | null; secondary: string | null }; active: number; onPick: (slot: number) => void }) {
   return (
     <div
       data-testid="panel-pockets"
-      className="pointer-events-auto absolute left-1/2 z-20 flex -translate-x-1/2 gap-3"
-      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}
+      className="pointer-events-auto absolute right-4 z-20 flex items-end gap-2 sm:right-8"
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }}
     >
-      {(["PRIMARY", "SECONDARY"] as const).map((slot, i) => (
-        <button
-          key={slot}
-          type="button"
-          data-testid={`pockets-slot-${slot.toLowerCase()}`}
-          onPointerDown={(e) => { e.preventDefault(); onPick(i); }}
-          className={`grid h-16 w-16 touch-none select-none place-items-center border-2 bg-black/90 font-mono text-[10px] font-semibold tracking-wider ${active === i ? "border-[#fff0c6] text-[#fff0c6]" : "border-[#ffb347] text-[#ffb347]"}`}
-        >
-          {(i === 0 ? items.primary : items.secondary) ?? slot}
-        </button>
-      ))}
+      {(["SECONDARY", "PRIMARY"] as const).map((slot) => {
+        const i = slot === "PRIMARY" ? 0 : 1;
+        const item = i === 0 ? items.primary : items.secondary;
+        const on = active === i;
+        const size = i === 0 ? 68 : 52;
+        return (
+          <button
+            key={slot}
+            type="button"
+            data-testid={`pockets-slot-${slot.toLowerCase()}`}
+            aria-label={item ?? `${slot.toLowerCase()} slot, empty`}
+            onPointerDown={(e) => { e.preventDefault(); onPick(i); }}
+            className="grid touch-none select-none place-items-center rounded-full"
+            style={{ width: size, height: size, background: "#000", border: `2px solid ${on ? "#fff0c6" : amber}`, color: on ? "#fff0c6" : amber, boxShadow: on ? "0 0 10px rgba(255,240,198,.35)" : "none" }}
+          >
+            {pocketIcon(item)}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -160,11 +169,11 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems }: P
         type="button"
         data-testid="button-sim-menu"
         onClick={onExit}
-        aria-label="Menu"
-        className="absolute right-3 top-3 z-20 min-h-11 min-w-11 px-3 font-mono text-sm tracking-[0.2em] sm:right-6 sm:top-5"
-        style={{ color: amber }}
+        aria-label="Terminal link"
+        className="absolute right-3 top-3 z-20 grid h-11 w-11 place-items-center border sm:right-6 sm:top-5"
+        style={{ color: amber, background: "#000", borderColor: amber }}
       >
-        MENU
+        {Icon.link}
       </button>
       <PocketSlots items={pocketItems} active={active} onPick={setActive} />
       {touch && (
@@ -174,7 +183,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems }: P
           </div>
           <div
             className="pointer-events-auto absolute right-6 flex items-end gap-3"
-            style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)" }}
+            style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 100px)" }}
           >
             <div className="grid grid-cols-2 items-end gap-2">
               <PadButton small testId="button-sim-jump" label="JUMP" onPress={() => input.pressJump()} />

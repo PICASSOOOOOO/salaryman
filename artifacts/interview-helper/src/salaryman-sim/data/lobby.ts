@@ -1,3 +1,4 @@
+import { floorFurnishing } from "./furnishing";
 import type { FloorData, SimProp } from "../engine/types";
 import { RADIO_TILE } from "./radio";
 import { SHADOW_TOWER } from "./shadow-tower";
@@ -38,6 +39,12 @@ void coreBlock;
 export const LOBBY_LAYOUT = { entranceY: ENTRANCE_Y, spawn: { x: WIDTH - 6, y: ENTRANCE_Y }, ...CORE_POSITIONS, ...FIXTURE_POSITIONS } as const;
 
 const DECORATION_PROPS: SimProp[] = [
+  ...floorFurnishing("01"),
+  // the lounge by the street door: somewhere to wait, a security desk, a rug of light
+  { id: "lobby-security-desk", kind: "desk", sprite: "desk-front", x: WIDTH - 16, y: ENTRANCE_Y - 9, solid: true },
+  { id: "lobby-sofa-1", kind: "seating", sprite: "sofa-north", x: WIDTH - 30, y: HALL_TOP + 4, solid: true },
+  { id: "lobby-sofa-2", kind: "seating", sprite: "sofa-south", x: WIDTH - 30, y: HALL_BOTTOM - 4, solid: true },
+  { id: "lobby-exit-street", kind: "exit-sign", sprite: "exit-sign", x: WIDTH - 3, y: ENTRANCE_Y - 4, solid: false },
   { id: "dealer-kiosk-east", kind: "vehicle-dealer-kiosk", sprite: "vehicle-kiosk-east", x: 420, y: 60, solid: true },
   { id: "dealer-car-sedan", kind: "vehicle", sprite: "car-sedan", x: 372, y: 92, solid: true },
   { id: "dealer-car-coupe", kind: "vehicle", sprite: "car-coupe", x: 430, y: 92, solid: true },

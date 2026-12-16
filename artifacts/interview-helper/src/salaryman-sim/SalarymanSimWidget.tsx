@@ -332,13 +332,14 @@ export default function SalarymanSimWidget() {
   // Music comes only from the radio device: it plays while the radio is on and you are near it.
   const [radioOn, setRadioOn] = useState(false);
   // The building strip shows who is really on this floor right now.
-  const [people, setPeople] = useState<{ x: number; you: boolean }[]>([]);
+  const [people, setPeople] = useState<{ x: number; y: number; you: boolean }[]>([]);
   useEffect(() => {
     const timer = window.setInterval(() => {
       const world = worldRef.current;
       if (!world) return;
       const width = Math.max(1, world.floor.width);
-      setPeople([...world.entities.values()].map((e) => ({ x: Math.max(0, Math.min(1, e.x / width)), you: e.kind === "player" })));
+      const height = Math.max(1, world.floor.height);
+      setPeople([...world.entities.values()].map((e) => ({ x: Math.max(0, Math.min(1, e.x / width)), y: Math.max(0, Math.min(1, e.y / height)), you: e.kind === "player" })));
     }, 500);
     return () => window.clearInterval(timer);
   }, []);
@@ -694,6 +695,8 @@ export default function SalarymanSimWidget() {
   const tapToWalk = useCallback((destination: LobbyPoint) => {
     const world = worldRef.current;
     if (!world || panelRef.current) return;
+    // desktop: the mouse is for actions (left use, right fight); only touch screens tap to walk
+    if (!window.matchMedia?.("(pointer: coarse)").matches) { inputRef.current.pressInteract(); return; }
     pathRef.current = nearestWalkablePath(world, destination);
   }, []);
 
@@ -868,7 +871,7 @@ export default function SalarymanSimWidget() {
   if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
 
   return (
-    <main ref={rootRef} data-testid="salaryman-sim-widget" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
+    <main ref={rootRef} data-testid="salaryman-sim-widget" onContextMenu={(e) => { e.preventDefault(); const pl = worldRef.current?.entities.get(PLAYER_ID); if (pl && !panelRef.current) { pl.fightTicks = 300; if ((pl.punchTicks ?? 0) === 0) pl.punchTicks = 36; } }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
       {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
       <style>{".salaryman-sim button:not([class*=\"bg-\"]):not([style*=\"background\"]){background-color:transparent;-webkit-appearance:none;appearance:none;color:inherit}"}</style>
       {player && (
@@ -882,7 +885,7 @@ export default function SalarymanSimWidget() {
           cameraFocus={asPoint(player)}
           zoom={zoom}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
           props={propFixtures}
           onZoomChange={setZoom}
@@ -941,7 +944,7 @@ export default function SalarymanSimWidget() {
         onBuyVendingItem={buyVendingItem}
       />
       <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} />
-      {menuOpen && <SimMenu onNewGame={() => { skipSaveRef.current = true; clearSave(); try { localStorage.removeItem(SEEN_INTRO_KEY); } catch { /* private mode */ } window.location.reload(); }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onQuit={exitSim} />}
+      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">

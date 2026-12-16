@@ -61,9 +61,11 @@ export const sfx = {
   unlock() { audio(); },
   /** A footstep; the sound follows the ground: tile clicks, carpet thuds, metal rings. */
   step(surface: "tile" | "carpet" | "metal" = "tile") {
-    if (surface === "carpet") noise(0.09, 0.16, 320 + Math.random() * 120);
-    else if (surface === "metal") { noise(0.05, 0.2, 2400 + Math.random() * 600); tone(260 + Math.random() * 40, 0.12, "triangle", 0.035); }
-    else { noise(0.04, 0.22, 1700 + Math.random() * 500); tone(140, 0.03, "square", 0.02); }
+    // soft and dry: a short filtered tap, no tonal body (the old thump rang hollow)
+    const j = Math.random();
+    if (surface === "carpet") noise(0.05, 0.035, 700 + j * 250);
+    else if (surface === "metal") { noise(0.05, 0.05, 3200 + j * 700); tone(520 + j * 60, 0.05, "triangle", 0.006); }
+    else noise(0.035, 0.05, 1500 + j * 600);
   },
   /** Three knuckle raps on wood. */
   knock() { for (let i = 0; i < 3; i++) { tone(150, 0.05, "triangle", 0.12, 90, i * 0.17); } },

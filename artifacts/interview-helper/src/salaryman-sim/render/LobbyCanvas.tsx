@@ -18,6 +18,8 @@ export type LobbyActorPosition = LobbyPoint & {
   hop?: number;
   /** Ticks left in a knock (0 = none). */
   knock?: number;
+  fight?: number;
+  punch?: number;
 };
 
 export type LobbyCanvasObject = LobbyPoint & {

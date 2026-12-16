@@ -2,6 +2,7 @@ import type { FloorData, SimProp } from "../engine/types";
 import { OFFICE, officeDoorId, officeOwnerId } from "./access";
 import { SHADOW_TOWER } from "./shadow-tower";
 import { CORE_BLOCKS, coreSprite } from "./core";
+import { floorFurnishing } from "./furnishing";
 
 /**
  * Floors 02-07 of Shadow Tower, generated from the tower roster in shadow-tower.ts
@@ -108,6 +109,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   for (const px of [4, 117, 196, 264, 345, 456]) {
     props.push({ id: `hall-plant-${px}`, kind: "plant", sprite: "plant-west", x: px, y: HALL_BOTTOM, solid: true });
   }
+  props.push(...floorFurnishing(floorId));
   const npcs: TowerFloorNpc[] = [];
   const offices: OfficeRoom[] = [];
   for (let i = 0; i < 8; i++) {

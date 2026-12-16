@@ -5,11 +5,11 @@ import type { Entity, Facing, Intent, Seat, SimEvent, SimProp, World } from "./t
 export const STEP_SECONDS = 1 / 60;
 /** Delay before a held direction starts repeating, then the repeat interval. */
 export const MOVE_FIRST_REPEAT = 0.18;
-export const MOVE_REPEAT = 0.09;
+export const MOVE_REPEAT = 0.24;
 /** Running is a little over half again as fast as walking. */
-export const MOVE_REPEAT_RUN = 0.055;
+export const MOVE_REPEAT_RUN = 0.13;
 /** Sneaking is slow and quiet. */
-export const MOVE_REPEAT_SNEAK = 0.15;
+export const MOVE_REPEAT_SNEAK = 0.36;
 /** A hop lasts half a second. */
 export const JUMP_TICKS = 30;
 /** A knock is three raps. */
@@ -209,6 +209,8 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     entity.moveCooldown = Math.max(0, entity.moveCooldown - STEP_SECONDS);
     if (entity.jumpTicks > 0) entity.jumpTicks -= 1;
     if (entity.knockTicks > 0) entity.knockTicks -= 1;
+    if ((entity.fightTicks ?? 0) > 0) entity.fightTicks = (entity.fightTicks ?? 0) - 1;
+    if ((entity.punchTicks ?? 0) > 0) entity.punchTicks = (entity.punchTicks ?? 0) - 1;
     const move = moving.get(entity.id);
     if (!move) {
       entity.wasMoving = false;
@@ -225,7 +227,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     entity.running = move.run && entity.pose !== "sit";
     entity.kneeling = false;
     entity.sneaking = move.sneak && entity.pose !== "sit";
-    entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : entity.running ? MOVE_REPEAT_RUN : entity.sneaking ? MOVE_REPEAT_SNEAK : MOVE_REPEAT * (entity.pace ?? 1);
+    entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : (entity.running ? MOVE_REPEAT_RUN : entity.sneaking ? MOVE_REPEAT_SNEAK : MOVE_REPEAT * (entity.pace ?? 1)) * (move.dx && move.dy ? 1.35 : 1);
 
     if (entity.pose === "sit") {
       // Any direction gets you out of the chair; the next step walks.

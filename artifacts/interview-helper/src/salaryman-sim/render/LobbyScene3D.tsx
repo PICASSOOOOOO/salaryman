@@ -52,11 +52,12 @@ export const asciiShader = {
     near: { value: 0.1 },
     far: { value: 200 },
     paint: { value: 0.3 },
+    bgBlank: { value: 0 },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tScene; uniform sampler2D tGlyph; uniform sampler2D tDepth;
-    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint;
+    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank;
     varying vec2 vUv;
     float ld(vec2 uv){ float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
     void main(){
@@ -72,7 +73,7 @@ export const asciiShader = {
       float gy = ld(cuv + vec2(0.0, o.y)) - ld(cuv - vec2(0.0, o.y));
       float edge = length(vec2(gx, gy)) / max(d, 0.001);
       float gi; vec3 col;
-      if (edge > 0.09 && d < far * 0.9) {
+      if (edge > 0.09 && d < far * 0.9 && !(bgBlank > 0.5 && d > far * 0.97)) {
         float a = mod(atan(gy, gx), 3.14159265);
         float k = a < 0.3927 || a > 2.7489 ? 0.0 : (a < 1.1781 ? 1.0 : (a < 1.9635 ? 2.0 : 3.0));
         gi = nRamp + k;
@@ -80,6 +81,7 @@ export const asciiShader = {
       } else {
         // contrast curve: dark areas fall away to blank, lit subjects get dense glyphs
         float t = smoothstep(0.015, 0.6, l);
+        if (bgBlank > 0.5 && d > far * 0.97) t = 0.0;
         gi = floor(clamp(t, 0.0, 0.999) * nRamp);
         col = c * 2.3 + 0.02;
       }
@@ -220,6 +222,39 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const back = box(bench ? 3 : 0.9, 0.6, 0.15, mat(0x8a3aa8));
     back.position.set(0, 0.6, -0.35);
     g.add(back);
+  } else if (k.startsWith("sofa")) {
+    g.add(box(2.2, 0.5, 0.9, mat(0x3a2a52)));
+    const back = box(2.2, 0.7, 0.2, mat(0x4a3468));
+    back.position.set(0, 0.7, k.endsWith("south") ? 0.35 : -0.35);
+    g.add(back);
+  } else if (k.startsWith("cooler")) {
+    g.add(box(0.5, 1.0, 0.5, mat(0x9fb6c4)));
+    const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10), mat(0x3aa8d8, 0x0a3a50, 0.6));
+    jug.position.y = 1.25;
+    g.add(jug);
+  } else if (k.startsWith("bin")) {
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.6, 10), mat(0x30343e)));
+  } else if (k.startsWith("directory")) {
+    g.add(box(1.2, 1.6, 0.12, mat(0x1c2230)));
+    const face = box(1.0, 1.2, 0.04, mat(0x000000, NEON.cyan, 1.6));
+    face.position.set(0, 0.9, 0.08);
+    g.add(face);
+  } else if (k.startsWith("table")) {
+    g.add(box(1.0, 0.4, 0.6, mat(0x4a3a2a)));
+  } else if (k.startsWith("desk")) {
+    g.add(box(2.4, 0.9, 0.8, mat(0x2c3240)));
+    const lamp = box(0.3, 0.05, 0.3, mat(0x000000, NEON.amber, 2));
+    lamp.position.set(0.6, 0.95, 0);
+    g.add(lamp);
+  } else if (k.startsWith("fire-door")) {
+    g.add(box(0.2, 2.4, 1.4, mat(0x7a1a1a)));
+    const bar = box(0.08, 0.1, 1.0, mat(0x000000, NEON.amber, 1.2));
+    bar.position.set(0.12, 1.1, 0);
+    g.add(bar);
+  } else if (k.startsWith("exit-sign")) {
+    const sign = box(0.7, 0.25, 0.06, mat(0x000000, 0x35ff6a, 3));
+    sign.position.y = 2.6;
+    g.add(sign);
   } else if (k.startsWith("glass")) {
     const m = new THREE.MeshStandardMaterial({ color: 0x66ccff, emissive: NEON.cyan, emissiveIntensity: 0.25, transparent: true, opacity: 0.35 });
     g.add(box(1.0, 2.6, 0.08, m));
@@ -673,7 +708,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       return r;
     };
 
-    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0) => {
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0) => {
       const sitting = pose === "sit";
       const kneeling = pose === "kneel";
       const p = r.group.position;
@@ -685,7 +720,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const step = Math.min(dist, dt * speed);
         p.add(d.multiplyScalar(step / dist));
         r.group.rotation.y = Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
-        r.phase += dt * (8 + Math.min(5, Math.max(0, speed - 4.5) * 0.6));
+        r.phase += dt * (5.5 + Math.min(4, Math.max(0, speed - 4.5) * 0.6));
       } else {
         r.phase *= 0.9;
       }
@@ -722,6 +757,21 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         r.elbowL.rotation.x = r.elbowR.rotation.x = -0.5;
         r.torso.rotation.set(0.3, 0, 0);
         p.y = -0.38;
+        return;
+      }
+      if (fight > 0) {
+        // fighting stance, slow and deliberate: feet apart, knees bent, guard up, a heavy breath; a punch drives the lead fist
+        const t2 = performance.now() / 1000;
+        const pu = punch > 0 ? Math.sin((1 - punch / 36) * Math.PI) : 0;
+        r.legL.rotation.x = -0.35; r.legR.rotation.x = 0.3;
+        r.legL.rotation.z = 0.12; r.legR.rotation.z = -0.12;
+        r.kneeL.rotation.x = 0.6; r.kneeR.rotation.x = 0.7;
+        r.armL.rotation.x = -1.2 - pu * 0.5; r.armR.rotation.x = -1.0 + Math.sin(t2 * 1.6) * 0.04;
+        r.elbowL.rotation.x = -1.2 + pu * 1.0; r.elbowR.rotation.x = -1.4;
+        r.torso.rotation.set(0.18, -0.35 + pu * 0.5, 0);
+        r.torso.scale.y = 1 + Math.sin(t2 * 2.2) * 0.012;
+        r.head.rotation.y = 0.3; r.head.rotation.x = 0.1;
+        p.y = -0.12;
         return;
       }
       if (knock > 0) {
@@ -811,7 +861,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const p = propsRef.current;
       syncProps([...(p.fixtures ?? []), ...(p.props ?? [])]);
       const seen = new Set<string>(["__player"]);
-      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch);
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);

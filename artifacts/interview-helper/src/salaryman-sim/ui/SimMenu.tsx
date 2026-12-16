@@ -1,35 +1,65 @@
 import { useState } from "react";
 import type { SimSettings, PaintLevel } from "../settings";
+import { Icon, StatusBoard, type Status } from "./TerminalLink";
+import { BusinessPanel } from "./BusinessPanel";
 
 type Props = {
+  status: Status;
   settings: SimSettings;
   onChange: (next: SimSettings) => void;
   onResume: () => void;
-  onQuit: () => void;
-  onNewGame: () => void;
 };
 
 const amber = "#ffb347";
+type View = "main" | "settings" | "business";
 
-/** SALARYMAN's own menu: its settings live here and nowhere else on the site. */
-export function SimMenu({ settings, onChange, onResume, onQuit, onNewGame }: Props) {
-  const [confirmNew, setConfirmNew] = useState(false);
-  const row = "block w-full border border-[#6b5433] bg-black/70 px-4 py-3 text-left font-mono text-sm tracking-[0.18em] hover:bg-[#2a1f10]";
+/** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
+export function SimMenu({ status, settings, onChange, onResume }: Props) {
+  const [view, setView] = useState<View>("main");
+  const hasBusiness = /picasso|pablo/i.test(status.org ?? "");
+  const btn = "flex min-h-12 items-center justify-center gap-2 border border-[#6b5433] px-3 font-mono text-xs tracking-[0.18em]";
+  const dark = { background: "#05060a", color: amber } as const;
+  const seg = (on: boolean) => ({ background: on ? "#3a2a10" : "#05060a", color: on ? "#fff0c6" : amber, borderColor: on ? "#fff0c6" : "#6b5433" });
   return (
-    <div data-testid="panel-sim-menu" className="absolute inset-0 z-30 flex items-center justify-center bg-black/70" style={{ color: amber }}>
-      <div className="w-[min(320px,calc(100vw-32px))] space-y-2 border border-[#6b5433] bg-black/95 p-4">
-        <h2 className="mb-2 font-mono text-sm tracking-[0.28em]">MENU</h2>
-        <button type="button" data-testid="button-menu-resume" className={row} onClick={onResume}>RESUME</button>
-        <button type="button" data-testid="button-menu-sound" className={row} onClick={() => onChange({ ...settings, muted: !settings.muted })}>
-          SOUND · {settings.muted ? "OFF" : "ON"}
-        </button>
-        <button type="button" data-testid="button-menu-paint" className={row} onClick={() => onChange({ ...settings, paint: ((settings.paint + 1) % 3) as PaintLevel })}>
-          PAINT · {["LETTERS", "SOFT", "PAINTED"][settings.paint]}
-        </button>
-        <button type="button" data-testid="button-menu-new-game" className={row} onClick={() => (confirmNew ? onNewGame() : setConfirmNew(true))}>
-          {confirmNew ? "TAP AGAIN · ERASE SAVE" : "NEW GAME"}
-        </button>
-        <button type="button" data-testid="button-menu-quit" className={row} onClick={onQuit}>QUIT TO THE OFFICE</button>
+    <div data-testid="panel-sim-menu" className="absolute inset-0 z-30 flex items-center justify-center bg-black/80" style={{ color: amber }}>
+      <div className="max-h-[92vh] w-[min(340px,calc(100vw-24px))] space-y-2 overflow-y-auto border border-[#ffb347] p-3" style={{ background: "#000" }}>
+        <div className="flex items-center justify-between font-mono" aria-label="Terminal link">
+          <span className="flex items-center gap-2">{Icon.link}<span className="text-xs tracking-[0.25em]">TERMINAL LINK</span></span>
+          {view !== "main" && <button type="button" data-testid="button-menu-back" aria-label="Back" className="h-9 w-9 border border-[#6b5433] text-lg" style={dark} onClick={() => setView("main")}>←</button>}
+        </div>
+
+        {view === "main" && (
+          <>
+            <StatusBoard s={status} />
+            <div className="grid gap-1.5 pt-1">
+              <button type="button" data-testid="button-menu-resume" className={btn} style={dark} onClick={onResume}>{Icon.play}<span>BACK TO WORK</span></button>
+              <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
+              {hasBusiness && <button type="button" data-testid="button-menu-business" className={btn} style={dark} onClick={() => setView("business")}>{Icon.org}<span>BUSINESS</span></button>}
+            </div>
+          </>
+        )}
+
+        {view === "settings" && (
+          <div data-testid="panel-settings" className="space-y-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-[10px] tracking-[0.3em] text-[#a8864f]">{Icon.sound}<span>SOUND</span></div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button type="button" data-testid="button-menu-sound-on" className={btn} style={seg(!settings.muted)} onClick={() => onChange({ ...settings, muted: false })}>{Icon.sound}<span>ON</span></button>
+                <button type="button" data-testid="button-menu-sound-off" className={btn} style={seg(settings.muted)} onClick={() => onChange({ ...settings, muted: true })}>{Icon.mute}<span>OFF</span></button>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-[10px] tracking-[0.3em] text-[#a8864f]">{Icon.paint}<span>GRAPHICS</span></div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(["LETTERS", "SOFT", "PAINTED"] as const).map((label, i) => (
+                  <button key={label} type="button" data-testid={`button-menu-gfx-${label.toLowerCase()}`} className={btn} style={seg(settings.paint === i)} onClick={() => onChange({ ...settings, paint: i as PaintLevel })}>{label}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {view === "business" && <BusinessPanel orgName={status.org ?? ""} />}
       </div>
     </div>
   );

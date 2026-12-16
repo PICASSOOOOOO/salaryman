@@ -4,17 +4,17 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { CELL, asciiShader, buildPerson, glyphAtlas, type Look, type Rig } from "./LobbyScene3D";
 
 export type GlbSlots = { suit?: number; shirt?: number; tie?: number; shoe?: number; hair?: number; glasses?: boolean; noTie?: boolean };
-type Props = { look: Look; walking: boolean; className?: string; modelUrl?: string; slots?: GlbSlots; /** head and shoulders, standing, sweeping side to side */ bust?: boolean };
+type Props = { look: Look; walking: boolean; className?: string; modelUrl?: string; slots?: GlbSlots; /** head and shoulders, standing, sweeping side to side */ bust?: boolean; /** how they carry themselves while standing */ stance?: "upright" | "slouch" | "easy" | "still" };
 const GLB_SLOT: Record<string, keyof GlbSlots> = {
   "Charcoal navy 1980s suit": "suit", "Warm ivory shirt": "shirt", "Muted burgundy tie": "tie",
   "Polished black leather shoes": "shoe", "Procedural salt-and-pepper hair": "hair",
 };
 
 /** Live 3D person through the same ASCII shader as the world: slow turntable, drag to turn, idle or walk animation. */
-export function PersonPreview3D({ look, walking, className, modelUrl, slots, bust }: Props) {
+export function PersonPreview3D({ look, walking, className, modelUrl, slots, bust, stance = "easy" }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ look, walking, slots, bust });
-  stateRef.current = { look, walking, slots, bust };
+  const stateRef = useRef({ look, walking, slots, bust, stance });
+  stateRef.current = { look, walking, slots, bust, stance };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -40,6 +40,7 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
     shader.uniforms.tGlyph.value = glyphAtlas();
     shader.uniforms.tScene.value = target.texture;
     shader.uniforms.tDepth.value = target.depthTexture;
+    shader.uniforms.bgBlank.value = 1;
     post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader));
 
     scene.add(new THREE.AmbientLight(0xc0c6d8, 7));
@@ -172,15 +173,31 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
       rig.legR.rotation.x = -s * sw;
       rig.kneeL.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, -c) : 0);
       rig.kneeR.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, c) : 0);
-      rig.armL.rotation.x = -s * sw * 0.8;
-      rig.armR.rotation.x = s * sw * 0.8 * carry;
-      rig.elbowL.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, s) : 0));
-      rig.elbowR.rotation.x = -(0.2 + (moving ? 0.35 * Math.max(0, -s) : 0)) - (carry < 1 ? 0.3 : 0);
-      rig.torso.rotation.y = moving ? -s * 0.12 : 0;
-      rig.torso.rotation.x = moving ? 0.1 : 0.05;
-      rig.torso.rotation.z = 0.04;
-      rig.torso.scale.y = 1 + Math.sin(t * 1.8) * 0.008;
-      rig.head.rotation.y = moving ? s * 0.05 : st.bust ? 0 : Math.sin(t * 0.6) * 0.25;
+      const idle = !moving;
+      // standing like a person: breathing, weight on one leg, loose hanging arms, a head that looks around
+      const k = st.stance === "upright" ? { lean: 0.0, arm: 0.07, sway: 0.5, head: 0.5 } : st.stance === "slouch" ? { lean: 0.12, arm: 0.16, sway: 1.1, head: 0.8 } : st.stance === "still" ? { lean: -0.02, arm: 0.04, sway: 0.2, head: 0.25 } : { lean: 0.05, arm: 0.11, sway: 0.8, head: 1 };
+      const breath = Math.sin(t * 1.7);
+      const shift = Math.sin(t * 0.37) * k.sway;
+      const wander = Math.sin(t * 0.43) * 0.6 + Math.sin(t * 0.71 + 1.3) * 0.4;
+      rig.legL.rotation.x = moving ? s * sw : 0.02 + Math.max(0, shift) * 0.05;
+      rig.legR.rotation.x = moving ? -s * sw : 0.02 + Math.max(0, -shift) * 0.05;
+      rig.legL.rotation.z = idle ? 0.02 + Math.max(0, shift) * 0.03 : 0;
+      rig.legR.rotation.z = idle ? -0.02 - Math.max(0, -shift) * 0.03 : 0;
+      rig.kneeL.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, -c) : Math.max(0, shift) * 0.12);
+      rig.kneeR.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, c) : Math.max(0, -shift) * 0.12);
+      rig.armL.rotation.x = moving ? -s * sw * 0.8 : Math.sin(t * 0.9) * 0.02 + 0.03;
+      rig.armR.rotation.x = moving ? s * sw * 0.8 * carry : Math.sin(t * 0.9 + 1) * 0.02 + 0.03;
+      rig.armL.rotation.z = idle ? -k.arm - breath * 0.008 : 0;
+      rig.armR.rotation.z = idle ? k.arm + breath * 0.008 : 0;
+      rig.elbowL.rotation.x = -(moving ? 0.2 + 0.35 * Math.max(0, s) : 0.12 + k.lean * 0.4);
+      rig.elbowR.rotation.x = -(moving ? 0.2 + 0.35 * Math.max(0, -s) : 0.14 + k.lean * 0.4) - (carry < 1 ? 0.3 : 0);
+      rig.torso.rotation.y = moving ? -s * 0.12 : wander * 0.05 * k.head;
+      rig.torso.rotation.x = moving ? 0.1 : k.lean + breath * 0.008;
+      rig.torso.rotation.z = moving ? 0.04 : -shift * 0.035;
+      rig.torso.scale.set(1.05 + breath * 0.006, 1 + breath * 0.012, 1.08);
+      rig.head.rotation.y = moving ? s * 0.05 : wander * 0.22 * k.head;
+      rig.head.rotation.x = moving ? 0 : -k.lean * 0.5 + Math.sin(t * 0.52 + 0.7) * 0.04 * k.head;
+      rig.head.rotation.z = moving ? 0 : Math.sin(t * 0.31) * 0.05 * k.head + shift * 0.02;
       rig.group.position.y = moving ? Math.abs(s) * 0.03 : 0;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);

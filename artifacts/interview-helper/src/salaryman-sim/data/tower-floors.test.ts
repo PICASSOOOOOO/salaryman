@@ -53,7 +53,7 @@ describe("stairwells", () => {
     for (const id of OPEN_TOWER_FLOOR_IDS) {
       const { data } = buildTowerFloor(id);
       const stairs = data.props!.filter((p) => p.interaction === "stairs");
-      expect(stairs.map((s) => s.id).sort()).toEqual(["stairs-north", "stairs-south"]);
+      expect(stairs.map((s) => s.id).filter((id) => id.startsWith("stairs-")).sort()).toEqual(["stairs-north", "stairs-south"]);
     }
   });
 });

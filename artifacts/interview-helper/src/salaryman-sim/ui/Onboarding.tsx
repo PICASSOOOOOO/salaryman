@@ -111,7 +111,7 @@ export function Onboarding({ onChoose, employments = [] }: { onChoose: (o: Origi
     <main data-testid="salaryman-sim-character-select" onContextMenu={(e) => e.preventDefault()} className={`${wrap} flex flex-col`} style={{ color: amber, colorScheme: "dark" }}>
       <h1 className="px-5 pt-[calc(env(safe-area-inset-top)+18px)] text-center text-lg tracking-[0.2em]">WHO ARE YOU?</h1>
       <div className="relative min-h-0 flex-1" data-testid="preview-character">
-        <PersonPreview3D look={LOOKS[b.look]} walking={false} bust className="absolute inset-0" />
+        <PersonPreview3D look={LOOKS[b.look]} walking={false} bust stance={body === "replicant" ? "still" : faction === "suit" ? "upright" : faction === "outlander" ? "slouch" : "easy"} className="absolute inset-0" />
       </div>
       <div className="mx-auto w-[min(380px,100%)] px-4 pb-[calc(env(safe-area-inset-bottom)+18px)]">
         <div style={{ display: "flex", gap: 6 }}>

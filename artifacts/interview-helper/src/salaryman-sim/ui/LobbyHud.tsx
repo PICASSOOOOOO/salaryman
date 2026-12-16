@@ -3,6 +3,7 @@ import { CATALOG } from "../data/build";
 import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
+import { MiniMap, StatusBoard } from "./TerminalLink";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import { CARS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
 import { useEffect, useState, type ReactNode } from "react";
@@ -207,7 +208,7 @@ function InlineAction({ children, onClick, disabled, testId }: {
 
 /** The tower as a picture: floors stacked up from the ground line, basements below, and a marker where you are. No numbers. */
 /** People actually on the current floor, x as 0..1 across it. Floors that are not loaded are not simulated, so they show no people. */
-export type TowerPerson = { x: number; you: boolean };
+export type TowerPerson = { x: number; y?: number; you: boolean };
 
 function TowerSide({ floors, basements, currentFloorId, people = [] }: { floors: readonly TowerFloor[]; basements: readonly TowerBasement[]; currentFloorId: string; people?: readonly TowerPerson[] }) {
   const stack = [...floors.slice().reverse(), ...basements];
@@ -281,6 +282,7 @@ export function LobbyHud({
   onWithdraw,
   onBuyVendingItem,
 }: LobbyHudProps) {
+  const [fiatOpen, setFiatOpen] = useState(false);
   return (
     <>
       <div
@@ -337,22 +339,26 @@ export function LobbyHud({
           </div>
         )}
         <div data-testid="text-lobby-time" className="mt-1 font-mono text-sm tracking-widest">{timeLabel}</div>
-        <div className="mt-1 flex items-center gap-2 font-mono text-sm">
+        <button type="button" data-testid="button-fiat" onClick={() => setFiatOpen((v) => !v)} aria-expanded={fiatOpen} className="mt-1 flex items-center gap-2 bg-black/60 pr-2 font-mono text-sm text-[#ffb347]">
           <span data-testid="text-player-cash">ƒ{fmtFiat(cashFiat)}</span>
           <span className="h-[2px] w-20 bg-[#59452d]" aria-hidden="true">
-            <span
-              className="block h-full bg-[#ffb347] transition-[width]"
-              style={{ width: `${Math.max(0, Math.min(100, cashFiat))}%` }}
-            />
+            <span className="block h-full bg-[#ffb347] transition-[width]" style={{ width: `${Math.max(0, Math.min(100, cashFiat))}%` }} />
           </span>
-        </div>
+          <span aria-hidden="true" className="text-[10px]">{fiatOpen ? "▲" : "▼"}</span>
+        </button>
+        {fiatOpen && (
+          <div data-testid="panel-fiat" className="mt-1 w-44 border border-[#ffb347] bg-black p-1.5">
+            <StatusBoard compact s={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: netWorthFiat, time: timeLabel, floor: currentFloorId, org: orgName ?? null, job: jobTitle ?? null, voucherDays: voucherDays ?? null }} />
+          </div>
+        )}
       </div>
 
       <div
         data-testid="panel-floor-hud"
-        className="pointer-events-none absolute left-3 flex items-end gap-3 border border-[#6b5433] bg-black/85 px-3 py-2 sm:left-8"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)" }}
+        className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 items-stretch gap-1 border border-[#ffb347] bg-black p-1"
+        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)" }}
       >
+        <MiniMap dots={people.map((p) => ({ x: p.x * floorWidth, y: (p.y ?? 0.5) * floorHeight, kind: p.you ? "you" : "npc" }))} floorW={floorWidth} floorH={floorHeight} floorLabel={`${currentFloorId}`} />
         <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />
       </div>
 

@@ -2562,5 +2562,13 @@
     "changes": [
       "SALARYMAN: borderless portraits that blink, glance, talk and sway"
     ]
+  },
+  {
+    "version": "v32.2",
+    "date": "2026-12-16",
+    "commitHash": "d2d733802a5603ca007c1f3bd9d1be30bbe6954a",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

@@ -1,0 +1,130 @@
+import type { ReactNode } from "react";
+import { fmtFiat } from "../data/economy";
+import { CORE, CORE_X1 } from "../data/core";
+
+const amber = "#ffb347";
+const dim = "#6b5433";
+
+export type Status = {
+  stamina: number; // quarter hearts
+  cash: number;
+  bank: number;
+  debt: number;
+  netWorth: number;
+  time: string;
+  floor: string;
+  org: string | null;
+  job: string | null;
+  voucherDays: number | null;
+};
+
+export type Dot = { x: number; y: number; kind: "you" | "npc" | "human" };
+
+const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+/** Small original line icons, so the terminal reads at a glance without words. */
+export const Icon = {
+  heart: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.600-7 10-7 10z" /></svg>,
+  cash: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><rect x="3" y="7" width="18" height="10" rx="1.5" /><circle cx="12" cy="12" r="2.4" /><path d="M6 10v4M18 10v4" /></svg>,
+  bank: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M3 9l9-5 9 5M5 9v8M9.500 9v8M14.500 9v8M19 9v8M3 20h18" /></svg>,
+  debt: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><circle cx="12" cy="12" r="8" /><path d="M8 12h8" /></svg>,
+  worth: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M4 18l5-6 4 3 7-9" /><path d="M4 20h16" /></svg>,
+  clock: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></svg>,
+  floor: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M4 20V8l8-4 8 4v12" /><path d="M4 14h16M4 20h16" /></svg>,
+  org: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><rect x="4" y="4" width="16" height="16" rx="1" /><path d="M8 8h2M14 8h2M8 12h2M14 12h2M10 20v-4h4v4" /></svg>,
+  job: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><rect x="3" y="8" width="18" height="12" rx="1.5" /><path d="M9 8V5h6v3M3 13h18" /></svg>,
+  bed: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5" /><circle cx="7" cy="11" r="1.6" /></svg>,
+  sound: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M4 10v4h4l5 4V6l-5 4zM16.500 9a4 4 0 0 1 0 6" /></svg>,
+  mute: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M4 10v4h4l5 4V6l-5 4zM17 9l4 6M21 9l-4 6" /></svg>,
+  paint: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M12 4c5 0 8 3 8 7 0 3-2 3-4 3-2 0-2 2-1 3 1 2-1 3-3 3-5 0-8-3-8-8s3-8 8-8z" /><circle cx="8" cy="10" r="1" /><circle cx="12" cy="8" r="1" /><circle cx="16" cy="10" r="1" /></svg>,
+  gear: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100" /></svg>,
+  people: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><circle cx="9" cy="8" r="3" /><path d="M3 19c0-3.500 3-5.500 6-5.500s6 2 6 5.500M16 6a3 3 0 0 1 0 5.500M18 14c2 .8 3 2.500 3 5" /></svg>,
+  percent: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M5 19L19 5" /><circle cx="7" cy="7" r="2" /><circle cx="17" cy="17" r="2" /></svg>,
+  coin: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><circle cx="12" cy="12" r="8" /><path d="M9.500 9.500h4a1.500 1.500 0 0 1 0 3h-3a1.500 1.500 0 0 0 0 3h4M12 7.500v9" /></svg>,
+  tag: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.500" cy="8.500" r="1.200" /></svg>,
+  play: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M8 5l11 7-11 7z" /></svg>,
+  reset: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M4 12a8 8 0 1 0 3-6.200M4 4v4h4" /></svg>,
+  exit: <svg viewBox="0 0 24 24" width="22" height="22" {...stroke}><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" /></svg>,
+  link: <svg viewBox="0 0 24 24" width="26" height="26" {...stroke}><rect x="3" y="5" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 17v3" /><path d="M8 11l2.500 2L8 15M13 15h3" /></svg>,
+  bottle: <svg viewBox="0 0 24 24" width="30" height="30" {...stroke}><path d="M10 3h4v3l1.500 2.500V20a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V8.500L10 6zM8.500 13h7" /></svg>,
+  empty: <svg viewBox="0 0 24 24" width="26" height="26" {...stroke} strokeDasharray="2 3"><circle cx="12" cy="12" r="7" /></svg>,
+  purse: <svg viewBox="0 0 24 24" width="28" height="28" {...stroke}><path d="M5 10h14l1 10H4zM8.500 10V8a3.500 3.500 0 0 1 7 0v2" /></svg>,
+  case: <svg viewBox="0 0 24 24" width="28" height="28" {...stroke}><rect x="3" y="8" width="18" height="12" rx="1.500" /><path d="M9 8V5h6v3" /></svg>,
+};
+
+export function pocketIcon(item: string | null): ReactNode {
+  const n = (item ?? "").toLowerCase();
+  if (!n) return Icon.empty;
+  if (n.includes("bottle") || n.includes("water")) return Icon.bottle;
+  if (n.includes("purse")) return Icon.purse;
+  if (n.includes("case") || n.includes("bag")) return Icon.case;
+  return Icon.cash;
+}
+
+function Tile({ icon, value, tone = amber, testId }: { icon: ReactNode; value: ReactNode; tone?: string; testId?: string }) {
+  return (
+    <div data-testid={testId} className="flex items-center gap-2 border px-2 py-2 font-mono text-sm" style={{ borderColor: dim, background: "#05060a", color: tone }}>
+      <span className="shrink-0">{icon}</span>
+      <span className="min-w-0 truncate">{value}</span>
+    </div>
+  );
+}
+
+function Hearts({ quarters }: { quarters: number }) {
+  return (
+    <span aria-label="stamina" className="tracking-[0.1em]">
+      {Array.from({ length: 5 }, (_, i) => {
+        const fill = Math.max(0, Math.min(4, quarters - i * 4)) * 25;
+        return (
+          <span key={i} className="relative inline-block" style={{ color: "#59452d" }}>
+            ♥<span className="absolute inset-y-0 left-0 overflow-hidden whitespace-nowrap" style={{ width: `${fill}%`, color: amber }}>♥</span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** Everything a terminal would tell you, as icons and numbers. The same board drops down from the fiat bar. */
+export function StatusBoard({ s, compact }: { s: Status; compact?: boolean }) {
+  return (
+    <div data-testid="status-board" className={`grid gap-1.5 ${compact ? "grid-cols-2" : "grid-cols-2"}`}>
+      <Tile testId="status-cash" icon={Icon.cash} value={`ƒ${fmtFiat(s.cash)}`} />
+      <Tile testId="status-bank" icon={Icon.bank} value={`ƒ${fmtFiat(s.bank)}`} />
+      <Tile testId="status-worth" icon={Icon.worth} value={`ƒ${fmtFiat(s.netWorth)}`} tone={s.netWorth < 0 ? "#ff5fa2" : amber} />
+      {s.debt > 0 ? <Tile testId="status-debt" icon={Icon.debt} value={`ƒ${fmtFiat(s.debt)}`} tone="#ff5fa2" /> : <Tile icon={Icon.debt} value="0" tone={dim} />}
+      {!compact && (
+        <>
+          <Tile icon={Icon.heart} value={<Hearts quarters={s.stamina} />} />
+          <Tile icon={Icon.clock} value={s.time} />
+          <Tile icon={Icon.floor} value={s.floor} />
+          <Tile icon={Icon.bed} value={s.voucherDays === null ? "—" : `${s.voucherDays}`} />
+          <Tile icon={Icon.org} value={s.org ?? "—"} />
+          <Tile icon={Icon.job} value={s.job ?? "—"} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Black, bordered floor map that stays centered on you; everyone on the floor shows live. */
+export function MiniMap({ dots, floorW, floorH, floorLabel }: { dots: readonly Dot[]; floorW: number; floorH: number; floorLabel: string }) {
+  const me = dots.find((d) => d.kind === "you") ?? { x: floorW / 2, y: floorH / 2, kind: "you" as const };
+  const VW = 84;
+  const VH = 52;
+  const x0 = me.x - VW / 2;
+  const y0 = me.y - VH / 2;
+  const R = 1.6;
+  return (
+    <div data-testid="minimap" className="pointer-events-none border font-mono" style={{ borderColor: amber, background: "#000", padding: 3 }}>
+      <svg viewBox={`${x0} ${y0} ${VW} ${VH}`} width="132" height="82" style={{ background: "#000", display: "block" }} role="img" aria-label="Floor map">
+        <rect x="0" y="0" width={floorW} height={floorH} fill="#05070b" stroke="#3a2a10" strokeWidth="0.8" />
+        <rect x={CORE.x0} y={CORE.north.back} width={CORE_X1 - CORE.x0} height={CORE.south.back - CORE.north.back} fill="#0b1a20" stroke="#16c6e0" strokeOpacity="0.5" strokeWidth="0.5" />
+        <path d={`M0 ${CORE.north.back}H${floorW}M0 ${CORE.south.back}H${floorW}`} stroke="#6b5433" strokeWidth="0.5" />
+        {dots.filter((d) => d.kind !== "you").map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={R * 0.8} fill={d.kind === "human" ? "#ff2fd0" : "#16e6ff"} />)}
+        <circle cx={me.x} cy={me.y} r={R * 1.3} fill="#fff"><animate attributeName="opacity" values="1;0.4;1" dur="1.4s" repeatCount="indefinite" /></circle>
+      </svg>
+      <div className="mt-0.5 flex justify-between px-0.5 text-[10px] tracking-[0.2em]" style={{ color: amber }}><span>{floorLabel}</span><span style={{ color: "#ff2fd0" }}>●<span style={{ color: "#16e6ff" }}>●</span></span></div>
+    </div>
+  );
+}

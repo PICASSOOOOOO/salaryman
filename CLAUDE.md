@@ -185,3 +185,11 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - Ask before deleting files, changing deployment or DNS settings, or anything touching PU.
 - Commit each working step with a clear message.
 - Keep secrets out of the repo. No `.env` in commits.
+
+### Sim design decisions (user, Dec 16, part 12)
+- **TERMINAL LINK** replaces the MENU button: an icon-only shortcut that opens the status a terminal would give (hearts, cash, bank, net worth, debt, time, floor, org, job, voucher) as icons and numbers. Inside: BACK TO WORK, one SETTINGS section with sub-groups (SOUND, GRAPHICS), and BUSINESS for fictitious businesses (Picasso is the real business and PABLO CORP at once). No new game and no quit: it is an MMO and you are already in the widget.
+- **Fiat bar** in the HUD drops down the same status board.
+- **Minimap:** black, bordered, centered at the bottom, you in the middle, everyone on the floor live. **POCKETS:** round icon slots at the bottom right (primary larger), original icons, no words.
+- **Furniture and exits** on every floor: sofas, coolers, bins, directory, green EXIT signs over stairwells, emergency stair doors at both ends. Lobby gets a lounge and a security desk by the street door.
+- **Desktop mouse:** left click uses, right click fights (slow fighting stance); only touch screens tap to walk. Worker walking pace is slower; diagonals take longer per step.
+- Still to do: NPCs are not in the world yet (roster is data), faction effects on prices never, fighting itself.

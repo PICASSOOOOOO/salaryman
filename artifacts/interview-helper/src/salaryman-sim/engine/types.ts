@@ -112,6 +112,10 @@ export type Entity = {
   kneeling: boolean;
   /** Ticks left in a knock animation (0 = not knocking). */
   knockTicks: number;
+  /** Ticks left in the fighting stance (0 = relaxed). Set by a right click; fists stay up a few seconds. */
+  fightTicks?: number;
+  /** Ticks left in the current punch. */
+  punchTicks?: number;
   character?: PlayerCharacter;
   npcRole?: NpcRole;
   displayName?: string;
