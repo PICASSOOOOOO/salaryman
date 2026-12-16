@@ -38,6 +38,7 @@ import { dialogueNode } from "./data/dialogues";
 import { meets, PLAYER_START_STATS } from "./data/stats";
 import { PASS_OUT_LOCK_MS } from "./data/economy";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
+import { angleDelta, twistStep } from "./engine/gesture";
 import { PassedOut } from "./ui/PassedOut";
 import { rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
@@ -175,12 +176,18 @@ export default function SalarymanSimWidget() {
     const onWheel = (e: WheelEvent) => { e.preventDefault(); setZoom((z) => clamp(z * Math.exp(-e.deltaY * 0.001))); };
     const pts = new Map<number, { x: number; y: number }>();
     let last = 0;
+    let lastAngle = 0;
+    let twist = 0;
+    const ang = () => { const [a, b] = [...pts.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    const down = (e: PointerEvent) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = pts.size === 2 ? dist() : 0; };
+    const down = (e: PointerEvent) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = pts.size === 2 ? dist() : 0; if (pts.size === 2) { lastAngle = ang(); twist = 0; } };
     const move = (e: PointerEvent) => {
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2) { const d = dist(); if (last) setZoom(clamp(zoomRef.current * (d / last))); last = d; }
+      if (pts.size === 2) { const d = dist(); if (last) setZoom(clamp(zoomRef.current * (d / last))); last = d;
+        // twisting the two fingers turns the view, like Q and E on a keyboard
+        if (USE_3D) { const a = ang(); const t = twistStep(twist, angleDelta(lastAngle, a)); twist = t.acc; lastAngle = a; if (t.turn) inputRef.current.pressTurn(t.turn); }
+      }
     };
     const up = (e: PointerEvent) => { pts.delete(e.pointerId); last = 0; };
     el.addEventListener("wheel", onWheel, { passive: false });

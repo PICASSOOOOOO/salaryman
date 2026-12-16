@@ -2358,5 +2358,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v29.1",
+    "date": "2026-12-16",
+    "commitHash": "7bf65ca088f55b8b8ff6bf41fd58b8f13127599a",
+    "changes": [
+      "SALARYMAN: phone buttons for jump, knock, kneel and sneak; Xbox mappings"
+    ]
   }
 ]
