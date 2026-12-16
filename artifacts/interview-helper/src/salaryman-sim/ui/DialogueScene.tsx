@@ -97,9 +97,10 @@ function PortraitArt({ portrait, mood, typedText, fs, look, quiet }: { portrait:
 export function DialogueScene({ title, portrait, mood, typedText, replies, stats, onReply, onClose, others = [] }: Props) {
   const vp = useViewport();
   const look = usePointerLook();
-  const wide = vp.w >= 760;
+  // side by side on desktop and on any landscape screen, so the text never sits over the face
+  const wide = vp.w >= 760 || vp.w > vp.h * 1.15;
   // the speaker fills the left corner (top-left on a phone); anyone else takes the right corner
-  const fsMain = Math.max(6, wide ? Math.min((vp.h * 0.94) / PORTRAIT_H, (vp.w * 0.46) / (PORTRAIT_W * 0.6)) : Math.min((vp.h * 0.5) / PORTRAIT_H, (vp.w * 0.98) / (PORTRAIT_W * 0.6)));
+  const fsMain = Math.max(6, wide ? Math.min((vp.h * 0.94) / PORTRAIT_H, (vp.w * 0.46) / (PORTRAIT_W * 0.6)) : Math.min((vp.h * 0.36) / PORTRAIT_H, (vp.w * 0.98) / (PORTRAIT_W * 0.6)));
   const fsOther = fsMain * 0.62;
   const color = MOOD_COLOR[mood];
   const [sel, setSel] = useState(0);
@@ -141,7 +142,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
           {others.slice(0, 2).map((o, i) => <PortraitArt key={i} portrait={o.portrait} mood={o.mood} typedText="" fs={fsOther} look={-look} quiet />)}
         </div>
       )}
-      <div style={{ position: "absolute", right: 0, bottom: 0, top: wide ? 0 : undefined, left: wide ? "46%" : 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: wide ? "0 28px calc(env(safe-area-inset-bottom, 0px) + 28px) 0" : "0 16px calc(env(safe-area-inset-bottom, 0px) + 16px)", fontFamily: "ui-monospace, Menlo, monospace", background: wide ? undefined : "linear-gradient(to top, #03040a 72%, rgba(3,4,10,0))" }}>
+      <div style={{ position: "absolute", right: 0, bottom: 0, top: wide ? 0 : undefined, left: wide ? "46%" : 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: wide ? "0 28px calc(env(safe-area-inset-bottom, 0px) + 28px) 0" : "0 16px calc(env(safe-area-inset-bottom, 0px) + 16px)", fontFamily: "ui-monospace, Menlo, monospace", background: wide ? undefined : "linear-gradient(to top, #03040a 88%, rgba(3,4,10,0))" }}>
         <div style={{ width: "100%", maxWidth: 560, marginLeft: wide ? "auto" : 0, marginRight: wide ? 0 : "auto" }}>
           <div style={{ padding: "12px 4px" }}>
             <div style={{ fontSize: 12, letterSpacing: "0.22em", marginBottom: 8, opacity: 0.9 }}>{title}</div>
