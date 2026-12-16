@@ -13,7 +13,7 @@ export const JOBS: readonly Job[] = [
   { id: "wire", title: "Pull cable for a suite", duty: "Electrical, floor 7", wageFiat: 180, minutes: 9 },
   { id: "lift", title: "Service a lift", duty: "Inspection with the lift crew", wageFiat: 220, minutes: 12 },
 ];
-export const BOARD_SIZE = 4;
+export const BOARD_SIZE = 6;
 const SLOT_MS = 3600 * 1000;
 
 /** The jobs on the board this hour: a rotating, deterministic pick so everyone sees the same board. */

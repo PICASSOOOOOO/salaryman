@@ -2446,5 +2446,13 @@
     "changes": [
       "SALARYMAN: tied to your bed, wake where you slept"
     ]
+  },
+  {
+    "version": "v30.2",
+    "date": "2026-12-16",
+    "commitHash": "96727d1a34e35ccc0cffe40455899b1cebaa31c5",
+    "changes": [
+      "SALARYMAN: lift crew takes the first jobs on the board"
+    ]
   }
 ]
