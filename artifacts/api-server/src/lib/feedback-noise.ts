@@ -39,7 +39,7 @@ const RULES: NoiseRule[] = [
   // Browser extensions injecting their own promise rejections.
   { label: "extension_runtime", match: /chrome-extension:\/\/|moz-extension:\/\/|safari-extension:\/\//i },
   // Service-worker stale-cache window — auto-recovers on reload.
-  { label: "sw_stale_chunk", match: /Loading chunk \d+ failed|Failed to fetch dynamically imported module|Importing a module script failed/i },
+  { label: "sw_stale_chunk", match: /Loading chunk \d+ failed|Failed to fetch dynamically imported module|Importing a module script failed|not a valid JavaScript MIME type/i },
   // Quota errors from private-browsing localStorage. App degrades gracefully.
   { label: "storage_quota", match: /QuotaExceededError|The quota has been exceeded/i },
 ];
