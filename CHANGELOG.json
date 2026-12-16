@@ -2229,5 +2229,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v27.3",
+    "date": "2026-12-16",
+    "commitHash": "64d028c69fb66934c10c06fec51ad2ff452d9fb4",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

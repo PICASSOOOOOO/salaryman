@@ -1,3 +1,4 @@
+import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import type { ReactNode } from "react";
@@ -26,6 +27,10 @@ type LobbyHudProps = {
   bankFiat: number;
   debtFiat: number;
   onPayDebt: () => void;
+  plan: Plan | null;
+  planQuotes: Array<{ term: number; installment: number; total: number }>;
+  onEnrollPlan: (term: number) => void;
+  onPayInstallment: () => void;
   netWorthFiat: number;
   playerX: number;
   playerY: number;
@@ -100,6 +105,10 @@ export function LobbyHud({
   bankFiat,
   debtFiat,
   onPayDebt,
+  plan,
+  planQuotes,
+  onEnrollPlan,
+  onPayInstallment,
   netWorthFiat,
   playerX,
   playerY,
@@ -155,6 +164,7 @@ export function LobbyHud({
         {detailOpen && (
           <div data-testid="panel-character-details" className="mt-2 space-y-1 bg-black/75 py-1 pr-4 font-mono text-xs text-[#ffb347]">
             <div>NET WORTH ƒ{fmtFiat(netWorthFiat)}</div>
+            {plan && <div data-testid="text-plan">PLAN ƒ{fmtFiat(plan.balance)} · BANCO OMBRA</div>}
             {debtFiat > 0 && <div data-testid="text-debt">DEBT ƒ{fmtFiat(debtFiat)} · BANCO OMBRA</div>}
             <div>CREDIT —</div>
             <div>ORG —</div>
@@ -238,6 +248,24 @@ export function LobbyHud({
                 <InlineAction testId="button-atm-pay-debt" onClick={onPayDebt} disabled={cashFiat + bankFiat <= 0}>
                   PAY DEBT ƒ{fmtFiat(debtFiat)}
                 </InlineAction>
+              )}
+              {debtFiat > 0 && !plan && (
+                <div className="space-y-1" data-testid="panel-plan-offers">
+                  <div className="opacity-70">PAYMENT PLAN · BANCO OMBRA</div>
+                  {planQuotes.map((q) => (
+                    <InlineAction key={q.term} testId={`button-plan-${q.term}`} onClick={() => onEnrollPlan(q.term)}>
+                      {q.term} × ƒ{fmtFiat(q.installment)} · TOTAL ƒ{fmtFiat(q.total)}
+                    </InlineAction>
+                  ))}
+                </div>
+              )}
+              {plan && (
+                <div className="space-y-1" data-testid="panel-plan">
+                  <div>PLAN BALANCE ƒ{fmtFiat(plan.balance)} · MISSED {plan.missed}/3</div>
+                  <InlineAction testId="button-plan-pay" onClick={onPayInstallment} disabled={cashFiat + bankFiat <= 0}>
+                    PAY INSTALLMENT ƒ{fmtFiat(Math.min(plan.installment, plan.balance))}
+                  </InlineAction>
+                </div>
               )}
               <InlineAction testId="button-atm-withdraw" onClick={onWithdraw} disabled={bankFiat <= 0}>
                 WITHDRAW ALL

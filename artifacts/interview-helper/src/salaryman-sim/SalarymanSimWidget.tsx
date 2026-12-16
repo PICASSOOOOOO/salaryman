@@ -30,6 +30,7 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
 import { sfx } from "./audio/sfx";
 import { music } from "./audio/music";
+import { enrollPlan, nextPayment, payPlan, quotePlan, tickPlan, PLAN_TERMS, type Plan } from "./data/debt";
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { meets, PLAYER_START_STATS } from "./data/stats";
@@ -191,6 +192,9 @@ export default function SalarymanSimWidget() {
   const [bankFiat, setBankFiat] = useState(0);
   /** Owed to Banco Ombra. Only involuntary charges (like the clinic) can create it; it accrues interest. */
   const [debtFiat, setDebtFiat] = useState(0);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const planRef = useRef<Plan | null>(null);
+  planRef.current = plan;
   const moneyRef = useRef({ cash: 0, bank: 0, debt: 0 });
   moneyRef.current = { cash: cashFiat, bank: bankFiat, debt: debtFiat };
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -264,6 +268,12 @@ export default function SalarymanSimWidget() {
     }, MS_PER_HEART_EARNED);
     let lastPaidHour = new Date().getHours();
     const payTimer = window.setInterval(() => {
+      // missed installments cost late fees; three misses default the plan and the collectors take it back as debt
+      const ticked = tickPlan(planRef.current, Date.now());
+      if (ticked.plan !== planRef.current) {
+        setPlan(ticked.plan);
+        if (ticked.defaultedAmount > 0) { setDebtFiat((v) => v + ticked.defaultedAmount); flash("PLAN DEFAULTED · COLLECTORS"); sfx.deny(); }
+      }
       const hour = new Date().getHours();
       if (hour === lastPaidHour) return;
       lastPaidHour = hour;
@@ -529,6 +539,29 @@ export default function SalarymanSimWidget() {
     setDebtFiat(paid.toDebt);
   }, []);
 
+  const enrollInPlan = useCallback((term: number) => {
+    const m = moneyRef.current;
+    const next = enrollPlan(m.debt, aprBpsFromScore(DEFAULT_CREDIT_SCORE), term, Date.now());
+    if (!next) return;
+    setDebtFiat(0);
+    setPlan(next);
+    sfx.click();
+  }, []);
+
+  const payInstallment = useCallback(() => {
+    const current = planRef.current;
+    if (!current) return;
+    const m = moneyRef.current;
+    const split = splitCharge(nextPayment(current), m.cash, m.bank);
+    const paid = split.fromCash + split.fromBank;
+    if (paid <= 0) { sfx.deny(); return; }
+    const result = payPlan(current, paid);
+    setCashFiat(m.cash - split.fromCash);
+    setBankFiat(m.bank - split.fromBank);
+    setPlan(result.plan);
+    sfx.pay();
+  }, []);
+
   const withdraw = useCallback(() => {
     if (bankFiat <= 0) return;
     setCashFiat((value) => value + bankFiat);
@@ -579,6 +612,10 @@ export default function SalarymanSimWidget() {
         netWorthFiat={cashFiat + bankFiat - debtFiat}
         debtFiat={debtFiat}
         onPayDebt={payDebt}
+        plan={plan}
+        planQuotes={PLAN_TERMS.map((t) => quotePlan(debtFiat, aprBpsFromScore(DEFAULT_CREDIT_SCORE), t))}
+        onEnrollPlan={enrollInPlan}
+        onPayInstallment={payInstallment}
         playerX={player?.x ?? 20}
         playerY={player?.y ?? 23}
         floorWidth={floor.width}
