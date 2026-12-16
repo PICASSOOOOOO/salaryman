@@ -2694,5 +2694,14 @@
       "Phone: bring back the Add feature label on the top button",
       "Machines on the outer faces of the elevator banks, facing the ring walkway"
     ]
+  },
+  {
+    "version": "v34.0",
+    "date": "2026-12-16",
+    "commitHash": "db3c702a849aca899cdc3c967ae7f1f8df411022",
+    "changes": [
+      "33.10 phone header",
+      "Passed-out clinic screen: solid black background, amber text (v33.9)"
+    ]
   }
 ]
