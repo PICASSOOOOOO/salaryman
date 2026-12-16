@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOBBY_SPRITES } from "./assets";
-import { LOBBY_FLOOR_DATA, LOBBY_NPCS, LOBBY_SHOP_NPCS } from "./data/lobby";
+import { LOBBY_FLOOR_DATA, LOBBY_LAYOUT, LOBBY_NPCS, LOBBY_SHOP_NPCS } from "./data/lobby";
 import { challengeBonus, challengeFor, difficultyFor, needsChallenge, type Challenge } from "./data/challenges";
 import { TerminalChallenge } from "./ui/TerminalChallenge";
 import { TIP_FIAT, toruDance, whereToru } from "./data/toru";
@@ -1823,11 +1823,13 @@ export default function SalarymanSimWidget() {
     closePanel();
   }, [closePanel, mayLease]);
 
-  const tourRef = useRef<{ slotId: string; until: number } | null>(null);
+  // a tour survives a remount (going full screen) for its ten minutes
+  const tourRef = useRef<{ slotId: string; until: number } | null>((() => { try { const t = JSON.parse(sessionStorage.getItem("salaryman.tour") ?? "null"); return t && t.until > Date.now() ? t : null; } catch { return null; } })());
   /** A free tour: a SHADOW SPACE agent meets you at the suite door and unlocks it for ten minutes. */
   const tourSuite = useCallback((slotId: string) => {
     const until = Date.now() + 10 * 60e3;
     tourRef.current = { slotId, until };
+    try { sessionStorage.setItem("salaryman.tour", JSON.stringify(tourRef.current)); } catch { /* private mode */ }
     const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
     if (me) me.keys = [...(me.keys ?? []).filter((k) => !k.startsWith("card:suite:") || k === `card:${suiteKey(leaseRef.current?.slotId ?? "")}`), `card:${suiteKey(slotId)}`];
     // the agent waits outside the door if you are on that floor; otherwise they meet you there
@@ -2134,7 +2136,15 @@ export default function SalarymanSimWidget() {
       {menuOpen && <SimMenu level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
         onGoPlace={(p) => { setWaypoint({ floorId: p.floorId, x: p.x, y: p.y, shop: p.name.toUpperCase() }); toggleMenu(false); flash(p.floorId === floorId ? `WAYPOINT · ${p.name.toUpperCase()}` : `WAYPOINT · ${p.name.toUpperCase()} · FLOOR ${p.floorId} (TAKE THE ELEVATOR)`); }}
-        onDeletePlace={(id) => setPlaces((ps) => ps.filter((p) => p.id !== id))} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
+        onDeletePlace={(id) => setPlaces((ps) => ps.filter((p) => p.id !== id))}
+        onUnstick={() => {
+          // a way out of anywhere: back to the lobby by the street doors
+          toggleMenu(false);
+          if (floorIdRef.current !== "01") { setFloorId("01"); flash("BACK IN THE LOBBY"); return; }
+          const me = worldRef.current?.entities.get(PLAYER_ID);
+          if (me) { me.x = LOBBY_LAYOUT.spawn.x; me.y = LOBBY_LAYOUT.spawn.y; }
+          flash("BACK IN THE LOBBY");
+        }} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
       {hitAt > 0 && Date.now() - hitAt < 600 && <HitFlash key={hitAt} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (

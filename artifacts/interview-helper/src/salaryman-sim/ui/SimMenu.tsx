@@ -27,7 +27,7 @@ const amber = "#ffb347";
 type View = "main" | "settings" | "skills" | "wardrobe" | "places";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace }: Props & { skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void }) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick }: Props & { skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
   const [view, setView] = useState<View>("main");
   const org = (status.org ?? "").trim();
   const hasPablo = /picasso|pablo/i.test(org);
@@ -56,6 +56,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
               <button type="button" data-testid="button-menu-places" className={btn} style={dark} onClick={() => setView("places")}>{Icon.tag}<span>ADDRESS BOOK</span></button>
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
+              {onUnstick && <button type="button" data-testid="button-menu-unstick" className={btn} style={dark} onClick={onUnstick}>{Icon.play}<span>STUCK? BACK TO THE LOBBY</span></button>}
             </div>
           </>
         )}

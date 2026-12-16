@@ -78,7 +78,7 @@ export type SimProp = {
   /** Opens by itself when someone allowed walks up, and closes behind them. */
   auto?: boolean;
   /** A locked door needs a passcode, a keycard or a fingerprint (you must be that person). */
-  lock?: { method: "passcode" | "keycard" | "fingerprint"; key: string };
+  lock?: { method: "passcode" | "keycard" | "fingerprint"; key: string; /** the room behind the door: anyone inside can always walk out (a lock keeps people out, never in) */ exitRect?: { x0: number; y0: number; x1: number; y1: number } };
   /** Cash lying on the floor (dropped by someone who was killed). */
   fiat?: number;
 };

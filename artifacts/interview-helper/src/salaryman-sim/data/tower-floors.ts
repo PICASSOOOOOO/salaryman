@@ -171,8 +171,8 @@ export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set([...ALREADY_IN_LOBBY,
 /** The sliding glass panels across a suite's doorway: they part when someone walks up and close behind them. */
 /** Vacant suites are locked: a keycard (`card:suite:<id>`) comes with a lease, a purchase, or a SHADOW SPACE tour. */
 export const suiteKey = (id: string) => `suite:${id}`;
-export function suiteDoors(id: string, x: number, doorY: number, locked = false, horizontal = false, half = DOOR_HALF): SimProp[] {
-  return Array.from({ length: half * 2 + 1 }, (_, k): SimProp => ({ id: `slide-${id}-${k}`, kind: "glass-door", sprite: horizontal ? "slidedoor-h" : "slidedoor-v", x: horizontal ? x - half + k : x, y: horizontal ? doorY : doorY - half + k, solid: true, interaction: "door", open: false, auto: true, ...(locked ? { lock: { method: "keycard" as const, key: suiteKey(id) } } : {}) }));
+export function suiteDoors(id: string, x: number, doorY: number, locked = false, horizontal = false, half = DOOR_HALF, room?: { x0: number; y0: number; x1: number; y1: number }): SimProp[] {
+  return Array.from({ length: half * 2 + 1 }, (_, k): SimProp => ({ id: `slide-${id}-${k}`, kind: "glass-door", sprite: horizontal ? "slidedoor-h" : "slidedoor-v", x: horizontal ? x - half + k : x, y: horizontal ? doorY : doorY - half + k, solid: true, interaction: "door", open: false, auto: true, ...(locked ? { lock: { method: "keycard" as const, key: suiteKey(id), ...(room ? { exitRect: room } : {}) } } : {}) }));
 }
 
 /** A lit store sign over a suite's door, with the business's name (not solid: it hangs above you). */
@@ -328,6 +328,12 @@ export function clinicProps(u: UnitGeom, id: string): SimProp[] {
   props.push(P("clinic-desk-chair", "seating", hz ? "chair-north" : "chair-east", at(mid, 40)));
   return props;
 }
+/** The back-of-house behind a shop's STAFF ONLY wall (anyone back there can always get out). */
+function backOfHouse(u: UnitGeom, door: [number, number]) {
+  const [ix, iy] = inward(u);
+  if (horizontalDoor(u)) return iy > 0 ? { x0: u.x0, x1: u.x1, y0: door[1] + 1, y1: u.y1 } : { x0: u.x0, x1: u.x1, y0: u.y0, y1: door[1] - 1 };
+  return ix > 0 ? { x0: door[0] + 1, x1: u.x1, y0: u.y0, y1: u.y1 } : { x0: u.x0, x1: door[0] - 1, y0: u.y0, y1: u.y1 };
+}
 /** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */
 export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
   if (name === CLINIC_NAME) return clinicProps(u, id);
@@ -335,7 +341,7 @@ export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
   return [
     ...f.counter.map(([x, y], k): SimProp => ({ id: `countertop-${id}-${k}`, kind: "counter", sprite: "countertop", x, y, solid: true })),
     ...f.stools.map(([x, y], k): SimProp => ({ id: `stool-${id}-${k}`, kind: "seating", sprite: "stool", x, y, solid: true })),
-    { id: `staffdoor-${id}`, kind: "glass-door", sprite: horizontalDoor(u) ? "staff-door-h" : "staff-door-v", x: f.door[0], y: f.door[1], solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: `staff:${id}` } },
+    { id: `staffdoor-${id}`, kind: "glass-door", sprite: horizontalDoor(u) ? "staff-door-h" : "staff-door-v", x: f.door[0], y: f.door[1], solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: `staff:${id}`, exitRect: backOfHouse(u, f.door) } },
   ];
 }
 
@@ -481,7 +487,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       const hz = u.face === "n" || u.face === "s";
       props.push({ id: `sign-${u.slotId}-${dy}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true, ...(u.business ? {} : { interaction: "forrent" as const }) });
     }
-    props.push(...suiteDoors(u.slotId, u.doorX, u.doorY, !u.business, u.face === "n" || u.face === "s", doorHalf(u)));
+    props.push(...suiteDoors(u.slotId, u.doorX, u.doorY, !u.business, u.face === "n" || u.face === "s", doorHalf(u), { x0: u.x0, y0: u.y0, x1: u.x1, y1: u.y1 }));
     if (u.business) { props.push(nameSign(u, u.slotId, u.business.type, u.business.name)); props.push(...shopFitProps(u, u.business.id, u.business.name)); occupied.add(i); }
     if (u.business?.name === "Lumen Care Clinic") {
       // the recovery bed: where you wake after passing out (not solid, so you can step out of it)

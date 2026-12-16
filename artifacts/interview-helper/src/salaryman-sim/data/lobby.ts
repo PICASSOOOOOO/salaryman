@@ -49,7 +49,7 @@ const LOBBY_SIGNS: SimProp[] = Array.from({ length: suitesFor(PLATE.lobbyEdges) 
   const hz = u.face === "n" || u.face === "s";
   return [
     ...[-(doorHalf(u) + 1), doorHalf(u) + 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true, ...(shop ? {} : { interaction: "forrent" as const }) })),
-    ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY, !shop, hz, doorHalf(u)),
+    ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY, !shop, hz, doorHalf(u), { x0: u.x0, y0: u.y0, x1: u.x1, y1: u.y1 }),
     ...(shop ? [nameSign(u, `01-${String(i + 1).padStart(2, "0")}`, shop.type, shop.name), ...shopFitProps(u, shop.id, shop.name)] : []),
     // the clinic's recovery bed, at the back of the clinic: you wake here after passing out
     // the Hostel's free-trial beds, and your briefcase waiting beside the first one (public side of its STAFF ONLY wall)
