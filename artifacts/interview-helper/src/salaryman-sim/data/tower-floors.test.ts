@@ -44,7 +44,7 @@ describe("shared plate", () => {
       const { floor } = loadTowerFloor(id);
       expect([floor.width, floor.height]).toEqual([PLATE.width, PLATE.height]);
     }
-    expect((PLATE.width * PLATE.height) / (148 * 88)).toBeGreaterThan(9);
+    expect((PLATE.width * PLATE.height) / (148 * 88)).toBeGreaterThan(8);
   });
 });
 

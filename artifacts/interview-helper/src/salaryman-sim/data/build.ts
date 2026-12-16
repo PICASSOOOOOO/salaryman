@@ -29,7 +29,7 @@ export function suiteRect(slotId: string): Rect | null {
   const index = Number(m[2]) - 1;
   if (index < 0 || index > 7) return null;
   const col = index % 4;
-  const walls = [3, 117, 231, 345, 459];
+  const walls = PLATE.suiteWallsX;
   const north = index < 4;
   return { x0: walls[col] + 1, x1: walls[col + 1] - 1, y0: north ? 1 : PLATE.southWall + 1, y1: north ? PLATE.northWall - 1 : PLATE.height - 2 };
 }

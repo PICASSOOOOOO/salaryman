@@ -14,19 +14,20 @@ import { floorFurnishing } from "./furnishing";
 // One shared plate for every floor, about ten times the area of the first plate (148x88):
 // suites 114 wide and 111 deep, a 44-tile hallway. Each suite is an empty shell with room
 // for several rooms and offices, to be built out with walls, doors, furniture and equipment.
-const W = 460;
-const H = 269;
-const NORTH_WALL = 112;
-const SOUTH_WALL = 157;
-const HALL_TOP = 113;
-const HALL_BOTTOM = 156;
-const SUITE_WALLS_X = [3, 117, 231, 345, 459];
-const DOOR_X = [60, 174, 288, 402];
+// A square building, 10% less floor than the first long plate: 334 x 334, the elevator core dead center.
+const W = 334;
+const H = 334;
+const NORTH_WALL = 145;
+const SOUTH_WALL = 190;
+const HALL_TOP = 146;
+const HALL_BOTTOM = 189;
+const SUITE_WALLS_X = [3, 86, 169, 252, 333];
+const DOOR_X = [44, 127, 210, 293];
 const COUNTER_DEPTH = 25;
 const KEEPER_DEPTH = 32;
 const COUNTER_HALF = 19;
 
-export const PLATE = { width: W, height: H, northWall: NORTH_WALL, southWall: SOUTH_WALL, hallTop: HALL_TOP, hallBottom: HALL_BOTTOM, doorX: DOOR_X } as const;
+export const PLATE = { width: W, height: H, northWall: NORTH_WALL, southWall: SOUTH_WALL, hallTop: HALL_TOP, hallBottom: HALL_BOTTOM, doorX: DOOR_X, suiteWallsX: SUITE_WALLS_X } as const;
 
 export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
@@ -99,14 +100,14 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   }
   // hallway furniture so the big floors are lived in: a cash machine and vending machine by the core,
   // benches to rest on between the suites, plants along the south wall
-  props.push({ id: "hall-atm", kind: "atm", sprite: "atm-lobby", x: 197, y: HALL_TOP, solid: true, interaction: "atm" });
-  props.push({ id: "hall-vending", kind: "vending", sprite: "vending-lobby", x: 199, y: HALL_TOP, solid: true, interaction: "vending" });
+  props.push({ id: "hall-atm", kind: "atm", sprite: "atm-lobby", x: 134, y: HALL_TOP, solid: true, interaction: "atm" });
+  props.push({ id: "hall-vending", kind: "vending", sprite: "vending-lobby", x: 136, y: HALL_TOP, solid: true, interaction: "vending" });
   const restSeats: Array<{ x: number; y: number }> = [];
-  for (const bx of [117, 190, 270, 345]) {
+  for (const bx of [86, 120, 205, 250]) {
     props.push({ id: `hall-bench-${bx}`, kind: "seating", sprite: "bench-west", x: bx, y: HALL_TOP + 1, solid: true });
     restSeats.push({ x: bx, y: HALL_TOP + 1 });
   }
-  for (const px of [4, 117, 196, 264, 345, 456]) {
+  for (const px of [4, 86, 128, 206, 250, 330]) {
     props.push({ id: `hall-plant-${px}`, kind: "plant", sprite: "plant-west", x: px, y: HALL_BOTTOM, solid: true });
   }
   props.push(...floorFurnishing(floorId));

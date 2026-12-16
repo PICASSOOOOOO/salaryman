@@ -6,7 +6,7 @@ import { PLATE } from "./tower-floors";
  */
 export type Room = { id: string; x0: number; x1: number; y0: number; y1: number };
 
-const SUITE_WALLS_X = [3, 117, 231, 345, 459];
+const SUITE_WALLS_X = PLATE.suiteWallsX;
 
 export function roomAt(x: number, y: number): Room {
   const { northWall, southWall, width, height } = PLATE;

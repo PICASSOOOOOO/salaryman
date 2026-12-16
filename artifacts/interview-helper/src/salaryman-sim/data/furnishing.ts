@@ -13,19 +13,19 @@ export function floorFurnishing(floorId: string): SimProp[] {
   const out: SimProp[] = [];
   const NY = PLATE.hallTop + 6;
   const SY = PLATE.hallBottom - 6;
-  for (const x of [88, 140, 322, 372]) { out.push(p(`sofa-n-${x}`, "seating", "sofa-north", x, NY)); }
-  for (const x of [96, 364]) { out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, SY)); }
-  for (const x of [150, 310]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, NY));
-  for (const x of [34, 226 + 40, 430]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, SY));
+  for (const x of [60, 100, 225, 270]) { out.push(p(`sofa-n-${x}`, "seating", "sofa-north", x, NY)); }
+  for (const x of [70, 275]) { out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, SY)); }
+  for (const x of [110, 230]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, NY));
+  for (const x of [30, 215, 320]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, SY));
   // cash machines (BANCO OMBRA) and VEND KING machines in several nooks, so nobody crosses the whole plate for a snack
-  for (const x of [30, 140, 330, 430]) {
+  for (const x of [22, 100, 240, 312]) {
     out.push(p(`atm-n-${x}`, "atm", "atm-lobby", x, PLATE.hallTop, true, "atm"));
     out.push(p(`vend-n-${x}`, "vending", "vending-lobby", x + 2, PLATE.hallTop, true, "vending"));
     out.push(p(`atm-s-${x}`, "atm", "atm-lobby", x, PLATE.hallBottom, true, "atm"));
     out.push(p(`vend-s-${x}`, "vending", "vending-lobby", x + 2, PLATE.hallBottom, true, "vending"));
   }
   out.push(p("directory", "directory", "directory-board", CORE_X1 + 3, MID - 8));
-  out.push(p("table-n", "table", "table-low", 114, NY));
+  out.push(p("table-n", "table", "table-low", 80, NY));
   // emergency doors at the ends of the concourse open the stairs
   out.push(p("fire-west", "exit", "fire-door", 3, MID, true, "stairs"));
   if (floorId !== "01") out.push(p("fire-east", "exit", "fire-door", PLATE.width - 4, MID, true, "stairs"));

@@ -10,10 +10,10 @@
  * "front" wall is the one on the lift lobby.
  */
 export const CORE = {
-  x0: 202,
+  x0: 139,
   pitch: 8,
-  north: { back: 112, front: 121 },
-  south: { front: 148, back: 157 },
+  north: { back: 145, front: 154 },
+  south: { front: 181, back: 190 },
 } as const;
 
 export type CoreKind = "elevator" | "service_elevator" | "stairwell" | "restroom" | "storage" | "power_riser" | "water_riser";

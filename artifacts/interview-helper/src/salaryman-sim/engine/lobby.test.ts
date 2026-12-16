@@ -126,8 +126,8 @@ describe("Floor 1 lobby runtime", () => {
   it("sitting on a lobby bench is resting, not working", () => {
     const world = createWorld(loadLobbyFloor());
     const player = world.entities.get("player-local")!;
-    player.x = 190;
-    player.y = 113 + 17;
+    player.x = 138;
+    player.y = 146 + 17;
     player.facing = "s";
     step(world, [{ type: "interact", entityId: player.id }]);
     expect(player.pose).toBe("sit");
