@@ -2438,5 +2438,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v30.1",
+    "date": "2026-12-16",
+    "commitHash": "374d91410fd516ffde35aae5fc2a10034b2615b8",
+    "changes": [
+      "SALARYMAN: tied to your bed, wake where you slept"
+    ]
   }
 ]

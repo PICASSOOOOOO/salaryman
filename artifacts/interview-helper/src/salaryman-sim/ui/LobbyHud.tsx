@@ -1,4 +1,4 @@
-import { jobById, jobsOnBoard, msLeft, type ActiveJob } from "../data/jobs";
+import { jobById, jobTakenBy, jobsOnBoard, msLeft, type ActiveJob } from "../data/jobs";
 import { CATALOG } from "../data/build";
 import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
@@ -100,10 +100,10 @@ function JobsPanel({ active, onTake, onCollect }: { active: ActiveJob | null; on
   return (
     <div className="space-y-2" data-testid="panel-jobs">
       <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">PABLO CORP · THIS HOUR</p>
-      {jobsOnBoard(now).map((j) => (
-        <button key={j.id} type="button" data-testid={`button-job-${j.id}`} onClick={() => onTake?.(j.id)} className="block min-h-11 w-full border border-[#6b5433] bg-black px-3 py-1 text-left font-mono text-xs text-[#ffb347]">
+      {jobsOnBoard(now).map((j, i) => (
+        <button key={j.id} type="button" disabled={!!jobTakenBy(i)} data-testid={`button-job-${j.id}`} onClick={() => onTake?.(j.id)} className="block min-h-11 w-full border border-[#6b5433] bg-black px-3 py-1 text-left font-mono text-xs text-[#ffb347]">
           <span className="block">{j.title.toUpperCase()} · ƒ{j.wageFiat}</span>
-          <span className="block text-[10px] text-[#a8864f]">{j.duty.toUpperCase()} · {j.minutes} MIN</span>
+          <span className="block text-[10px] text-[#a8864f]">{jobTakenBy(i) ? `TAKEN · ${jobTakenBy(i)!.toUpperCase()} IS ON IT` : `${j.duty.toUpperCase()} · ${j.minutes} MIN`}</span>
         </button>
       ))}
     </div>

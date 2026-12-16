@@ -22,3 +22,11 @@ describe("work loop", () => {
     expect(parseActiveJob("x")).toBeNull();
   });
 });
+
+import { jobTakenBy } from "./jobs";
+describe("crew", () => {
+  it("takes the first board jobs", () => {
+    expect(jobTakenBy(0)).toBe("Ode");
+    expect(jobTakenBy(2)).toBeNull();
+  });
+});

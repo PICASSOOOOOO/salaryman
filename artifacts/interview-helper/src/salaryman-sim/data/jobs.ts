@@ -22,6 +22,10 @@ export function jobsOnBoard(now: number): Job[] {
   return Array.from({ length: BOARD_SIZE }, (_, i) => JOBS[(slot + i) % JOBS.length]);
 }
 
+/** The lift crew works the board too: the first jobs each hour are already taken by them, so the board is honest. */
+export const CREW = ["Ode", "Reyes"] as const;
+export const jobTakenBy = (boardIndex: number): string | null => CREW[boardIndex] ?? null;
+
 export type ActiveJob = { id: string; startedAt: number };
 export const jobById = (id: string) => JOBS.find((j) => j.id === id);
 export const readyAt = (a: ActiveJob) => a.startedAt + (jobById(a.id)?.minutes ?? 0) * 60_000;
