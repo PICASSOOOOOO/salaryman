@@ -22,6 +22,7 @@ import type { StatKey, Stats } from "../data/stats";
 import { DialogueScene } from "./DialogueScene";
 import { IV_FIAT, IV_SECONDS, MEDICINE } from "../data/medicine";
 import { tradeFor } from "../data/trades";
+import { CITY_KEY, cityName, lockdownLines } from "../data/city";
 import type { TowerBasement, TowerFloor } from "../engine/types";
 
 export type LobbyPanel =
@@ -38,6 +39,7 @@ export type LobbyPanel =
   | { type: "medicine"; title: string }
   | { type: "shop"; title: string; shop: string }
   | { type: "bank"; title: string }
+  | { type: "street"; title: string }
   | { type: "payphone"; title: string };
 
 const VENDING_ITEMS = [
@@ -576,6 +578,7 @@ export function LobbyHud({
             </div>
           )}
           {panel.type === "bank" && bankPanel}
+          {panel.type === "street" && <StreetPanel />}
           {panel.type === "shop" && (
             <div className="space-y-2 text-xs" data-testid="panel-shop">
               <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
@@ -665,6 +668,21 @@ function PhoneDialer({ phonePlan, canPay, onDial }: { phonePlan: boolean; canPay
         </InlineAction>
       ))}
       <div className="text-[10px] text-[#a8864f]">CALLING ANOTHER PLAYER COMES WITH PROXIMITY COMMS.</div>
+    </div>
+  );
+}
+
+/** The street doors: the city outside is on lockdown (shelter in place). The player can name their own city. */
+function StreetPanel() {
+  const [city, setCity] = useState(cityName());
+  const [draft, setDraft] = useState("");
+  return (
+    <div className="space-y-2 font-mono text-xs" data-testid="panel-street">
+      {lockdownLines(city).map((l, i) => <p key={i} style={{ color: i === 0 ? "#ff6b5a" : "#e8cfa0" }} className={i === 0 ? "tracking-[0.2em]" : ""}>{l}</p>)}
+      <div className="flex gap-1">
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="NOT YOUR CITY? TYPE IT" className="min-w-0 flex-1 px-2 py-1 uppercase" style={{ background: "#05060a", border: "1px solid #6b5433", color: "#ffb347" }} />
+        <button type="button" className="px-2" style={{ background: "#05060a", border: "1px solid #6b5433", color: "#ffb347" }} onClick={() => { const v = draft.trim(); if (!v) return; try { localStorage.setItem(CITY_KEY, v); } catch { /* private mode */ } setCity(v.toUpperCase()); setDraft(""); }}>SET</button>
+      </div>
     </div>
   );
 }

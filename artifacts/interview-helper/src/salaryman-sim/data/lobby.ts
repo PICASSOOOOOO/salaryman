@@ -67,7 +67,7 @@ const DECORATION_PROPS: SimProp[] = [
   ...coreMachines("01"),
   // the street door: a security desk by it, plants either side
   { id: "lobby-security-desk", kind: "desk", sprite: "desk-front", x: MIDX + 9, y: HEIGHT - 9, solid: true },
-  { id: "lobby-exit-street", kind: "exit-sign", sprite: "exit-sign", x: MIDX, y: HEIGHT - 3, solid: false },
+  { id: "lobby-exit-street", kind: "exit-sign", sprite: "exit-sign", x: MIDX, y: HEIGHT - 3, solid: false, interaction: "street" },
   // a second directory right inside the street doors, so visitors find their floor before the elevators
   { id: "lobby-directory-front", kind: "directory", sprite: "directory-board", x: MIDX + 11, y: HEIGHT - 16, solid: true, interaction: "directory" },
   { id: "lobby-jobboard", kind: "jobboard", sprite: "jobboard-lobby", x: MIDX - 8, y: HEIGHT - 22, solid: true, interaction: "jobs" },

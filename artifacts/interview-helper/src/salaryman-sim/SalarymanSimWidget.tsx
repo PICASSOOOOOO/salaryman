@@ -59,6 +59,7 @@ import { tradeFor, tradeItem } from "./data/trades";
 import { deskFace, frontDesk } from "./data/front-desk";
 import { accrueCard, BANK_KEY, cardOffer, cardRoom, COLLATERAL_VALUE, loadBank, loanLimit, securedApr, type BankState } from "./data/banking";
 import { BankPanel } from "./ui/BankPanel";
+import { cityName } from "./data/city";
 import { loadFile, pointsAvailable, SKILL_KEY, spendFolder, spendStat, withFile, type SkillFile } from "./data/skills";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
@@ -164,6 +165,7 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
     let label = "";
     let reach = 3;
     if (prop.id === "reception") label = "RECEPTION";
+    else if (prop.interaction === "street") { label = `EXIT TO ${cityName()}`; reach = 5; }
     else if (prop.interaction && FIXTURE_LABELS[prop.interaction]) label = FIXTURE_LABELS[prop.interaction];
     else if (prop.kind === "shopsign") {
       const m = /^sign-(\d\d-\d\d)-/.exec(prop.id);
@@ -994,6 +996,9 @@ export default function SalarymanSimWidget() {
               setPanel({ type: "atm", title: "BANCO OMBRA" });
             } else if (target?.interaction === "vending") {
               setPanel({ type: "vending", title: "VEND KING" });
+            } else if (target?.interaction === "street") {
+              sfx.deny();
+              setPanel({ type: "street", title: `EXIT TO ${cityName()}` });
             } else if (target?.interaction === "medicine" || target?.interaction === "iv") {
               setPanel({ type: "medicine", title: "LUMEN CARE CLINIC" });
             } else if (target?.interaction === "payphone") {
