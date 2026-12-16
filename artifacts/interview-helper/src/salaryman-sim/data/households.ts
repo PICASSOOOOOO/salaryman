@@ -12,10 +12,16 @@ export const RESIDENTIAL_FLOORS = ["11", "12"] as const;
 export const isResidentialFloor = (id: string) => (RESIDENTIAL_FLOORS as readonly string[]).includes(id);
 
 export type Child = { id: string; name: string; age: number };
+/** The hotel (floor 13) and the second hostel (floor 14): rooms and dorms instead of apartments. */
+export const HOTEL_FLOOR = "13";
+export const HOSTEL_FLOOR = "14";
+export const LIVING_FLOORS = [...RESIDENTIAL_FLOORS, HOTEL_FLOOR, HOSTEL_FLOOR] as const;
+const DORM_BUNKS = 6;
+
 export type Household = {
   id: string;
   surname: string;
-  kind: "family" | "couple" | "single";
+  kind: "family" | "couple" | "single" | "hotel" | "dorm";
   adults: RosterNpc[];
   children: Child[];
   floorId: string;
@@ -69,6 +75,20 @@ export function buildHouseholds(roster: readonly RosterNpc[] = ROSTER): Househol
     perFloor.set(h.floorId, n + 1);
     h.suite = homeSuites(n + 1)[n];
   });
+  // the hotel: one or two guests a room (friends from work share), every suite in order
+  const hotel = roster.filter((n) => homes.get(n.id)?.kind === "hotel").sort((a, b) => (a.unitId + a.id < b.unitId + b.id ? -1 : 1));
+  let room = 0;
+  for (let i = 0; i < hotel.length; room += 1) {
+    const two = i + 1 < hotel.length && hotel[i + 1].unitId === hotel[i].unitId && hash(`${hotel[i].id}:share`) < 0.6;
+    const guests = hotel.slice(i, i + (two ? 2 : 1));
+    i += guests.length;
+    out.push({ id: `room:${HOTEL_FLOOR}-${room + 1}`, surname: `ROOM ${HOTEL_FLOOR}${String(room + 1).padStart(2, "0")}`, kind: "hotel", adults: guests, children: [], floorId: HOTEL_FLOOR, suite: room });
+  }
+  // the second hostel: dorms of six bunks for the hostel dwellers housed on 14
+  const dorm = roster.filter((n) => homes.get(n.id)?.kind === "hostel" && homes.get(n.id)?.floorId === HOSTEL_FLOOR).sort((a, b) => (a.id < b.id ? -1 : 1));
+  for (let d = 0; d * DORM_BUNKS < dorm.length; d += 1) {
+    out.push({ id: `dorm:${HOSTEL_FLOOR}-${d + 1}`, surname: `DORM ${String.fromCharCode(65 + (d % 26))}${d >= 26 ? 2 : ""}`, kind: "dorm", adults: dorm.slice(d * DORM_BUNKS, (d + 1) * DORM_BUNKS), children: [], floorId: HOSTEL_FLOOR, suite: d * 2 });
+  }
   return out;
 }
 
@@ -84,4 +104,4 @@ export function homeNow(h: Household, hour: number, roster: readonly RosterNpc[]
 }
 
 /** The plate on the door. */
-export const residenceName = (h: Household) => `${h.surname.toUpperCase()} RESIDENCE`;
+export const residenceName = (h: Household) => (h.kind === "hotel" || h.kind === "dorm" ? h.surname : `${h.surname.toUpperCase()} RESIDENCE`);

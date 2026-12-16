@@ -96,7 +96,7 @@ export const PLATE = {
 } as const;
 
 // 11 and 12 are the first residential floors (homes are zoned from floor 11 up)
-export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07", "11", "12"] as const;
+export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07", "11", "12", "13", "14"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
 
 /**
@@ -461,6 +461,10 @@ export function wallFixtures(floorId: string, edges: readonly number[]): { props
 /** A home on a residential floor: who lives there and where their sofa and the room's middle are. */
 export type HomeSuite = { householdId: string; slotId: string; rect: { x0: number; y0: number; x1: number; y1: number }; spots: Array<{ x: number; y: number }> };
 
+const LIVING_LABELS: Record<string, string> = { "11": "Apartments", "12": "Apartments", "13": "Hotel", "14": "Hostel" };
+/** A floor's name: from the tower data, or what the residential floors are used for. */
+export const floorLabel = (floorId: string) => SHADOW_TOWER.floors.find((f) => f.id === floorId)?.label ?? LIVING_LABELS[floorId] ?? `Floor ${Number(floorId)}`;
+
 export function buildTowerFloor(floorId: string): { data: FloorData; npcs: TowerFloorNpc[]; homes: HomeSuite[] } {
   if (!isOpenTowerFloor(floorId)) throw new Error(`Floor ${floorId} is not open`);
   const props: SimProp[] = [];
@@ -503,10 +507,19 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       const depth = ix ? u.x1 - u.x0 : u.y1 - u.y0;
       const at = (d: number, side = 0) => ({ x: u.doorX + ix * d + (iy ? side : 0), y: u.doorY + iy * d + (ix ? side : 0) });
       const sofa = at(5), table = at(8), bed = at(Math.max(10, depth - 4));
-      props.push({ id: `home-sofa-${u.slotId}`, kind: "seating", sprite: "sofa-south", x: sofa.x, y: sofa.y, solid: true });
-      props.push({ id: `home-table-${u.slotId}`, kind: "table", sprite: "table-low", x: table.x, y: table.y, solid: true });
-      props.push({ id: `home-bed-${u.slotId}`, kind: "bed", sprite: "bed-hostel", x: bed.x, y: bed.y, solid: true });
-      if (home.children.length) props.push({ id: `home-bed2-${u.slotId}`, kind: "bed", sprite: "bed-hostel", x: bed.x + (iy ? 4 : 0), y: bed.y + (ix ? 4 : 0), solid: true });
+      if (home.kind === "dorm") {
+        // a dorm: bunks in two rows down the room, a bench by the door
+        props.push({ id: `home-sofa-${u.slotId}`, kind: "seating", sprite: "bench-west", x: sofa.x, y: sofa.y, solid: true });
+        for (let k = 0; k < 3; k += 1) for (const side of [-4, 4]) {
+          const b = at(Math.min(depth - 3, 9 + k * 4), side);
+          props.push({ id: `home-bunk-${u.slotId}-${k}-${side}`, kind: "bed", sprite: "bed-hostel", x: b.x, y: b.y, solid: true });
+        }
+      } else {
+        props.push({ id: `home-sofa-${u.slotId}`, kind: "seating", sprite: home.kind === "hotel" ? "chair-south" : "sofa-south", x: sofa.x, y: sofa.y, solid: true });
+        if (home.kind !== "hotel") props.push({ id: `home-table-${u.slotId}`, kind: "table", sprite: "table-low", x: table.x, y: table.y, solid: true });
+        props.push({ id: `home-bed-${u.slotId}`, kind: "bed", sprite: "bed-hostel", x: bed.x, y: bed.y, solid: true });
+        if (home.children.length || home.adults.length > 1 && home.kind === "hotel") props.push({ id: `home-bed2-${u.slotId}`, kind: "bed", sprite: "bed-hostel", x: bed.x + (iy ? 4 : 0), y: bed.y + (ix ? 4 : 0), solid: true });
+      }
       // the first spot is right beside the sofa (it runs east-west), so whoever stops there sits down
       homes.push({ householdId: home.id, slotId: u.slotId, rect, spots: [ix ? at(5, 1) : at(4, 0), at(10, -3), at(7, 3)] });
       continue;
@@ -562,7 +575,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     }
   }
   for (const p of props) if (p.kind === "seating" && !/^(chair|leadchair)-/.test(p.id) && !restSeats.some((r) => r.x === p.x && r.y === p.y)) restSeats.push({ x: p.x, y: p.y });
-  const label = SHADOW_TOWER.floors.find((f) => f.id === floorId)?.label ?? `Floor ${Number(floorId)}`;
+  const label = floorLabel(floorId);
   const data: FloorData = {
     id: `floor-${floorId}`,
     label: `${floorId} · ${label.toUpperCase()}`,

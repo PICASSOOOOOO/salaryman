@@ -33,7 +33,7 @@ import { loadSimSettings, saveSimSettings, setPaintLevel } from "./settings";
 import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
-import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
+import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, floorLabel, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
 import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { ridersFor, type Rider } from "./data/elevator-riders";
 import { sfx } from "./audio/sfx";
@@ -1377,7 +1377,7 @@ export default function SalarymanSimWidget() {
       setRide(null);
       if (stairs) sfx.step("metal"); else sfx.lift();
       setFloorId(to);
-      flash(`${to} · ${SHADOW_TOWER.floors.find((f) => f.id === to)?.label ?? ""}`.toUpperCase());
+      flash(`${to} · ${floorLabel(to)}`.toUpperCase());
     }, seconds * 1000);
   }, [closePanel, flash]);
   // the regen ticker: four times a second, add what every active regen gave since the last tick
