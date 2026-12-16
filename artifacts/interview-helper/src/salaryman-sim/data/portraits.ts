@@ -15,7 +15,26 @@ export type PortraitSpec = {
   tie?: string;
   accessory: "none" | "cap" | "hardhat" | "glasses";
   accessoryColor?: string;
+  /** 0-1: picks the bone structure (face width and length, jaw, eye spacing, nose, mouth, facial hair), so no two people share a face. */
+  seed?: number;
 };
+const hashSpec = (s: PortraitSpec) => { let h = 2166136261; for (const ch of `${s.skin}${s.hair}${s.hairStyle}${s.outfit}${s.shirt}${s.tie ?? ""}${s.accessory}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
+/** The face's structure from its seed: each part from a different slice of the number. */
+function structure(spec: PortraitSpec) {
+  const s = spec.seed ?? hashSpec(spec);
+  const d = (k: number, n: number) => Math.floor(((s * 9973 * (k + 1)) % 1) * n);
+  return {
+    rx: 8 + d(1, 3),            // face half-width 8-10
+    ry: 10 + d(2, 3),           // face half-length 10-12
+    jaw: (["round", "square", "narrow"] as const)[d(3, 3)],
+    gap: 6 + d(4, 3),           // eye spacing
+    nose: ["'.", "/.", "|.", "(.", "J."][d(5, 5)],
+    mouth: d(6, 3),             // mouth width variant
+    beard: (["none", "none", "none", "mustache", "stubble", "beard"] as const)[d(7, 6)],
+    browLift: d(8, 2),          // brows sit one row higher on some faces
+    long: d(9, 4) === 0,        // some wear their hair long
+  };
+}
 export type Cell = { ch: string; color: string };
 
 export const PORTRAIT_W = 44;
@@ -125,12 +144,22 @@ export function buildPortrait(spec: PortraitSpec, expression: Expression, blinkI
       }
     }
   }
+  const st = structure(spec);
+  // long hair falls behind the shoulders
+  if (st.long && spec.hairStyle !== "none") {
+    for (let y = 8; y < 30; y++) for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const gx = cx + side * (st.rx + 1 + k) + swing(y);
+      if (gx >= 0 && gx < PORTRAIT_W && y < PORTRAIT_H) grid[y][gx] = { ch: (y + k) % 4 === 0 ? "|" : shade(0.5), color: spec.hair };
+    }
+  }
   // ears
-  for (const dx of [-10, 10]) put(grid, cx + dx, 15, dx < 0 ? "(" : ")", spec.skin);
-  // face
-  for (let y = 3; y < 26; y++) for (let x = cx - 10; x <= cx + 10; x++) {
-    const nx = (x - cx) / 9, ny = (y - 14) / 11;
-    if (nx * nx + ny * ny < 1) grid[y][x] = { ch: shade(lit(x, y, 9, 11, cx, 14)), color: spec.skin };
+  for (const dx of [-(st.rx + 1), st.rx + 1]) put(grid, cx + dx, 15, dx < 0 ? "(" : ")", spec.skin);
+  // face: its width, length and jaw differ person to person
+  for (let y = 3; y < 27; y++) for (let x = cx - 12; x <= cx + 12; x++) {
+    const lower = y > 14;
+    const jawK = !lower ? 1 : st.jaw === "square" ? 0.55 : st.jaw === "narrow" ? 1.25 : 1;
+    const nx = (x - cx) / st.rx, ny = ((y - 14) / st.ry) * (lower ? jawK : 1);
+    if (nx * nx + ny * ny < 1) grid[y][x] = { ch: shade(lit(x, y, st.rx, st.ry, cx, 14)), color: spec.skin };
   }
   // hair front
   if (spec.hairStyle !== "none") {
@@ -159,14 +188,15 @@ export function buildPortrait(spec: PortraitSpec, expression: Expression, blinkI
   const eye = blink ? "---" : half ? "(-)" : EYES[expression];
   const browL = expression === "mad" ? "\\\\\\" : expression === "sad" || expression === "nervous" ? "///" : expression === "surprised" ? "___" : "---";
   const browR = expression === "mad" ? "///" : expression === "sad" || expression === "nervous" ? "\\\\\\" : expression === "surprised" ? "___" : "---";
-  put(grid, cx - 7, eyeY - 2, browL, spec.hair);
-  put(grid, cx + 4, eyeY - 2, browR, spec.hair);
-  put(grid, cx - 7, eyeY, eye, "#f4f4f4");
-  put(grid, cx + 4, eyeY, eye, "#f4f4f4");
+  const lx = cx - st.gap - 1, rxx = cx + st.gap - 2;
+  put(grid, lx, eyeY - 2 - st.browLift, browL, spec.hair);
+  put(grid, rxx, eyeY - 2 - st.browLift, browR, spec.hair);
+  put(grid, lx, eyeY, eye, "#f4f4f4");
+  put(grid, rxx, eyeY, eye, "#f4f4f4");
   if (!blink && !half && expression !== "happy") {
     // the eyes wander: the pupils shift a cell when they look to the side
     const g = Math.max(-1, Math.min(1, Math.round(motion.gaze ?? 0)));
-    put(grid, cx - 6 + g, eyeY, "o", "#1a1a22"); put(grid, cx + 5 + g, eyeY, "o", "#1a1a22");
+    put(grid, lx + 1 + g, eyeY, "o", "#1a1a22"); put(grid, rxx + 1 + g, eyeY, "o", "#1a1a22");
   }
   if (spec.accessory === "glasses") {
     const c = spec.accessoryColor ?? "#9ad8ff";
@@ -175,12 +205,16 @@ export function buildPortrait(spec: PortraitSpec, expression: Expression, blinkI
     put(grid, cx - 2, eyeY, "--", c);
   }
   // nose, mouth, sweat
-  put(grid, cx - 1, 17, "'.", "#7a5a48");
+  put(grid, cx - 1, 17, st.nose, "#7a5a48");
+  // facial hair
+  if (st.beard === "mustache") put(grid, cx - 3, 19, "~~~~~~~", spec.hair);
+  else if (st.beard === "stubble") for (let x = cx - 6; x <= cx + 6; x += 2) { put(grid, x, 21, ".", spec.hair); put(grid, x + 1, 22, ".", spec.hair); }
+  else if (st.beard === "beard") for (let y = 19; y < 25; y++) for (let x = cx - 7 + (y - 19); x <= cx + 7 - (y - 19); x++) if (y > 20 || Math.abs(x - cx) > 2) grid[y][x] = { ch: (x + y) % 3 === 0 ? "%" : "#", color: spec.hair };
   const talkOpen = motion.talk && Math.floor((motion.talkPhase ?? 0) * 7) % 3 !== 0;
-  put(grid, cx - 2, 20, talkOpen ? "\\ O /" : MOUTH[expression], expression === "happy" ? "#d86a6a" : "#9a4a52");
+  put(grid, cx - 2 - (st.mouth === 2 ? 1 : 0), 20, talkOpen ? "\\ O /" : st.mouth === 2 ? ` ${MOUTH[expression]} ` : MOUTH[expression], expression === "happy" ? "#d86a6a" : "#9a4a52");
   if (talkOpen) put(grid, cx - 2, 21, " \\_/ ", "#6a3038");
   // cheeks and jaw so the face has some weight
-  put(grid, cx - 8, 17, ":", "#c47a6a"); put(grid, cx + 8, 17, ":", "#c47a6a");
+  put(grid, cx - st.rx + 1, 17, ":", "#c47a6a"); put(grid, cx + st.rx - 1, 17, ":", "#c47a6a");
   if (expression === "nervous") put(grid, cx + 10, 10, "'", "#9ad8ff");
   return grid;
 }

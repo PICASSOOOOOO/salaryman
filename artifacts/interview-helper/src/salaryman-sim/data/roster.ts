@@ -107,10 +107,15 @@ const ACC_COLOR = ["#26407a", "#f0b020", "#9ad8ff", "#c8c8d0", "#d86a4a"];
 const UNIFORM: Record<Unit["kind"], string> = { shop: "#7a3a8a", service: "#1a8d98", office: "#3e5068", department: "#e0782a", crew: "#e0782a", lobby: "#3558a8" };
 
 function faceFor(id: string, u: Unit, rank: Rank): PortraitSpec {
-  const accessory = u.kind === "department" || u.kind === "crew" ? (unit(`${id}:acc`) < 0.5 ? "hardhat" : "none") : pick(ACCS.filter((a) => a !== "hardhat"), `${id}:acc`);
+  // hats belong to crews (hard hats) and the lobby (caps); shops and services go bareheaded, some in glasses
+  const accessory = u.kind === "department" || u.kind === "crew" ? (unit(`${id}:acc`) < 0.5 ? "hardhat" : "none")
+    : u.kind === "lobby" ? pick(ACCS.filter((a) => a !== "hardhat"), `${id}:acc`)
+    : pick(["none", "none", "glasses"] as const, `${id}:acc`);
   const mix = Math.floor(unit(`${id}:mix`) * 6);
   const base = UNIFORM[u.kind];
-  const outfit = rank === "owner" || rank === "director" ? "#1a1a24" : mix === 0 ? "#3e5068" : base;
+  // the trade shows in the clothes: white coats at the clinic and pharmacy, the house color elsewhere
+  const medical = /clinic|pharmacy/i.test(u.name);
+  const outfit = rank === "owner" || rank === "director" ? "#1a1a24" : medical ? "#e8eef0" : mix === 0 ? "#3e5068" : base;
   return {
     skin: pick(SKIN, `${id}:skin`),
     hair: pick(HAIR, `${id}:hair`),
@@ -120,6 +125,7 @@ function faceFor(id: string, u: Unit, rank: Rank): PortraitSpec {
     tie: rank === "staff" && u.kind !== "office" ? undefined : pick(TIES, `${id}:tie`),
     accessory,
     accessoryColor: accessory === "none" ? undefined : pick(ACC_COLOR, `${id}:accc`),
+    seed: unit(`${id}:bones`),
   };
 }
 
