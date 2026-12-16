@@ -2390,5 +2390,13 @@
     "changes": [
       "SALARYMAN: readable bottom HUD, radio-only proximity music, design notes"
     ]
+  },
+  {
+    "version": "v29.5",
+    "date": "2026-12-16",
+    "commitHash": "03a3f4321074cec7a2abbefa3fbde92f38c6d86d",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

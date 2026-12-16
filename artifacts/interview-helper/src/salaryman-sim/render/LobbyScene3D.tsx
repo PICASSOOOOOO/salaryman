@@ -554,11 +554,19 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       scene.add(l);
       return l;
     };
+    const towerLights = { cool: [] as THREE.PointLight[], warm: [] as THREE.PointLight[] };
     if (propsRef.current.bright) {
       // tower floor: cool strip lights down the hallway, warm light in every suite, amber at the lifts
-      for (let x = 8; x < W - 4; x += 14) pl(0x9ad8ff, 70, x, 3, H / 2, 24);
-      for (let sx = 21; sx < W; sx += 36) { pl(0xffd9a0, 260, sx, 2.8, H * 0.2, 36); pl(0xffd9a0, 260, sx, 2.8, H * 0.8, 36); }
-      pl(NEON.amber, 30, 3, 2.5, H / 2, 16);
+      if (W * H > 3000) {
+        // the plate is far too big for a light per spot, so a few lights follow the player along the hall and suites
+        for (let i = 0; i < 7; i++) towerLights.cool.push(pl(0x9ad8ff, 60, 0, 3, H / 2, 24));
+        for (let i = 0; i < 9; i++) towerLights.warm.push(pl(0xffd9a0, 190, 0, 2.8, 0, 36));
+        pl(NEON.amber, 30, 3, 2.5, H / 2, 16);
+      } else {
+        for (let x = 8; x < W - 4; x += 14) pl(0x9ad8ff, 70, x, 3, H / 2, 24);
+        for (let sx = 21; sx < W; sx += 36) { pl(0xffd9a0, 260, sx, 2.8, H * 0.2, 36); pl(0xffd9a0, 260, sx, 2.8, H * 0.8, 36); }
+        pl(NEON.amber, 30, 3, 2.5, H / 2, 16);
+      }
     } else {
       pl(NEON.magenta, 40, W / 2, 3, 3);
       pl(NEON.cyan, 30, 20.5, 2.5, 9.5);
@@ -575,13 +583,33 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // Building lighting: warm-white ceiling fixtures on a grid so every part of
     // the lobby is lit like a real office, with the neon accents on top.
     const FIXTURE = 0xffe9c4;
-    for (let fx = 5; fx < W; fx += 10) {
-      for (let fz = 5; fz < H && !propsRef.current.bright; fz += 10) {
-        const l = new THREE.PointLight(FIXTURE, 26, 16, 1.1);
-        l.position.set(fx, 2.8, fz);
-        scene.add(l);
+    // Big floors cannot afford a light per fixture (the shader would choke), so a small
+    // pool of fixture lights hops between the grid cells nearest the player.
+    const fixturePool: THREE.PointLight[] = [];
+    const bigFloor = W * H > 3000;
+    if (bigFloor) {
+      if (!propsRef.current.bright) {
+        for (let i = 0; i < 12; i++) {
+          const l = new THREE.PointLight(FIXTURE, 26, 16, 1.1);
+          scene.add(l);
+          fixturePool.push(l);
+        }
+      }
+    } else {
+      for (let fx = 5; fx < W; fx += 10) {
+        for (let fz = 5; fz < H && !propsRef.current.bright; fz += 10) {
+          const l = new THREE.PointLight(FIXTURE, 26, 16, 1.1);
+          l.position.set(fx, 2.8, fz);
+          scene.add(l);
+        }
       }
     }
+    const lightFixtures = (px: number, pz: number) => {
+      const cx = Math.round((px - 5) / 10) * 10 + 5;
+      const cz = Math.round((pz - 5) / 10) * 10 + 5;
+      let i = 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -2; dx <= 1; dx++) fixturePool[i++]?.position.set(Math.max(5, cx + dx * 10), 2.8, Math.max(5, cz + dz * 10));
+    };
 
     // ---- props ----
     const propMeshes = new Map<string, THREE.Object3D>();
@@ -763,6 +791,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       const pp = rigs.get("__player")!.group.position;
       playerLight.position.set(pp.x - Math.sin(yaw) * 1.1, 1.5, pp.z + Math.cos(yaw) * 1.1);
+      if (bigFloor) lightFixtures(pp.x, pp.z);
+      if (towerLights.cool.length) {
+        const cx = Math.round(pp.x / 14) * 14;
+        towerLights.cool.forEach((l, i) => l.position.set(Math.min(W - 4, Math.max(8, cx + (i - 3) * 14)), 3, H / 2));
+        const wx = Math.round(pp.x / 30) * 30, wz = Math.round(pp.z / 30) * 30;
+        towerLights.warm.forEach((l, i) => l.position.set(Math.min(W - 4, Math.max(4, wx + ((i % 3) - 1) * 30)), 2.8, Math.min(H - 4, Math.max(4, wz + (Math.floor(i / 3) - 1) * 30))));
+      }
       // ease toward the requested quarter turn (Q/E, LB/RB, touch turn buttons)
       const targetYaw = (p.viewQuarter ?? 0) * (Math.PI / 2);
       yaw += (targetYaw - yaw) * Math.min(1, dt * 10);

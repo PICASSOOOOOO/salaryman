@@ -7,17 +7,22 @@ import { SHADOW_TOWER } from "./shadow-tower";
  * a west lift lobby, an east-west hallway, four suites on each side.
  * Shops are found by walking: the Tower has no directory.
  */
-// About ten times the area of the first plate (48x28): suites 36 wide, 35 deep, a 14-tile hallway.
-const W = 148;
-const H = 88;
-const NORTH_WALL = 36;
-const SOUTH_WALL = 51;
-const HALL_TOP = 37;
-const HALL_BOTTOM = 50;
-const SUITE_WALLS_X = [3, 39, 75, 111, 147];
-const DOOR_X = [21, 57, 93, 129];
-const COUNTER_DEPTH = 8;
-const KEEPER_DEPTH = 10;
+// One shared plate for every floor, about ten times the area of the first plate (148x88):
+// suites 114 wide and 111 deep, a 44-tile hallway. Each suite is an empty shell with room
+// for several rooms and offices, to be built out with walls, doors, furniture and equipment.
+const W = 460;
+const H = 269;
+const NORTH_WALL = 112;
+const SOUTH_WALL = 157;
+const HALL_TOP = 113;
+const HALL_BOTTOM = 156;
+const SUITE_WALLS_X = [3, 117, 231, 345, 459];
+const DOOR_X = [60, 174, 288, 402];
+const COUNTER_DEPTH = 25;
+const KEEPER_DEPTH = 32;
+const COUNTER_HALF = 19;
+
+export const PLATE = { width: W, height: H, northWall: NORTH_WALL, southWall: SOUTH_WALL, hallTop: HALL_TOP, hallBottom: HALL_BOTTOM, doorX: DOOR_X } as const;
 
 export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
@@ -37,7 +42,7 @@ function makeRows(): string[] {
   }
   // shop counters just inside each door, with the keeper behind them
   for (const dx of DOOR_X) {
-    for (let x = dx - 6; x <= dx + 6; x++) { set(x, NORTH_WALL - COUNTER_DEPTH, "R"); set(x, SOUTH_WALL + COUNTER_DEPTH, "R"); }
+    for (let x = dx - COUNTER_HALF; x <= dx + COUNTER_HALF; x++) { set(x, NORTH_WALL - COUNTER_DEPTH, "R"); set(x, SOUTH_WALL + COUNTER_DEPTH, "R"); }
   }
   return rows.map((row) => row.join(""));
 }
@@ -56,7 +61,7 @@ function unitInfo(floorId: string, index: number) {
 export function buildTowerFloor(floorId: string): { data: FloorData; npcs: TowerFloorNpc[] } {
   if (!isOpenTowerFloor(floorId)) throw new Error(`Floor ${floorId} is not open`);
   const props: SimProp[] = ["e1", "e2", "e3", "e4"].map((id, i) => ({
-    id: `lift-${id}`, kind: "elevator", sprite: `elevator-w-${id}`, x: 1, y: HALL_TOP + 4 + i * 2, solid: true, interaction: "lift" as const,
+    id: `lift-${id}`, kind: "elevator", sprite: `elevator-w-${id}`, x: 1, y: HALL_TOP + 4 + i * 4, solid: true, interaction: "lift" as const,
   }));
   // a stairwell at each end of the hall: slower than the lifts and it costs a quarter heart per flight
   props.push({ id: "stairs-west", kind: "stairwell", sprite: "stairwell-west", x: 1, y: HALL_TOP + 1, solid: true, interaction: "stairs" });
@@ -66,11 +71,11 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   props.push({ id: "hall-atm", kind: "atm", sprite: "atm-lobby", x: 6, y: HALL_TOP, solid: true, interaction: "atm" });
   props.push({ id: "hall-vending", kind: "vending", sprite: "vending-lobby", x: 9, y: HALL_TOP, solid: true, interaction: "vending" });
   const restSeats: Array<{ x: number; y: number }> = [];
-  for (const bx of [39, 75, 111]) {
+  for (const bx of [117, 231, 345]) {
     props.push({ id: `hall-bench-${bx}`, kind: "seating", sprite: "bench-west", x: bx, y: HALL_TOP + 1, solid: true });
     restSeats.push({ x: bx, y: HALL_TOP + 1 });
   }
-  for (const px of [4, 39, 75, 111, 144]) {
+  for (const px of [4, 117, 231, 345, 456]) {
     props.push({ id: `hall-plant-${px}`, kind: "plant", sprite: "plant-west", x: px, y: HALL_BOTTOM, solid: true });
   }
   const npcs: TowerFloorNpc[] = [];
@@ -84,7 +89,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     }
     if (u.business?.name === "Hostel") {
       // two free-trial beds at the back of the hostel
-      for (const dx of [-9, 9]) {
+      for (const dx of [-27, 27]) {
         props.push({ id: `bed-${u.slotId}-${dx}`, kind: "bed", sprite: "bed-hostel", x: u.doorX + dx, y: u.north ? 4 : H - 5, solid: true, interaction: "sleep" });
       }
     }

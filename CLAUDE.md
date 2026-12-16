@@ -125,6 +125,11 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Talking and comms are proximity too:** conversation is toggled open as spoken contact with whoever is near. Comms work only near a payphone terminal that is the player's own, and reach the actual person. Global chat is the only open channel, and it lives in the menu. (Not built yet.)
 - **HUD:** the bottom corners were unreadable. They need dark backing, large text and high contrast. (Done for floor panel, action buttons and POCKETS.)
 
+### Sim design decisions (user, Dec 16, part 4)
+- **Floors are about 10x bigger and every floor is the same size.** One shared plate, with room for several rooms and offices in each suite. (Floors 2-7 built at 460x269 tiles. The lobby is still the old 40x28 and must move onto the same plate.)
+- **Floors are customizable:** walls, doors, furniture, desks and equipment, all bought from shops or built by NPCs or people who want jobs there.
+- **A work system:** only the basics are built by us (design and work loop). NPCs build out the rest.
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.
