@@ -63,6 +63,7 @@ type LobbyHudProps = {
   detailOpen: boolean;
   nearLabel: string;
   voucherDays: number | null;
+  identity?: { creditScore: number; level: number; faction: string; race: string };
   panel: LobbyPanel | null;
   typedText: string;
   onReply: (index: number) => void;
@@ -268,6 +269,7 @@ export function LobbyHud({
   detailOpen,
   nearLabel,
   voucherDays,
+  identity = { creditScore: 680, level: 1, faction: "—", race: "—" },
   panel,
   typedText,
   onReply,
@@ -338,8 +340,8 @@ export function LobbyHud({
             <div>HOSTEL VOUCHER {voucherDays === null ? "—" : `${voucherDays} DAYS`}</div>
           </div>
         )}
-        <div data-testid="text-lobby-time" className="mt-1 font-mono text-sm tracking-widest">{timeLabel}</div>
-        <button type="button" data-testid="button-fiat" onClick={() => setFiatOpen((v) => !v)} aria-expanded={fiatOpen} className="mt-1 flex items-center gap-2 bg-black/60 pr-2 font-mono text-sm text-[#ffb347]">
+        <div data-testid="text-lobby-time" className="mt-1 font-mono text-sm tracking-widest">{timeLabel}<span data-testid="text-level" className="ml-2 text-[10px] tracking-[0.2em] text-[#8a7350]">LV {identity.level}</span></div>
+        <button type="button" data-testid="button-fiat" onClick={() => setFiatOpen((v) => !v)} aria-expanded={fiatOpen} className="pointer-events-auto mt-1 flex items-center gap-2 bg-black/60 pr-2 font-mono text-sm text-[#ffb347]">
           <span data-testid="text-player-cash">ƒ{fmtFiat(cashFiat)}</span>
           <span className="h-[2px] w-20 bg-[#59452d]" aria-hidden="true">
             <span className="block h-full bg-[#ffb347] transition-[width]" style={{ width: `${Math.max(0, Math.min(100, cashFiat))}%` }} />
@@ -347,8 +349,8 @@ export function LobbyHud({
           <span aria-hidden="true" className="text-[10px]">{fiatOpen ? "▲" : "▼"}</span>
         </button>
         {fiatOpen && (
-          <div data-testid="panel-fiat" className="mt-1 w-44 border border-[#ffb347] bg-black p-1.5">
-            <StatusBoard compact s={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: netWorthFiat, time: timeLabel, floor: currentFloorId, org: orgName ?? null, job: jobTitle ?? null, voucherDays: voucherDays ?? null }} />
+          <div data-testid="panel-fiat" role="button" tabIndex={0} onClick={() => setFiatOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setFiatOpen(false); }} className="pointer-events-auto mt-1" style={{ width: 208, background: "#05060a", border: "1px solid #3a2a10", padding: "8px 10px", boxShadow: "0 0 18px rgba(0,0,0,.7)" }}>
+            <StatusBoard compact s={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: netWorthFiat, time: timeLabel, floor: currentFloorId, org: orgName ?? null, job: jobTitle ?? null, voucherDays: voucherDays ?? null, ...identity }} />
           </div>
         )}
       </div>

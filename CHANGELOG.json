@@ -2612,5 +2612,13 @@
       "Reset layout is an icon inside each widget, not a toolbar button",
       "Character bust: arms hang at the sides instead of flaring out"
     ]
+  },
+  {
+    "version": "v32.9",
+    "date": "2026-12-16",
+    "commitHash": "17d8fd9f827b73071192043cc2f0b184b6b06500",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

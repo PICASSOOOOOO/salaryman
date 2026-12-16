@@ -16,6 +16,10 @@ export type Status = {
   org: string | null;
   job: string | null;
   voucherDays: number | null;
+  creditScore: number;
+  level: number;
+  faction: string;
+  race: string;
 };
 
 export type Dot = { x: number; y: number; kind: "you" | "npc" | "human" };
@@ -86,22 +90,53 @@ function Hearts({ quarters }: { quarters: number }) {
 }
 
 /** Everything a terminal would tell you, as icons and numbers. The same board drops down from the fiat bar. */
-export function StatusBoard({ s, compact }: { s: Status; compact?: boolean }) {
+const SMALL = { width: 13, height: 13 } as const;
+function Row({ label, value, tone = amber, testId }: { label: string; value: ReactNode; tone?: string; testId?: string }) {
   return (
-    <div data-testid="status-board" className={`grid gap-1.5 ${compact ? "grid-cols-2" : "grid-cols-2"}`}>
-      <Tile testId="status-cash" icon={Icon.cash} value={`ƒ${fmtFiat(s.cash)}`} />
-      <Tile testId="status-bank" icon={Icon.bank} value={`ƒ${fmtFiat(s.bank)}`} />
-      <Tile testId="status-worth" icon={Icon.worth} value={`ƒ${fmtFiat(s.netWorth)}`} tone={s.netWorth < 0 ? "#ff5fa2" : amber} />
-      {s.debt > 0 ? <Tile testId="status-debt" icon={Icon.debt} value={`ƒ${fmtFiat(s.debt)}`} tone="#ff5fa2" /> : <Tile icon={Icon.debt} value="0" tone={dim} />}
+    <div data-testid={testId} className="flex items-baseline justify-between gap-3 py-[3px]" style={{ borderBottom: "1px solid #1d1710" }}>
+      <span className="text-[10px] tracking-[0.16em]" style={{ color: "#8a7350" }}>{label}</span>
+      <span className="min-w-0 truncate text-right text-[12px] tracking-wide" style={{ color: tone }}>{value}</span>
+    </div>
+  );
+}
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mb-2 last:mb-0">
+      <div className="mb-0.5 text-[9px] tracking-[0.3em]" style={{ color: "#5d4a2c" }}>{title}</div>
+      {children}
+    </div>
+  );
+}
+void SMALL;
+
+/** Everything a terminal would tell you, in fine print. The same sheet drops down from the fiat bar. */
+export function StatusBoard({ s, compact }: { s: Status; compact?: boolean }) {
+  const worthTone = s.netWorth < 0 ? "#ff5fa2" : amber;
+  const credit = s.creditScore;
+  const creditTone = credit >= 740 ? "#7ee2a0" : credit >= 620 ? amber : "#ff5fa2";
+  return (
+    <div data-testid="status-board" className="font-mono">
+      <Group title="MONEY">
+        <Row testId="status-cash" label="CASH" value={`ƒ${fmtFiat(s.cash)}`} />
+        <Row testId="status-bank" label="SAVINGS" value={`ƒ${fmtFiat(s.bank)}`} />
+        <Row testId="status-worth" label="NET WORTH" value={`ƒ${fmtFiat(s.netWorth)}`} tone={worthTone} />
+        <Row testId="status-debt" label="DEBT" value={s.debt > 0 ? `ƒ${fmtFiat(s.debt)}` : "NONE"} tone={s.debt > 0 ? "#ff5fa2" : "#8a7350"} />
+        <Row testId="status-credit" label="CREDIT SCORE" value={String(credit)} tone={creditTone} />
+      </Group>
+      <Group title="STANDING">
+        <Row testId="status-org" label="COMPANY" value={s.org ?? "—"} />
+        <Row testId="status-job" label="TITLE" value={s.job ?? "—"} />
+        <Row testId="status-level" label="LEVEL" value={String(s.level)} />
+        <Row testId="status-faction" label="FACTION" value={s.faction} />
+        <Row testId="status-race" label="RACE" value={s.race} />
+      </Group>
       {!compact && (
-        <>
-          <Tile icon={Icon.heart} value={<Hearts quarters={s.stamina} />} />
-          <Tile icon={Icon.clock} value={s.time} />
-          <Tile icon={Icon.floor} value={s.floor} />
-          <Tile icon={Icon.bed} value={s.voucherDays === null ? "—" : `${s.voucherDays}`} />
-          <Tile icon={Icon.org} value={s.org ?? "—"} />
-          <Tile icon={Icon.job} value={s.job ?? "—"} />
-        </>
+        <Group title="NOW">
+          <Row label="STAMINA" value={<Hearts quarters={s.stamina} />} />
+          <Row label="TIME" value={s.time} />
+          <Row label="FLOOR" value={s.floor} />
+          <Row label="HOSTEL VOUCHER" value={s.voucherDays === null ? "—" : `${s.voucherDays} DAYS`} />
+        </Group>
       )}
     </div>
   );
