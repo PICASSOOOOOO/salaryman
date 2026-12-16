@@ -9,7 +9,7 @@ type Pockets = { primary: string | null; secondary: string | null };
  * SUITCASE: everything you own that isn't in your hands. Pick an item and send it to POCKETS (the two quick slots);
  * whatever was in that slot goes back into the case. Opens from the case button by the POCKETS, or the I key.
  */
-export function Suitcase({ body, bodyTick, stamina, maxStamina, bag, pockets, extra, briefcase, onEquip, onStow, onClose }: { body: Body; bodyTick: number; stamina: number; maxStamina: number; bag: readonly string[]; pockets: Pockets; extra: readonly (string | null)[]; briefcase: boolean; onEquip: (index: number, slot: number) => void; onStow: (slot: number) => void; onClose: () => void }) {
+export function Suitcase({ hearts, xp, onBuyHeart, body, bodyTick, stamina, maxStamina, bag, pockets, extra, briefcase, onEquip, onStow, onClose }: { hearts?: { blue: number; red: number }; xp?: { level: number; into: number; need: number }; onBuyHeart?: () => void; body: Body; bodyTick: number; stamina: number; maxStamina: number; bag: readonly string[]; pockets: Pockets; extra: readonly (string | null)[]; briefcase: boolean; onEquip: (index: number, slot: number) => void; onStow: (slot: number) => void; onClose: () => void }) {
   const amber = "#ffb347";
   const btn = { background: "#05060a", color: amber, border: "1px solid #6b5433" } as const;
   // slots 1 and 2 are the POCKETS you see; a briefcase adds 3 to 6, hidden from the HUD and reached by number keys
@@ -23,7 +23,21 @@ export function Suitcase({ body, bodyTick, stamina, maxStamina, bag, pockets, ex
             <button key={t} type="button" data-testid={`tab-${t}`} className="flex-1 py-1 tracking-[0.25em]" style={{ ...btn, borderColor: tab === t ? amber : "#3a2c18" }} onClick={() => setTab(t)}>{t === "case" ? "CASE" : "BODY"}</button>
           ))}
         </div>
-        {tab === "body" ? <BodyStatus key={bodyTick} body={body} stamina={stamina} maxStamina={maxStamina} /> : <>
+        {tab === "body" ? <>
+          {xp && (
+            <div className="space-y-1" data-testid="panel-level">
+              <div className="flex justify-between tracking-[0.2em]"><span>LEVEL {xp.level}</span><span className="text-[#a8864f]">{xp.into} / {xp.need} XP</span></div>
+              <div className="h-1.5 w-full bg-[#2a1d0a]"><div className="h-full bg-[#ffb347]" style={{ width: `${Math.round((xp.into / xp.need) * 100)}%` }} /></div>
+              <div className="text-[10px] tracking-[0.15em] text-[#a8864f]">ONE HEART PER LEVEL · {hearts ? hearts.blue * 10 + hearts.red : 5} HEARTS</div>
+            </div>
+          )}
+          {hearts && hearts.red >= 10 && onBuyHeart && (
+            <button type="button" data-testid="button-buy-heart" className="w-full px-2 py-2 text-left tracking-[0.12em]" style={{ ...btn, color: "#3ec8ff", borderColor: "#3ec8ff" }} onClick={onBuyHeart}>
+              ♥ REPLICANT MECHANIC · PACK 10 HEARTS INTO 1 · ƒ100,000
+            </button>
+          )}
+          <BodyStatus key={bodyTick} body={body} stamina={stamina} maxStamina={maxStamina} />
+        </> : <>
         <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">IN YOUR HANDS</div>
         {slots.map((item, n) => (
           <div key={n} className="flex items-center gap-2">

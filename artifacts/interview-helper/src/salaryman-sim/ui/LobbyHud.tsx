@@ -53,6 +53,8 @@ type LobbyHudProps = {
   towerMap?: boolean;
   timeLabel: string;
   stamina: number;
+  /** Hearts to draw: blue artificial ones (10 hearts each) then regular ones. */
+  hearts?: { blue: number; red: number };
   cashFiat: number;
   bankFiat: number;
   debtFiat: number;
@@ -313,6 +315,7 @@ export function LobbyHud({
   onPlaceCall,
   timeLabel,
   stamina,
+  hearts = { blue: 0, red: 5 },
   cashFiat,
   bankFiat,
   debtFiat,
@@ -384,9 +387,19 @@ export function LobbyHud({
           aria-expanded={detailOpen}
           aria-label="Show character details"
         >
-          {Array.from({ length: 5 }, (_, index) => {
+          {/* the row grows to the right with every level; blue artificial hearts (ten hearts each) come first and fill first */}
+          {Array.from({ length: hearts.blue }, (_, index) => {
+            const fill = Math.max(0, Math.min(40, stamina - index * 40)) * 2.5;
+            return (
+              <span key={`b${index}`} aria-hidden="true" className="relative inline-block" style={{ color: "#1d3550" }}>
+                ♥
+                <span className="absolute inset-y-0 left-0 overflow-hidden whitespace-nowrap" style={{ width: `${fill}%`, color: "#3ec8ff", textShadow: "0 0 6px rgba(62,200,255,.7)" }}>♥</span>
+              </span>
+            );
+          })}
+          {Array.from({ length: hearts.red }, (_, index) => {
             // stamina is in quarter hearts; each heart fills from the left in quarter steps
-            const fill = Math.max(0, Math.min(4, stamina - index * 4)) * 25;
+            const fill = Math.max(0, Math.min(4, stamina - hearts.blue * 40 - index * 4)) * 25;
             return (
               <span key={index} aria-hidden="true" className="relative inline-block" style={{ color: "#59452d" }}>
                 ♥

@@ -7,7 +7,7 @@ const mem = () => { const m = new Map<string, string>(); return { getItem: (k: s
 describe("save game", () => {
   it("round-trips", () => {
     const s = mem(); writeSave(base, s);
-    expect(loadSave(s)).toEqual({ ...base, employment: null, origin: null, lease: null, bed: null, built: [], job: null, lockUntil: null, granted: false, grantFiat: 0, gold: 0, credit: 680, body: undefined, deaths: 0, extra: undefined, bag: [], pockets: undefined });
+    expect(loadSave(s)).toEqual({ ...base, employment: null, origin: null, lease: null, bed: null, built: [], job: null, lockUntil: null, granted: false, grantFiat: 0, gold: 0, credit: 680, xp: 0, artificial: 0, freeHeart: false, body: undefined, deaths: 0, extra: undefined, bag: [], pockets: undefined });
   });
   it("keeps the chosen org and title", () => {
     const s = mem(); writeSave({ ...base, employment: { orgId: 1, orgName: "Picasso AI LLC", title: "CEO" } }, s);

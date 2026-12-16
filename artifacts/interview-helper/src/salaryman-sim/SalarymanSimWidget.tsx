@@ -70,6 +70,7 @@ import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
 import { combatTick, strike, weaponFor } from "./engine/combat";
+import { ARTIFICIAL_HEART_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
 import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
@@ -372,6 +373,11 @@ export default function SalarymanSimWidget() {
       // Toru works for tips: ƒ20 from cash
       if (moneyRef.current.cash >= TIP_FIAT) { setCashFiat((v) => Math.max(0, v - TIP_FIAT)); } else next = "nocash";
     }
+    if (reply.action === "freeheart") {
+      freeHeartRef.current = true;
+      setArtificial((a) => a + 1);
+      sfx.pay();
+    }
     if (reply.action === "dance") {
       // the player dances with him for 20 seconds; any dance in the rotation, he copies it
       setDanceId(toruDance(Date.now()));
@@ -452,7 +458,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, grantFiat: grantFiatRef.current, gold: goldOz, credit: creditRef.current, bag: bagRef.current, pockets: pocketRef.current, extra: extraRef.current, body: bodyRef.current, deaths: deathsRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, grantFiat: grantFiatRef.current, gold: goldOz, credit: creditRef.current, bag: bagRef.current, pockets: pocketRef.current, extra: extraRef.current, xp: xpRef.current, artificial: artificialRef.current, freeHeart: freeHeartRef.current, body: bodyRef.current, deaths: deathsRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -470,6 +476,17 @@ export default function SalarymanSimWidget() {
   const [bag, setBag] = useState<string[]>(saved?.bag ?? []);
   // the body: what kills you (exhaustion only ever knocks you out)
   const bodyRef = useRef(parseBody(saved?.body));
+  // levels and hearts: one heart per level; ten hearts can be packed into one blue artificial heart
+  const [xp, setXp] = useState(saved?.xp ?? 0);
+  const xpRef = useRef(xp);
+  xpRef.current = xp;
+  const lvl = levelFromXp(xp);
+  const maxRef = useRef(capacityQuarters(lvl.level));
+  maxRef.current = capacityQuarters(lvl.level);
+  const [artificial, setArtificial] = useState(saved?.artificial ?? 0);
+  const artificialRef = useRef(artificial);
+  artificialRef.current = artificial;
+  const freeHeartRef = useRef(saved?.freeHeart ?? false);
   const deathsRef = useRef(saved?.deaths ?? 0);
   const [bodyTick, setBodyTick] = useState(0);
   const [deathCause, setDeathCause] = useState<CauseOfDeath | null>(null);
@@ -575,7 +592,7 @@ export default function SalarymanSimWidget() {
   // One heart is earned every real hour; the daily wage is paid out hourly (wage / 24) into the bank.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + QUARTERS_PER_HEART);
+      staminaRef.current = Math.min(maxRef.current, staminaRef.current + QUARTERS_PER_HEART);
       setStamina(staminaRef.current);
     }, MS_PER_HEART_EARNED);
     let lastPaidHour = new Date().getHours();
@@ -835,8 +852,8 @@ export default function SalarymanSimWidget() {
               else {
                 voucherRef.current -= 1;
                 setVoucherDays(voucherRef.current);
-                staminaRef.current = MAX_STAMINA;
-                setStamina(MAX_STAMINA);
+                staminaRef.current = maxRef.current;
+                setStamina(maxRef.current);
                 const meNow = worldRef.current?.entities.get(PLAYER_ID);
                 if (meNow) bedRef.current = { floorId, x: Math.round(meNow.x), y: Math.round(meNow.y) };
                 flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
@@ -848,7 +865,7 @@ export default function SalarymanSimWidget() {
               const key = pk.primary === "EMPTY BOTTLE" ? "primary" : pk.secondary === "EMPTY BOTTLE" ? "secondary" : null;
               if (key) { setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash("BOTTLE REFILLED"); }
               else if (Date.now() - lastSipAt < 600000) flash("YOU ARE NOT THIRSTY");
-              else { lastSipAt = Date.now(); bodyRef.current.lastDrinkAt = Date.now(); staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 1); setStamina(staminaRef.current); sfx.rest(); flash("A SIP OF WATER · +¼ HEART"); }
+              else { lastSipAt = Date.now(); bodyRef.current.lastDrinkAt = Date.now(); staminaRef.current = Math.min(maxRef.current, staminaRef.current + 1); setStamina(staminaRef.current); sfx.rest(); flash("A SIP OF WATER · +¼ HEART"); }
             } else if (target?.interaction === "pickup" && target.fiat) {
               const found = target.fiat;
               current.props.delete(target.id);
@@ -914,8 +931,8 @@ export default function SalarymanSimWidget() {
               setLockUntil(Date.now() + PASS_OUT_LOCK_MS);
               // the doctors give fluids: bleeding stopped, blood topped up
               bodyRef.current.bleed = 0; bodyRef.current.blood = Math.max(bodyRef.current.blood, 90); bodyRef.current.lastDrinkAt = Date.now();
-              staminaRef.current = MAX_STAMINA;
-              setStamina(MAX_STAMINA);
+              staminaRef.current = maxRef.current;
+              setStamina(maxRef.current);
               pathRef.current = [];
               const m = moneyRef.current;
               const bill = splitCharge(CLINIC_FEE_FIAT, m.cash, m.bank);
@@ -935,7 +952,7 @@ export default function SalarymanSimWidget() {
         }
         // sitting where no work is done counts as resting
         if (playerEntity.pose === "sit" && playerEntity.activity === "resting"
-          && staminaRef.current < MAX_STAMINA && current.tick - lastRestTick.current >= TICKS_PER_QUARTER_RESTED) {
+          && staminaRef.current < maxRef.current && current.tick - lastRestTick.current >= TICKS_PER_QUARTER_RESTED) {
           lastRestTick.current = current.tick;
           sfx.rest();
           staminaRef.current += 1;
@@ -1013,6 +1030,37 @@ export default function SalarymanSimWidget() {
     setNotice(text);
     window.setTimeout(() => setNotice(""), 2400);
   }, []);
+  // XP for playing: a little for every real minute you are up and about
+  useEffect(() => {
+    const t = window.setInterval(() => { if (Date.now() - lastInputAt.current < 60_000) setXp((x) => x + XP_PER_ACTIVE_MINUTE); }, 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  // a new level: one more heart, filled; at level 7 the replicant mechanic turns up with a free artificial heart
+  const lastLevel = useRef(lvl.level);
+  useEffect(() => {
+    if (lvl.level <= lastLevel.current) { lastLevel.current = lvl.level; return; }
+    const gained = lvl.level - lastLevel.current;
+    lastLevel.current = lvl.level;
+    staminaRef.current = Math.min(maxRef.current, staminaRef.current + gained * 4);
+    setStamina(staminaRef.current);
+    sfx.pay();
+    flash(`LEVEL ${lvl.level} · +${gained} HEART${gained > 1 ? "S" : ""}`);
+    if (lvl.level >= FREE_HEART_LEVEL && !freeHeartRef.current && canConvert(lvl.level, artificialRef.current)) {
+      freeHeartRef.current = true;
+      window.setTimeout(() => openDialogue("mechanic"), 2600);
+    }
+  }, [lvl.level, flash, openDialogue]);
+  /** The replicant mechanic packs ten hearts into one blue one: ƒ100,000 from cash, then bank (never into debt). */
+  const buyArtificialHeart = useCallback(() => {
+    const m = moneyRef.current;
+    if (!canConvert(levelFromXp(xpRef.current).level, artificialRef.current)) { sfx.deny(); flash("YOU NEED TEN HEARTS TO PACK"); return; }
+    if (m.cash + m.bank < ARTIFICIAL_HEART_FIAT) { sfx.deny(); flash(`ƒ${ARTIFICIAL_HEART_FIAT.toLocaleString()} · NOT ENOUGH`); return; }
+    const split = splitCharge(ARTIFICIAL_HEART_FIAT, m.cash, m.bank);
+    setCashFiat(m.cash - split.fromCash); setBankFiat(m.bank - split.fromBank);
+    setArtificial((a) => a + 1);
+    sfx.pay();
+    flash("ARTIFICIAL HEART · TEN HEARTS IN ONE");
+  }, [flash]);
   useEffect(() => {
     let last = powerLine(powerRef.current);
     const t = window.setInterval(() => {
@@ -1099,7 +1147,7 @@ export default function SalarymanSimWidget() {
     if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
     if (item === "TEA" || item === "SNACK") {
       // tea and snacks are eaten up: tea a quarter heart, a snack half a heart
-      staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + (item === "TEA" ? 1 : 2));
+      staminaRef.current = Math.min(maxRef.current, staminaRef.current + (item === "TEA" ? 1 : 2));
       setStamina(staminaRef.current);
       setPocketItems({ ...pocketRef.current, [key]: null });
       sfx.rest();
@@ -1107,7 +1155,7 @@ export default function SalarymanSimWidget() {
       return;
     }
     if (item === "WATER BOTTLE") {
-      staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 2);
+      staminaRef.current = Math.min(maxRef.current, staminaRef.current + 2);
       setStamina(staminaRef.current);
       setPocketItems({ ...pocketRef.current, [key]: "EMPTY BOTTLE" });
       sfx.rest();
@@ -1144,7 +1192,7 @@ export default function SalarymanSimWidget() {
     setDeathCause(cause);
     setLockUntil(Date.now() + REVIVE_LOCK_MS);
     bodyRef.current = { ...freshBody(), lastDrinkAt: bodyRef.current.lastDrinkAt, lastMealAt: bodyRef.current.lastMealAt };
-    staminaRef.current = MAX_STAMINA; setStamina(MAX_STAMINA);
+    staminaRef.current = maxRef.current; setStamina(maxRef.current);
     pathRef.current = [];
     flash(dropped > 0 ? `KILLED · ƒ${dropped} DROPPED WHERE YOU FELL` : "KILLED");
     if (floorIdRef.current === CLINIC_FLOOR_ID) { if (me) { me.x = CLINIC_SPAWN.x; me.y = CLINIC_SPAWN.y; } }
@@ -1325,15 +1373,17 @@ export default function SalarymanSimWidget() {
       return;
     }
     setCashFiat((v) => v + due);
+    setXp((x) => x + Math.round(due));
     setJob(null);
     sfx.coin();
-    flash(`PAID ƒ${due}`);
+    flash(`PAID ƒ${due} · +${Math.round(due)} XP`);
   }, [flash]);
   const finishChallenge = useCallback((solved: boolean) => {
     const ch = challengeRef.current;
     if (!ch) return;
     const pay = ch.wage + (solved ? challengeBonus(ch.wage) : 0);
     setCashFiat((v) => v + pay);
+    setXp((x) => x + Math.round(pay));
     setJob(null);
     setChallenge(null);
     sfx.coin();
@@ -1520,7 +1570,7 @@ export default function SalarymanSimWidget() {
         const share = Math.min(1, (Date.now() - b.startedAt) / (b.until - b.startedAt));
         const q = Math.floor(TOILET_QUARTERS * share);
         breakRef.current = null; setBreakTime(null);
-        if (q > 0) { staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + q); setStamina(staminaRef.current); sfx.rest(); }
+        if (q > 0) { staminaRef.current = Math.min(maxRef.current, staminaRef.current + q); setStamina(staminaRef.current); sfx.rest(); }
         flash(q >= TOILET_QUARTERS ? "BREAK OVER · +1 HEART" : q > 0 ? `CUT SHORT · +${q}/4 HEART` : early ? "TOO SOON · NO REST" : "BREAK OVER");
         sfx.door();
       }} />}
@@ -1539,7 +1589,7 @@ export default function SalarymanSimWidget() {
         onToggleMap={() => setTowerMap((v) => !v)}
         radarPois={radarPois}
         radarPeople={(snapshot?.npcs ?? []).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
-        identity={{ creditScore, goldOz: goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
+        identity={{ creditScore, goldOz: goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
         onBuySuite={buySuiteNow}
@@ -1558,6 +1608,7 @@ export default function SalarymanSimWidget() {
         jobTitle={employment?.title}
         timeLabel={clock}
         stamina={stamina}
+        hearts={heartRow(lvl.level, artificial)}
         cashFiat={cashFiat}
         bankFiat={bankFiat}
         netWorthFiat={cashFiat + bankFiat - debtFiat}
@@ -1592,11 +1643,11 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
       />
-      {suitcaseOpen && <Suitcase body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={MAX_STAMINA} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
+      {suitcaseOpen && <Suitcase hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
       <SimControls onQuickSlot={quickSlot} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
-      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
+      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
       {hitAt > 0 && Date.now() - hitAt < 600 && <HitFlash key={hitAt} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (

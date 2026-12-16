@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal"; term?: number; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart"; term?: number; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -173,6 +173,16 @@ export const DIALOGUES: Record<string, Dialogue> = {
       },
       talk: { mood: "nervous", text: "...Fine. A week's grace. After that it is collections, then the Shadow Tower crews.", replies: [{ label: "Deal.", next: null, action: "dismiss" }] },
       later: { mood: "mad", text: ["Every hour costs you points on your credit. I will find you again.", "Your credit score drops while you stand there. I can wait. Can you?"], replies: [{ label: "Understood.", next: null, action: "dismiss" }, { label: "Wait. What can you do for me?", next: "offer" }] },
+    },
+  },
+  // the deus ex machina at level 7: a replicant mechanic offers one artificial heart free, to show off the trade
+  mechanic: {
+    title: "REPLICANT MECHANIC",
+    portrait: "Mechanic",
+    nodes: {
+      start: { mood: "professional", text: "Eleven hearts and counting. Your chest must sound like a drum line. I can pack ten of them into one. Blue, quiet, built to last.", replies: [{ label: "What does it cost?", next: "cost" }, { label: "Not interested.", next: null }] },
+      cost: { mood: "happy", text: "For you, today, nothing. Tell people where you got it. After this one, ƒ100,000 each. Worth every fiat.", replies: [{ label: "Do it.", next: "done", action: "freeheart" }, { label: "Maybe later.", next: null }] },
+      done: { mood: "happy", text: "Done. Ten hearts, one beat. You will find me again when you are ready for the next.", replies: [{ label: "Thanks.", next: null }] },
     },
   },
   visitor: {
