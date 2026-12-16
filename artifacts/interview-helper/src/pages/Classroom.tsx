@@ -25,6 +25,8 @@ import { useFeatureLabel } from '@/hooks/use-feature-label';
 
 const CRT = '#38bdf8';
 const FONT = "var(--font-sans)";
+/** The page is drawn in light text, so it needs its own dark ground; on the cream theme it was unreadable. */
+const PAGE_BG: React.CSSProperties = { background: '#0b0d12', minHeight: '100%', color: 'rgba(228,228,231,0.9)' };
 
 interface ClassroomSummary {
   id: number;
@@ -101,7 +103,7 @@ export default function Classroom() {
 
   if (!isAuthenticated) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, color: 'rgba(228,228,231,0.9)' }}>
+      <div style={{ ...PAGE_BG, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, color: 'rgba(228,228,231,0.9)' }}>
         <div style={{ textAlign: 'center' }}>
           <GraduationCap size={40} color={CRT} style={{ marginBottom: 16 }} />
           <h1 style={{ color: CRT, fontSize: '1.2rem', marginBottom: 8 }}>{label.toUpperCase()}</h1>
@@ -113,16 +115,18 @@ export default function Classroom() {
   }
 
   if (selectedId != null) {
-    return <ClassroomView classroomId={selectedId} onBack={() => { setSelectedId(null); loadList(); }} />;
+    return <div style={PAGE_BG}><ClassroomView classroomId={selectedId} onBack={() => { setSelectedId(null); loadList(); }} /></div>;
   }
 
   return (
+    <div style={PAGE_BG}>
     <ClassroomList
       classrooms={classrooms}
       loading={loadingList}
       onOpen={(id) => setSelectedId(id)}
       onChanged={loadList}
     />
+    </div>
   );
 }
 
