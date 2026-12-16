@@ -91,11 +91,18 @@ export function isWalkable(floor: Floor, x: number, y: number): boolean {
   return tile !== undefined && !tile.solid;
 }
 
+/** How many extra tiles a wide prop blocks on each side of its centre tile (its model is wider than one tile). */
+export function propHalfWidth(sprite: string): number {
+  if (sprite.startsWith("reception")) return 3;
+  if (sprite.startsWith("bench") || sprite.startsWith("sofa") || sprite.startsWith("desk") || sprite.startsWith("car")) return 1;
+  return 0;
+}
+
 /** World-level collision includes solid props and other living entities. */
 export function isWorldWalkable(world: World, x: number, y: number, entityId?: string): boolean {
   if (!isWalkable(world.floor, x, y)) return false;
   for (const prop of world.props.values()) {
-    if (prop.solid && prop.x === x && prop.y === y) return false;
+    if (prop.solid && prop.y === y && Math.abs(prop.x - x) <= propHalfWidth(prop.sprite)) return false;
   }
   for (const entity of world.entities.values()) {
     if (entity.id !== entityId && entity.x === x && entity.y === y) return false;

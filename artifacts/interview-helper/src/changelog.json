@@ -2711,5 +2711,13 @@
     "changes": [
       "Clinic screen: a dot flower grows over the 15 minute rest (v34.0)"
     ]
+  },
+  {
+    "version": "v34.2",
+    "date": "2026-12-16",
+    "commitHash": "7c35816b362667334365e886f099a306ad65bd03",
+    "changes": [
+      "Wake in the clinic bed after passing out, also after a reload (v34.1)"
+    ]
   }
 ]
