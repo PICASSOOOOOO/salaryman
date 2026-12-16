@@ -180,7 +180,35 @@ function WorkspaceFeatureFrame({
   const [shouldLoad, setShouldLoad] = useState(false);
   const needsTwoFingers = /(^|\/)salaryman(\?|$)/.test(src);
 
-  useEffect(() => () => detachRef.current(), []);
+  // The widget page inside the frame replaces its document while it loads, which drops any
+  // listener on the old one. Re-attach whenever the document changes, so a swipe works as soon
+  // as the widget is on screen and not only after it has fully loaded.
+  const attachedDocRef = useRef<Document | null>(null);
+  useEffect(() => {
+    if (!shouldLoad) return;
+    const sync = () => {
+      const frame = frameRef.current;
+      if (!frame || !onSwipeRef.current) return;
+      let doc: Document | null = null;
+      try {
+        doc = frame.contentDocument;
+      } catch {
+        return;
+      }
+      if (!doc || doc === attachedDocRef.current) return;
+      detachRef.current();
+      attachedDocRef.current = doc;
+      detachRef.current = attachSwipeForwarding(frame, (direction) => onSwipeRef.current?.(direction), needsTwoFingers ? 2 : 1);
+    };
+    sync();
+    const timer = window.setInterval(sync, 120);
+    return () => {
+      window.clearInterval(timer);
+      detachRef.current();
+      detachRef.current = () => {};
+      attachedDocRef.current = null;
+    };
+  }, [shouldLoad, needsTwoFingers]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -208,13 +236,6 @@ function WorkspaceFeatureFrame({
           className="workspace-feature-frame"
           src={src}
           title={title}
-          onLoad={() => {
-            detachRef.current();
-            const frame = frameRef.current;
-            detachRef.current = frame && onSwipeRef.current
-              ? attachSwipeForwarding(frame, (direction) => onSwipeRef.current?.(direction), needsTwoFingers ? 2 : 1)
-              : () => {};
-          }}
           loading="lazy"
           allow="clipboard-read; clipboard-write"
           data-testid={testId}
@@ -265,7 +286,8 @@ export default function WorkspaceHome() {
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
   const [transientFeaturePath, setTransientFeaturePath] = useState<string | null>(null);
   const [mobileSlot, setMobileSlot] = useState(0);
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const trackRef = useRef<HTMLElement | null>(null);
+  const scrollSettleTimer = useRef<number | undefined>(undefined);
   const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
@@ -513,6 +535,36 @@ export default function WorkspaceHome() {
   const activePath = transientFeaturePath ?? (activeSlot === null ? null : slots[activeSlot]);
   const activeFeature = activePath ? featureByPath.get(activePath) : undefined;
   const boundedMobileSlot = Math.min(mobileSlot, slots.length - 1);
+
+  // Phones show the widgets as native swipe pages. Keep the page in step with the chosen
+  // widget when code changes it (add, remove, reset), and the chosen widget in step with
+  // the page when the finger changes it.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!isMobile || !track || track.clientWidth === 0) return;
+    const page = Math.round(track.scrollLeft / track.clientWidth);
+    if (page !== boundedMobileSlot) {
+      track.scrollTo({ left: boundedMobileSlot * track.clientWidth, behavior: "smooth" });
+    }
+  }, [isMobile, boundedMobileSlot, slots.length]);
+
+  useEffect(() => () => window.clearTimeout(scrollSettleTimer.current), []);
+
+  const handleTrackScroll = () => {
+    const track = trackRef.current;
+    if (!isMobile || !track || track.clientWidth === 0) return;
+    window.clearTimeout(scrollSettleTimer.current);
+    scrollSettleTimer.current = window.setTimeout(() => {
+      const page = Math.max(0, Math.min(slots.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+      setMobileSlot((current) => (current === page ? current : page));
+    }, 90);
+  };
+
+  const swipeBy = (direction: 1 | -1) => {
+    const track = trackRef.current;
+    if (!track) return;
+    track.scrollBy({ left: direction * track.clientWidth, behavior: "smooth" });
+  };
   const gridColumns = slots.length === 1 ? 1 : slots.length === 2 ? 2 : slots.length === 4 ? 2 : slots.length === 5 || slots.length === 7 || slots.length === 8 ? 6 : 3;
   const gridRows = Math.ceil(slots.length / (slots.length === 1 ? 1 : slots.length === 2 ? 2 : slots.length === 4 ? 2 : slots.length === 5 || slots.length === 7 || slots.length === 8 ? 3 : 3));
 
@@ -696,24 +748,10 @@ export default function WorkspaceHome() {
       )}
 
       <section
+        ref={trackRef}
         className="workspace-grid"
         aria-label="Workspace widgets"
-        onTouchStart={(event) => {
-          if (!isMobile || slots.length < 2) return;
-          const touch = event.touches[0];
-          // Leave the screen edges to the browser's own back/forward swipe.
-          swipeStart.current = touch.clientX < 28 || touch.clientX > window.innerWidth - 28 ? null : { x: touch.clientX, y: touch.clientY };
-        }}
-        onTouchEnd={(event) => {
-          const start = swipeStart.current;
-          swipeStart.current = null;
-          if (!start || !isMobile || slots.length < 2) return;
-          const touch = event.changedTouches[0];
-          const dx = touch.clientX - start.x;
-          const dy = touch.clientY - start.y;
-          if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-          setMobileSlot((current) => (current + (dx < 0 ? 1 : slots.length - 1)) % slots.length);
-        }}
+        onScroll={isMobile ? handleTrackScroll : undefined}
         style={{
           gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${gridRows}, minmax(24rem, 1fr))`,
@@ -808,7 +846,7 @@ export default function WorkspaceHome() {
                       src={embedUrl(path)}
                       title={`${feature?.label ?? "Feature"} widget`}
                       testId={`widget-frame-${index + 1}`}
-                      onSwipe={isMobile && slots.length > 1 ? (direction) => setMobileSlot((current) => (current + direction + slots.length) % slots.length) : undefined}
+                      onSwipe={isMobile && slots.length > 1 ? swipeBy : undefined}
                     />
                   )}
                 </>
@@ -830,8 +868,10 @@ export default function WorkspaceHome() {
       </section>
 
       {isMobile && slots.length > 1 && (
-        <nav className="workspace-mobile-pager" aria-label="Widget selection" data-testid="workspace-widget-position">
-          <span>{String(boundedMobileSlot + 1).padStart(2, "0")} / {String(slots.length).padStart(2, "0")}</span>
+        <nav className="workspace-mobile-pager" aria-label={`Widget ${boundedMobileSlot + 1} of ${slots.length}`} data-testid="workspace-widget-position">
+          {slots.map((_, index) => (
+            <span key={`dot-${index}`} className={`workspace-mobile-dot${index === boundedMobileSlot ? " is-current" : ""}`} aria-hidden="true" />
+          ))}
         </nav>
       )}
 
