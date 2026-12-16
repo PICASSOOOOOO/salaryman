@@ -19,6 +19,8 @@ export type LifeSpots = {
   service: { x: number; y: number };
   /** Walkable tiles beside the lounge seats. */
   lounge: Array<{ x: number; y: number }>;
+  /** In front of CLASSIFIEDS, where the out-of-work wait. */
+  jobs: { x: number; y: number };
   /** Each shop's keeper tile (the counter gap), by unit id. */
   shops: Map<string, { x: number; y: number }>;
 };
@@ -70,6 +72,7 @@ function routeFor(world: World, plan: LifePlan, spots: LifeSpots): Route | null 
     if (!stops.length) return null;
     return { start: spots.service, waypoints: [...stops, spots.service], leaves: true };
   }
+  if (plan.kind === "jobless") return { start: spots.elevators, waypoints: [spots.jobs, ...(spots.lounge.length ? [pick(spots.lounge, id)] : []), spots.jobs], rests: true };
   if (plan.kind === "offduty") {
     if (!spots.lounge.length) return null;
     return { start: spots.elevators, waypoints: [pick(spots.lounge, id), pick(spots.lounge, `${id}:2`), spots.elevators], rests: true, leaves: true };
@@ -150,7 +153,8 @@ export function lifeSpots(world: World, shops: Array<{ businessId: string; x: nu
     const p = nearestWalkable(world, s.x, s.y, 2);
     if (p) lounge.push(p);
   }
-  return { elevators, service, lounge, shops: new Map(shops.map((s) => [s.businessId, { x: s.x, y: s.y }])) };
+  const jobs = nearestWalkable(world, Math.floor(world.floor.width / 2) - 8, world.floor.height - 20, 6) ?? elevators;
+  return { elevators, service, lounge, jobs, shops: new Map(shops.map((s) => [s.businessId, { x: s.x, y: s.y }])) };
 }
 
 /** People at home on a residential floor: whoever lives in each home and is awake and off work is inside it. */
@@ -187,7 +191,7 @@ export function syncHomeLife(world: World, homes: readonly HomeSuite[], now: Dat
     if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd) continue;
     const working = e.lifeSig === "home" && (() => { const p = ROSTER.find((n) => lifeId(n.id) === e.id); return p ? isWorking(p, hour) : false; })();
     // off to work: out to the elevators; off to bed (or a child's bedtime): to the bed, where they stay out of sight
-    sendHome(e, { elevators: working || !e.bedSide ? elevators : e.bedSide, service: elevators, lounge: [], shops: new Map() });
+    sendHome(e, { elevators: working || !e.bedSide ? elevators : e.bedSide, service: elevators, lounge: [], jobs: elevators, shops: new Map() });
   }
   return wanted.size;
 }

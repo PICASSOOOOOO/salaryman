@@ -122,6 +122,8 @@ const BASE_LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: string;
 const STAY_ON_02 = new Set<string>();
 /** Second shops of a trade already open: closed, so no trade repeats. */
 const CLOSED = new Set(["05-antique", "05-phone"]);
+/** Shops that closed (repeated trades): their staff are out of work, not deleted. */
+export const CLOSED_UNITS: ReadonlySet<string> = CLOSED;
 const ALREADY_IN_LOBBY = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
 /** Lobby slots in the order they fill: the clinic and pharmacy right off the elevators, then the inner suites, then the rest. */
 const LOBBY_PINS: Record<string, number> = { "02-lumen-care-clinic": 2, "02-third-shift-pharmacy": 10 };

@@ -11,6 +11,7 @@
  */
 import { ROSTER, counterPerson, staffOf, type RosterNpc } from "./roster";
 import { isAsleep, isWorking, shiftOf } from "./lives";
+import { CLOSED_UNITS } from "./tower-floors";
 
 export const SHIFT_CHANGE_HOURS = [0, 8, 16] as const;
 /** How long a shift change takes on the floor (minutes). */
@@ -94,7 +95,14 @@ export type LifePlan =
   | { kind: "crew"; person: RosterNpc; unitId: string; tired: boolean; onBreak: boolean }
   | { kind: "arriving" | "leaving"; person: RosterNpc; unitId: string }
   | { kind: "offduty"; person: RosterNpc; tired: boolean }
-  | { kind: "courier"; person: RosterNpc; stops: string[] };
+  | { kind: "courier"; person: RosterNpc; stops: string[] }
+  | { kind: "jobless"; person: RosterNpc };
+
+/** The staff of the shops that closed: out of work, they spend the day in the lobby by CLASSIFIEDS (9 AM to 8 PM). */
+export function jobless(hour: number, roster: readonly RosterNpc[] = ROSTER): RosterNpc[] {
+  if (hour < 9 || hour >= 20) return [];
+  return roster.filter((n) => CLOSED_UNITS.has(n.unitId) && !isAsleep(n, hour, roster) && hash(`${n.id}:out-of-work:${hour}`) < 0.7);
+}
 
 /** Everyone who should be walking a floor with these shops at this moment. */
 export function floorLife(shopIds: readonly string[], now: Date, roster: readonly RosterNpc[] = ROSTER): LifePlan[] {
@@ -112,7 +120,8 @@ export function floorLife(shopIds: readonly string[], now: Date, roster: readonl
     }
   }
   couriers(hour, minute, roster).forEach((n, i) => add({ kind: "courier", person: n, stops: courierStops(i, hour, shopIds) }));
-  for (const n of offDuty(hour, 6, roster, new Set(shopIds))) add({ kind: "offduty", person: n, tired: hash(`${n.id}:tired:${hour}`) < 0.4 });
+  for (const n of jobless(hour, roster)) add({ kind: "jobless", person: n });
+  for (const n of offDuty(hour, 6, roster, new Set([...shopIds, ...CLOSED_UNITS]))) add({ kind: "offduty", person: n, tired: hash(`${n.id}:tired:${hour}`) < 0.4 });
   return out;
 }
 
@@ -123,6 +132,7 @@ export const isLifeId = (id: string) => id.startsWith("life:");
 /** What someone out on the floor says when you stop them, by what they are doing (from the entity's life signature). */
 export function lifeLine(sig: string, unitName: string, tired: boolean): string {
   const [kind, brk] = sig.split(":");
+  if (kind === "jobless") return `Out of work since ${unitName} closed. I check CLASSIFIEDS every hour. Nothing yet.`;
   if (kind === "visiting") return `Just visiting the ${sig.split(":")[1] ?? "neighbors"} family. They make better coffee than I do.`;
   if (kind === "home") return tired ? "Home. Off the clock, finally. Knock next time." : "This is my home. Off the clock, so keep it short.";
   if (kind === "courier") return "Stock up from the B1 dock. Hourly run, three shops. Mind the trolley.";

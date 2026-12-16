@@ -3528,5 +3528,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v44.7",
+    "date": "2026-12-16",
+    "commitHash": "7c8b9ecbf4a6bc0075a0c62e1bf7590c6723fdaf",
+    "changes": [
+      "SALARYMAN: neighbors visit each other in the evenings on the apartment floors"
+    ]
   }
 ]
