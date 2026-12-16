@@ -35,6 +35,12 @@ export function floorFurnishing(floorId: string): SimProp[] {
     out.push(p(`planter-e-${y}`, "planter", "planter-long", 148, y));
   }
   for (const x of [66, 175]) out.push(p(`inlay-${x}`, "inlay", x < 120 ? "inlay-magenta" : "inlay-cyan", x, 139, false));
+  // the halls are named, like streets: signs hang from the ceiling so nobody gets lost on a floor this big
+  const hall = (word: string, x: number, y: number, k: number) => out.push(p(`hallsign-${word}-${k}`, "sign", `hallsign-${word}`, x, y, false));
+  hall("north", 120, BACK.wall2 + 12, 0);
+  hall("north", 98, BACK.wall2 + 22, 1); hall("north", 142, BACK.wall2 + 22, 2);
+  for (const [k, y] of [70, 120, 165, 205].entries()) { hall("west", 72, y, k); hall("east", 169, y, k); }
+  hall("south", 120, 160, 0); hall("south", 100, 215, 1); hall("south", 140, 215, 2);
   // restrooms: a row of stalls along the back wall and sinks by the door. A stall is a real break (see TOILET_BREAK_MS).
   for (const id of ["restroom-n", "restroom-s"]) {
     const b = coreBlock(id);

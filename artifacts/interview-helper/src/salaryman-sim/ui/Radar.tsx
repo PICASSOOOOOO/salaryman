@@ -14,7 +14,7 @@ const COLOR: Record<RadarPoi["kind"], string> = {
  * exits in green (elevators, stairs, the street doors), businesses by color with a short name.
  * Tap it to grow it: a wider ring of the floor plus the whole tower beside it.
  */
-export function Radar({ px, py, pois, people, expanded, onToggle, tower }: { px: number; py: number; pois: readonly RadarPoi[]; people: readonly RadarPerson[]; expanded: boolean; onToggle: () => void; tower?: ReactNode }) {
+export function Radar({ px, py, pois, people, expanded, onToggle, tower, alwaysTower }: { px: number; py: number; pois: readonly RadarPoi[]; people: readonly RadarPerson[]; expanded: boolean; onToggle: () => void; tower?: ReactNode; /** The building map stays beside the radar even when it is small. */ alwaysTower?: boolean }) {
   // phone: up under the terminal button, clear of the thumb stick; desktop: bottom left
   const phone = useDevice() === "phone";
   const size = expanded ? (phone ? 220 : 250) : phone ? 104 : 120;
@@ -52,7 +52,7 @@ export function Radar({ px, py, pois, people, expanded, onToggle, tower }: { px:
           <text x={size / 2} y="12" textAnchor="middle" fontSize="9" fill="#ff3df2" fontFamily="ui-monospace, monospace">N</text>
         </svg>
       </button>
-      {expanded && tower && <div style={{ background: "rgba(0,0,0,.82)", border: "1.5px solid #f4f4f4", borderRadius: 14, padding: 4 }}>{tower}</div>}
+      {(expanded || alwaysTower) && tower && <div style={{ background: "rgba(0,0,0,.82)", border: "1.5px solid #f4f4f4", borderRadius: 14, padding: 4 }}>{tower}</div>}
     </div>
   );
 }

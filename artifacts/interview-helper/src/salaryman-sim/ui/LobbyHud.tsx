@@ -429,10 +429,9 @@ export function LobbyHud({
         )}
       </div>
 
-      <Compass viewQuarter={viewQuarter} facing={facing} className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2" />
       {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
       {!fiatOpen && !(panel && panel.type === "dialogue") && (
-        <Radar px={playerX} py={playerY} pois={radarPois} people={radarPeople} expanded={towerMap} onToggle={() => onToggleMap?.()}
+        <Radar px={playerX} py={playerY} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower onToggle={() => onToggleMap?.()}
           tower={<TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />} />
       )}
 

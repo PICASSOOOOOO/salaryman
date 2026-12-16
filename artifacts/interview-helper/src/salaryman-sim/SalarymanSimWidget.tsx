@@ -35,6 +35,7 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
 import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { sfx } from "./audio/sfx";
+import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
 import { roomAt } from "./data/rooms";
 import { music } from "./audio/music";
@@ -177,6 +178,10 @@ export default function SalarymanSimWidget() {
   const [floorId, setFloorId] = useState(saved?.lockUntil && saved.lockUntil > Date.now() ? CLINIC_FLOOR_ID : (liveView.current?.floorId ?? saved?.bed?.floorId ?? "01"));
   // how well the tower is kept today: the crews clear work orders, and the look follows
   const [care, setCare] = useState(() => careAt(dayOf(Date.now())));
+  // the tower's power: checked every 20 s; a dark floor dims to emergency lighting and its elevators stop
+  const [power, setPower] = useState(() => powerAt(Date.now(), POWER_FLOORS));
+  const powerRef = useRef(power);
+  powerRef.current = power;
   useEffect(() => {
     const t = window.setInterval(() => setCare(careAt(dayOf(Date.now()))), 600000);
     return () => window.clearInterval(t);
@@ -203,6 +208,18 @@ export default function SalarymanSimWidget() {
     }, 1000);
     return () => window.clearInterval(t);
   }, []);
+  useEffect(() => {
+    let last = powerLine(powerRef.current);
+    const t = window.setInterval(() => {
+      const p = powerAt(Date.now(), POWER_FLOORS);
+      setPower(p);
+      const line = powerLine(p);
+      if (line && line !== last) { flash(line); sfx.deny(); }
+      if (!line && last) flash("POWER RESTORED");
+      last = line;
+    }, 20000);
+    return () => window.clearInterval(t);
+  }, [flash]);
   /** What the radar marks on this floor: exits (elevators, stairs, the street doors) and every business door. */
   const radarPois = useMemo((): RadarPoi[] => {
     const out: RadarPoi[] = [];
@@ -946,6 +963,7 @@ export default function SalarymanSimWidget() {
     if (rideRef.current) return;
     const from = floorIdRef.current;
     if (to === from) return;
+    if (!stairs && (!elevatorsRun(powerRef.current, from) || !elevatorsRun(powerRef.current, to))) { sfx.deny(); flash("ELEVATORS DOWN · NO POWER · TAKE THE STAIRS"); return; }
     if (to.startsWith("B")) {
       flash(`${to} · UNDER CONSTRUCTION`);
       return;
@@ -1244,7 +1262,7 @@ export default function SalarymanSimWidget() {
           floorHeight={floor.height}
           key={floorData.id}
           bright={floorId !== "01"}
-          care={care}
+          care={floorDark(power, floorId) ? care * 0.25 : care}
           floorRows={floorData.rows}
           cameraFocus={asPoint(player)}
           zoom={cabin ? zoom * 1.5 : zoom}
@@ -1350,6 +1368,8 @@ export default function SalarymanSimWidget() {
 const ELEVATOR_CAPACITY = 12;
 /** The Banco Ombra agent who finds a player in debt with no payment plan. */
 const COLLECTOR_ID = "collector-agent";
+/** Floors that draw power today: the lobby and the open floors. */
+const POWER_FLOORS = ["01", "02", "03", "04", "05", "06", "07"];
 /** What someone says when asked where they are going: their job, and the place they are walking to. */
 function headingLine(role: string, place: string): string {
   const to = place && place !== "nowhere" ? ` Right now, the ${place}.` : "";
