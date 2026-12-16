@@ -1292,7 +1292,7 @@ router.post("/twilio/twiml/client-voice", async (req, res) => {
 
 router.post("/twilio/call", requireAuth, requireFeature("phone_system"), async (req, res) => {
   try {
-    const { recipientNumber, callerName, contactName, contactId, leadId, countryCode } = req.body;
+    const { recipientNumber, callerName, contactName, contactId, leadId, countryCode, line } = req.body;
     const userId = getAuthUserId(req);
     if (!userId) {
       res.status(400).json({ error: "recipientNumber required" });
@@ -1364,7 +1364,9 @@ router.post("/twilio/call", requireAuth, requireFeature("phone_system"), async (
     }
     // checkAndEnforce atomically consumes one usage unit before dialing.
     const client = getTwilioClient();
-    const fromNumber = await getUserOutboundNumber(userId);
+    // The Payphone (in CALLL HOME and in the SALARYMAN sim) shares one public line.
+    const payphoneNumber = line === "payphone" ? process.env.TWILIO_PAYPHONE_NUMBER : undefined;
+    const fromNumber = payphoneNumber || await getUserOutboundNumber(userId);
 
     const confName = `conf-${userId}-${Date.now()}`;
 
