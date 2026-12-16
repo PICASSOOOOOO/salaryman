@@ -1542,6 +1542,7 @@ export default function SalarymanSimWidget() {
         facing={player?.facing}
         playerX={player?.x ?? 20}
         playerY={player?.y ?? 23}
+        playerHeading={({ n: 0, e: 90, s: 180, w: 270 } as const)[player?.facing ?? "n"]}
         floorWidth={floor.width}
         floorHeight={floor.height}
         currentFloorId={floorId}

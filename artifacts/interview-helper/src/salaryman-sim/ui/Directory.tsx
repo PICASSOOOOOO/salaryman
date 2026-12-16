@@ -8,7 +8,7 @@ export function DirectoryPanel({ here }: { here: string }) {
     const names = f.id === "01"
       ? LOBBY_SHOPS.map((l) => l.name)
       : SHADOW_TOWER.businesses.filter((b) => b.slotId.startsWith(`${f.id}-`) && !MOVED_TO_LOBBY.has(b.id)).map((b) => b.name);
-    return { id: f.id, label: f.label, names, vacant: 10 - names.length };
+    return { id: f.id, label: f.label, names, vacant: 14 - names.length };
   }).reverse();
   return (
     <div data-testid="panel-directory" className="space-y-2 font-mono text-xs">

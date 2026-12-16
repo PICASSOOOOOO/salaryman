@@ -81,6 +81,8 @@ type LobbyHudProps = {
   jobTitle?: string;
   playerX: number;
   playerY: number;
+  /** Which way the player faces, in degrees clockwise from north; the radar turns with it. */
+  playerHeading?: number;
   floorWidth: number;
   floorHeight: number;
   currentFloorId: string;
@@ -340,6 +342,7 @@ export function LobbyHud({
   viewQuarter = 0,
   facing,
   playerY,
+  playerHeading = 0,
   floorWidth,
   floorHeight,
   detailOpen,
@@ -372,7 +375,7 @@ export function LobbyHud({
         {nearLabel}
       </div>
 
-      <div className="absolute left-4 top-3 max-w-[70vw] text-[#ffb347] sm:left-8 sm:top-4">
+      <div className="absolute left-3 top-3 max-w-[70vw] rounded-lg px-3 py-2 text-[#ffb347] sm:left-6 sm:top-4" style={{ background: "#000", border: "2px solid #ffb347", boxShadow: "0 0 12px rgba(0,0,0,.8)" }}>
         <button
           type="button"
           data-testid="button-stamina-details"
@@ -436,7 +439,7 @@ export function LobbyHud({
 
       {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
       {!fiatOpen && !(panel && panel.type === "dialogue") && (
-        <Radar px={playerX} py={playerY} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower onToggle={() => onToggleMap?.()}
+        <Radar px={playerX} py={playerY} heading={playerHeading} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower onToggle={() => onToggleMap?.()}
           tower={<TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />} />
       )}
 

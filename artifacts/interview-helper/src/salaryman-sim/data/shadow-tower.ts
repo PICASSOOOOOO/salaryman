@@ -22,9 +22,9 @@ type FloorSeed = {
   tenants: TenantSeed[];
 };
 
-const FLOOR_UNIT_COUNT = 10;
+const FLOOR_UNIT_COUNT = 14;
 /** Higher floors keep the lobby plan: ten larger suites. */
-const HIGH_FLOOR_UNIT_COUNT = 10;
+const HIGH_FLOOR_UNIT_COUNT = 14;
 const SLOT_ACCESS_CELLS = ["hallway-west", "hallway-entry", "hallway-center", "hallway-east"] as const;
 
 const FLOOR_SEEDS: FloorSeed[] = [
@@ -32,8 +32,8 @@ const FLOOR_SEEDS: FloorSeed[] = [
     id: "02",
     tenants: [
       { id: "common-table-67", name: "Common Table 67", type: "shop" },
-      { id: "lumen-care-clinic", name: "Lumen Care Clinic", type: "service", at: 2 },
-      { id: "third-shift-pharmacy", name: "Third Shift Pharmacy", type: "shop", at: 7 },
+      { id: "lumen-care-clinic", name: "Lumen Care Clinic", type: "service", at: 3 },
+      { id: "third-shift-pharmacy", name: "Third Shift Pharmacy", type: "shop", at: 10 },
       { id: "banco-ombra", name: "Banco Ombra", type: "service" },
       { id: "pablo-corp-real-estate", name: "Pablo Corp Real Estate", type: "office" },
       { id: "fish", name: "Fish", type: "shop" },
@@ -75,7 +75,7 @@ const FLOOR_SEEDS: FloorSeed[] = [
       { id: "phone", name: "Phone", type: "shop" },
       { id: "tv", name: "TV", type: "shop" },
       { id: "mattress", name: "Mattress", type: "shop" },
-      { id: "hostel", name: "Hostel", type: "service", at: 2 },
+      { id: "hostel", name: "Hostel", type: "service", at: 3 },
       { id: "salon", name: "Salon", type: "service" },
       { id: "barber", name: "Barber", type: "service" },
     ],

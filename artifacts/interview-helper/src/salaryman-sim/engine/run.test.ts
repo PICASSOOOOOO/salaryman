@@ -8,7 +8,7 @@ import { npcMovementIntents } from "./nav";
 function distance(run: boolean) {
   const world = createWorld(loadLobbyFloor());
   const p = world.entities.get("player-local")!;
-  p.x = 20; p.y = 62;
+  p.x = 20; p.y = 75;
   const startY = p.y;
   for (let i = 0; i < 60; i++) step(world, [{ type: "move", entityId: "player-local", dx: 0, dy: -1, run }]);
   return { tiles: startY - p.y, running: p.running };

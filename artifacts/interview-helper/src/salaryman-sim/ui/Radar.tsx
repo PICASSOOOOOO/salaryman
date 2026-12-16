@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useDevice } from "./device";
 
 export type RadarPoi = { x: number; y: number; kind: "elevator" | "stairs" | "entrance" | "shop" | "service" | "office" | "vacant" | "machine"; label?: string };
@@ -14,13 +14,16 @@ const COLOR: Record<RadarPoi["kind"], string> = {
  * exits in green (elevators, stairs, the street doors), businesses by color with a short name.
  * Tap it to grow it: a wider ring of the floor plus the whole tower beside it.
  */
-export function Radar({ px, py, pois, people, expanded, onToggle, tower, alwaysTower }: { px: number; py: number; pois: readonly RadarPoi[]; people: readonly RadarPerson[]; expanded: boolean; onToggle?: () => void; tower?: ReactNode; /** The building map stays beside the radar even when it is small. */ alwaysTower?: boolean }) {
+export function Radar({ heading = 0, px, py, pois, people, expanded, onToggle, tower, alwaysTower }: { heading?: number; px: number; py: number; pois: readonly RadarPoi[]; people: readonly RadarPerson[]; expanded: boolean; onToggle?: () => void; tower?: ReactNode; /** The building map stays beside the radar even when it is small. */ alwaysTower?: boolean }) {
   // phone: up under the terminal button, clear of the thumb stick; desktop: bottom left
   const phone = useDevice() === "phone";
   // starts with the building only; a tap on the corner switch cycles BUILDING → BOTH → RADAR
   const [mode, setMode] = useState<"tower" | "both" | "radar">("tower");
   const cycle = () => { setMode((m) => (m === "tower" ? "both" : m === "both" ? "radar" : "tower")); void onToggle; void alwaysTower; };
   const showRadar = mode !== "tower";
+  const turnRef = useRef(heading);
+  { let d = ((heading - turnRef.current) % 360 + 540) % 360 - 180; turnRef.current += d; }
+  const turn = turnRef.current;
   const showTower = mode !== "radar";
   const size = expanded ? (phone ? 220 : 250) : phone ? 104 : 120;
   const range = expanded ? 110 : 40; // tiles from the center to the ring
@@ -40,6 +43,8 @@ export function Radar({ px, py, pois, people, expanded, onToggle, tower, alwaysT
             <rect width={size} height={size} fill="#000" />
             <defs><clipPath id="radar-clip"><circle cx={size / 2} cy={size / 2} r={r} /></clipPath></defs>
             <g clipPath="url(#radar-clip)">
+            {/* the map turns so the way you are going is always up */}
+            <g style={{ transform: `rotate(${-turn}deg)`, transformOrigin: `${size / 2}px ${size / 2}px`, transition: "transform 0.35s ease-out" }}>
               {[0.33, 0.66].map((f) => <circle key={f} cx={size / 2} cy={size / 2} r={r * f} fill="none" stroke="rgba(255,179,71,.25)" />)}
               <path d={`M${size / 2} 4V${size - 4}M4 ${size / 2}H${size - 4}`} stroke="rgba(255,179,71,.15)" />
               {pois.map((p, i) => {
@@ -60,8 +65,10 @@ export function Radar({ px, py, pois, people, expanded, onToggle, tower, alwaysT
                 return <circle key={i} cx={q.cx} cy={q.cy} r={p.hostile ? 2.6 : 1.8} fill={p.hostile ? "#ff3b4e" : p.role === "collector" ? "#ff3df2" : "#f4f4f4"} />;
               })}
             </g>
+            </g>
+            <path d={`M${size / 2} ${size / 2 - 7}L${size / 2 - 4} ${size / 2 + 4}L${size / 2 + 4} ${size / 2 + 4}Z`} fill={gold} />
             <circle cx={size / 2} cy={size / 2} r="3.2" fill={gold}><animate attributeName="r" values="3.2;4.4;3.2" dur="1.6s" repeatCount="indefinite" /></circle>
-            <text x={size / 2} y="12" textAnchor="middle" fontSize="9" fill={gold} fontFamily="ui-monospace, monospace">N</text>
+            <text x={size / 2 + Math.sin((-turn * Math.PI) / 180) * (r - 8)} y={size / 2 - Math.cos((-turn * Math.PI) / 180) * (r - 8) + 3} textAnchor="middle" fontSize="9" fill={gold} fontFamily="ui-monospace, monospace" style={{ transition: "all 0.35s ease-out" }}>N</text>
           </svg>
         </div>
       )}

@@ -19,8 +19,8 @@ const W = 229;
 const H = 229;
 const WALK_X0 = 60;   // west units' walkway wall
 const WALK_X1 = 169;  // east units' walkway wall
-const LOBBY_EDGES = [35, 66, 99, 131, 163, 228] as const;  // every floor: four equal units and a large corner unit a side (a showroom in the lobby, a big office above)
-// every floor follows the lobby plan (user, Dec 16): four suites and a large corner suite a side; only the lobby has reception
+const LOBBY_EDGES = [35, 56, 77, 98, 120, 141, 163, 228] as const;  // every floor: six smaller units and a large corner unit a side (a showroom in the lobby, a big office above)
+// every floor follows the lobby plan (user, Dec 16): six suites and a large corner suite a side (14 a floor); most businesses do not need much space; only the lobby has reception
 const UPPER_EDGES = LOBBY_EDGES;
 export const HIGH_EDGES = LOBBY_EDGES;
 /** Suites a floor holds with a given set of edges: one column each side. */
@@ -48,11 +48,12 @@ export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonl
  */
 export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: string; type: "shop" | "service" | "office" }> = [
   // as on the approved plan: west SHADOW SPACE, for rent, BANK, for rent, ELECTRONICS showroom; east RESTAURANT, three for rent, FURNITURE showroom
-  { index: 0, id: "01-pablo-corp-real-estate", name: "Shadow Space", type: "office" },
-  { index: 2, id: "01-banco-ombra", name: "Banco Ombra", type: "service" },
-  { index: 4, id: "01-electronics", name: "Electronics", type: "shop" },
-  { index: 5, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
-  { index: 9, id: "01-furniture", name: "Furniture", type: "shop" },
+  // seven units a side now (indexes 0-6 west, 7-13 east); occupied ones toward the street, vacant ones toward the back
+  { index: 4, id: "01-pablo-corp-real-estate", name: "Shadow Space", type: "office" },
+  { index: 5, id: "01-banco-ombra", name: "Banco Ombra", type: "service" },
+  { index: 6, id: "01-electronics", name: "Electronics", type: "shop" },
+  { index: 12, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
+  { index: 13, id: "01-furniture", name: "Furniture", type: "shop" },
 ];
 /** Businesses that now live in the lobby; their old suites upstairs are drawn vacant. */
 export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
@@ -168,7 +169,8 @@ export function wallFixtures(floorId: string, edges: readonly number[]): { props
   const props: SimProp[] = [];
   const restSeats: Array<{ x: number; y: number }> = [];
   const mk = (id: string, kind: string, sprite: string, x: number, y: number, interaction?: SimProp["interaction"]): SimProp => ({ id: `${id}-${floorId}`, kind, sprite, x, y, solid: true, ...(interaction ? { interaction } : {}) });
-  for (const e of edges.slice(1, edges === LOBBY_EDGES ? -2 : -1)) {
+  // a machine bay on every other wall between suites
+  for (const e of edges.slice(1, edges === LOBBY_EDGES ? -2 : -1).filter((_, k) => k % 2 === 0)) {
     for (const west of [true, false]) {
       const x = west ? WALK_X0 + 1 : WALK_X1 - 1;
       const t = west ? "w" : "e";
