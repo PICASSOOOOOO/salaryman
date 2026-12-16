@@ -2,9 +2,12 @@ import { createRoot } from "react-dom/client";
 
 // A stale tab after a deploy asks for old chunk hashes: reload once to pick up the new build.
 window.addEventListener("vite:preloadError", (e) => {
+  // One reload per minute at most, so a later deploy in the same tab still
+  // recovers (the test site redeploys often), but a truly missing file can't loop.
   try {
-    if (sessionStorage.getItem("chunkReload") === "1") return;
-    sessionStorage.setItem("chunkReload", "1");
+    const last = Number(sessionStorage.getItem("chunkReloadAt") || 0);
+    if (Date.now() - last < 60_000) return;
+    sessionStorage.setItem("chunkReloadAt", String(Date.now()));
   } catch { /* storage blocked: reload anyway */ }
   e.preventDefault();
   window.location.reload();

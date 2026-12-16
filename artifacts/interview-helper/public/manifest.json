@@ -1,8 +1,8 @@
 {
-  "name": "Salaryman by Picasso AI - AI Business Operating System",
+  "name": "SALARYMAN by Picasso AI: Your whole business in one office",
   "short_name": "SALARYMAN",
   "id": "./",
-  "description": "AI-powered business operating system with AI agents, CRM, phone system, hiring, invoicing, payroll, creative tools, and a curated nine-agent workforce across four teams. Built for professionals who refuse to settle.",
+  "description": "THE OFFICE puts your business on one screen: CALLL HOME for calls, texts and CRM, PABLO AI to think, PABLO PRIME to automate, and HEMINGWAY and 1999 to create. By Picasso AI.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

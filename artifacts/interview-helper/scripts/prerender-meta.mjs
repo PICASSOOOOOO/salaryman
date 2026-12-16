@@ -87,7 +87,7 @@ const STATIC_BODY = {
         ])}
       </div>
     </div>
-    <p style="margin-top:24px">${A("/pledge/agents","Meet the Pixel Agents")} &nbsp;·&nbsp; ${A("/pledge","Pledge Store")}</p>
+    <p style="margin-top:24px">${A("/upgrade","Upgrade")}</p>
   `,
 
   "/pledge": () => `
@@ -103,7 +103,7 @@ const STATIC_BODY = {
     ])}
     ${H2("PLATFORM BACKGROUND")}
     ${P("SALARYMAN by Picasso AI is an AI-powered business operating system that unifies AI agents, CRM, phone system, hiring, invoicing, payroll, creative tools, and a curated nine-agent workforce across four teams into a single platform for professionals.")}
-    <p style="margin-top:24px">${A("/pricing","See Subscription Pricing")} &nbsp;·&nbsp; ${A("/pledge/agents","Meet the Pixel Agents")}</p>
+    <p style="margin-top:24px">${A("/upgrade","Upgrade")}</p>
   `,
 
   "/pledge/agents": () => `
