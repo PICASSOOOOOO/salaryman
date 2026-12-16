@@ -194,7 +194,6 @@ const AlphaAdmin = lazy(() => import("@/pages/AlphaAdmin"));
 const MediaCenter = lazy(() => import("@/pages/MediaCenter"));
 const PromptSensei = lazy(() => import("@/pages/PromptSensei"));
 const InsuranceHub = lazy(() => import("@/pages/InsuranceHub"));
-const PlatformAPI = lazy(() => import("@/pages/PlatformAPI"));
 const SocialMediaManager = lazy(() => import("@/pages/SocialMediaManager"));
 const MarketingCommandCenter = lazy(() => import("@/pages/MarketingCommandCenter"));
 const StemStudio = lazy(() => import("@/pages/StemStudio"));
@@ -803,7 +802,7 @@ function AppShell() {
             )}</Route>
 
             {/* Platform API keys, webhooks, endpoints, and connections are a feature. */}
-            <Route path="/platform">{() => <PlatformAPI />}</Route>
+            <Route path="/platform">{() => <Redirect to="/settings?tab=connections" />}</Route>
 
             {/* BOTS module */}
             <Route path="/bots/ad-studio">{() => <Redirect to="/business/autopilot?cap=ads" />}</Route>
