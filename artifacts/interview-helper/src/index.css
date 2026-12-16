@@ -1679,10 +1679,11 @@ body.workspace-light [class*="bg-muted/"] {
   background-color: #fffaf0 !important;
 }
 
-body.workspace-light [class*="bg-black"],
-body.workspace-light [class*="bg-zinc-9"],
-body.workspace-light [class*="bg-slate-9"],
-body.workspace-light [class*="bg-\[\#0"] {
+/* the light theme never repaints the immersive sims (SALARYMAN, 1999): they stay black */
+body.workspace-light [class*="bg-black"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)),
+body.workspace-light [class*="bg-zinc-9"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)),
+body.workspace-light [class*="bg-slate-9"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)),
+body.workspace-light [class*="bg-\[\#0"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)) {
   background-color: #fffaf0 !important;
   background-image: none !important;
 }

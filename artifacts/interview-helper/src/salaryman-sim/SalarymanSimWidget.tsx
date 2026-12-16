@@ -221,11 +221,24 @@ export default function SalarymanSimWidget() {
   const sessionStart = useRef(Date.now());
   const [errands, setErrands] = useState<Errand[]>(() => { try { return JSON.parse(localStorage.getItem("salaryman.errands") ?? "[]") as Errand[]; } catch { return []; } });
   useEffect(() => { try { localStorage.setItem("salaryman.errands", JSON.stringify(errands.slice(0, 40))); } catch { /* storage full */ } }, [errands]);
+  // your bed (where you saved last), shown on the radar
+  const [bedMark, setBedMark] = useState<{ floorId: string; x: number; y: number } | null>(saved?.bed ?? null);
   const [waypoint, setWaypoint] = useState<{ floorId: string; x: number; y: number; shop: string } | null>(null);
   const [watch, setWatch] = useState<{ x: number; y: number } | null>(null);
   const radarPois = useMemo((): RadarPoi[] => {
     const out: RadarPoi[] = [];
-    if (waypoint && waypoint.floorId === floorData.id.replace("floor-", "")) out.push({ x: waypoint.x, y: waypoint.y, kind: "waypoint", label: waypoint.shop });
+    const here = floorData.id.replace("floor-", "");
+    if (waypoint && waypoint.floorId === here) out.push({ x: waypoint.x, y: waypoint.y, kind: "waypoint", label: waypoint.shop });
+    // somewhere to get your energy back: your bed, the clinic, the hostel, the restrooms, water
+    if (bedMark && bedMark.floorId === here) out.push({ x: bedMark.x, y: bedMark.y, kind: "bed" });
+    if (here === "01") for (const name of ["Lumen Care Clinic", "Hostel"]) {
+      const l = LOBBY_SHOPS.find((s) => s.name === name);
+      if (l) { const [x, y] = shopFit(unitGeom(l.index, PLATE.lobbyEdges), l.name).keeper; out.push({ x, y, kind: name === "Hostel" ? "hostel" : "clinic" }); }
+    }
+    for (const p of floorData.props ?? []) {
+      if (p.interaction === "toilet") out.push({ x: p.x, y: p.y, kind: "restroom" });
+      else if (p.interaction === "cooler" || p.interaction === "vending") out.push({ x: p.x, y: p.y, kind: "water" });
+    }
     for (const p of floorData.props ?? []) {
       if (p.interaction === "lift") out.push({ x: p.x, y: p.y, kind: "elevator", label: p.id.startsWith("lift-e") || /^E\d/.test(p.id) ? undefined : "SVC" });
       else if (p.interaction === "stairs") out.push({ x: p.x, y: p.y, kind: "stairs", label: "STAIRS" });
@@ -235,7 +248,7 @@ export default function SalarymanSimWidget() {
     }
     for (const n of floorNpcs) out.push({ x: n.x, y: n.y, kind: n.type === "shop" ? "shop" : n.type === "office" ? "office" : "service", label: n.name.toUpperCase().slice(0, 14) });
     return out;
-  }, [floorData, floorNpcs, waypoint]);
+  }, [floorData, floorNpcs, waypoint, bedMark]);
   const [identity, setIdentity] = useState<PlayerCharacter | null>(saved?.character ?? null);
   const [origin, setOrigin] = useState<Origin>(saved?.origin ?? DEFAULT_ORIGIN);
   const originRef = useRef(origin);
@@ -867,7 +880,7 @@ export default function SalarymanSimWidget() {
                 staminaRef.current = maxRef.current;
                 setStamina(maxRef.current);
                 const meNow = worldRef.current?.entities.get(PLAYER_ID);
-                if (meNow) bedRef.current = { floorId, x: Math.round(meNow.x), y: Math.round(meNow.y) };
+                if (meNow) { bedRef.current = { floorId, x: Math.round(meNow.x), y: Math.round(meNow.y) }; setBedMark(bedRef.current); }
                 flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
                 saveNow();
               }
