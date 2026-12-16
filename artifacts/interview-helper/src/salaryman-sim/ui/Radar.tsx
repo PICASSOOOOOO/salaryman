@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useDevice } from "./device";
 
 export type RadarPoi = { x: number; y: number; kind: "elevator" | "stairs" | "entrance" | "shop" | "service" | "office" | "vacant" | "machine"; label?: string };
@@ -14,11 +14,11 @@ const COLOR: Record<RadarPoi["kind"], string> = {
  * exits in green (elevators, stairs, the street doors), businesses by color with a short name.
  * Tap it to grow it: a wider ring of the floor plus the whole tower beside it.
  */
-export function Radar({ heading = 0, px, py, pois, people, expanded, onToggle, tower, alwaysTower }: { heading?: number; px: number; py: number; pois: readonly RadarPoi[]; people: readonly RadarPerson[]; expanded: boolean; onToggle?: () => void; tower?: ReactNode; /** The building map stays beside the radar even when it is small. */ alwaysTower?: boolean }) {
+export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onToggle, tower, alwaysTower }: { rows?: readonly string[]; heading?: number; px: number; py: number; pois: readonly RadarPoi[]; people: readonly RadarPerson[]; expanded: boolean; onToggle?: () => void; tower?: ReactNode; /** The building map stays beside the radar even when it is small. */ alwaysTower?: boolean }) {
   // phone: up under the terminal button, clear of the thumb stick; desktop: bottom left
   const phone = useDevice() === "phone";
   // starts with the building only; a tap on the corner switch cycles BUILDING → BOTH → RADAR
-  const [mode, setMode] = useState<"tower" | "both" | "radar">("tower");
+  const [mode, setMode] = useState<"tower" | "both" | "radar">("both");
   const cycle = () => { setMode((m) => (m === "tower" ? "both" : m === "both" ? "radar" : "tower")); void onToggle; void alwaysTower; };
   const showRadar = mode !== "tower";
   const turnRef = useRef(heading);
@@ -26,7 +26,11 @@ export function Radar({ heading = 0, px, py, pois, people, expanded, onToggle, t
   const turn = turnRef.current;
   const showTower = mode !== "radar";
   const size = expanded ? (phone ? 220 : 250) : phone ? 112 : 124;
-  const range = expanded ? 110 : 40; // tiles from the center to the ring
+  // tap the radar to switch between two zooms: close (the rooms around you) and wide (most of the floor)
+  const [wide, setWide] = useState(false);
+  const range = expanded ? 110 : wide ? 90 : 34; // tiles from the center to the ring
+  const plan = useMemo(() => planImage(rows), [rows]);
+  const lens = useMemo(() => lensMap(size), [size]);
   const r = size / 2 - 4;
   const s = r / range;
   const at = (x: number, y: number) => ({ cx: size / 2 + (x - px) * s, cy: size / 2 + (y - py) * s, inside: Math.hypot(x - px, y - py) <= range });
@@ -38,24 +42,40 @@ export function Radar({ heading = 0, px, py, pois, people, expanded, onToggle, t
         <div role="button" tabIndex={0} aria-label="Building map: tap to switch views" onClick={cycle} style={{ ...frame, borderRadius: 12, padding: "6px 10px", cursor: "pointer", height: size, boxSizing: "border-box", display: "flex", alignItems: "center", overflow: "hidden" }}>{tower}</div>
       )}
       {showRadar && (
-        <div role="button" tabIndex={0} aria-label="Radar: tap to switch views" onClick={cycle} style={{ ...frame, width: size, height: size, boxSizing: "border-box", borderRadius: "50%", overflow: "hidden", cursor: "pointer" }}>
+        <div role="button" tabIndex={0} aria-label="Floor plan: tap to zoom" onClick={() => setWide((v) => !v)} style={{ ...frame, width: size, height: size, boxSizing: "border-box", borderRadius: "50%", overflow: "hidden", cursor: "pointer" }}>
           <svg viewBox={`0 0 ${size} ${size}`} width={size - 4} height={size - 4} aria-hidden="true" style={{ display: "block" }}>
             <rect width={size} height={size} fill="#000" />
-            <defs><clipPath id="radar-clip"><circle cx={size / 2} cy={size / 2} r={r} /></clipPath></defs>
+            <defs>
+              <clipPath id="radar-clip"><circle cx={size / 2} cy={size / 2} r={r} /></clipPath>
+              {/* glass: the plan bends near the rim like looking through a lens */}
+              <filter id="radar-lens" x="0" y="0" width="100%" height="100%">
+                <feImage href={lens} result="map" x="0" y="0" width={size} height={size} preserveAspectRatio="none" />
+                <feDisplacementMap in="SourceGraphic" in2="map" scale={size * 0.16} xChannelSelector="R" yChannelSelector="G" />
+              </filter>
+              <radialGradient id="radar-glass" cx="38%" cy="32%" r="75%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.16" />
+                <stop offset="45%" stopColor="#ffffff" stopOpacity="0.03" />
+                <stop offset="85%" stopColor="#9ad8ff" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity="0.22" />
+              </radialGradient>
+            </defs>
             <g clipPath="url(#radar-clip)">
+            <g filter="url(#radar-lens)">
             {/* the map turns so the way you are going is always up */}
             <g style={{ transform: `rotate(${-turn}deg)`, transformOrigin: `${size / 2}px ${size / 2}px`, transition: "transform 0.35s ease-out" }}>
+              {plan && rows && <image href={plan} x={size / 2 - px * s} y={size / 2 - py * s} width={rows[0].length * s} height={rows.length * s} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />}
               {[0.33, 0.66].map((f) => <circle key={f} cx={size / 2} cy={size / 2} r={r * f} fill="none" stroke="rgba(255,179,71,.25)" />)}
               <path d={`M${size / 2} 4V${size - 4}M4 ${size / 2}H${size - 4}`} stroke="rgba(255,179,71,.15)" />
               {pois.map((p, i) => {
                 const q = at(p.x, p.y);
                 if (!q.inside) return null;
+                // the plan itself shows the rooms; only exits keep a marker
+                if (!(p.kind === "elevator" || p.kind === "stairs" || p.kind === "entrance")) return null;
                 const c = COLOR[p.kind];
                 const exit = p.kind === "elevator" || p.kind === "stairs" || p.kind === "entrance";
                 return (
                   <g key={i}>
                     {exit ? <rect x={q.cx - 2.5} y={q.cy - 2.5} width="5" height="5" fill={c} /> : p.kind === "machine" ? <circle cx={q.cx} cy={q.cy} r="1.2" fill={c} /> : <rect x={q.cx - 2} y={q.cy - 2} width="4" height="4" fill="none" stroke={c} strokeWidth="1.2" />}
-                    {p.label && (expanded || exit) && <text x={q.cx + 4} y={q.cy + 3} fontSize={expanded ? 8 : 7} fill={c} fontFamily="ui-monospace, monospace">{p.label}</text>}
                   </g>
                 );
               })}
@@ -66,6 +86,8 @@ export function Radar({ heading = 0, px, py, pois, people, expanded, onToggle, t
               })}
             </g>
             </g>
+            </g>
+            <circle cx={size / 2} cy={size / 2} r={r} fill="url(#radar-glass)" pointerEvents="none" />
             <path d={`M${size / 2} ${size / 2 - 7}L${size / 2 - 4} ${size / 2 + 4}L${size / 2 + 4} ${size / 2 + 4}Z`} fill={gold} />
             <circle cx={size / 2} cy={size / 2} r="3.2" fill={gold}><animate attributeName="r" values="3.2;4.4;3.2" dur="1.6s" repeatCount="indefinite" /></circle>
             <text x={size / 2 + Math.sin((-turn * Math.PI) / 180) * (r - 8)} y={size / 2 - Math.cos((-turn * Math.PI) / 180) * (r - 8) + 3} textAnchor="middle" fontSize="9" fill={gold} fontFamily="ui-monospace, monospace" style={{ transition: "all 0.35s ease-out" }}>N</text>
@@ -74,4 +96,43 @@ export function Radar({ heading = 0, px, py, pois, people, expanded, onToggle, t
       )}
     </div>
   );
+}
+
+/** The floor plan as a small image: walls light, doors cyan, open floor dark. Made once per floor. */
+function planImage(rows?: readonly string[]): string | null {
+  if (!rows || !rows.length || typeof document === "undefined") return null;
+  const w = rows[0].length, h = rows.length;
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const c = cv.getContext("2d");
+  if (!c) return null;
+  const img = c.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = rows[y][x], i = (y * w + x) * 4;
+    const [r, g, b, a] = ch === "#" ? [214, 190, 140, 235] : ch === "+" ? [62, 200, 255, 255] : [18, 20, 28, 255];
+    img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = a;
+  }
+  c.putImageData(img, 0, 0);
+  return cv.toDataURL();
+}
+
+/** A lens map for the glass: no shift in the middle, a growing pull toward the center near the rim. */
+function lensMap(size: number): string {
+  if (typeof document === "undefined") return "";
+  const n = 64;
+  const cv = document.createElement("canvas"); cv.width = n; cv.height = n;
+  const c = cv.getContext("2d");
+  if (!c) return "";
+  const img = c.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = (x + 0.5) / n * 2 - 1, dy = (y + 0.5) / n * 2 - 1;
+    const d = Math.min(1, Math.hypot(dx, dy));
+    const k = Math.pow(Math.max(0, d - 0.55) / 0.45, 2); // only the outer ring bends
+    const i = (y * n + x) * 4;
+    img.data[i] = Math.round(128 - dx * k * 127);
+    img.data[i + 1] = Math.round(128 - dy * k * 127);
+    img.data[i + 2] = 128; img.data[i + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  void size;
+  return cv.toDataURL();
 }

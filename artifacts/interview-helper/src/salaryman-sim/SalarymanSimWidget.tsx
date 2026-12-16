@@ -1623,6 +1623,7 @@ export default function SalarymanSimWidget() {
         timeLabel={clock}
         stamina={stamina}
         hearts={heartRow(lvl.level, artificial)}
+        planRows={floorData.rows}
         cashFiat={cashFiat}
         bankFiat={bankFiat}
         netWorthFiat={cashFiat + bankFiat - debtFiat}

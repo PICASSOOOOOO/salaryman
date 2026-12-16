@@ -55,6 +55,8 @@ type LobbyHudProps = {
   stamina: number;
   /** Hearts to draw: blue artificial ones (10 hearts each) then regular ones. */
   hearts?: { blue: number; red: number };
+  /** The floor plan (one string per tile row) drawn inside the radar. */
+  planRows?: readonly string[];
   cashFiat: number;
   bankFiat: number;
   debtFiat: number;
@@ -316,6 +318,7 @@ export function LobbyHud({
   timeLabel,
   stamina,
   hearts = { blue: 0, red: 5 },
+  planRows,
   cashFiat,
   bankFiat,
   debtFiat,
@@ -452,7 +455,7 @@ export function LobbyHud({
 
       {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
       {!fiatOpen && !(panel && panel.type === "dialogue") && (
-        <Radar px={playerX} py={playerY} heading={playerHeading} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower onToggle={() => onToggleMap?.()}
+        <Radar rows={planRows} px={playerX} py={playerY} heading={playerHeading} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower onToggle={() => onToggleMap?.()}
           tower={<TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />} />
       )}
 
