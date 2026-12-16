@@ -225,7 +225,6 @@ const rawGroups: WorkspaceWidgetGroup[] = [
       ...SETTINGS_MODULES
         .filter((item) => item.id !== "plat-overview")
         .map((item) => subfeature("settings", item)),
-      standalone("developer-settings", "/platform", "DEVELOPER SETTINGS", Settings),
       ...ADMIN_SUBS
         .filter((item) => item.id !== "admin-users")
         .map((item) => subfeature("admin", item, item.boomerLabel, "admin")),

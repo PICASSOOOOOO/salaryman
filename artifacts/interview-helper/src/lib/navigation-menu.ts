@@ -1,6 +1,5 @@
 import {
   Bot,
-  FileText,
   Store,
 } from "lucide-react";
 import { isTestBuild } from "./game-release";
@@ -188,21 +187,6 @@ export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMen
     entries: [
       appEntry("org", { label: "ORGANIZATION", hint: "OFFICE" }),
       appEntry("comms", { label: "COMMS", hint: "OFFICE · MESSAGING" }),
-    ],
-  },
-  {
-    id: "settings",
-    label: "SETTINGS",
-    priority: 0,
-    entries: [
-      appEntry("settings", { hint: "ACCOUNT & PREFERENCES" }),
-      {
-        id: "platform-api",
-        path: "/platform",
-        label: "DEVELOPER SETTINGS",
-        icon: FileText,
-        hint: "API KEYS · WEBHOOKS · ENDPOINTS",
-      },
     ],
   },
   {

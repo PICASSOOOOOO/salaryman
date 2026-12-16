@@ -15,7 +15,7 @@ const TABS: Array<{ id: SettingsView; label: string }> = [
   { id: "profile", label: "PROFILE" },
   { id: "admin", label: "ADMIN" },
   { id: "data", label: "DATA VAULT" },
-  { id: "connections", label: "PLATFORM CONNECTIONS" },
+  { id: "connections", label: "DEVELOPER SETTINGS" },
 ];
 
 function readSettingsView(): SettingsView {

@@ -53,18 +53,13 @@ describe("consolidated workspace navigation", () => {
     ]);
   });
 
-  it("puts Organization under Office and developer tools under Settings", () => {
+  it("puts Organization under Office and keeps settings out of the START WORK menu (they live in the header)", () => {
     expect(sectionsById.get("office")?.entries.map(({ path, label }) => [path, label])).toEqual([
       ["/organizations", "ORGANIZATION"],
       ["/comms", "COMMS"],
     ]);
-    expect(sectionsById.get("settings")?.entries.map(({ path, label }) => [path, label])).toEqual([
-      ["/settings", "SETTINGS"],
-      ["/platform", "DEVELOPER SETTINGS"],
-    ]);
-    expect(sectionsById.get("settings")?.entries[1].hint).toContain("API KEYS");
-    expect(sectionsById.get("settings")?.entries[1].hint).toContain("WEBHOOKS");
-    expect(sectionsById.get("settings")?.entries[1].hint).toContain("ENDPOINTS");
+    expect(sectionsById.get("settings")).toBeUndefined();
+    expect(allEntries.map((entry) => entry.path)).not.toContain("/platform");
   });
 
   it("has no pledge store and omits browser-only game menus", () => {
