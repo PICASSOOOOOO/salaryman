@@ -59,7 +59,7 @@ import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
-import { rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
+import { buySuite, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
@@ -85,6 +85,7 @@ function asPoint(entity: Pick<Entity, "x" | "y">): LobbyPoint {
 
 
 function spriteForProp(prop: SimProp): string {
+  if (prop.kind === "glass-door") return prop.open ? `${prop.sprite}-open` : prop.sprite;
   const openKey = `${prop.sprite}-open`;
   if (prop.open && Object.prototype.hasOwnProperty.call(LOBBY_SPRITES, openKey)) return openKey;
   return prop.sprite;
@@ -741,6 +742,11 @@ export default function SalarymanSimWidget() {
               if (key) { setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash("BOTTLE REFILLED"); }
               else if (Date.now() - lastSipAt < 600000) flash("YOU ARE NOT THIRSTY");
               else { lastSipAt = Date.now(); staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 1); setStamina(staminaRef.current); sfx.rest(); flash("A SIP OF WATER · +¼ HEART"); }
+            } else if (target?.interaction === "forrent") {
+              // the FOR RENT sign: rent or buy right here, or walk to SHADOW SPACE for the full list
+              const m = /^sign-(\d{2}-\d{2})-/.exec(target.id);
+              if (m) setPanel({ type: "forrent", title: `FOR RENT · SUITE ${m[1]}`, slotId: m[1] });
+              else flash("LOBBY SUITES · ASK AT SHADOW SPACE");
             } else if (target?.interaction === "directory") {
               setPanel({ type: "directory", title: "SHADOW TOWER DIRECTORY" });
             } else if (target?.interaction === "jobs") {
@@ -1123,6 +1129,19 @@ export default function SalarymanSimWidget() {
     closePanel();
   }, [closePanel]);
 
+  const buySuiteNow = useCallback((slotId: string) => {
+    if (leaseRef.current) return;
+    const m = moneyRef.current;
+    const res = buySuite(slotId, m.cash, m.bank, Date.now());
+    if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH TO BUY IT" : "SUITE TAKEN"); return; }
+    setCashFiat((v) => v - res.fromCash);
+    setBankFiat((v) => v - res.fromBank);
+    setLease(res.lease);
+    sfx.coin();
+    flash(`SUITE ${slotId} · YOURS`);
+    closePanel();
+  }, [closePanel]);
+
   const enrollInPlan = useCallback((term: number) => {
     const m = moneyRef.current;
     const next = enrollPlan(m.debt, aprBpsFromScore(creditRef.current), term, Date.now());
@@ -1204,7 +1223,8 @@ export default function SalarymanSimWidget() {
         towerMap={towerMap}
         identity={{ creditScore, goldOz: goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
-        rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}
+        rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
+        onBuySuite={buySuiteNow}
         onRentSuite={rentSuite}
         people={people}
         activeJob={job}

@@ -298,9 +298,17 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const sign = box(0.7, 0.25, 0.06, mat(0x000000, 0x35ff6a, 3));
     sign.position.y = 2.6;
     g.add(sign);
-  } else if (k.startsWith("glass")) {
+  } else if (k.startsWith("glass") || k.startsWith("slidedoor")) {
+    // a sliding glass panel with a thin neon edge; it glides along the wall when it opens (see the loop)
     const m = new THREE.MeshStandardMaterial({ color: 0x66ccff, emissive: NEON.cyan, emissiveIntensity: 0.25, transparent: true, opacity: 0.35 });
-    g.add(box(1.0, 2.6, 0.08, m));
+    const v = k.startsWith("slidedoor");
+    const panel = new THREE.Group();
+    panel.add(box(v ? 0.08 : 1.0, 2.6, v ? 1.0 : 0.08, m));
+    const edge = box(v ? 0.1 : 0.06, 2.6, v ? 0.06 : 0.1, mat(0x000000, NEON.cyan, 1.4));
+    edge.position[v ? "z" : "x"] = 0.48;
+    panel.add(edge);
+    g.add(panel);
+    g.userData.slide = { axis: v ? "z" : "x", panel };
   } else {
     g.add(box(0.8, 0.8, 0.8, mat(0x444444)));
   }
@@ -587,6 +595,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     host.appendChild(tag);
     const tagV = new THREE.Vector3();
     const roomPlanes = [new THREE.Plane(), new THREE.Plane(), new THREE.Plane(), new THREE.Plane()];
+    let viewRect: { x0: number; x1: number; y0: number; y1: number } | null = null;
     const { floorWidth: W, floorHeight: H, floorRows } = propsRef.current;
     const floorTex = (() => {
       const c = document.createElement("canvas");
@@ -640,6 +649,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const windowM = new THREE.MeshStandardMaterial({ color: 0x1a2a38, emissive: 0x6fb8ff, emissiveIntensity: 0.55, roughness: 0.1 });
     floorRows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
+        if (row[x] === "R") {
+          // shop counters: solid in the sim, so they must be seen
+          const c = box(1, 1.05, 1, mat(0x2a2d3a));
+          c.position.set(x + 0.5, 0.52, y + 0.5);
+          scene.add(c);
+          const top = box(1, 0.05, 1, mat(0x000000, NEON.amber, 0.9));
+          top.position.set(x + 0.5, 1.07, y + 0.5);
+          scene.add(top);
+          continue;
+        }
         if (row[x] !== "#") continue;
         const south = y === H - 1;
         const outer = x === 0 || y === 0 || x === row.length - 1 || y === H - 1;
@@ -757,9 +776,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const key = o.id ?? `${o.spriteKey}@${o.x},${o.y}`;
         const existing = propMeshes.get(key);
         if (existing && existing.userData.spriteKey === o.spriteKey) continue;
+        // doors keep their mesh and glide open or shut instead of jumping
+        if (existing?.userData.slide && existing.userData.spriteKey.replace("-open", "") === o.spriteKey.replace("-open", "")) {
+          existing.userData.spriteKey = o.spriteKey;
+          existing.userData.wantOpen = o.spriteKey.includes("-open");
+          continue;
+        }
         if (existing) scene.remove(existing);
         const m = buildProp(o);
-        if (o.spriteKey.includes("-open")) m.position.x += 0.8;
+        if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");
         propMeshes.set(key, m);
         scene.add(m);
       }
@@ -1058,10 +1083,24 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         neonA.intensity = 90 * neon * flick;
         neonB.intensity = 90 * neon * (1.15 - flick * 0.3);
       }
-      // each room is its own scene: clip everything outside the room the player stands in
+      for (const m of propMeshes.values()) {
+        const sl = m.userData.slide as { axis: "x" | "z"; panel: THREE.Object3D } | undefined;
+        if (!sl) continue;
+        const want = m.userData.wantOpen ? 0.92 : 0;
+        const cur = sl.panel.position[sl.axis];
+        if (Math.abs(want - cur) > 0.001) sl.panel.position[sl.axis] = cur + (want - cur) * Math.min(1, dt * 5);
+      }
+      // each room is its own scene: everything outside the player's room is cut away, but the cut drifts to the new room
+      // like fog lifting instead of snapping
       const pl = propsRef.current.player;
       if (pl && propsRef.current.floorRows && W === PLATE.width && H === PLATE.height) {
-        const rm = propsRef.current.focusRect ?? roomAt(pl.x, pl.y);
+        const lobbyPlan = propsRef.current.floorRows[H - 1]?.[Math.floor(W / 2)] === ".";
+        const want = propsRef.current.focusRect ?? roomAt(pl.x, pl.y, lobbyPlan ? PLATE.lobbyEdges : PLATE.upperEdges);
+        if (!viewRect) viewRect = { ...want };
+        const k = Math.min(1, dt * 2.2);
+        viewRect.x0 += (want.x0 - viewRect.x0) * k; viewRect.x1 += (want.x1 - viewRect.x1) * k;
+        viewRect.y0 += (want.y0 - viewRect.y0) * k; viewRect.y1 += (want.y1 - viewRect.y1) * k;
+        const rm = viewRect;
         const m = 1.2;
         const [a, b, c, d] = roomPlanes;
         a.set(new THREE.Vector3(1, 0, 0), -(rm.x0 - m)); b.set(new THREE.Vector3(-1, 0, 0), rm.x1 + m);

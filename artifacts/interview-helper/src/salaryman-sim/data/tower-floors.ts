@@ -28,6 +28,8 @@ export const suitesFor = (edges: readonly number[]) => 2 * (edges.length - 1);
 /** On the ten-suite plan (lobby and high floors) the corner showrooms reach further in than the walkway wall. */
 const SHOW_X0 = 96;
 const SHOW_X1 = 187;
+/** Shop doorways are wide: five tiles of sliding glass, not an office door. */
+export const DOOR_HALF = 2;
 const COUNTER_DEPTH = 21;
 const KEEPER_DEPTH = 27;
 const COUNTER_HALF = 12;
@@ -54,6 +56,11 @@ export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: strin
 ];
 /** Businesses that now live in the lobby; their old suites upstairs are drawn vacant. */
 export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
+
+/** The sliding glass panels across a suite's doorway: they part when someone walks up and close behind them. */
+export function suiteDoors(id: string, x: number, doorY: number): SimProp[] {
+  return Array.from({ length: DOOR_HALF * 2 + 1 }, (_, k): SimProp => ({ id: `slide-${id}-${k}`, kind: "glass-door", sprite: "slidedoor-v", x, y: doorY - DOOR_HALF + k, solid: true, interaction: "door", open: false, auto: true }));
+}
 
 export type UnitGeom = { index: number; west: boolean; x0: number; x1: number; y0: number; y1: number; doorX: number; doorY: number };
 /** A unit's interior and its door on the walkway wall. Index 0..n-1 are the west column top to bottom, then the east column. */
@@ -95,7 +102,7 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
     for (let x = 0; x <= w0; x++) set(x, e, "#");
     for (let x = w1; x < W; x++) set(x, e, "#");
   }
-  for (let i = 0; i < suitesFor(edges); i++) { const u = unitGeom(i, edges); set(u.doorX, u.doorY, "+"); }
+  for (let i = 0; i < suitesFor(edges); i++) { const u = unitGeom(i, edges); for (let dy = -DOOR_HALF; dy <= DOOR_HALF; dy++) set(u.doorX, u.doorY + dy, "+"); }
   for (const o of offices) {
     for (let x = o.x0; x <= o.x1; x++) { set(x, o.y0, "#"); set(x, o.y1, "#"); }
     for (let y = o.y0; y <= o.y1; y++) { set(o.x0, y, "#"); set(o.x1, y, "#"); }
@@ -199,9 +206,10 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     const u = unitInfo(floorId, i);
     const type = u.business ? u.business.type : "vacant";
     const side = u.west ? "n" : "s";
-    for (const dy of [-1, 1]) {
-      props.push({ id: `sign-${u.slotId}-${dy}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: u.doorX, y: u.doorY + dy, solid: true });
+    for (const dy of [-(DOOR_HALF + 1), DOOR_HALF + 1]) {
+      props.push({ id: `sign-${u.slotId}-${dy}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: u.doorX, y: u.doorY + dy, solid: true, ...(u.business ? {} : { interaction: "forrent" as const }) });
     }
+    props.push(...suiteDoors(u.slotId, u.doorX, u.doorY));
     if (u.business?.name === "Lumen Care Clinic") {
       // the recovery bed: where you wake after passing out (not solid, so you can step out of it)
       props.push({ id: `bed-${u.slotId}-clinic`, kind: "bed", sprite: "bed-hostel", x: CLINIC_SPAWN.x, y: CLINIC_SPAWN.y, solid: false });

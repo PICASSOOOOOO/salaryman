@@ -9,7 +9,7 @@ describe("tower floors 02-07", () => {
   for (const id of OPEN_TOWER_FLOOR_IDS) {
     it(`floor ${id}: spawn reaches every shop counter side and lift`, () => {
       const { floor, npcs } = loadTowerFloor(id);
-      const solid = new Set(floor.props.filter((p) => p.solid).map((p) => `${p.x},${p.y}`));
+      const solid = new Set(floor.props.filter((p) => p.solid && !p.auto).map((p) => `${p.x},${p.y}`));
       const seen = new Set<string>([`${floor.spawn.x},${floor.spawn.y}`]);
       const queue = [[floor.spawn.x, floor.spawn.y]];
       while (queue.length) {

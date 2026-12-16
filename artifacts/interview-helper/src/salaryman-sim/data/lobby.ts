@@ -3,7 +3,7 @@ import type { FloorData, SimProp } from "../engine/types";
 import { RADIO_TILE } from "./radio";
 import { SHADOW_TOWER } from "./shadow-tower";
 
-import { LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, unitGeom, wallFixtures } from "./tower-floors";
+import { DOOR_HALF, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, unitGeom, wallFixtures } from "./tower-floors";
 import type { TowerFloorNpc } from "./tower-floors";
 import { CORE_BLOCKS, coreSprite, coreBlock } from "./core";
 
@@ -47,7 +47,10 @@ const LOBBY_SIGNS: SimProp[] = Array.from({ length: 10 }, (_, i) => {
   const u = unitGeom(i, PLATE.lobbyEdges);
   const shop = LOBBY_SHOPS.find((l) => l.index === i);
   const side = u.west ? "n" : "s";
-  return [-1, 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: u.doorX, y: u.doorY + dy, solid: true }));
+  return [
+    ...[-(DOOR_HALF + 1), DOOR_HALF + 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: u.doorX, y: u.doorY + dy, solid: true, ...(shop ? {} : { interaction: "forrent" as const }) })),
+    ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY),
+  ];
 }).flat();
 
 const DECORATION_PROPS: SimProp[] = [

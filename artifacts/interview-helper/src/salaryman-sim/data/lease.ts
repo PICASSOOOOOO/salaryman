@@ -10,7 +10,7 @@ import type { TowerUnitSlot } from "../engine/types";
 export const EVICT_AFTER_DAYS = 3;
 const HOUR_MS = 3600 * 1000;
 
-export type Lease = { slotId: string; startedAt: number; paidThrough: number; arrears: number };
+export type Lease = { slotId: string; startedAt: number; paidThrough: number; arrears: number; /** Bought outright: no rent. */ owned?: boolean };
 
 export function slotById(slotId: string): TowerUnitSlot | undefined {
   return SHADOW_TOWER.slots.find((s) => s.id === slotId);
@@ -40,7 +40,7 @@ export type LeaseTick = { lease: Lease | null; fromCash: number; fromBank: numbe
 
 /** Charge every full hour since the lease was last paid up. Pay what the player can; the rest piles up as arrears. */
 export function tickLease(lease: Lease | null, cash: number, bank: number, now: number): LeaseTick {
-  if (!lease) return { lease, fromCash: 0, fromBank: 0, debtAdded: 0, evicted: false };
+  if (!lease || lease.owned) return { lease, fromCash: 0, fromBank: 0, debtAdded: 0, evicted: false };
   const slot = slotById(lease.slotId);
   if (!slot) return { lease: null, fromCash: 0, fromBank: 0, debtAdded: 0, evicted: false };
   const hours = Math.floor((now - lease.paidThrough) / HOUR_MS);
@@ -60,5 +60,14 @@ export function parseLease(raw: unknown): Lease | null {
   const l = raw as Partial<Lease> | null;
   if (!l || typeof l.slotId !== "string" || !slotById(l.slotId)) return null;
   const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
-  return { slotId: l.slotId, startedAt: n(l.startedAt, Date.now()), paidThrough: n(l.paidThrough, Date.now()), arrears: Math.max(0, n(l.arrears, 0)) };
+  return { slotId: l.slotId, startedAt: n(l.startedAt, Date.now()), paidThrough: n(l.paidThrough, Date.now()), arrears: Math.max(0, n(l.arrears, 0)), ...(l.owned === true ? { owned: true } : {}) };
+}
+
+/** Buy a vacant suite outright: the full price from cash then bank, never into debt. No rent after that. */
+export function buySuite(slotId: string, cash: number, bank: number, now: number): StartResult {
+  const slot = slotById(slotId);
+  if (!slot || slot.owner.kind !== "vacant") return { ok: false, reason: "taken" };
+  if (cash + bank < slot.buyPriceFiat) return { ok: false, reason: "short" };
+  const fromCash = Math.min(cash, slot.buyPriceFiat);
+  return { ok: true, lease: { slotId, startedAt: now, paidThrough: now, arrears: 0, owned: true }, fromCash, fromBank: slot.buyPriceFiat - fromCash };
 }

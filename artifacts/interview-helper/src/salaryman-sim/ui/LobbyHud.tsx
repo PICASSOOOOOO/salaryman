@@ -22,6 +22,7 @@ export type LobbyPanel =
   | { type: "lift"; title: string }
   | { type: "stairs"; title: string }
   | { type: "realestate"; title: string }
+  | { type: "forrent"; title: string; slotId: string }
   | { type: "radio"; title: string }
   | { type: "jobs"; title: string }
   | { type: "directory"; title: string }
@@ -66,7 +67,8 @@ type LobbyHudProps = {
   radioOn?: boolean;
   onToggleRadio?: () => void;
   suiteLabel?: string;
-  rentable?: Array<{ id: string; floorId: string; sizeSqM: number; rentFiatPerDay: number }>;
+  rentable?: Array<{ id: string; floorId: string; sizeSqM: number; rentFiatPerDay: number; buyPriceFiat: number }>;
+  onBuySuite?: (slotId: string) => void;
   onRentSuite?: (slotId: string) => void;
   jobTitle?: string;
   playerX: number;
@@ -319,6 +321,7 @@ export function LobbyHud({
   onToggleRadio,
   suiteLabel,
   rentable = [],
+  onBuySuite,
   onRentSuite,
   jobTitle,
   playerX,
@@ -463,13 +466,30 @@ export function LobbyHud({
               {suiteLabel && <p className="text-xs">YOU HOLD {suiteLabel}</p>}
               {!suiteLabel && rentable.length === 0 && <p className="text-xs opacity-80">NOTHING FREE RIGHT NOW</p>}
               {rentable.map((s) => (
-                <InlineAction key={s.id} testId={`button-rent-${s.id}`} onClick={() => onRentSuite?.(s.id)}>
-                  SUITE {s.id} · {s.sizeSqM} SQ M · ƒ{s.rentFiatPerDay}/DAY
-                </InlineAction>
+                <div key={s.id} className="grid grid-cols-[1fr_auto] gap-1">
+                  <InlineAction testId={`button-rent-${s.id}`} onClick={() => onRentSuite?.(s.id)}>
+                    RENT {s.id} · {s.sizeSqM} SQ M · ƒ{s.rentFiatPerDay}/DAY
+                  </InlineAction>
+                  <InlineAction testId={`button-buy-${s.id}`} onClick={() => onBuySuite?.(s.id)}>BUY ƒ{s.buyPriceFiat.toLocaleString()}</InlineAction>
+                </div>
               ))}
               {rentable.length > 0 && <p className="text-xs opacity-70">ONE DAY UP FRONT, THEN BY THE HOUR. THREE DAYS BEHIND AND YOU ARE OUT.</p>}
             </div>
           )}
+          {panel.type === "forrent" && (() => {
+            const s = rentable.find((r) => r.id === panel.slotId);
+            return (
+              <div className="space-y-2" data-testid="panel-forrent">
+                {!s ? <p className="text-xs">{suiteLabel ? `YOU ALREADY HOLD ${suiteLabel}` : "THIS SUITE IS TAKEN"}</p> : (
+                  <>
+                    <p className="text-xs leading-5">SUITE {s.id} · {s.sizeSqM} SQ M · AVAILABLE NOW FROM SHADOW SPACE. SCAN TO TAKE IT ON THE SPOT.</p>
+                    <InlineAction testId="button-forrent-rent" onClick={() => onRentSuite?.(s.id)}>RENT · ƒ{s.rentFiatPerDay}/DAY · ONE DAY UP FRONT</InlineAction>
+                    <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>BUY · ƒ{s.buyPriceFiat.toLocaleString()} · NO RENT, EVER</InlineAction>
+                  </>
+                )}
+              </div>
+            );
+          })()}
           {panel.type === "stairs" && <StairsPanel currentFloorId={currentFloorId} floors={floors} stamina={stamina} onSelectFloor={onSelectFloor} />}
           {panel.type === "lift" && <LiftPanel currentFloorId={currentFloorId} floors={floors} basements={basements} onSelectFloor={onSelectFloor} />}
           {panel.type === "atm" && (
