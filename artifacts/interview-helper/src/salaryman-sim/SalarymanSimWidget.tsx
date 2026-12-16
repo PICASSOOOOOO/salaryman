@@ -1607,27 +1607,30 @@ export default function SalarymanSimWidget() {
   }, [flash]);
 
   /** SHADOW SPACE's terms: a credit score of 600 or more and a business (an org, real or fictitious). */
-  const mayLease = useCallback(() => {
+  const mayLease = useCallback((slotId?: string) => {
+    if (leaseRef.current) { sfx.deny(); flash(`YOU ALREADY HOLD SUITE ${leaseRef.current.slotId} · ONE SUITE AT A TIME FOR NOW`); return false; }
+    // a home (floor 11 and up) needs no business, only the credit check
+    const home = slotId ? Number(slotById(slotId)?.floorId ?? 0) >= 11 : false;
     if (creditRef.current < LEASE_CREDIT_MIN) { sfx.deny(); flash(`SHADOW SPACE NEEDS CREDIT ${LEASE_CREDIT_MIN}+ · YOURS IS ${Math.round(creditRef.current)}`); return false; }
-    if (!employmentRef.current?.orgName) { sfx.deny(); flash("A BUSINESS FIRST · FIND WORK AT CLASSIFIEDS OR START ONE"); return false; }
+    if (!home && !employmentRef.current?.orgName) { sfx.deny(); flash("A BUSINESS FIRST · FIND WORK AT CLASSIFIEDS OR START ONE"); return false; }
     return true;
   }, [flash]);
-  const rentSuite = useCallback((slotId: string) => {
-    if (leaseRef.current || !mayLease()) return;
+  const rentSuite = useCallback((slotId: string, term: "rent" | "lease" = "rent") => {
+    if (!mayLease(slotId)) return;
     const m = moneyRef.current;
-    const res = startLease(slotId, m.cash, m.bank, Date.now());
-    if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH FOR THE DEPOSIT" : "SUITE TAKEN"); return; }
+    const res = startLease(slotId, m.cash, m.bank, Date.now(), term);
+    if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? (term === "lease" ? "NOT ENOUGH FOR 30 DAYS UP FRONT" : "NOT ENOUGH FOR THE FIRST DAY") : "SUITE TAKEN"); return; }
     setCashFiat((v) => v - res.fromCash);
     setBankFiat((v) => v - res.fromBank);
     setLease(res.lease);
     { const me = worldRef.current?.entities.get(PLAYER_ID); if (me) me.keys = [...(me.keys ?? []), `card:${suiteKey(slotId)}`]; }
     sfx.coin();
-    flash(`SUITE ${slotId} · LEASED · KEYCARD IN YOUR POCKET`);
+    flash(`SUITE ${slotId} · ${term === "lease" ? "LEASED 30 DAYS" : "RENTED"} · KEYCARD IN YOUR POCKET`);
     closePanel();
   }, [closePanel, mayLease]);
 
   const buySuiteNow = useCallback((slotId: string) => {
-    if (!mayLease()) return;
+    if (!mayLease(slotId)) return;
     if (leaseRef.current) return;
     const m = moneyRef.current;
     const res = buySuite(slotId, m.cash, m.bank, Date.now());

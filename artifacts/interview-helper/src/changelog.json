@@ -3295,5 +3295,14 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v41.5",
+    "date": "2026-12-16",
+    "commitHash": "0db614c44e67e489c7f79ec53dd23d981469c217",
+    "changes": [
+      "SALARYMAN: FIX & FLUX logo mark F",
+      "SALARYMAN: the repair shop is FIX & FLUX"
+    ]
   }
 ]

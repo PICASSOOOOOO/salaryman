@@ -135,6 +135,17 @@ export function npcMovementIntents(world: World): Intent[] {
       next = entity.npcPath[0];
     }
     if (!next) continue;
+    // stuck (a shut door, a wall, someone standing there): after about two seconds give up on this stop and move on,
+    // so nobody walks in place against a wall
+    if (entity.stuckAt && entity.stuckAt.x === entity.x && entity.stuckAt.y === entity.y) entity.stuckTicks = (entity.stuckTicks ?? 0) + 1;
+    else { entity.stuckAt = { x: entity.x, y: entity.y }; entity.stuckTicks = 0; }
+    if ((entity.stuckTicks ?? 0) > 120) {
+      entity.npcWaypointIndex = ((entity.npcWaypointIndex ?? 0) + 1) % entity.npcWaypoints.length;
+      entity.npcPath = [];
+      entity.stuckTicks = 0;
+      entity.pauseTicks = 90;
+      continue;
+    }
     intents.push({
       type: "move",
       entityId: entity.id,

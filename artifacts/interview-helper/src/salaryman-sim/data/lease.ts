@@ -43,14 +43,22 @@ const isFree = (slot: TowerUnitSlot) => slot.owner.kind === "vacant" || (slot.fl
 export type StartResult = { ok: false; reason: "taken" | "short" } | { ok: true; lease: Lease; fromCash: number; fromBank: number };
 
 /** A day's rent up front, from cash first and then the bank. Never into debt: this spending is voluntary. */
-export function startLease(slotId: string, cash: number, bank: number, now: number): StartResult {
+/** A 30-day lease, paid up front, costs 20% less than renting day by day. After the term it rolls on day by day. */
+export const LEASE_DAYS = 30;
+export const LEASE_DISCOUNT = 0.8;
+export const leasePrice = (slot: TowerUnitSlot) => Math.round(slot.rentFiatPerDay * LEASE_DAYS * LEASE_DISCOUNT);
+/**
+ * Take a suite: rent (one day up front, then by the hour) or lease (30 days up front at 20% off).
+ * From cash first and then the bank. Never into debt: this spending is voluntary.
+ */
+export function startLease(slotId: string, cash: number, bank: number, now: number, term: "rent" | "lease" = "rent"): StartResult {
   const slot = slotById(slotId);
   if (!slot || !isFree(slot)) return { ok: false, reason: "taken" };
-  const deposit = slot.rentFiatPerDay;
+  const deposit = term === "lease" ? leasePrice(slot) : slot.rentFiatPerDay;
   if (cash + bank < deposit) return { ok: false, reason: "short" };
   const fromCash = Math.min(cash, deposit);
   const fromBank = deposit - fromCash;
-  return { ok: true, lease: { slotId, startedAt: now, paidThrough: now + 24 * HOUR_MS, arrears: 0 }, fromCash, fromBank };
+  return { ok: true, lease: { slotId, startedAt: now, paidThrough: now + (term === "lease" ? LEASE_DAYS : 1) * 24 * HOUR_MS, arrears: 0 }, fromCash, fromBank };
 }
 
 export type LeaseTick = { lease: Lease | null; fromCash: number; fromBank: number; debtAdded: number; evicted: boolean };

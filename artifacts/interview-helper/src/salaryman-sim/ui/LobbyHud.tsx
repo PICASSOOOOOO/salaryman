@@ -4,7 +4,7 @@ import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
 import { listingFor } from "../data/listing";
-import { slotById } from "../data/lease";
+import { leasePrice, slotById } from "../data/lease";
 import { PHONEBOOK, type PhoneLine } from "../data/phonebook";
 import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
@@ -87,7 +87,7 @@ type LobbyHudProps = {
   onBuySuite?: (slotId: string) => void;
   /** A SHADOW SPACE agent meets you at the suite and lets you look around for ten minutes. */
   onTourSuite?: (slotId: string) => void;
-  onRentSuite?: (slotId: string) => void;
+  onRentSuite?: (slotId: string, term?: "rent" | "lease") => void;
   jobTitle?: string;
   playerX: number;
   playerY: number;
@@ -526,7 +526,8 @@ export function LobbyHud({
                       {(() => { const sl = slotById(s.id); return sl ? listingFor(sl).map((line, i) => <p key={i} className={i === 0 ? "tracking-[0.12em]" : "text-[#e8cfa0]"}>{line}</p>) : null; })()}
                       <p className="text-[#a8864f]">FROM SHADOW SPACE. TAKE IT ON THE SPOT, OR TOUR IT FIRST.</p>
                     </div>
-                    <InlineAction testId="button-forrent-rent" onClick={() => onRentSuite?.(s.id)}>RENT · ƒ{s.rentFiatPerDay}/DAY · ONE DAY UP FRONT</InlineAction>
+                    <InlineAction testId="button-forrent-rent" onClick={() => onRentSuite?.(s.id, "rent")}>RENT · ƒ{s.rentFiatPerDay}/DAY · ONE DAY UP FRONT</InlineAction>
+                    <InlineAction testId="button-forrent-lease" onClick={() => onRentSuite?.(s.id, "lease")}>LEASE · 30 DAYS · ƒ{leasePrice(s).toLocaleString()} UP FRONT · 20% OFF</InlineAction>
                     <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>BUY · ƒ{s.buyPriceFiat.toLocaleString()} · NO RENT, EVER</InlineAction>
                     <InlineAction testId="button-forrent-tour" onClick={() => onTourSuite?.(s.id)}>TOUR · FREE · AN AGENT LETS YOU IN</InlineAction>
                   </>

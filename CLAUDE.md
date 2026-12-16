@@ -313,3 +313,6 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **FIX & FLUX** (user, Dec 16) is the brand of Terminal Repair, which replaces the old name Mender-9 Terminal Works (an old PABLO DECK name): repairs, cables, lockpicks, and the bug-fix and dev-task errands.
 - **The bell shows only the player's own business.** Automatic error reports and system, admin and debug notices never become errands (`isPlayerNotice` in `data/errands.ts`), and old ones are cleared from the saved list.
 - **BODY & STATS** opens just the body (titled BODY, no CASE tab).
+- **Taking a suite** (user, Dec 16): every vacant suite can be rented (one day up front, then by the hour), leased (30 days up front at 20% off, then day by day) or bought (no rent ever). SHADOW SPACE checks credit 600+ and, below floor 11, a business; homes on floor 11 and up need no business. One suite at a time for now, and the panel says so instead of doing nothing.
+- **Sitting** is relaxed: arms close, forearms on the thighs (no arm held out), a slight slouch, slow breathing, a glance around.
+- **NPCs never walk in place:** one that cannot get anywhere for about two seconds (a shut door, a wall, someone in the way) gives up on that stop and heads for the next.

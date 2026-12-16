@@ -1130,10 +1130,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // seated: thighs forward, shins down, hands in the lap, hips at seat height
         r.legL.rotation.x = r.legR.rotation.x = -1.45;
         r.kneeL.rotation.x = r.kneeR.rotation.x = 1.45;
-        r.armL.rotation.x = r.armR.rotation.x = -0.55;
-        r.elbowL.rotation.x = r.elbowR.rotation.x = -0.95;
-        r.torso.rotation.set(0.04, 0, 0.02);
-        r.head.rotation.y = Math.sin(performance.now() / 1000 * 0.5 + p.x) * 0.2;
+        // upper arms hang close to the body, forearms rest along the thighs (not held out in front), hands near the knees
+        const tS = performance.now() / 1000;
+        r.armL.rotation.set(-0.28, 0, -0.1); r.armR.rotation.set(-0.28, 0, 0.1);
+        r.elbowL.rotation.x = r.elbowR.rotation.x = -0.8;
+        // a relaxed sit: a little slouch, slow breathing, now and then a glance around
+        r.torso.rotation.set(0.12, 0, 0);
+        r.torso.scale.y = 1 + Math.sin(tS * 1.4 + p.x) * 0.006;
+        r.head.rotation.x = 0.08;
+        r.head.rotation.y = Math.sin(tS * 0.35 + p.x) * 0.25;
         p.y = -0.3; // hips on the seat cushion, not sunk through it
         return;
       }
