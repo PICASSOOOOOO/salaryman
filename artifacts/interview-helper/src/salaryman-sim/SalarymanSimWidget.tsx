@@ -37,6 +37,7 @@ import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { meets, PLAYER_START_STATS } from "./data/stats";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
+import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { createNpc, createWorld, surfaceAt } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
@@ -195,7 +196,8 @@ export default function SalarymanSimWidget() {
   const [panel, setPanel] = useState<LobbyPanel | null>(null);
   const [typedText, setTypedText] = useState("");
   const openDialogue = useCallback((key: string, vars: Record<string, string> = {}, node = "start") => {
-    setPanel({ type: "dialogue", key, node, vars, ...dialogueNode(key, node, vars) });
+    const d = dialogueNode(key, node, vars);
+    setPanel({ type: "dialogue", key, node, vars, ...d, title: vars.employer ? `${d.title} · ${vars.employer.toUpperCase()}` : d.title });
   }, []);
   const replyDialogue = useCallback((index: number) => {
     const current = panelRef.current;
@@ -356,7 +358,7 @@ export default function SalarymanSimWidget() {
       for (const npc of LOBBY_NPCS) {
         world.entities.set(npc.id, createNpc(
           npc.id,
-          npc.displayName,
+          incumbentName(npc.id, npc.displayName, Date.now()),
           npc.npcRole,
           npc.x,
           npc.y,
@@ -417,7 +419,7 @@ export default function SalarymanSimWidget() {
             if (target) {
               const shop = floorNpcs.find((n) => n.id === target.id);
               if (shop) openDialogue("shopkeeper", { shop: shop.name.toUpperCase() });
-              else openDialogue(target.npcRole ?? "visitor");
+              else openDialogue(target.npcRole ?? "visitor", jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {});
             }
           } else {
             const target = current.props.get(interaction.targetId);

@@ -2326,5 +2326,13 @@
     "changes": [
       "SALARYMAN: NPCs stroll at age-based paces and linger at stops; design notes"
     ]
+  },
+  {
+    "version": "v28.7",
+    "date": "2026-12-16",
+    "commitHash": "f6a0c32413395e33ff97b411c1788bcdd70a8e88",
+    "changes": [
+      "SALARYMAN: stairwells on every floor (a quarter heart per flight)"
+    ]
   }
 ]
