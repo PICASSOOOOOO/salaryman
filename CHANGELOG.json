@@ -2831,5 +2831,13 @@
     "changes": [
       "SALARYMAN: water coolers refill the bottle or give a sip"
     ]
+  },
+  {
+    "version": "v35.7",
+    "date": "2026-12-16",
+    "commitHash": "8e7079110c8b0ef92c25e2190bde22c0aabe53af",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

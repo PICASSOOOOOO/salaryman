@@ -76,7 +76,7 @@ function PortraitArt({ portrait, mood, typedText, fs, look, quiet }: { portrait:
   const lean = frame.talk && !quiet ? 1.012 : 1;
   const shift = look * -6;
   return (
-    <pre data-testid="dialogue-portrait" aria-hidden="true" style={{ fontSize: fs, lineHeight: 1, margin: 0, letterSpacing: 0, fontFamily: "ui-monospace, Menlo, monospace", transform: `translateX(${shift}px) scale(${lean})`, transformOrigin: "50% 100%", transition: "transform 0.6s ease-out", backgroundColor: "transparent" }}>
+    <pre data-testid="dialogue-portrait" aria-hidden="true" style={{ fontSize: fs, lineHeight: SQUASH, margin: 0, letterSpacing: 0, fontFamily: "ui-monospace, Menlo, monospace", transform: `translateX(${shift}px) scale(${lean})`, transformOrigin: "50% 100%", transition: "transform 0.6s ease-out", backgroundColor: "transparent" }}>
       {grid.map((row: Cell[], y) => {
         // merge neighbouring cells of one colour into a single run so the animation stays light on a phone
         const runs: Array<{ color: string; text: string }> = [];
@@ -85,7 +85,7 @@ function PortraitArt({ portrait, mood, typedText, fs, look, quiet }: { portrait:
           if (last && last.color === c.color) last.text += c.ch; else runs.push({ color: c.color, text: c.ch });
         }
         return (
-          <div key={y} style={{ whiteSpace: "pre", height: "1em" }}>
+          <div key={y} style={{ whiteSpace: "pre", height: `${SQUASH}em` }}>
             {runs.map((r, i) => <span key={i} style={{ color: r.color }}>{r.text}</span>)}
           </div>
         );
@@ -93,6 +93,12 @@ function PortraitArt({ portrait, mood, typedText, fs, look, quiet }: { portrait:
     </pre>
   );
 }
+
+/** Text cells are taller than wide; rows are packed closer so faces keep real proportions. */
+const SQUASH = 0.6;
+/** The face melts into the dialogue: it fades out toward the text instead of sitting in a box. */
+const FADE_RIGHT = "linear-gradient(to right, #000 62%, transparent 100%)";
+const FADE_DOWN = "linear-gradient(to bottom, #000 70%, transparent 100%)";
 
 /** A visual-novel style conversation: a big shaded portrait, the line in the speaker's mood colour, and the player's replies. */
 export function DialogueScene({ title, portrait, mood, typedText, replies, stats, onReply, onClose, others = [] }: Props) {
@@ -104,7 +110,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
   const wide = device === "desktop" || vp.w > vp.h * 1.15;
   const big = device === "desktop";
   // the speaker fills the left corner (top-left on a phone); anyone else takes the right corner
-  const fsMain = Math.max(6, wide ? Math.min((vp.h * 0.94) / PORTRAIT_H, (vp.w * 0.46) / (PORTRAIT_W * 0.6)) : Math.min((vp.h * 0.36) / PORTRAIT_H, (vp.w * 0.98) / (PORTRAIT_W * 0.6)));
+  const fsMain = Math.max(6, wide ? Math.min((vp.h * 0.94) / (PORTRAIT_H * SQUASH), (vp.w * 0.46) / (PORTRAIT_W * 0.6)) : Math.min((vp.h * 0.42) / (PORTRAIT_H * SQUASH), (vp.w * 0.98) / (PORTRAIT_W * 0.6)));
   const fsOther = fsMain * 0.62;
   const color = MOOD_COLOR[mood];
   const [sel, setSel] = useState(0);
@@ -138,7 +144,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
     >
       <button type="button" data-testid="button-close-interaction" onClick={onClose} aria-label="Close conversation"
         style={{ position: "absolute", right: 12, top: 12, minHeight: 44, minWidth: 44, fontSize: 24, color, zIndex: 5, background: "transparent", border: "none" }}>×</button>
-      <div style={{ position: "absolute", left: wide ? 0 : "50%", top: wide ? undefined : 0, bottom: wide ? 0 : undefined, transform: wide ? undefined : "translateX(-50%)", pointerEvents: "none", opacity: 0.97 }}>
+      <div style={{ position: "absolute", left: wide ? 0 : "50%", top: wide ? undefined : 0, bottom: wide ? 0 : undefined, transform: wide ? undefined : "translateX(-50%)", pointerEvents: "none", opacity: 0.97, ...(wide ? { WebkitMaskImage: FADE_RIGHT, maskImage: FADE_RIGHT } : { WebkitMaskImage: FADE_DOWN, maskImage: FADE_DOWN }) }}>
         <PortraitArt portrait={portrait} mood={mood} typedText={typedText} fs={fsMain} look={look} />
       </div>
       {others.length > 0 && (
@@ -146,7 +152,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
           {others.slice(0, 2).map((o, i) => <PortraitArt key={i} portrait={o.portrait} mood={o.mood} typedText="" fs={fsOther} look={-look} quiet />)}
         </div>
       )}
-      <div style={{ position: "absolute", right: 0, bottom: 0, top: wide ? 0 : undefined, left: wide ? "46%" : 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: wide ? "0 28px calc(env(safe-area-inset-bottom, 0px) + 28px) 0" : "0 16px calc(env(safe-area-inset-bottom, 0px) + 16px)", fontFamily: "ui-monospace, Menlo, monospace", background: wide ? undefined : "linear-gradient(to top, #03040a 88%, rgba(3,4,10,0))" }}>
+      <div style={{ position: "absolute", right: 0, bottom: 0, top: wide ? 0 : undefined, left: wide ? "38%" : 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: wide ? "0 28px calc(env(safe-area-inset-bottom, 0px) + 28px) 0" : "0 16px calc(env(safe-area-inset-bottom, 0px) + 16px)", fontFamily: "ui-monospace, Menlo, monospace", background: wide ? "linear-gradient(to right, rgba(3,4,10,0), rgba(3,4,10,0.55) 22%, rgba(3,4,10,0.55))" : "linear-gradient(to top, #03040a 70%, rgba(3,4,10,0))" }}>
         <div style={{ width: "100%", maxWidth: big ? 680 : 560, marginLeft: wide ? "auto" : 0, marginRight: wide ? 0 : "auto" }}>
           <div style={{ padding: "12px 4px" }}>
             <div style={{ fontSize: 12, letterSpacing: "0.22em", marginBottom: 8, opacity: 0.9 }}>{title}</div>
