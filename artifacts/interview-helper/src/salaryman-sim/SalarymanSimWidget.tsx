@@ -41,6 +41,7 @@ import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFA
 import { angleDelta, twistStep } from "./engine/gesture";
 import { STATION, radioLoudness } from "./data/radio";
 import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
+import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
@@ -229,6 +230,9 @@ export default function SalarymanSimWidget() {
   const lockRef = useRef<number | null>(null);
   lockRef.current = lockUntil;
   const [lease, setLease] = useState<Lease | null>(saved?.lease ?? null);
+  const [job, setJob] = useState<ActiveJob | null>(saved?.job ?? null);
+  const jobRef = useRef<ActiveJob | null>(null);
+  jobRef.current = job;
   const [built, setBuilt] = useState<Piece[]>(saved?.built ?? []);
   const builtRef = useRef<Piece[]>([]);
   builtRef.current = built;
@@ -244,7 +248,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, built: builtRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -495,6 +499,8 @@ export default function SalarymanSimWidget() {
                 flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
                 saveNow();
               }
+            } else if (target?.interaction === "jobs") {
+              setPanel({ type: "jobs", title: "JOB BOARD" });
             } else if (target?.interaction === "radio") {
               setRadioOn((v) => !v);
               setPanel({ type: "radio", title: STATION });
@@ -681,6 +687,21 @@ export default function SalarymanSimWidget() {
     flash(`${piece.type.toUpperCase()} TAKEN BACK`);
   }, [flash]);
 
+  const takeJob = useCallback((id: string) => {
+    if (jobRef.current || !jobById(id)) return;
+    setJob({ id, startedAt: Date.now() });
+    sfx.click();
+    flash("JOB TAKEN");
+  }, [flash]);
+  const collectJob = useCallback(() => {
+    const due = wageDue(jobRef.current, Date.now());
+    if (due <= 0) { sfx.deny(); flash("NOT DONE YET"); return; }
+    setCashFiat((v) => v + due);
+    setJob(null);
+    sfx.coin();
+    flash(`PAID ƒ${due}`);
+  }, [flash]);
+
   const rentSuite = useCallback((slotId: string) => {
     if (leaseRef.current) return;
     const m = moneyRef.current;
@@ -767,6 +788,9 @@ export default function SalarymanSimWidget() {
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}
         onRentSuite={rentSuite}
         people={people}
+        activeJob={job}
+        onTakeJob={takeJob}
+        onCollectJob={collectJob}
         canBuild={Boolean(lease) && Boolean(floorId) && floorId === lease?.slotId.slice(0, 2)}
         onPlace={placeFacing}
         onRemove={removeFacing}

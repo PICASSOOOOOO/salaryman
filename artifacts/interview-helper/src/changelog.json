@@ -2414,5 +2414,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v29.8",
+    "date": "2026-12-16",
+    "commitHash": "eb0e96e31064510f0aeb6e1e2009d1e73c2639f9",
+    "changes": [
+      "SALARYMAN: build out your suite (walls, doors, desks, chairs, plants), saved"
+    ]
   }
 ]

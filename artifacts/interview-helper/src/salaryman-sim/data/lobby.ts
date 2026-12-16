@@ -42,6 +42,7 @@ const DECORATION_PROPS: SimProp[] = [
   { id: "dealer-kiosk-east", kind: "vehicle-dealer-kiosk", sprite: "vehicle-kiosk-east", x: 420, y: 60, solid: true },
   { id: "dealer-car-sedan", kind: "vehicle", sprite: "car-sedan", x: 372, y: 92, solid: true },
   { id: "dealer-car-coupe", kind: "vehicle", sprite: "car-coupe", x: 430, y: 92, solid: true },
+  { id: "lobby-jobboard", kind: "jobboard", sprite: "jobboard-lobby", x: 40, y: HALL_TOP + 8, solid: true, interaction: "jobs" },
   { id: "lobby-radio", kind: "radio", sprite: "radio-lobby", x: RADIO_TILE.x, y: RADIO_TILE.y, solid: true, interaction: "radio" },
   ...[4, 117, 231, 345, 456].map((x): SimProp => ({ id: `plant-hall-${x}`, kind: "plant", sprite: "plant-west", x, y: HALL_BOTTOM, solid: true })),
   ...[4, 456].map((x): SimProp => ({ id: `plant-top-${x}`, kind: "plant", sprite: "plant-west", x, y: HALL_TOP, solid: true })),

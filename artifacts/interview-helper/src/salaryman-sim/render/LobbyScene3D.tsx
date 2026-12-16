@@ -158,6 +158,14 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const glass = box(0.8, 1.4, 0.05, mat(0x000000, NEON.magenta, 2.2));
     glass.position.set(-0.05, 1.2, 0.41);
     g.add(glass);
+  } else if (k.startsWith("jobboard")) {
+    // a wall board with lit notice cards
+    g.add(box(1.8, 1.5, 0.15, mat(0x1c2230)));
+    for (let i = 0; i < 3; i++) {
+      const card = box(0.4, 0.5, 0.05, mat(0x000000, i === 1 ? NEON.amber : NEON.cyan, 1.8));
+      card.position.set(-0.55 + i * 0.55, 0.85, 0.1);
+      g.add(card);
+    }
   } else if (k.startsWith("radio")) {
     // a speaker stack with a glowing magenta dial
     g.add(box(0.9, 1.1, 0.5, mat(0x24182e)));

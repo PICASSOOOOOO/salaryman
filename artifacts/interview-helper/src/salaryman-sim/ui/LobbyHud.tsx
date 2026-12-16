@@ -1,9 +1,10 @@
+import { jobById, jobsOnBoard, msLeft, type ActiveJob } from "../data/jobs";
 import { CATALOG } from "../data/build";
 import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
 import { isOpenTowerFloor } from "../data/tower-floors";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Expression } from "../data/portraits";
 import type { StatKey, Stats } from "../data/stats";
 import { DialogueScene } from "./DialogueScene";
@@ -15,6 +16,7 @@ export type LobbyPanel =
   | { type: "stairs"; title: string }
   | { type: "realestate"; title: string }
   | { type: "radio"; title: string }
+  | { type: "jobs"; title: string }
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
   | { type: "payphone"; title: string };
@@ -39,6 +41,9 @@ type LobbyHudProps = {
   netWorthFiat: number;
   orgName?: string;
   people?: readonly TowerPerson[];
+  activeJob?: ActiveJob | null;
+  onTakeJob?: (id: string) => void;
+  onCollectJob?: () => void;
   canBuild?: boolean;
   onPlace?: (type: string) => void;
   onRemove?: () => void;
@@ -69,6 +74,41 @@ type LobbyHudProps = {
   onWithdraw: () => void;
   onBuyVendingItem: (itemId: string, price: number) => void;
 };
+
+function JobsPanel({ active, onTake, onCollect }: { active: ActiveJob | null; onTake?: (id: string) => void; onCollect?: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const mine = active ? jobById(active.id) : null;
+  if (active && mine) {
+    const left = msLeft(active, now);
+    const mm = String(Math.floor(left / 60000)).padStart(2, "0");
+    const ss = String(Math.floor((left % 60000) / 1000)).padStart(2, "0");
+    return (
+      <div className="space-y-2" data-testid="panel-jobs-active">
+        <p className="text-sm">{mine.title.toUpperCase()}</p>
+        <p className="text-[11px] text-[#a8864f]">{mine.duty.toUpperCase()}</p>
+        {left > 0 ? <p data-testid="text-job-timer" className="text-lg tracking-widest">{mm}:{ss}</p> : null}
+        <button type="button" data-testid="button-job-collect" onClick={onCollect} disabled={left > 0} className="min-h-11 w-full border border-[#ffb347] bg-black px-3 font-mono text-sm tracking-[0.2em] text-[#ffb347] disabled:opacity-40">
+          {left > 0 ? "WORKING" : `COLLECT ƒ${mine.wageFiat}`}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2" data-testid="panel-jobs">
+      <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">PABLO CORP · THIS HOUR</p>
+      {jobsOnBoard(now).map((j) => (
+        <button key={j.id} type="button" data-testid={`button-job-${j.id}`} onClick={() => onTake?.(j.id)} className="block min-h-11 w-full border border-[#6b5433] bg-black px-3 py-1 text-left font-mono text-xs text-[#ffb347]">
+          <span className="block">{j.title.toUpperCase()} · ƒ{j.wageFiat}</span>
+          <span className="block text-[10px] text-[#a8864f]">{j.duty.toUpperCase()} · {j.minutes} MIN</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function RadioPanel({ on: radioOn, onToggle }: { on: boolean; onToggle?: () => void }) {
   const [now, setNow] = useState(() => Date.now());
@@ -151,6 +191,9 @@ export function LobbyHud({
   netWorthFiat,
   orgName,
   people,
+  activeJob = null,
+  onTakeJob,
+  onCollectJob,
   canBuild = false,
   onPlace,
   onRemove,
@@ -292,6 +335,7 @@ export function LobbyHud({
               </p>
             </div>
           )}
+          {panel.type === "jobs" && <JobsPanel active={activeJob} onTake={onTakeJob} onCollect={onCollectJob} />}
           {panel.type === "radio" && <RadioPanel on={radioOn} onToggle={onToggleRadio} />}
           {panel.type === "realestate" && (
             <div className="space-y-2" data-testid="panel-realestate">
