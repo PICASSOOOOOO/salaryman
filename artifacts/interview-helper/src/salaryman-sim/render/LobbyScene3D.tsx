@@ -22,7 +22,8 @@ const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, li
 const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
 const GLYPHS = RAMP + EDGES;
 export const CELL = 4; // css px per ASCII cell: dense, fine letters like the @ansenjeo reference
-const WALL_H = 3;
+// a deeper ceiling (user, Dec 16): room for proper store signs over the doors
+const WALL_H = 4;
 
 const NEON = { magenta: 0xff2fd0, cyan: 0x16e6ff, amber: 0xffb347, green: 0x52ff8a };
 
@@ -182,6 +183,29 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     panel.position.set(0, 2.6, 0);
     panel.rotation.x = -0.35;
     g.add(panel);
+  } else if (k.startsWith("namesign")) {
+    // the store's name in lights over its door, mounted on the wall and tipped toward the walkway
+    const [, face, type, ...rest] = k.split("-");
+    const name = rest.join("-").toUpperCase();
+    const col = type === "shop" ? NEON.magenta : type === "service" ? NEON.cyan : NEON.amber;
+    const hex = `#${col.toString(16).padStart(6, "0")}`;
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 96;
+    const c2 = cv.getContext("2d");
+    if (c2) {
+      c2.fillStyle = "#05060a"; c2.fillRect(0, 0, 512, 96);
+      c2.strokeStyle = hex; c2.lineWidth = 5; c2.strokeRect(4, 4, 504, 88);
+      c2.fillStyle = hex; c2.textAlign = "center"; c2.textBaseline = "middle";
+      let size = 56; c2.font = `bold ${size}px monospace`;
+      while (c2.measureText(name).width > 480 && size > 20) { size -= 4; c2.font = `bold ${size}px monospace`; }
+      c2.shadowColor = hex; c2.shadowBlur = 12; c2.fillText(name, 256, 50);
+    }
+    const holder = new THREE.Group();
+    holder.rotation.y = face === "e" ? Math.PI / 2 : face === "w" ? -Math.PI / 2 : face === "n" ? Math.PI : 0;
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.82), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide, toneMapped: false }));
+    panel.position.set(0, WALL_H - 0.55, 0.35);
+    panel.rotation.x = -0.3;
+    holder.add(panel);
+    g.add(holder);
   } else if (k.startsWith("bladesign")) {
     // a street-style blade sign: a bracket off the wall behind, the panel hanging under it, readable from both sides of the corridor
     const word = k.split("-")[1].toUpperCase();

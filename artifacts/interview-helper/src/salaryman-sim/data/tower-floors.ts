@@ -26,8 +26,7 @@ const OUTER_X0 = 36, BACK_X0 = 44, BACK_X1 = 184, OUTER_X1 = 192;
 // eight rows of suites a side; a cross hall (y 19-23) along the north and a south hall (y 202-208) link every walkway,
 // so the service walkways wrap round to the other side. No more giant corner showrooms: the space is split into suites.
 // a west-east hall (y 113-117) runs through to the elevators and splits each side's eight rows into two sets of four
-// the corner suites of each block of four are split in half by a wall (user, Dec 16): rows at the ends of each block are half height
-const LOBBY_EDGES = [24, 35, 46, 68, 90, 101, 112, 118, 128, 139, 160, 180, 190, 201] as const;
+const LOBBY_EDGES = [24, 46, 68, 90, 112, 118, 139, 160, 180, 201] as const;
 export const MID_HALL = [112, 118] as const;
 /** The rows of suites between the edges: every gap between two edges except the middle hall. */
 export const rowsOf = (edges: readonly number[]): Array<[number, number]> => edges.slice(0, -1).map((e, k): [number, number] => [e, edges[k + 1]]).filter(([a, b]) => !(a === MID_HALL[0] && b === MID_HALL[1]));
@@ -36,7 +35,7 @@ const inMidHall = (y: number) => y > MID_HALL[0] && y < MID_HALL[1];
  * Staggered fronts (user, Dec 16): the inner suites step back toward the middle hall, so the walkway opens into a
  * slight diamond around the elevators. West glass front per row (north to south); the east side mirrors it.
  */
-const FRONT_W = [95, 95, 91, 87, 83, 83, 83, 83, 87, 91, 95, 95] as const;
+const FRONT_W = [95, 91, 87, 83, 83, 87, 91, 95] as const;
 export const frontX = (row: number, west: boolean) => { const f = FRONT_W[Math.max(0, Math.min(FRONT_W.length - 1, row))]; return west ? f : W - 1 - f; };
 /** The inner row's front at a tile row y, or null in a hall. */
 export function frontAtY(y: number, west: boolean, edges: readonly number[] = LOBBY_EDGES): number | null {
@@ -63,7 +62,23 @@ const SOUTH_MIDDLE: HSuite[] = [hs(86, 113, false), hs(115, 142, false)];
 const hSuites = (edges: readonly number[]) => [...BACK_CORNERS, ...SOUTH_SIDES, ...(edges === LOBBY_EDGES ? [] : SOUTH_MIDDLE)];
 /** The suites on an east-west wall, for the room map. */
 export const hSuiteRects = (lobby: boolean) => hSuites(lobby ? LOBBY_EDGES : UPPER_EDGES);
-export const suitesFor = (edges: readonly number[]) => 4 * rowsOf(edges).length + hSuites(edges).length;
+export const suitesFor = (edges: readonly number[]) => 4 * rowsOf(edges).length + SPLIT_ROWS.length * 4 + hSuites(edges).length;
+/**
+ * The rows at the ends of each block of four (next to a hall) are cut front-to-back (user, Dec 16): the front half
+ * keeps its door on its walkway, the back half gets its own door on the other side (inner: the service walkway;
+ * outer: the hall beside it). Each half sells separately.
+ */
+export const SPLIT_ROWS = [0, 3, 4, 7] as const;
+/** Rows with a hall above them (their outer back halves open north); the others open south. */
+const HALL_ABOVE = new Set<number>([0, 4]);
+/** Where the dividing wall of a split row stands, or null if the row is not split. */
+export function splitX(row: number, west: boolean, outer: boolean): number | null {
+  if (!(SPLIT_ROWS as readonly number[]).includes(row)) return null;
+  if (outer) return west ? 18 : W - 1 - 18;
+  const f = frontX(row, true);
+  const m = Math.floor((BACK_X0 + f) / 2);
+  return west ? m : W - 1 - m;
+}
 /** The corner showrooms now line up with the walkway wall. */
 const SHOW_X0 = WALK_X0;
 const SHOW_X1 = WALK_X1;
@@ -89,13 +104,12 @@ export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonl
 export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: string; type: "shop" | "service" | "office" }> = [
   // as on the approved plan: west SHADOW SPACE, for rent, BANK, for rent, ELECTRONICS showroom; east RESTAURANT, three for rent, FURNITURE showroom
   // seven units a side now (indexes 0-6 west, 7-13 east); occupied ones toward the street, vacant ones toward the back
-  // eight inner units a side (indexes 0-7 west, 8-15 east); occupied ones toward the street, vacant ones toward the back
-  // twelve inner units a side (0-11 west, 12-23 east); occupied ones toward the street
-  { index: 9, id: "01-pablo-corp-real-estate", name: "Shadow Space", type: "office" },
-  { index: 10, id: "01-banco-ombra", name: "Banco Ombra", type: "service" },
-  { index: 11, id: "01-electronics", name: "Electronics", type: "shop" },
-  { index: 22, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
-  { index: 23, id: "01-furniture", name: "Furniture", type: "shop" },
+  // eight inner units a side (0-7 west, 8-15 east); occupied ones toward the street
+  { index: 5, id: "01-pablo-corp-real-estate", name: "Shadow Space", type: "office" },
+  { index: 6, id: "01-banco-ombra", name: "Banco Ombra", type: "service" },
+  { index: 7, id: "01-electronics", name: "Electronics", type: "shop" },
+  { index: 14, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
+  { index: 15, id: "01-furniture", name: "Furniture", type: "shop" },
 ];
 /** Businesses that now live in the lobby; their old suites upstairs are drawn vacant. */
 export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
@@ -106,6 +120,9 @@ export const suiteKey = (id: string) => `suite:${id}`;
 export function suiteDoors(id: string, x: number, doorY: number, locked = false, horizontal = false, half = DOOR_HALF): SimProp[] {
   return Array.from({ length: half * 2 + 1 }, (_, k): SimProp => ({ id: `slide-${id}-${k}`, kind: "glass-door", sprite: horizontal ? "slidedoor-h" : "slidedoor-v", x: horizontal ? x - half + k : x, y: horizontal ? doorY : doorY - half + k, solid: true, interaction: "door", open: false, auto: true, ...(locked ? { lock: { method: "keycard" as const, key: suiteKey(id) } } : {}) }));
 }
+
+/** A lit store sign over a suite's door, with the business's name (not solid: it hangs above you). */
+export const nameSign = (u: UnitGeom, id: string, type: string, name: string): SimProp => ({ id: `namesign-${id}`, kind: "sign", sprite: `namesign-${u.face}-${type}-${name}`, x: u.doorX, y: u.doorY, solid: false });
 
 export type UnitGeom = { index: number; west: boolean; outer: boolean; /** which way the door faces out of the suite */ face: "e" | "w" | "n" | "s"; x0: number; x1: number; y0: number; y1: number; doorX: number; doorY: number };
 /**
@@ -121,16 +138,31 @@ export function unitGeom(index: number, edges: readonly number[] = UPPER_EDGES):
     const row = index % per;
     const y0 = rows[row][0] + 1, y1 = rows[row][1] - 1;
     const f = frontX(row, west);
-    return { index, west, outer: false, face: west ? "e" : "w", x0: west ? BACK_X0 + 1 : f + 1, x1: west ? f - 1 : BACK_X1 - 1, y0, y1, doorX: f, doorY: Math.floor((y0 + y1) / 2) };
+    // a split row keeps its front half on the main walkway; the back half is its own suite (below)
+    const m = splitX(row, west, false);
+    return { index, west, outer: false, face: west ? "e" : "w", x0: west ? (m ?? BACK_X0) + 1 : f + 1, x1: west ? f - 1 : (m ?? BACK_X1) - 1, y0, y1, doorX: f, doorY: Math.floor((y0 + y1) / 2) };
   }
   if (index < 4 * per) {
     const k = index - 2 * per;
     const west = k < per;
     const row = k % per;
     const y0 = rows[row][0] + 1, y1 = rows[row][1] - 1;
-    return { index, west, outer: true, face: west ? "e" : "w", x0: west ? 1 : OUTER_X1 + 1, x1: west ? OUTER_X0 - 1 : W - 2, y0, y1, doorX: west ? OUTER_X0 : OUTER_X1, doorY: Math.floor((y0 + y1) / 2) };
+    const m = splitX(row, west, true);
+    return { index, west, outer: true, face: west ? "e" : "w", x0: west ? (m ?? 0) + 1 : OUTER_X1 + 1, x1: west ? OUTER_X0 - 1 : (m ?? W - 1) - 1, y0, y1, doorX: west ? OUTER_X0 : OUTER_X1, doorY: Math.floor((y0 + y1) / 2) };
   }
-  const h = hSuites(edges)[index - 4 * per] ?? hSuites(edges)[0];
+  // the back halves of the split rows: inner ones open onto the service walkway, outer ones onto the hall beside them
+  const backs = SPLIT_ROWS.flatMap((row) => [true, false].flatMap((west) => [false, true].map((outer) => ({ row, west, outer }))));
+  if (index < 4 * per + backs.length) {
+    const { row, west, outer } = backs[index - 4 * per];
+    const [r0, r1] = rows[row];
+    const y0 = r0 + 1, y1 = r1 - 1;
+    const m = splitX(row, west, outer)!;
+    if (!outer) return { index, west, outer: false, face: west ? "w" : "e", x0: west ? BACK_X0 + 1 : m + 1, x1: west ? m - 1 : BACK_X1 - 1, y0, y1, doorX: west ? BACK_X0 : BACK_X1, doorY: Math.floor((y0 + y1) / 2) };
+    const x0 = west ? 1 : m + 1, x1 = west ? m - 1 : W - 2;
+    const north = HALL_ABOVE.has(row);
+    return { index, west, outer: true, face: north ? "n" : "s", x0, x1, y0, y1, doorX: Math.floor((x0 + x1) / 2), doorY: north ? r0 : r1 };
+  }
+  const h = hSuites(edges)[index - 4 * per - backs.length] ?? hSuites(edges)[0];
   return { index, west: false, outer: true, face: h.face, x0: h.x0, x1: h.x1, y0: h.y0, y1: h.y1, doorX: h.doorX, doorY: h.doorY };
 }
 /** The step from a suite's door into the suite, and along the door's wall. */
@@ -144,6 +176,13 @@ export function glassFrontAt(x: number, y: number, lobby: boolean): "v" | "h" | 
   const edges = lobby ? LOBBY_EDGES : UPPER_EDGES;
   const y0 = edges[0], y1 = edges[edges.length - 1];
   if ((x === OUTER_X0 || x === OUTER_X1) && y > y0 && y < y1 && !inMidHall(y)) return "v";
+  // the back halves' fronts: on the service walkway (inner) and on the halls (outer)
+  for (const [k, [a, b]] of rowsOf(edges).entries()) {
+    if (!(SPLIT_ROWS as readonly number[]).includes(k)) continue;
+    if ((x === BACK_X0 || x === BACK_X1) && y > a && y < b) return "v";
+    const hy = HALL_ABOVE.has(k) ? a : b;
+    if (y === hy && ((x > 0 && x < 18) || (x > W - 1 - 18 && x < W - 1))) return "h";
+  }
   const fw = frontAtY(y, true, edges), fe = frontAtY(y, false, edges);
   if ((x === fw || x === fe) && !rowsOf(edges).some(([a, b]) => y === a || y === b)) return "v";
   if ((y === BACK.wall2 || y === SOUTH_HALL_Y1) && hSuites(edges).some((h) => h.doorY === y && x > h.x0 && x < h.x1)) return "h";
@@ -182,6 +221,8 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
     for (let x = 0; x <= fw; x++) if (x <= OUTER_X0 || x >= BACK_X0) set(x, e, "#");
     for (let x = fe; x < W; x++) if (x <= BACK_X1 || x >= OUTER_X1) set(x, e, "#");
   }
+  // the walls that cut the split rows front to back
+  rowsOf(edges).forEach(([a, b], k) => { for (const west of [true, false]) for (const outer of [false, true]) { const m = splitX(k, west, outer); if (m !== null) for (let y = a; y <= b; y++) set(m, y, "#"); } });
   // the south row: its front wall on the south hall and the walls between its suites (the lobby keeps its middle open)
   for (const h of hSuites(edges)) {
     for (let x = h.x0 - 1; x <= h.x1 + 1; x++) set(x, h.doorY, "#");
@@ -303,6 +344,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       props.push({ id: `sign-${u.slotId}-${dy}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true, ...(u.business ? {} : { interaction: "forrent" as const }) });
     }
     props.push(...suiteDoors(u.slotId, u.doorX, u.doorY, !u.business, u.face === "n" || u.face === "s", doorHalf(u)));
+    if (u.business) props.push(nameSign(u, u.slotId, u.business.type, u.business.name));
     if (u.business?.name === "Lumen Care Clinic") {
       // the recovery bed: where you wake after passing out (not solid, so you can step out of it)
       props.push({ id: `bed-${u.slotId}-clinic`, kind: "bed", sprite: "bed-hostel", x: CLINIC_SPAWN.x, y: CLINIC_SPAWN.y, solid: false });
@@ -318,7 +360,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     if (u.business && (u.face === "n" || u.face === "s")) {
       // a small suite on an east-west wall: just the counter and the keeper behind it
       npcs.push({ id: `shop:${u.business.id}`, displayName: u.business.name, x: u.doorX, y: u.doorY + inward(u)[1] * KEEPER_DEPTH, businessId: u.business.id, type: u.business.type, name: u.business.name });
-    } else if (u.business && u.y1 - u.y0 < OFFICE.width + 2) {
+    } else if (u.business && (u.y1 - u.y0 < OFFICE.width + 2 || u.x1 - u.x0 < 32)) {
       // a half-height suite: no room for a back office, just the counter and the keeper
       npcs.push({ id: `shop:${u.business.id}`, displayName: u.business.name, x: u.doorX + inward(u)[0] * KEEPER_DEPTH, y: u.doorY, businessId: u.business.id, type: u.business.type, name: u.business.name });
     } else if (u.business) {

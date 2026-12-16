@@ -57,7 +57,7 @@ describe("Shadow Tower simulation data", () => {
     expect("directory" in SHADOW_TOWER).toBe(false);
     expect("marketplace" in SHADOW_TOWER).toBe(false);
 
-    const unitEight = SHADOW_TOWER.slots.find(({ id }) => id === "02-17");
+    const unitEight = SHADOW_TOWER.slots.find(({ id }) => id === "02-19");
     expect(SHADOW_TOWER.businesses.find(({ name }) => name === "Public Lockers")?.slotId).toBe(unitEight?.id);
     expect(unitEight?.owner.kind).toBe("npc");
     expect(SHADOW_TOWER.slots.every((slot) => slot.sizeSqM > 0 && slot.rentFiatPerDay > 0 && slot.buyPriceFiat > 0)).toBe(true);

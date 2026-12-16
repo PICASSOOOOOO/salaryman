@@ -1,4 +1,4 @@
-import { MID_HALL, PLATE, frontAtY, frontX, hSuiteRects, rowsOf } from "./tower-floors";
+import { MID_HALL, PLATE, frontAtY, frontX, hSuiteRects, rowsOf, splitX } from "./tower-floors";
 import { BACK } from "./core";
 
 /**
@@ -32,7 +32,14 @@ export function roomAt(x: number, y: number, edges: readonly number[] = EDGES): 
   // service walkway between the rows
   if (west ? tx > outerX0 && tx < backX0 : tx > backX1 && tx < outerX1) return { id: `${s}-service`, x0: west ? outerX0 : backX1, x1: west ? backX0 : outerX1, y0: top, y1: bottom };
   const outer = west ? tx <= outerX0 : tx >= outerX1;
-  if (outer) return { id: `${s}o${row}${tx === outerX0 || tx === outerX1 ? "-door" : ""}`, x0: west ? 0 : outerX1, x1: west ? outerX0 : width, y0: r0, y1: r1 };
+  // a split row: the back half is its own room
+  const m = row >= 0 ? splitX(row, west, outer) : null;
+  if (m !== null && (west ? tx < m : tx > m)) {
+    if (outer) return { id: `${s}ob${row}`, x0: west ? 0 : m, x1: west ? m : width, y0: r0, y1: r1 };
+    return { id: `${s}b${row}${tx === backX0 || tx === backX1 ? "-door" : ""}`, x0: west ? backX0 : m, x1: west ? m : backX1, y0: r0, y1: r1 };
+  }
+  if (outer) return { id: `${s}o${row}${tx === outerX0 || tx === outerX1 ? "-door" : ""}`, x0: west ? (m ?? 0) : outerX1, x1: west ? outerX0 : (m ?? width), y0: r0, y1: r1 };
+  if (m !== null) return { id: `${s}${row}${tx === fw || tx === fe ? "-door" : ""}`, x0: west ? m : fe, x1: west ? fw : m, y0: r0, y1: r1 };
   return { id: `${s}${row}${tx === fw || tx === fe ? "-door" : ""}`, x0: west ? backX0 : fe, x1: west ? fw : backX1, y0: r0, y1: r1 };
 }
 
@@ -41,7 +48,9 @@ export function plateRooms(edges: readonly number[] = EDGES): Array<{ x0: number
   const { width, backWall, frontWall, outerX0, backX0, backX1, outerX1 } = PLATE;
   const out = [{ x0: BACK.x0, x1: BACK.x1, y0: 0, y1: backWall }, { x0: BACK.x0, x1: BACK.x1, y0: backWall, y1: frontWall }];
   for (const [k, [y0, y1]] of rowsOf(edges).entries()) {
-    out.push({ x0: 0, x1: outerX0, y0, y1 }, { x0: backX0, x1: frontX(k, true), y0, y1 }, { x0: frontX(k, false), x1: backX1, y0, y1 }, { x0: outerX1, x1: width, y0, y1 });
+    const mo = splitX(k, true, true), mi = splitX(k, true, false), eo = splitX(k, false, true), ei = splitX(k, false, false);
+    if (mo === null || mi === null || eo === null || ei === null) out.push({ x0: 0, x1: outerX0, y0, y1 }, { x0: backX0, x1: frontX(k, true), y0, y1 }, { x0: frontX(k, false), x1: backX1, y0, y1 }, { x0: outerX1, x1: width, y0, y1 });
+    else out.push({ x0: 0, x1: mo, y0, y1 }, { x0: mo, x1: outerX0, y0, y1 }, { x0: backX0, x1: mi, y0, y1 }, { x0: mi, x1: frontX(k, true), y0, y1 }, { x0: frontX(k, false), x1: ei, y0, y1 }, { x0: ei, x1: backX1, y0, y1 }, { x0: outerX1, x1: eo, y0, y1 }, { x0: eo, x1: width, y0, y1 });
   }
   for (const r of hSuiteRects(edges === PLATE.lobbyEdges)) out.push({ x0: r.x0 - 1, x1: r.x1 + 1, y0: Math.min(r.y0, r.doorY) - (r.doorY < r.y0 ? 0 : 1), y1: Math.max(r.y1, r.doorY) + (r.doorY > r.y1 ? 0 : 1) });
   return out;

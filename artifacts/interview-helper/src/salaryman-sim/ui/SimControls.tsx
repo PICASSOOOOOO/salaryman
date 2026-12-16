@@ -141,8 +141,8 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
   return (
     <div
       data-testid="panel-pockets"
-      className="pointer-events-auto absolute right-4 z-20 sm:right-8"
-      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: 132, height: 118 }}
+      className="pointer-events-auto z-20"
+      style={{ position: "absolute", right: 18, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: 132, height: 118 }}
     >
       {/* a loose cluster: the primary slot big at the corner, the secondary perched up on its shoulder, the case off to the side */}
       <button
@@ -150,8 +150,8 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
         data-testid="button-suitcase"
         aria-label="SUITCASE"
         onPointerDown={(e) => { e.preventDefault(); onSuitcase?.(); }}
-        className="absolute grid h-11 w-11 touch-none place-items-center rounded-full"
-        style={{ right: 80, bottom: 2, background: "#000", boxShadow: "inset 0 0 0 44px #000", border: `2px solid ${amber}`, color: amber }}
+        className="grid h-11 w-11 touch-none place-items-center rounded-full"
+        style={{ position: "absolute", right: 80, bottom: 2, background: "#000", boxShadow: "inset 0 0 0 44px #000", border: `2px solid ${amber}`, color: amber }}
       >{Icon.case}</button>
       {(["SECONDARY", "PRIMARY"] as const).map((slot) => {
         const i = slot === "PRIMARY" ? 0 : 1;
@@ -165,8 +165,8 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
             data-testid={`pockets-slot-${slot.toLowerCase()}`}
             aria-label={item ?? `${slot.toLowerCase()} slot, empty`}
             onPointerDown={(e) => { e.preventDefault(); onPick(i); }}
-            className="absolute grid touch-none select-none place-items-center rounded-full"
-            style={{ ...(i === 0 ? { right: 0, bottom: 0 } : { right: 44, bottom: 60 }), width: size, height: size, background: "#000", backgroundColor: "#000", border: `2px solid ${on ? "#fff0c6" : amber}`, color: on ? "#fff0c6" : amber, boxShadow: `inset 0 0 0 ${size}px #000${on ? ", 0 0 10px rgba(255,240,198,.35)" : ""}` }}
+            className="grid touch-none select-none place-items-center rounded-full"
+            style={{ position: "absolute", ...(i === 0 ? { right: 0, bottom: 0 } : { right: 44, bottom: 60 }), width: size, height: size, background: "#000", backgroundColor: "#000", border: `2px solid ${on ? "#fff0c6" : amber}`, color: on ? "#fff0c6" : amber, boxShadow: `inset 0 0 0 ${size}px #000${on ? ", 0 0 10px rgba(255,240,198,.35)" : ""}` }}
           >
             {pocketIcon(item)}
           </button>

@@ -32,16 +32,16 @@ const FLOOR_SEEDS: FloorSeed[] = [
     id: "02",
     tenants: [
       { id: "common-table-67", name: "Common Table 67", type: "shop" },
-      { id: "lumen-care-clinic", name: "Lumen Care Clinic", type: "service", at: 3 },
-      { id: "third-shift-pharmacy", name: "Third Shift Pharmacy", type: "shop", at: 15 },
+      { id: "lumen-care-clinic", name: "Lumen Care Clinic", type: "service", at: 2 },
+      { id: "third-shift-pharmacy", name: "Third Shift Pharmacy", type: "shop", at: 10 },
       { id: "banco-ombra", name: "Banco Ombra", type: "service" },
       { id: "pablo-corp-real-estate", name: "Pablo Corp Real Estate", type: "office" },
       { id: "fish", name: "Fish", type: "shop" },
       { id: "furniture", name: "Furniture", type: "shop" },
       { id: "mender-9-terminal-works", name: "Mender-9 Terminal Works", type: "service" },
       // critical services consolidated low in the building (user, Dec 16): beds and lockers sit with the clinic and pharmacy
-      { id: "hostel", name: "Hostel", type: "service", at: 4 },
-      { id: "public-lockers", name: "Public Lockers", type: "service", at: 16 },
+      { id: "hostel", name: "Hostel", type: "service", at: 1 },
+      { id: "public-lockers", name: "Public Lockers", type: "service", at: 18 },
     ],
   },
   {
