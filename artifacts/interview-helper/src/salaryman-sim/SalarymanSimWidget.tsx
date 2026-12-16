@@ -39,6 +39,8 @@ import { meets, PLAYER_START_STATS } from "./data/stats";
 import { PASS_OUT_LOCK_MS } from "./data/economy";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
+import { IDLE_GRACE_MS } from "./data/economy";
+import { hush, moodFor, murmur, voiceFor } from "./audio/murmur";
 import { STATION, radioLoudness } from "./data/radio";
 import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
@@ -329,6 +331,12 @@ export default function SalarymanSimWidget() {
   floorIdRef.current = floorId;
   const lastStaminaChangeTick = useRef(0);
   const lastPlayerMoveTick = useRef(0);
+  const lastInputAt = useRef(Date.now());
+  useEffect(() => {
+    const touch = () => { lastInputAt.current = Date.now(); };
+    for (const ev of ["keydown", "pointerdown", "pointermove", "wheel", "touchstart"]) window.addEventListener(ev, touch, { passive: true });
+    return () => { for (const ev of ["keydown", "pointerdown", "pointermove", "wheel", "touchstart"]) window.removeEventListener(ev, touch); };
+  }, []);
   const lastRestTick = useRef(0);
   const lastStepSoundTick = useRef(0);
 
@@ -381,13 +389,16 @@ export default function SalarymanSimWidget() {
     }
     let offset = 0;
     setTypedText("");
+    // the line is murmured (voices from the murmur lab) and the text types at the same pace
+    const voiceId = panel.portrait === "Reception" ? "lobby-receptionist" : panel.portrait === "Security" ? "lobby-security-west" : `portrait:${panel.portrait}`;
+    const seconds = murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood));
+    const perChar = Math.max(24, Math.min(90, seconds > 0 ? (seconds * 1000) / Math.max(1, panel.script.length) : 24));
     const timer = window.setInterval(() => {
       offset = Math.min(panel.script.length, offset + 1);
       setTypedText(panel.script.slice(0, offset));
-      if (offset % 2 === 0 && /\S/.test(panel.script[offset - 1] ?? "")) sfx.blip(panel.portrait === "Reception" ? 1.25 : panel.portrait === "Security" ? 0.8 : 1);
       if (offset >= panel.script.length) window.clearInterval(timer);
-    }, 24);
-    return () => window.clearInterval(timer);
+    }, perChar);
+    return () => { window.clearInterval(timer); hush(); };
   }, [panel]);
 
   useEffect(() => {
@@ -518,10 +529,15 @@ export default function SalarymanSimWidget() {
           }
         }
         const moved = events.some((event) => event.type === "moved" && event.entityId === PLAYER_ID);
+        // left alone in the browser, standing around: you slowly wear down and eventually pass out at the clinic.
+        // Resting on a bench or in a bed, or logging off, does not.
+        const idleDrain = !moved && Date.now() - lastInputAt.current > IDLE_GRACE_MS && playerEntity.pose !== "sit";
         if (moved) {
           lastPlayerMoveTick.current = current.tick;
           if (current.tick - lastStepSoundTick.current >= 14 && !current.entities.get(PLAYER_ID)?.sneaking) { lastStepSoundTick.current = current.tick; const me = current.entities.get(PLAYER_ID); sfx.step(me ? surfaceAt(current.floor, Math.round(me.x), Math.round(me.y)) : "tile"); }
-          if (current.tick - lastStaminaChangeTick.current >= (current.entities.get(PLAYER_ID)?.running ? TICKS_PER_QUARTER_SPENT / 2 : TICKS_PER_QUARTER_SPENT)) {
+        }
+        if (moved || idleDrain) {
+          if (current.tick - lastStaminaChangeTick.current >= (current.entities.get(PLAYER_ID)?.running && moved ? TICKS_PER_QUARTER_SPENT / 2 : TICKS_PER_QUARTER_SPENT)) {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
             lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);

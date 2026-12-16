@@ -49,3 +49,6 @@ export function accrueInterest(debt: number, aprBps: number, hours = 1) {
 
 /** Sitting with no work done restores one quarter heart every 30 seconds (the sim runs 60 ticks a second). */
 export const TICKS_PER_QUARTER_RESTED = 60 * 30;
+
+/** Standing idle in the browser this long (real time, no input) starts wearing stamina down. A bed or bench rest, or logging off, never does. */
+export const IDLE_GRACE_MS = 10 * 60 * 1000;

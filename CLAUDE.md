@@ -131,6 +131,11 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Floors are customizable:** walls, doors, furniture, desks and equipment, all bought from shops or built by NPCs or people who want jobs there.
 - **A work system:** only the basics are built by us (design and work loop). NPCs build out the rest.
 
+### Sim design decisions (user, Dec 16, part 5)
+- **Murmur voices:** speech to NPCs and other players is murmured (the SALARYMAN murmur lab artifact: pitch, speed, timbre and mood per voice). Built for NPC dialogue; proximity chatter and player-to-player voice still to do.
+- **Intro:** it loops every time until the building is complete, then becomes a one-time intro (flip `INTRO_LOOPS_UNTIL_BUILDING_COMPLETE`). A short prologue (the story before the lobby doors) plays first.
+- **Bed:** once in the server the player is tied to their bed. Idle in the browser for 10 minutes, standing, and stamina wears down until they pass out at the clinic. Logging off, or resting in a bed or on a bench, never does. (Idle drain built.) Still to do: on returning, the player wakes in their bed and pays their bill to move from the bed back into the building.
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.

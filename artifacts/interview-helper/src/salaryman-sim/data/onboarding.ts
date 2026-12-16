@@ -48,6 +48,8 @@ export const ONBOARDING_KIT: Dialogue = {
   },
 };
 
+/** The intro plays every time until the building is complete; flip this to false at release to make it a one-time intro. */
+export const INTRO_LOOPS_UNTIL_BUILDING_COMPLETE = true;
 export const SEEN_INTRO_KEY = "salaryman.sim.seenIntro";
 export const hasSeenIntro = (s: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): boolean => {
   try { return s?.getItem(SEEN_INTRO_KEY) === "1"; } catch { return false; }
@@ -55,3 +57,14 @@ export const hasSeenIntro = (s: Pick<Storage, "getItem"> | undefined = globalThi
 export const markIntroSeen = (s: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void => {
   try { s?.setItem(SEEN_INTRO_KEY, "1"); } catch { /* private mode */ }
 };
+
+/** Whether the intro plays now: always while it loops, otherwise only for a player who has never seen it. */
+export const shouldPlayIntro = (s: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): boolean =>
+  INTRO_LOOPS_UNTIL_BUILDING_COMPLETE || !hasSeenIntro(s);
+
+/** The story before the building: how the player ends up at the lobby doors. */
+export const ONBOARDING_PROLOGUE: readonly string[] = [
+  "The server took you in at the bottom of the night.",
+  "No home, no desk, a name on a list somewhere in Pablo Corp.",
+  "Ahead of you, Shadow Tower. The lights are on. The doors are not locked.",
+];

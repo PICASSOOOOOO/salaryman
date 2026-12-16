@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { LOOKS } from "../render/LobbyScene3D";
 import { PersonPreview3D } from "../render/PersonPreview3D";
 import { DialogueScene } from "./DialogueScene";
-import { ONBOARDING_INTRO, ONBOARDING_KIT, hasSeenIntro, markIntroSeen } from "../data/onboarding";
+import { ONBOARDING_INTRO, ONBOARDING_KIT, ONBOARDING_PROLOGUE, hasSeenIntro, markIntroSeen, shouldPlayIntro } from "../data/onboarding";
 import type { Dialogue } from "../data/dialogues";
 import { PLAYER_START_STATS } from "../data/stats";
 import { sfx } from "../audio/sfx";
 import type { Employment } from "../data/employment";
 
 type Character = "boy" | "girl";
-type Phase = "intro" | "choose" | "work" | "kit";
+type Phase = "prologue" | "intro" | "choose" | "work" | "kit";
 const amber = "#ffb347";
 
 function useTyped(text: string) {
@@ -49,7 +49,7 @@ const CARD: Record<Character, { name: string; line: string }> = {
 /** First thing a player sees: registration at Reception, then pick who walks into the tower. Same 3D ASCII look as the game. */
 export function Onboarding({ onChoose, employments = [] }: { onChoose: (c: Character, e: Employment | null) => void; employments?: Employment[] }) {
   const [returning] = useState(() => hasSeenIntro());
-  const [phase, setPhase] = useState<Phase>(() => (hasSeenIntro() ? "choose" : "intro"));
+  const [phase, setPhase] = useState<Phase>(() => (shouldPlayIntro() ? "prologue" : "choose"));
   const [pick, setPick] = useState<Character>("boy");
   const [chosen, setChosen] = useState<Character | null>(null);
   const [job, setJob] = useState<Employment | null>(null);
@@ -57,6 +57,16 @@ export function Onboarding({ onChoose, employments = [] }: { onChoose: (c: Chara
 
   const wrap = "salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono";
 
+  if (phase === "prologue") {
+    return (
+      <main data-testid="salaryman-sim-intro" className={wrap}>
+        <div data-testid="panel-prologue" className="mx-auto max-w-md space-y-4 p-6 font-mono text-sm leading-relaxed text-[#ffb347]">
+          {ONBOARDING_PROLOGUE.map((line) => <p key={line}>{line}</p>)}
+          <button type="button" data-testid="button-prologue-continue" onClick={() => setPhase("intro")} className="min-h-11 w-full border border-[#ffb347] bg-black px-3 tracking-[0.25em]">WALK IN</button>
+        </div>
+      </main>
+    );
+  }
   if (phase === "intro") return <main data-testid="salaryman-sim-intro" className={wrap}><Scripted script={ONBOARDING_INTRO} done={() => setPhase("choose")} /></main>;
   if (phase === "work" && chosen) {
     const next = (e: Employment | null) => { sfx.click(); setJob(e); if (returning) finish(chosen, e); else setPhase("kit"); };

@@ -2422,5 +2422,13 @@
     "changes": [
       "SALARYMAN: build out your suite (walls, doors, desks, chairs, plants), saved"
     ]
+  },
+  {
+    "version": "v29.9",
+    "date": "2026-12-16",
+    "commitHash": "6d76322b153b3f27397eb2888c282738ae2a0171",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
