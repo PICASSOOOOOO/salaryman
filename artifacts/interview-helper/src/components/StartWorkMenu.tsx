@@ -6,6 +6,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  Settings as SettingsIcon,
   X,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
@@ -248,6 +249,30 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
               buttonClassName="relative inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded border border-black/15 bg-white px-1.5 text-black transition-colors hover:bg-black/5"
               iconClassName="h-4 w-4"
             />
+          )}
+          {isAuthenticated && (
+            <>
+              <button
+                type="button"
+                className="start-work-button start-work-button--icon"
+                aria-label="Fiat balance and payments"
+                title="Fiat balance and payments"
+                data-testid="header-fiat-button"
+                onClick={() => navigate("/wallet")}
+              >
+                <span aria-hidden="true" className="start-work-fiat-mark">ƒ</span>
+              </button>
+              <button
+                type="button"
+                className="start-work-button start-work-button--icon"
+                aria-label="Settings"
+                title="Settings"
+                data-testid="header-settings-button"
+                onClick={() => navigate("/settings")}
+              >
+                <SettingsIcon aria-hidden="true" />
+              </button>
+            </>
           )}
           {open && createPortal(
             <div className="workspace-menu-layer" data-testid="workspace-navigation-menu-layer">

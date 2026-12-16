@@ -462,7 +462,7 @@
   .workspace-overview {
     position: fixed;
     z-index: 45;
-    inset: calc(3.5rem + env(safe-area-inset-top, 0px)) 0 0 0;
+    inset: calc(var(--mobile-nav-h, 3.5rem) + env(safe-area-inset-top, 0px)) 0 0 0;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-content: start;
@@ -488,6 +488,11 @@
     letter-spacing: 0.04em;
     text-align: center;
     text-transform: uppercase;
+  }
+
+  .workspace-overview-tile.is-empty {
+    border-style: dashed;
+    opacity: 0.55;
   }
 
   .workspace-overview-tile.is-current {

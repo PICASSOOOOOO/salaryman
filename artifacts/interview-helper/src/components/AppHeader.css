@@ -412,3 +412,70 @@
     padding: 0.22rem;
   }
 }
+.start-work-button--icon {
+  min-width: 2.25rem;
+  padding: 0 0.5rem;
+  justify-content: center;
+}
+
+.start-work-button--icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.start-work-fiat-mark {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* The Ƒ and settings buttons stay visible on phones (icon only). */
+.start-work-button.start-work-button--icon > svg:last-of-type {
+  display: block;
+}
+
+.start-work-button.start-work-button--icon > .start-work-fiat-mark {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+}
+
+/* Phones: logo on the left, name above, then the version badge and the credit line under it. */
+@media (max-width: 480px) {
+  .app-brand {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 0.4rem;
+    row-gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .app-brand-logo {
+    grid-row: 1 / span 2;
+  }
+
+  .app-brand-name {
+    overflow: visible;
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    text-overflow: clip;
+  }
+
+  .app-brand-meta {
+    max-width: none;
+    gap: 0.2rem;
+  }
+
+  .app-powered-by {
+    overflow: visible;
+    font-size: 0.4rem;
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+}

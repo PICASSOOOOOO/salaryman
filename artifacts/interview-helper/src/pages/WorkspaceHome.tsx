@@ -744,9 +744,23 @@ export default function WorkspaceHome() {
 
       {isMobile && overview && (
         <section className="workspace-overview" aria-label="All widgets" data-testid="workspace-overview">
-          {slots.map((path, index) => {
+          {Array.from({ length: Math.max(9, slots.length) }, (_, index) => {
+            const path = slots[index] ?? null;
             const feature = path ? featureByPath.get(path) : undefined;
             const Icon = feature?.icon ?? Plus;
+            if (index >= slots.length) {
+              return (
+                <button
+                  key={`overview-${index}`}
+                  type="button"
+                  className="workspace-overview-tile is-empty"
+                  onClick={() => { setOverview(false); openFeaturePicker(); }}
+                  aria-label="Add a feature"
+                >
+                  <Plus aria-hidden="true" />
+                </button>
+              );
+            }
             return (
               <button
                 key={`overview-${index}`}
