@@ -778,6 +778,32 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
       }
     });
+    // ---- ceilings: the camera looks down through the ceiling of the room you are in, and nowhere else ----
+    // every other room on the plate has a black lid at wall height, so what is inside stays unseen; the lid over the
+    // room you walk into fades away like lifting fog
+    const roofs: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; r: { x0: number; x1: number; y0: number; y1: number } }> = [];
+    if (W === PLATE.width && H === PLATE.height && floorRows.length) {
+      const lobbyPlan = floorRows[H - 1]?.[Math.floor(W / 2)] === ".";
+      const edges = lobbyPlan ? PLATE.lobbyEdges : PLATE.upperEdges;
+      const rects: Array<{ x0: number; x1: number; y0: number; y1: number }> = [
+        { x0: 0, x1: W, y0: 0, y1: PLATE.backWall },
+        { x0: 0, x1: W, y0: PLATE.backWall, y1: PLATE.frontWall },
+      ];
+      for (let k = 0; k < edges.length - 1; k++) {
+        const show = lobbyPlan && k === edges.length - 2;
+        const wx0 = show ? PLATE.showX0 : PLATE.walkX0, wx1 = show ? PLATE.showX1 : PLATE.walkX1;
+        rects.push({ x0: 0, x1: wx0, y0: edges[k], y1: edges[k + 1] }, { x0: wx1, x1: W, y0: edges[k], y1: edges[k + 1] });
+      }
+      for (const r of rects) {
+        const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 1, depthWrite: true });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0 + 1, r.y1 - r.y0 + 1), mat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set((r.x0 + r.x1 + 1) / 2, WALL_H + 0.06, (r.y0 + r.y1 + 1) / 2);
+        mesh.renderOrder = 5;
+        scene.add(mesh);
+        roofs.push({ mesh, mat, r });
+      }
+    }
     // greenery along the north wall (solarpunk) and a neon sign over the lifts
     for (let x = 2; x < W - 2 && !propsRef.current.bright; x += 2) {
       const vine = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4 + Math.random() * 0.3, 0), mat(0x2c8f45, 0x0b3a18, 0.6));
@@ -1225,7 +1251,14 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const [a, b, c, d] = roomPlanes;
         a.set(new THREE.Vector3(1, 0, 0), -(rm.x0 - m)); b.set(new THREE.Vector3(-1, 0, 0), rm.x1 + m);
         c.set(new THREE.Vector3(0, 0, 1), -(rm.y0 - m)); d.set(new THREE.Vector3(0, 0, -1), rm.y1 + m);
-        renderer.clippingPlanes = roomPlanes;
+        // lids over the rooms you are not in (the clipping planes stay off: the lids do the hiding)
+        for (const rf of roofs) {
+          const inside = pl.x >= rf.r.x0 && pl.x <= rf.r.x1 && pl.y >= rf.r.y0 && pl.y <= rf.r.y1;
+          const want = inside ? 0 : 1;
+          rf.mat.opacity += (want - rf.mat.opacity) * Math.min(1, dt * 3);
+          rf.mesh.visible = rf.mat.opacity > 0.02;
+        }
+        void roomPlanes;
       } else renderer.clippingPlanes = [];
       renderer.render(scene, camera);
       renderer.clippingPlanes = [];

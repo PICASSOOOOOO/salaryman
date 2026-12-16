@@ -32,7 +32,7 @@ import { loadSimSettings, saveSimSettings, setPaintLevel } from "./settings";
 import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
-import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
+import { CLINIC_FLOOR_ID, CLINIC_SPAWN, PLATE, isOpenTowerFloor } from "./data/tower-floors";
 import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { sfx } from "./audio/sfx";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
@@ -873,7 +873,13 @@ export default function SalarymanSimWidget() {
         }
         if (current.tick % 4 === 0) {
           setSnapshot(sceneSnapshot(current));
-          { const nb = nearbyLabel(current, playerEntity.x, playerEntity.y); setNearLabel(nb.label); setNearAt(nb.label ? { x: nb.x, y: nb.y } : null); }
+          {
+            const nb = nearbyLabel(current, playerEntity.x, playerEntity.y);
+            // a shop's name floats inside its room, not on the wall line
+            const onFront = [PLATE.walkX0, PLATE.walkX1, PLATE.showX0, PLATE.showX1].includes(nb.x);
+            const lx = onFront ? nb.x + (nb.x < PLATE.width / 2 ? -12 : 12) : nb.x;
+            setNearLabel(nb.label); setNearAt(nb.label ? { x: lx, y: nb.y } : null);
+          }
         }
       },
       render: () => undefined,
