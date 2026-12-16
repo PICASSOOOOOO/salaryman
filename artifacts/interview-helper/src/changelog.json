@@ -3376,5 +3376,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v42.5",
+    "date": "2026-12-16",
+    "commitHash": "e686fdd5fc14a701be3afa89c697147d3b1b4e31",
+    "changes": [
+      "SALARYMAN: ADDRESS BOOK, save any spot and get a waypoint back to it"
+    ]
   }
 ]

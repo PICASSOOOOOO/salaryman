@@ -2018,6 +2018,16 @@ export default function SalarymanSimWidget() {
         onBuyMedicine={buyMedicine}
         onBuyShopItem={buyShopItem}
         onGoTo={(n) => { goTo(n); closePanel(); }}
+        onShowSuite={(id) => {
+          // the suite's door, marked on the map
+          const sl = slotById(id);
+          if (!sl) return;
+          const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
+          setWaypoint({ floorId: sl.floorId, x: u.doorX, y: u.doorY, shop: `SUITE ${id}` });
+          closePanel();
+          flash(sl.floorId === floorId ? `WAYPOINT · SUITE ${id}` : `WAYPOINT · SUITE ${id} · FLOOR ${sl.floorId} (TAKE THE ELEVATOR)`);
+        }}
+        onOpenListing={(id) => { panelRef.current = { type: "forrent", title: `FOR RENT · SUITE ${id}`, slotId: id }; setPanel(panelRef.current); }}
         bankPanel={<BankPanel credit={creditScore} aprBps={aprBpsFromScore(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
         onStartIv={startIv}
       />

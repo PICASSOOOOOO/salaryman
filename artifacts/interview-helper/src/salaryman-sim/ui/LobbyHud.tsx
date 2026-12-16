@@ -118,6 +118,8 @@ type LobbyHudProps = {
   onBuyMedicine?: (id: string) => void;
   onBuyShopItem?: (shop: string, item: string) => void;
   onGoTo?: (tradeName: string) => void;
+  onShowSuite?: (slotId: string) => void;
+  onOpenListing?: (slotId: string) => void;
   /** The Banco Ombra teller panel, rendered by the widget (it owns the bank state). */
   bankPanel?: ReactNode;
   onStartIv?: () => void;
@@ -387,6 +389,8 @@ export function LobbyHud({
   onBuyMedicine,
   onBuyShopItem,
   onGoTo,
+  onShowSuite,
+  onOpenListing,
   bankPanel,
   onStartIv,
 }: LobbyHudProps) {
@@ -512,16 +516,26 @@ export function LobbyHud({
             <div className="space-y-2" data-testid="panel-realestate">
               {suiteLabel && <p className="text-xs">YOU HOLD {suiteLabel}</p>}
               {!suiteLabel && rentable.length === 0 && <p className="text-xs opacity-80">NOTHING FREE RIGHT NOW</p>}
-              {rentable.map((s) => (
-                <div key={s.id} className="grid grid-cols-[1fr_auto_auto] gap-1">
-                  <InlineAction testId={`button-rent-${s.id}`} onClick={() => onRentSuite?.(s.id)}>
-                    RENT {s.id} · {s.sizeSqM} SQ M · ƒ{s.rentFiatPerDay}/DAY
-                  </InlineAction>
-                  <InlineAction testId={`button-buy-${s.id}`} onClick={() => onBuySuite?.(s.id)}>BUY ƒ{s.buyPriceFiat.toLocaleString()}</InlineAction>
-                  <InlineAction testId={`button-tour-${s.id}`} onClick={() => onTourSuite?.(s.id)}>TOUR</InlineAction>
-                </div>
-              ))}
-              {rentable.length > 0 && <p className="text-xs opacity-70">ONE DAY UP FRONT, THEN BY THE HOUR. THREE DAYS BEHIND AND YOU ARE OUT.</p>}
+              {rentable.length > 0 && <p className="text-xs" style={{ color: "#82db93" }}>{rentable.length} SUITES FREE RIGHT NOW. TAP ONE FOR THE FULL LISTING; SHOW ME MARKS IT ON YOUR MAP.</p>}
+              {rentable.map((s) => {
+                const sl = slotById(s.id);
+                const lines = sl ? listingFor(sl) : [];
+                return (
+                  <div key={s.id} className="space-y-1 p-2" style={{ border: "1px solid #3a2c18" }}>
+                    <button type="button" data-testid={`button-listing-${s.id}`} onClick={() => onOpenListing?.(s.id)} className="w-full text-left">
+                      <div className="text-xs tracking-[0.12em]">{lines[0] ?? `SUITE ${s.id}`}</div>
+                      <div className="text-[11px] text-[#e8cfa0]">{lines[1]}</div>
+                      <div className="text-[11px] text-[#c9a46a]">{lines[2]}</div>
+                      <div className="text-[11px]">ƒ{s.rentFiatPerDay}/DAY · LEASE ƒ{leasePrice(s).toLocaleString()}/30 DAYS · BUY ƒ{s.buyPriceFiat.toLocaleString()}</div>
+                    </button>
+                    <div className="grid grid-cols-3 gap-1">
+                      <InlineAction testId={`button-show-${s.id}`} onClick={() => onShowSuite?.(s.id)}>SHOW ME</InlineAction>
+                      <InlineAction testId={`button-tour-${s.id}`} onClick={() => onTourSuite?.(s.id)}>TOUR</InlineAction>
+                      <InlineAction testId={`button-details-${s.id}`} onClick={() => onOpenListing?.(s.id)}>DETAILS</InlineAction>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
           {panel.type === "forrent" && (() => {
@@ -538,6 +552,7 @@ export function LobbyHud({
                     <InlineAction testId="button-forrent-lease" onClick={() => onRentSuite?.(s.id, "lease")}>LEASE · 30 DAYS · ƒ{leasePrice(s).toLocaleString()} UP FRONT · 20% OFF</InlineAction>
                     <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>BUY · ƒ{s.buyPriceFiat.toLocaleString()} · NO RENT, EVER</InlineAction>
                     <InlineAction testId="button-forrent-tour" onClick={() => onTourSuite?.(s.id)}>TOUR · FREE · AN AGENT LETS YOU IN</InlineAction>
+                    <InlineAction testId="button-forrent-show" onClick={() => onShowSuite?.(s.id)}>SHOW ME · MARK IT ON MY MAP</InlineAction>
                   </>
                 )}
               </div>
