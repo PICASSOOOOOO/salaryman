@@ -25,12 +25,15 @@ const UPPER_EDGES = [43, 77, 111, 145, 179, 213, 247, 283] as const;
 export const HIGH_EDGES = LOBBY_EDGES;
 /** Suites a floor holds with a given set of edges: one column each side. */
 export const suitesFor = (edges: readonly number[]) => 2 * (edges.length - 1);
+/** On the ten-suite plan (lobby and high floors) the corner showrooms reach further in than the walkway wall. */
+const SHOW_X0 = 96;
+const SHOW_X1 = 187;
 const COUNTER_DEPTH = 21;
 const KEEPER_DEPTH = 27;
 const COUNTER_HALF = 12;
 
 export const PLATE = {
-  width: W, height: H, walkX0: WALK_X0, walkX1: WALK_X1,
+  width: W, height: H, walkX0: WALK_X0, walkX1: WALK_X1, showX0: SHOW_X0, showX1: SHOW_X1,
   backWall: BACK.wall1, frontWall: BACK.wall2, upperEdges: UPPER_EDGES, lobbyEdges: LOBBY_EDGES,
 } as const;
 
@@ -42,11 +45,12 @@ export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonl
  * the two corner units by the street are showrooms. These shops moved down from the upper floors, whose old suites now stand vacant.
  */
 export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: string; type: "shop" | "service" | "office" }> = [
+  // as on the approved plan: west SHADOW SPACE, for rent, BANK, for rent, ELECTRONICS showroom; east RESTAURANT, three for rent, FURNITURE showroom
+  { index: 0, id: "01-pablo-corp-real-estate", name: "Shadow Space", type: "office" },
+  { index: 2, id: "01-banco-ombra", name: "Banco Ombra", type: "service" },
   { index: 4, id: "01-electronics", name: "Electronics", type: "shop" },
-  { index: 3, id: "01-banco-ombra", name: "Banco Ombra", type: "service" },
-  { index: 2, id: "01-pablo-corp-real-estate", name: "Shadow Space", type: "office" },
+  { index: 5, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
   { index: 9, id: "01-furniture", name: "Furniture", type: "shop" },
-  { index: 8, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
 ];
 /** Businesses that now live in the lobby; their old suites upstairs are drawn vacant. */
 export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
@@ -58,7 +62,9 @@ export function unitGeom(index: number, edges: readonly number[] = UPPER_EDGES):
   const west = index < per;
   const row = index % per;
   const y0 = edges[row] + 1, y1 = edges[row + 1] - 1;
-  return { index, west, x0: west ? 1 : WALK_X1 + 1, x1: west ? WALK_X0 - 1 : W - 2, y0, y1, doorX: west ? WALK_X0 : WALK_X1, doorY: Math.floor((y0 + y1) / 2) };
+  const show = edges === LOBBY_EDGES && row === per - 1;
+  const wx = show ? SHOW_X0 : WALK_X0, ex = show ? SHOW_X1 : WALK_X1;
+  return { index, west, x0: west ? 1 : ex + 1, x1: west ? wx - 1 : W - 2, y0, y1, doorX: west ? wx : ex, doorY: Math.floor((y0 + y1) / 2) };
 }
 
 /** A private office room against a unit's outer wall: walls on the plate, a gap where its door goes. */
@@ -79,16 +85,17 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
   // the corridor's front wall, with one opening to the lobby beside the restrooms
   for (let x = 0; x < W; x++) set(x, BACK.wall2, "#");
   for (let x = BACK.openX0; x <= BACK.openX1; x++) set(x, BACK.wall2, ".");
-  // walkway walls and the thin walls between units
-  for (const wx of [WALK_X0, WALK_X1]) for (let y = BACK.wall2; y < H; y++) set(wx, y, "#");
+  // walkway walls and the thin walls between units; on the ten-suite plan the corner showrooms step in to the show line
+  const showPlan = edges === LOBBY_EDGES;
+  const last = edges[edges.length - 2];
+  for (const wx of [WALK_X0, WALK_X1]) for (let y = BACK.wall2; y < H; y++) if (!showPlan || y <= last) set(wx, y, "#");
+  if (showPlan) for (const sx of [SHOW_X0, SHOW_X1]) for (let y = last; y < H; y++) set(sx, y, "#");
   for (const e of edges) {
-    for (let x = 0; x <= WALK_X0; x++) set(x, e, "#");
-    for (let x = WALK_X1; x < W; x++) set(x, e, "#");
+    const w0 = showPlan && e === last ? SHOW_X0 : WALK_X0, w1 = showPlan && e === last ? SHOW_X1 : WALK_X1;
+    for (let x = 0; x <= w0; x++) set(x, e, "#");
+    for (let x = w1; x < W; x++) set(x, e, "#");
   }
-  for (let row = 0; row < edges.length - 1; row++) {
-    const mid = Math.floor((edges[row] + 1 + edges[row + 1] - 1) / 2);
-    set(WALK_X0, mid, "+"); set(WALK_X1, mid, "+");
-  }
+  for (let i = 0; i < suitesFor(edges); i++) { const u = unitGeom(i, edges); set(u.doorX, u.doorY, "+"); }
   for (const o of offices) {
     for (let x = o.x0; x <= o.x1; x++) { set(x, o.y0, "#"); set(x, o.y1, "#"); }
     for (let y = o.y0; y <= o.y1; y++) { set(o.x0, y, "#"); set(o.x1, y, "#"); }
@@ -106,7 +113,7 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
     for (let i = 0; i < suitesFor(edges); i++) {
       if (lobby && !LOBBY_SHOPS.some((l) => l.index === i)) continue;
       const u = unitGeom(i, edges);
-      const cx = u.west ? WALK_X0 - COUNTER_DEPTH : WALK_X1 + COUNTER_DEPTH;
+      const cx = u.west ? u.doorX - COUNTER_DEPTH : u.doorX + COUNTER_DEPTH;
       for (let y = u.doorY - COUNTER_HALF; y <= u.doorY + COUNTER_HALF; y++) set(cx, y, "R");
     }
   }
@@ -152,7 +159,7 @@ export function wallFixtures(floorId: string, edges: readonly number[]): { props
   const props: SimProp[] = [];
   const restSeats: Array<{ x: number; y: number }> = [];
   const mk = (id: string, kind: string, sprite: string, x: number, y: number, interaction?: SimProp["interaction"]): SimProp => ({ id: `${id}-${floorId}`, kind, sprite, x, y, solid: true, ...(interaction ? { interaction } : {}) });
-  for (const e of edges.slice(1, -1)) {
+  for (const e of edges.slice(1, edges === LOBBY_EDGES ? -2 : -1)) {
     for (const west of [true, false]) {
       const x = west ? WALK_X0 + 1 : WALK_X1 - 1;
       const t = west ? "w" : "e";
@@ -183,7 +190,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   const fixtures = wallFixtures(floorId, UPPER_EDGES);
   props.push(...fixtures.props);
   props.push(...coreMachines(floorId));
-  const restSeats = [...fixtures.restSeats];
+  const restSeats: Array<{ x: number; y: number }> = [...fixtures.restSeats];
   for (const [px, py] of [[WALK_X0 + 1, BACK.wall2 + 2], [WALK_X1 - 1, BACK.wall2 + 2], [WALK_X0 + 1, H - 4], [WALK_X1 - 1, H - 4]]) props.push({ id: `hall-plant-${px}-${py}`, kind: "plant", sprite: "plant-west", x: px, y: py, solid: true });
   props.push(...floorFurnishing(floorId));
   const npcs: TowerFloorNpc[] = [];
@@ -221,7 +228,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       npcs.push({
         id: `shop:${u.business.id}`,
         displayName: u.business.name,
-        x: u.west ? WALK_X0 - KEEPER_DEPTH : WALK_X1 + KEEPER_DEPTH,
+        x: u.west ? u.doorX - KEEPER_DEPTH : u.doorX + KEEPER_DEPTH,
         y: u.doorY,
         businessId: u.business.id,
         type: u.business.type,
@@ -229,6 +236,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       });
     }
   }
+  for (const p of props) if (p.kind === "seating" && !/^(chair|leadchair)-/.test(p.id) && !restSeats.some((r) => r.x === p.x && r.y === p.y)) restSeats.push({ x: p.x, y: p.y });
   const label = SHADOW_TOWER.floors.find((f) => f.id === floorId)?.label ?? `Floor ${Number(floorId)}`;
   const data: FloorData = {
     id: `floor-${floorId}`,

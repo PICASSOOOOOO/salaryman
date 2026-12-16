@@ -62,7 +62,7 @@ const DECORATION_PROPS: SimProp[] = [
   { id: "lobby-directory-front", kind: "directory", sprite: "directory-board", x: MIDX + 14, y: HEIGHT - 20, solid: true, interaction: "directory" },
   { id: "lobby-jobboard", kind: "jobboard", sprite: "jobboard-lobby", x: MIDX - 9, y: HEIGHT - 27, solid: true, interaction: "jobs" },
   { id: "lobby-radio", kind: "radio", sprite: "radio-lobby", x: RADIO_TILE.x, y: RADIO_TILE.y, solid: true, interaction: "radio" },
-  ...[[PLATE.walkX0 + 1, PLATE.frontWall + 2], [PLATE.walkX1 - 1, PLATE.frontWall + 2], [PLATE.walkX0 + 1, HEIGHT - 4], [PLATE.walkX1 - 1, HEIGHT - 4], [MIDX - 9, HEIGHT - 3], [MIDX + 9, HEIGHT - 3]].map(([x, y]): SimProp => ({ id: `plant-hall-${x}-${y}`, kind: "plant", sprite: "plant-west", x, y, solid: true })),
+  ...[[PLATE.walkX0 + 1, PLATE.frontWall + 2], [PLATE.walkX1 - 1, PLATE.frontWall + 2], [PLATE.showX0 + 1, HEIGHT - 4], [PLATE.showX1 - 1, HEIGHT - 4], [MIDX - 9, HEIGHT - 3], [MIDX + 9, HEIGHT - 3]].map(([x, y]): SimProp => ({ id: `plant-hall-${x}-${y}`, kind: "plant", sprite: "plant-west", x, y, solid: true })),
   { id: "seating-bench-west", kind: "seating", sprite: "bench-west", x: 116, y: 142, solid: true },
   { id: "seating-bench-east", kind: "seating", sprite: "bench-east", x: 168, y: 142, solid: true },
 ];
@@ -70,7 +70,7 @@ const DECORATION_PROPS: SimProp[] = [
 export const LOBBY_SHOP_NPCS: TowerFloorNpc[] = LOBBY_SHOPS.map((l) => {
   const u = unitGeom(l.index, PLATE.lobbyEdges);
   const keeperDepth = 27;
-  return { id: `shop:${l.id}`, displayName: l.name, x: u.west ? PLATE.walkX0 - keeperDepth : PLATE.walkX1 + keeperDepth, y: u.doorY, businessId: l.id, type: l.type, name: l.name };
+  return { id: `shop:${l.id}`, displayName: l.name, x: u.west ? u.doorX - keeperDepth : u.doorX + keeperDepth, y: u.doorY, businessId: l.id, type: l.type, name: l.name };
 });
 
 function makeProps(): SimProp[] {
@@ -151,7 +151,7 @@ export const LOBBY_FLOOR_DATA: FloorData = {
   spawn: LOBBY_LAYOUT.spawn,
   rows: makeRows(),
   // benches along the walls and by the core: sit and rest
-  restSeats: [...wall.restSeats, { x: 116, y: 142 }, { x: 168, y: 142 }],
+  restSeats: [...wall.restSeats, { x: 116, y: 142 }, { x: 168, y: 142 }, ...floorFurnishing("01").filter((p) => p.kind === "seating").map((p) => ({ x: p.x, y: p.y }))],
   rooms: [{ id: "lobby", label: "01 · LOBBY", rect: [PLATE.walkX0 + 1, PLATE.frontWall + 1, PLATE.walkX1 - PLATE.walkX0 - 1, HEIGHT - PLATE.frontWall - 2] }],
   props: makeProps(),
 };

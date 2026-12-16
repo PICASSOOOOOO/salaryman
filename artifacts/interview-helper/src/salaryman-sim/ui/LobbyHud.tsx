@@ -36,6 +36,7 @@ const VENDING_ITEMS = [
 ] as const;
 
 type LobbyHudProps = {
+  onSkipLine?: () => void;
   viewQuarter?: number;
   facing?: "n" | "s" | "e" | "w";
   /** A CALLL HOME or PABLO PRIME plan (or admin): payphone calls are free. */
@@ -332,6 +333,7 @@ export function LobbyHud({
   identity = { creditScore: 680, level: 1, faction: "—", race: "—" },
   panel,
   typedText,
+  onSkipLine,
   onReply,
   stats,
   floors,
@@ -428,7 +430,7 @@ export function LobbyHud({
       </div>}
 
       {panel?.type === "dialogue" && (
-        <DialogueScene title={panel.title} portrait={panel.portrait} mood={panel.mood} typedText={typedText} replies={panel.replies} stats={stats} onReply={onReply} onClose={onClosePanel} />
+        <DialogueScene title={panel.title} portrait={panel.portrait} mood={panel.mood} typedText={typedText} fullText={panel.script} onSkip={onSkipLine} replies={panel.replies} stats={stats} onReply={onReply} onClose={onClosePanel} />
       )}
       {panel && panel.type !== "dialogue" && (
         <AsciiFrame

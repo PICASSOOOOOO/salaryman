@@ -645,8 +645,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // tower floors: partitions are waist-high with a neon trim, so the suites read from above
         const low = propsRef.current.bright && !outer;
         // shop fronts on the walkway are glass, full height; the street-side showrooms get a glass front too
-        const shopFront = (x === PLATE.walkX0 || x === PLATE.walkX1) && y > PLATE.frontWall && y < H - 1;
-        const showroom = south && (x < PLATE.walkX0 || x > PLATE.walkX1) && x > 0 && x < row.length - 1;
+        const shopFront = (x === PLATE.walkX0 || x === PLATE.walkX1 || x === PLATE.showX0 || x === PLATE.showX1) && y > PLATE.frontWall && y < H - 1;
+        const showroom = south && (x < PLATE.showX0 || x > PLATE.showX1) && x > 0 && x < row.length - 1;
         // lots of windows along every outer wall for light
         const window_ = outer && !south && (y === 0 || x === 0 || x === row.length - 1) && ((y === 0 ? x : y) % 5 < 3) && (y === 0 || y > PLATE.backWall);
         if (shopFront || showroom || window_) {

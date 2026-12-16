@@ -15,6 +15,9 @@ type Props = {
   stats: Stats;
   onReply: (index: number) => void;
   onClose: () => void;
+  /** The whole line, so Enter, Space or a tap can finish it at once. */
+  fullText?: string;
+  onSkip?: () => void;
   /** Other people in the same conversation: they take the other corners. */
   others?: { portrait: string; mood: Expression; title?: string }[];
 };
@@ -101,7 +104,8 @@ const FADE_RIGHT = "linear-gradient(to right, #000 62%, transparent 100%)";
 const FADE_DOWN = "linear-gradient(to bottom, #000 70%, transparent 100%)";
 
 /** A visual-novel style conversation: a big shaded portrait, the line in the speaker's mood colour, and the player's replies. */
-export function DialogueScene({ title, portrait, mood, typedText, replies, stats, onReply, onClose, others = [] }: Props) {
+export function DialogueScene({ title, portrait, mood, typedText, replies, stats, onReply, onClose, others = [], fullText, onSkip }: Props) {
+  const typing = !!fullText && typedText.length < fullText.length;
   const vp = useViewport();
   const look = usePointerLook();
   // side by side on desktop and on any landscape screen, so the text never sits over the face
@@ -125,6 +129,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
       let used = true;
       if (e.code === "ArrowDown" || e.code === "KeyS") setSel((v) => (v + 1) % n);
       else if (e.code === "ArrowUp" || e.code === "KeyW") setSel((v) => (v + n - 1) % n);
+      else if ((e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") && typing) onSkip?.();
       else if (e.code === "Enter" || e.code === "NumpadEnter") pick(selRef.current);
       else if (e.code === "KeyY") pick(0);
       else if (e.code === "KeyN") pick(n - 1);
@@ -135,7 +140,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [replies, stats, onReply, onClose]);
+  }, [replies, stats, onReply, onClose, typing, onSkip]);
   return (
     <div
       data-testid="panel-dialogue"
@@ -156,7 +161,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
         <div style={{ width: "100%", maxWidth: big ? 680 : 560, marginLeft: wide ? "auto" : 0, marginRight: wide ? 0 : "auto" }}>
           <div style={{ padding: "12px 4px" }}>
             <div style={{ fontSize: 12, letterSpacing: "0.22em", marginBottom: 8, opacity: 0.9 }}>{title}</div>
-            <p data-testid="text-dialogue" style={{ fontSize: big ? 21 : 17, lineHeight: 1.55, margin: 0, minHeight: "clamp(48px, 9vh, 78px)", color: "#f6efe0" }}>
+            <p data-testid="text-dialogue" onClick={() => { if (typing) onSkip?.(); }} style={{ cursor: typing ? "pointer" : undefined,  fontSize: big ? 21 : 17, lineHeight: 1.55, margin: 0, minHeight: "clamp(48px, 9vh, 78px)", color: "#f6efe0" }}>
               {typedText}
               <span style={{ color }} className="animate-pulse">▌</span>
             </p>

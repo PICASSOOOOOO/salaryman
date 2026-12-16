@@ -321,6 +321,7 @@ export default function SalarymanSimWidget() {
   }, [identity]);
   const [panel, setPanel] = useState<LobbyPanel | null>(null);
   const [typedText, setTypedText] = useState("");
+  const skipLineRef = useRef<() => void>(() => {});
   const openDialogue = useCallback((key: string, vars: Record<string, string> = {}, node = "start") => {
     const d = dialogueNode(key, node, vars);
     setPanel({ type: "dialogue", key, node, vars, ...d, title: vars.employer ? `${d.title} · ${vars.employer.toUpperCase()}` : d.title });
@@ -553,6 +554,7 @@ export default function SalarymanSimWidget() {
       setTypedText(panel.script.slice(0, offset));
       if (offset >= panel.script.length) window.clearInterval(timer);
     }, perChar);
+    skipLineRef.current = () => { offset = panel.script.length; window.clearInterval(timer); hush(); setTypedText(panel.script); };
     return () => { window.clearInterval(timer); hush(); };
   }, [panel]);
 
@@ -1155,6 +1157,7 @@ export default function SalarymanSimWidget() {
         voucherDays={voucherDays}
         panel={panel}
         typedText={typedText}
+        onSkipLine={() => skipLineRef.current()}
         onReply={replyDialogue}
         stats={playerStats}
         floors={SHADOW_TOWER.floors}

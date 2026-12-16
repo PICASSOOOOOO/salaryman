@@ -56,7 +56,8 @@ export function reachableSeat(world: World, entity: Entity): Seat | null {
     const [fx, fy] = facingVector[entity.facing];
     return Number(bx === fx && by === fy) - Number(ax === fx && ay === fy);
   });
-  for (const [dx, dy] of order) {
+  // benches and sofas are three tiles wide: you can sit from either end or from the front
+  for (const [dx, dy] of [...order, [2, 0], [-2, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]] as Array<[number, number]>) {
     const seat = seatAt(world.floor, entity.x + dx, entity.y + dy);
     if (seat && !seatTaken(world, seat, entity)) return seat;
   }
