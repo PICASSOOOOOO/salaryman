@@ -2999,5 +2999,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v37.8",
+    "date": "2026-12-16",
+    "commitHash": "8cb1bff77a26a1b712afbd767d5a6de52c27324a",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

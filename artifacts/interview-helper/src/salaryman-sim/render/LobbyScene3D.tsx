@@ -738,46 +738,48 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const wallM = mat(0x3c4150);
     const glassM = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x0b3a48, emissiveIntensity: 0.6, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false });
     const windowM = new THREE.MeshStandardMaterial({ color: 0x1a2a38, emissive: 0x6fb8ff, emissiveIntensity: 0.55, roughness: 0.1 });
+    // Every wall, counter, window and trim tile is one instance of a shared mesh: a floor has thousands of them, and
+    // drawing each as its own object was what made phones crawl.
+    const batches = new Map<string, { w: number; h: number; d: number; m: THREE.Material; at: number[]; shadow: boolean }>();
+    const put = (key: string, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
+      let b = batches.get(key);
+      if (!b) { b = { w, h, d, m, at: [], shadow: false }; batches.set(key, b); }
+      b.at.push(x, y, z);
+    };
+    const counterM = mat(0x2a2d3a), counterTopM = mat(0x000000, NEON.amber, 0.9), trimM = mat(0x000000, NEON.cyan, 1.6);
     floorRows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         if (row[x] === "R") {
-          // shop counters: solid in the sim, so they must be seen
-          const c = box(1, 1.05, 1, mat(0x2a2d3a));
-          c.position.set(x + 0.5, 0.52, y + 0.5);
-          scene.add(c);
-          const top = box(1, 0.05, 1, mat(0x000000, NEON.amber, 0.9));
-          top.position.set(x + 0.5, 1.07, y + 0.5);
-          scene.add(top);
+          put("counter", 1, 1.05, 1, counterM, x + 0.5, 0.52, y + 0.5);
+          put("counter-top", 1, 0.05, 1, counterTopM, x + 0.5, 1.07, y + 0.5);
           continue;
         }
         if (row[x] !== "#") continue;
         const south = y === H - 1;
         const outer = x === 0 || y === 0 || x === row.length - 1 || y === H - 1;
-        // tower floors: partitions are waist-high with a neon trim, so the suites read from above
         const low = propsRef.current.bright && !outer;
-        // shop fronts on the walkway are glass, full height; the street-side showrooms get a glass front too
         const shopFront = (x === PLATE.walkX0 || x === PLATE.walkX1 || x === PLATE.showX0 || x === PLATE.showX1) && y > PLATE.frontWall && y < H - 1;
         const showroom = south && (x < PLATE.showX0 || x > PLATE.showX1) && x > 0 && x < row.length - 1;
-        // lots of windows along every outer wall for light
         const window_ = outer && !south && (y === 0 || x === 0 || x === row.length - 1) && ((y === 0 ? x : y) % 5 < 3) && (y === 0 || y > PLATE.backWall);
-        if (shopFront || showroom || window_) {
-          const g = box(1, WALL_H, shopFront ? 0.25 : 1, window_ ? windowM : glassM);
-          g.position.set(x + 0.5, WALL_H / 2, y + 0.5);
-          scene.add(g);
-          continue;
-        }
+        if (shopFront) { put("glass-v", 0.25, WALL_H, 1, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
+        if (showroom) { put("glass-h", 1, WALL_H, 0.25, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
+        if (window_) { put("window", 1, WALL_H, 1, windowM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
         const h = south ? 0.4 : low ? 1.5 : WALL_H;
-        const w = box(1, h, 1, wallM);
-        w.receiveShadow = true;
-        w.position.set(x + 0.5, h / 2, y + 0.5);
-        scene.add(w);
-        if (low) {
-          const trim = box(0.22, 0.06, 0.22, mat(0x000000, NEON.cyan, 1.6));
-          trim.position.set(x + 0.5, h + 0.02, y + 0.5);
-          scene.add(trim);
-        }
+        put(`wall-${h}`, 1, h, 1, wallM, x + 0.5, h / 2, y + 0.5);
+        if (low) put("trim", 0.22, 0.06, 0.22, trimM, x + 0.5, h + 0.02, y + 0.5);
       }
     });
+    {
+      const m4 = new THREE.Matrix4();
+      for (const b of batches.values()) {
+        const n = b.at.length / 3;
+        const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(b.w, b.h, b.d), b.m, n);
+        for (let i = 0; i < n; i++) inst.setMatrixAt(i, m4.makeTranslation(b.at[i * 3], b.at[i * 3 + 1], b.at[i * 3 + 2]));
+        inst.instanceMatrix.needsUpdate = true;
+        inst.receiveShadow = true;
+        scene.add(inst);
+      }
+    }
     // ---- ceilings: the camera looks down through the ceiling of the room you are in, and nowhere else ----
     // every other room on the plate has a black lid at wall height, so what is inside stays unseen; the lid over the
     // room you walk into fades away like lifting fog
