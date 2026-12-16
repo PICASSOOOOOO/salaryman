@@ -140,10 +140,18 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     g.add(post);
   } else if (k.startsWith("elevator") || k.startsWith("service-elevator")) {
     const svc = k.startsWith("service");
-    g.add(box(1.7, 2.7, 0.3, mat(svc ? 0x3a3a3a : 0x4a5060)));
+    if (svc) {
+      g.add(box(1.7, 2.7, 0.3, mat(0x3a3a3a)));
+      g.add(box(0.05, 2.6, 0.32, mat(0x0a0a0a)));
+    } else {
+      // public elevators have no doors: an open cabin you walk straight into, framed by two posts and a lintel
+      for (const sx of [-0.8, 0.8]) { const post = box(0.12, 2.8, 0.34, mat(0x4a5060)); post.position.set(sx, 1.4, 0); g.add(post); }
+      const lintel = box(1.7, 0.3, 0.34, mat(0x4a5060)); lintel.position.set(0, 2.65, 0); g.add(lintel);
+      const back = box(1.5, 2.5, 0.08, mat(0x1a1d26, NEON.cyan, 0.5)); back.position.set(0, 1.25, -0.6); g.add(back);
+      const glow = box(1.5, 0.06, 0.9, mat(0x000000, NEON.amber, 2.2)); glow.position.set(0, 2.45, -0.2); g.add(glow);
+      const panel = box(0.1, 0.4, 0.05, mat(0x000000, NEON.cyan, 3)); panel.position.set(0.62, 1.2, -0.5); g.add(panel);
+    }
     if (k.startsWith("elevator-w-")) g.scale.x = 0.58; // one door per tile
-    const seam = box(0.05, 2.6, 0.32, mat(0x0a0a0a));
-    g.add(seam);
     const ind = box(0.5, 0.18, 0.1, mat(0x000000, NEON.amber, 4));
     ind.position.set(0, 3.0, 0.1);
     g.add(ind);
