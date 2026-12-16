@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss"; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal"; term?: number; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -128,15 +128,42 @@ export const DIALOGUES: Record<string, Dialogue> = {
     nodes: {
       start: {
         mood: "professional",
-        text: "There you are. Banco Ombra. You owe the bank, and the interest does not sleep. Let us put you on a plan before this gets unpleasant.",
+        text: [
+          "There you are. Banco Ombra. You owe the bank, and the interest does not sleep. Let us put you on a plan before this gets unpleasant.",
+          "Ƒ{debt}. That is the number. I have walked four floors to say it to your face.",
+          "Relax. I am not security. I am the person who decides how hard your next month is. Talk to me.",
+        ],
         replies: [
-          { label: "Show me the plans.", next: null, action: "plan" },
+          { label: "What can you do for me?", next: "offer" },
+          { label: "Show me the bank's plans.", next: null, action: "plan" },
           { label: "I can talk my way out of this.", next: "talk", need: { stat: "brains", min: 4 } },
           { label: "Not now.", next: "later" },
         ],
       },
+      offer: {
+        mood: "nervous",
+        text: [
+          "Off the ATM, I can beat the bank's rate. Collections gets a bonus when a debt gets organized, not when it rots. Pick one.",
+          "The machine charges full rate. Me, I can shave it. You pay hourly, same as the bank, and nobody comes looking. Choose.",
+        ],
+        replies: [
+          { label: "{d4}", next: null, action: "deal", term: 4 },
+          { label: "{d8}", next: null, action: "deal", term: 8 },
+          { label: "{d12}", next: null, action: "deal", term: 12 },
+          { label: "Can you do better than that?", next: "haggle", need: { stat: "brains", min: 3 } },
+        ],
+      },
+      haggle: {
+        mood: "mad",
+        text: ["...Half the bank's rate. Do not tell my manager, and do not miss a payment, or I am the one who pays for it.", "You are good at this. Fine. Half rate. One miss and it goes back to full, with fees."],
+        replies: [
+          { label: "{h4}", next: null, action: "deal", term: 4 },
+          { label: "{h8}", next: null, action: "deal", term: 8 },
+          { label: "{h12}", next: null, action: "deal", term: 12 },
+        ],
+      },
       talk: { mood: "nervous", text: "...Fine. A week's grace. After that it is collections, then the Shadow Tower crews.", replies: [{ label: "Deal.", next: null, action: "dismiss" }] },
-      later: { mood: "mad", text: "Every hour costs you points on your credit. I will find you again.", replies: [{ label: "Understood.", next: null, action: "dismiss" }, { label: "Wait. Show me the plans.", next: null, action: "plan" }] },
+      later: { mood: "mad", text: ["Every hour costs you points on your credit. I will find you again.", "Your credit score drops while you stand there. I can wait. Can you?"], replies: [{ label: "Understood.", next: null, action: "dismiss" }, { label: "Wait. What can you do for me?", next: "offer" }] },
     },
   },
   visitor: {
@@ -236,6 +263,7 @@ export function dialogueNode(key: string, node: string, vars: Record<string, str
     replies = [{ label: "Ask something else.", next: "start" }, ...replies];
   }
   if (!replies.some((r) => r.next === null)) replies = [...replies, { label: "Goodbye.", next: null }];
+  replies = replies.map((r) => (r.label.includes("{") ? { ...r, label: fill(r.label) } : r));
   return {
     title: fill(dialogue.title),
     portrait: vars.portrait || dialogue.portrait,

@@ -342,6 +342,15 @@ export default function SalarymanSimWidget() {
       if (danceTimer.current) window.clearTimeout(danceTimer.current);
       danceTimer.current = window.setTimeout(() => setDanceId(undefined), 20000);
     }
+    if (reply.action === "deal" && reply.term) {
+      // a collector's deal beats the ATM: 20% off the bank's rate, half off if you haggled
+      const cut = current.node === "haggle" ? 0.5 : 0.8;
+      const next = enrollPlan(moneyRef.current.debt, Math.round(aprBpsFromScore(creditRef.current) * cut), reply.term, Date.now());
+      if (next) { setDebtFiat(0); setPlan(next); sfx.pay(); flash(`PLAN SET · ${reply.term} × ƒ${next.installment} · PAY AT ANY ATM`); }
+      collectorBackAt.current = Date.now() + 3600e3;
+      worldRef.current?.entities.delete(COLLECTOR_ID);
+      panelRef.current = null; setPanel(null); return;
+    }
     if (reply.action === "plan" || reply.action === "dismiss") {
       // the agent walks off either way; back in an hour if you are still in debt with no plan (a week after talking your way out)
       collectorBackAt.current = Date.now() + (reply.action === "dismiss" && current.node === "talk" ? 7 * 864e5 : 3600e3);
@@ -684,7 +693,7 @@ export default function SalarymanSimWidget() {
                 target.pauseTicks = 60 * 90;
                 const goal = target.npcWaypoints?.[(target.npcWaypointIndex ?? 0) % (target.npcWaypoints.length || 1)];
                 const place = goal ? roomAt(goal.x, goal.y).label.split("·").pop()!.trim().toLowerCase() : "nowhere";
-                openDialogue(target.npcRole ?? "visitor", { ...(jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {}), where: headingLine(target.npcRole ?? "visitor", place) });
+                openDialogue(target.npcRole ?? "visitor", { ...(target.npcRole === "collector" ? collectorVars() : {}), ...(jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {}), where: headingLine(target.npcRole ?? "visitor", place) });
               }
             }
           } else {
@@ -921,6 +930,12 @@ export default function SalarymanSimWidget() {
     } else if (item === "EMPTY BOTTLE") { sfx.deny(); flash("EMPTY · REFILL AT A COOLER"); }
     else sfx.deny();
   }, [flash]);
+  /** The collector's numbers: his street deal (20% off the bank's rate) and the haggled one (half). */
+  const collectorVars = useCallback(() => {
+    const d = moneyRef.current.debt, apr = aprBpsFromScore(creditRef.current);
+    const line = (t: number, cut: number) => { const q = quotePlan(d, Math.round(apr * cut), t); return `${t} × ƒ${q.installment} · TOTAL ƒ${q.total.toFixed(2)}`; };
+    return { portrait: "Collector", debt: d.toFixed(2), d4: line(4, 0.8), d8: line(8, 0.8), d12: line(12, 0.8), h4: line(4, 0.5), h8: line(8, 0.5), h12: line(12, 0.5) };
+  }, []);
   // Banco Ombra sends an agent after a player in debt with no plan: they step out of an elevator and walk up to you
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -936,7 +951,7 @@ export default function SalarymanSimWidget() {
         w.entities.set(COLLECTOR_ID, agent);
       }
       if (Math.abs(agent.x - me.x) + Math.abs(agent.y - me.y) <= 2) {
-        if (!panelRef.current && Date.now() - lastPitch.current > 60000) { lastPitch.current = Date.now(); sfx.knock(); openDialogue("collector", { portrait: "Collector" }); }
+        if (!panelRef.current && Date.now() - lastPitch.current > 60000) { lastPitch.current = Date.now(); sfx.knock(); openDialogue("collector", collectorVars()); }
         return;
       }
       agent.npcWaypoints = [{ x: Math.round(me.x), y: Math.round(me.y) }];
@@ -1042,7 +1057,7 @@ export default function SalarymanSimWidget() {
 
   const enrollInPlan = useCallback((term: number) => {
     const m = moneyRef.current;
-    const next = enrollPlan(m.debt, aprBpsFromScore(creditScore), term, Date.now());
+    const next = enrollPlan(m.debt, aprBpsFromScore(creditRef.current), term, Date.now());
     if (!next) return;
     setDebtFiat(0);
     setPlan(next);
