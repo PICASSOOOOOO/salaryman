@@ -472,5 +472,25 @@ export function useChatSocket(): UseChatSocket {
     }
   }, [appendMessage, state.channelMeta, state.messages]);
 
+  // Pablo is one conversation shared with PABLO AI (/pablo). Pull its latest
+  // messages after every (re)connect, whenever the window comes back into
+  // focus, and every 30 s while the live connection is down, so words sent
+  // from PABLO AI show up here too.
+  const pabloChannelId = state.channelMeta?.pabloChannelId ?? null;
+  useEffect(() => {
+    if (pabloChannelId == null) return;
+    const pull = () => { void loadHistory(pabloChannelId); };
+    pull();
+    const onFocus = () => { if (document.visibilityState !== "hidden") pull(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    const t = state.connected ? null : setInterval(pull, 30000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+      if (t) clearInterval(t);
+    };
+  }, [pabloChannelId, state.connected, loadHistory]);
+
   return { ...state, send, markRead, markAllRead, loadHistory, startPrivateChat, sendToPablo, refreshChannels };
 }
