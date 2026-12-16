@@ -1,5 +1,6 @@
 import type { SimProp } from "../engine/types";
 import { BACK, coreBlock } from "./core";
+import { floorHasRadio, RADIO_SPOT } from "./radio-spot";
 
 /**
  * Basic furniture and exits for every floor on the shared plate: sofas, water coolers, bins, a directory board,
@@ -19,6 +20,19 @@ export function floorFurnishing(floorId: string): SimProp[] {
   for (const x of [67, 161]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 224));
   out.push(p("directory", "directory", "directory-board", 88, BACK.wall2 + 6, true, "directory"));
   out.push(p("table-n", "table", "table-low", 142, BACK.wall2 + 6));
+  // the floor's radio sits on the west lounge; walk up and press F to switch it off or on
+  if (floorHasRadio(floorId)) out.push(p("radio", "radio", "radio-lobby", RADIO_SPOT.x, RADIO_SPOT.y, true, "radio"));
+  // the lobby gets proper guest seating: two lounges of facing sofas around a low table, near the street doors
+  if (floorId === "01") {
+    for (const x of [80, 148]) {
+      out.push(p(`guest-sofa-a-${x}`, "seating", "sofa-south", x, 184));
+      out.push(p(`guest-table-${x}`, "table", "table-low", x, 188));
+      out.push(p(`guest-sofa-b-${x}`, "seating", "sofa-north", x, 192));
+      out.push(p(`guest-chair-${x}`, "seating", "chair-south", x + (x < 114 ? -8 : 8), 188));
+    }
+    out.push(p("rug-guest-w", "rug", "rug-teal-16x14", 80, 188, false));
+    out.push(p("rug-guest-e", "rug", "rug-garnet-16x14", 148, 188, false));
+  }
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));
   // decor to break up the white floor: patterned rugs under the lounges and around the elevators, long planters of

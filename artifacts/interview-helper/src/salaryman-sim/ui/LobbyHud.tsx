@@ -3,6 +3,7 @@ import { CATALOG } from "../data/build";
 import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
+import { PHONEBOOK, type PhoneLine } from "../data/phonebook";
 import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
 import { PAYPHONE_CALL_FIAT } from "../data/staff";
@@ -47,7 +48,7 @@ type LobbyHudProps = {
   facing?: "n" | "s" | "e" | "w";
   /** A CALLL HOME or PABLO PRIME plan (or admin): payphone calls are free. */
   phonePlan?: boolean;
-  onPlaceCall?: () => void;
+  onPlaceCall?: (line: PhoneLine) => string | null;
   /** The tower map is hidden until asked for: the M key, or TOWER MAP in the terminal. */
   towerMap?: boolean;
   timeLabel: string;
@@ -523,11 +524,9 @@ export function LobbyHud({
           {panel.type === "payphone" && (
             <div className="space-y-2 text-xs leading-5">
               <div data-testid="text-payphone-balance">AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
-              <div>{phonePlan ? "CALLL HOME PLAN: CALLS ARE FREE." : `NO PLAN: ƒ${PAYPHONE_CALL_FIAT} A CALL, PAID IN CASH.`}</div>
-              <InlineAction testId="button-payphone-call" disabled={!phonePlan && cashFiat < PAYPHONE_CALL_FIAT} onClick={() => onPlaceCall?.()}>
-                {phonePlan ? "PLACE CALL (FREE)" : `PLACE CALL (ƒ${PAYPHONE_CALL_FIAT})`}
-              </InlineAction>
-              <div className="text-[#a8864f]">CALLL HOME and PABLO PRIME plans are at reception or terminals.</div>
+              <div>{phonePlan ? "CALLL HOME PLAN · ACTIVE · CALLS FREE" : `NO PLAN · ƒ${PAYPHONE_CALL_FIAT} A CALL, PAID IN CASH`}</div>
+              <PhoneDialer phonePlan={!!phonePlan} canPay={!!phonePlan || cashFiat >= PAYPHONE_CALL_FIAT} onDial={(line) => onPlaceCall?.(line)} />
+              {!phonePlan && <div className="text-[#a8864f]">CALLL HOME and PABLO PRIME plans are at reception or terminals.</div>}
             </div>
           )}
         </AsciiFrame>
@@ -585,6 +584,22 @@ function AtmPanel({ cash, bank, debt, plan, planQuotes, onDeposit, onWithdraw, o
           </InlineAction>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Pick a number, the line rings, and whoever answers says their piece. */
+function PhoneDialer({ phonePlan, canPay, onDial }: { phonePlan: boolean; canPay: boolean; onDial: (line: PhoneLine) => string | null }) {
+  const [heard, setHeard] = useState<{ name: string; text: string } | null>(null);
+  return (
+    <div className="space-y-1">
+      {heard && <div data-testid="text-payphone-answer" className="border-l-2 border-[#16c6e0] pl-2 text-[#cfefff]">{heard.name}: “{heard.text}”</div>}
+      {PHONEBOOK.map((line) => (
+        <InlineAction key={line.id} testId={`button-call-${line.id}`} disabled={!canPay} onClick={() => { const t = onDial(line); if (t) setHeard({ name: line.name, text: t }); }}>
+          {line.number} · {line.name}{phonePlan ? "" : ` · ƒ${PAYPHONE_CALL_FIAT}`}
+        </InlineAction>
+      ))}
+      <div className="text-[10px] text-[#a8864f]">CALLING ANOTHER PLAYER COMES WITH PROXIMITY COMMS.</div>
     </div>
   );
 }

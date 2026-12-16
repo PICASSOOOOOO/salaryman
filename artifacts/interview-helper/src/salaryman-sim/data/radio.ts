@@ -7,22 +7,28 @@ import { turnovers } from "./npc-jobs";
 import { rentableSlots } from "./lease";
 import { sameRoom } from "./rooms";
 
-/** The radio device: its floor and tile. Music only plays from here, and gets quieter with distance. */
-export const RADIO_TILE = { floorId: "01", x: 151, y: 115 } as const;
-export const RADIO_RANGE = 60;
+/**
+ * The radio devices. Music only plays from a radio, and gets quieter with distance. Every floor above ground
+ * has one on the west lounge table (same spot on the shared plate); basements have none.
+ */
+import { RADIO_SPOT, floorHasRadio } from "./radio-spot";
+export { RADIO_SPOT, floorHasRadio };
+/** The lobby radio (kept for older callers). */
+export const RADIO_TILE = { floorId: "01", ...RADIO_SPOT } as const;
+export const RADIO_RANGE = 70;
 
-/** 0 to 1: how loud the radio sounds to a listener. Silent on other floors and past its range. */
+/** 0 to 1: how loud the floor's radio sounds to a listener. Silent past its range and on floors without one. */
 export function radioLoudness(floorId: string, x: number, y: number): number {
-  if (floorId !== RADIO_TILE.floorId) return 0;
-  const d = Math.hypot(x - RADIO_TILE.x, y - RADIO_TILE.y);
+  if (!floorHasRadio(floorId)) return 0;
+  const d = Math.hypot(x - RADIO_SPOT.x, y - RADIO_SPOT.y);
   if (d >= RADIO_RANGE) return 0;
   const k = 1 - d / RADIO_RANGE;
   // like Metal Gear Solid: through a wall you still hear it, just quieter and muffled (see radioMuffle)
-  return sameRoom({ x, y }, RADIO_TILE) ? k * k : k * k * 0.35;
+  return sameRoom({ x, y }, RADIO_SPOT) ? k * k : k * k * 0.35;
 }
 
 /** 0 in the radio's own room, 0.8 through a wall: how muffled it sounds. */
-export const radioMuffle = (x: number, y: number) => (sameRoom({ x, y }, RADIO_TILE) ? 0 : 0.8);
+export const radioMuffle = (x: number, y: number) => (sameRoom({ x, y }, RADIO_SPOT) ? 0 : 0.8);
 
 export type Broadcast = { kind: "ad" | "news"; line: string };
 
@@ -34,7 +40,7 @@ const ADS: string[] = [
   "Third Shift Pharmacy never closes. Neither do you.",
   "Banco Ombra. Your credit is our favorite hobby.",
   "Common Table 67. One long table. Everyone eats.",
-  "Pablo Corp Real Estate, floor two. A suite of your own starts at the seventh floor.",
+  "SHADOW SPACE, in the lobby. A suite of your own, rented or bought.",
   "Pablo Corp. We keep the lights on. And the elevators moving.",
   "Mender-9 Terminal Works. If it hums, we can fix it.",
 ];
@@ -45,7 +51,7 @@ export function news(now: number): string[] {
   const open = rentableSlots(null);
   if (open.length > 0) {
     const cheapest = Math.min(...open.map((s) => s.rentFiatPerDay));
-    out.push(`Suites open on floor seven. Rent from ƒ${cheapest} a day. Ask Pablo Corp Real Estate.`);
+    out.push(`Suites are open in the tower. Rent from ƒ${cheapest} a day. Ask SHADOW SPACE in the lobby.`);
   }
   if (turnovers("lobby-receptionist", now) > 0) out.push("There is a new face at the lobby reception desk.");
   if (turnovers("lobby-security-west", now) + turnovers("lobby-security-east", now) > 0) out.push("Pablo Corp security has changed shifts on the ground floor.");

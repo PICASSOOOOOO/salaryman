@@ -59,6 +59,7 @@ import { angleDelta, twistStep } from "./engine/gesture";
 import { IDLE_GRACE_MS } from "./data/economy";
 import { hush, moodFor, murmur, voiceFor } from "./audio/murmur";
 import { STATION, radioLoudness, radioMuffle } from "./data/radio";
+import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
@@ -522,7 +523,7 @@ export default function SalarymanSimWidget() {
   const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); setPaintLevel(next.paint); if (!next.muted) sfx.click(); }, []);
   useEffect(() => { sfx.setMuted(simSettings.muted); if (simSettings.muted) music.stop(); }, [simSettings.muted]);
   // Music comes only from the radio device: it plays while the radio is on and you are near it.
-  const [radioOn, setRadioOn] = useState(false);
+  const [radioOn, setRadioOn] = useState(true);
   // The building strip shows who is really on this floor right now.
   const [people, setPeople] = useState<{ x: number; y: number; you: boolean }[]>([]);
   useEffect(() => {
@@ -1010,13 +1011,14 @@ export default function SalarymanSimWidget() {
     flash(`STAFF GRANT · ƒ${owed.toLocaleString()} CASH`);
     window.setTimeout(() => saveNow(), 400);
   }, [access.staff, identity, flash, saveNow]);
-  const placeCall = useCallback(() => {
+  const placeCall = useCallback((line: PhoneLine): string | null => {
     if (!access.plan) {
-      if (moneyRef.current.cash < PAYPHONE_CALL_FIAT) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
+      if (moneyRef.current.cash < PAYPHONE_CALL_FIAT) { sfx.deny(); flash("NOT ENOUGH CASH"); return null; }
       setCashFiat((v) => v - PAYPHONE_CALL_FIAT);
     }
     sfx.coin();
-    flash(access.plan ? "LINE OPEN · FREE ON YOUR PLAN" : `LINE OPEN · ƒ${PAYPHONE_CALL_FIAT}`);
+    const m = moneyRef.current;
+    return line.answer({ cash: m.cash, bank: m.bank, debt: m.debt, credit: creditRef.current, hour: new Date().getHours() });
   }, [access.plan, flash]);
 
 

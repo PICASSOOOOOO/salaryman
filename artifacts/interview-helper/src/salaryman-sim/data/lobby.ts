@@ -1,6 +1,5 @@
 import { floorFurnishing } from "./furnishing";
 import type { FloorData, SimProp } from "../engine/types";
-import { RADIO_TILE } from "./radio";
 import { SHADOW_TOWER } from "./shadow-tower";
 
 import { DOOR_HALF, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, unitGeom, wallFixtures } from "./tower-floors";
@@ -64,7 +63,6 @@ const DECORATION_PROPS: SimProp[] = [
   // a second directory right inside the street doors, so visitors find their floor before the elevators
   { id: "lobby-directory-front", kind: "directory", sprite: "directory-board", x: MIDX + 11, y: HEIGHT - 16, solid: true, interaction: "directory" },
   { id: "lobby-jobboard", kind: "jobboard", sprite: "jobboard-lobby", x: MIDX - 8, y: HEIGHT - 22, solid: true, interaction: "jobs" },
-  { id: "lobby-radio", kind: "radio", sprite: "radio-lobby", x: RADIO_TILE.x, y: RADIO_TILE.y, solid: true, interaction: "radio" },
   ...[[PLATE.walkX0 + 1, PLATE.frontWall + 2], [PLATE.walkX1 - 1, PLATE.frontWall + 2], [PLATE.showX0 + 1, HEIGHT - 4], [PLATE.showX1 - 1, HEIGHT - 4], [MIDX - 9, HEIGHT - 3], [MIDX + 9, HEIGHT - 3]].map(([x, y]): SimProp => ({ id: `plant-hall-${x}-${y}`, kind: "plant", sprite: "plant-west", x, y, solid: true })),
   { id: "seating-bench-west", kind: "seating", sprite: "bench-west", x: 94, y: 115, solid: true },
   { id: "seating-bench-east", kind: "seating", sprite: "bench-east", x: 136, y: 115, solid: true },

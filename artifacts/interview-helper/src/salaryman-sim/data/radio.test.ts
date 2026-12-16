@@ -10,13 +10,14 @@ describe("radio", () => {
     expect(a.line.length).toBeGreaterThan(10);
   });
   it("reports the open suites", () => {
-    expect(news(Date.UTC(2026, 11, 16)).some((l) => l.includes("floor seven"))).toBe(true);
+    expect(news(Date.UTC(2026, 11, 16)).some((l) => l.includes("SHADOW SPACE"))).toBe(true);
   });
   it("is loudest beside the radio, quieter with distance, silent far off or upstairs", () => {
     const { floorId: f, x, y } = RADIO_TILE;
     expect(radioLoudness(f, x, y)).toBe(1);
     expect(radioLoudness(f, x - 3, y)).toBeGreaterThan(radioLoudness(f, x - 8, y));
     expect(radioLoudness(f, x - RADIO_RANGE, y)).toBe(0);
-    expect(radioLoudness("02", x, y)).toBe(0);
+    expect(radioLoudness("B1", x, y)).toBe(0);
+    expect(radioLoudness("02", x, y)).toBe(1);
   });
 });
