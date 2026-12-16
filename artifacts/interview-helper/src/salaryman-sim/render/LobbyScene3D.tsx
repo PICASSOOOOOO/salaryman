@@ -396,10 +396,10 @@ export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: 
 // 1983 Tokyo office swag: big boxy double-breasted suits in olive, tan and gray, pale shirts, striped ties with a pin
 export const LOOKS: Record<string, Look> = {
   // the hero is a poor worker: one cheap, worn gray suit, a dingy shirt, a dull plain tie, an old briefcase
-  boy: { suit: 0x4c4f55, shirt: 0xd8d4c4, hair: 0x1c1a1a, skin: 0xd9a882, tie: 0x3a4058, hairStyle: "slick", briefcase: true },
-  girl: { suit: 0x4d4552, shirt: 0xe6e0d0, hair: 0x1c1418, skin: 0xe2b394, hairStyle: "bob", skirt: true, purse: true, wide: 1.0 },
+  boy: { suit: 0x1b2540, shirt: 0xd8d4c4, hair: 0x1c1a1a, skin: 0xd9a882, tie: 0x3a4058, hairStyle: "slick", briefcase: true },
+  girl: { suit: 0x1f2444, shirt: 0xe6e0d0, hair: 0x1c1418, skin: 0xe2b394, hairStyle: "bob", skirt: true, purse: true, wide: 1.0 },
   // made, not born: pale cool skin, a dark plain suit, a single cyan line at the throat
-  replicant: { suit: 0x2a2e36, shirt: 0xcfd6dc, hair: 0x0e1216, skin: 0xc6ced4, tie: 0x16c6e0, hairStyle: "crop" },
+  replicant: { suit: 0x141c30, shirt: 0xcfd6dc, hair: 0x0e1216, skin: 0xc6ced4, tie: 0x16c6e0, hairStyle: "crop" },
   receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, tie: 0xff7a59, hairStyle: "bob", skirt: true },
   collector: { suit: 0x16161e, shirt: 0xd8d8d8, hair: 0x1c1c22, skin: 0xb8876a, hairStyle: "slick" },
   security: { suit: 0x1c2a4f, shirt: 0x3b4b78, hair: 0x101010, skin: 0xc79a76, hairStyle: "crop", cap: 0x0c1428 },

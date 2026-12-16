@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+const USE_MODEL = false;
 import { CELL, asciiShader, buildPerson, glyphAtlas, type Look, type Rig } from "./LobbyScene3D";
 
 export type GlbSlots = { suit?: number; shirt?: number; tie?: number; shoe?: number; hair?: number; glasses?: boolean; noTie?: boolean };
@@ -20,6 +21,8 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
     const host = hostRef.current;
     if (!host) return;
     const renderer = new THREE.WebGLRenderer({ antialias: false });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.9;
@@ -45,6 +48,14 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
 
     scene.add(new THREE.AmbientLight(0xc0c6d8, 7));
     const key = new THREE.DirectionalLight(0xffe6c4, 10);
+    key.castShadow = true;
+    key.shadow.mapSize.set(512, 512);
+    key.shadow.camera.left = -2; key.shadow.camera.right = 2; key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
+    // a floor to stand on, so the body casts a shadow under the light
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(2.2, 32), new THREE.MeshStandardMaterial({ color: 0x9aa0aa, roughness: 0.9 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
     key.position.set(-2.5, 3.5, 4);
     scene.add(key);
     const rim = new THREE.DirectionalLight(0x16e6ff, 5);
@@ -61,7 +72,8 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
     let curAct = "";
     let lastSlots = "";
     let failed = false;
-    if (modelUrl) {
+    // the imported model reads as a hunched monster through the ASCII pass: show the slender hand-built body instead
+    if (modelUrl && USE_MODEL) {
       new GLTFLoader().load(modelUrl, (g) => {
         const root = g.scene;
         root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = (m.material as THREE.Material).clone(); });
@@ -155,6 +167,7 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
         if (rig) scene.remove(rig.group);
         rig = buildPerson(st.look);
         rig.group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && (m as THREE.MeshBasicMaterial).isMeshBasicMaterial) o.visible = false; else if (m && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial) (m as THREE.MeshStandardMaterial).emissiveIntensity = 0.7; });
+        rig.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
         scene.add(rig.group);
         lastKey = k;
       }

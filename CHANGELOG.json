@@ -2967,5 +2967,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v37.4",
+    "date": "2026-12-16",
+    "commitHash": "31d4c21e6f10632dcb0d0a6994c557c3fe127615",
+    "changes": [
+      "37.2 platform admins pass the Picasso staff check (number assignment)"
+    ]
   }
 ]
