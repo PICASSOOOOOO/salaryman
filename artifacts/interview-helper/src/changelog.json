@@ -2703,5 +2703,13 @@
       "33.10 phone header",
       "Passed-out clinic screen: solid black background, amber text (v33.9)"
     ]
+  },
+  {
+    "version": "v34.1",
+    "date": "2026-12-16",
+    "commitHash": "b2a331246084e364cc16e69b9872cb54e7c54ab2",
+    "changes": [
+      "Clinic screen: a dot flower grows over the 15 minute rest (v34.0)"
+    ]
   }
 ]

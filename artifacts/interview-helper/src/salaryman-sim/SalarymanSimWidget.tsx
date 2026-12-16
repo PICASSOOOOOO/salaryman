@@ -166,7 +166,7 @@ export default function SalarymanSimWidget() {
     const ticked = tickPlan(g.plan, Date.now());
     return { ...g, plan: ticked.plan, debt: g.debt + ticked.defaultedAmount };
   });
-  const [floorId, setFloorId] = useState(saved?.bed?.floorId ?? "01");
+  const [floorId, setFloorId] = useState(saved?.lockUntil && saved.lockUntil > Date.now() ? CLINIC_FLOOR_ID : (saved?.bed?.floorId ?? "01"));
   // how well the tower is kept today: the crews clear work orders, and the look follows
   const [care, setCare] = useState(() => careAt(dayOf(Date.now())));
   useEffect(() => {
@@ -344,7 +344,7 @@ export default function SalarymanSimWidget() {
     }
   }, []);
   const staminaRef = useRef(saved?.stamina ?? MAX_STAMINA);
-  const wakeAtClinicRef = useRef(false);
+  const wakeAtClinicRef = useRef(!!(saved?.lockUntil && saved.lockUntil > Date.now()));
   const [challenge, setChallenge] = useState<{ c: Challenge; wage: number } | null>(null);
   const challengeRef = useRef<{ c: Challenge; wage: number } | null>(null);
   challengeRef.current = challenge;
@@ -479,6 +479,8 @@ export default function SalarymanSimWidget() {
       player.x = CLINIC_SPAWN.x;
       player.y = CLINIC_SPAWN.y;
       wakeAtClinicRef.current = false;
+      wakeInBedRef.current = false;
+      arriveRef.current = null;
     }
     if (wakeInBedRef.current && bedRef.current && bedRef.current.floorId === floorId) {
       // tied to your bed: back from logging off, you wake where you slept

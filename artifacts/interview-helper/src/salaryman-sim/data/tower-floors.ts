@@ -174,6 +174,10 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     for (const dy of [-1, 1]) {
       props.push({ id: `sign-${u.slotId}-${dy}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: u.doorX, y: u.doorY + dy, solid: true });
     }
+    if (u.business?.name === "Lumen Care Clinic") {
+      // the recovery bed: where you wake after passing out (not solid, so you can step out of it)
+      props.push({ id: `bed-${u.slotId}-clinic`, kind: "bed", sprite: "bed-hostel", x: CLINIC_SPAWN.x, y: CLINIC_SPAWN.y, solid: false });
+    }
     if (u.business?.name === "Hostel") {
       // two free-trial beds at the back of the hostel
       for (const dy of [-27, 27]) {
@@ -222,6 +226,6 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
 
 export const TOWER_FLOOR_SIZE = { width: W, height: H } as const;
 
-/** Lumen Care Clinic is unit 02-02 on the Mezzanine; you wake up on the walkway at its door when your hearts run out. */
+/** Lumen Care Clinic is unit 02-02 on the Mezzanine; you wake up in its bed, at the back of the clinic, when your hearts run out. */
 export const CLINIC_FLOOR_ID = "02";
-export const CLINIC_SPAWN = { x: WALK_X0 + 2, y: unitGeom(1).doorY } as const;
+export const CLINIC_SPAWN = { x: 4, y: unitGeom(1).doorY } as const;
