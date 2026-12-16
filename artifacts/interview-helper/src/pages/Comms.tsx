@@ -34,12 +34,12 @@ function PabloVoiceControl() {
   const { settings, set } = useAudioSettings();
   const enabled = !settings.muted && settings.voice > 0;
   return (
-    <div className="flex items-center gap-4 py-2 w-full sm:w-[240px]" data-testid="comms-pablo-voice">
+    <div className="flex min-w-0 flex-1 items-center gap-3 py-2 sm:w-[260px] sm:flex-none" data-testid="comms-pablo-voice">
       <button
         type="button"
         onClick={() => set({ voice: enabled ? 0 : 1 })}
         disabled={settings.muted}
-        className={`flex h-6 items-center justify-center gap-1.5 rounded-sm border px-2 text-[10px] font-bold uppercase tracking-widest disabled:opacity-40 transition-colors ${
+        className={`flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-sm border px-2 text-[10px] font-bold uppercase tracking-widest disabled:opacity-40 transition-colors ${
           enabled ? 'border-emerald-600 bg-emerald-600/10 text-emerald-700' : 'border-black text-black hover:bg-black/5'
         }`}
         data-testid="comms-pablo-voice-toggle"
@@ -47,7 +47,7 @@ function PabloVoiceControl() {
         {enabled ? <Mic className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
         AUDIO
       </button>
-      <div className="flex flex-1 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <input
           aria-label="Pablo voice volume"
           type="range"
@@ -57,11 +57,11 @@ function PabloVoiceControl() {
           value={settings.voice}
           disabled={settings.muted || !enabled}
           onChange={(event) => set({ voice: Number(event.target.value) })}
-          className="flex-1 accent-emerald-600 disabled:opacity-40"
+          className="min-w-0 flex-1 accent-emerald-600 disabled:opacity-40"
           style={{ height: '4px' }}
           data-testid="comms-pablo-voice-volume"
         />
-        <span className="w-8 text-right text-[10px] font-mono text-black/60">{Math.round(settings.voice * 100)}%</span>
+        <span className="w-10 shrink-0 text-right text-[10px] font-mono text-black/60">{Math.round(settings.voice * 100)}%</span>
       </div>
     </div>
   );
@@ -270,7 +270,7 @@ export default function Comms() {
                 onClick={() => setShowSettings(open => !open)}
                 aria-expanded={showSettings}
                 aria-controls="comms-feature-settings"
-                className={`inline-flex h-9 items-center gap-2 border border-black px-3 text-[10px] font-bold uppercase tracking-widest transition-colors ${
+                className={`inline-flex h-9 shrink-0 items-center gap-2 border border-black px-3 text-[10px] font-bold uppercase tracking-widest transition-colors ${
                   showSettings ? 'bg-black text-[#fffaf0]' : 'bg-[#fffaf0] hover:bg-black hover:text-[#fffaf0]'
                 }`}
               >

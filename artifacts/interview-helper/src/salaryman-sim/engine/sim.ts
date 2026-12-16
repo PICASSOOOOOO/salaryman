@@ -1,4 +1,4 @@
-import { isWorldWalkable, seatAt } from "./world";
+import { invalidateCollision, isWorldWalkable, seatAt } from "./world";
 import type { Entity, Facing, Intent, Seat, SimEvent, SimProp, World } from "./types";
 
 /** Fixed simulation rate. Movement and timers advance in these steps only. */
@@ -135,6 +135,7 @@ function interact(world: World, entity: Entity, events: SimEvent[]): boolean {
       } else if (prop.interaction === "door") {
         prop.open = !prop.open;
         prop.solid = !prop.open;
+        invalidateCollision(world);
         events.push({ type: "door-toggled", propId: prop.id, open: prop.open });
       } else {
         events.push({ type: "interacted", entityId: entity.id, targetId: prop.id, targetKind: "prop" });
@@ -181,8 +182,8 @@ function autoDoors(world: World, events: SimEvent[]): void {
       if (d <= DOOR_OPEN_RANGE) { if (mayPass(prop, e)) allowed = true; else if (e.kind === "player" && d <= 1) denied = e; }
     }
     const near = [...world.entities.values()].some((e) => Math.abs(e.x - prop.x) + Math.abs(e.y - prop.y) <= DOOR_CLOSE_RANGE && mayPass(prop, e));
-    if (allowed && !prop.open) { prop.open = true; prop.solid = false; events.push({ type: "door-toggled", propId: prop.id, open: true }); }
-    else if (!near && prop.open) { prop.open = false; prop.solid = true; events.push({ type: "door-toggled", propId: prop.id, open: false }); }
+    if (allowed && !prop.open) { prop.open = true; prop.solid = false; invalidateCollision(world); events.push({ type: "door-toggled", propId: prop.id, open: true }); }
+    else if (!near && prop.open) { prop.open = false; prop.solid = true; invalidateCollision(world); events.push({ type: "door-toggled", propId: prop.id, open: false }); }
     if (denied && !prop.open && world.tick % 40 === 0 && prop.lock) events.push({ type: "door-denied", propId: prop.id, entityId: denied.id, method: prop.lock.method });
   }
 }

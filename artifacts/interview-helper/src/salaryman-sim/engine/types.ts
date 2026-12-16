@@ -153,6 +153,18 @@ export type Entity = {
   stuckAt?: { x: number; y: number };
   /** Ticks an NPC still lingers at a waypoint before walking on. */
   pauseTicks?: number;
+  /** Sits on a free seat next to each stop while lingering (lounges, breaks). */
+  restsAtStops?: boolean;
+  /** Where a resting NPC stood before sitting (they step back there to leave). */
+  standAt?: { x: number; y: number };
+  /** Leaves the floor (removed) on reaching the last stop: going home, off shift, back down to B1. */
+  leaveAtEnd?: boolean;
+  /** Tower life: the plan this person is walking (data/tower-life.ts), to notice when it changes. */
+  lifeSig?: string;
+  /** Failed path searches in a row (backs off, then skips the stop). */
+  pathFails?: number;
+  /** A keeper at a counter gap: tower crew may pass through them. */
+  yields?: boolean;
   npcWaypoints?: Array<{ x: number; y: number }>;
   npcWaypointIndex?: number;
   npcPath?: Array<{ x: number; y: number }>;

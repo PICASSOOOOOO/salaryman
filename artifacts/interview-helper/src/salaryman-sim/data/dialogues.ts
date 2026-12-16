@@ -198,6 +198,18 @@ export const DIALOGUES: Record<string, Dialogue> = {
       done: { mood: "happy", text: "Done. Ten hearts, one beat. You will find me again when you are ready for the next.", replies: [{ label: "Thanks.", next: null }] },
     },
   },
+  towerlife: {
+    title: "{who} · {job}",
+    portrait: "Visitor",
+    nodes: {
+      start: {
+        mood: "professional",
+        text: "{line}",
+        replies: [{ label: "Heard anything lately?", next: "gossip" }, { label: "Carry on.", next: null }],
+      },
+      gossip: { mood: "nervous", text: "{gossip}", replies: [{ label: "Thanks.", next: null }] },
+    },
+  },
   visitor: {
     title: "TOWER VISITOR",
     portrait: "Visitor",

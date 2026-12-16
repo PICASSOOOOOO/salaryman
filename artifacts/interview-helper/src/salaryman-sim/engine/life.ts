@@ -1,0 +1,150 @@
+/**
+ * Puts tower life (data/tower-life.ts) into a live world: crew behind their counters, shift changes walking
+ * to and from the elevators, tired crew sitting down on breaks, off-duty people resting in the lounges,
+ * and B1 couriers carrying stock from the service elevator to the shops. Call it on floor load and
+ * every few seconds; it only adds, re-routes or walks people out, never teleports anyone already walking.
+ */
+import { createNpc, isWalkable, isWorldWalkable, solidGrid } from "./world";
+import type { Entity, World } from "./types";
+import { floorLife, isLifeId, lifeId, type LifePlan } from "../data/tower-life";
+
+export type LifeSpots = {
+  /** Where people step out of the public elevators. */
+  elevators: { x: number; y: number };
+  /** Where B1 couriers step out of the service elevator. */
+  service: { x: number; y: number };
+  /** Walkable tiles beside the lounge seats. */
+  lounge: Array<{ x: number; y: number }>;
+  /** Each shop's keeper tile (the counter gap), by unit id. */
+  shops: Map<string, { x: number; y: number }>;
+};
+
+/** The nearest walkable tile to a point (spiral out up to r). */
+export function nearestWalkable(world: World, x: number, y: number, r = 6): { x: number; y: number } | null {
+  for (let d = 0; d <= r; d += 1) {
+    for (let dy = -d; dy <= d; dy += 1) for (let dx = -d; dx <= d; dx += 1) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+      if (isWorldWalkable(world, x + dx, y + dy)) return { x: x + dx, y: y + dy };
+    }
+  }
+  return null;
+}
+
+/** Tiles near a keeper where crew work: reachable from the counter gap within a few steps (never through a wall). */
+function workTiles(world: World, k: { x: number; y: number }): Array<{ x: number; y: number }> {
+  const out: Array<{ x: number; y: number }> = [];
+  const seen = new Set<string>([`${k.x},${k.y}`]);
+  let ring = [k];
+  for (let d = 1; d <= 3 && out.length < 2; d += 1) {
+    const next: Array<{ x: number; y: number }> = [];
+    for (const p of ring) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const q = { x: p.x + dx, y: p.y + dy }, key = `${q.x},${q.y}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!isWalkable(world.floor, q.x, q.y) || solidGrid(world)[q.y * world.floor.width + q.x]) continue;
+      next.push(q);
+      if (d >= 2 && out.length < 2) out.push(q);
+    }
+    ring = next;
+  }
+  return out;
+}
+
+const pick = <T,>(xs: T[], seed: string): T => {
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return xs[h % xs.length];
+};
+
+type Route = { start: { x: number; y: number }; waypoints: Array<{ x: number; y: number }>; rests?: boolean; leaves?: boolean };
+
+function routeFor(world: World, plan: LifePlan, spots: LifeSpots): Route | null {
+  const id = plan.person.id;
+  if (plan.kind === "courier") {
+    const stops = plan.stops.map((s) => spots.shops.get(s)).filter((p): p is { x: number; y: number } => !!p)
+      .map((p) => nearestWalkable(world, p.x, p.y, 3)).filter((p): p is { x: number; y: number } => !!p);
+    if (!stops.length) return null;
+    return { start: spots.service, waypoints: [...stops, spots.service], leaves: true };
+  }
+  if (plan.kind === "offduty") {
+    if (!spots.lounge.length) return null;
+    return { start: spots.elevators, waypoints: [pick(spots.lounge, id), pick(spots.lounge, `${id}:2`), spots.elevators], rests: true, leaves: true };
+  }
+  const keeper = spots.shops.get(plan.unitId);
+  if (!keeper) return null;
+  const work = workTiles(world, keeper);
+  if (!work.length) return null;
+  if (plan.kind === "arriving") return { start: spots.elevators, waypoints: work };
+  if (plan.kind === "leaving") return { start: work[0], waypoints: [spots.elevators], leaves: true };
+  if (plan.onBreak && spots.lounge.length) return { start: work[0], waypoints: [pick(spots.lounge, id)], rests: true };
+  return { start: work[0], waypoints: work };
+}
+
+const signature = (p: LifePlan) => `${p.kind}:${"onBreak" in p ? p.onBreak : ""}`;
+
+/** Bring the world's walking roster in line with the clock. Returns how many people are out on the floor. */
+export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number {
+  const plans = floorLife([...spots.shops.keys()], now);
+  const wanted = new Map(plans.map((p) => [lifeId(p.person.id), p]));
+  // people whose plan ended walk to the elevators and leave, instead of vanishing
+  for (const e of world.entities.values()) {
+    if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd) continue;
+    sendHome(e, spots);
+  }
+  for (const [id, plan] of wanted) {
+    const route = routeFor(world, plan, spots);
+    if (!route) continue;
+    const existing = world.entities.get(id);
+    if (existing) {
+      if (existing.lifeSig === signature(plan) || existing.leaveAtEnd) continue;
+      // their plan changed (a break starts or ends, a shift ends): walk to the new stops from where they are
+      existing.npcWaypoints = route.waypoints.map((p) => ({ ...p }));
+      existing.npcWaypointIndex = 0;
+      existing.npcPath = [];
+      existing.restsAtStops = !!route.rests;
+      existing.leaveAtEnd = !!route.leaves;
+      existing.lifeSig = signature(plan);
+      continue;
+    }
+    // someone who already walked off this hour (home, back to B1) is not sent out again
+    const once = `${id}@${now.getHours()}`;
+    if (route.leaves && left(world).has(once)) continue;
+    if (route.leaves) left(world).add(once);
+    const start = nearestWalkable(world, route.start.x, route.start.y, 4);
+    if (!start) continue;
+    const name = plan.person.name;
+    const e = createNpc(id, name, plan.kind === "courier" ? "builder" : "visitor", start.x, start.y, route.waypoints);
+    e.restsAtStops = !!route.rests;
+    e.leaveAtEnd = !!route.leaves;
+    e.lifeSig = signature(plan);
+    // tired people walk slower and slump (the renderer reads a slow pace as a tired gait)
+    if (("tired" in plan && plan.tired) || plan.kind === "leaving") e.pace = Math.max(e.pace ?? 1, 1.35);
+    world.entities.set(id, e);
+  }
+  return [...world.entities.keys()].filter(isLifeId).length;
+}
+
+const LEFT = new WeakMap<World, Set<string>>();
+const left = (w: World) => { let s = LEFT.get(w); if (!s) { s = new Set(); LEFT.set(w, s); } return s; };
+
+function sendHome(e: Entity, spots: LifeSpots): void {
+  if (e.pose === "sit") { e.pose = "stand"; e.seatId = null; if (e.standAt) { e.x = e.standAt.x; e.y = e.standAt.y; e.standAt = undefined; } }
+  e.npcWaypoints = [{ ...(e.npcRole === "builder" ? spots.service : spots.elevators) }];
+  e.npcWaypointIndex = 0;
+  e.npcPath = [];
+  e.restsAtStops = false;
+  e.leaveAtEnd = true;
+}
+
+/** The fixed spots on the shared plate (lobby): elevator aisle, the service elevator, lounge seats. */
+export function lifeSpots(world: World, shops: Array<{ businessId: string; x: number; y: number }>): LifeSpots {
+  const elevators = nearestWalkable(world, 114, 114, 8) ?? { x: world.floor.spawn.x, y: world.floor.spawn.y };
+  const service = nearestWalkable(world, 86, 15, 8) ?? elevators;
+  const lounge: Array<{ x: number; y: number }> = [];
+  for (const s of world.floor.seats.values()) {
+    if (s.kind !== "rest") continue;
+    const p = nearestWalkable(world, s.x, s.y, 2);
+    if (p) lounge.push(p);
+  }
+  return { elevators, service, lounge, shops: new Map(shops.map((s) => [s.businessId, { x: s.x, y: s.y }])) };
+}

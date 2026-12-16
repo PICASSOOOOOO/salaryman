@@ -99,18 +99,39 @@ export function propHalfWidth(sprite: string): number {
   return 0;
 }
 
-/** World-level collision includes solid props and other living entities. */
-export function isWorldWalkable(world: World, x: number, y: number, entityId?: string): boolean {
-  if (!isWalkable(world.floor, x, y)) return false;
+/**
+ * Solid props as a grid, rebuilt at most once per tick (or when props are added or removed, or a door toggles):
+ * collision checks were looping over every prop on the floor, thousands of times per path search.
+ */
+const SOLID_CACHE = new WeakMap<World, { tick: number; size: number; grid: Uint8Array }>();
+export function invalidateCollision(world: World): void { SOLID_CACHE.delete(world); }
+export function solidGrid(world: World): Uint8Array {
+  const c = SOLID_CACHE.get(world);
+  if (c && c.tick === world.tick && c.size === world.props.size) return c.grid;
+  const { width, height } = world.floor;
+  const grid = new Uint8Array(width * height);
+  const mark = (x: number, y: number) => { if (x >= 0 && y >= 0 && x < width && y < height) grid[y * width + x] = 1; };
   for (const prop of world.props.values()) {
     if (!prop.solid) continue;
     // wall benches run north-south along the walkway wall; everything else that is wide runs east-west
     const hw = propHalfWidth(prop.sprite);
-    if (prop.sprite === "bench-west" || prop.sprite === "bench-east") { if (prop.x === x && Math.abs(prop.y - y) <= hw) return false; }
-    else if (prop.y === y && Math.abs(prop.x - x) <= hw) return false;
+    if (prop.sprite === "bench-west" || prop.sprite === "bench-east") { for (let d = -hw; d <= hw; d += 1) mark(prop.x, prop.y + d); }
+    else for (let d = -hw; d <= hw; d += 1) mark(prop.x + d, prop.y);
   }
+  SOLID_CACHE.set(world, { tick: world.tick, size: world.props.size, grid });
+  return grid;
+}
+
+/** World-level collision includes solid props and other living entities. */
+export function isWorldWalkable(world: World, x: number, y: number, entityId?: string): boolean {
+  if (!isWalkable(world.floor, x, y)) return false;
+  if (solidGrid(world)[y * world.floor.width + x]) return false;
   for (const entity of world.entities.values()) {
-    if (entity.id !== entityId && entity.x === x && entity.y === y) return false;
+    if (entity.id !== entityId && entity.x === x && entity.y === y) {
+      // tower crew squeeze past the keeper at the counter gap (their only way in and out from behind the counter)
+      if (entity.yields && entityId?.startsWith("life:")) continue;
+      return false;
+    }
   }
   return true;
 }

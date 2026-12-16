@@ -1,0 +1,132 @@
+/**
+ * Tower life: who is out and about on a floor right now, by the real clock.
+ * Pure data (no rendering): the widget turns these plans into walking people.
+ *
+ * - Crew on shift work behind their counter (the counter person is already the shop keeper).
+ * - Shift change (12 AM, 8 AM, 4 PM): for the first minutes of the hour the incoming crew step out
+ *   of the elevators and walk to their shop; the outgoing crew walk from the shop to the elevators and leave.
+ * - Tiredness grows through a shift; tired crew take a ten-minute sit-down once an hour.
+ * - Off duty and awake: a few people pass through the lobby and rest on the lounge sofas.
+ * - Every hour B1 Shipping and Food Supply carry the restock up the service elevator to the shops.
+ */
+import { ROSTER, counterPerson, staffOf, type RosterNpc } from "./roster";
+import { isAsleep, isWorking, shiftOf } from "./lives";
+
+export const SHIFT_CHANGE_HOURS = [0, 8, 16] as const;
+/** How long a shift change takes on the floor (minutes). */
+export const CHANGE_MINUTES = 12;
+/** Deliveries come up at the top of every hour (data/supply.ts restocks hourly). */
+export const COURIER_MINUTES = 10;
+export const BREAK_MINUTES = 10;
+const MAX_CREW_PER_SHOP = 2;
+const COURIER_UNITS = ["B1-shipping", "B1-food-supply"];
+
+const hash = (s: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) / 4294967296;
+};
+
+const SHIFT_START: Record<string, number> = { day: 8, evening: 16, night: 0 };
+
+/** 0 at the start of a shift, 1 at its end; 0 when off. */
+export function tiredness(n: RosterNpc, hour: number, minute = 0, roster: readonly RosterNpc[] = ROSTER): number {
+  if (!isWorking(n, hour, roster)) return 0;
+  const into = (hour - SHIFT_START[shiftOf(n, roster)] + 24) % 24 + minute / 60;
+  return Math.min(1, into / 8);
+}
+export const isTired = (n: RosterNpc, hour: number, minute = 0, roster: readonly RosterNpc[] = ROSTER) => tiredness(n, hour, minute, roster) >= 0.6;
+
+/** Tired crew take one ten-minute break an hour, each at their own time. */
+export function onBreak(n: RosterNpc, hour: number, minute: number, roster: readonly RosterNpc[] = ROSTER): boolean {
+  if (!isTired(n, hour, minute, roster)) return false;
+  const start = Math.floor(hash(`${n.id}:break:${hour}`) * (60 - BREAK_MINUTES));
+  return minute >= start && minute < start + BREAK_MINUTES;
+}
+
+const isChangeWindow = (hour: number, minute: number) => (SHIFT_CHANGE_HOURS as readonly number[]).includes(hour) && minute < CHANGE_MINUTES;
+
+/** The crew (not the counter person) working this unit now, at most two. */
+export function crewOnShift(unitId: string, hour: number, roster: readonly RosterNpc[] = ROSTER): RosterNpc[] {
+  const keeper = counterPerson(unitId, hour, roster);
+  return staffOf(unitId, roster).filter((n) => n.id !== keeper?.id && isWorking(n, hour, roster)).slice(0, MAX_CREW_PER_SHOP);
+}
+
+/** During a shift change: who walks in from the elevators and who walks out to them. */
+export function shiftChange(unitId: string, hour: number, minute: number, roster: readonly RosterNpc[] = ROSTER): { arriving: RosterNpc[]; leaving: RosterNpc[] } {
+  if (!isChangeWindow(hour, minute)) return { arriving: [], leaving: [] };
+  const prev = (hour + 23) % 24;
+  const crew = staffOf(unitId, roster);
+  // people come and go over the whole window, each at their own minute, not all at once
+  const due = (n: RosterNpc) => minute >= changeMinute(n, hour);
+  return {
+    arriving: crew.filter((n) => isWorking(n, hour, roster) && !isWorking(n, prev, roster) && due(n)).slice(0, MAX_CREW_PER_SHOP),
+    leaving: crew.filter((n) => isWorking(n, prev, roster) && !isWorking(n, hour, roster)).slice(0, MAX_CREW_PER_SHOP),
+  };
+}
+/** The minute of a shift change when this person walks in or out. */
+export const changeMinute = (n: RosterNpc, hour: number) => Math.floor(hash(`${n.id}:change:${hour}`) * (CHANGE_MINUTES - 2));
+
+/** A few people who are awake and off work drift through the floor this hour. */
+export function offDuty(hour: number, cap = 6, roster: readonly RosterNpc[] = ROSTER, exclude: ReadonlySet<string> = new Set()): RosterNpc[] {
+  return roster
+    .filter((n) => !exclude.has(n.unitId) && !isAsleep(n, hour, roster) && !isWorking(n, hour, roster))
+    .map((n) => [hash(`${n.id}:out:${hour}`), n] as const)
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, cap)
+    .map(([, n]) => n);
+}
+
+/** The B1 crew carrying this hour's restock up, in the first minutes of the hour. */
+export function couriers(hour: number, minute: number, roster: readonly RosterNpc[] = ROSTER): RosterNpc[] {
+  if (minute >= COURIER_MINUTES) return [];
+  return roster.filter((n) => COURIER_UNITS.includes(n.unitId) && isWorking(n, hour, roster)).slice(0, 2);
+}
+
+/** Which shops a courier visits this hour (three stops, spread across the couriers). */
+export function courierStops(courierIndex: number, hour: number, shopIds: readonly string[]): string[] {
+  if (!shopIds.length) return [];
+  const start = Math.floor(hash(`route:${hour}:${courierIndex}`) * shopIds.length);
+  return [0, 1, 2].map((k) => shopIds[(start + k * 7 + courierIndex * 3) % shopIds.length]);
+}
+
+export type LifePlan =
+  | { kind: "crew"; person: RosterNpc; unitId: string; tired: boolean; onBreak: boolean }
+  | { kind: "arriving" | "leaving"; person: RosterNpc; unitId: string }
+  | { kind: "offduty"; person: RosterNpc; tired: boolean }
+  | { kind: "courier"; person: RosterNpc; stops: string[] };
+
+/** Everyone who should be walking a floor with these shops at this moment. */
+export function floorLife(shopIds: readonly string[], now: Date, roster: readonly RosterNpc[] = ROSTER): LifePlan[] {
+  const hour = now.getHours(), minute = now.getMinutes();
+  const out: LifePlan[] = [];
+  const seen = new Set<string>();
+  const add = (p: LifePlan) => { if (seen.has(p.person.id)) return; seen.add(p.person.id); out.push(p); };
+  for (const unitId of shopIds) {
+    const change = shiftChange(unitId, hour, minute, roster);
+    // the outgoing crew keep working until their minute, then walk out
+    for (const n of change.leaving) add(minute >= changeMinute(n, hour) ? { kind: "leaving", person: n, unitId } : { kind: "crew", person: n, unitId, tired: true, onBreak: false });
+    for (const n of change.arriving) add({ kind: "arriving", person: n, unitId });
+    for (const n of crewOnShift(unitId, hour, roster)) {
+      add({ kind: "crew", person: n, unitId, tired: isTired(n, hour, minute, roster), onBreak: onBreak(n, hour, minute, roster) });
+    }
+  }
+  couriers(hour, minute, roster).forEach((n, i) => add({ kind: "courier", person: n, stops: courierStops(i, hour, shopIds) }));
+  for (const n of offDuty(hour, 6, roster, new Set(shopIds))) add({ kind: "offduty", person: n, tired: hash(`${n.id}:tired:${hour}`) < 0.4 });
+  return out;
+}
+
+/** Entity id for a roster person walking the floor. */
+export const lifeId = (rosterId: string) => `life:${rosterId}`;
+export const isLifeId = (id: string) => id.startsWith("life:");
+
+/** What someone out on the floor says when you stop them, by what they are doing (from the entity's life signature). */
+export function lifeLine(sig: string, unitName: string, tired: boolean): string {
+  const [kind, brk] = sig.split(":");
+  if (kind === "courier") return "Stock up from the B1 dock. Hourly run, three shops. Mind the trolley.";
+  if (kind === "arriving") return `Shift starts now. Nobody is late at ${unitName}.`;
+  if (kind === "leaving") return "Done for today. My bed is calling my name.";
+  if (kind === "offduty") return tired ? "Off today. Just need to sit somewhere warm for a bit." : "Day off. Watching the tower go by.";
+  if (brk === "true") return `On my break. Ten minutes, then back to ${unitName}.`;
+  return tired ? `Six hours on my feet. Not long now at ${unitName}.` : `Can't stop long, ${unitName} is busy.`;
+}

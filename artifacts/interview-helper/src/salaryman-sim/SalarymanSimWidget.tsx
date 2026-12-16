@@ -80,6 +80,8 @@ import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
+import { lifeSpots, syncTowerLife, type LifeSpots } from "./engine/life";
+import { isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
@@ -592,6 +594,7 @@ export default function SalarymanSimWidget() {
   const rideRef = useRef<Ride | null>(null);
   const arriveRef = useRef<{ x: number; y: number } | null>(null);
   const worldRef = useRef<World | null>(null);
+  const lifeSpotsRef = useRef<LifeSpots | null>(null);
   const inputRef = useRef(new InputState());
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
@@ -815,8 +818,13 @@ export default function SalarymanSimWidget() {
       }
     }
     for (const npc of floorNpcs) {
-      world.entities.set(npc.id, createNpc(npc.id, npc.displayName, "visitor", npc.x, npc.y, [{ x: npc.x, y: npc.y }]));
+      const keeper = createNpc(npc.id, npc.displayName, "visitor", npc.x, npc.y, [{ x: npc.x, y: npc.y }]);
+      keeper.yields = true;
+      world.entities.set(npc.id, keeper);
     }
+    // tower life: crews on shift, shift changes, breaks, off-duty visitors and B1 couriers (lobby, where every shop is)
+    lifeSpotsRef.current = floorId === "01" ? lifeSpots(world, LOBBY_SHOP_NPCS) : null;
+    if (lifeSpotsRef.current) syncTowerLife(world, lifeSpotsRef.current, new Date());
     const l0 = leaseRef.current;
     if (l0 && floorId === l0.slotId.slice(0, 2)) {
       for (const piece of builtRef.current) {
@@ -907,6 +915,12 @@ export default function SalarymanSimWidget() {
                 if (who) registerPortrait(who.id, who.face);
                 const job = errands.find((e) => e.shop === shop.name);
                 openDialogue("shopkeeper", { ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeFor(shop.name).hello[new Date().getHours() % tradeFor(shop.name).hello.length], ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+              }
+              else if (isLifeId(target.id)) {
+                // someone on shift, on a break, off duty or on the B1 run: they tell you what they are doing
+                const who = ROSTER.find((n) => lifeId(n.id) === target.id);
+                target.pauseTicks = 60 * 30;
+                if (who) openDialogue("towerlife", { who: who.name.toUpperCase(), job: who.title.toUpperCase(), line: lifeLine(target.lifeSig ?? "crew", brandOf(who.unitName).name, (target.pace ?? 1) > 1.25), gossip: somethingHeard(mindsRef.current, who.id) || "Nothing worth repeating. Quiet day.", portrait: who.id });
               }
               else {
                 // they stop to talk, and can tell you where they were going
@@ -1437,6 +1451,14 @@ export default function SalarymanSimWidget() {
     sfx.click();
     flash(`${name} · DROPPED`);
   }, [flash]);
+  // tower life follows the clock: every 15 seconds people start or end breaks, shifts change, couriers come up
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current, spots = lifeSpotsRef.current;
+      if (w && spots) syncTowerLife(w, spots, new Date());
+    }, 15000);
+    return () => window.clearInterval(t);
+  }, []);
   // people drop litter: a new piece every few minutes near the lounges and benches, up to a cap per floor
   useEffect(() => {
     const t = window.setInterval(() => {
