@@ -1095,11 +1095,15 @@ export default function SalarymanSimWidget() {
       inputRef.current.keyDown(event.code, event.repeat);
     };
     const onKeyUp = (event: KeyboardEvent) => inputRef.current.keyUp(event.code);
-    const onBlur = () => inputRef.current.clear();
+    const onBlur = () => { inputRef.current.clear(); guardRef.current = false; };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    // a right-button release anywhere (even over a menu) drops the guard
+    const onUp = (e: PointerEvent) => { if (e.button === 2) guardRef.current = false; };
+    window.addEventListener("pointerup", onUp);
     return () => {
+      window.removeEventListener("pointerup", onUp);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -1888,7 +1892,7 @@ export default function SalarymanSimWidget() {
   if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
 
   return (
-    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" style={{ touchAction: "none", overscrollBehavior: "none", outline: "none" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
+    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" style={{ touchAction: "none", overscrollBehavior: "none", outline: "none" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} onPointerLeave={() => { guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
       {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
       <style>{".salaryman-sim button:not([class*=\"bg-\"]):not([style*=\"background\"]){background-color:transparent;-webkit-appearance:none;appearance:none;color:inherit}"}</style>
       {player && (

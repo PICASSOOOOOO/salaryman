@@ -1188,12 +1188,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // a real swing: wind up (arm and shoulders back), snap through, then recover; the body leans into it
         const ph = punch > 0 ? 1 - punch / 36 : 0;
         const pu = punch <= 0 ? 0 : ph < 0.3 ? -(ph / 0.3) * 0.7 : ph < 0.45 ? -0.7 + ((ph - 0.3) / 0.15) * 1.9 : 1.2 * (1 - (ph - 0.45) / 0.55);
-        r.legL.rotation.x = -0.35; r.legR.rotation.x = 0.3;
-        r.legL.rotation.z = 0.12; r.legR.rotation.z = -0.12;
-        r.kneeL.rotation.x = 0.6; r.kneeR.rotation.x = 0.7;
-        r.armL.rotation.x = -1.2 - pu * 0.5; r.armR.rotation.x = -1.0 + Math.sin(t2 * 1.6) * 0.04;
-        r.elbowL.rotation.x = -1.2 + pu * 1.0; r.elbowR.rotation.x = -1.4;
-        r.torso.rotation.set(0.18 + Math.max(0, pu) * 0.22, -0.35 + pu * 0.6, 0);
+        // a boxer's stance: feet a little apart, knees soft, elbows in, fists up at the chin (not arms in the air)
+        r.legL.rotation.x = -0.2; r.legR.rotation.x = 0.18;
+        r.legL.rotation.z = 0.06; r.legR.rotation.z = -0.06;
+        r.kneeL.rotation.x = 0.3; r.kneeR.rotation.x = 0.35;
+        r.armL.rotation.set(-0.65 - Math.max(0, pu) * 0.7, 0, -0.12); r.armR.rotation.set(-0.55 + Math.sin(t2 * 1.6) * 0.03, 0, 0.12);
+        r.elbowL.rotation.x = -1.7 + Math.max(0, pu) * 1.5; r.elbowR.rotation.x = -1.8;
+        r.torso.rotation.set(0.12 + Math.max(0, pu) * 0.15, -0.25 + pu * 0.45, 0);
         r.torso.scale.y = 1 + Math.sin(t2 * 2.2) * 0.012;
         r.head.rotation.y = 0.3; r.head.rotation.x = 0.1;
         p.y = -0.12;
