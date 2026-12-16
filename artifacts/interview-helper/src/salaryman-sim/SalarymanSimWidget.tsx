@@ -853,7 +853,8 @@ export default function SalarymanSimWidget() {
       sfx.step("metal");
     } else {
       const next = nextCar(from, Date.now());
-      seconds = Math.ceil(next.wait) + rideSeconds(from, to);
+      // you are already inside the car: the ride takes the same time wherever it started
+      seconds = rideSeconds(from, to);
       label = `${next.car} · ${from} → ${to}`;
       exit = carExit(next.car);
       sfx.lift();
@@ -1111,6 +1112,8 @@ export default function SalarymanSimWidget() {
 
 
 /** A dark car or stairwell screen with the floor counting over while you travel. */
+/** People a public elevator carries. Nobody else rides yet, so it is never full; it will be once the building is populated. */
+const ELEVATOR_CAPACITY = 12;
 function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number }; from: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -1131,6 +1134,7 @@ function TransitOverlay({ ride, from }: { ride: { label: string; to: string; sta
       <div className="text-xs tracking-[0.3em] opacity-80">{ride.label}</div>
       <pre aria-hidden="true" className="my-3 text-center text-[13px] leading-[14px]" style={{ background: "#000", color: "#8a6a35" }}>{ride.stairs ? "" : "╔════════════════╗\n║                ║\n║                ║\n║                ║\n║                ║\n║                ║\n╚════════════════╝"}</pre>
       <div className="text-7xl tracking-widest" data-testid="text-transit-floor">{shown}<span className="ml-3 text-4xl">{shown === ride.to ? "◆" : up ? "▲" : "▼"}</span></div>
+      {!ride.stairs && <div className="mt-3 text-[11px] tracking-[0.2em] opacity-70" data-testid="text-transit-load">RIDERS 1 / {ELEVATOR_CAPACITY} · NOT FULL</div>}
       <div className="mt-4 text-xs tracking-[0.2em] opacity-70">{ride.stairs ? "CLIMBING" : "RIDING"} · {left}S</div>
     </div>
   );
