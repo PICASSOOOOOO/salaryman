@@ -35,7 +35,8 @@ import { SEEN_INTRO_KEY } from "./data/onboarding";
 import { enrollPlan, nextPayment, payPlan, quotePlan, tickPlan, PLAN_TERMS, type Plan } from "./data/debt";
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
-import { counterPerson } from "./data/roster";
+import { ROSTER, counterPerson } from "./data/roster";
+import { answerKnock } from "./data/access";
 import { careAt } from "./data/upkeep";
 import { dayOf } from "./data/pablo-corp";
 import { gossipRound, seedMinds, somethingHeard } from "./data/social";
@@ -506,7 +507,18 @@ export default function SalarymanSimWidget() {
         const knocked = events.find((event) => event.type === "knocked" && event.entityId === PLAYER_ID);
         if (knocked?.type === "knocked") {
           sfx.knock();
-          if (knocked.target === "door") flash("KNOCK KNOCK · NO ANSWER");
+          if (knocked.target === "door") {
+            const door = knocked.targetId ? current.props.get(knocked.targetId) : undefined;
+            const owner = door?.lock?.method === "fingerprint" ? ROSTER.find((n) => n.id === door.lock!.key) : undefined;
+            if (door && owner) {
+              const a = answerKnock(owner, new Date().getHours());
+              flash(`KNOCK KNOCK · ${a.line}`);
+              if (a.admit) {
+                const me = current.entities.get(PLAYER_ID);
+                if (me) { me.keys = [...(me.keys ?? []), `visit:${door.id}`]; window.setTimeout(() => { me.keys = (me.keys ?? []).filter((k) => k !== `visit:${door.id}`); }, 20000); }
+              }
+            } else flash("KNOCK KNOCK · NO ANSWER");
+          }
         }
         const interaction = events.find((event) => event.type === "interacted");
         if (interaction?.type === "interacted") {

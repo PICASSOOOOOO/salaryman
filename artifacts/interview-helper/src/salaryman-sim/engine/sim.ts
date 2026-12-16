@@ -155,6 +155,8 @@ function interact(world: World, entity: Entity, events: SimEvent[]): boolean {
 export function mayPass(prop: SimProp, entity: Entity): boolean {
   const lock = prop.lock;
   if (!lock) return true;
+  // let in by whoever is inside (a knock that was answered)
+  if (entity.keys?.includes(`visit:${prop.id}`)) return true;
   if (lock.method === "passcode") return !!entity.keys?.includes(`pass:${lock.key}`);
   if (lock.method === "keycard") return !!entity.keys?.includes(`card:${lock.key}`);
   return entity.id === lock.key;

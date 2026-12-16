@@ -2514,5 +2514,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v31.6",
+    "date": "2026-12-16",
+    "commitHash": "81dfe8d4ba4d6fb37d63f90d88f8573bc2c214bb",
+    "changes": [
+      "SALARYMAN: automatic and locked doors, building upkeep drives light and neon"
+    ]
   }
 ]

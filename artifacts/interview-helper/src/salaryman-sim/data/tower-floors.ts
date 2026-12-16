@@ -1,4 +1,5 @@
 import type { FloorData, SimProp } from "../engine/types";
+import { OFFICE, officeDoorId, officeOwnerId } from "./access";
 import { SHADOW_TOWER } from "./shadow-tower";
 
 /**
@@ -27,7 +28,16 @@ export const PLATE = { width: W, height: H, northWall: NORTH_WALL, southWall: SO
 export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
 
-export function makePlateRows(): string[] {
+/** A private office room in a suite's back corner: walls on the plate, a gap where its door goes. */
+export type OfficeRoom = { x0: number; y0: number; x1: number; y1: number; doorX: number; doorY: number };
+export function officeRoom(doorX: number, north: boolean): OfficeRoom {
+  const x0 = doorX + OFFICE.dx, x1 = x0 + OFFICE.width;
+  return north
+    ? { x0, y0: 3, x1, y1: 3 + OFFICE.depth, doorX: x0 + Math.floor(OFFICE.width / 2), doorY: 3 + OFFICE.depth }
+    : { x0, y0: H - 4 - OFFICE.depth, x1, y1: H - 4, doorX: x0 + Math.floor(OFFICE.width / 2), doorY: H - 4 - OFFICE.depth };
+}
+
+export function makePlateRows(offices: readonly OfficeRoom[] = []): string[] {
   const rows = Array.from({ length: H }, () => Array.from({ length: W }, () => "."));
   const set = (x: number, y: number, c: string) => { rows[y][x] = c; };
   for (let x = 0; x < W; x++) { set(x, 0, "#"); set(x, H - 1, "#"); }
@@ -39,6 +49,11 @@ export function makePlateRows(): string[] {
   for (const wx of SUITE_WALLS_X) {
     for (let y = 1; y < NORTH_WALL; y++) set(wx, y, "#");
     for (let y = SOUTH_WALL + 1; y < H - 1; y++) set(wx, y, "#");
+  }
+  for (const o of offices) {
+    for (let x = o.x0; x <= o.x1; x++) { set(x, o.y0, "#"); set(x, o.y1, "#"); }
+    for (let y = o.y0; y <= o.y1; y++) { set(o.x0, y, "#"); set(o.x1, y, "#"); }
+    set(o.doorX, o.doorY, ".");
   }
   // shop counters just inside each door, with the keeper behind them
   for (const dx of DOOR_X) {
@@ -79,6 +94,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     props.push({ id: `hall-plant-${px}`, kind: "plant", sprite: "plant-west", x: px, y: HALL_BOTTOM, solid: true });
   }
   const npcs: TowerFloorNpc[] = [];
+  const offices: OfficeRoom[] = [];
   for (let i = 0; i < 8; i++) {
     const u = unitInfo(floorId, i);
     const wallY = u.north ? NORTH_WALL : SOUTH_WALL;
@@ -94,6 +110,14 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       }
     }
     if (u.business) {
+      // the manager's private office: a locked door only they (and their bosses) walk through
+      const room = officeRoom(u.doorX, u.north);
+      offices.push(room);
+      const unitId = u.business.id;
+      props.push({ id: officeDoorId(unitId), kind: "glass-door", sprite: "glass-door-left", x: room.doorX, y: room.doorY, solid: true, interaction: "door", open: false, auto: true, lock: { method: "fingerprint", key: officeOwnerId(unitId) } });
+      const inner = u.north ? room.y0 + 4 : room.y1 - 4;
+      props.push({ id: `desk-${unitId}`, kind: "desk", sprite: "reception-desk", x: room.doorX, y: inner, solid: true });
+      props.push({ id: `chair-${unitId}`, kind: "seating", sprite: "chair-south", x: room.doorX, y: u.north ? inner - 2 : inner + 2, solid: true });
       npcs.push({
         id: `shop:${u.business.id}`,
         displayName: u.business.name,
@@ -111,7 +135,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     label: `${floorId} · ${label.toUpperCase()}`,
     source: "Generated from the Shadow Tower roster (data/shadow-tower.ts): shared floor plate, 8 suites.",
     spawn: { x: 4, y: HALL_TOP + 6 },
-    rows: makePlateRows(),
+    rows: makePlateRows(offices),
     rooms: [
       { id: "hallway", label: `${floorId} · HALLWAY`, rect: [1, HALL_TOP, W - 2, HALL_BOTTOM - HALL_TOP + 1] },
     ],
