@@ -32,7 +32,7 @@ import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, isOpenTowerFloor } from "./data/tower-floors";
-import { ARRIVAL, SERVED_FLOORS, mayRideService, nextCar, rideSeconds, stairsPlan } from "./data/transit";
+import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { sfx } from "./audio/sfx";
 import { music } from "./audio/music";
 import { clearSave, loadSave, writeSave } from "./data/save";
@@ -223,7 +223,21 @@ export default function SalarymanSimWidget() {
   // gestures (pull to refresh, pinch zoom, swipe back, page bounce) do nothing underneath it
   useEffect(() => {
     const root = rootRef.current;
+    // a menu that is open owns the keyboard: Tab, the arrows and W/A/S/D walk the highlight through its buttons, Enter picks
     const onTab = (e: KeyboardEvent) => {
+      const modal = root?.querySelector<HTMLElement>("[data-ui-modal]");
+      const isNav = ["Tab", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "KeyS", "KeyW", "KeyA", "KeyD"].includes(e.code);
+      if (modal && isNav) {
+        const items = [...modal.querySelectorAll<HTMLElement>("button:not([disabled]), input, [role=button]")];
+        if (items.length) {
+          const at = items.indexOf(document.activeElement as HTMLElement);
+          const back = e.code === "ArrowUp" || e.code === "ArrowLeft" || e.code === "KeyW" || e.code === "KeyA" || (e.code === "Tab" && e.shiftKey);
+          const next = at < 0 ? (back ? items.length - 1 : 0) : (at + (back ? items.length - 1 : 1)) % items.length;
+          const target = document.activeElement instanceof HTMLInputElement && e.code !== "Tab" ? null : items[next];
+          if (target) { e.preventDefault(); e.stopImmediatePropagation(); target.focus({ preventScroll: false }); target.scrollIntoView({ block: "nearest" }); }
+        }
+        return;
+      }
       if (e.code !== "Tab") return;
       e.preventDefault();
       e.stopPropagation();
@@ -273,14 +287,15 @@ export default function SalarymanSimWidget() {
     const el = rootRef.current;
     if (!el) return;
     const clamp = (v: number) => Math.min(3, Math.max(0.5, v));
-    const onWheel = (e: WheelEvent) => { e.preventDefault(); setZoom((z) => clamp(z * Math.exp(-e.deltaY * 0.001))); };
+    const inPanel = (t: EventTarget | null) => t instanceof Element && !!t.closest("[data-ui-panel]");
+    const onWheel = (e: WheelEvent) => { if (inPanel(e.target)) return; e.preventDefault(); setZoom((z) => clamp(z * Math.exp(-e.deltaY * 0.001))); };
     const pts = new Map<number, { x: number; y: number }>();
     let last = 0;
     let lastAngle = 0;
     let twist = 0;
     const ang = () => { const [a, b] = [...pts.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    const down = (e: PointerEvent) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = pts.size === 2 ? dist() : 0; if (pts.size === 2) { lastAngle = ang(); twist = 0; } };
+    const down = (e: PointerEvent) => { if (inPanel(e.target)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = pts.size === 2 ? dist() : 0; if (pts.size === 2) { lastAngle = ang(); twist = 0; } };
     const move = (e: PointerEvent) => {
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -671,7 +686,7 @@ export default function SalarymanSimWidget() {
             } else if (target?.interaction === "stairs") {
               setPanel({ type: "stairs", title: "STAIRWELL" });
             } else if (target?.interaction === "lift") {
-              setPanel({ type: "lift", title: "TOWER ELEVATORS" });
+              // the elevator board shows by itself at the top of the screen when you are by the banks; nothing to open
             } else if (target?.interaction === "atm") {
               setPanel({ type: "atm", title: "BANCO OMBRA" });
             } else if (target?.interaction === "vending") {
@@ -816,7 +831,6 @@ export default function SalarymanSimWidget() {
     const from = floorIdRef.current;
     if (to === from) return;
     if (to.startsWith("B")) {
-      if (!mayRideService(worldRef.current?.entities.get(PLAYER_ID)?.keys)) { sfx.deny(); flash(`${to} · SERVICE ELEVATOR · STAFF ONLY`); return; }
       flash(`${to} · UNDER CONSTRUCTION`);
       return;
     }
@@ -985,6 +999,10 @@ export default function SalarymanSimWidget() {
 
   const handleTapToWalk = useCallback((destination: LobbyPoint) => tapToWalk(destination), [tapToWalk]);
   const player = snapshot?.player;
+  // stepping into an elevator cabin: you see just the elevator, nothing around it
+  const cabin = player && /^\d/.test(floorId)
+    ? (CORE_BLOCKS.filter((b) => b.kind === "elevator").map((b) => ({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 })).find((r) => player.x > r.x0 + 1 && player.x < r.x1 - 1 && player.y > r.y0 && player.y < r.y1) ?? null)
+    : null;
   const propFixtures = snapshot?.props ?? [];
 
   if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
@@ -1002,9 +1020,9 @@ export default function SalarymanSimWidget() {
           care={care}
           floorRows={floorData.rows}
           cameraFocus={asPoint(player)}
-          zoom={panel?.type === "lift" ? zoom * 1.5 : zoom}
+          zoom={cabin ? zoom * 1.5 : zoom}
           labelAt={nearLabel && nearAt ? { text: nearLabel, ...nearAt } : null}
-          focusRect={panel?.type === "lift" ? { x0: LIFT_LOBBY.x0 - 1, x1: LIFT_LOBBY.x1 + 1, y0: CORE.y0 - 1, y1: CORE_Y1 + 1 } : null}
+          focusRect={cabin}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
@@ -1094,13 +1112,17 @@ function TransitOverlay({ ride, from }: { ride: { label: string; to: string; sta
   const t = Math.min(1, Math.max(0, (now - ride.startedAt) / total));
   const a = SERVED_FLOORS.indexOf(from);
   const b = SERVED_FLOORS.indexOf(ride.to);
-  const shown = SERVED_FLOORS[Math.round(a + (b - a) * Math.max(0, (t - 0.25) / 0.7))] ?? ride.to;
+  const shown = SERVED_FLOORS[Math.round(a + (b - a) * Math.min(1, Math.max(0, (t - 0.15) / 0.75)))] ?? ride.to;
   const left = Math.max(0, Math.ceil((ride.endAt - now) / 1000));
+  const last = useRef(shown);
+  useEffect(() => { if (shown !== last.current) { last.current = shown; if (!ride.stairs) sfx.click(); } }, [shown, ride.stairs]);
+  const up = b >= a;
   return (
-    <div data-testid="overlay-transit" className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black font-mono text-[#ffb347]">
+    <div data-testid="overlay-transit" className="absolute inset-0 z-40 flex flex-col items-center justify-center font-mono text-[#ffb347]" style={{ background: "#000" }}>
       <div className="text-xs tracking-[0.3em] opacity-80">{ride.label}</div>
-      <div className="my-4 text-7xl tracking-widest" data-testid="text-transit-floor">{shown}</div>
-      <div className="text-xs tracking-[0.2em] opacity-70">{ride.stairs ? "CLIMBING" : "RIDING"} · {left}S</div>
+      <pre aria-hidden="true" className="my-3 text-center text-[13px] leading-[14px]" style={{ background: "#000", color: "#8a6a35" }}>{ride.stairs ? "" : "╔════════════════╗\n║                ║\n║                ║\n║                ║\n║                ║\n║                ║\n╚════════════════╝"}</pre>
+      <div className="text-7xl tracking-widest" data-testid="text-transit-floor">{shown}<span className="ml-3 text-4xl">{shown === ride.to ? "◆" : up ? "▲" : "▼"}</span></div>
+      <div className="mt-4 text-xs tracking-[0.2em] opacity-70">{ride.stairs ? "CLIMBING" : "RIDING"} · {left}S</div>
     </div>
   );
 }

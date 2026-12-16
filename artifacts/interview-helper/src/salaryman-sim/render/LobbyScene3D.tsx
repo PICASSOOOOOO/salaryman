@@ -14,6 +14,8 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { PLATE } from "../data/tower-floors";
 import { roomAt } from "../data/rooms";
 import { toruDance } from "../data/toru";
+import { carAt } from "../data/transit";
+import type { CarId } from "../data/transit";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
 
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
@@ -144,17 +146,26 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
       g.add(box(1.7, 2.7, 0.3, mat(0x3a3a3a)));
       g.add(box(0.05, 2.6, 0.32, mat(0x0a0a0a)));
     } else {
-      // public elevators have no doors: an open cabin you walk straight into, framed by two posts and a lintel
-      for (const sx of [-0.8, 0.8]) { const post = box(0.12, 2.8, 0.34, mat(0x4a5060)); post.position.set(sx, 1.4, 0); g.add(post); }
-      const lintel = box(1.7, 0.3, 0.34, mat(0x4a5060)); lintel.position.set(0, 2.65, 0); g.add(lintel);
-      const back = box(1.5, 2.5, 0.08, mat(0x1a1d26, NEON.cyan, 0.5)); back.position.set(0, 1.25, -0.6); g.add(back);
-      const glow = box(1.5, 0.06, 0.9, mat(0x000000, NEON.amber, 2.2)); glow.position.set(0, 2.45, -0.2); g.add(glow);
-      const panel = box(0.1, 0.4, 0.05, mat(0x000000, NEON.cyan, 3)); panel.position.set(0.62, 1.2, -0.5); g.add(panel);
+      // public elevators have no doors: an open black cabin that runs up into the ceiling, so you cannot see inside it from outside
+      for (const sx of [-0.8, 0.8]) { const post = box(0.12, WALL_H, 0.34, mat(0x2a2e3a)); post.position.set(sx, WALL_H / 2, 0); g.add(post); }
+      const void_ = box(1.5, WALL_H, 0.1, new THREE.MeshBasicMaterial({ color: 0x000000 })); void_.position.set(0, WALL_H / 2, -0.1); g.add(void_);
+      // where the car is and which way it is going, always above the opening
+      const car = /^elevator-[es](\d)/.exec(k)?.[1];
+      if (car) {
+        const cv = document.createElement("canvas"); cv.width = 128; cv.height = 64;
+        const tex = new THREE.CanvasTexture(cv);
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.7), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+        plane.position.set(0, 3.3, 0.22);
+        g.add(plane);
+        g.userData.lift = { car: `E${car}`, cv, tex, last: "" };
+      }
     }
     if (k.startsWith("elevator-w-")) g.scale.x = 0.58; // one door per tile
-    const ind = box(0.5, 0.18, 0.1, mat(0x000000, NEON.amber, 4));
-    ind.position.set(0, 3.0, 0.1);
-    g.add(ind);
+    if (svc) {
+      const ind = box(0.5, 0.18, 0.1, mat(0x000000, NEON.amber, 4));
+      ind.position.set(0, 3.0, 0.1);
+      g.add(ind);
+    }
   } else if (k.startsWith("stairwell")) {
     for (let i = 0; i < 5; i++) {
       const step = box(2, 0.25 + i * 0.3, 0.5, mat(0x3c3f4a));
@@ -923,12 +934,29 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     let raf = 0;
     let last = performance.now();
     let yaw = (propsRef.current.viewQuarter ?? 0) * (Math.PI / 2);
-    let fpsFrames = 0, fpsAt = performance.now();
+    let fpsFrames = 0, fpsAt = performance.now(), liftAt = 0;
     const loop = (now: number) => {
       fpsFrames++;
       if (now - fpsAt >= 500) { perf.fps = Math.round((fpsFrames * 1000) / (now - fpsAt)); fpsFrames = 0; fpsAt = now; }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      if (now - liftAt > 500) {
+        liftAt = now;
+        scene.traverse((o) => {
+          const L = o.userData.lift as { car: CarId; cv: HTMLCanvasElement; tex: THREE.CanvasTexture; last: string } | undefined;
+          if (!L) return;
+          const st = carAt(L.car, Date.now());
+          const text = `${st.floorId}${st.moving ? (st.direction === "up" ? "▲" : "▼") : st.doorsOpen ? "◆" : "·"}`;
+          if (text === L.last) return;
+          L.last = text;
+          const c2 = L.cv.getContext("2d")!;
+          c2.clearRect(0, 0, 128, 64);
+          c2.fillStyle = "#000"; c2.fillRect(0, 0, 128, 64);
+          c2.fillStyle = "#ffb347"; c2.font = "bold 40px monospace"; c2.textAlign = "center"; c2.textBaseline = "middle";
+          c2.fillText(text, 64, 34);
+          L.tex.needsUpdate = true;
+        });
+      }
       const p = propsRef.current;
       syncProps([...(p.fixtures ?? []), ...(p.props ?? [])]);
       const seen = new Set<string>(["__player"]);

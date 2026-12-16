@@ -6,6 +6,7 @@ import { fmtFiat } from "../data/economy";
 import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
 import { PAYPHONE_CALL_FIAT } from "../data/staff";
+import { CORE, CORE_Y1 } from "../data/core";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import { CARS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
 import { useEffect, useState, type ReactNode } from "react";
@@ -174,9 +175,51 @@ function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { curre
       })}
       {basements.map((floor) => (
         <InlineAction key={floor.id} testId={`button-floor-${floor.id}`} onClick={() => onSelectFloor(floor.id)}>
-          {floor.id} · SERVICE ELEVATOR · STAFF ONLY
+          {floor.id} · SERVICE ELEVATOR
         </InlineAction>
       ))}
+    </div>
+  );
+}
+
+/** The elevators, always on show at the top of the screen while you are by the elevator banks: no click needed to see them. */
+function LiftBoard({ currentFloorId, floors, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+  const arrow = (d: "up" | "down") => (d === "up" ? "▲" : "▼");
+  return (
+    <div data-testid="panel-lift-board" className="pointer-events-auto absolute left-1/2 top-2 z-20 -translate-x-1/2" style={{ width: "min(94vw, 460px)" }}>
+      <AsciiFrame title="ELEVATORS">
+        <div className="grid grid-cols-6 gap-1 text-center text-[11px] text-[#ffb347]" data-testid="lift-cars">
+          {CARS.map((id) => {
+            const st = carAt(id, now);
+            const wait = etaSeconds(id, currentFloorId, now);
+            return (
+              <div key={id} data-testid={`lift-car-${id}`} style={{ backgroundColor: "#05060a" }}>
+                <div className="opacity-70">{id}</div>
+                <div>{st.floorId}{st.moving ? arrow(st.direction) : "·"}</div>
+                <div className="opacity-70">{wait === 0 ? "OPEN" : `${Math.ceil(wait)}S`}</div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1">
+          {floors.map((f) => {
+            const open = SERVED_FLOORS.includes(f.id);
+            const here = f.id === currentFloorId;
+            return (
+              <button key={f.id} type="button" data-testid={`button-floor-${f.id}`} disabled={here || !open} onClick={() => onSelectFloor(f.id)}
+                style={{ backgroundColor: here ? "#2a1d0a" : "#0b0a10", color: open ? "#ffb347" : "#6b5a3a", border: "1px solid #6b5433", minWidth: 40, minHeight: 32 }}
+                className="px-2 text-xs disabled:cursor-not-allowed disabled:opacity-60">
+                {f.id}
+              </button>
+            );
+          })}
+        </div>
+      </AsciiFrame>
     </div>
   );
 }
@@ -367,6 +410,7 @@ export function LobbyHud({
         )}
       </div>
 
+      {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
       {towerMap && !fiatOpen && <div
         data-testid="panel-tower-side"
         className="pointer-events-none absolute left-2 z-10"
@@ -380,6 +424,7 @@ export function LobbyHud({
       )}
       {panel && panel.type !== "dialogue" && (
         <AsciiFrame
+          modal
           testId={`panel-${panel.type}`}
           title={panel.title ?? panel.type.toUpperCase()}
           onClose={onClosePanel}

@@ -29,8 +29,8 @@ describe("lifts", () => {
   it("rides take longer for more floors", () => {
     expect(rideSeconds("01", "07")).toBeGreaterThan(rideSeconds("01", "02"));
   });
-  it("service lift is staff only", () => {
-    expect(mayRideService(undefined)).toBe(false);
+  it("anyone may ride the service elevator", () => {
+    expect(mayRideService(undefined)).toBe(true);
     expect(mayRideService(new Set(["staff"]))).toBe(true);
   });
 });

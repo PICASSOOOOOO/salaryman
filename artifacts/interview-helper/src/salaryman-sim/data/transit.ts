@@ -79,7 +79,7 @@ export const flightsBetween = (a: string, b: string) => Math.abs(index(a) - inde
 
 /** Riding time once you are in the car. */
 export function rideSeconds(from: string, to: string): number {
-  return Math.round((1.5 + flightsBetween(from, to) * 0.9) * 10) / 10;
+  return Math.round((4 + flightsBetween(from, to) * 3) * 10) / 10;
 }
 
 export const STAIRS_MAX_FLIGHTS = 4;
@@ -98,9 +98,8 @@ export function stairsPlan(from: string, to: string, staminaQuarters: number): S
   return { ok: true, flights, quarters, seconds: Math.round(flights * STAIRS_SECONDS_PER_FLIGHT * 10) / 10 };
 }
 
-/** Service lift: staff only. It reaches the basements, which are not open to play yet. */
+/** The service elevator: anyone may ride it. It reaches the basements, which are not open to play yet. */
 export const SERVICE_FLOORS: readonly string[] = ["B6", "B5", "B4", "B3", "B2", "B1", "01"];
-export const mayRideService = (keys: ReadonlySet<string> | readonly string[] | undefined) =>
-  Boolean(keys && (keys instanceof Set ? keys.has("staff") : (keys as readonly string[]).includes("staff")));
+export const mayRideService = (_keys?: ReadonlySet<string> | readonly string[]) => true;
 
 export { ARRIVAL } from "./core";
