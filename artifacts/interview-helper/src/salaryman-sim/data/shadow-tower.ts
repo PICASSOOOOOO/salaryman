@@ -22,9 +22,9 @@ type FloorSeed = {
   tenants: TenantSeed[];
 };
 
-const FLOOR_UNIT_COUNT = 44;
+const FLOOR_UNIT_COUNT = 48;
 /** Higher floors keep the lobby plan: ten larger suites. */
-const HIGH_FLOOR_UNIT_COUNT = 44;
+const HIGH_FLOOR_UNIT_COUNT = 48;
 const SLOT_ACCESS_CELLS = ["hallway-west", "hallway-entry", "hallway-center", "hallway-east"] as const;
 
 const FLOOR_SEEDS: FloorSeed[] = [

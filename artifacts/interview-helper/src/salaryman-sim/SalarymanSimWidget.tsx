@@ -1091,7 +1091,9 @@ export default function SalarymanSimWidget() {
       sfx.rest();
       flash("YOU DRINK THE WATER · +½ HEART");
     } else if (item === "EMPTY BOTTLE") { sfx.deny(); flash("EMPTY · REFILL AT A COOLER"); }
-    else sfx.deny();
+    else if (item === "BRIEFCASE") { sfx.click(); flash("BRIEFCASE · SLOTS 3-6 OPEN (KEYS 3-6)"); }
+    else if (item) { sfx.click(); flash(`${item} · RIGHT CLICK OR G TO SWING IT`); }
+    else { sfx.deny(); flash("EMPTY HAND · OPEN THE SUITCASE (I)"); }
   }, [flash]);
   /** The collector's numbers: his street deal (20% off the bank's rate) and the haggled one (half). */
   const collectorVars = useCallback(() => {
@@ -1414,6 +1416,9 @@ export default function SalarymanSimWidget() {
     sfx.coin();
     setCashFiat((balance) => balance - price);
     const name = itemId === "water" ? "WATER BOTTLE" : itemId.toUpperCase();
+    // straight into an empty hand if there is one (tap it to use it), otherwise into the SUITCASE
+    const pk = pocketRef.current;
+    if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: name } : { ...pk, secondary: name }); flash(`${name} · IN HAND · TAP IT TO USE`); return; }
     setBag((b) => [...b, name]);
     flash(`${name} · IN YOUR SUITCASE (I)`);
   }, [flash]);

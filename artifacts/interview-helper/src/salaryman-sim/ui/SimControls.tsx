@@ -216,7 +216,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
       >
         {Icon.link}
       </button>
-      <PocketSlots onSuitcase={onSuitcase} items={pocketItems} active={active} onPick={(i) => { if (i === activeRef.current) onUseItem?.(i); else setActive(i); }} />
+      <PocketSlots onSuitcase={onSuitcase} items={pocketItems} active={active} onPick={(i) => { setActive(i); onUseItem?.(i); }} />
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">

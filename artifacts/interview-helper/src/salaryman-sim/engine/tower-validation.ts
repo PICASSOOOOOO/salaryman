@@ -22,8 +22,8 @@ const REQUIRED_TENANT_COUNTS: Record<string, number> = {
   "06": 8,
   "07": 0,
 };
-const SLOTS_PER_OPEN_FLOOR = 44;
-const SLOTS_PER_HIGH_FLOOR = 44;
+const SLOTS_PER_OPEN_FLOOR = 48;
+const SLOTS_PER_HIGH_FLOOR = 48;
 
 function duplicates(values: string[]): string[] {
   const seen = new Set<string>();

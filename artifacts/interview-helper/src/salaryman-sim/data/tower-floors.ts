@@ -37,8 +37,9 @@ type HSuite = { x0: number; x1: number; y0: number; y1: number; doorX: number; d
 const hs = (x0: number, x1: number, back: boolean): HSuite => back
   ? { x0, x1, y0: 1, y1: BACK.wall2 - 1, doorX: Math.floor((x0 + x1) / 2), doorY: BACK.wall2, face: "s" }
   : { x0, x1, y0: SOUTH_HALL_Y1 + 1, y1: 227, doorX: Math.floor((x0 + x1) / 2), doorY: SOUTH_HALL_Y1, face: "n" };
-const BACK_CORNERS: HSuite[] = [hs(1, 27, true), hs(29, 56, true), hs(172, 199, true), hs(201, 227, true)];
-const SOUTH_SIDES: HSuite[] = [hs(1, 27, false), hs(29, 55, false), hs(57, 84, false), hs(144, 171, false), hs(173, 199, false), hs(201, 227, false)];
+// the corner lots are cut in two (user, Dec 16): small shops right in the building's corners
+const BACK_CORNERS: HSuite[] = [hs(1, 13, true), hs(15, 27, true), hs(29, 56, true), hs(172, 199, true), hs(201, 213, true), hs(215, 227, true)];
+const SOUTH_SIDES: HSuite[] = [hs(1, 13, false), hs(15, 27, false), hs(29, 55, false), hs(57, 84, false), hs(144, 171, false), hs(173, 199, false), hs(201, 213, false), hs(215, 227, false)];
 const SOUTH_MIDDLE: HSuite[] = [hs(86, 113, false), hs(115, 142, false)];
 const hSuites = (edges: readonly number[]) => [...BACK_CORNERS, ...SOUTH_SIDES, ...(edges === LOBBY_EDGES ? [] : SOUTH_MIDDLE)];
 /** The suites on an east-west wall, for the room map. */
