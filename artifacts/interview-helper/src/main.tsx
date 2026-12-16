@@ -1,4 +1,15 @@
 import { createRoot } from "react-dom/client";
+
+// A stale tab after a deploy asks for old chunk hashes: reload once to pick up the new build.
+window.addEventListener("vite:preloadError", (e) => {
+  try {
+    if (sessionStorage.getItem("chunkReload") === "1") return;
+    sessionStorage.setItem("chunkReload", "1");
+  } catch { /* storage blocked: reload anyway */ }
+  e.preventDefault();
+  window.location.reload();
+});
+
 import App from "./App";
 import "./index.css";
 import "./i18n";

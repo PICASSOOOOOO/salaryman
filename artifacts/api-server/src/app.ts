@@ -152,7 +152,14 @@ if (process.env.NODE_ENV === "production") {
       },
     }),
   );
-  app.get("/{*splat}", (_req, res) => {
+  app.get("/{*splat}", (req, res) => {
+    // A missing hashed asset (stale tab after a deploy) must 404, not get
+    // index.html, which the browser rejects as a bad JavaScript MIME type.
+    if (req.path.startsWith("/assets/")) {
+      res.status(404).setHeader("Cache-Control", "no-store");
+      res.type("text/plain").send("Not found");
+      return;
+    }
     res.setHeader("Cache-Control", "no-cache");
     res.sendFile(path.join(staticPath, "index.html"));
   });
