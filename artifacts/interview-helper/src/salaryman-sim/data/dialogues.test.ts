@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIALOGUES } from "./dialogues";
+import { DIALOGUES, dialogueNode } from "./dialogues";
 import { PORTRAITS } from "./portraits";
 
 describe("dialogues", () => {
@@ -24,7 +24,16 @@ describe("conversations loop", () => {
     expect(start.replies.some((r) => r.next === "__where")).toBe(true);
     expect(dialogueNode("security", "__where", { where: "Patrol." }).script).toBe("Patrol.");
     const leaf = dialogueNode("builder", "steady");
-    expect(leaf.replies.some((r) => r.next === "start")).toBe(true);
+    expect(leaf.replies.some((r) => r.next === "__again")).toBe(true);
     expect(leaf.replies.some((r) => r.next === null)).toBe(true);
+  });
+});
+
+describe("closing a conversation", () => {
+  it("a closing answer says goodbye instead of re-introducing, with a way to leave or ask again", () => {
+    const bye = dialogueNode("visitor", "__bye");
+    expect(bye.replies.map((r) => r.label)).toEqual(["Leave.", "Actually, one more thing."]);
+    const again = dialogueNode("visitor", "__again");
+    expect(again.script).not.toBe(dialogueNode("visitor", "start").script);
   });
 });

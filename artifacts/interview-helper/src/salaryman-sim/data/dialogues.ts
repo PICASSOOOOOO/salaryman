@@ -260,16 +260,31 @@ const WHERE: DialogueNode = { mood: "professional", text: "{where}", replies: []
  * A conversation never dead-ends: answers lead back to the other questions ("Ask something else") until you say goodbye,
  * and anyone can be asked where they are headed. People stop walking while you talk to them.
  */
+/** A closing answer ("I will.") gets a goodbye, not the welcome again. */
+const FAREWELL: DialogueNode = {
+  mood: "happy",
+  text: ["Good. Take care of yourself out there.", "See you around, then.", "Good. Off you go.", "Mind the elevators. Take care.", "Until next time."],
+  replies: [{ label: "Leave.", next: null }, { label: "Actually, one more thing.", next: "__again" }],
+};
+/** Coming back to the top of a conversation: no second introduction. */
+const AGAIN = ["Anything else?", "What else can I do for you?", "Something else on your mind?", "Go on."];
+
 export function dialogueNode(key: string, node: string, vars: Record<string, string> = {}) {
   const dialogue = DIALOGUES[key] ?? DIALOGUES.visitor;
-  const n = node === "__where" && vars.where ? WHERE : dialogue.nodes[node] ?? dialogue.nodes.start;
+  if (node === "__bye") {
+    const fillBye = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
+    return { title: fillBye(dialogue.title), portrait: vars.portrait || dialogue.portrait, script: pickLine(FAREWELL.text, `${key}:bye:${vars.who ?? ""}`), mood: FAREWELL.mood, replies: FAREWELL.replies };
+  }
+  const again = node === "__again";
+  const n = node === "__where" && vars.where ? WHERE : again ? dialogue.nodes.start : dialogue.nodes[node] ?? dialogue.nodes.start;
   const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
   const isStart = n === dialogue.nodes.start;
-  let replies: DialogueReply[] = n.replies.map((r) => (!isStart && r.next === null && !r.action && !BYE.test(r.label) ? { ...r, next: "start" } : r));
+  // a closing answer on a later node says goodbye; "Back." style links to the top skip the introduction
+  let replies: DialogueReply[] = n.replies.map((r) => (!isStart && r.next === null && !r.action && !BYE.test(r.label) ? { ...r, next: "__bye" } : r.next === "start" ? { ...r, next: "__again" } : r));
   if (isStart) {
     if (vars.where) replies = [...replies.filter((r) => !BYE.test(r.label) && r.next !== null || r.action), { label: "Where are you headed?", next: "__where" }, ...replies.filter((r) => r.next === null && !r.action)];
-  } else if (!replies.some((r) => r.next === "start")) {
-    replies = [{ label: "Ask something else.", next: "start" }, ...replies];
+  } else if (!replies.some((r) => r.next === "__again")) {
+    replies = [{ label: "Ask something else.", next: "__again" }, ...replies];
   }
   // there is always a plain way out of a conversation
   if (!replies.some((r) => r.next === null && !r.action)) replies = [...replies, { label: "Goodbye.", next: null }];
@@ -277,7 +292,7 @@ export function dialogueNode(key: string, node: string, vars: Record<string, str
   return {
     title: fill(dialogue.title),
     portrait: vars.portrait || dialogue.portrait,
-    script: fill(pickLine(n.text, `${key}:${node}:${vars.who ?? ""}:${vars.shop ?? ""}`)),
+    script: again ? pickLine(AGAIN, `${key}:again:${vars.who ?? ""}:${Date.now() >> 14}`) : fill(pickLine(n.text, `${key}:${node}:${vars.who ?? ""}:${vars.shop ?? ""}`)),
     mood: n.mood,
     replies,
   };
