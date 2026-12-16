@@ -21,7 +21,7 @@ import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
 const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
 const GLYPHS = RAMP + EDGES;
-export const CELL = 6; // css px per ASCII cell
+export const CELL = 4; // css px per ASCII cell: dense, fine letters like the @ansenjeo reference
 const WALL_H = 3;
 
 const NEON = { magenta: 0xff2fd0, cyan: 0x16e6ff, amber: 0xffb347, green: 0x52ff8a };
@@ -839,11 +839,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const d = r.target.clone().sub(p);
       const dist = d.length();
       if (dist > 0.01) {
-        // follow the sim: walking pace normally, faster the further behind (running)
-        const speed = Math.max(4.5, dist * 9);
+        // glide, don't hop: follow the sim at about its own pace so the body keeps moving between tiles (no stop-start),
+        // and turn smoothly toward where it is heading
+        const speed = Math.min(10, Math.max(2.2, dist * 4.6));
         const step = Math.min(dist, dt * speed);
         p.add(d.multiplyScalar(step / dist));
-        r.group.rotation.y = Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
+        const want = Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
+        let dr = want - r.group.rotation.y;
+        dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+        r.group.rotation.y += dr * Math.min(1, dt * 12);
         r.phase += dt * (5.5 + Math.min(4, Math.max(0, speed - 4.5) * 0.6));
       } else {
         r.phase *= 0.9;
@@ -860,6 +864,14 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           const breathe = Math.sin(performance.now() / 1000 * 1.6 + r.phase) * 0.03;
           if (g.armL) g.armL.rotation.set(0, sw, -1.38 + breathe);
           if (g.armR) g.armR.rotation.set(0, sw, 1.38 - breathe);
+          if (fight > 0 && g.armR && g.armL) {
+            // guard up, and the same wind-up / snap / recover swing as everyone else
+            const ph = punch > 0 ? 1 - punch / 36 : 0;
+            const pu = punch <= 0 ? 0 : ph < 0.3 ? -(ph / 0.3) * 0.7 : ph < 0.45 ? -0.7 + ((ph - 0.3) / 0.15) * 1.9 : 1.2 * (1 - (ph - 0.45) / 0.55);
+            g.armL.rotation.set(-0.9, 0, -0.5);
+            g.armR.rotation.set(-0.6 - Math.max(0, pu) * 0.9 + Math.min(0, pu) * 0.4, 0, 0.5 - Math.max(0, pu) * 0.4);
+            r.group.rotation.y += 0;
+          }
         }
         // no seated or crouched clips on the hero yet: lower the whole figure so sitting and sneaking read
         const squash = sitting ? 0.72 : kneeling ? 0.8 : sneak ? 0.88 : 1;
@@ -893,13 +905,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       if (fight > 0) {
         // fighting stance, slow and deliberate: feet apart, knees bent, guard up, a heavy breath; a punch drives the lead fist
         const t2 = performance.now() / 1000;
-        const pu = punch > 0 ? Math.sin((1 - punch / 36) * Math.PI) : 0;
+        // a real swing: wind up (arm and shoulders back), snap through, then recover; the body leans into it
+        const ph = punch > 0 ? 1 - punch / 36 : 0;
+        const pu = punch <= 0 ? 0 : ph < 0.3 ? -(ph / 0.3) * 0.7 : ph < 0.45 ? -0.7 + ((ph - 0.3) / 0.15) * 1.9 : 1.2 * (1 - (ph - 0.45) / 0.55);
         r.legL.rotation.x = -0.35; r.legR.rotation.x = 0.3;
         r.legL.rotation.z = 0.12; r.legR.rotation.z = -0.12;
         r.kneeL.rotation.x = 0.6; r.kneeR.rotation.x = 0.7;
         r.armL.rotation.x = -1.2 - pu * 0.5; r.armR.rotation.x = -1.0 + Math.sin(t2 * 1.6) * 0.04;
         r.elbowL.rotation.x = -1.2 + pu * 1.0; r.elbowR.rotation.x = -1.4;
-        r.torso.rotation.set(0.18, -0.35 + pu * 0.5, 0);
+        r.torso.rotation.set(0.18 + Math.max(0, pu) * 0.22, -0.35 + pu * 0.6, 0);
         r.torso.scale.y = 1 + Math.sin(t2 * 2.2) * 0.012;
         r.head.rotation.y = 0.3; r.head.rotation.x = 0.1;
         p.y = -0.12;
@@ -1007,7 +1021,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       target.setSize(Math.max(2, Math.floor(w * 0.5)), Math.max(2, Math.floor(h * 0.5)));
       shader.uniforms.res.value.set(w * pr, h * pr);
       shader.uniforms.paint.value = getPaintMix();
-      shader.uniforms.cell.value = (w < 600 ? CELL - 1 : CELL) * pr;
+      shader.uniforms.cell.value = (w < 600 ? 3.5 : CELL) * pr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };

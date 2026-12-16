@@ -263,3 +263,4 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Shop doors** are five tiles of sliding glass that glide open and shut. Room changes fade in like fog. FOR RENT signs let you rent or buy the suite on the spot (or at SHADOW SPACE).
 - **The view survives a remount** (going full screen): floor, position, zoom and camera turn are kept.
 - **Critical services sit right off the elevators** (user, Dec 16): Lumen Care Clinic and the Hostel take the middle west suite of their floors, the pharmacy the middle east one (`at` in `data/shadow-tower.ts`).
+- **Art and motion target (user, Dec 16):** the @ansenjeo ASCII MMORPG. Copy his natural player movement and action animations and his fine, dense letters. His world is moonlit and too dark; SALARYMAN is indoors under artificial light, so keep it bright. Done: 4 px cells (3.5 on phones), bodies glide at walking pace between tiles and turn smoothly, swings wind up, snap through and recover.
