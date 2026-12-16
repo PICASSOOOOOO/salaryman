@@ -7,7 +7,7 @@ import type { StatKey } from "./stats";
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
 export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss"; need?: { stat: StatKey; min: number } };
-export type DialogueNode = { text: string; mood: Expression; replies: DialogueReply[] };
+export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
 export const DIALOGUES: Record<string, Dialogue> = {
@@ -39,8 +39,14 @@ export const DIALOGUES: Record<string, Dialogue> = {
     nodes: {
       start: {
         mood: "professional",
-        text: "Welcome to Shadow Tower. The lobby is open, and so is the Mezzanine. How can I help you?",
+        text: [
+          "Welcome to Shadow Tower. The lobby is open, and so is the Mezzanine. How can I help you?",
+          "Good to see you again. The visitors' log says you are still with us. What can I do for you?",
+          "Mind the wet floor, the cleaning crew just went by. How can I help?",
+          "You look like you walked here. Most people do, the first time. What do you need?",
+        ],
         replies: [
+          { label: "What is this building, really?", next: "tower" },
           { label: "I need somewhere to sleep.", next: "bed" },
           { label: "Where do the elevators go?", next: "elevators" },
           { label: "Who is in charge here?", next: "who" },
@@ -62,6 +68,13 @@ export const DIALOGUES: Record<string, Dialogue> = {
         text: "They will patch you up, but they will bill you. If you cannot pay, it becomes a debt at Banco Ombra, with interest. I would rather you slept at the hostel.",
         replies: [{ label: "Noted.", next: "start" }, { label: "Goodbye.", next: null }],
       },
+      tower: {
+        mood: "professional",
+        text: ["Sixty-nine floors, most of them dark. Pablo Corp lights a floor when the one below it is full. Shops below, offices above, the penthouse on top. Nobody I know has been up there.", "A company that became a building. Everything here is for rent or for sale, including, some days, the people."],
+        replies: [{ label: "Who lives here?", next: "lives" }],
+      },
+      lives: { mood: "nervous", text: "The poor in the hostels, the middle in the hotel, the paid in the apartments. Rent stays under forty percent of pay, that is the rule. Not everyone keeps it.", replies: [{ label: "And you?", next: "mara" }] },
+      mara: { mood: "sad", text: "Hostel, floor five, bunk twelve. Three more years and I get a window.", replies: [{ label: "I hope you get it.", next: "start" }] },
       who: {
         mood: "professional",
         text: "Pablo Corp runs the Tower. I just keep the front desk and the visitors' log.",
@@ -75,8 +88,14 @@ export const DIALOGUES: Record<string, Dialogue> = {
     nodes: {
       start: {
         mood: "professional",
-        text: "Keep the entrance clear and follow the lobby signs. Anything I can help you with?",
+        text: [
+          "Keep the entrance clear and follow the lobby signs. Anything I can help you with?",
+          "Twelve hours on these doors and you are the first one to say hello. What do you need?",
+          "Rain's coming in sideways tonight. Wipe your feet. Something I can do for you?",
+          "Pablo Corp pays me to watch faces. Yours is new. Who are you here to see?",
+        ],
         replies: [
+          { label: "What do you see on a shift like this?", next: "shift" },
           { label: "Is it safe here?", next: "safe" },
           { label: "Where is the clinic?", next: "clinic" },
           { label: "I could cover the east door.", next: "cover", need: { stat: "defense", min: 3 } },
@@ -89,6 +108,16 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [{ label: "Relax, I am only a worker.", next: "calm" }, { label: "Understood.", next: null }],
       },
       cover: { mood: "surprised", text: "You? Ha. Come back when you can take a hit. Then we talk.", replies: [{ label: "Fair.", next: null }] },
+      shift: {
+        mood: "nervous",
+        text: [
+          "Couriers at dawn, the bank crowd at nine, the lunch rush through Common Table. After midnight it is just the elevator crew and whoever cannot afford the hostel.",
+          "Last week a man tried to sleep in elevator four. Rode it up and down for six hours. The collectors found him before I did.",
+          "The neon outside flickers when maintenance falls behind. When it goes dark on a floor, I send someone up. Usually it is just a bulb. Usually.",
+        ],
+        replies: [{ label: "Who causes the most trouble?", next: "trouble" }],
+      },
+      trouble: { mood: "mad", text: ["The ones who owe Banco Ombra and think nobody noticed. Everybody noticed.", "Replicants, people say. I say the ones in suits. Replicants at least say what they want."], replies: [{ label: "Noted.", next: "start" }] },
       calm: { mood: "happy", text: "Good. Keep it that way. Rest if you get tired; the hostel is cheaper than the clinic.", replies: [{ label: "Thanks.", next: null }] },
       clinic: { mood: "professional", text: "Lumen Care Clinic, up on the Mezzanine. Take the elevators.", replies: [{ label: "Thanks.", next: null }, { label: "Anything else?", next: "start" }] },
     },
@@ -166,7 +195,11 @@ export const DIALOGUES: Record<string, Dialogue> = {
     nodes: {
       start: {
         mood: "professional",
-        text: "{manner} {who} here, at {shop}. What do you need?",
+        text: [
+          "{manner} {who} here, at {shop}. What do you need?",
+          "{manner} Welcome to {shop}. I am {who}. Take your time, nothing here bites.",
+          "{manner} {who}. Slow day at {shop}. You buying or just staying out of the rain?",
+        ],
         replies: [{ label: "What do you sell?", next: "stock" }, { label: "Heard anything lately?", next: "gossip" }, { label: "Just browsing.", next: null }],
       },
       gossip: { mood: "nervous", text: "{gossip}", replies: [{ label: "Thanks.", next: null }, { label: "Back.", next: "start" }] },
@@ -174,6 +207,14 @@ export const DIALOGUES: Record<string, Dialogue> = {
     },
   },
 };
+
+/** Lines with several takes: the same person says it differently depending on the hour, so you cannot recite them. */
+function pickLine(text: string | string[], seed: string): string {
+  if (typeof text === "string") return text;
+  let h = Math.floor(Date.now() / 3600e3);
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
+  return text[Math.abs(h) % text.length];
+}
 
 const BYE = /goodbye|bye\.|never mind|carry on|just (looking|browsing)|nothing, thanks|not now|understood\.$/i;
 /** Where someone is going, asked of anyone. */
@@ -198,7 +239,7 @@ export function dialogueNode(key: string, node: string, vars: Record<string, str
   return {
     title: fill(dialogue.title),
     portrait: vars.portrait || dialogue.portrait,
-    script: fill(n.text),
+    script: fill(pickLine(n.text, `${key}:${node}:${vars.who ?? ""}:${vars.shop ?? ""}`)),
     mood: n.mood,
     replies,
   };
