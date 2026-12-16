@@ -355,10 +355,16 @@ export function LobbyHud({
 
       <div
         data-testid="panel-floor-hud"
-        className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 items-stretch gap-1 border border-[#ffb347] bg-black p-1"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)" }}
+        className="pointer-events-none absolute left-1/2 -translate-x-1/2"
+        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)", background: "transparent" }}
       >
         <MiniMap dots={people.map((p) => ({ x: p.x * floorWidth, y: (p.y ?? 0.5) * floorHeight, kind: p.you ? "you" : "npc" }))} floorW={floorWidth} floorH={floorHeight} floorLabel={`${currentFloorId}`} />
+      </div>
+      <div
+        data-testid="panel-tower-side"
+        className="pointer-events-none absolute left-2"
+        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)", background: "#000", border: "1px solid #ffb347", padding: 3, transform: "scale(0.7)", transformOrigin: "bottom left" }}
+      >
         <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />
       </div>
 
