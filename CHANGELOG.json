@@ -2767,5 +2767,13 @@
     "changes": [
       "SALARYMAN: fixed elevator ride time, riders and capacity line"
     ]
+  },
+  {
+    "version": "v34.9",
+    "date": "2026-12-16",
+    "commitHash": "099f74de34a18c45e62094459acabcbeb2ac1f7f",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDevice } from "./device";
 import { blinkAmount, buildPortrait, MOOD_COLOR, personalityFor, PORTRAITS, PORTRAIT_H, PORTRAIT_W } from "../data/portraits";
 import type { Cell, Expression } from "../data/portraits";
 import { sfx } from "../audio/sfx";
@@ -98,7 +99,10 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
   const vp = useViewport();
   const look = usePointerLook();
   // side by side on desktop and on any landscape screen, so the text never sits over the face
-  const wide = vp.w >= 760 || vp.w > vp.h * 1.15;
+  const device = useDevice();
+  // desktop: portrait left, text right. phone: stacked when held upright, side by side when turned
+  const wide = device === "desktop" || vp.w > vp.h * 1.15;
+  const big = device === "desktop";
   // the speaker fills the left corner (top-left on a phone); anyone else takes the right corner
   const fsMain = Math.max(6, wide ? Math.min((vp.h * 0.94) / PORTRAIT_H, (vp.w * 0.46) / (PORTRAIT_W * 0.6)) : Math.min((vp.h * 0.36) / PORTRAIT_H, (vp.w * 0.98) / (PORTRAIT_W * 0.6)));
   const fsOther = fsMain * 0.62;
@@ -143,10 +147,10 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
         </div>
       )}
       <div style={{ position: "absolute", right: 0, bottom: 0, top: wide ? 0 : undefined, left: wide ? "46%" : 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: wide ? "0 28px calc(env(safe-area-inset-bottom, 0px) + 28px) 0" : "0 16px calc(env(safe-area-inset-bottom, 0px) + 16px)", fontFamily: "ui-monospace, Menlo, monospace", background: wide ? undefined : "linear-gradient(to top, #03040a 88%, rgba(3,4,10,0))" }}>
-        <div style={{ width: "100%", maxWidth: 560, marginLeft: wide ? "auto" : 0, marginRight: wide ? 0 : "auto" }}>
+        <div style={{ width: "100%", maxWidth: big ? 680 : 560, marginLeft: wide ? "auto" : 0, marginRight: wide ? 0 : "auto" }}>
           <div style={{ padding: "12px 4px" }}>
             <div style={{ fontSize: 12, letterSpacing: "0.22em", marginBottom: 8, opacity: 0.9 }}>{title}</div>
-            <p data-testid="text-dialogue" style={{ fontSize: 17, lineHeight: 1.55, margin: 0, minHeight: "clamp(48px, 9vh, 78px)", color: "#f6efe0" }}>
+            <p data-testid="text-dialogue" style={{ fontSize: big ? 21 : 17, lineHeight: 1.55, margin: 0, minHeight: "clamp(48px, 9vh, 78px)", color: "#f6efe0" }}>
               {typedText}
               <span style={{ color }} className="animate-pulse">▌</span>
             </p>
@@ -161,7 +165,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
                   data-testid={`button-reply-${i}`}
                   disabled={!ok}
                   onClick={() => { sfx.click(); onReply(i); }}
-                  style={{ textAlign: "left", minHeight: "clamp(34px, 6.5vh, 46px)", padding: "6px 14px", fontSize: 15, background: i === sel ? "#2a1d0a" : "#0b0a10", border: "none", outline: i === sel ? "1px solid #ffb347" : "none", color: ok ? "#ffd8a0" : "#7a5a5a" }}
+                  style={{ textAlign: "left", minHeight: "clamp(34px, 6.5vh, 46px)", padding: big ? "8px 16px" : "6px 14px", fontSize: big ? 17 : 15, background: i === sel ? "#2a1d0a" : "#0b0a10", border: "none", outline: i === sel ? "1px solid #ffb347" : "none", color: ok ? "#ffd8a0" : "#7a5a5a" }}
                 >
                   {r.need && <span style={{ color: ok ? "#9be38d" : "#ff6b5a" }}>[{STAT_LABEL[r.need.stat]} {r.need.min}] </span>}
                   {i === sel ? "▶" : "▸"} {r.label}
