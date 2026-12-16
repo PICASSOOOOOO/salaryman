@@ -298,15 +298,27 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
       g.add(step);
     }
   } else if (k.startsWith("atm")) {
-    g.add(box(0.9, 1.8, 0.7, mat(0x3a3e4c)));
+    // brushed steel with a lit cyan crown, so it reads from above (the overhead camera mostly sees the top)
+    g.add(box(0.9, 1.8, 0.7, mat(0x9aa3b4)));
     const scr = box(0.6, 0.4, 0.05, mat(0x000000, NEON.cyan, 2.5));
     scr.position.set(0, 1.35, 0.36);
     g.add(scr);
+    const crown = box(0.92, 0.06, 0.72, mat(0x0a2a30, NEON.cyan, 1.6));
+    crown.position.y = 1.83;
+    g.add(crown);
+    const slot = box(0.5, 0.08, 0.2, mat(0x0a2a30, NEON.cyan, 1.2));
+    slot.position.set(0, 1.0, 0.36);
+    g.add(slot);
   } else if (k.startsWith("vending")) {
-    g.add(box(1.1, 2.1, 0.8, mat(0x2a1830)));
+    // VEND KING: a bright magenta cabinet, lit top and a glowing window of rows
+    g.add(box(1.1, 2.1, 0.8, mat(0xb04a9a)));
     const glass = box(0.8, 1.4, 0.05, mat(0x000000, NEON.magenta, 2.2));
     glass.position.set(-0.05, 1.2, 0.41);
     g.add(glass);
+    for (let r = 0; r < 4; r++) { const row = box(0.7, 0.05, 0.06, mat(0x000000, r % 2 ? NEON.amber : NEON.cyan, 1.8)); row.position.set(-0.05, 0.7 + r * 0.33, 0.44); g.add(row); }
+    const top = box(1.12, 0.06, 0.82, mat(0x2a0a24, NEON.magenta, 1.8));
+    top.position.y = 2.13;
+    g.add(top);
   } else if (k.startsWith("jobboard")) {
     // a wall board with lit notice cards
     g.add(box(1.8, 1.5, 0.15, mat(0x1c2230)));
@@ -325,10 +337,13 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     cone.position.set(0, 0.35, 0.27);
     g.add(cone);
   } else if (k.startsWith("payphone")) {
-    g.add(box(0.7, 2.0, 0.35, mat(0x30343e)));
+    g.add(box(0.7, 2.0, 0.35, mat(0x8a909c)));
     const panel = box(0.4, 0.5, 0.05, mat(0x000000, NEON.amber, 1.5));
     panel.position.set(0, 1.3, 0.2);
     g.add(panel);
+    const hood = box(0.8, 0.08, 0.5, mat(0x2a1a00, NEON.amber, 1.6));
+    hood.position.set(0, 2.04, 0.05);
+    g.add(hood);
   } else if (k.startsWith("car")) {
     const body = box(3.6, 0.7, 1.7, mat(0x1d8a9c, 0x0a3a44, 0.4));
     body.position.y = 0.55;
@@ -454,6 +469,19 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   if (/^(atm|vending|payphone)/.test(k)) {
     const coreSide = o.x > 81 && o.x < 149;
     g.rotation.y = coreSide ? (o.x < 114 ? -Math.PI / 2 : Math.PI / 2) : o.x < 114 ? Math.PI / 2 : -Math.PI / 2;
+    // an explicit facing in the sprite name wins (machines placed inside a room, e.g. the clinic waiting room)
+    const f = /-(n|s|e|w)$/.exec(k)?.[1];
+    if (f) g.rotation.y = f === "s" ? 0 : f === "n" ? Math.PI : f === "e" ? Math.PI / 2 : -Math.PI / 2;
+  }
+  if (k.startsWith("curtain")) {
+    // a privacy curtain on a ceiling rail: pale cloth, a thin rail glowing on top
+    const along = k.endsWith("-v");
+    const cloth = box(along ? 0.06 : 1, 2.0, along ? 1 : 0.06, mat(0xcfe6e8, 0x0a2a2c, 0.25));
+    cloth.position.y = 1.15;
+    g.add(cloth);
+    const rail = box(along ? 0.08 : 1, 0.05, along ? 1 : 0.08, mat(0x0a2a30, NEON.cyan, 1.2));
+    rail.position.y = 2.2;
+    g.add(rail);
   }
   // wall benches stand with their backs to the walkway wall, the long side running along it
   if (k === "bench-west") g.rotation.y = Math.PI / 2;
@@ -1015,7 +1043,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       return r;
     };
 
-    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string) => {
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk") => {
+      // each gait has its own stride (tiles per full two-step cycle) and swing: the legs move with the ground covered,
+      // so feet never skate. A walk is short and even, a jog longer and bouncier, a tired shuffle short and slumped.
+      const G = sneak ? { stride: 0.9, sw: 0.26, arm: 0.5, bob: 0.01, lean: 0.55, slump: 0 }
+        : gait === "jog" ? { stride: 2.0, sw: 0.55, arm: 1.1, bob: 0.06, lean: 0.12, slump: 0 }
+        : gait === "tired" ? { stride: 1.0, sw: 0.24, arm: 0.35, bob: 0.012, lean: 0.14, slump: 0.18 }
+        : { stride: 1.35, sw: 0.32, arm: 0.55, bob: 0.02, lean: 0.035, slump: 0 };
       const sitting = pose === "sit";
       // knocked down: flat on the floor; hurt: a flinch back
       const tipTo = pose === "down" ? -Math.PI / 2 : 0;
@@ -1036,7 +1070,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         let dr = want - r.group.rotation.y;
         dr = Math.atan2(Math.sin(dr), Math.cos(dr));
         r.group.rotation.y += dr * Math.min(1, dt * 12);
-        r.phase += dt * (5.5 + Math.min(4, Math.max(0, speed - 4.5) * 0.6));
+        // the legs turn over with the distance actually covered this frame (no gliding)
+        r.phase += (step / G.stride) * Math.PI * 2;
       } else {
         r.phase *= 0.9;
       }
@@ -1121,7 +1156,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const c = Math.cos(r.phase);
       // a business walk (Wall Street at 9 a.m.): upright, an efficient stride, arms close and swinging from the shoulder
       // with the forearm lagging, shoulders countering the hips, a soft double bob per stride, the head held level
-      const sw = moving ? (sneak ? 0.28 : 0.4) : 0;
+      const sw = moving ? G.sw : 0;
       const carry = (r.group.userData.carry as number) ?? 1;
       const t = performance.now() / 1000;
       // reset anything a dance or stance bent sideways, then relax: loose arms, weight shifting from foot to foot
@@ -1134,17 +1169,20 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       r.kneeL.rotation.x = 0.04 + crouch + (moving ? 0.55 * Math.max(0, -c) * Math.max(0, -k + 0.3) : 0);
       r.kneeR.rotation.x = 0.04 + crouch + (moving ? 0.55 * Math.max(0, c) * Math.max(0, k + 0.3) : 0);
       const lag = Math.sin(r.phase - 0.45);
-      r.armL.rotation.x = -k * sw * 0.6 + (moving ? 0 : 0.02 * shift);
-      r.armR.rotation.x = k * sw * 0.6 * carry - (moving ? 0 : 0.02 * shift);
-      r.elbowL.rotation.x = -(0.14 + (moving ? 0.22 * Math.max(0, lag) : 0));
-      r.elbowR.rotation.x = -(0.14 + (moving ? 0.22 * Math.max(0, -lag) : 0)) - (carry < 1 ? 0.3 : 0);
+      r.armL.rotation.x = -k * sw * G.arm + (moving ? 0 : 0.02 * shift) - (gait === "jog" && moving ? 0.2 : 0);
+      r.armR.rotation.x = k * sw * G.arm * carry - (moving ? 0 : 0.02 * shift) - (gait === "jog" && moving ? 0.2 : 0);
+      // jogging bends the elbows to about 90 degrees
+      const jogBend = gait === "jog" && moving ? 1.0 : 0;
+      r.elbowL.rotation.x = -(0.14 + jogBend + (moving ? 0.22 * Math.max(0, lag) : 0));
+      r.elbowR.rotation.x = -(0.14 + jogBend + (moving ? 0.22 * Math.max(0, -lag) : 0)) - (carry < 1 ? 0.3 : 0);
       r.torso.rotation.y = moving ? -k * 0.06 : 0;
       r.torso.rotation.z = moving ? k * 0.015 : 0.01 + shift * 0.015;
-      r.torso.rotation.x = sneak ? 0.55 : moving ? 0.035 : 0.0;
+      r.torso.rotation.x = sneak ? 0.55 : moving ? G.lean + G.slump : G.slump * 0.7;
       r.torso.scale.y = 1 + Math.sin(t * 1.6 + r.phase) * 0.006;
       // the head stays level and forward while walking (eyes on the destination); idle, a slow look around
       r.head.rotation.y = moving ? -r.torso.rotation.y * 0.8 : Math.sin(t * 0.5 + p.x) * 0.22;
-      r.head.rotation.x = moving ? -0.03 : 0;
+      // tired: the head hangs a little
+      r.head.rotation.x = (moving ? -0.03 : 0) + G.slump * 0.8;
       if (hop > 0) {
         // airborne: tuck knees, arms up, a little lean
         const a = Math.sin(hop * Math.PI);
@@ -1154,7 +1192,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         p.y = a * 0.7;
         return;
       }
-      p.y = sneak ? -0.3 : moving ? Math.abs(Math.sin(r.phase)) * 0.018 : 0;
+      p.y = sneak ? -0.3 : moving ? Math.abs(Math.sin(r.phase)) * G.bob - G.slump * 0.15 : -G.slump * 0.1;
       if (dance && !moving) {
         const td = performance.now() / 1000;
         const beat = dance === "sway" ? 1.1 : dance === "twist" ? 3.0 : 2.2;
@@ -1268,12 +1306,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       };
       seatTurn(rigFor(p.player, true), p.player);
       for (const n of p.npcs ?? []) seatTurn(rigFor(n, false), n);
-      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait);
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);
         // Toru dances at every stop, and copies the player's dance when they dance too
-        animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : undefined);
+        animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : undefined, n.gait);
       }
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       const pp = rigs.get("__player")!.group.position;

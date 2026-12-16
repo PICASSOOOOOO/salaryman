@@ -3263,5 +3263,13 @@
     "changes": [
       "CLAUDE.md: payphone dial pad is the sim's ASCII payphone panel"
     ]
+  },
+  {
+    "version": "v41.1",
+    "date": "2026-12-16",
+    "commitHash": "b2a452e71da3b250ee062b220a41af2c259c0ad5",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

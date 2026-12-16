@@ -54,6 +54,7 @@ import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
 import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, startStats, type Origin } from "./data/origins";
 import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
+import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
 import { IDLE_GRACE_MS } from "./data/economy";
@@ -80,7 +81,7 @@ import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
 
-type ActorSnapshot = { id: string; x: number; y: number; kind?: string; fight?: number; punch?: number };
+type ActorSnapshot = { id: string; x: number; y: number; kind?: string; fight?: number; punch?: number; gait?: "walk" | "jog" | "tired" };
 type PropSnapshot = { id: string; x: number; y: number; spriteKey: string };
 type SceneSnapshot = {
   player: Entity;
@@ -109,7 +110,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole, pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0 })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole, pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.25 ? "tired" as const : "walk" as const })),
     props: [...world.props.values()].map((prop) => ({
       id: prop.id,
       x: prop.x,
@@ -431,8 +432,11 @@ export default function SalarymanSimWidget() {
   const collectorBackAt = useRef(0);
   const lastPitch = useRef(0);
   const collectorAnger = useRef(0);
-  const breakRef = useRef<{ startedAt: number; until: number } | null>(null);
-  const [breakTime, setBreakTime] = useState<{ startedAt: number; until: number } | null>(null);
+  const breakRef = useRef<{ startedAt: number; until: number; kind?: "toilet" | "iv" } | null>(null);
+  // medicine buffs from Lumen Care Clinic: each runs until its time (ms since epoch)
+  const buffRef = useRef<Partial<Record<Buff, number>>>({});
+  const buffOn = (b: Buff) => (buffRef.current[b] ?? 0) > Date.now();
+  const [breakTime, setBreakTime] = useState<{ startedAt: number; until: number; kind?: "toilet" | "iv" } | null>(null);
   const guardRef = useRef(false);
   const heldSlotRef = useRef(0);
   const offensesRef = useRef(0);
@@ -789,7 +793,7 @@ export default function SalarymanSimWidget() {
         // fights: hostile people close in and swing; blows on the player come off their hearts
         for (const b of combatTick(current, PLAYER_ID, guardRef.current)) {
           if (b.damage > 0) {
-            staminaRef.current = Math.max(0, staminaRef.current - b.damage);
+            staminaRef.current = Math.max(0, staminaRef.current - (buffOn("iron") ? Math.ceil(b.damage / 2) : b.damage));
             setStamina(staminaRef.current);
             sfx.hit();
             setHitAt(Date.now());
@@ -934,6 +938,8 @@ export default function SalarymanSimWidget() {
               setPanel({ type: "atm", title: "BANCO OMBRA" });
             } else if (target?.interaction === "vending") {
               setPanel({ type: "vending", title: "VEND KING" });
+            } else if (target?.interaction === "medicine" || target?.interaction === "iv") {
+              setPanel({ type: "medicine", title: "LUMEN CARE CLINIC" });
             } else if (target?.interaction === "payphone") {
               setPanel({ type: "payphone", title: "PAYPHONE · FIAT" });
             }
@@ -948,7 +954,7 @@ export default function SalarymanSimWidget() {
           if (current.tick - lastStepSoundTick.current >= 14 && !current.entities.get(PLAYER_ID)?.sneaking) { lastStepSoundTick.current = current.tick; const me = current.entities.get(PLAYER_ID); sfx.step(me ? surfaceAt(current.floor, Math.round(me.x), Math.round(me.y)) : "tile"); }
         }
         if (moved || idleDrain) {
-          if (current.tick - lastStaminaChangeTick.current >= (current.entities.get(PLAYER_ID)?.running && moved ? TICKS_PER_QUARTER_SPENT / 2 : TICKS_PER_QUARTER_SPENT)) {
+          if (current.tick - lastStaminaChangeTick.current >= (current.entities.get(PLAYER_ID)?.running && moved ? TICKS_PER_QUARTER_SPENT / 2 : TICKS_PER_QUARTER_SPENT) * (buffOn("steady") ? 2 : 1)) {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
             lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);
@@ -1123,7 +1129,7 @@ export default function SalarymanSimWidget() {
   }, [waypoint, flash]);
   // XP for playing: a little for every real minute you are up and about
   useEffect(() => {
-    const t = window.setInterval(() => { if (Date.now() - lastInputAt.current < 60_000) setXp((x) => x + XP_PER_ACTIVE_MINUTE); }, 60_000);
+    const t = window.setInterval(() => { if (Date.now() - lastInputAt.current < 60_000) setXp((x) => x + Math.round(XP_PER_ACTIVE_MINUTE * (buffOn("focus") ? 1.25 : 1))); }, 60_000);
     return () => window.clearInterval(t);
   }, []);
   // a new level: one more heart, filled; at level 7 the replicant mechanic turns up with a free artificial heart
@@ -1230,10 +1236,44 @@ export default function SalarymanSimWidget() {
       flash(`${to} · ${SHADOW_TOWER.floors.find((f) => f.id === to)?.label ?? ""}`.toUpperCase());
     }, seconds * 1000);
   }, [closePanel, flash]);
+  // Lumen Care medicine: hearts back, a timed buff, or a bandage for bleeding
+  const takeMedicine = useCallback((name: string) => {
+    const m = medicineByName(name);
+    if (!m) return;
+    if (m.quarters) { staminaRef.current = Math.min(maxRef.current, staminaRef.current + m.quarters); setStamina(staminaRef.current); }
+    if (m.id === "electrolytes") bodyRef.current.lastDrinkAt = Date.now();
+    if (m.buff) buffRef.current[m.buff.kind] = Math.max(Date.now(), buffRef.current[m.buff.kind] ?? 0) + m.buff.minutes * 60_000;
+    if (m.stopsBleeding) bodyRef.current.bleed = 0;
+    sfx.rest();
+    flash(`${m.name} · ${m.note}`);
+  }, [flash]);
+  const buyMedicine = useCallback((id: string) => {
+    const m = MEDICINE.find((x) => x.id === id);
+    if (!m) return;
+    if (moneyRef.current.cash < m.price) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
+    sfx.coin();
+    setCashFiat((balance) => balance - m.price);
+    const pk = pocketRef.current;
+    if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: m.name } : { ...pk, secondary: m.name }); flash(`${m.name} · IN HAND · TAP IT TO USE`); return; }
+    setBag((b) => [...b, m.name]);
+    flash(`${m.name} · IN YOUR SUITCASE (I)`);
+  }, [flash]);
+  // the IV drip: a doctor walks you to a ward bed and puts you on fluids; full hearts when the bag runs out
+  const startIv = useCallback(() => {
+    if (moneyRef.current.cash < IV_FIAT) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
+    setCashFiat((balance) => balance - IV_FIAT);
+    const me = worldRef.current?.entities.get(PLAYER_ID);
+    if (me && floorIdRef.current === CLINIC_FLOOR_ID) { me.x = CLINIC_SPAWN.x; me.y = CLINIC_SPAWN.y; }
+    setPanel(null);
+    breakRef.current = { startedAt: Date.now(), until: Date.now() + IV_SECONDS * 1000, kind: "iv" };
+    setBreakTime(breakRef.current);
+    sfx.rest();
+  }, [flash]);
   // use what is held: water restores half a heart and leaves an empty bottle
   const useHeldItem = useCallback((slot: number) => {
     const key = slot === 0 ? "primary" : "secondary";
     const item = pocketRef.current[key];
+    if (item && medicineByName(item)) { takeMedicine(item); setPocketItems({ ...pocketRef.current, [key]: null }); return; }
     if (item === "TEA" || item === "WATER BOTTLE") bodyRef.current.lastDrinkAt = Date.now();
     if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
     if (item === "TEA" || item === "SNACK") {
@@ -1464,7 +1504,7 @@ export default function SalarymanSimWidget() {
       return;
     }
     setCashFiat((v) => v + due);
-    setXp((x) => x + Math.round(due));
+    setXp((x) => x + Math.round(due * (buffOn("focus") ? 1.25 : 1)));
     setJob(null);
     sfx.coin();
     flash(`PAID ƒ${due} · +${Math.round(due)} XP`);
@@ -1474,7 +1514,7 @@ export default function SalarymanSimWidget() {
     if (!ch) return;
     const pay = ch.wage + (solved ? challengeBonus(ch.wage) : 0);
     setCashFiat((v) => v + pay);
-    setXp((x) => x + Math.round(pay));
+    setXp((x) => x + Math.round(pay * (buffOn("focus") ? 1.25 : 1)));
     setJob(null);
     setChallenge(null);
     sfx.coin();
@@ -1596,6 +1636,7 @@ export default function SalarymanSimWidget() {
   const useFromBag = useCallback((index: number) => {
     const item = bagRef.current[index];
     if (!item) return;
+    if (medicineByName(item)) { takeMedicine(item); setBag((b) => b.filter((_, i) => i !== index)); return; }
     const gain = item === "TEA" ? 1 : 2;
     if (item === "TEA" || item === "WATER BOTTLE") bodyRef.current.lastDrinkAt = Date.now();
     if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
@@ -1668,7 +1709,7 @@ export default function SalarymanSimWidget() {
           focusRect={cabin}
           watch={watch}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
           props={propFixtures}
           onZoomChange={setZoom}
@@ -1681,6 +1722,17 @@ export default function SalarymanSimWidget() {
       {breakTime && <RestroomBreak b={breakTime} onEnd={(early) => {
         const b = breakRef.current; if (!b) return;
         const share = Math.min(1, (Date.now() - b.startedAt) / (b.until - b.startedAt));
+        if (b.kind === "iv") {
+          // the drip fills you back up: all of it if you stay on it, the share that ran in if you pull it early
+          const need = maxRef.current - staminaRef.current;
+          const q = Math.floor(need * share);
+          breakRef.current = null; setBreakTime(null);
+          staminaRef.current = Math.min(maxRef.current, staminaRef.current + q); setStamina(staminaRef.current);
+          bodyRef.current.lastDrinkAt = Date.now();
+          sfx.rest();
+          flash(share >= 1 ? "IV DONE · HEARTS FULL" : `IV PULLED EARLY · +${(q / 4).toFixed(2).replace(/\.?0+$/, "")} HEARTS`);
+          return;
+        }
         const q = Math.floor(TOILET_QUARTERS * share);
         breakRef.current = null; setBreakTime(null);
         if (q > 0) { staminaRef.current = Math.min(maxRef.current, staminaRef.current + q); setStamina(staminaRef.current); sfx.rest(); }
@@ -1756,6 +1808,8 @@ export default function SalarymanSimWidget() {
         onDeposit={deposit}
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
+        onBuyMedicine={buyMedicine}
+        onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
       <SimControls onQuickSlot={quickSlot} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
@@ -1809,7 +1863,8 @@ let lastSipAt = 0;
 
 /** A blow lands: the screen jolts and the edges flush red for a moment. */
 /** The stall: a black screen, the minutes counting down, and the choice to cut it short. */
-function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number }; onEnd: (early: boolean) => void }) {
+function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number; kind?: "toilet" | "iv" }; onEnd: (early: boolean) => void }) {
+  const iv = b.kind === "iv";
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(t); }, []);
   useEffect(() => { if (now >= b.until) onEnd(false); }, [now, b.until, onEnd]);
@@ -1818,11 +1873,11 @@ function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number }; 
   const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
   return (
     <div data-testid="overlay-restroom" className="absolute inset-0 z-40 flex flex-col items-center justify-center font-mono" style={{ background: "#000", color: "#ffb347" }}>
-      <pre aria-hidden="true" className="text-center text-[13px] leading-[14px]" style={{ background: "#000", color: "#6a7a8a" }}>{"┌──────────────┐\n│      ▄▄      │\n│     ████     │\n│     ▀██▀     │\n│      ██      │\n└──────────────┘"}</pre>
-      <div className="mt-4 text-xs tracking-[0.3em] opacity-80">ON A BREAK</div>
+      <pre aria-hidden="true" className="text-center text-[13px] leading-[14px]" style={{ background: "#000", color: "#6a7a8a" }}>{iv ? "   ┌────┐\n   │░░░░│\n   │▓▓▓▓│\n   └─┬──┘\n     │\n     ·\n     ·\n  ═══╧═══" : "┌──────────────┐\n│      ▄▄      │\n│     ████     │\n│     ▀██▀     │\n│      ██      │\n└──────────────┘"}</pre>
+      <div className="mt-4 text-xs tracking-[0.3em] opacity-80">{iv ? "ON AN IV DRIP · LUMEN CARE" : "ON A BREAK"}</div>
       <div className="mt-2 text-5xl tracking-widest">{mm}:{String(ss).padStart(2, "0")}</div>
       <div className="mt-3 h-1 w-48" style={{ background: "#222" }}><div className="h-full" style={{ width: `${pct * 100}%`, background: "#35ff6a" }} /></div>
-      <div className="mt-2 text-[11px] tracking-[0.2em] opacity-70">+{Math.floor(4 * pct)}/4 HEART SO FAR</div>
+      <div className="mt-2 text-[11px] tracking-[0.2em] opacity-70">{iv ? `${Math.floor(pct * 100)}% OF THE BAG IN` : `+${Math.floor(4 * pct)}/4 HEART SO FAR`}</div>
       <button type="button" data-testid="button-restroom-leave" onClick={() => onEnd(true)} className="mt-6 border px-5 py-2 text-xs tracking-[0.3em]" style={{ background: "#05060a", borderColor: "#6b5433", color: "#ffb347" }}>LEAVE</button>
     </div>
   );

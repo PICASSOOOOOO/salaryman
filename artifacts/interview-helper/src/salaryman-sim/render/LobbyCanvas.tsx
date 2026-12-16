@@ -14,6 +14,8 @@ export type LobbyActorPosition = LobbyPoint & {
   /** "sit" while seated. */
   pose?: string;
   sneak?: boolean;
+  /** How they move: an even walk, a jog (running), or a tired slouching shuffle. */
+  gait?: "walk" | "jog" | "tired";
   /** 0 on the ground, 0..1 through a hop. */
   hop?: number;
   /** Ticks left in a knock (0 = none). */

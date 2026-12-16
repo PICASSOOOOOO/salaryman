@@ -30,7 +30,7 @@ describe("Floor 1 lobby runtime", () => {
     ]));
     expect(new Set(props.map(({ id }) => id)).size).toBe(props.length);
     expect(props.every(({ sprite }) => Boolean(sprite))).toBe(true);
-    expect(props.every(({ sprite }) => sprite in LOBBY_SPRITES || sprite.startsWith("elevator-w-") || sprite.startsWith("shopsign-") || sprite.startsWith("namesign-") || sprite === "countertop" || sprite === "bed-hostel" || sprite === "stool" || sprite.startsWith("staff-door") || sprite.startsWith("bladesign-") || sprite.startsWith("slidedoor") || sprite === "toilet" || sprite === "sink" || sprite === "briefcase-floor" || sprite === "floorlamp" || sprite.startsWith("wallart-") || /^(rug|planter|inlay|hallsign)-/.test(sprite))).toBe(true);
+    expect(props.every(({ sprite }) => sprite in LOBBY_SPRITES || sprite.startsWith("elevator-w-") || sprite.startsWith("shopsign-") || sprite.startsWith("namesign-") || sprite === "countertop" || sprite === "bed-hostel" || sprite === "stool" || sprite.startsWith("staff-door") || sprite.startsWith("bladesign-") || sprite.startsWith("slidedoor") || sprite === "toilet" || sprite === "sink" || sprite === "briefcase-floor" || sprite === "floorlamp" || sprite.startsWith("wallart-") || /^(rug|planter|inlay|hallsign|curtain|vending-lobby|atm-lobby|payphone-lobby|sofa|chair)-/.test(sprite) || sprite === "cooler" || sprite === "table-low" || sprite === "reception-desk")).toBe(true);
     expect(props.every(({ x, y }) => x >= 0 && y >= 0 && x < floor.width && y < floor.height)).toBe(true);
     const world = createWorld(floor);
     const elevator = world.props.get("E1")!;

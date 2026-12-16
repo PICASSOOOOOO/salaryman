@@ -84,7 +84,7 @@ const SHOW_X0 = WALK_X0;
 const SHOW_X1 = WALK_X1;
 /** Shop doorways are wide: five tiles of sliding glass, not an office door. */
 export const DOOR_HALF = 2;
-const COUNTER_DEPTH = 10;
+const COUNTER_DEPTH_BASE = 10;
 const KEEPER_DEPTH = 13;
 const COUNTER_HALF = 8;
 
@@ -259,7 +259,11 @@ export function officeRoom(u: UnitGeom): OfficeRoom {
  */
 const SEATED_TRADES = /restaurant|cafe|tea|common table|liquor|fish|bar/i;
 export type ShopFit = { wall: Array<[number, number]>; door: [number, number]; counter: Array<[number, number]>; stools: Array<[number, number]>; keeper: [number, number] };
+/** Lumen Care Clinic is deeper: a waiting room and the medicine counter up front, the ward (curtained beds) behind. */
+export const CLINIC_NAME = "Lumen Care Clinic";
+const CLINIC_COUNTER_DEPTH = 18;
 export function shopFit(u: UnitGeom, name = ""): ShopFit {
+  const COUNTER_DEPTH = name === CLINIC_NAME ? CLINIC_COUNTER_DEPTH : COUNTER_DEPTH_BASE;
   const [ix, iy] = inward(u);
   const hz = horizontalDoor(u);
   const at = (along: number, depth: number): [number, number] => (hz ? [along, u.doorY + iy * depth] : [u.doorX + ix * depth, along]);
@@ -274,8 +278,59 @@ export function shopFit(u: UnitGeom, name = ""): ShopFit {
   }
   return { wall, door: at(mid, COUNTER_DEPTH), counter, stools, keeper: at(mid, COUNTER_DEPTH - 1) };
 }
+/** A clinic position: `along` the suite's door wall, `depth` tiles in from the door. */
+function clinicAt(u: UnitGeom, along: number, depth: number): [number, number] {
+  const [ix, iy] = inward(u);
+  return horizontalDoor(u) ? [along, u.doorY + iy * depth] : [u.doorX + ix * depth, along];
+}
+/** The ward's beds (along the two side walls, five a side), each behind its own curtains. The first is the recovery bed. */
+export function clinicBeds(u: UnitGeom): Array<[number, number]> {
+  const hz = horizontalDoor(u);
+  const lo = hz ? u.x0 : u.y0, hi = hz ? u.x1 : u.y1;
+  const out: Array<[number, number]> = [];
+  for (const side of [hi - 2, lo + 2]) for (const d of [22, 26, 30, 34, 38]) out.push(clinicAt(u, side, d));
+  return out;
+}
+/**
+ * Lumen Care Clinic: a waiting room (sofas, chairs, a low table, VEND KING, a BANCO OMBRA machine and a payphone),
+ * the medicine counter, and the ward behind it: curtained beds along both walls and the doctors' desk.
+ */
+export function clinicProps(u: UnitGeom, id: string): SimProp[] {
+  const hz = horizontalDoor(u);
+  const lo = hz ? u.x0 : u.y0, hi = hz ? u.x1 : u.y1, mid = hz ? u.doorX : u.doorY;
+  const at = (a: number, d: number) => clinicAt(u, a, d);
+  const faceLo = hz ? "e" : "s", faceHi = hz ? "w" : "n";
+  const P = (pid: string, kind: string, sprite: string, [x, y]: [number, number], extra: Partial<SimProp> = {}): SimProp => ({ id: `${pid}-${id}`, kind, sprite, x, y, solid: true, ...extra });
+  const props: SimProp[] = [];
+  // waiting room machines along one wall, facing into the room
+  props.push(P("clinic-vend", "vending", `vending-lobby-${faceLo}`, at(lo + 1, 3), { interaction: "vending" }));
+  props.push(P("clinic-atm", "atm", `atm-lobby-${faceLo}`, at(lo + 1, 6), { interaction: "atm" }));
+  props.push(P("clinic-phone", "payphone", `payphone-lobby-${faceLo}`, at(lo + 1, 9), { interaction: "payphone" }));
+  props.push(P("clinic-plant", "plant", "plant-west", at(lo + 1, 12)));
+  props.push(P("clinic-cooler", "cooler", "cooler", at(lo + 1, 14), { interaction: "cooler" }));
+  // sofas along the other wall and a row of chairs facing them, a low table between
+  for (const d of [4, 8, 12]) props.push(P(`clinic-sofa-${d}`, "seating", hz ? "sofa-west" : "sofa-south", at(hi - 1, d)));
+  for (const d of [4, 6, 10, 12]) props.push(P(`clinic-chair-${d}`, "seating", hz ? "chair-east" : "chair-north", at(hi - 5, d)));
+  props.push(P("clinic-table", "table", "table-low", at(hi - 3, 8)));
+  // the medicine counter (every tile sells), the gap where the keeper serves
+  const f = shopFit(u, CLINIC_NAME);
+  f.counter.forEach(([x, y], k) => props.push({ id: `countertop-${id}-${k}`, kind: "counter", sprite: "countertop", x, y, solid: true, interaction: "medicine" }));
+  // the ward door: patients and staff, never locked (you have to be able to walk out after you wake up)
+  props.push({ id: `warddoor-${id}`, kind: "glass-door", sprite: hz ? "staff-door-h" : "staff-door-v", x: f.door[0], y: f.door[1], solid: true, interaction: "door", open: false, auto: true });
+  // the ward: beds along both walls, curtains between them, the doctors' desk at the far end
+  clinicBeds(u).forEach(([x, y], k) => props.push({ id: k === 0 ? "bed-clinic-lobby" : `bed-clinic-${id}-${k}`, kind: "bed", sprite: "bed-hostel", x, y, solid: k !== 0, ...(k === 0 ? {} : { interaction: "iv" as const }) }));
+  const curtain = hz ? "curtain-v" : "curtain-h";
+  void curtain;
+  for (const d of [20, 24, 28, 32, 36, 40]) for (const [a0, a1] of [[lo + 1, lo + 4], [hi - 4, hi - 1]]) for (let a = a0; a <= a1; a++) {
+    props.push(P(`clinic-curtain-${d}-${a}`, "curtain", hz ? "curtain-h" : "curtain-v", at(a, d), { solid: true }));
+  }
+  props.push(P("clinic-desk", "desk", "reception-desk", at(mid, 39)));
+  props.push(P("clinic-desk-chair", "seating", hz ? "chair-north" : "chair-east", at(mid, 40)));
+  return props;
+}
 /** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */
 export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
+  if (name === CLINIC_NAME) return clinicProps(u, id);
   const f = shopFit(u, name);
   return [
     ...f.counter.map(([x, y], k): SimProp => ({ id: `countertop-${id}-${k}`, kind: "counter", sprite: "countertop", x, y, solid: true })),
@@ -335,7 +390,7 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
     // occupied suites get their back-of-house wall, with a STAFF ONLY door (a prop) in it
     for (let i = 0; i < suitesFor(edges); i++) {
       if (lobby ? !LOBBY_SHOPS.some((l) => l.index === i) : !occupied.has(i)) continue;
-      const f = shopFit(unitGeom(i, edges));
+      const f = shopFit(unitGeom(i, edges), lobby ? LOBBY_SHOPS.find((l) => l.index === i)?.name : "");
       for (const [x, y] of f.wall) set(x, y, "#");
       set(f.door[0], f.door[1], "+");
     }
@@ -430,7 +485,6 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     if (u.business) { props.push(nameSign(u, u.slotId, u.business.type, u.business.name)); props.push(...shopFitProps(u, u.business.id, u.business.name)); occupied.add(i); }
     if (u.business?.name === "Lumen Care Clinic") {
       // the recovery bed: where you wake after passing out (not solid, so you can step out of it)
-      props.push({ id: `bed-${u.slotId}-clinic`, kind: "bed", sprite: "bed-hostel", x: CLINIC_SPAWN.x, y: CLINIC_SPAWN.y, solid: false });
     }
     if (u.business?.name === "Hostel") {
       // two free-trial beds at the back of the hostel
@@ -494,5 +548,6 @@ export const TOWER_FLOOR_SIZE = { width: W, height: H } as const;
 export const CLINIC_FLOOR_ID = "01";
 /** The recovery bed in Lumen Care Clinic (now in the lobby), at the back of the clinic: you wake here after passing out. */
 const CLINIC_UNIT = unitGeom(LOBBY_SHOPS.find((l) => l.name === "Lumen Care Clinic")?.index ?? 2, LOBBY_EDGES);
-// in the front of the clinic (the public side of its STAFF ONLY wall), so you can walk out
-export const CLINIC_SPAWN = { x: CLINIC_UNIT.west ? CLINIC_UNIT.doorX - 5 : CLINIC_UNIT.doorX + 5, y: CLINIC_UNIT.doorY - 5 } as const;
+// the first ward bed, behind its curtains (the ward door is never locked, so you can walk out)
+const [CSX, CSY] = clinicBeds(CLINIC_UNIT)[0];
+export const CLINIC_SPAWN = { x: CSX, y: CSY } as const;

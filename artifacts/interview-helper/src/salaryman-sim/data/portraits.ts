@@ -25,7 +25,7 @@ function structure(spec: PortraitSpec) {
   const d = (k: number, n: number) => Math.floor(((s * 9973 * (k + 1)) % 1) * n);
   return {
     rx: 8 + d(1, 3),            // face half-width 8-10
-    ry: 10 + d(2, 3),           // face half-length 10-12
+    ry: 9 + d(2, 2),            // face half-length 9-10 (heads were a little long)
     jaw: (["round", "square", "narrow"] as const)[d(3, 3)],
     gap: 6 + d(4, 3),           // eye spacing
     nose: ["'.", "/.", "|.", "(.", "J."][d(5, 5)],
@@ -157,7 +157,7 @@ export function buildPortrait(spec: PortraitSpec, expression: Expression, blinkI
   // face: its width, length and jaw differ person to person
   for (let y = 3; y < 27; y++) for (let x = cx - 12; x <= cx + 12; x++) {
     const lower = y > 14;
-    const jawK = !lower ? 1 : st.jaw === "square" ? 0.55 : st.jaw === "narrow" ? 1.25 : 1;
+    const jawK = !lower ? 1 : st.jaw === "square" ? 0.85 : st.jaw === "narrow" ? 1.15 : 1;
     const nx = (x - cx) / st.rx, ny = ((y - 14) / st.ry) * (lower ? jawK : 1);
     if (nx * nx + ny * ny < 1) grid[y][x] = { ch: shade(lit(x, y, st.rx, st.ry, cx, 14)), color: spec.skin };
   }
@@ -218,3 +218,9 @@ export function buildPortrait(spec: PortraitSpec, expression: Expression, blinkI
   if (expression === "nervous") put(grid, cx + 10, 10, "'", "#9ad8ff");
   return grid;
 }
+
+/** The player's own faces on the character screen, drawn the same way as everyone else's portrait. */
+const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+registerPortrait("Player-man", { skin: hex(0xd9a882), hair: hex(0x2a2424), hairStyle: "slick", outfit: hex(0x2a3660), shirt: hex(0xc8d6ee), tie: hex(0xb02a3e), accessory: "none", seed: 0.412 });
+registerPortrait("Player-woman", { skin: hex(0xe2b394), hair: hex(0x3a2630), hairStyle: "bob", outfit: hex(0x2e3462), shirt: hex(0xf0ead8), accessory: "none", seed: 0.137 });
+registerPortrait("Player-replicant", { skin: hex(0xc6ced4), hair: hex(0x2a3038), hairStyle: "crop", outfit: hex(0x3a4452), shirt: hex(0x3a4452), tie: "#3ad8e8", accessory: "none", seed: 0.618 });

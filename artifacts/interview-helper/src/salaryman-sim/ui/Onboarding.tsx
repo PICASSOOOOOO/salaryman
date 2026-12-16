@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-import { LOOKS } from "../render/LobbyScene3D";
-import { PersonPreview3D } from "../render/PersonPreview3D";
-import { DialogueScene } from "./DialogueScene";
+import { DialogueScene, PortraitArt } from "./DialogueScene";
 import { ONBOARDING_INTRO, ONBOARDING_KIT, ONBOARDING_PROLOGUE, hasSeenIntro, markIntroSeen, shouldPlayIntro } from "../data/onboarding";
 import type { Dialogue } from "../data/dialogues";
 import { PLAYER_START_STATS } from "../data/stats";
@@ -107,11 +105,16 @@ export function Onboarding({ onChoose, employments = [] }: { onChoose: (o: Origi
   const stats = startStats({ body, faction });
   void stats;
   const bodyPlus = fmt(b.plus, "+");
+  // the portrait fills the space above the cards: 44 cells wide, 36 rows at 0.6em
+  const portraitFs = Math.max(7, Math.min(16, Math.floor(Math.min(window.innerWidth * 0.9 / (44 * 0.6), (window.innerHeight - 330) / (36 * 0.6)))));
   return (
     <main data-testid="salaryman-sim-character-select" onContextMenu={(e) => e.preventDefault()} className={`${wrap} flex flex-col`} style={{ color: amber, colorScheme: "dark" }}>
       <h1 className="px-5 pt-[calc(env(safe-area-inset-top)+18px)] text-center text-lg tracking-[0.2em]">WHO ARE YOU?</h1>
       <div className="relative min-h-0 flex-1" data-testid="preview-character">
-        <PersonPreview3D look={LOOKS[b.look]} walking={false} bust stance={body === "replicant" ? "still" : faction === "suit" ? "upright" : faction === "outlander" ? "slouch" : "easy"} className="absolute inset-0" />
+        {/* the same living ASCII portrait as everyone in the tower: blinks, glances, hair moves; the faction sets the mood */}
+        <div className="absolute inset-0 flex items-end justify-center overflow-hidden" style={{ WebkitMaskImage: "linear-gradient(to bottom, #000 75%, transparent 100%)", maskImage: "linear-gradient(to bottom, #000 75%, transparent 100%)" }}>
+          <PortraitArt portrait={`Player-${body}`} mood={body === "replicant" ? "professional" : faction === "suit" ? "professional" : faction === "outlander" ? "mad" : "happy"} typedText="" fs={portraitFs} look={0} quiet />
+        </div>
       </div>
       <div className="mx-auto w-[min(380px,100%)] px-4 pb-[calc(env(safe-area-inset-bottom)+18px)]">
         <div style={{ display: "flex", gap: 6 }}>

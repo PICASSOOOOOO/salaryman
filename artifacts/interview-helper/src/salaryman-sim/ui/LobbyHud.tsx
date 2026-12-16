@@ -20,6 +20,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Expression } from "../data/portraits";
 import type { StatKey, Stats } from "../data/stats";
 import { DialogueScene } from "./DialogueScene";
+import { IV_FIAT, IV_SECONDS, MEDICINE } from "../data/medicine";
 import type { TowerBasement, TowerFloor } from "../engine/types";
 
 export type LobbyPanel =
@@ -33,6 +34,7 @@ export type LobbyPanel =
   | { type: "directory"; title: string }
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
+  | { type: "medicine"; title: string }
   | { type: "payphone"; title: string };
 
 const VENDING_ITEMS = [
@@ -108,6 +110,8 @@ type LobbyHudProps = {
   onDeposit: (amount?: number) => void;
   onWithdraw: (amount?: number) => void;
   onBuyVendingItem: (itemId: string, price: number) => void;
+  onBuyMedicine?: (id: string) => void;
+  onStartIv?: () => void;
 };
 
 function JobsPanel({ active, onTake, onCollect }: { active: ActiveJob | null; onTake?: (id: string) => void; onCollect?: () => void }) {
@@ -371,6 +375,8 @@ export function LobbyHud({
   onDeposit,
   onWithdraw,
   onBuyVendingItem,
+  onBuyMedicine,
+  onStartIv,
 }: LobbyHudProps) {
   const [fiatOpen, setFiatOpen] = useState(false);
   return (
@@ -541,6 +547,19 @@ export function LobbyHud({
                   disabled={cashFiat < item.price}
                 >
                   {item.label.toUpperCase()} · ƒ{item.price}
+                </InlineAction>
+              ))}
+            </div>
+          )}
+          {panel.type === "medicine" && (
+            <div className="space-y-2 text-xs" data-testid="panel-medicine">
+              <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
+              <InlineAction testId="button-iv" onClick={() => onStartIv?.()} disabled={cashFiat < IV_FIAT}>
+                IV DRIP · ƒ{IV_FIAT} · HEARTS FULL IN {IV_SECONDS}S
+              </InlineAction>
+              {MEDICINE.map((m) => (
+                <InlineAction key={m.id} testId={`button-med-${m.id}`} onClick={() => onBuyMedicine?.(m.id)} disabled={cashFiat < m.price}>
+                  {m.name} · ƒ{m.price} · {m.note}
                 </InlineAction>
               ))}
             </div>

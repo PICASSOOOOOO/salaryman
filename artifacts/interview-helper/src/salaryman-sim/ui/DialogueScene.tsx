@@ -44,7 +44,7 @@ function usePointerLook() {
   return look;
 }
 
-function PortraitArt({ portrait, mood, typedText, fs, look, quiet }: { portrait: string; mood: Expression; typedText: string; fs: number; look: number; quiet?: boolean }) {
+export function PortraitArt({ portrait, mood, typedText, fs, look, quiet }: { portrait: string; mood: Expression; typedText: string; fs: number; look: number; quiet?: boolean }) {
   const [frame, setFrame] = useState({ t: 0, blink: 0, gaze: 0, talk: false });
   const textRef = useRef({ text: typedText, at: 0 });
   if (textRef.current.text !== typedText) textRef.current = { text: typedText, at: performance.now() };
