@@ -2398,5 +2398,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v29.6",
+    "date": "2026-12-16",
+    "commitHash": "2ac76c1d1162835c7598f49ac3a1e0c7e6eead5b",
+    "changes": [
+      "SALARYMAN: tower floors 10x on one shared plate, pooled lighting for big floors"
+    ]
   }
 ]

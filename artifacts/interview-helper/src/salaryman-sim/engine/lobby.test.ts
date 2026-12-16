@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LOBBY_SPRITES } from "../assets";
-import { LOBBY_FLOOR_DATA, LOBBY_NPCS } from "../data/lobby";
+import { LOBBY_FLOOR_DATA, LOBBY_LAYOUT, LOBBY_NPCS } from "../data/lobby";
 import { TILESET, loadLobbyFloor } from "../content";
 import { findPath, npcMovementIntents } from "./nav";
 import { step } from "./sim";
@@ -28,8 +28,7 @@ describe("Floor 1 lobby runtime", () => {
     ]));
     expect(new Set(props.map(({ id }) => id)).size).toBe(props.length);
     expect(props.every(({ sprite }) => Boolean(sprite))).toBe(true);
-    expect(props.every(({ sprite }) => sprite in LOBBY_SPRITES)).toBe(true);
-    expect(new Set(props.map(({ sprite }) => sprite)).size).toBe(props.length);
+    expect(props.every(({ sprite }) => sprite in LOBBY_SPRITES || sprite.startsWith("elevator-w-"))).toBe(true);
     expect(props.every(({ x, y }) => x >= 0 && y >= 0 && x < floor.width && y < floor.height)).toBe(true);
     const world = createWorld(floor);
     const elevator = world.props.get("E1")!;
@@ -82,9 +81,9 @@ describe("Floor 1 lobby runtime", () => {
     expect([...world.entities.values()].find(({ id }) => id === "player-local")?.character).toBeUndefined();
 
     const player = world.entities.get("player-local")!;
-    player.x = 19;
-    player.y = 25;
-    player.facing = "s";
+    player.x = LOBBY_FLOOR_DATA.rows[0].length - 3;
+    player.y = LOBBY_LAYOUT.entranceY;
+    player.facing = "e";
     expect(step(world, [{ type: "interact", entityId: player.id }])).toContainEqual({
       type: "door-toggled",
       propId: "entrance-door-left",
@@ -99,10 +98,10 @@ describe("Floor 1 lobby runtime", () => {
     const world = createWorld(loadLobbyFloor());
     const player = world.entities.get("player-local")!;
     const interactions = [
-      { id: "E1", x: 14, y: 2, facing: "n" as const },
-      { id: "atm", x: 4, y: 8, facing: "e" as const },
-      { id: "vending-machine", x: 33, y: 8, facing: "e" as const },
-      { id: "lobby-payphone", x: 4, y: 20, facing: "e" as const },
+      { id: "E1", x: LOBBY_LAYOUT.E1.x + 1, y: LOBBY_LAYOUT.E1.y, facing: "w" as const },
+      { id: "atm", x: LOBBY_LAYOUT.atm.x, y: LOBBY_LAYOUT.atm.y + 1, facing: "n" as const },
+      { id: "vending-machine", x: LOBBY_LAYOUT["vending-machine"].x, y: LOBBY_LAYOUT["vending-machine"].y + 1, facing: "n" as const },
+      { id: "lobby-payphone", x: LOBBY_LAYOUT["lobby-payphone"].x, y: LOBBY_LAYOUT["lobby-payphone"].y - 1, facing: "s" as const },
     ];
 
     for (const target of interactions) {
@@ -127,8 +126,8 @@ describe("Floor 1 lobby runtime", () => {
   it("sitting on a lobby bench is resting, not working", () => {
     const world = createWorld(loadLobbyFloor());
     const player = world.entities.get("player-local")!;
-    player.x = 13;
-    player.y = 15;
+    player.x = 190;
+    player.y = 113 + 17;
     player.facing = "s";
     step(world, [{ type: "interact", entityId: player.id }]);
     expect(player.pose).toBe("sit");

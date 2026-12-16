@@ -7,8 +7,8 @@ import { turnovers } from "./npc-jobs";
 import { rentableSlots } from "./lease";
 
 /** The radio device: its floor and tile. Music only plays from here, and gets quieter with distance. */
-export const RADIO_TILE = { floorId: "01", x: 34, y: 11 } as const;
-export const RADIO_RANGE = 14;
+export const RADIO_TILE = { floorId: "01", x: 300, y: 150 } as const;
+export const RADIO_RANGE = 60;
 
 /** 0 to 1: how loud the radio sounds to a listener. Silent on other floors and past its range. */
 export function radioLoudness(floorId: string, x: number, y: number): number {

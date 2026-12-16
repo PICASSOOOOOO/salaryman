@@ -126,7 +126,8 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **HUD:** the bottom corners were unreadable. They need dark backing, large text and high contrast. (Done for floor panel, action buttons and POCKETS.)
 
 ### Sim design decisions (user, Dec 16, part 4)
-- **Floors are about 10x bigger and every floor is the same size.** One shared plate, with room for several rooms and offices in each suite. (Floors 2-7 built at 460x269 tiles. The lobby is still the old 40x28 and must move onto the same plate.)
+- **Floors are about 10x bigger and every floor is the same size.** One shared plate, with room for several rooms and offices in each suite. (Done: the lobby and floors 2-7 are all 460x269 tiles. Basements and the next floors use the same plate generator.)
+- **The building must be realistic:** the lift core and stairs stack at the same west spot on every floor, the street entrance is at the east end of the lobby, a long concourse runs between, and suites are rooms off it (the car showroom is a lobby suite).
 - **Floors are customizable:** walls, doors, furniture, desks and equipment, all bought from shops or built by NPCs or people who want jobs there.
 - **A work system:** only the basics are built by us (design and work loop). NPCs build out the rest.
 

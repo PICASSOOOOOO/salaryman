@@ -589,8 +589,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const bigFloor = W * H > 3000;
     if (bigFloor) {
       if (!propsRef.current.bright) {
-        for (let i = 0; i < 12; i++) {
-          const l = new THREE.PointLight(FIXTURE, 26, 16, 1.1);
+        for (let i = 0; i < 15; i++) {
+          const l = new THREE.PointLight(FIXTURE, 38, 20, 1.1);
           scene.add(l);
           fixturePool.push(l);
         }
@@ -608,7 +608,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const cx = Math.round((px - 5) / 10) * 10 + 5;
       const cz = Math.round((pz - 5) / 10) * 10 + 5;
       let i = 0;
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -2; dx <= 1; dx++) fixturePool[i++]?.position.set(Math.max(5, cx + dx * 10), 2.8, Math.max(5, cz + dz * 10));
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -2; dx <= 2; dx++) fixturePool[i++]?.position.set(Math.max(5, cx + dx * 10), 2.8, Math.max(5, cz + dz * 10));
     };
 
     // ---- props ----

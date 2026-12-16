@@ -27,7 +27,7 @@ export const PLATE = { width: W, height: H, northWall: NORTH_WALL, southWall: SO
 export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
 
-function makeRows(): string[] {
+export function makePlateRows(): string[] {
   const rows = Array.from({ length: H }, () => Array.from({ length: W }, () => "."));
   const set = (x: number, y: number, c: string) => { rows[y][x] = c; };
   for (let x = 0; x < W; x++) { set(x, 0, "#"); set(x, H - 1, "#"); }
@@ -111,7 +111,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     label: `${floorId} · ${label.toUpperCase()}`,
     source: "Generated from the Shadow Tower roster (data/shadow-tower.ts): shared floor plate, 8 suites.",
     spawn: { x: 4, y: HALL_TOP + 6 },
-    rows: makeRows(),
+    rows: makePlateRows(),
     rooms: [
       { id: "hallway", label: `${floorId} · HALLWAY`, rect: [1, HALL_TOP, W - 2, HALL_BOTTOM - HALL_TOP + 1] },
     ],
