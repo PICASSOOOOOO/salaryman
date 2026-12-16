@@ -137,13 +137,22 @@ function PadButton({ label, onPress, testId, small, on }: { label: string; onPre
 }
 
 /** POCKETS: two round quick slots at the bottom right, primary (larger) and secondary. Icons only. Everything else lives in the SUITCASE. */
-function PocketSlots({ items, active, onPick }: { items: { primary: string | null; secondary: string | null }; active: number; onPick: (slot: number) => void }) {
+function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: string | null; secondary: string | null }; active: number; onPick: (slot: number) => void; onSuitcase?: () => void }) {
   return (
     <div
       data-testid="panel-pockets"
-      className="pointer-events-auto absolute right-4 z-20 flex items-end gap-2 sm:right-8"
-      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }}
+      className="pointer-events-auto absolute right-4 z-20 sm:right-8"
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: 132, height: 118 }}
     >
+      {/* a loose cluster: the primary slot big at the corner, the secondary perched up on its shoulder, the case off to the side */}
+      <button
+        type="button"
+        data-testid="button-suitcase"
+        aria-label="SUITCASE"
+        onPointerDown={(e) => { e.preventDefault(); onSuitcase?.(); }}
+        className="absolute grid h-11 w-11 touch-none place-items-center rounded-full"
+        style={{ right: 80, bottom: 2, background: "#000", boxShadow: "inset 0 0 0 44px #000", border: `2px solid ${amber}`, color: amber }}
+      >{Icon.case}</button>
       {(["SECONDARY", "PRIMARY"] as const).map((slot) => {
         const i = slot === "PRIMARY" ? 0 : 1;
         const item = i === 0 ? items.primary : items.secondary;
@@ -156,8 +165,8 @@ function PocketSlots({ items, active, onPick }: { items: { primary: string | nul
             data-testid={`pockets-slot-${slot.toLowerCase()}`}
             aria-label={item ?? `${slot.toLowerCase()} slot, empty`}
             onPointerDown={(e) => { e.preventDefault(); onPick(i); }}
-            className="grid touch-none select-none place-items-center rounded-full"
-            style={{ width: size, height: size, background: "#000", backgroundColor: "#000", border: `2px solid ${on ? "#fff0c6" : amber}`, color: on ? "#fff0c6" : amber, boxShadow: `inset 0 0 0 ${size}px #000${on ? ", 0 0 10px rgba(255,240,198,.35)" : ""}` }}
+            className="absolute grid touch-none select-none place-items-center rounded-full"
+            style={{ ...(i === 0 ? { right: 0, bottom: 0 } : { right: 44, bottom: 60 }), width: size, height: size, background: "#000", backgroundColor: "#000", border: `2px solid ${on ? "#fff0c6" : amber}`, color: on ? "#fff0c6" : amber, boxShadow: `inset 0 0 0 ${size}px #000${on ? ", 0 0 10px rgba(255,240,198,.35)" : ""}` }}
           >
             {pocketIcon(item)}
           </button>
@@ -207,15 +216,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
       >
         {Icon.link}
       </button>
-      <button
-        type="button"
-        data-testid="button-suitcase"
-        aria-label="SUITCASE"
-        onPointerDown={(e) => { e.preventDefault(); onSuitcase?.(); }}
-        className="pointer-events-auto absolute z-20 grid h-11 w-11 touch-none place-items-center rounded-full"
-        style={{ right: "calc(1rem + 132px)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", background: "#000", boxShadow: "inset 0 0 0 44px #000", border: `2px solid ${amber}`, color: amber }}
-      >{Icon.case}</button>
-      <PocketSlots items={pocketItems} active={active} onPick={(i) => { if (i === activeRef.current) onUseItem?.(i); else setActive(i); }} />
+      <PocketSlots onSuitcase={onSuitcase} items={pocketItems} active={active} onPick={(i) => { if (i === activeRef.current) onUseItem?.(i); else setActive(i); }} />
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">
