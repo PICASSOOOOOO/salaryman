@@ -609,6 +609,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
 
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0) => {
       const sitting = pose === "sit";
+      const kneeling = pose === "kneel";
       const p = r.group.position;
       const d = r.target.clone().sub(p);
       const dist = d.length();
@@ -629,7 +630,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (want !== g.cur && g.actions[want]) { g.actions[want].reset().play(); g.actions[g.cur]?.crossFadeTo(g.actions[want], 0.25, false); g.cur = want; }
         g.mixer.update(dt);
         // no seated or crouched clips on the hero yet: lower the whole figure so sitting and sneaking read
-        const squash = sitting ? 0.72 : sneak ? 0.88 : 1;
+        const squash = sitting ? 0.72 : kneeling ? 0.8 : sneak ? 0.88 : 1;
         r.group.scale.y += (squash - r.group.scale.y) * Math.min(1, dt * 10);
         p.y = hop > 0 ? Math.sin(hop * Math.PI) * 0.7 : 0;
         return;
@@ -645,6 +646,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         r.torso.rotation.set(0.04, 0, 0.02);
         r.head.rotation.y = Math.sin(performance.now() / 1000 * 0.5 + p.x) * 0.2;
         p.y = -0.42;
+        return;
+      }
+      if (kneeling) {
+        // one knee on the ground, the other foot forward, body bent a little
+        r.legL.rotation.x = -1.35; r.kneeL.rotation.x = 1.35;
+        r.legR.rotation.x = 0.35; r.kneeR.rotation.x = 1.9;
+        r.armL.rotation.x = -0.6; r.armR.rotation.x = -0.3;
+        r.elbowL.rotation.x = r.elbowR.rotation.x = -0.5;
+        r.torso.rotation.set(0.3, 0, 0);
+        p.y = -0.38;
         return;
       }
       const k = Math.sin(r.phase);

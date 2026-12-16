@@ -143,8 +143,10 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     if (!entity) continue;
     if (intent.type === "move") {
       if (intent.dx || intent.dy) moving.set(entity.id, { dx: intent.dx, dy: intent.dy, run: intent.run === true && intent.sneak !== true, sneak: intent.sneak === true });
+    } else if (intent.type === "kneel") {
+      if (entity.pose !== "sit") entity.kneeling = !entity.kneeling;
     } else if (intent.type === "jump") {
-      if (entity.pose !== "sit" && entity.jumpTicks === 0) entity.jumpTicks = JUMP_TICKS;
+      if (entity.pose !== "sit" && entity.jumpTicks === 0) { entity.jumpTicks = JUMP_TICKS; entity.kneeling = false; }
     } else if (intent.type === "interact") {
       if (entity.pose === "sit") {
         standUp(entity, events);
@@ -173,6 +175,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     if (!firstPress && entity.moveCooldown > 0) continue;
     entity.facing = faceToward(move.dx, move.dy, entity.facing);
     entity.running = move.run && entity.pose !== "sit";
+    entity.kneeling = false;
     entity.sneaking = move.sneak && entity.pose !== "sit";
     entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : entity.running ? MOVE_REPEAT_RUN : entity.sneaking ? MOVE_REPEAT_SNEAK : MOVE_REPEAT;
 

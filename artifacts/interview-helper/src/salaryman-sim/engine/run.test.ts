@@ -81,3 +81,20 @@ describe("surfaces", () => {
     if (room) expect(surfaceAt(floor, room.rect[0], room.rect[1])).toBe("carpet");
   });
 });
+
+describe("kneeling", () => {
+  it("X toggles it, moving stands up, a seated player cannot kneel", () => {
+    const world = createWorld(loadLobbyFloor());
+    const p = world.entities.get("player-local")!;
+    p.x = 20; p.y = 24;
+    const a = new InputState();
+    a.keyDown("KeyX");
+    step(world, a.drain("player-local"));
+    expect(p.kneeling).toBe(true);
+    step(world, [{ type: "move", entityId: "player-local", dx: 0, dy: -1 }]);
+    expect(p.kneeling).toBe(false);
+    p.pose = "sit";
+    step(world, [{ type: "kneel", entityId: "player-local" }]);
+    expect(p.kneeling).toBe(false);
+  });
+});

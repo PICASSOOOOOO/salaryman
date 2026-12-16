@@ -130,6 +130,7 @@ export function createPlayer(id: string, x: number, y: number): Entity {
     running: false,
     sneaking: false,
     jumpTicks: 0,
+    kneeling: false,
   };
 }
 
@@ -157,6 +158,7 @@ export function createNpc(
     running: false,
     sneaking: false,
     jumpTicks: 0,
+    kneeling: false,
     npcWaypoints: waypoints.map(({ x: wx, y: wy }) => ({ x: wx, y: wy })),
     npcWaypointIndex: 0,
     npcPath: [],

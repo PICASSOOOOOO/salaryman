@@ -102,6 +102,8 @@ export type Entity = {
   sneaking: boolean;
   /** Ticks left in a hop (0 = on the ground). Purely a pose for now. */
   jumpTicks: number;
+  /** Down on one knee (bend to pick up, hide, pray). Any step stands the entity up. */
+  kneeling: boolean;
   character?: PlayerCharacter;
   npcRole?: NpcRole;
   displayName?: string;
@@ -125,7 +127,8 @@ export type World = {
 export type Intent =
   | { type: "move"; entityId: string; dx: -1 | 0 | 1; dy: -1 | 0 | 1; run?: boolean; sneak?: boolean }
   | { type: "interact"; entityId: string }
-  | { type: "jump"; entityId: string };
+  | { type: "jump"; entityId: string }
+  | { type: "kneel"; entityId: string };
 
 /** Things that happened during a step, for sound/FX hooks and the network layer. */
 export type SimEvent =

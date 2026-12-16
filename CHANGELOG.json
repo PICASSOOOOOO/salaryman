@@ -2278,5 +2278,13 @@
       "CLAUDE.md: sim notes from ASCII Fort (radio, generated audio)",
       "SALARYMAN: jump (Space) with an airborne pose"
     ]
+  },
+  {
+    "version": "v28.0",
+    "date": "2026-12-16",
+    "commitHash": "c92aa38d55c52197011f1fb551e5e5ae825a37b4",
+    "changes": [
+      "SALARYMAN: surface-aware footsteps (tile, carpet, metal)"
+    ]
   }
 ]
