@@ -208,18 +208,6 @@ export default function SalarymanSimWidget() {
     }, 1000);
     return () => window.clearInterval(t);
   }, []);
-  useEffect(() => {
-    let last = powerLine(powerRef.current);
-    const t = window.setInterval(() => {
-      const p = powerAt(Date.now(), POWER_FLOORS);
-      setPower(p);
-      const line = powerLine(p);
-      if (line && line !== last) { flash(line); sfx.deny(); }
-      if (!line && last) flash("POWER RESTORED");
-      last = line;
-    }, 20000);
-    return () => window.clearInterval(t);
-  }, [flash]);
   /** What the radar marks on this floor: exits (elevators, stairs, the street doors) and every business door. */
   const radarPois = useMemo((): RadarPoi[] => {
     const out: RadarPoi[] = [];
@@ -957,6 +945,18 @@ export default function SalarymanSimWidget() {
     setNotice(text);
     window.setTimeout(() => setNotice(""), 2400);
   }, []);
+  useEffect(() => {
+    let last = powerLine(powerRef.current);
+    const t = window.setInterval(() => {
+      const p = powerAt(Date.now(), POWER_FLOORS);
+      setPower(p);
+      const line = powerLine(p);
+      if (line && line !== last) { flash(line); sfx.deny(); }
+      if (!line && last) flash("POWER RESTORED");
+      last = line;
+    }, 20000);
+    return () => window.clearInterval(t);
+  }, [flash]);
   // testers, moderators and admins get ƒ1000 cash to play with, once per save, paid in as soon as they are in the game
   useEffect(() => {
     const owed = STAFF_GRANT_FIAT - grantFiatRef.current;

@@ -3015,5 +3015,13 @@
     "changes": [
       "SALARYMAN: plain PCF shadows (the soft kind is deprecated)"
     ]
+  },
+  {
+    "version": "v38.0",
+    "date": "2026-12-16",
+    "commitHash": "50f5e8941a422a0125a0213898687089c27a0622",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
