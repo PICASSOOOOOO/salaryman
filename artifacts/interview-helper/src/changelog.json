@@ -2334,5 +2334,13 @@
     "changes": [
       "SALARYMAN: stairwells on every floor (a quarter heart per flight)"
     ]
+  },
+  {
+    "version": "v28.8",
+    "date": "2026-12-16",
+    "commitHash": "376f89115eafc6a38bc543f0cf47d2d95c600a89",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

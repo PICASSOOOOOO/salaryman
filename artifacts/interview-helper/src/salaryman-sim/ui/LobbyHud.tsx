@@ -11,6 +11,7 @@ export type LobbyPanel =
   | { type: "dialogue"; title: string; script: string; portrait: string; mood: Expression; replies: { label: string; next: string | null; need?: { stat: StatKey; min: number } }[]; key: string; node: string; vars: Record<string, string> }
   | { type: "lift"; title: string }
   | { type: "stairs"; title: string }
+  | { type: "realestate"; title: string }
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
   | { type: "payphone"; title: string };
@@ -34,6 +35,9 @@ type LobbyHudProps = {
   onPayInstallment: () => void;
   netWorthFiat: number;
   orgName?: string;
+  suiteLabel?: string;
+  rentable?: Array<{ id: string; floorId: string; sizeSqM: number; rentFiatPerDay: number }>;
+  onRentSuite?: (slotId: string) => void;
   jobTitle?: string;
   playerX: number;
   playerY: number;
@@ -114,6 +118,9 @@ export function LobbyHud({
   onPayInstallment,
   netWorthFiat,
   orgName,
+  suiteLabel,
+  rentable = [],
+  onRentSuite,
   jobTitle,
   playerX,
   playerY,
@@ -173,6 +180,7 @@ export function LobbyHud({
             {debtFiat > 0 && <div data-testid="text-debt">DEBT ƒ{fmtFiat(debtFiat)} · BANCO OMBRA</div>}
             <div>CREDIT —</div>
             <div data-testid="text-org">ORG {orgName ? orgName.toUpperCase() : "—"}</div>
+            {suiteLabel && <div data-testid="text-suite">{suiteLabel}</div>}
             <div data-testid="text-job-title">JOB TITLE {jobTitle ? jobTitle.toUpperCase() : "—"}</div>
             <div>HOSTEL VOUCHER {voucherDays === null ? "—" : `${voucherDays} DAYS`}</div>
           </div>
@@ -227,6 +235,18 @@ export function LobbyHud({
                 {typedText}
                 <span className="animate-pulse text-[#ffb347]">▌</span>
               </p>
+            </div>
+          )}
+          {panel.type === "realestate" && (
+            <div className="space-y-2" data-testid="panel-realestate">
+              {suiteLabel && <p className="text-xs">YOU HOLD {suiteLabel}</p>}
+              {!suiteLabel && rentable.length === 0 && <p className="text-xs opacity-80">NOTHING FREE RIGHT NOW</p>}
+              {rentable.map((s) => (
+                <InlineAction key={s.id} testId={`button-rent-${s.id}`} onClick={() => onRentSuite?.(s.id)}>
+                  SUITE {s.id} · {s.sizeSqM} SQ M · ƒ{s.rentFiatPerDay}/DAY
+                </InlineAction>
+              ))}
+              {rentable.length > 0 && <p className="text-xs opacity-70">ONE DAY UP FRONT, THEN BY THE HOUR. THREE DAYS BEHIND AND YOU ARE OUT.</p>}
             </div>
           )}
           {panel.type === "stairs" && (

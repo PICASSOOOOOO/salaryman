@@ -37,6 +37,7 @@ import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { meets, PLAYER_START_STATS } from "./data/stats";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
+import { rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { createNpc, createWorld, surfaceAt } from "./engine/world";
@@ -213,6 +214,9 @@ export default function SalarymanSimWidget() {
   const [bankFiat, setBankFiat] = useState(saved?.bank ?? 0);
   /** Owed to Banco Ombra. Only involuntary charges (like the clinic) can create it; it accrues interest. */
   const [debtFiat, setDebtFiat] = useState(saved?.debt ?? 0);
+  const [lease, setLease] = useState<Lease | null>(saved?.lease ?? null);
+  const leaseRef = useRef<Lease | null>(null);
+  leaseRef.current = lease;
   const [plan, setPlan] = useState<Plan | null>(saved?.plan ?? null);
   const planRef = useRef<Plan | null>(null);
   planRef.current = plan;
@@ -223,7 +227,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, employment: employmentRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -308,6 +312,14 @@ export default function SalarymanSimWidget() {
       if (ticked.plan !== planRef.current) {
         setPlan(ticked.plan);
         if (ticked.defaultedAmount > 0) { setDebtFiat((v) => v + ticked.defaultedAmount); flash("PLAN DEFAULTED · COLLECTORS"); sfx.deny(); }
+      }
+      // rent comes out of cash, then the bank, every hour; three days behind and the suite is gone
+      const rent = tickLease(leaseRef.current, moneyRef.current.cash, moneyRef.current.bank, Date.now());
+      if (rent.lease !== leaseRef.current) {
+        setLease(rent.lease);
+        if (rent.fromCash) setCashFiat((v) => Math.max(0, v - rent.fromCash));
+        if (rent.fromBank) setBankFiat((v) => Math.max(0, v - rent.fromBank));
+        if (rent.evicted) { setDebtFiat((v) => v + rent.debtAdded); flash("EVICTED · RENT OWED IS NOW DEBT"); sfx.deny(); }
       }
       const hour = new Date().getHours();
       if (hour === lastPaidHour) return;
@@ -418,7 +430,8 @@ export default function SalarymanSimWidget() {
             const target = current.entities.get(interaction.targetId);
             if (target) {
               const shop = floorNpcs.find((n) => n.id === target.id);
-              if (shop) openDialogue("shopkeeper", { shop: shop.name.toUpperCase() });
+              if (shop?.businessId.endsWith("pablo-corp-real-estate")) setPanel({ type: "realestate", title: "PABLO CORP REAL ESTATE" });
+              else if (shop) openDialogue("shopkeeper", { shop: shop.name.toUpperCase() });
               else openDialogue(target.npcRole ?? "visitor", jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {});
             }
           } else {
@@ -588,6 +601,19 @@ export default function SalarymanSimWidget() {
     setDebtFiat(paid.toDebt);
   }, []);
 
+  const rentSuite = useCallback((slotId: string) => {
+    if (leaseRef.current) return;
+    const m = moneyRef.current;
+    const res = startLease(slotId, m.cash, m.bank, Date.now());
+    if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH FOR THE DEPOSIT" : "SUITE TAKEN"); return; }
+    setCashFiat((v) => v - res.fromCash);
+    setBankFiat((v) => v - res.fromBank);
+    setLease(res.lease);
+    sfx.coin();
+    flash(`SUITE ${slotId} · LEASED`);
+    closePanel();
+  }, [closePanel]);
+
   const enrollInPlan = useCallback((term: number) => {
     const m = moneyRef.current;
     const next = enrollPlan(m.debt, aprBpsFromScore(DEFAULT_CREDIT_SCORE), term, Date.now());
@@ -656,6 +682,9 @@ export default function SalarymanSimWidget() {
       )}
 
       <LobbyHud
+        suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
+        rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}
+        onRentSuite={rentSuite}
         orgName={employment?.orgName}
         jobTitle={employment?.title}
         timeLabel={clock}

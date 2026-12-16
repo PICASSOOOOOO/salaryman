@@ -7,7 +7,7 @@ const mem = () => { const m = new Map<string, string>(); return { getItem: (k: s
 describe("save game", () => {
   it("round-trips", () => {
     const s = mem(); writeSave(base, s);
-    expect(loadSave(s)).toEqual({ ...base, employment: null });
+    expect(loadSave(s)).toEqual({ ...base, employment: null, lease: null });
   });
   it("keeps the chosen org and title", () => {
     const s = mem(); writeSave({ ...base, employment: { orgId: 1, orgName: "Picasso AI LLC", title: "CEO" } }, s);
@@ -31,4 +31,12 @@ describe("save game", () => {
     expect(parseSave(JSON.stringify({ ...base, plan: { ...plan, balance: 0 } }))!.plan).toBeNull();
   });
   it("uses the documented key", () => { expect(SAVE_KEY).toBe("salaryman.sim.save"); });
+});
+
+describe("save lease", () => {
+  it("keeps a valid lease and drops an unknown suite", () => {
+    const s = mem(); writeSave({ ...base, lease: { slotId: "07-01", startedAt: 1, paidThrough: 2, arrears: 0 } }, s);
+    expect(loadSave(s)?.lease?.slotId).toBe("07-01");
+    expect(parseSave(JSON.stringify({ ...base, lease: { slotId: "99-99" } }))?.lease).toBeNull();
+  });
 });
