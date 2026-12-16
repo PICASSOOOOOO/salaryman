@@ -22,9 +22,9 @@ type FloorSeed = {
   tenants: TenantSeed[];
 };
 
-const FLOOR_UNIT_COUNT = 48;
+const FLOOR_UNIT_COUNT = 76;
 /** Higher floors keep the lobby plan: ten larger suites. */
-const HIGH_FLOOR_UNIT_COUNT = 48;
+const HIGH_FLOOR_UNIT_COUNT = 76;
 const SLOT_ACCESS_CELLS = ["hallway-west", "hallway-entry", "hallway-center", "hallway-east"] as const;
 
 const FLOOR_SEEDS: FloorSeed[] = [
@@ -33,12 +33,15 @@ const FLOOR_SEEDS: FloorSeed[] = [
     tenants: [
       { id: "common-table-67", name: "Common Table 67", type: "shop" },
       { id: "lumen-care-clinic", name: "Lumen Care Clinic", type: "service", at: 3 },
-      { id: "third-shift-pharmacy", name: "Third Shift Pharmacy", type: "shop", at: 11 },
+      { id: "third-shift-pharmacy", name: "Third Shift Pharmacy", type: "shop", at: 15 },
       { id: "banco-ombra", name: "Banco Ombra", type: "service" },
       { id: "pablo-corp-real-estate", name: "Pablo Corp Real Estate", type: "office" },
       { id: "fish", name: "Fish", type: "shop" },
       { id: "furniture", name: "Furniture", type: "shop" },
       { id: "mender-9-terminal-works", name: "Mender-9 Terminal Works", type: "service" },
+      // critical services consolidated low in the building (user, Dec 16): beds and lockers sit with the clinic and pharmacy
+      { id: "hostel", name: "Hostel", type: "service", at: 4 },
+      { id: "public-lockers", name: "Public Lockers", type: "service", at: 16 },
     ],
   },
   {
@@ -64,7 +67,6 @@ const FLOOR_SEEDS: FloorSeed[] = [
       { id: "antique", name: "Antique", type: "shop" },
       { id: "record", name: "Record", type: "shop" },
       { id: "book", name: "Book", type: "shop" },
-      { id: "public-lockers", name: "Public Lockers", type: "service" },
     ],
   },
   {
@@ -75,7 +77,6 @@ const FLOOR_SEEDS: FloorSeed[] = [
       { id: "phone", name: "Phone", type: "shop" },
       { id: "tv", name: "TV", type: "shop" },
       { id: "mattress", name: "Mattress", type: "shop" },
-      { id: "hostel", name: "Hostel", type: "service", at: 3 },
       { id: "salon", name: "Salon", type: "service" },
       { id: "barber", name: "Barber", type: "service" },
     ],

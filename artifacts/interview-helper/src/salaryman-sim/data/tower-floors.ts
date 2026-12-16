@@ -26,7 +26,8 @@ const OUTER_X0 = 36, BACK_X0 = 44, BACK_X1 = 184, OUTER_X1 = 192;
 // eight rows of suites a side; a cross hall (y 19-23) along the north and a south hall (y 202-208) link every walkway,
 // so the service walkways wrap round to the other side. No more giant corner showrooms: the space is split into suites.
 // a west-east hall (y 113-117) runs through to the elevators and splits each side's eight rows into two sets of four
-const LOBBY_EDGES = [24, 46, 68, 90, 112, 118, 139, 160, 180, 201] as const;
+// the corner suites of each block of four are split in half by a wall (user, Dec 16): rows at the ends of each block are half height
+const LOBBY_EDGES = [24, 35, 46, 68, 90, 101, 112, 118, 128, 139, 160, 180, 190, 201] as const;
 export const MID_HALL = [112, 118] as const;
 /** The rows of suites between the edges: every gap between two edges except the middle hall. */
 export const rowsOf = (edges: readonly number[]): Array<[number, number]> => edges.slice(0, -1).map((e, k): [number, number] => [e, edges[k + 1]]).filter(([a, b]) => !(a === MID_HALL[0] && b === MID_HALL[1]));
@@ -35,7 +36,7 @@ const inMidHall = (y: number) => y > MID_HALL[0] && y < MID_HALL[1];
  * Staggered fronts (user, Dec 16): the inner suites step back toward the middle hall, so the walkway opens into a
  * slight diamond around the elevators. West glass front per row (north to south); the east side mirrors it.
  */
-const FRONT_W = [95, 91, 87, 83, 83, 87, 91, 95] as const;
+const FRONT_W = [95, 95, 91, 87, 83, 83, 83, 83, 87, 91, 95, 95] as const;
 export const frontX = (row: number, west: boolean) => { const f = FRONT_W[Math.max(0, Math.min(FRONT_W.length - 1, row))]; return west ? f : W - 1 - f; };
 /** The inner row's front at a tile row y, or null in a hall. */
 export function frontAtY(y: number, west: boolean, edges: readonly number[] = LOBBY_EDGES): number | null {
@@ -56,8 +57,8 @@ const hs = (x0: number, x1: number, back: boolean): HSuite => back
 // the corner lots are cut in two (user, Dec 16): small shops right in the building's corners
 // cut in half, then in half again: four little lots in each corner
 const quarters = (x0: number, back: boolean) => [0, 1, 2, 3].map((k) => hs(x0 + k * 7, x0 + k * 7 + 5, back));
-const BACK_CORNERS: HSuite[] = [...quarters(1, true), hs(29, 56, true), hs(172, 199, true), ...quarters(200, true)];
-const SOUTH_SIDES: HSuite[] = [...quarters(1, false), hs(29, 55, false), hs(57, 84, false), hs(144, 171, false), hs(173, 199, false), ...quarters(200, false)];
+const BACK_CORNERS: HSuite[] = [...quarters(1, true), hs(29, 41, true), hs(43, 56, true), hs(172, 184, true), hs(186, 199, true), ...quarters(200, true)];
+const SOUTH_SIDES: HSuite[] = [...quarters(1, false), hs(29, 41, false), hs(43, 55, false), hs(57, 84, false), hs(144, 171, false), hs(173, 185, false), hs(187, 199, false), ...quarters(200, false)];
 const SOUTH_MIDDLE: HSuite[] = [hs(86, 113, false), hs(115, 142, false)];
 const hSuites = (edges: readonly number[]) => [...BACK_CORNERS, ...SOUTH_SIDES, ...(edges === LOBBY_EDGES ? [] : SOUTH_MIDDLE)];
 /** The suites on an east-west wall, for the room map. */
@@ -89,11 +90,12 @@ export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: strin
   // as on the approved plan: west SHADOW SPACE, for rent, BANK, for rent, ELECTRONICS showroom; east RESTAURANT, three for rent, FURNITURE showroom
   // seven units a side now (indexes 0-6 west, 7-13 east); occupied ones toward the street, vacant ones toward the back
   // eight inner units a side (indexes 0-7 west, 8-15 east); occupied ones toward the street, vacant ones toward the back
-  { index: 5, id: "01-pablo-corp-real-estate", name: "Shadow Space", type: "office" },
-  { index: 6, id: "01-banco-ombra", name: "Banco Ombra", type: "service" },
-  { index: 7, id: "01-electronics", name: "Electronics", type: "shop" },
-  { index: 14, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
-  { index: 15, id: "01-furniture", name: "Furniture", type: "shop" },
+  // twelve inner units a side (0-11 west, 12-23 east); occupied ones toward the street
+  { index: 9, id: "01-pablo-corp-real-estate", name: "Shadow Space", type: "office" },
+  { index: 10, id: "01-banco-ombra", name: "Banco Ombra", type: "service" },
+  { index: 11, id: "01-electronics", name: "Electronics", type: "shop" },
+  { index: 22, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
+  { index: 23, id: "01-furniture", name: "Furniture", type: "shop" },
 ];
 /** Businesses that now live in the lobby; their old suites upstairs are drawn vacant. */
 export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
@@ -209,7 +211,7 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
       const u = unitGeom(i, edges);
       const [ix, iy] = inward(u);
       if (horizontalDoor(u)) { const cy = u.doorY + iy * COUNTER_DEPTH; for (let x = Math.max(u.x0, u.doorX - COUNTER_HALF); x <= Math.min(u.x1, u.doorX + COUNTER_HALF); x++) set(x, cy, "R"); }
-      else { const cx = u.doorX + ix * COUNTER_DEPTH; for (let y = u.doorY - COUNTER_HALF; y <= u.doorY + COUNTER_HALF; y++) set(cx, y, "R"); }
+      else { const cx = u.doorX + ix * COUNTER_DEPTH; for (let y = Math.max(u.y0 + 2, u.doorY - COUNTER_HALF); y <= Math.min(u.y1 - 2, u.doorY + COUNTER_HALF); y++) set(cx, y, "R"); }
     }
   }
   return rows.map((row) => row.join(""));
@@ -316,6 +318,9 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     if (u.business && (u.face === "n" || u.face === "s")) {
       // a small suite on an east-west wall: just the counter and the keeper behind it
       npcs.push({ id: `shop:${u.business.id}`, displayName: u.business.name, x: u.doorX, y: u.doorY + inward(u)[1] * KEEPER_DEPTH, businessId: u.business.id, type: u.business.type, name: u.business.name });
+    } else if (u.business && u.y1 - u.y0 < OFFICE.width + 2) {
+      // a half-height suite: no room for a back office, just the counter and the keeper
+      npcs.push({ id: `shop:${u.business.id}`, displayName: u.business.name, x: u.doorX + inward(u)[0] * KEEPER_DEPTH, y: u.doorY, businessId: u.business.id, type: u.business.type, name: u.business.name });
     } else if (u.business) {
       // the manager's private office against the outer wall, with the shift lead's desk right outside its door
       const room = officeRoom(u);

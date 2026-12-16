@@ -17,7 +17,7 @@ const MIDX = Math.floor(WIDTH / 2);
 const ENTRANCE_Y = HEIGHT - 1;
 /** The street entrance is grand: 24 tiles of glass doors, with plenty of room for the crowds in the building. */
 const ENTRANCE_HALF = 9;
-const WX = 96; // clear of the staggered fronts
+const WX = 100; // clear of the staggered fronts and the machine bays
 
 type Placement = { x: number; y: number; sprite: string; interaction?: SimProp["interaction"] };
 

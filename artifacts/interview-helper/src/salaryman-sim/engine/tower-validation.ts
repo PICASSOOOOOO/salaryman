@@ -15,15 +15,15 @@ const REQUIRED_CORE = [
 ] as const;
 const REQUIRED_TENANT_COUNTS: Record<string, number> = {
   "01": 0,
-  "02": 8,
+  "02": 10,
   "03": 8,
-  "04": 8,
-  "05": 8,
+  "04": 7,
+  "05": 7,
   "06": 8,
   "07": 0,
 };
-const SLOTS_PER_OPEN_FLOOR = 48;
-const SLOTS_PER_HIGH_FLOOR = 48;
+const SLOTS_PER_OPEN_FLOOR = 76;
+const SLOTS_PER_HIGH_FLOOR = 76;
 
 function duplicates(values: string[]): string[] {
   const seen = new Set<string>();

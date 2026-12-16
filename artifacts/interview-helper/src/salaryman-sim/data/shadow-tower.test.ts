@@ -12,6 +12,8 @@ const TENANTS_BY_FLOOR: Record<string, string[]> = {
     "Fish",
     "Furniture",
     "Mender-9 Terminal Works",
+    "Hostel",
+    "Public Lockers",
   ],
   "03": [
     "Phone",
@@ -23,8 +25,8 @@ const TENANTS_BY_FLOOR: Record<string, string[]> = {
     "Formal Clothing",
     "Shoes",
   ],
-  "04": ["Music", "Mirror", "Lighting", "Cafe", "Antique", "Record", "Book", "Public Lockers"],
-  "05": ["Restaurant", "Antique", "Phone", "TV", "Mattress", "Hostel", "Salon", "Barber"],
+  "04": ["Music", "Mirror", "Lighting", "Cafe", "Antique", "Record", "Book"],
+  "05": ["Restaurant", "Antique", "Phone", "TV", "Mattress", "Salon", "Barber"],
   "06": ["Radio", "Music Studio", "School", "Art Supply", "Meeting Room", "Public Workspace", "Study Hall", "Flower Shop"],
   "07": [],
 };
@@ -43,9 +45,9 @@ describe("Shadow Tower simulation data", () => {
       expect(floorBusiness.map(({ name }) => name)).toEqual(names);
     }
 
-    expect(SHADOW_TOWER.slots).toHaveLength(288);
+    expect(SHADOW_TOWER.slots).toHaveLength(456);
     expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "npc")).toHaveLength(40);
-    expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "vacant")).toHaveLength(248);
+    expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "vacant")).toHaveLength(416);
     expect(SHADOW_TOWER.slots.filter(({ floorId }) => floorId === "07").every(({ owner }) => owner.kind === "vacant")).toBe(true);
     expect(SHADOW_TOWER.businesses.some(({ name }) => ["Florist", "Gift Shop", "Laundry", "Rinse 67"].includes(name))).toBe(false);
     expect(new Set(SHADOW_TOWER.businesses.map(({ id }) => id)).size).toBe(SHADOW_TOWER.businesses.length);
@@ -55,7 +57,7 @@ describe("Shadow Tower simulation data", () => {
     expect("directory" in SHADOW_TOWER).toBe(false);
     expect("marketplace" in SHADOW_TOWER).toBe(false);
 
-    const unitEight = SHADOW_TOWER.slots.find(({ id }) => id === "04-08");
+    const unitEight = SHADOW_TOWER.slots.find(({ id }) => id === "02-17");
     expect(SHADOW_TOWER.businesses.find(({ name }) => name === "Public Lockers")?.slotId).toBe(unitEight?.id);
     expect(unitEight?.owner.kind).toBe("npc");
     expect(SHADOW_TOWER.slots.every((slot) => slot.sizeSqM > 0 && slot.rentFiatPerDay > 0 && slot.buyPriceFiat > 0)).toBe(true);
@@ -152,7 +154,7 @@ describe("Shadow Tower simulation data", () => {
       trigger: "all-slots-on-current-top-floor-occupied",
       action: "open-next-floor",
       firstNextFloorNumber: 8,
-      slotsPerNewFloor: 48,
+      slotsPerNewFloor: 76,
       reuseSharedFloorPlate: true,
       newBusinessNamesMustBeUnique: true,
     });

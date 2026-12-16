@@ -22,8 +22,8 @@ describe("private offices", () => {
   it("keeps the crew together: the office is at the back of the shop and the shift lead sits right outside its door", async () => {
     const { buildTowerFloor } = await import("./tower-floors");
     const { data } = buildTowerFloor("03");
-    const door = data.props!.find((p) => p.id === "office-03-tea")!;
-    const lead = data.props!.find((p) => p.id === "leaddesk-03-tea")!;
+    const lead = data.props!.find((p) => p.id.startsWith("leaddesk-"))!;
+    const door = data.props!.find((p) => p.id === `office-${lead.id.slice("leaddesk-".length)}`)!;
     expect(Math.abs(lead.y - door.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(lead.x - door.x)).toBeLessThanOrEqual(6);
     expect(door.x < 60 || door.x > 168).toBe(true);
