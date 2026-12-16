@@ -217,7 +217,7 @@ function TowerSide({ floors, basements, currentFloorId, people = [] }: { floors:
   const rowH = Math.min(9, 84 / n);
   const groundIndex = floors.length;
   return (
-    <svg data-testid="tower-side" viewBox={`0 0 40 ${n * rowH + 4}`} width="56" height={Math.round((n * rowH + 4) * 1.4)} role="img" aria-label="Tower side view with your floor marked" className="overflow-visible">
+    <svg data-testid="tower-side" viewBox={`0 0 40 ${n * rowH + 4}`} width="44" height={Math.round((n * rowH + 4) * 1.1)} role="img" aria-label="Tower side view with your floor marked" className="overflow-visible">
       {stack.map((floor, i) => {
         const here = floor.id === currentFloorId;
         const y = 2 + i * rowH;
@@ -349,7 +349,7 @@ export function LobbyHud({
           <span aria-hidden="true" className="text-[10px]">{fiatOpen ? "▲" : "▼"}</span>
         </button>
         {fiatOpen && (
-          <div data-testid="panel-fiat" role="button" tabIndex={0} onClick={() => setFiatOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setFiatOpen(false); }} className="pointer-events-auto mt-1" style={{ width: 208, background: "#05060a", border: "1px solid #3a2a10", padding: "8px 10px", boxShadow: "0 0 18px rgba(0,0,0,.7)" }}>
+          <div data-testid="panel-fiat" role="button" tabIndex={0} onClick={() => setFiatOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setFiatOpen(false); }} className="pointer-events-auto mt-1" style={{ width: 184, background: "#05060a", border: "1px solid #ffb347", padding: "7px 9px", boxShadow: "0 0 18px rgba(0,0,0,.7)" }}>
             <StatusBoard compact s={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: netWorthFiat, time: timeLabel, floor: currentFloorId, org: orgName ?? null, job: jobTitle ?? null, voucherDays: voucherDays ?? null, ...identity }} />
           </div>
         )}
@@ -358,7 +358,7 @@ export function LobbyHud({
       <div
         data-testid="panel-tower-side"
         className="pointer-events-none absolute left-2"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)", background: "#000", border: "1px solid #ffb347", padding: 3, transform: "scale(0.7)", transformOrigin: "bottom left" }}
+        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)", background: "#000", border: "1px solid #ffb347", padding: 3 }}
       >
         <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />
       </div>

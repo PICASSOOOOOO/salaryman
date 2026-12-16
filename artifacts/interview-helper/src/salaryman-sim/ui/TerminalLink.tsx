@@ -93,16 +93,16 @@ function Hearts({ quarters }: { quarters: number }) {
 const SMALL = { width: 13, height: 13 } as const;
 function Row({ label, value, tone = amber, testId }: { label: string; value: ReactNode; tone?: string; testId?: string }) {
   return (
-    <div data-testid={testId} className="flex items-baseline justify-between gap-3 py-[3px]" style={{ borderBottom: "1px solid #1d1710" }}>
-      <span className="text-[10px] tracking-[0.16em]" style={{ color: "#8a7350" }}>{label}</span>
-      <span className="min-w-0 truncate text-right text-[12px] tracking-wide" style={{ color: tone }}>{value}</span>
+    <div data-testid={testId} className="flex items-baseline justify-between gap-3 py-[2px]" style={{ borderBottom: "1px solid #17120c" }}>
+      <span className="text-[9px] tracking-[0.2em]" style={{ color: "#7a6646" }}>{label}</span>
+      <span className="min-w-0 truncate text-right text-[11px] tracking-normal" style={{ color: tone }}>{value}</span>
     </div>
   );
 }
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mb-2 last:mb-0">
-      <div className="mb-0.5 text-[9px] tracking-[0.3em]" style={{ color: "#5d4a2c" }}>{title}</div>
+      <div className="mb-0.5 text-[8px] tracking-[0.32em]" style={{ color: "#5d4a2c" }}>{title}</div>
       {children}
     </div>
   );

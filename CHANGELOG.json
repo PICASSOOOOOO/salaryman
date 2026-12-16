@@ -2620,5 +2620,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v33.0",
+    "date": "2026-12-16",
+    "commitHash": "1cf6aee2ae6c2b77114b7bbf4417cda7a82c6dd5",
+    "changes": [
+      "CLAUDE.md: POCKETS quick-switch, held item in hand, put away"
+    ]
   }
 ]
