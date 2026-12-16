@@ -6,6 +6,7 @@ import { fmtFiat } from "../data/economy";
 import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
 import { PAYPHONE_CALL_FIAT } from "../data/staff";
+import { Compass } from "./Compass";
 import { CORE, CORE_Y1 } from "../data/core";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import { CARS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
@@ -33,6 +34,8 @@ const VENDING_ITEMS = [
 ] as const;
 
 type LobbyHudProps = {
+  viewQuarter?: number;
+  facing?: "n" | "s" | "e" | "w";
   /** A CALLL HOME or PABLO PRIME plan (or admin): payphone calls are free. */
   phonePlan?: boolean;
   onPlaceCall?: () => void;
@@ -316,6 +319,8 @@ export function LobbyHud({
   onRentSuite,
   jobTitle,
   playerX,
+  viewQuarter = 0,
+  facing,
   playerY,
   floorWidth,
   floorHeight,
@@ -410,6 +415,7 @@ export function LobbyHud({
         )}
       </div>
 
+      <Compass viewQuarter={viewQuarter} facing={facing} className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2" />
       {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
       {towerMap && !fiatOpen && <div
         data-testid="panel-tower-side"

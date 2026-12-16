@@ -20,7 +20,7 @@ type FloorSeed = {
   tenants: TenantSeed[];
 };
 
-const FLOOR_UNIT_COUNT = 8;
+const FLOOR_UNIT_COUNT = 10;
 const SLOT_ACCESS_CELLS = ["hallway-west", "hallway-entry", "hallway-center", "hallway-east"] as const;
 
 const FLOOR_SEEDS: FloorSeed[] = [

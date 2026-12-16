@@ -27,7 +27,7 @@ export function suiteRect(slotId: string): Rect | null {
   const m = /^(\d{2})-(\d{2})$/.exec(slotId);
   if (!m) return null;
   const index = Number(m[2]) - 1;
-  if (index < 0 || index > 7) return null;
+  if (index < 0 || index > 9) return null;
   const u = unitGeom(index);
   return { x0: u.x0, x1: u.x1, y0: u.y0, y1: u.y1 };
 }

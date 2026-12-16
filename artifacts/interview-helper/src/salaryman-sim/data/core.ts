@@ -10,10 +10,10 @@
  * back. Blocks share their walls; a block's "front" wall is the one on the aisle.
  */
 export const CORE = {
-  y0: 149,
-  pitch: 12,
-  west: { back: 145, front: 154 },
-  east: { front: 181, back: 190 },
+  y0: 133,
+  pitch: 6,
+  west: { back: 126, front: 132 },
+  east: { front: 152, back: 158 },
 } as const;
 export const CORE_Y1 = CORE.y0 + 3 * CORE.pitch;
 
@@ -31,17 +31,17 @@ export type CoreBlock = {
 };
 
 /** The back strip: rooms against the north wall, doors opening south onto the back corridor. */
-export const BACK = { wall1: 30, wall2: 50, corridorY0: 31, corridorY1: 49, openX0: 150, openX1: 184 } as const;
+export const BACK = { wall1: 26, wall2: 43, corridorY0: 27, corridorY1: 42, openX0: 128, openX1: 156 } as const;
 const BACK_ROOMS: Array<[string, CoreKind, "n" | "s", number, number, boolean]> = [
-  ["stairwell-1", "stairwell", "n", 0, 45, false],
-  ["power-riser", "power_riser", "n", 45, 57, true],
-  ["service-elevator", "service_elevator", "n", 57, 107, true],
-  ["restroom-n", "restroom", "n", 107, 147, false],
-  ["storage-n", "storage", "n", 147, 187, true],
-  ["restroom-s", "restroom", "s", 187, 227, false],
-  ["service-elevator-2", "service_elevator", "s", 227, 277, true],
-  ["water-riser", "water_riser", "s", 277, 289, true],
-  ["stairwell-2", "stairwell", "s", 289, 333, false],
+  ["stairwell-1", "stairwell", "n", 0, 38, false],
+  ["power-riser", "power_riser", "n", 38, 48, true],
+  ["service-elevator", "service_elevator", "n", 48, 91, true],
+  ["restroom-n", "restroom", "n", 91, 125, false],
+  ["storage-n", "storage", "n", 125, 159, true],
+  ["restroom-s", "restroom", "s", 159, 193, false],
+  ["service-elevator-2", "service_elevator", "s", 193, 235, true],
+  ["water-riser", "water_riser", "s", 235, 246, true],
+  ["stairwell-2", "stairwell", "s", 246, 283, false],
 ];
 
 /** Elevator banks: side "n" is the west bank (doors face east), side "s" the east bank (doors face west). */
@@ -78,6 +78,13 @@ export const ARRIVAL = {
   lift: { x: Math.floor((LIFT_LOBBY.x0 + LIFT_LOBBY.x1) / 2), y: Math.floor((LIFT_LOBBY.y0 + LIFT_LOBBY.y1) / 2) },
   stairs: { x: coreBlock("stairwell-1")!.doorX, y: BACK.wall1 + 2 },
 } as const;
+
+/** Where a passenger steps out: right in front of the car that carried them, the same on every floor. */
+export function carExit(carId: string): { x: number; y: number } {
+  const b = coreBlock(carId);
+  if (!b || b.kind !== "elevator") return { x: ARRIVAL.lift.x, y: ARRIVAL.lift.y };
+  return { x: b.side === "n" ? b.doorX + 1 : b.doorX - 1, y: b.doorY };
+}
 
 /** Sprite names: the west bank doors face east, the east bank doors face west. */
 export function coreSprite(b: CoreBlock): string {

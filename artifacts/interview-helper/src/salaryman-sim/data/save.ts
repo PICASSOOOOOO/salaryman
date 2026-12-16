@@ -26,6 +26,7 @@ export type SaveGame = {
   granted?: boolean;
   /** Gold held, in troy ounces. */
   gold?: number;
+  credit?: number;
   cash: number;
   bank: number;
   debt: number;
@@ -80,6 +81,7 @@ export function parseSave(raw: string | null | undefined): SaveGame | null {
       lockUntil: typeof d.lockUntil === "number" && d.lockUntil > Date.now() && d.lockUntil < Date.now() + 3600e3 ? d.lockUntil : null,
       granted: d.granted === true,
       gold: num(d.gold, 0, 1e9, 0),
+      credit: num(d.credit, 300, 850, 680),
       cash: num(d.cash, 0, 1e12, 0),
       bank: num(d.bank, 0, 1e12, 0),
       debt: num(d.debt, 0, 1e12, 0),

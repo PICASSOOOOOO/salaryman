@@ -16,17 +16,17 @@ const HEIGHT = PLATE.height;
 const MIDX = Math.floor(WIDTH / 2);
 const ENTRANCE_Y = HEIGHT - 1;
 /** The street entrance is grand: 24 tiles of glass doors, with plenty of room for the crowds in the building. */
-const ENTRANCE_HALF = 12;
+const ENTRANCE_HALF = 10;
 const WX = PLATE.walkX0 + 1;
 
 type Placement = { x: number; y: number; sprite: string; interaction?: SimProp["interaction"] };
 
 const FIXTURE_POSITIONS: Record<string, Placement> = {
-  reception: { x: MIDX, y: HEIGHT - 32, sprite: "reception-desk", interaction: "dialogue" },
-  "vehicle-dealership-kiosks": { x: 40, y: 285, sprite: "vehicle-kiosk-west" },
-  atm: { x: WX, y: 60, sprite: "atm-lobby", interaction: "atm" },
-  "vending-machine": { x: WX, y: 64, sprite: "vending-lobby", interaction: "vending" },
-  "lobby-payphone": { x: WX, y: 86, sprite: "payphone-lobby", interaction: "payphone" },
+  reception: { x: MIDX, y: HEIGHT - 27, sprite: "reception-desk", interaction: "dialogue" },
+  "vehicle-dealership-kiosks": { x: 34, y: 242, sprite: "vehicle-kiosk-west" },
+  atm: { x: WX, y: 51, sprite: "atm-lobby", interaction: "atm" },
+  "vending-machine": { x: WX, y: 54, sprite: "vending-lobby", interaction: "vending" },
+  "lobby-payphone": { x: WX, y: 73, sprite: "payphone-lobby", interaction: "payphone" },
 };
 
 const CORE_POSITIONS: Record<string, Placement> = Object.fromEntries(
@@ -46,13 +46,13 @@ const DECORATION_PROPS: SimProp[] = [
   ...wall.props,
   ...coreMachines("01"),
   // the street door: a security desk by it, plants either side
-  { id: "lobby-security-desk", kind: "desk", sprite: "desk-front", x: MIDX + 12, y: HEIGHT - 12, solid: true },
+  { id: "lobby-security-desk", kind: "desk", sprite: "desk-front", x: MIDX + 10, y: HEIGHT - 10, solid: true },
   { id: "lobby-exit-street", kind: "exit-sign", sprite: "exit-sign", x: MIDX, y: HEIGHT - 3, solid: false },
-  { id: "lobby-jobboard", kind: "jobboard", sprite: "jobboard-lobby", x: MIDX - 10, y: HEIGHT - 32, solid: true, interaction: "jobs" },
+  { id: "lobby-jobboard", kind: "jobboard", sprite: "jobboard-lobby", x: MIDX - 9, y: HEIGHT - 27, solid: true, interaction: "jobs" },
   { id: "lobby-radio", kind: "radio", sprite: "radio-lobby", x: RADIO_TILE.x, y: RADIO_TILE.y, solid: true, interaction: "radio" },
-  ...[[88, 53], [245, 53], [88, HEIGHT - 4], [245, HEIGHT - 4], [MIDX - 10, HEIGHT - 3], [MIDX + 10, HEIGHT - 3]].map(([x, y]): SimProp => ({ id: `plant-hall-${x}-${y}`, kind: "plant", sprite: "plant-west", x, y, solid: true })),
-  { id: "seating-bench-west", kind: "seating", sprite: "bench-west", x: 138, y: 167, solid: true },
-  { id: "seating-bench-east", kind: "seating", sprite: "bench-east", x: 196, y: 167, solid: true },
+  ...[[PLATE.walkX0 + 1, PLATE.frontWall + 2], [PLATE.walkX1 - 1, PLATE.frontWall + 2], [PLATE.walkX0 + 1, HEIGHT - 4], [PLATE.walkX1 - 1, HEIGHT - 4], [MIDX - 9, HEIGHT - 3], [MIDX + 9, HEIGHT - 3]].map(([x, y]): SimProp => ({ id: `plant-hall-${x}-${y}`, kind: "plant", sprite: "plant-west", x, y, solid: true })),
+  { id: "seating-bench-west", kind: "seating", sprite: "bench-west", x: 116, y: 142, solid: true },
+  { id: "seating-bench-east", kind: "seating", sprite: "bench-east", x: 168, y: 142, solid: true },
 ];
 
 function makeProps(): SimProp[] {
@@ -133,20 +133,20 @@ export const LOBBY_FLOOR_DATA: FloorData = {
   spawn: LOBBY_LAYOUT.spawn,
   rows: makeRows(),
   // benches along the walls and by the core: sit and rest
-  restSeats: [...wall.restSeats, { x: 138, y: 167 }, { x: 196, y: 167 }],
+  restSeats: [...wall.restSeats, { x: 116, y: 142 }, { x: 168, y: 142 }],
   rooms: [{ id: "lobby", label: "01 · LOBBY", rect: [PLATE.walkX0 + 1, PLATE.frontWall + 1, PLATE.walkX1 - PLATE.walkX0 - 1, HEIGHT - PLATE.frontWall - 2] }],
   props: makeProps(),
 };
 
 export const LOBBY_NPCS = [
-  { id: "lobby-receptionist", displayName: "Mara Chen", npcRole: "receptionist" as const, sprite: "npc-receptionist-mara", x: MIDX, y: HEIGHT - 34, waypoints: [{ x: MIDX, y: HEIGHT - 34 }] },
-  { id: "lobby-security-west", displayName: "Security · West", npcRole: "security" as const, sprite: "npc-security-west", x: MIDX - 14, y: HEIGHT - 14, waypoints: [{ x: MIDX - 14, y: HEIGHT - 14 }, { x: MIDX - 14, y: HEIGHT - 40 }] },
-  { id: "lobby-security-east", displayName: "Security · East", npcRole: "security" as const, sprite: "npc-security-east", x: MIDX + 14, y: HEIGHT - 14, waypoints: [{ x: MIDX + 14, y: HEIGHT - 14 }, { x: MIDX + 14, y: HEIGHT - 40 }] },
+  { id: "lobby-receptionist", displayName: "Mara Chen", npcRole: "receptionist" as const, sprite: "npc-receptionist-mara", x: MIDX, y: HEIGHT - 29, waypoints: [{ x: MIDX, y: HEIGHT - 29 }] },
+  { id: "lobby-security-west", displayName: "Security · West", npcRole: "security" as const, sprite: "npc-security-west", x: MIDX - 12, y: HEIGHT - 12, waypoints: [{ x: MIDX - 12, y: HEIGHT - 12 }, { x: MIDX - 12, y: HEIGHT - 34 }] },
+  { id: "lobby-security-east", displayName: "Security · East", npcRole: "security" as const, sprite: "npc-security-east", x: MIDX + 12, y: HEIGHT - 12, waypoints: [{ x: MIDX + 12, y: HEIGHT - 12 }, { x: MIDX + 12, y: HEIGHT - 34 }] },
   // Everyone in the lobby is here for a reason. The crew is building out Shadow Tower; nobody wanders without a job.
-  { id: "lobby-builder-1", displayName: "Elevator Crew · Ode", npcRole: "builder" as const, sprite: "npc-builder", x: 154, y: 160, waypoints: [{ x: 154, y: 160 }, { x: 154, y: 168 }, { x: 161, y: 168 }, { x: 161, y: 160 }] },
-  { id: "lobby-builder-2", displayName: "Elevator Crew · Reyes", npcRole: "builder" as const, sprite: "npc-builder", x: 174, y: 172, waypoints: [{ x: 174, y: 172 }, { x: 182, y: 172 }, { x: 182, y: 166 }, { x: 174, y: 166 }] },
+  { id: "lobby-builder-1", displayName: "Elevator Crew · Ode", npcRole: "builder" as const, sprite: "npc-builder", x: 136, y: 136, waypoints: [{ x: 136, y: 136 }, { x: 136, y: 148 }, { x: 146, y: 148 }, { x: 146, y: 136 }] },
+  { id: "lobby-builder-2", displayName: "Elevator Crew · Reyes", npcRole: "builder" as const, sprite: "npc-builder", x: 140, y: 154, waypoints: [{ x: 140, y: 154 }, { x: 148, y: 154 }, { x: 148, y: 158 }, { x: 140, y: 158 }] },
   { id: "lobby-engineer-1", displayName: "Systems · Ines", npcRole: "engineer" as const, sprite: "npc-engineer", x: 141, y: 150, waypoints: [{ x: 141, y: 150 }, { x: 141, y: 152 }] },
   { id: "lobby-engineer-2", displayName: "Systems · Tobias", npcRole: "engineer" as const, sprite: "npc-engineer", x: 142, y: 156, waypoints: [{ x: 142, y: 156 }, { x: 142, y: 158 }] },
   // Easter egg: Toru Utsumi dances at his stops. Only spawned when his routine puts him in the lobby (data/toru.ts).
-  { id: "lobby-toru", displayName: "Toru Utsumi", npcRole: "dancer" as const, sprite: "npc-dancer", x: MIDX - 20, y: 200, waypoints: [{ x: MIDX - 20, y: 200 }, { x: MIDX + 20, y: 205 }, { x: MIDX + 10, y: 230 }, { x: MIDX - 25, y: 235 }] },
+  { id: "lobby-toru", displayName: "Toru Utsumi", npcRole: "dancer" as const, sprite: "npc-dancer", x: MIDX - 17, y: 170, waypoints: [{ x: MIDX - 17, y: 170 }, { x: MIDX + 17, y: 174 }, { x: MIDX + 9, y: 196 }, { x: MIDX - 21, y: 200 }] },
 ] as const;

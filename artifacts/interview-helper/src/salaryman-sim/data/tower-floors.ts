@@ -11,19 +11,19 @@ import { floorFurnishing } from "./furnishing";
  * an east-west hallway running through it, four suites on each side.
  * Shops are found by walking: the Tower has no directory.
  */
-// A square building, 334 x 334, the elevator core dead center. Entrance on the south wall.
+// A square building, 284 x 284 (the whole plan is 15% smaller than before, so rooms feel like real rooms), the elevator core dead center. Entrance on the south wall.
 // West and east columns of long, shallow units whose long side faces the walkway; the back strip
 // (stairwells, service elevators, restrooms) sits against the north wall behind a corridor.
 // Walls between units are one tile thin.
-const W = 334;
-const H = 334;
-const WALK_X0 = 87;   // west units' walkway wall
-const WALK_X1 = 246;  // east units' walkway wall
-const UPPER_EDGES = [50, 120, 190, 260, 333] as const;      // floors 02-07: four equal units a side
-const LOBBY_EDGES = [50, 97, 144, 191, 238, 333] as const;  // lobby: four equal units and a corner showroom a side
-const COUNTER_DEPTH = 25;
-const KEEPER_DEPTH = 32;
-const COUNTER_HALF = 19;
+const W = 284;
+const H = 284;
+const WALK_X0 = 74;   // west units' walkway wall
+const WALK_X1 = 209;  // east units' walkway wall
+const LOBBY_EDGES = [43, 82, 122, 162, 202, 283] as const;  // every floor: four equal units and a large corner unit a side (a showroom in the lobby, a big office above)
+const UPPER_EDGES = LOBBY_EDGES;                            // the lobby plan is the plan of every floor, so any suite can be rented and customized
+const COUNTER_DEPTH = 21;
+const KEEPER_DEPTH = 27;
+const COUNTER_HALF = 16;
 
 export const PLATE = {
   width: W, height: H, walkX0: WALK_X0, walkX1: WALK_X1,
@@ -34,10 +34,10 @@ export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07"] as cons
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
 
 export type UnitGeom = { index: number; west: boolean; x0: number; x1: number; y0: number; y1: number; doorX: number; doorY: number };
-/** A unit's interior and its door on the walkway wall. Index 0-3 are the west column top to bottom, 4-7 the east column. */
+/** A unit's interior and its door on the walkway wall. Index 0-4 are the west column top to bottom, 5-9 the east column. */
 export function unitGeom(index: number, edges: readonly number[] = UPPER_EDGES): UnitGeom {
-  const west = index < 4;
-  const row = index % 4;
+  const west = index < 5;
+  const row = index % 5;
   const y0 = edges[row] + 1, y1 = edges[row + 1] - 1;
   return { index, west, x0: west ? 1 : WALK_X1 + 1, x1: west ? WALK_X0 - 1 : W - 2, y0, y1, doorX: west ? WALK_X0 : WALK_X1, doorY: Math.floor((y0 + y1) / 2) };
 }
@@ -84,7 +84,7 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
   }
   if (!lobby) {
     // shop counters just inside each door, with the keeper behind them
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       const u = unitGeom(i);
       const cx = u.west ? WALK_X0 - COUNTER_DEPTH : WALK_X1 + COUNTER_DEPTH;
       for (let y = u.doorY - COUNTER_HALF; y <= u.doorY + COUNTER_HALF; y++) set(cx, y, "R");
@@ -163,11 +163,11 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   props.push(...fixtures.props);
   props.push(...coreMachines(floorId));
   const restSeats = [...fixtures.restSeats];
-  for (const [px, py] of [[88, 53], [245, 53], [88, 330], [245, 330]]) props.push({ id: `hall-plant-${px}-${py}`, kind: "plant", sprite: "plant-west", x: px, y: py, solid: true });
+  for (const [px, py] of [[WALK_X0 + 1, BACK.wall2 + 2], [WALK_X1 - 1, BACK.wall2 + 2], [WALK_X0 + 1, H - 4], [WALK_X1 - 1, H - 4]]) props.push({ id: `hall-plant-${px}-${py}`, kind: "plant", sprite: "plant-west", x: px, y: py, solid: true });
   props.push(...floorFurnishing(floorId));
   const npcs: TowerFloorNpc[] = [];
   const offices: OfficeRoom[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 10; i++) {
     const u = unitInfo(floorId, i);
     const type = u.business ? u.business.type : "vacant";
     const side = u.west ? "n" : "s";
@@ -180,7 +180,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     }
     if (u.business?.name === "Hostel") {
       // two free-trial beds at the back of the hostel
-      for (const dy of [-27, 27]) {
+      for (const dy of [-14, 14]) {
         props.push({ id: `bed-${u.slotId}-${dy}`, kind: "bed", sprite: "bed-hostel", x: u.west ? 4 : W - 5, y: u.doorY + dy, solid: true, interaction: "sleep" });
       }
     }
@@ -212,8 +212,8 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   const data: FloorData = {
     id: `floor-${floorId}`,
     label: `${floorId} · ${label.toUpperCase()}`,
-    source: "Generated from the Shadow Tower roster (data/shadow-tower.ts): shared floor plate, 8 suites.",
-    spawn: { x: 167, y: 280 },
+    source: "Generated from the Shadow Tower roster (data/shadow-tower.ts): shared floor plate, 10 suites.",
+    spawn: { x: Math.floor(W / 2), y: H - 6 },
     rows: makePlateRows(offices),
     rooms: [
       { id: "walkway", label: `${floorId} · WALKWAY`, rect: [WALK_X0 + 1, BACK.wall2 + 1, WALK_X1 - WALK_X0 - 1, H - BACK.wall2 - 2] },

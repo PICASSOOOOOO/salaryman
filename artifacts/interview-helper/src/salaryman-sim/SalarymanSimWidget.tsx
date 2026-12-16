@@ -24,7 +24,7 @@ function canUseWebGL(): boolean {
 }
 const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
 import { LobbyHud } from "./ui/LobbyHud";
-import { CORE, CORE_Y1, LIFT_LOBBY } from "./data/core";
+import { CORE, CORE_BLOCKS, CORE_Y1, LIFT_LOBBY, carExit } from "./data/core";
 import { SimControls } from "./ui/SimControls";
 import { SimMenu } from "./ui/SimMenu";
 import { loadSimSettings, saveSimSettings, setPaintLevel } from "./settings";
@@ -350,6 +350,9 @@ export default function SalarymanSimWidget() {
   const [bankFiat, setBankFiat] = useState(saved?.bank ?? 0);
   /** Owed to Banco Ombra. Only involuntary charges (like the clinic) can create it; it accrues interest. */
   const [debtFiat, setDebtFiat] = useState(saved?.debt ?? 0);
+  const [creditScore, setCreditScore] = useState(saved?.credit ?? DEFAULT_CREDIT_SCORE);
+  const creditRef = useRef(creditScore);
+  creditRef.current = creditScore;
   const [lockUntil, setLockUntil] = useState<number | null>(saved?.lockUntil ?? null);
   const lockRef = useRef<number | null>(null);
   lockRef.current = lockUntil;
@@ -372,7 +375,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, gold: goldOz, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, granted: grantedRef.current, gold: goldOz, credit: creditRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -502,7 +505,9 @@ export default function SalarymanSimWidget() {
       if (hour === lastPaidHour) return;
       lastPaidHour = hour;
       setBankFiat((value) => value + hourlyPay(DAILY_WAGE_FIAT));
-      setDebtFiat((value) => accrueInterest(value, aprBpsFromScore(DEFAULT_CREDIT_SCORE)));
+      setDebtFiat((value) => accrueInterest(value, aprBpsFromScore(creditRef.current)));
+      // in debt the credit score slips a few points every hour; clear of debt it slowly recovers
+      setCreditScore((c) => (moneyRef.current.debt > 0 ? Math.max(300, c - 3) : Math.min(850, c + 1)));
       sfx.pay();
       flash("PAY RECEIVED");
     }, 20000);
@@ -837,6 +842,7 @@ export default function SalarymanSimWidget() {
     if (!SERVED_FLOORS.includes(to)) { flash(`${to} · UNDER CONSTRUCTION`); return; }
     let seconds: number;
     let label: string;
+    let exit: { x: number; y: number } = ARRIVAL.stairs;
     if (stairs) {
       const plan = stairsPlan(from, to, staminaRef.current);
       if (!plan.ok) { sfx.deny(); flash(plan.reason); return; }
@@ -849,6 +855,7 @@ export default function SalarymanSimWidget() {
       const next = nextCar(from, Date.now());
       seconds = Math.ceil(next.wait) + rideSeconds(from, to);
       label = `${next.car} · ${from} → ${to}`;
+      exit = carExit(next.car);
       sfx.lift();
     }
     closePanel();
@@ -857,7 +864,7 @@ export default function SalarymanSimWidget() {
     rideRef.current = r;
     setRide(r);
     travelTimer.current = window.setTimeout(() => {
-      arriveRef.current = stairs ? ARRIVAL.stairs : ARRIVAL.lift;
+      arriveRef.current = exit;
       rideRef.current = null;
       setRide(null);
       if (stairs) sfx.step("metal"); else sfx.lift();
@@ -962,7 +969,7 @@ export default function SalarymanSimWidget() {
 
   const enrollInPlan = useCallback((term: number) => {
     const m = moneyRef.current;
-    const next = enrollPlan(m.debt, aprBpsFromScore(DEFAULT_CREDIT_SCORE), term, Date.now());
+    const next = enrollPlan(m.debt, aprBpsFromScore(creditScore), term, Date.now());
     if (!next) return;
     setDebtFiat(0);
     setPlan(next);
@@ -1039,7 +1046,7 @@ export default function SalarymanSimWidget() {
         phonePlan={access.plan}
         onPlaceCall={placeCall}
         towerMap={towerMap}
-        identity={{ creditScore: DEFAULT_CREDIT_SCORE, goldOz: goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
+        identity={{ creditScore, goldOz: goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}
         onRentSuite={rentSuite}
@@ -1062,9 +1069,11 @@ export default function SalarymanSimWidget() {
         debtFiat={debtFiat}
         onPayDebt={payDebt}
         plan={plan}
-        planQuotes={PLAN_TERMS.map((t) => quotePlan(debtFiat, aprBpsFromScore(DEFAULT_CREDIT_SCORE), t))}
+        planQuotes={PLAN_TERMS.map((t) => quotePlan(debtFiat, aprBpsFromScore(creditScore), t))}
         onEnrollPlan={enrollInPlan}
         onPayInstallment={payInstallment}
+        viewQuarter={viewQuarter}
+        facing={player?.facing}
         playerX={player?.x ?? 20}
         playerY={player?.y ?? 23}
         floorWidth={floor.width}
@@ -1089,7 +1098,7 @@ export default function SalarymanSimWidget() {
       <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
-      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore: DEFAULT_CREDIT_SCORE, goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} />}
+      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">

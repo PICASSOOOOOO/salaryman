@@ -286,8 +286,8 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   // wall machines (cash machine, vending machine, payphone) face away from the wall, into the room
   // walkway-wall machines face into the room; machines on the elevator banks face out to the ring walkway
   if (/^(atm|vending|payphone)/.test(k)) {
-    const coreSide = o.x > 120 && o.x < 215;
-    g.rotation.y = coreSide ? (o.x < 167 ? -Math.PI / 2 : Math.PI / 2) : o.x < 167 ? Math.PI / 2 : -Math.PI / 2;
+    const coreSide = o.x > 100 && o.x < 185;
+    g.rotation.y = coreSide ? (o.x < 142 ? -Math.PI / 2 : Math.PI / 2) : o.x < 142 ? Math.PI / 2 : -Math.PI / 2;
   }
   const westLift = k.startsWith("elevator-w-");
   if (westLift) g.rotation.y = Math.PI / 2;
@@ -600,8 +600,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         edge.position.set(W / 2 + dx, 0.03, 18);
         scene.add(edge);
       }
-      for (const z of [122.3, 147.7]) {
-        const inlay = box(56, 0.03, 0.12, mat(0x000000, NEON.cyan, 2));
+      for (const z of [131.3, 153.7]) {
+        const inlay = box(38, 0.03, 0.12, mat(0x000000, NEON.cyan, 2));
         inlay.position.set(W / 2, 0.03, z);
         scene.add(inlay);
       }
