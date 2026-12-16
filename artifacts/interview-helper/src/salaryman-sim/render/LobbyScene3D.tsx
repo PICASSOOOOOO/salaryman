@@ -612,15 +612,18 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const d = r.target.clone().sub(p);
       const dist = d.length();
       if (dist > 0.01) {
-        const step = Math.min(dist, dt * 4.5);
+        // follow the sim: walking pace normally, faster the further behind (running)
+        const speed = Math.max(4.5, dist * 9);
+        const step = Math.min(dist, dt * speed);
         p.add(d.multiplyScalar(step / dist));
         r.group.rotation.y = Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
-        r.phase += dt * 8;
+        r.phase += dt * (8 + Math.min(5, Math.max(0, speed - 4.5) * 0.6));
       } else {
         r.phase *= 0.9;
       }
       if (r.glb) {
-        const want = dist > 0.01 ? "walk" : "idle";
+        const g0 = r.glb;
+        const want = dist > 0.01 ? (dist > 1.4 && g0.actions.run ? "run" : "walk") : "idle";
         const g = r.glb;
         if (want !== g.cur && g.actions[want]) { g.actions[want].reset().play(); g.actions[g.cur]?.crossFadeTo(g.actions[want], 0.25, false); g.cur = want; }
         g.mixer.update(dt);

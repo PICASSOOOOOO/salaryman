@@ -6,6 +6,8 @@ export const STEP_SECONDS = 1 / 60;
 /** Delay before a held direction starts repeating, then the repeat interval. */
 export const MOVE_FIRST_REPEAT = 0.18;
 export const MOVE_REPEAT = 0.09;
+/** Running is a little over half again as fast as walking. */
+export const MOVE_REPEAT_RUN = 0.055;
 
 function faceToward(dx: number, dy: number, current: Facing): Facing {
   if (dy < 0) return "n";
@@ -130,13 +132,13 @@ function interact(world: World, entity: Entity, events: SimEvent[]): boolean {
  */
 export function step(world: World, intents: readonly Intent[]): SimEvent[] {
   const events: SimEvent[] = [];
-  const moving = new Map<string, { dx: number; dy: number }>();
+  const moving = new Map<string, { dx: number; dy: number; run: boolean }>();
 
   for (const intent of intents) {
     const entity = world.entities.get(intent.entityId);
     if (!entity) continue;
     if (intent.type === "move") {
-      if (intent.dx || intent.dy) moving.set(entity.id, { dx: intent.dx, dy: intent.dy });
+      if (intent.dx || intent.dy) moving.set(entity.id, { dx: intent.dx, dy: intent.dy, run: intent.run === true });
     } else if (intent.type === "interact") {
       if (entity.pose === "sit") {
         standUp(entity, events);
@@ -153,6 +155,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     const move = moving.get(entity.id);
     if (!move) {
       entity.wasMoving = false;
+      entity.running = false;
       entity.moveCooldown = 0;
       if (entity.activity === "walking") entity.activity = "idle";
       continue;
@@ -161,7 +164,8 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     entity.wasMoving = true;
     if (!firstPress && entity.moveCooldown > 0) continue;
     entity.facing = faceToward(move.dx, move.dy, entity.facing);
-    entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : MOVE_REPEAT;
+    entity.running = move.run && entity.pose !== "sit";
+    entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : entity.running ? MOVE_REPEAT_RUN : MOVE_REPEAT;
 
     if (entity.pose === "sit") {
       // Any direction gets you out of the chair; the next step walks.

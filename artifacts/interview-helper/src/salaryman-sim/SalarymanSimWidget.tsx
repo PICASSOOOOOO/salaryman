@@ -439,7 +439,7 @@ export default function SalarymanSimWidget() {
         if (moved) {
           lastPlayerMoveTick.current = current.tick;
           if (current.tick - lastStepSoundTick.current >= 14) { lastStepSoundTick.current = current.tick; sfx.step(); }
-          if (current.tick - lastStaminaChangeTick.current >= TICKS_PER_QUARTER_SPENT) {
+          if (current.tick - lastStaminaChangeTick.current >= (current.entities.get(PLAYER_ID)?.running ? TICKS_PER_QUARTER_SPENT / 2 : TICKS_PER_QUARTER_SPENT)) {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
             lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);

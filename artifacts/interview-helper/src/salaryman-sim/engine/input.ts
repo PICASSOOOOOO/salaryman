@@ -7,7 +7,7 @@ import type { Intent } from "./types";
  * values and stick readings.
  *
  * Controls: WASD/arrows move, Q/E turn the view, F (or Enter) uses.
- * Space is reserved for jump (not built yet).
+ * Hold Shift (or push the stick to its edge) to run. Space is reserved for jump (not built yet).
  */
 const UP = new Set(["KeyW", "ArrowUp"]);
 const DOWN = new Set(["KeyS", "ArrowDown"]);
@@ -17,11 +17,12 @@ const INTERACT = new Set(["KeyF", "Enter"]);
 const TURN_LEFT = new Set(["KeyQ"]);
 const TURN_RIGHT = new Set(["KeyE"]);
 const JUMP = new Set(["Space"]);
+const RUN = new Set(["ShiftLeft", "ShiftRight"]);
 
 export function isSimKey(code: string): boolean {
   return (
     UP.has(code) || DOWN.has(code) || LEFT.has(code) || RIGHT.has(code) ||
-    INTERACT.has(code) || TURN_LEFT.has(code) || TURN_RIGHT.has(code) || JUMP.has(code)
+    INTERACT.has(code) || TURN_LEFT.has(code) || TURN_RIGHT.has(code) || JUMP.has(code) || RUN.has(code)
   );
 }
 
@@ -35,6 +36,7 @@ export function rotateStep(dx: number, dy: number, quarter: number): { dx: numbe
 }
 
 const DEADZONE = 0.35;
+const RUN_STICK = 0.92;
 const sign = (v: number): -1 | 0 | 1 => (v < -DEADZONE ? -1 : v > DEADZONE ? 1 : 0);
 
 export class InputState {
@@ -42,6 +44,7 @@ export class InputState {
   private interactQueued = false;
   private turnQueued = 0;
   private stick = { x: 0, y: 0 };
+  private runHeld = false;
 
   keyDown(code: string, repeat = false): void {
     if (INTERACT.has(code)) {
@@ -52,11 +55,13 @@ export class InputState {
       if (!repeat) this.turnQueued += TURN_LEFT.has(code) ? -1 : 1;
       return;
     }
+    if (RUN.has(code)) { this.runHeld = true; return; }
     if (JUMP.has(code)) return; // reserved
     this.held.add(code);
   }
 
   keyUp(code: string): void {
+    if (RUN.has(code)) this.runHeld = false;
     this.held.delete(code);
   }
 
@@ -85,6 +90,7 @@ export class InputState {
     this.interactQueued = false;
     this.turnQueued = 0;
     this.stick = { x: 0, y: 0 };
+    this.runHeld = false;
   }
 
   /** True while any movement key or the stick is active (used to cancel tap-to-walk). */
@@ -111,7 +117,9 @@ export class InputState {
     const sy = this.axis(UP, DOWN) || sign(this.stick.y);
     if (sx || sy) {
       const { dx, dy } = rotateStep(sx, sy, viewQuarter);
-      intents.push({ type: "move", entityId, dx, dy });
+      // hold Shift, or push the stick all the way out, to run
+      const run = this.runHeld || Math.hypot(this.stick.x, this.stick.y) >= RUN_STICK;
+      intents.push({ type: "move", entityId, dx, dy, run });
     }
     return intents;
   }
