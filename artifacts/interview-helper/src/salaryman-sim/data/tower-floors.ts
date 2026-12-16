@@ -58,8 +58,10 @@ export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: strin
 export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
 
 /** The sliding glass panels across a suite's doorway: they part when someone walks up and close behind them. */
-export function suiteDoors(id: string, x: number, doorY: number): SimProp[] {
-  return Array.from({ length: DOOR_HALF * 2 + 1 }, (_, k): SimProp => ({ id: `slide-${id}-${k}`, kind: "glass-door", sprite: "slidedoor-v", x, y: doorY - DOOR_HALF + k, solid: true, interaction: "door", open: false, auto: true }));
+/** Vacant suites are locked: a keycard (`card:suite:<id>`) comes with a lease, a purchase, or a SHADOW SPACE tour. */
+export const suiteKey = (id: string) => `suite:${id}`;
+export function suiteDoors(id: string, x: number, doorY: number, locked = false): SimProp[] {
+  return Array.from({ length: DOOR_HALF * 2 + 1 }, (_, k): SimProp => ({ id: `slide-${id}-${k}`, kind: "glass-door", sprite: "slidedoor-v", x, y: doorY - DOOR_HALF + k, solid: true, interaction: "door", open: false, auto: true, ...(locked ? { lock: { method: "keycard" as const, key: suiteKey(id) } } : {}) }));
 }
 
 export type UnitGeom = { index: number; west: boolean; x0: number; x1: number; y0: number; y1: number; doorX: number; doorY: number };
@@ -209,7 +211,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     for (const dy of [-(DOOR_HALF + 1), DOOR_HALF + 1]) {
       props.push({ id: `sign-${u.slotId}-${dy}`, kind: "shopsign", sprite: `shopsign-${type}-${side}`, x: u.doorX, y: u.doorY + dy, solid: true, ...(u.business ? {} : { interaction: "forrent" as const }) });
     }
-    props.push(...suiteDoors(u.slotId, u.doorX, u.doorY));
+    props.push(...suiteDoors(u.slotId, u.doorX, u.doorY, !u.business));
     if (u.business?.name === "Lumen Care Clinic") {
       // the recovery bed: where you wake after passing out (not solid, so you can step out of it)
       props.push({ id: `bed-${u.slotId}-clinic`, kind: "bed", sprite: "bed-hostel", x: CLINIC_SPAWN.x, y: CLINIC_SPAWN.y, solid: false });

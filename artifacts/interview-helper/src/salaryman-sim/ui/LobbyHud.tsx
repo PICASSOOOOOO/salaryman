@@ -73,6 +73,8 @@ type LobbyHudProps = {
   suiteLabel?: string;
   rentable?: Array<{ id: string; floorId: string; sizeSqM: number; rentFiatPerDay: number; buyPriceFiat: number }>;
   onBuySuite?: (slotId: string) => void;
+  /** A SHADOW SPACE agent meets you at the suite and lets you look around for ten minutes. */
+  onTourSuite?: (slotId: string) => void;
   onRentSuite?: (slotId: string) => void;
   jobTitle?: string;
   playerX: number;
@@ -329,6 +331,7 @@ export function LobbyHud({
   suiteLabel,
   rentable = [],
   onBuySuite,
+  onTourSuite,
   onRentSuite,
   jobTitle,
   playerX,
@@ -469,11 +472,12 @@ export function LobbyHud({
               {suiteLabel && <p className="text-xs">YOU HOLD {suiteLabel}</p>}
               {!suiteLabel && rentable.length === 0 && <p className="text-xs opacity-80">NOTHING FREE RIGHT NOW</p>}
               {rentable.map((s) => (
-                <div key={s.id} className="grid grid-cols-[1fr_auto] gap-1">
+                <div key={s.id} className="grid grid-cols-[1fr_auto_auto] gap-1">
                   <InlineAction testId={`button-rent-${s.id}`} onClick={() => onRentSuite?.(s.id)}>
                     RENT {s.id} · {s.sizeSqM} SQ M · ƒ{s.rentFiatPerDay}/DAY
                   </InlineAction>
                   <InlineAction testId={`button-buy-${s.id}`} onClick={() => onBuySuite?.(s.id)}>BUY ƒ{s.buyPriceFiat.toLocaleString()}</InlineAction>
+                  <InlineAction testId={`button-tour-${s.id}`} onClick={() => onTourSuite?.(s.id)}>TOUR</InlineAction>
                 </div>
               ))}
               {rentable.length > 0 && <p className="text-xs opacity-70">ONE DAY UP FRONT, THEN BY THE HOUR. THREE DAYS BEHIND AND YOU ARE OUT.</p>}
@@ -488,6 +492,7 @@ export function LobbyHud({
                     <p className="text-xs leading-5">SUITE {s.id} · {s.sizeSqM} SQ M · AVAILABLE NOW FROM SHADOW SPACE. SCAN TO TAKE IT ON THE SPOT.</p>
                     <InlineAction testId="button-forrent-rent" onClick={() => onRentSuite?.(s.id)}>RENT · ƒ{s.rentFiatPerDay}/DAY · ONE DAY UP FRONT</InlineAction>
                     <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>BUY · ƒ{s.buyPriceFiat.toLocaleString()} · NO RENT, EVER</InlineAction>
+                    <InlineAction testId="button-forrent-tour" onClick={() => onTourSuite?.(s.id)}>TOUR · FREE · AN AGENT LETS YOU IN</InlineAction>
                   </>
                 )}
               </div>

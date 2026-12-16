@@ -49,7 +49,7 @@ const LOBBY_SIGNS: SimProp[] = Array.from({ length: 10 }, (_, i) => {
   const side = u.west ? "n" : "s";
   return [
     ...[-(DOOR_HALF + 1), DOOR_HALF + 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: u.doorX, y: u.doorY + dy, solid: true, ...(shop ? {} : { interaction: "forrent" as const }) })),
-    ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY),
+    ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY, !shop),
   ];
 }).flat();
 

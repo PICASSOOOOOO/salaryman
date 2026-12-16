@@ -695,7 +695,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     scene.add(floor);
     const keyLight = new THREE.DirectionalLight(0xfff2dd, 1.6);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(512, 512);
     keyLight.shadow.camera.left = -16; keyLight.shadow.camera.right = 16;
     keyLight.shadow.camera.top = 16; keyLight.shadow.camera.bottom = -16;
     keyLight.shadow.camera.near = 1; keyLight.shadow.camera.far = 40;
@@ -707,7 +707,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const fillLight = keyLight.clone() as THREE.DirectionalLight;
     fillLight.intensity = 0.9;
     fillLight.shadow = keyLight.shadow.clone();
-    fillLight.castShadow = window.innerWidth >= 700;
+    fillLight.castShadow = false; // a second shadow pass cost too many frames; the fill still lights from the other side
     scene.add(fillLight, fillLight.target);
     /** Everything solid casts a shadow under the lights; flat things (rugs, inlays) only take them. */
     const shade = (o: THREE.Object3D, cast = true) => o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.castShadow = cast; c.receiveShadow = true; } });
@@ -768,7 +768,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         const h = south ? 0.4 : low ? 1.5 : WALL_H;
         const w = box(1, h, 1, wallM);
-        w.castShadow = true; w.receiveShadow = true;
+        w.receiveShadow = true;
         w.position.set(x + 0.5, h / 2, y + 0.5);
         scene.add(w);
         if (low) {
@@ -795,7 +795,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         rects.push({ x0: 0, x1: wx0, y0: edges[k], y1: edges[k + 1] }, { x0: wx1, x1: W, y0: edges[k], y1: edges[k + 1] });
       }
       for (const r of rects) {
-        const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 1, depthWrite: true });
+        // a haze, not a wall of black: you still make out shapes in the rooms around you, fainter the farther they are
+        const mat = new THREE.MeshBasicMaterial({ color: 0x0b0f18, transparent: true, opacity: 0.5, depthWrite: false });
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0 + 1, r.y1 - r.y0 + 1), mat);
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set((r.x0 + r.x1 + 1) / 2, WALL_H + 0.06, (r.y0 + r.y1 + 1) / 2);
@@ -902,7 +903,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         if (existing) scene.remove(existing);
         const m = buildProp(o);
-        shade(m, !/^(rug|inlay|exit-sign)/.test(o.spriteKey));
+        // only people and furniture-sized things cast; flat and wall-mounted things only receive
+        shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet)/.test(o.spriteKey));
         if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");
         propMeshes.set(key, m);
         scene.add(m);
@@ -1254,8 +1256,11 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // lids over the rooms you are not in (the clipping planes stay off: the lids do the hiding)
         for (const rf of roofs) {
           const inside = pl.x >= rf.r.x0 && pl.x <= rf.r.x1 && pl.y >= rf.r.y0 && pl.y <= rf.r.y1;
-          const want = inside ? 0 : 1;
-          rf.mat.opacity += (want - rf.mat.opacity) * Math.min(1, dt * 3);
+          // through glass and nearby: a light haze; far rooms: thicker; your own room: clear. Changes slowly, like eyes adjusting.
+          const cx = Math.max(rf.r.x0, Math.min(rf.r.x1, pl.x)), cy = Math.max(rf.r.y0, Math.min(rf.r.y1, pl.y));
+          const dist = Math.hypot(cx - pl.x, cy - pl.y);
+          const want = inside ? 0 : Math.min(0.72, 0.28 + dist / 90);
+          rf.mat.opacity += (want - rf.mat.opacity) * Math.min(1, dt * 0.6);
           rf.mesh.visible = rf.mat.opacity > 0.02;
         }
         void roomPlanes;

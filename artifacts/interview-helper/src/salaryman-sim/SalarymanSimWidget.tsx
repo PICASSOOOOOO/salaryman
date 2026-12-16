@@ -32,7 +32,7 @@ import { loadSimSettings, saveSimSettings, setPaintLevel } from "./settings";
 import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
-import { CLINIC_FLOOR_ID, CLINIC_SPAWN, PLATE, isOpenTowerFloor } from "./data/tower-floors";
+import { CLINIC_FLOOR_ID, CLINIC_SPAWN, PLATE, isOpenTowerFloor, suiteKey } from "./data/tower-floors";
 import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { sfx } from "./audio/sfx";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
@@ -628,6 +628,11 @@ export default function SalarymanSimWidget() {
     const player = world.entities.get(PLAYER_ID);
     if (!player) throw new Error("Could not create the local player");
     player.character = identity;
+    // keycards: your own suite, and any suite you are touring
+    player.keys = [
+      ...(leaseRef.current ? [`card:${suiteKey(leaseRef.current.slotId)}`] : []),
+      ...(tourRef.current && tourRef.current.until > Date.now() ? [`card:${suiteKey(tourRef.current.slotId)}`] : []),
+    ];
     const wokeInClinic = wakeAtClinicRef.current && floorId === CLINIC_FLOOR_ID;
     if (wokeInClinic) {
       player.x = CLINIC_SPAWN.x;
@@ -1193,8 +1198,9 @@ export default function SalarymanSimWidget() {
     setCashFiat((v) => v - res.fromCash);
     setBankFiat((v) => v - res.fromBank);
     setLease(res.lease);
+    { const me = worldRef.current?.entities.get(PLAYER_ID); if (me) me.keys = [...(me.keys ?? []), `card:${suiteKey(slotId)}`]; }
     sfx.coin();
-    flash(`SUITE ${slotId} · LEASED`);
+    flash(`SUITE ${slotId} · LEASED · KEYCARD IN YOUR POCKET`);
     closePanel();
   }, [closePanel]);
 
@@ -1206,10 +1212,39 @@ export default function SalarymanSimWidget() {
     setCashFiat((v) => v - res.fromCash);
     setBankFiat((v) => v - res.fromBank);
     setLease(res.lease);
+    { const me = worldRef.current?.entities.get(PLAYER_ID); if (me) me.keys = [...(me.keys ?? []), `card:${suiteKey(slotId)}`]; }
     sfx.coin();
-    flash(`SUITE ${slotId} · YOURS`);
+    flash(`SUITE ${slotId} · YOURS · KEYCARD IN YOUR POCKET`);
     closePanel();
   }, [closePanel]);
+
+  const tourRef = useRef<{ slotId: string; until: number } | null>(null);
+  /** A free tour: a SHADOW SPACE agent meets you at the suite door and unlocks it for ten minutes. */
+  const tourSuite = useCallback((slotId: string) => {
+    const until = Date.now() + 10 * 60e3;
+    tourRef.current = { slotId, until };
+    const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+    if (me) me.keys = [...(me.keys ?? []).filter((k) => !k.startsWith("card:suite:") || k === `card:${suiteKey(leaseRef.current?.slotId ?? "")}`), `card:${suiteKey(slotId)}`];
+    // the agent waits outside the door if you are on that floor; otherwise they meet you there
+    if (w && slotId.startsWith(`${floorIdRef.current}-`)) {
+      const door = [...w.props.values()].find((p) => p.id === `slide-${slotId}-${2}`);
+      if (door) {
+        const x = door.x + (door.x < PLATE.width / 2 ? 2 : -2);
+        w.entities.set("shadow-space-agent", createNpc("shadow-space-agent", "Shadow Space Agent", "visitor", x, door.y + 4, [{ x, y: door.y + 4 }]));
+      }
+    }
+    sfx.coin();
+    flash(`TOUR BOOKED · SUITE ${slotId} UNLOCKED FOR 10 MIN · THE AGENT MEETS YOU AT THE DOOR`);
+    closePanel();
+    window.setTimeout(() => {
+      if (tourRef.current?.slotId !== slotId) return;
+      tourRef.current = null;
+      const m2 = worldRef.current?.entities.get(PLAYER_ID);
+      if (m2) m2.keys = (m2.keys ?? []).filter((k) => k !== `card:${suiteKey(slotId)}` || leaseRef.current?.slotId === slotId);
+      worldRef.current?.entities.delete("shadow-space-agent");
+      flash("TOUR OVER · THE SUITE IS LOCKED AGAIN");
+    }, 10 * 60e3);
+  }, [closePanel, flash]);
 
   const enrollInPlan = useCallback((term: number) => {
     const m = moneyRef.current;
@@ -1306,6 +1341,7 @@ export default function SalarymanSimWidget() {
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
         onBuySuite={buySuiteNow}
+        onTourSuite={tourSuite}
         onRentSuite={rentSuite}
         people={people}
         activeJob={job}
