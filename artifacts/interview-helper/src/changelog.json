@@ -2462,5 +2462,13 @@
     "changes": [
       "SALARYMAN: job board holds 6 jobs so players always have 4 free"
     ]
+  },
+  {
+    "version": "v30.5",
+    "date": "2026-12-16",
+    "commitHash": "1e63de12db8f3699a19a0c65f49b29816bce74c0",
+    "changes": [
+      "SALARYMAN: job board is named CLASSIFIEDS"
+    ]
   }
 ]

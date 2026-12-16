@@ -137,6 +137,12 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Intro:** it loops every time until the building is complete, then becomes a one-time intro (flip `INTRO_LOOPS_UNTIL_BUILDING_COMPLETE`). A short prologue (the story before the lobby doors) plays first.
 - **Bed:** once in the server the player is tied to their bed. Idle in the browser for 10 minutes, standing, and stamina wears down until they pass out at the clinic. Logging off, or resting in a bed or on a bench, never does. (Idle drain built.) Built: sleeping saves your bed spot and you wake there on return. Still to do: paying a bill to move from the bed back into the building.
 
+### Sim design decisions (user, Dec 16, part 6)
+- **Every shop, service, department and crew has a manager**, plus a shift lead and staff; shops also have an on-site owner. The roster lives in `data/roster.ts` (311 people across 68 units, from the Shadow Tower shop and basement lists). Each has a unique name and face, uniform-based clothes, three traits, a temper and a backstory.
+- **Hierarchy:** Building Director > division heads (a property head per floor, Building Operations, Security and Collections, Lobby and Systems) > shop owner (shops only) > unit manager > shift lead > staff.
+- **AI split:** the roster is dealt into 12 groups and only one group thinks per tick (`thinkersAt`).
+- Not wired into the world yet: the roster is data. Spawning them in shops and basements, schedules and their own jobs come next.
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.
