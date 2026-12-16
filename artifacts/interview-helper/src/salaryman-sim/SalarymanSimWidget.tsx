@@ -288,6 +288,17 @@ export default function SalarymanSimWidget() {
   useEffect(() => { sfx.setMuted(simSettings.muted); if (simSettings.muted) music.stop(); }, [simSettings.muted]);
   // Music comes only from the radio device: it plays while the radio is on and you are near it.
   const [radioOn, setRadioOn] = useState(false);
+  // The building strip shows who is really on this floor right now.
+  const [people, setPeople] = useState<{ x: number; you: boolean }[]>([]);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const world = worldRef.current;
+      if (!world) return;
+      const width = Math.max(1, world.floor.width);
+      setPeople([...world.entities.values()].map((e) => ({ x: Math.max(0, Math.min(1, e.x / width)), you: e.kind === "player" })));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     if (!radioOn || simSettings.muted) { music.stop(); return; }
     sfx.unlock();
@@ -709,6 +720,7 @@ export default function SalarymanSimWidget() {
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}
         onRentSuite={rentSuite}
+        people={people}
         radioOn={radioOn}
         onToggleRadio={() => setRadioOn((v) => !v)}
         orgName={employment?.orgName}

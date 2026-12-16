@@ -2382,5 +2382,13 @@
     "changes": [
       "SALARYMAN: Shadow Tower radio in the lobby (Pablo Corp ads and tower news)"
     ]
+  },
+  {
+    "version": "v29.4",
+    "date": "2026-12-16",
+    "commitHash": "464f7fdb8080a16b5039f625b9ef9c4d4ab31954",
+    "changes": [
+      "SALARYMAN: readable bottom HUD, radio-only proximity music, design notes"
+    ]
   }
 ]

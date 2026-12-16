@@ -37,6 +37,7 @@ type LobbyHudProps = {
   onPayInstallment: () => void;
   netWorthFiat: number;
   orgName?: string;
+  people?: readonly TowerPerson[];
   radioOn?: boolean;
   onToggleRadio?: () => void;
   suiteLabel?: string;
@@ -104,7 +105,10 @@ function InlineAction({ children, onClick, disabled, testId }: {
 }
 
 /** The tower as a picture: floors stacked up from the ground line, basements below, and a marker where you are. No numbers. */
-function TowerSide({ floors, basements, currentFloorId }: { floors: readonly TowerFloor[]; basements: readonly TowerBasement[]; currentFloorId: string }) {
+/** People actually on the current floor, x as 0..1 across it. Floors that are not loaded are not simulated, so they show no people. */
+export type TowerPerson = { x: number; you: boolean };
+
+function TowerSide({ floors, basements, currentFloorId, people = [] }: { floors: readonly TowerFloor[]; basements: readonly TowerBasement[]; currentFloorId: string; people?: readonly TowerPerson[] }) {
   const stack = [...floors.slice().reverse(), ...basements];
   const n = stack.length;
   const rowH = Math.min(9, 84 / n);
@@ -118,7 +122,8 @@ function TowerSide({ floors, basements, currentFloorId }: { floors: readonly Tow
         return (
           <g key={floor.id}>
             <rect x="10" y={y} width="24" height={rowH - 1} fill={here ? "rgba(255,179,71,.35)" : under ? "rgba(60,50,40,.55)" : "rgba(93,210,117,.10)"} stroke={here ? "#fff0c6" : under ? "rgba(168,124,60,.5)" : "rgba(93,210,117,.5)"} strokeWidth={here ? 1.2 : 0.6} />
-            {[14, 20, 26, 30].map((wx) => <rect key={wx} x={wx} y={y + 1.5} width="2.4" height={Math.max(1.2, rowH - 4)} fill={here ? "#ffb347" : "rgba(130,219,147,.45)"} />)}
+            {[14, 20, 26, 30].map((wx) => <rect key={wx} x={wx} y={y + 1.5} width="2.4" height={Math.max(1.2, rowH - 4)} fill={here ? "#ffb347" : floor.id === "01" || isOpenTowerFloor(floor.id) ? "rgba(130,219,147,.45)" : "rgba(60,60,60,.5)"} />)}
+            {here && people.map((p, k) => <circle key={k} cx={11 + p.x * 22} cy={y + rowH / 2} r={p.you ? 1.6 : 0.9} fill={p.you ? "#ffffff" : "#00e5ff"}>{p.you && <animate attributeName="opacity" values="1;0.35;1" dur="1.4s" repeatCount="indefinite" />}</circle>)}
             {here && <path d={`M2 ${y + rowH / 2 - 3}l6 3-6 3z`} fill="#fff0c6" />}
           </g>
         );
@@ -141,6 +146,7 @@ export function LobbyHud({
   onPayInstallment,
   netWorthFiat,
   orgName,
+  people,
   radioOn = false,
   onToggleRadio,
   suiteLabel,
@@ -227,12 +233,7 @@ export function LobbyHud({
         className="pointer-events-none absolute left-3 flex items-end gap-3 border border-[#6b5433] bg-black/85 px-3 py-2 sm:left-8"
         style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)" }}
       >
-        <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} />
-        <div className="pb-1 font-mono text-[#ffb347]">
-          <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">FLOOR</div>
-          <div data-testid="text-floor-now" className="text-lg font-semibold leading-none tracking-widest">{currentFloorId}</div>
-          <div className="mt-1 max-w-[7rem] text-[10px] leading-tight tracking-widest">{[...floors, ...basements].find((f) => f.id === currentFloorId)?.label?.toUpperCase() ?? ""}</div>
-        </div>
+        <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />
       </div>
 
       {panel?.type === "dialogue" && (
