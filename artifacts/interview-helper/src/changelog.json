@@ -2927,5 +2927,13 @@
     "changes": [
       "SALARYMAN: fix duplicate zoomRef (build) and where-are-you-headed crash"
     ]
+  },
+  {
+    "version": "v36.9",
+    "date": "2026-12-16",
+    "commitHash": "56232e253ca33811b9a9a4f095add70f61ddd19d",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

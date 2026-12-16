@@ -611,7 +611,8 @@ export default function SalarymanSimWidget() {
     const player = world.entities.get(PLAYER_ID);
     if (!player) throw new Error("Could not create the local player");
     player.character = identity;
-    if (wakeAtClinicRef.current && floorId === CLINIC_FLOOR_ID) {
+    const wokeInClinic = wakeAtClinicRef.current && floorId === CLINIC_FLOOR_ID;
+    if (wokeInClinic) {
       player.x = CLINIC_SPAWN.x;
       player.y = CLINIC_SPAWN.y;
       wakeAtClinicRef.current = false;
@@ -624,7 +625,7 @@ export default function SalarymanSimWidget() {
       player.y = bedRef.current.y;
     }
     const lv = liveView.current;
-    if (lv && lv.floorId === floorId && !wakeAtClinicRef.current) { player.x = lv.x; player.y = lv.y; liveView.current = null; }
+    if (lv && lv.floorId === floorId && !wokeInClinic && !(lockRef.current && lockRef.current > Date.now())) { player.x = lv.x; player.y = lv.y; liveView.current = null; }
     wakeInBedRef.current = false;
     if (arriveRef.current) {
       // stepping out of the lift or the stairwell: the core stacks at the same west spot on every floor

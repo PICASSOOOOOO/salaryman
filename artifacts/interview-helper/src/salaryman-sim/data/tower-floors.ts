@@ -265,4 +265,6 @@ export const TOWER_FLOOR_SIZE = { width: W, height: H } as const;
 
 /** Lumen Care Clinic is unit 02-02 on the Mezzanine; you wake up in its bed, at the back of the clinic, when your hearts run out. */
 export const CLINIC_FLOOR_ID = "02";
-export const CLINIC_SPAWN = { x: 4, y: unitGeom(1).doorY } as const;
+/** The recovery bed in Lumen Care Clinic, wherever the clinic's suite is: you wake here after passing out. */
+const CLINIC_INDEX = Number(SHADOW_TOWER.businesses.find((b) => b.id === "02-lumen-care-clinic")?.slotId.slice(3) ?? "3") - 1;
+export const CLINIC_SPAWN = { x: unitGeom(CLINIC_INDEX).west ? 4 : W - 5, y: unitGeom(CLINIC_INDEX).doorY } as const;
