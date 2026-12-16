@@ -66,7 +66,7 @@ function InlineAction({ children, onClick, disabled, testId }: {
       data-testid={testId}
       disabled={disabled}
       onClick={onClick}
-      className="block w-full text-left text-sm text-[#ffb347] transition-colors hover:text-[#fff0c6] disabled:cursor-not-allowed disabled:opacity-35"
+      className="block w-full appearance-none bg-transparent text-left text-sm text-[#ffb347] transition-colors hover:text-[#fff0c6] disabled:cursor-not-allowed disabled:opacity-35"
     >
       {children}
     </button>

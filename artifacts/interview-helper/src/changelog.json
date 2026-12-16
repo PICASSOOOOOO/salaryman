@@ -2294,5 +2294,13 @@
     "changes": [
       "SALARYMAN: kneel (X) pose"
     ]
+  },
+  {
+    "version": "v28.3",
+    "date": "2026-12-16",
+    "commitHash": "712b1957cf4d7a537f20ee60e42471f9e533f0cf",
+    "changes": [
+      "SALARYMAN: knock (K) with sound and arm animation"
+    ]
   }
 ]

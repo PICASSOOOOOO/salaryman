@@ -612,7 +612,9 @@ export default function SalarymanSimWidget() {
   if (!identity) return <Onboarding onChoose={setIdentity} />;
 
   return (
-    <main ref={rootRef} data-testid="salaryman-sim-widget" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347]">
+    <main ref={rootRef} data-testid="salaryman-sim-widget" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
+      {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
+      <style>{".salaryman-sim button:not([class*=\"bg-\"]):not([style*=\"background\"]){background-color:transparent;-webkit-appearance:none;appearance:none;color:inherit}"}</style>
       {player && (
         <SceneRenderer
           floorWidth={floor.width}

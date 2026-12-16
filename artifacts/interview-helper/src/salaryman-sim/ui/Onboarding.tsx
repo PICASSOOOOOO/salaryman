@@ -41,8 +41,8 @@ function Scripted({ script, done }: { script: Dialogue; done: () => void }) {
 }
 
 const CARD: Record<Character, { name: string; line: string }> = {
-  boy: { name: "BOY", line: "Formal dress, trousers, tie." },
-  girl: { name: "GIRL", line: "Formal dress, skirt, briefcase." },
+  boy: { name: "SALARYMAN", line: "Formal dress, trousers, tie." },
+  girl: { name: "SALARYWOMAN", line: "Formal dress, skirt, briefcase." },
 };
 
 /** First thing a player sees: registration at Reception, then pick who walks into the tower. Same 3D ASCII look as the game. */

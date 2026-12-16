@@ -18,7 +18,7 @@ export const fmtFiat = (value: number) => value.toLocaleString(undefined, { maxi
 
 // ---- Clinic bill and debt (mirrors the server rules in .agents/memory/debt-payment-plans.md and routes/credit.ts) ----
 /** Placeholder price of a Lumen Care Clinic stay until the user sets it. */
-export const CLINIC_FEE_FIAT = 100;
+export const CLINIC_FEE_FIAT = 500;
 /** New players start at an average credit score until the credit system is wired in. */
 export const DEFAULT_CREDIT_SCORE = 680;
 export const HOURS_PER_YEAR = 365 * 24;
