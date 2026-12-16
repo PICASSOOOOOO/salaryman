@@ -3,6 +3,7 @@ import {
   FileText,
   Store,
 } from "lucide-react";
+import { isTestBuild } from "./game-release";
 import HummingbirdIcon from "@/components/HummingbirdIcon";
 import {
   MORE_NAV_ITEMS,
@@ -174,7 +175,7 @@ export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMen
     label: "CREATIVE",
     priority: 0,
     entries: [
-      appEntry("creative", { path: "/creative/video", label: "PISE", hint: "VIDEO STUDIO" }),
+      ...(isTestBuild() ? [appEntry("creative", { path: "/creative/video", label: "PISE" })] : []),
       hemingway,
       creative1999,
       hummingbird,

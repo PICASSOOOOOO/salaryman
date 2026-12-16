@@ -1,4 +1,5 @@
 import { Calculator, FileText, MessageSquare, Network, Settings, User, ShieldCheck, Eye, Bot } from "lucide-react";
+import { isTestBuild } from "./game-release";
 import {
   ADMIN_SUBS,
   MODULES,
@@ -152,7 +153,7 @@ const rawGroups: WorkspaceWidgetGroup[] = [
     id: "creative",
     label: "PISE",
     features: [
-      moduleFeature("creative", "PISE", "/creative/video"),
+      ...(isTestBuild() ? [moduleFeature("creative", "PISE", "/creative/video")] : []),
       ...moduleSubfeatures("creative", ["writer", "classroom", "media", "lab", "stems"]),
       ...[
         ["creative-scene", "/creative/scene", "SCENE COMPOSER"],
