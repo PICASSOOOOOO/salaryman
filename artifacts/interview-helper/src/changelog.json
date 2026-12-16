@@ -2594,5 +2594,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v32.6",
+    "date": "2026-12-16",
+    "commitHash": "bfa60663d30cc86979b4575e9ecedfbba1371665",
+    "changes": [
+      "HUD: tower side map small, dark, bottom left; minimap stays centered"
+    ]
   }
 ]

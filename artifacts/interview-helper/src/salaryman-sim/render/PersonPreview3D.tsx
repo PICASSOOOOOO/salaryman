@@ -187,8 +187,8 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots, bus
       rig.kneeR.rotation.x = 0.06 + (moving ? 0.75 * Math.max(0, c) : Math.max(0, -shift) * 0.12);
       rig.armL.rotation.x = moving ? -s * sw * 0.8 : Math.sin(t * 0.9) * 0.02 + 0.03;
       rig.armR.rotation.x = moving ? s * sw * 0.8 * carry : Math.sin(t * 0.9 + 1) * 0.02 + 0.03;
-      rig.armL.rotation.z = idle ? -sk.arm - breath * 0.008 : 0;
-      rig.armR.rotation.z = idle ? sk.arm + breath * 0.008 : 0;
+      rig.armL.rotation.z = idle ? sk.arm + breath * 0.008 : 0;
+      rig.armR.rotation.z = idle ? -sk.arm - breath * 0.008 : 0;
       rig.elbowL.rotation.x = -(moving ? 0.2 + 0.35 * Math.max(0, s) : 0.12 + sk.lean * 0.4);
       rig.elbowR.rotation.x = -(moving ? 0.2 + 0.35 * Math.max(0, -s) : 0.14 + sk.lean * 0.4) - (carry < 1 ? 0.3 : 0);
       rig.torso.rotation.y = moving ? -s * 0.12 : wander * 0.05 * sk.head;
