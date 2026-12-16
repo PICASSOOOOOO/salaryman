@@ -205,7 +205,15 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
     setTargetGroupId(null);
   };
 
+  // Phones, signed in, on THE OFFICE: the button is THE OFFICE and shows every widget at once.
+  const isPhone = typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+  const officeOverviewMode = isPhone && isAuthenticated && location.split("?")[0] === "/workspace";
+
   const openMainMenu = () => {
+    if (officeOverviewMode) {
+      window.dispatchEvent(new Event("workspace:toggle-overview"));
+      return;
+    }
     if (open) {
       closeMenu();
       return;
@@ -224,15 +232,15 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
             type="button"
             className={`start-work-button${open ? " is-open" : ""}`}
             onClick={openMainMenu}
-            aria-label="Open Start Work menu"
-            aria-haspopup="dialog"
+            aria-label={officeOverviewMode ? "Show all widgets in THE OFFICE" : "Open Start Work menu"}
+            aria-haspopup={officeOverviewMode ? undefined : "dialog"}
             aria-expanded={open}
             aria-controls={menuId}
             title="Open Start Work menu"
             data-testid="start-work-menu-trigger"
           >
             <Menu aria-hidden="true" />
-            <span>START WORK</span>
+            <span>{officeOverviewMode ? "THE OFFICE" : "START WORK"}</span>
             <ChevronDown aria-hidden="true" />
           </button>
           {isAuthenticated && (

@@ -464,6 +464,51 @@
     display: none;
   }
 
+  /* Adding is done with the + in each widget. */
+  [data-testid="add-workspace-feature"] {
+    display: none;
+  }
+
+  .workspace-overview {
+    position: fixed;
+    z-index: 45;
+    inset: calc(3.5rem + env(safe-area-inset-top, 0px)) 0 0 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+    gap: 0.6rem;
+    padding: 0.8rem;
+    background: var(--office-bg, #faf7ef);
+    overflow-y: auto;
+  }
+
+  .workspace-overview-tile {
+    display: flex;
+    aspect-ratio: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.4rem;
+    border: 1px solid var(--office-line);
+    border-radius: 0.6rem;
+    background: var(--office-card);
+    color: var(--office-ink);
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .workspace-overview-tile.is-current {
+    border-color: var(--office-ink);
+  }
+
+  .workspace-overview-tile svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
   .workspace-slot-toolbar {
     display: none;
   }

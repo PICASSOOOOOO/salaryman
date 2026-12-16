@@ -286,6 +286,12 @@ export default function WorkspaceHome() {
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
   const [transientFeaturePath, setTransientFeaturePath] = useState<string | null>(null);
   const [mobileSlot, setMobileSlot] = useState(0);
+  const [overview, setOverview] = useState(false);
+  useEffect(() => {
+    const toggle = () => setOverview((current) => !current);
+    window.addEventListener("workspace:toggle-overview", toggle);
+    return () => window.removeEventListener("workspace:toggle-overview", toggle);
+  }, []);
   const trackRef = useRef<HTMLElement | null>(null);
   const scrollSettleTimer = useRef<number | undefined>(undefined);
   const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
@@ -745,6 +751,27 @@ export default function WorkspaceHome() {
         <p className="workspace-action-notice" role="status" aria-live="polite" data-testid="workspace-assignment-notice">
           {assignmentNotice}
         </p>
+      )}
+
+      {isMobile && overview && (
+        <section className="workspace-overview" aria-label="All widgets" data-testid="workspace-overview">
+          {slots.map((path, index) => {
+            const feature = path ? featureByPath.get(path) : undefined;
+            const Icon = feature?.icon ?? Plus;
+            return (
+              <button
+                key={`overview-${index}`}
+                type="button"
+                className={`workspace-overview-tile${index === boundedMobileSlot ? " is-current" : ""}`}
+                onClick={() => { setMobileSlot(index); setOverview(false); }}
+                data-testid={`overview-tile-${index + 1}`}
+              >
+                <Icon aria-hidden="true" />
+                <span>{feature?.label ?? "Empty"}</span>
+              </button>
+            );
+          })}
+        </section>
       )}
 
       <section
