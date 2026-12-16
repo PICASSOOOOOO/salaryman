@@ -3031,5 +3031,13 @@
     "changes": [
       "SALARYMAN: fix crash on load (power check used flash before it existed)"
     ]
+  },
+  {
+    "version": "v38.2",
+    "date": "2026-12-16",
+    "commitHash": "2bc4d4ad2f265ff72518695ff4d8612e366db3a8",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

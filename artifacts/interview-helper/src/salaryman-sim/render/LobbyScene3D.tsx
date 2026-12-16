@@ -414,7 +414,7 @@ export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: 
 // 1983 Tokyo office swag: big boxy double-breasted suits in olive, tan and gray, pale shirts, striped ties with a pin
 export const LOOKS: Record<string, Look> = {
   // the hero is a poor worker: one cheap, worn gray suit, a dingy shirt, a dull plain tie, an old briefcase
-  boy: { suit: 0x1b2540, shirt: 0xd8d4c4, hair: 0x1c1a1a, skin: 0xd9a882, tie: 0x3a4058, hairStyle: "slick", briefcase: false },
+  boy: { suit: 0x1b2540, shirt: 0x9fb8dc, hair: 0x1c1a1a, skin: 0xd9a882, tie: 0x8a1f2e, hairStyle: "slick", briefcase: false },
   girl: { suit: 0x1f2444, shirt: 0xe6e0d0, hair: 0x1c1418, skin: 0xe2b394, hairStyle: "bob", skirt: true, purse: false, wide: 1.0 },
   // made, not born: pale cool skin, a dark plain suit, a single cyan line at the throat
   replicant: { suit: 0x141c30, shirt: 0xcfd6dc, hair: 0x0e1216, skin: 0xc6ced4, tie: 0x16c6e0, hairStyle: "crop" },
@@ -501,8 +501,7 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const body = mk(new THREE.LatheGeometry(prof, 14), suit, 0, 0, 0, torso);
   body.scale.z = 0.62;
   // rounded padded shoulders that slope into the arms
-  // square-cut tailored shoulders (round puffs read as a blouse from above)
-  for (const sx of [-1, 1]) mk(new THREE.SphereGeometry(0.082, 12, 10), suit, sx * 0.26 * w, 0.5 - (sx < 0 ? 0.035 : 0), 0, torso).scale.set(1.1, 0.55, 0.85);
+  // no shoulder pads: the jacket line runs straight from the collar into the sleeves
   // shirt V, collar, lapels, buttons, striped tie with a pin
   const v = mk(new THREE.CylinderGeometry(0.11, 0.0, 0.42, 3), shirtM, 0, 0.45, 0.13, torso);
   v.rotation.y = Math.PI;
@@ -540,9 +539,10 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   mk(new THREE.BoxGeometry(0.05, 0.01, 0.02), mat(0x7a2a2a), 0, -0.08, 0.12, head);
   mk(new THREE.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hairM, 0, 0.03, -0.012, head);
   if (hairStyle === "slick") {
-    // a short, flat 1980s office cut: combed back close to the head, a side part, trimmed sides (no tufts or bun on top)
-    mk(new THREE.SphereGeometry(0.118, 12, 8), hairM, 0, 0.0, -0.055, head).scale.set(1, 0.9, 1);
-    mk(new THREE.SphereGeometry(0.07, 10, 8), hairM, -0.045, 0.1, 0.075, head).scale.set(1.5, 0.35, 1);
+    // a professional office cut: full on top but tidy, a clean side part swept to one side, tapered sides; nothing
+    // sticks up past the crown, so from above it reads as one smooth cap of hair
+    mk(new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.3), hairM, 0, 0.035, 0, head).scale.set(1, 0.75, 1.02);
+    mk(new THREE.SphereGeometry(0.07, 10, 8), hairM, 0.03, 0.09, 0.085, head).scale.set(1.7, 0.3, 0.9);
     for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.022, 0.07, 0.06), hairM, sx * 0.124, -0.01, 0.02, head);
   } else if (hairStyle === "bob") {
     const bob = mk(new THREE.SphereGeometry(0.165, 14, 10), hairM, 0, -0.01, -0.035, head);
