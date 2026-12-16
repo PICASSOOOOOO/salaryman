@@ -734,17 +734,6 @@ export default function WorkspaceHome() {
           <Plus aria-hidden="true" />
           <span>Add feature</span>
         </button>
-        <button
-          type="button"
-          className="workspace-toolbar-button workspace-toolbar-button--labeled"
-          onClick={resetLayout}
-          aria-label="Reset the workspace to a blank layout"
-          disabled={!canEditLayout}
-          data-testid="reset-workspace-layout"
-        >
-          <RotateCcw aria-hidden="true" />
-          <span>Reset layout</span>
-        </button>
       </header>
 
       {assignmentNotice && (
@@ -866,6 +855,7 @@ export default function WorkspaceHome() {
                     </h2>
                     <button type="button" className="workspace-icon-button" onClick={() => openFeaturePickerFor(index)} disabled={!canEditLayout} aria-label={`Change ${feature?.label ?? "feature"}`} data-testid={`change-feature-${index + 1}`}><Plus aria-hidden="true" /></button>
                     <button type="button" className="workspace-icon-button" onClick={() => setActiveSlot(index)} disabled={!feature} aria-label={`Expand ${feature?.label ?? "feature"}`} data-testid={`expand-feature-${index + 1}`}><Expand aria-hidden="true" /></button>
+                    <button type="button" className="workspace-icon-button" onClick={resetLayout} disabled={!canEditLayout} aria-label="Reset the workspace to a blank layout" title="Reset layout" data-testid={`reset-workspace-layout-${index + 1}`}><RotateCcw aria-hidden="true" /></button>
                     <button type="button" className="workspace-icon-button workspace-icon-button--phone-only" onClick={() => removeSlot(index)} disabled={!canEditLayout} aria-label={`Remove ${feature?.label ?? "feature"} from the workspace`} data-testid={`remove-feature-${index + 1}`}><X aria-hidden="true" /></button>
                   </div>
                   {renderFrame && (
