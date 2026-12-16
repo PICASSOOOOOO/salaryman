@@ -18,6 +18,9 @@ type Props = {
   pocketItems: { primary: string | null; secondary: string | null };
   /** Use whatever is held in a slot (drink it, read it). Tapping the held slot again, or the R key, calls this. */
   onUseItem?: (slot: number) => void;
+  onActiveSlot?: (slot: number) => void;
+  onStrike?: () => void;
+  onGuard?: (on: boolean) => void;
 };
 
 const amber = "#ffb347";
@@ -160,11 +163,12 @@ function PocketSlots({ items, active, onPick }: { items: { primary: string | nul
   );
 }
 
-export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem }: Props) {
+export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard }: Props) {
   const touch = useCoarsePointer();
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
   activeRef.current = active;
+  useEffect(() => { onActiveSlot?.(active); }, [active, onActiveSlot]);
   const useRefFn = useRef(onUseItem);
   useRefFn.current = onUseItem;
   // 1 and 2 pick the primary and secondary slot, R uses what is held
@@ -208,7 +212,18 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
               <PadButton small testId="button-sim-kneel" label="KNEEL" onPress={() => input.pressKneel()} />
               <PadButton small testId="button-sim-sneak" label="SNEAK" on={sneakOn} onPress={() => setSneakOn(input.toggleSneak())} />
             </div>
-            <PadButton testId="button-sim-use" label="USE" onPress={() => input.pressInteract()} />
+            <div className="flex flex-col items-center gap-3">
+              <button
+                type="button"
+                data-testid="button-sim-fight"
+                onPointerDown={(e) => { e.preventDefault(); onStrike?.(); const t = window.setTimeout(() => onGuard?.(true), 260); (e.currentTarget as HTMLButtonElement).dataset.t = String(t); }}
+                onPointerUp={(e) => { window.clearTimeout(Number((e.currentTarget as HTMLButtonElement).dataset.t)); onGuard?.(false); }}
+                onPointerCancel={() => onGuard?.(false)}
+                className="h-16 w-16 touch-none select-none rounded-full border-2 border-[#ff5a6e] bg-black/85 font-mono text-[11px] font-semibold tracking-wider"
+                style={{ color: "#ff5a6e" }}
+              >FIGHT</button>
+              <PadButton testId="button-sim-use" label="USE" onPress={() => input.pressInteract()} />
+            </div>
           </div>
         </div>
       )}

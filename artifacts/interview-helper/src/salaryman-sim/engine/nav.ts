@@ -115,6 +115,7 @@ export function npcMovementIntents(world: World): Intent[] {
     if (entity.kind !== "npc" || !entity.npcWaypoints?.length) continue;
     const atGoal = nextNpcGoal(entity);
     if (!atGoal) continue;
+    if ((entity.downTicks ?? 0) > 0) continue;
     if ((entity.pauseTicks ?? 0) > 0) { entity.pauseTicks = (entity.pauseTicks ?? 0) - 1; continue; }
     if (entity.x === atGoal.x && entity.y === atGoal.y) {
       entity.pauseTicks = npcLingerTicks(entity.id, entity.npcWaypointIndex ?? 0);

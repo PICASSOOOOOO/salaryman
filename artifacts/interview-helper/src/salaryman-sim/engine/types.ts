@@ -116,6 +116,17 @@ export type Entity = {
   fightTicks?: number;
   /** Ticks left in the current punch. */
   punchTicks?: number;
+  /** Combat (engine/combat.ts): hit points in quarter hearts (NPCs; the player's are their stamina). */
+  hp?: number;
+  attackCooldown?: number;
+  /** Holding a guard: blows land at a quarter strength. */
+  guardTicks?: number;
+  /** Ticks of flinching after a blow. */
+  hurtTicks?: number;
+  /** Ticks left lying on the floor after being knocked down. */
+  downTicks?: number;
+  /** Who this NPC is fighting. */
+  hostileTo?: string;
   character?: PlayerCharacter;
   npcRole?: NpcRole;
   displayName?: string;

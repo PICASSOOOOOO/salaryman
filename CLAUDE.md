@@ -252,3 +252,9 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Directory:** boards in the lobby (by the street doors) and by the back corridor on every floor list each floor's businesses and vacancies.
 - **Restroom signs** (HOMMES, FEMMES) hang off the corridor wall like street signs.
 - **Phone vs desktop:** one build, two layouts picked by device (touch with no hover = phone). Conversations done; HUD and menus next. Light polished floors, no grid. FPS meter (setting). Input is locked to the game (Tab, gestures, overscroll).
+
+### Sim design decisions (user, Dec 16, part 21) — fighting
+- **Melee first, then guns, knives, bats.** `engine/combat.ts` holds the weapons table (fists, notepad, knife, bat, pipe; pistol stats ready, shooting not built), hit points by role (quarter hearts; the player's are stamina), guard (a quarter of the damage), knockdown (25 s on the floor, back up at half health, anger gone), and NPCs who fight back (security, collectors, crew) or flee (everyone else).
+- **Controls:** desktop right click strikes (hold the right button to guard), G strikes, hold B to guard. Phone: FIGHT button, tap to strike, hold to guard. The held POCKETS slot is the weapon.
+- **Law:** throwing the first blow within sight of security (25 tiles) is fined: ƒ250 a time, rising, up to ƒ1000 (involuntary, so it can become debt).
+- **Collectors** carry notepads and sometimes open with a swing (more likely after "Not now" or with bad credit).

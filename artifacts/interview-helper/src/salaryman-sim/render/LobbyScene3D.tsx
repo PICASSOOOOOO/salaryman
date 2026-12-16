@@ -795,6 +795,11 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
 
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string) => {
       const sitting = pose === "sit";
+      // knocked down: flat on the floor; hurt: a flinch back
+      const tipTo = pose === "down" ? -Math.PI / 2 : 0;
+      r.group.rotation.x += (tipTo - r.group.rotation.x) * Math.min(1, dt * 8);
+      if (pose === "down") { r.group.position.y = 0.25; return; }
+      if (pose === "hurt") { r.torso.rotation.x = -0.45; r.head.rotation.x = -0.3; }
       const kneeling = pose === "kneel";
       const p = r.group.position;
       const d = r.target.clone().sub(p);

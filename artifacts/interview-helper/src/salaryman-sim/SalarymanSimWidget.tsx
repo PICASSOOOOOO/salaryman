@@ -64,6 +64,7 @@ import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
+import { combatTick, strike, weaponFor } from "./engine/combat";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
@@ -96,7 +97,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole, pose: entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0 })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole, pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0 })),
     props: [...world.props.values()].map((prop) => ({
       id: prop.id,
       x: prop.x,
@@ -365,6 +366,9 @@ export default function SalarymanSimWidget() {
   const collectorBackAt = useRef(0);
   const lastPitch = useRef(0);
   const collectorAnger = useRef(0);
+  const guardRef = useRef(false);
+  const heldSlotRef = useRef(0);
+  const offensesRef = useRef(0);
   const [hitAt, setHitAt] = useState(0);
   const danceTimer = useRef<number | null>(null);
   const [stamina, setStamina] = useState(saved?.stamina ?? MAX_STAMINA);
@@ -657,6 +661,15 @@ export default function SalarymanSimWidget() {
         }
         intents.push(...npcMovementIntents(current));
         const events = step(current, intents);
+        // fights: hostile people close in and swing; blows on the player come off their hearts
+        for (const b of combatTick(current, PLAYER_ID, guardRef.current)) {
+          if (b.damage > 0) {
+            staminaRef.current = Math.max(0, staminaRef.current - b.damage);
+            setStamina(staminaRef.current);
+            sfx.hit();
+            setHitAt(Date.now());
+          } else { sfx.click(); flash("BLOCKED"); }
+        }
         for (const ev of events) {
           if (ev.type === "door-toggled" && ev.open) sfx.door();
           if (ev.type === "door-denied") { sfx.deny(); flash(ev.method === "keycard" ? "LOCKED · KEYCARD NEEDED" : ev.method === "fingerprint" ? "LOCKED · FINGERPRINT NOT RECOGNISED" : "LOCKED · PASSCODE NEEDED"); }
@@ -939,6 +952,42 @@ export default function SalarymanSimWidget() {
     const line = (t: number, cut: number) => { const q = quotePlan(d, Math.round(apr * cut), t); return `${t} × ƒ${q.installment} · TOTAL ƒ${q.total.toFixed(2)}`; };
     return { portrait: "Collector", debt: d.toFixed(2), d4: line(4, 0.8), d8: line(8, 0.8), d12: line(12, 0.8), h4: line(4, 0.5), h8: line(8, 0.5), h12: line(12, 0.5) };
   }, []);
+  /** A swing with whatever is in hand (fists if nothing). Starting a fight in front of security costs a fine. */
+  const playerStrike = useCallback(() => {
+    const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+    if (!w || !me || panelRef.current || (lockRef.current ?? 0) > Date.now()) return;
+    const pk = pocketRef.current;
+    const weapon = weaponFor(heldSlotRef.current === 0 ? pk.primary : pk.secondary);
+    const before = new Map([...w.entities.values()].map((e) => [e.id, e.hostileTo]));
+    const r = strike(w, me, weapon, statsRef.current.attack ?? 0, 0);
+    if (!r) return;
+    sfx.hit();
+    const t = w.entities.get(r.targetId);
+    if (r.knockedDown) flash(`${(t?.displayName ?? "THEY").toUpperCase()} IS DOWN`);
+    // you threw the first punch: if security can see it, you pay for it
+    if (t && before.get(t.id) !== PLAYER_ID) {
+      const guard = [...w.entities.values()].find((e) => e.npcRole === "security" && (e.downTicks ?? 0) === 0 && Math.max(Math.abs(e.x - me.x), Math.abs(e.y - me.y)) <= 25);
+      if (guard) {
+        offensesRef.current += 1;
+        const fine = Math.min(1000, 250 * offensesRef.current);
+        const m = moneyRef.current;
+        const bill = splitCharge(fine, m.cash, m.bank);
+        setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
+        window.setTimeout(() => flash(`SECURITY SAW THAT · FINED ƒ${fine}`), 900);
+        sfx.deny();
+      }
+    }
+  }, [flash]);
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "KeyG" && !e.repeat) playerStrike();
+      if (e.code === "KeyB") guardRef.current = true;
+    };
+    const up = (e: KeyboardEvent) => { if (e.code === "KeyB") guardRef.current = false; };
+    window.addEventListener("keydown", down); window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  }, [playerStrike]);
   // Banco Ombra sends an agent after a player in debt with no plan: they step out of an elevator and walk up to you
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -1122,7 +1171,7 @@ export default function SalarymanSimWidget() {
   if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
 
   return (
-    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" style={{ touchAction: "none", overscrollBehavior: "none", outline: "none" }} onContextMenu={(e) => { e.preventDefault(); const pl = worldRef.current?.entities.get(PLAYER_ID); if (pl && !panelRef.current) { pl.fightTicks = 300; if ((pl.punchTicks ?? 0) === 0) pl.punchTicks = 36; } }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
+    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" style={{ touchAction: "none", overscrollBehavior: "none", outline: "none" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
       {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
       <style>{".salaryman-sim button:not([class*=\"bg-\"]):not([style*=\"background\"]){background-color:transparent;-webkit-appearance:none;appearance:none;color:inherit}"}</style>
       {player && (
@@ -1203,7 +1252,7 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
       />
-      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} />
+      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
       {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
