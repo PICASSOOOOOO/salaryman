@@ -1494,6 +1494,20 @@ export default function SalarymanSimWidget() {
     setBag((b) => [...b, name]);
     flash(`${name} · IN YOUR SUITCASE (I)`);
   }, [flash]);
+  /** Eat or drink straight from the SUITCASE. */
+  const useFromBag = useCallback((index: number) => {
+    const item = bagRef.current[index];
+    if (!item) return;
+    const gain = item === "TEA" ? 1 : 2;
+    if (item === "TEA" || item === "WATER BOTTLE") bodyRef.current.lastDrinkAt = Date.now();
+    if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
+    staminaRef.current = Math.min(maxRef.current, staminaRef.current + gain);
+    setStamina(staminaRef.current);
+    setBag((b) => { const n = b.filter((_, i) => i !== index); return item === "WATER BOTTLE" ? [...n, "EMPTY BOTTLE"] : n; });
+    sfx.rest();
+    flash(item === "TEA" ? "HOT TEA · +¼ HEART" : item === "SNACK" ? "SNACK · +½ HEART" : "YOU DRINK THE WATER · +½ HEART");
+  }, [flash]);
+  const [suitcaseTab, setSuitcaseTab] = useState<"case" | "body">("case");
   const hasBriefcase = bag.includes("BRIEFCASE") || pocketItems.primary === "BRIEFCASE" || pocketItems.secondary === "BRIEFCASE";
   const slotItem = (n: number) => (n === 0 ? pocketRef.current.primary : n === 1 ? pocketRef.current.secondary : extraRef.current[n - 2] ?? null);
   const setSlot = (n: number, item: string | null) => {
@@ -1643,11 +1657,11 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
       />
-      {suitcaseOpen && <Suitcase hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
+      {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
       <SimControls onQuickSlot={quickSlot} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
-      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
+      {menuOpen && <SimMenu level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
       {hitAt > 0 && Date.now() - hitAt < 600 && <HitFlash key={hitAt} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (

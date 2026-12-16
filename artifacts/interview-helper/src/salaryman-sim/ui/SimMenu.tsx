@@ -3,6 +3,8 @@ import type { SimSettings, PaintLevel } from "../settings";
 import { Icon, type Status } from "./TerminalLink";
 import { BusinessPanel } from "./BusinessPanel";
 import { AsciiFrame } from "./AsciiFrame";
+import { STAT_LABEL, type StatKey } from "../data/stats";
+import { BUSINESS_INDUSTRY_GROUPS } from "../../lib/business-industries";
 
 type Props = {
   status: Status;
@@ -14,13 +16,17 @@ type Props = {
   mapOpen: boolean;
   /** The suite the player rents or owns, if any. */
   property?: { label: string; rentPerDay: number } | null;
+  onInventory?: () => void;
+  onBody?: () => void;
+  stats?: Partial<Record<StatKey, number>>;
+  level?: { level: number; into: number; need: number };
 };
 
 const amber = "#ffb347";
-type View = "main" | "settings";
+type View = "main" | "settings" | "skills" | "wardrobe";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property }: Props) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level }: Props) {
   const [view, setView] = useState<View>("main");
   const org = (status.org ?? "").trim();
   const hasPablo = /picasso|pablo/i.test(org);
@@ -42,12 +48,36 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
             <Portfolio org={org} job={status.job} hasPablo={hasPablo} property={property ?? null} />
             <div className="grid gap-1.5 pt-1">
               <button type="button" data-testid="button-menu-resume" className={btn} style={dark} onClick={onResume}>{Icon.play}<span>BACK TO WORK</span></button>
+              <button type="button" data-testid="button-menu-inventory" className={btn} style={dark} onClick={onInventory}>{Icon.case}<span>INVENTORY (I)</span></button>
+              <button type="button" data-testid="button-menu-body" className={btn} style={dark} onClick={onBody}>{Icon.people}<span>BODY &amp; STATS</span></button>
+              <button type="button" data-testid="button-menu-skills" className={btn} style={dark} onClick={() => setView("skills")}>{Icon.org}<span>SKILL FILE</span></button>
+              <button type="button" data-testid="button-menu-wardrobe" className={btn} style={dark} onClick={() => setView("wardrobe")}>{Icon.tag}<span>WARDROBE</span></button>
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
             </div>
           </>
         )}
 
+        {view === "skills" && (
+          <div data-testid="panel-skill-file" className="space-y-2 font-mono text-xs">
+            {level && <div className="flex justify-between tracking-[0.2em]"><span>LEVEL {level.level}</span><span className="text-[#a8864f]">{level.into} / {level.need} XP</span></div>}
+            <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">THE BODY</div>
+            <div className="grid grid-cols-2 gap-1">
+              {(Object.keys(STAT_LABEL) as StatKey[]).map((k) => <div key={k} className="flex justify-between px-2 py-1" style={card}><span>{STAT_LABEL[k]}</span><span>{stats[k] ?? 0}</span></div>)}
+            </div>
+            <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">THE FILE CABINET · ONE FOLDER PER INDUSTRY</div>
+            <div className="space-y-1">
+              {BUSINESS_INDUSTRY_GROUPS.map((g) => <div key={g.label} className="flex justify-between px-2 py-1" style={card}><span className="truncate">{g.label.toUpperCase()}</span><span className="text-[#a8864f]">0/20</span></div>)}
+            </div>
+            <div className="text-[10px] leading-4 text-[#a8864f]">SKILL POINTS COME FROM LEVELS. PLACING THEM IN A FOLDER COMES NEXT.</div>
+          </div>
+        )}
+        {view === "wardrobe" && (
+          <div data-testid="panel-wardrobe" className="space-y-2 font-mono text-xs leading-5 text-[#a8864f]">
+            <div>CLOTHES, HAIR AND BODY MODIFICATIONS CHANGE HERE.</div>
+            <div>NOT OPEN YET: IT IS THE NEXT PIECE OF THE SUITCASE BEING BUILT.</div>
+          </div>
+        )}
         {view === "settings" && (
           <div data-testid="panel-settings" className="space-y-3">
             <div className="space-y-1.5">
