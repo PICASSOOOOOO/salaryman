@@ -91,7 +91,7 @@ const rawGroups: WorkspaceWidgetGroup[] = [
   {
     id: "pablo-deck",
     label: "PABLO DECK",
-    features: [moduleFeature("pablo-deck", "PABLO DECK")],
+    features: [{ ...moduleFeature("pablo-deck", "PABLO DECK"), hint: "AI MODEL WORKSTATION" }],
   },
   {
     id: "phone",
@@ -163,7 +163,6 @@ const rawGroups: WorkspaceWidgetGroup[] = [
         ["creative-scene", "/creative/scene", "SCENE COMPOSER"],
         ["creative-terrence", "/creative/terrence-studio", "TERRENCE STUDIO"],
         ["creative-media-center", "/tools/media-center", "MEDIA CENTER"],
-        ["creative-cyber-deck", "/cyber-deck", "CYBER DECK"],
       ].map(([id, path, label]) => standalone(id, path, label, getModule("creative").icon)),
     ],
   },

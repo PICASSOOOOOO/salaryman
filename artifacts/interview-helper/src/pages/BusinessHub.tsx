@@ -89,7 +89,6 @@ const QUICK_ACCESS = [
   { path: '/business/crm', label: 'CRM', icon: LayoutDashboard },
   { path: '/phone', label: 'CALLL HOME', icon: PhoneCall },
   { path: '/comms', label: 'COMMS', icon: MessageSquare },
-  { path: '/cyber-deck', label: 'CYBER DECK', icon: Shield },
 ];
 
 const SECTIONS = [
