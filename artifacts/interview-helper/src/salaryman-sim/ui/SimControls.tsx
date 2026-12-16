@@ -149,8 +149,10 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
         type="button"
         data-testid="button-suitcase"
         aria-label="SUITCASE"
-        onPointerDown={(e) => { e.preventDefault(); onSuitcase?.(); }}
-        className="grid touch-none place-items-center rounded-full"
+        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLButtonElement).dataset.down = String(Date.now()); onSuitcase?.(); }}
+        // some pages swallow pointerdown: a click with no recent pointerdown still opens it
+        onClick={(e) => { if (Date.now() - Number((e.currentTarget as HTMLButtonElement).dataset.down ?? 0) > 600) onSuitcase?.(); }}
+        className="sm-pocket grid touch-none place-items-center rounded-full"
         style={{ position: "absolute", right: 100, bottom: 0, width: 56, height: 56, background: "#000", boxShadow: `0 0 0 2px ${amber}, 0 0 12px rgba(0,0,0,.8)`, border: "none", color: amber }}
       >{Icon.case}</button>
       {(["SECONDARY", "PRIMARY"] as const).map((slot) => {
@@ -165,8 +167,9 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
             type="button"
             data-testid={`pockets-slot-${slot.toLowerCase()}`}
             aria-label={item ?? `${slot.toLowerCase()} slot, empty`}
-            onPointerDown={(e) => { e.preventDefault(); onPick(i); }}
-            className="grid touch-none select-none place-items-center rounded-full"
+            onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLButtonElement).dataset.down = String(Date.now()); onPick(i); }}
+            onClick={(e) => { if (Date.now() - Number((e.currentTarget as HTMLButtonElement).dataset.down ?? 0) > 600) onPick(i); }}
+            className="sm-pocket grid touch-none select-none place-items-center rounded-full"
             style={{ position: "absolute", ...(i === 0 ? { right: 0, bottom: 0 } : { right: 76, bottom: 58 }), width: size, height: size, background: "#000", backgroundColor: "#000", border: "none", color: on ? "#fff0c6" : amber, boxShadow: `0 0 0 2px ${amber}${on ? ", 0 0 0 4px #000, 0 0 0 6px #fff0c6" : ""}, 0 0 12px rgba(0,0,0,.8)` }}
           >
             {pocketIcon(item)}

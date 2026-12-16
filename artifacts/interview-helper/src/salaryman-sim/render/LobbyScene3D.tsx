@@ -771,6 +771,28 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     tag.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font:600 14px ui-monospace,monospace;letter-spacing:.22em;color:#ffb347;text-shadow:0 0 6px #000,0 0 3px #000;display:none;will-change:transform";
     host.appendChild(tag);
     const tagV = new THREE.Vector3();
+    // store signs as crisp overlays (user, Dec 16): the ASCII pass blurs small lettering when zoomed out, so each lit
+    // name sign also gets its brand's logo and name drawn as real text over the door, readable at any zoom
+    const signTags = new Map<string, HTMLDivElement>();
+    const SHAPE_CSS: Record<string, string> = { circle: "border-radius:50%", ring: "border-radius:50%;background:transparent!important", diamond: "transform:rotate(45deg) scale(.8)", hex: "clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)", square: "border-radius:2px", triangle: "clip-path:polygon(50% 0,100% 100%,0 100%)" };
+    const signTag = (id: string, key: string) => {
+      let el = signTags.get(id);
+      if (el) return el;
+      const [, , , ...rest] = key.split("-");
+      const brand = brandOf(rest.join("-"));
+      const lg = brand.logo;
+      el = document.createElement("div");
+      el.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;gap:6px;padding:3px 8px 3px 4px;background:#05060a;border:1.5px solid ${lg.fg};border-radius:3px;font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:${lg.fg};box-shadow:0 0 10px ${lg.fg}55;will-change:transform`;
+      const mark = document.createElement("span");
+      mark.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:${lg.bg};border:1.5px solid ${lg.fg};color:${lg.fg};font-size:10px;${SHAPE_CSS[lg.shape] ?? ""}`;
+      const g = document.createElement("span"); g.textContent = lg.glyph; if (lg.shape === "diamond") g.style.transform = "rotate(-45deg)";
+      mark.appendChild(g);
+      const nm = document.createElement("span"); nm.textContent = brand.name;
+      el.append(mark, nm);
+      host.appendChild(el);
+      signTags.set(id, el);
+      return el;
+    };
     const roomPlanes = [new THREE.Plane(), new THREE.Plane(), new THREE.Plane(), new THREE.Plane()];
     let viewRect: { x0: number; x1: number; y0: number; y1: number } | null = null;
     const { floorWidth: W, floorHeight: H, floorRows } = propsRef.current;
@@ -1047,9 +1069,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // each gait has its own stride (tiles per full two-step cycle) and swing: the legs move with the ground covered,
       // so feet never skate. A walk is short and even, a jog longer and bouncier, a tired shuffle short and slumped.
       const G = sneak ? { stride: 0.9, sw: 0.26, arm: 0.5, bob: 0.01, lean: 0.55, slump: 0 }
-        : gait === "jog" ? { stride: 2.0, sw: 0.55, arm: 1.1, bob: 0.06, lean: 0.12, slump: 0 }
+        : gait === "jog" ? { stride: 1.9, sw: 0.5, arm: 1.0, bob: 0.05, lean: 0.1, slump: 0 }
         : gait === "tired" ? { stride: 1.0, sw: 0.24, arm: 0.35, bob: 0.012, lean: 0.14, slump: 0.18 }
-        : { stride: 1.35, sw: 0.32, arm: 0.55, bob: 0.02, lean: 0.035, slump: 0 };
+        : { stride: 1.5, sw: 0.3, arm: 0.5, bob: 0.018, lean: 0.03, slump: 0 };
       const sitting = pose === "sit";
       // knocked down: flat on the floor; hurt: a flinch back
       const tipTo = pose === "down" ? -Math.PI / 2 : 0;
@@ -1359,6 +1381,18 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           tag.style.display = "block";
           tag.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
         } else tag.style.display = "none";
+        // store sign overlays: on screen, not too far, scaled a little with zoom
+        const sc = Math.max(0.75, Math.min(1.25, p.zoom * 1.1));
+        for (const [id, m] of propMeshes) {
+          const sk = String(m.userData.spriteKey ?? "");
+          if (!sk.startsWith("namesign-")) continue;
+          const el = signTag(id, sk);
+          tagV.set(m.position.x, 3.9, m.position.z).project(camera);
+          const on = tagV.z < 1 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1 && Math.hypot(m.position.x - camC.x, m.position.z - camC.z) < 70;
+          el.style.display = on ? "flex" : "none";
+          if (on) el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-50%) scale(${sc})`;
+        }
+        for (const [id, el] of signTags) if (!propMeshes.has(id)) { el.remove(); signTags.delete(id); }
       }
       renderer.setRenderTarget(target);
       {

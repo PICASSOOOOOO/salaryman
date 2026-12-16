@@ -303,3 +303,9 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Gait** (user, Dec 16): legs turn over with the ground actually covered (no gliding). Walk, jog (Shift), tired (low hearts, or tired NPCs: short slumped steps, head down) and sneak each have their own stride and swing.
 - **Character screen** uses the same living ASCII portraits as the NPCs (SALARYMAN, SALARYWOMAN, REPLICANT); the faction sets the expression.
 - **Machines** (ATM, VEND KING, payphone) are lit from above so they read in the overhead view.
+- **Heart points** (user, Dec 16; `data/effects.ts`): every heart holds 1,000 points. Food, drink and medicine regenerate over time instead of all at once: water 12 points a second for 30 seconds, a cooler sip 6/s for 20 s, tea 8/s for 40 s, a snack 10/s for 45 s, ELECTROLYTES 20/s for 50 s, STAMINA TABS 25/s for 80 s. The hearts fill smoothly as it runs. Speed perks (soda, beer) are still to come.
+- **Water coolers** are not in the halls: they belong in offices and cost about ƒ3,000 (to sell in the furniture shop). The clinic keeps one in its waiting room.
+- **Speed** (user, Dec 16): walking is a stroll (0.34 s a tile), Shift is a jog (0.24 s a tile), sneaking 0.5 s. Faster only with perks.
+- **Store signs** read at any zoom: each lit name sign also gets an overlay with the brand's logo and name in real text. Lobby shop names show correctly when you walk up (they used to say VACANT).
+- **POCKETS** discs are forced solid black by a CSS rule (`.sm-pocket`) and respond to a click as well as a tap.
+- **Supply (to build, user, Dec 16):** nobody sells anything yet. The basements supply the shops: B1 the warehouse dock (import and export), stock carried up the service elevators to each shop, and shops sell what they stock.

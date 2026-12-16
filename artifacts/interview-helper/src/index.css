@@ -2890,3 +2890,6 @@ body.workspace-light .salaryman-sim button {
     right: -0.3rem;
   }
 }
+
+/* SALARYMAN POCKETS: solid black discs whatever theme or page rules say (user, Dec 16: they showed see-through) */
+.salaryman-sim .sm-pocket, .sm-pocket { background: #000 !important; background-color: #000 !important; pointer-events: auto !important; }

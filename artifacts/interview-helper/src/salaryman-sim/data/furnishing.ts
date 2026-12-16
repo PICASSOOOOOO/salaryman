@@ -21,7 +21,7 @@ export function floorFurnishing(floorId: string): SimProp[] {
   for (const x of [106, 122]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 161));
   out.push(p("table-lounge-n", "table", "table-low", 114, 71));
   out.push(p("table-lounge-s", "table", "table-low", 114, 157));
-  for (const x of [86, 142]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 115, true, "cooler"));
+  // no water coolers in the halls (user, Dec 16): they belong in offices and are bought for about ƒ3,000
   for (const x of [100, 128]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 199));
   out.push(p("directory", "directory", "directory-board", 96, BACK.wall2 + 7, true, "directory"));
   out.push(p("table-n", "table", "table-low", 132, BACK.wall2 + 7));

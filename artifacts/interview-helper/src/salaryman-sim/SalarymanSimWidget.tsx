@@ -54,6 +54,7 @@ import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
 import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, startStats, type Origin } from "./data/origins";
 import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
+import { CONSUMABLE_REGEN, regenQuarters, type Regen } from "./data/effects";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
@@ -161,7 +162,10 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
     else if (prop.interaction && FIXTURE_LABELS[prop.interaction]) label = FIXTURE_LABELS[prop.interaction];
     else if (prop.kind === "shopsign") {
       const m = /^sign-(\d\d-\d\d)-/.exec(prop.id);
-      const business = m ? SHADOW_TOWER.businesses.find((b) => b.slotId === m[1]) : undefined;
+      const lm = /^lobby-sign-(\d+)-/.exec(prop.id);
+      // lobby suites hold the moved-down businesses (their old upstairs slot ids no longer match)
+      const lobbyShop = lm ? LOBBY_SHOPS.find((l) => l.index === Number(lm[1])) : undefined;
+      const business = lobbyShop ?? (m ? SHADOW_TOWER.businesses.find((b) => b.slotId === m[1]) : undefined);
       label = business ? business.name.toUpperCase() : "VACANT";
       reach = 4;
     }
@@ -436,6 +440,13 @@ export default function SalarymanSimWidget() {
   // medicine buffs from Lumen Care Clinic: each runs until its time (ms since epoch)
   const buffRef = useRef<Partial<Record<Buff, number>>>({});
   const buffOn = (b: Buff) => (buffRef.current[b] ?? 0) > Date.now();
+  // food, drink and medicine regenerate hearts over time (points per second until each runs out)
+  const regenRef = useRef<Array<Regen & { until: number }>>([]);
+  const [regenCount, setRegenCount] = useState(0);
+  const startRegen = useCallback((r: Regen) => {
+    regenRef.current = [...regenRef.current, { ...r, until: Date.now() + r.seconds * 1000 }];
+    setRegenCount(regenRef.current.length);
+  }, []);
   const [breakTime, setBreakTime] = useState<{ startedAt: number; until: number; kind?: "toilet" | "iv" } | null>(null);
   const guardRef = useRef(false);
   const heldSlotRef = useRef(0);
@@ -894,7 +905,7 @@ export default function SalarymanSimWidget() {
               const key = pk.primary === "EMPTY BOTTLE" ? "primary" : pk.secondary === "EMPTY BOTTLE" ? "secondary" : null;
               if (key) { setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash("BOTTLE REFILLED"); }
               else if (Date.now() - lastSipAt < 600000) flash("YOU ARE NOT THIRSTY");
-              else { lastSipAt = Date.now(); bodyRef.current.lastDrinkAt = Date.now(); staminaRef.current = Math.min(maxRef.current, staminaRef.current + 1); setStamina(staminaRef.current); sfx.rest(); flash("A SIP OF WATER · +¼ HEART"); }
+              else { lastSipAt = Date.now(); bodyRef.current.lastDrinkAt = Date.now(); startRegen(CONSUMABLE_REGEN.SIP); sfx.rest(); flash("A SIP OF WATER · +6 PTS/S · 20S"); }
             } else if (target?.interaction === "pickup" && target.fiat) {
               const found = target.fiat;
               current.props.delete(target.id);
@@ -1236,17 +1247,33 @@ export default function SalarymanSimWidget() {
       flash(`${to} · ${SHADOW_TOWER.floors.find((f) => f.id === to)?.label ?? ""}`.toUpperCase());
     }, seconds * 1000);
   }, [closePanel, flash]);
+  // the regen ticker: four times a second, add what every active regen gave since the last tick
+  useEffect(() => {
+    let last = Date.now();
+    const t = window.setInterval(() => {
+      const now = Date.now(), ms = now - last; last = now;
+      const live = regenRef.current.filter((r) => r.until > now - ms);
+      if (!live.length) return;
+      const q = regenQuarters(live, ms);
+      if (staminaRef.current < maxRef.current) { staminaRef.current = Math.min(maxRef.current, staminaRef.current + q); setStamina(staminaRef.current); }
+      const keep = live.filter((r) => r.until > now);
+      if (keep.length !== regenRef.current.length) { regenRef.current = keep; setRegenCount(keep.length); }
+    }, 250);
+    return () => window.clearInterval(t);
+  }, []);
   // Lumen Care medicine: hearts back, a timed buff, or a bandage for bleeding
   const takeMedicine = useCallback((name: string) => {
     const m = medicineByName(name);
     if (!m) return;
-    if (m.quarters) { staminaRef.current = Math.min(maxRef.current, staminaRef.current + m.quarters); setStamina(staminaRef.current); }
+    const r = CONSUMABLE_REGEN[m.name];
+    if (r) startRegen(r);
+    else if (m.quarters) { staminaRef.current = Math.min(maxRef.current, staminaRef.current + m.quarters); setStamina(staminaRef.current); }
     if (m.id === "electrolytes") bodyRef.current.lastDrinkAt = Date.now();
     if (m.buff) buffRef.current[m.buff.kind] = Math.max(Date.now(), buffRef.current[m.buff.kind] ?? 0) + m.buff.minutes * 60_000;
     if (m.stopsBleeding) bodyRef.current.bleed = 0;
     sfx.rest();
-    flash(`${m.name} · ${m.note}`);
-  }, [flash]);
+    flash(r ? `${m.name} · +${r.pointsPerSec} PTS/S · ${r.seconds}S` : `${m.name} · ${m.note}`);
+  }, [flash, startRegen]);
   const buyMedicine = useCallback((id: string) => {
     const m = MEDICINE.find((x) => x.id === id);
     if (!m) return;
@@ -1277,20 +1304,21 @@ export default function SalarymanSimWidget() {
     if (item === "TEA" || item === "WATER BOTTLE") bodyRef.current.lastDrinkAt = Date.now();
     if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
     if (item === "TEA" || item === "SNACK") {
-      // tea and snacks are eaten up: tea a quarter heart, a snack half a heart
-      staminaRef.current = Math.min(maxRef.current, staminaRef.current + (item === "TEA" ? 1 : 2));
-      setStamina(staminaRef.current);
+      // tea and snacks regenerate over time (see data/effects.ts)
+      const r = CONSUMABLE_REGEN[item];
+      startRegen(r);
       setPocketItems({ ...pocketRef.current, [key]: null });
       sfx.rest();
-      flash(item === "TEA" ? "HOT TEA · +¼ HEART" : "SNACK · +½ HEART");
+      flash(`${r.label} · +${r.pointsPerSec} PTS/S · ${r.seconds}S`);
       return;
     }
     if (item === "WATER BOTTLE") {
-      staminaRef.current = Math.min(maxRef.current, staminaRef.current + 2);
-      setStamina(staminaRef.current);
+      // water: 12 points a second for 30 seconds
+      const r = CONSUMABLE_REGEN["WATER BOTTLE"];
+      startRegen(r);
       setPocketItems({ ...pocketRef.current, [key]: "EMPTY BOTTLE" });
       sfx.rest();
-      flash("YOU DRINK THE WATER · +½ HEART");
+      flash(`YOU DRINK THE WATER · +${r.pointsPerSec} PTS/S · ${r.seconds}S`);
     } else if (item === "EMPTY BOTTLE") { sfx.deny(); flash("EMPTY · REFILL AT A COOLER"); }
     else if (item === "BRIEFCASE") { sfx.click(); flash("BRIEFCASE · SLOTS 3-6 OPEN (KEYS 3-6)"); }
     else if (item) { sfx.click(); flash(`${item} · RIGHT CLICK OR G TO SWING IT`); }
@@ -1637,15 +1665,14 @@ export default function SalarymanSimWidget() {
     const item = bagRef.current[index];
     if (!item) return;
     if (medicineByName(item)) { takeMedicine(item); setBag((b) => b.filter((_, i) => i !== index)); return; }
-    const gain = item === "TEA" ? 1 : 2;
     if (item === "TEA" || item === "WATER BOTTLE") bodyRef.current.lastDrinkAt = Date.now();
     if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
-    staminaRef.current = Math.min(maxRef.current, staminaRef.current + gain);
-    setStamina(staminaRef.current);
+    const r = CONSUMABLE_REGEN[item];
+    if (r) startRegen(r);
     setBag((b) => { const n = b.filter((_, i) => i !== index); return item === "WATER BOTTLE" ? [...n, "EMPTY BOTTLE"] : n; });
     sfx.rest();
-    flash(item === "TEA" ? "HOT TEA · +¼ HEART" : item === "SNACK" ? "SNACK · +½ HEART" : "YOU DRINK THE WATER · +½ HEART");
-  }, [flash]);
+    flash(r ? `${r.label} · +${r.pointsPerSec} PTS/S · ${r.seconds}S` : item);
+  }, [flash, startRegen]);
   const [suitcaseTab, setSuitcaseTab] = useState<"case" | "body">("case");
   const hasBriefcase = bag.includes("BRIEFCASE") || pocketItems.primary === "BRIEFCASE" || pocketItems.secondary === "BRIEFCASE";
   const slotItem = (n: number) => (n === 0 ? pocketRef.current.primary : n === 1 ? pocketRef.current.secondary : extraRef.current[n - 2] ?? null);
