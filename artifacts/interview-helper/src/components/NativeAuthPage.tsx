@@ -1,4 +1,5 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+import { cleanEmail, describePasskeyError } from "../lib/auth-input";
 import type {
   PublicKeyCredentialCreationOptionsJSON as BrowserCreationOptions,
   PublicKeyCredentialRequestOptionsJSON as BrowserRequestOptions,
@@ -87,7 +88,9 @@ export function NativeAuthPage() {
     setBusy(true);
     setMessage("");
     try {
-      await postJson("/api/auth/native/email/request", { email, returnTo });
+      const tidy = cleanEmail(email);
+      setEmail(tidy);
+      await postJson("/api/auth/native/email/request", { email: tidy, returnTo });
       setSent(true);
       setMessage("Check your inbox for your six-digit sign-in code.");
     } catch (error) {
@@ -102,7 +105,7 @@ export function NativeAuthPage() {
     setBusy(true);
     setMessage("");
     try {
-      await postJson("/api/auth/native/email/verify", { email, code, returnTo });
+      await postJson("/api/auth/native/email/verify", { email: cleanEmail(email), code: code.replace(/\s+/g, ""), returnTo });
       const destination = wantsPasskeySetup ? returnTo : `${basePath}/sign-in?setupPasskey=1&returnTo=${encodeURIComponent(returnTo)}`;
       window.location.replace(destination);
     } catch (error) {
@@ -127,7 +130,9 @@ export function NativeAuthPage() {
       });
       window.location.replace(returnTo);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Passkey sign-in was cancelled or failed.");
+      setMessage(describePasskeyError(error, "sign-in"));
+      // Guide the person to the way that works: put the cursor in the email box.
+      window.setTimeout(() => document.getElementById("auth-email")?.focus(), 0);
     } finally {
       setBusy(false);
     }
@@ -147,7 +152,7 @@ export function NativeAuthPage() {
       });
       window.location.replace(returnTo);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Passkey setup was cancelled or failed.");
+      setMessage(describePasskeyError(error, "setup"));
     } finally {
       setBusy(false);
     }
@@ -198,7 +203,7 @@ export function NativeAuthPage() {
         <div className="my-6 flex items-center gap-3 text-xs text-black/45"><span className="h-px flex-1 bg-black/15" />OR EMAIL<span className="h-px flex-1 bg-black/15" /></div>
         <form onSubmit={sent ? verifyCode : requestCode} className="space-y-3">
           <label className="block text-xs font-semibold uppercase tracking-wide" htmlFor="auth-email">Email address</label>
-          <input id="auth-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="w-full border border-black/25 bg-white px-3 py-3 text-base" />
+          <input id="auth-email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} required value={email} onChange={(event) => setEmail(event.target.value)} onBlur={() => setEmail((current) => cleanEmail(current))} className="w-full border border-black/25 bg-white px-3 py-3 text-base" />
           {sent && (
             <>
               <label className="block pt-2 text-xs font-semibold uppercase tracking-wide" htmlFor="auth-code">Six-digit sign-in code</label>
