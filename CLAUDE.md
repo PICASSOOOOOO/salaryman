@@ -226,3 +226,11 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Keyboard in conversations, like a terminal:** up/down (or W/S) move the highlight, Enter picks, 1-9 pick directly, Y picks the first answer, N the last, Esc closes. Click and tap still work.
 - **Terminal challenges** (`data/challenges.ts`): the hardest jobs (wage ƒ140+) ask for a short code at a terminal before paying: a sequence, a cipher, or a password rule. Three tries. Solving pays a +50% fiat bonus; failing still pays the base wage. The aesthetic: work, and get rewarded in cold hard fiat. Feature name pending (ask the user; not yet named).
 - The tower map hides while the fiat board is open so they never collide.
+
+### Sim design decisions (user, Dec 16, part 18)
+- **Controls (desktop):** Shift runs, Ctrl kneels (X also), C sneaks, Space jumps.
+- **Every menu and board is ASCII-style** (`ui/AsciiFrame.tsx`): black, monospace, framed in box-drawing characters. No cream or web-page panels anywhere in the sim.
+- **Payphone:** pay ƒ5 a call from cash, or free with a CALLL HOME or PABLO PRIME plan (admins are grandfathered in). Testers, moderators and admins (approved testers, approved devs, admins on the site) get ƒ1000 cash, once (`data/staff.ts`).
+- **Wall machines** (cash machine, vending machine, payphone) face away from the wall, into the room.
+- **Machines need not stand along a wall:** they can be back to back, dressed with plants, storage lockers or a postal service. **Postal service (name pending, ask the user):** NPCs and players send items and packages around the building, and you can watch NPCs deliver them. Not built yet.
+- **Core layout:** the six public elevators sit in two banks, west and east of a north-south aisle, doors facing each other. Walk in from the street and you see elevators on both sides, with the STAIRS / EXIT corridor straight ahead at the back. The street entrance is 24 tiles wide.

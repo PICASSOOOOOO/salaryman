@@ -7,7 +7,7 @@ import type { Intent } from "./types";
  * values and stick readings.
  *
  * Controls: WASD/arrows move, Q/E turn the view, F (or Enter) uses.
- * Hold Shift (or push the stick to its edge) to run, hold Ctrl or C to sneak. Space is reserved for jump (not built yet).
+ * Hold Shift (or push the stick to its edge) to run, hold C to sneak, Ctrl (or X) to kneel. Space is reserved for jump (not built yet).
  */
 const UP = new Set(["KeyW", "ArrowUp"]);
 const DOWN = new Set(["KeyS", "ArrowDown"]);
@@ -18,8 +18,8 @@ const TURN_LEFT = new Set(["KeyQ"]);
 const TURN_RIGHT = new Set(["KeyE"]);
 const JUMP = new Set(["Space"]);
 const RUN = new Set(["ShiftLeft", "ShiftRight"]);
-const SNEAK = new Set(["ControlLeft", "KeyC"]);
-const KNEEL = new Set(["KeyX"]);
+const SNEAK = new Set(["KeyC"]);
+const KNEEL = new Set(["KeyX", "ControlLeft", "ControlRight"]);
 const KNOCK = new Set(["KeyK"]);
 
 export function isSimKey(code: string): boolean {

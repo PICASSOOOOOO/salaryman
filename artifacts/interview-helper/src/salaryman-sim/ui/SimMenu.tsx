@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { SimSettings, PaintLevel } from "../settings";
 import { Icon, StatusBoard, type Status } from "./TerminalLink";
 import { BusinessPanel } from "./BusinessPanel";
+import { AsciiFrame } from "./AsciiFrame";
 
 type Props = {
   status: Status;
@@ -26,9 +27,10 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen }
   return (
     <div data-testid="panel-sim-menu" className="absolute inset-0 z-30" style={{ color: amber }} onClick={onResume}>
       {/* drops down under the terminal button like the fiat board; everything left-justified */}
-      <div onClick={(e) => e.stopPropagation()} className="absolute right-3 max-h-[80vh] w-[min(250px,calc(100vw-24px))] space-y-2 overflow-y-auto border border-[#ffb347] p-2.5 text-left sm:right-6" style={{ background: "#05060a", top: 62, boxShadow: "0 0 18px rgba(0,0,0,.7)" }}>
+      <AsciiFrame title="TERMINAL LINK" className="absolute right-3 max-h-[80vh] w-[min(260px,calc(100vw-24px))] space-y-2 overflow-y-auto text-left sm:right-6" style={{ top: 62 }}>
+        <div onClick={(e) => e.stopPropagation()} className="space-y-2">
         <div className="flex items-center justify-start gap-2 font-mono" aria-label="Terminal link">
-          <span className="flex items-center gap-2">{Icon.link}<span className="text-xs tracking-[0.25em]">TERMINAL LINK</span></span>
+          <span className="flex items-center gap-2">{Icon.link}</span>
           {view !== "main" && <button type="button" data-testid="button-menu-back" aria-label="Back" className="h-9 w-9 border border-[#6b5433] text-lg" style={dark} onClick={() => setView("main")}>←</button>}
         </div>
 
@@ -65,7 +67,8 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen }
         )}
 
         {view === "business" && <BusinessPanel orgName={status.org ?? ""} />}
-      </div>
+        </div>
+      </AsciiFrame>
     </div>
   );
 }

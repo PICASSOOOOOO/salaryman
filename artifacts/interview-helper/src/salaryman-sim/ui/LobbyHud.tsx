@@ -4,6 +4,8 @@ import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
 import { StatusBoard } from "./TerminalLink";
+import { AsciiFrame } from "./AsciiFrame";
+import { PAYPHONE_CALL_FIAT } from "../data/staff";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import { CARS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
 import { useEffect, useState, type ReactNode } from "react";
@@ -30,6 +32,9 @@ const VENDING_ITEMS = [
 ] as const;
 
 type LobbyHudProps = {
+  /** A CALLL HOME or PABLO PRIME plan (or admin): payphone calls are free. */
+  phonePlan?: boolean;
+  onPlaceCall?: () => void;
   /** The tower map is hidden until asked for: the M key, or TOWER MAP in the terminal. */
   towerMap?: boolean;
   timeLabel: string;
@@ -240,6 +245,8 @@ function TowerSide({ floors, basements, currentFloorId, people = [] }: { floors:
 
 export function LobbyHud({
   towerMap = false,
+  phonePlan = false,
+  onPlaceCall,
   timeLabel,
   stamina,
   cashFiat,
@@ -352,8 +359,10 @@ export function LobbyHud({
           <span aria-hidden="true" className="text-[10px]">{fiatOpen ? "▲" : "▼"}</span>
         </button>
         {fiatOpen && (
-          <div data-testid="panel-fiat" role="button" tabIndex={0} onClick={() => setFiatOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setFiatOpen(false); }} className="pointer-events-auto mt-1" style={{ width: 184, background: "#05060a", border: "1px solid #ffb347", padding: "7px 9px", boxShadow: "0 0 18px rgba(0,0,0,.7)" }}>
-            <StatusBoard compact s={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: netWorthFiat, time: timeLabel, floor: currentFloorId, org: orgName ?? null, job: jobTitle ?? null, voucherDays: voucherDays ?? null, ...identity }} />
+          <div data-testid="panel-fiat" role="button" tabIndex={0} onClick={() => setFiatOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setFiatOpen(false); }} className="pointer-events-auto mt-1" style={{ width: 196 }}>
+            <AsciiFrame>
+              <StatusBoard compact s={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: netWorthFiat, time: timeLabel, floor: currentFloorId, org: orgName ?? null, job: jobTitle ?? null, voucherDays: voucherDays ?? null, ...identity }} />
+            </AsciiFrame>
           </div>
         )}
       </div>
@@ -370,23 +379,12 @@ export function LobbyHud({
         <DialogueScene title={panel.title} portrait={panel.portrait} mood={panel.mood} typedText={typedText} replies={panel.replies} stats={stats} onReply={onReply} onClose={onClosePanel} />
       )}
       {panel && panel.type !== "dialogue" && (
-        <section
-          data-testid={`panel-${panel.type}`}
-          aria-label={`${panel.type} interaction`}
-          style={{ background: "#06070d" }} className="absolute bottom-24 left-1/2 max-h-[48vh] w-[min(360px,calc(100vw-32px))] -translate-x-1/2 overflow-y-auto border border-[#6b5433] bg-black/95 p-4 font-mono text-[#ffb347] shadow-[0_0_24px_rgba(255,179,71,.12)]"
+        <AsciiFrame
+          testId={`panel-${panel.type}`}
+          title={panel.title ?? panel.type.toUpperCase()}
+          onClose={onClosePanel}
+          className="absolute bottom-24 left-1/2 max-h-[52vh] w-[min(360px,calc(100vw-32px))] -translate-x-1/2 overflow-y-auto text-left"
         >
-          <div className="mb-3 flex items-start justify-between gap-4">
-            <h2 className="text-sm tracking-[0.16em]">{panel.title ?? panel.type.toUpperCase()}</h2>
-            <button
-              type="button"
-              data-testid="button-close-interaction"
-              onClick={onClosePanel}
-              className="text-lg leading-none text-[#ffb347] hover:text-white"
-              aria-label="Close interaction"
-            >
-              ×
-            </button>
-          </div>
           {panel.type === "dialogue" && (
             <div className="flex gap-3">
               <div
@@ -470,11 +468,14 @@ export function LobbyHud({
           {panel.type === "payphone" && (
             <div className="space-y-2 text-xs leading-5">
               <div data-testid="text-payphone-balance">AVAILABLE ƒ{cashFiat}</div>
-              <div>CALLL HOME plan required for calls.</div>
-              <div>CALLL HOME and PABLO PRIME are available at reception or terminals.</div>
+              <div>{phonePlan ? "CALLL HOME PLAN: CALLS ARE FREE." : `NO PLAN: ƒ${PAYPHONE_CALL_FIAT} A CALL, PAID IN CASH.`}</div>
+              <InlineAction testId="button-payphone-call" disabled={!phonePlan && cashFiat < PAYPHONE_CALL_FIAT} onClick={() => onPlaceCall?.()}>
+                {phonePlan ? "PLACE CALL (FREE)" : `PLACE CALL (ƒ${PAYPHONE_CALL_FIAT})`}
+              </InlineAction>
+              <div className="text-[#a8864f]">CALLL HOME and PABLO PRIME plans are at reception or terminals.</div>
             </div>
           )}
-        </section>
+        </AsciiFrame>
       )}
     </>
   );

@@ -24,7 +24,7 @@ function canUseWebGL(): boolean {
 }
 const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
 import { LobbyHud } from "./ui/LobbyHud";
-import { CORE, LIFT_LOBBY } from "./data/core";
+import { CORE, CORE_Y1, LIFT_LOBBY } from "./data/core";
 import { SimControls } from "./ui/SimControls";
 import { SimMenu } from "./ui/SimMenu";
 import { loadSimSettings, saveSimSettings, setPaintLevel } from "./settings";
@@ -60,6 +60,7 @@ import { PassedOut } from "./ui/PassedOut";
 import { rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
+import { loadAccess, markStaffGrant, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, staffGrantTaken, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
@@ -199,6 +200,15 @@ export default function SalarymanSimWidget() {
     // the player's real orgs and titles, read from their account
     const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
     void loadEmployments((path) => fetch(`${base}${path}`, { credentials: "include" })).then(setEmployments);
+  }, []);
+  const [access, setAccess] = useState<Access>({ staff: false, plan: false });
+  useEffect(() => {
+    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+    void loadAccess((path) => fetch(`${base}${path}`, { credentials: "include" })).then((a) => {
+      setAccess(a);
+      // testers, moderators and admins get ƒ1000 cash to play with, once
+      if (a.staff && !staffGrantTaken()) { markStaffGrant(); setCashFiat((v) => v + STAFF_GRANT_FIAT); }
+    });
   }, []);
   const employmentRef = useRef<Employment | null>(null);
   employmentRef.current = employment;
@@ -728,6 +738,15 @@ export default function SalarymanSimWidget() {
     setNotice(text);
     window.setTimeout(() => setNotice(""), 2400);
   }, []);
+  const placeCall = useCallback(() => {
+    if (!access.plan) {
+      if (moneyRef.current.cash < PAYPHONE_CALL_FIAT) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
+      setCashFiat((v) => v - PAYPHONE_CALL_FIAT);
+    }
+    sfx.coin();
+    flash(access.plan ? "LINE OPEN · FREE ON YOUR PLAN" : `LINE OPEN · ƒ${PAYPHONE_CALL_FIAT}`);
+  }, [access.plan, flash]);
+
 
   /** Moving between floors takes real time: wait for a car (or climb), then the overlay runs until you step out. */
   const travelTimer = useRef<number | null>(null);
@@ -924,7 +943,7 @@ export default function SalarymanSimWidget() {
           cameraFocus={asPoint(player)}
           zoom={panel?.type === "lift" ? zoom * 1.5 : zoom}
           labelAt={nearLabel && nearAt ? { text: nearLabel, ...nearAt } : null}
-          focusRect={panel?.type === "lift" ? { x0: LIFT_LOBBY.x0 - 1, x1: LIFT_LOBBY.x1 + 1, y0: CORE.north.front - 1, y1: CORE.south.front + 1 } : null}
+          focusRect={panel?.type === "lift" ? { x0: LIFT_LOBBY.x0 - 1, x1: LIFT_LOBBY.x1 + 1, y0: CORE.y0 - 1, y1: CORE_Y1 + 1 } : null}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}
@@ -938,6 +957,8 @@ export default function SalarymanSimWidget() {
 
       {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); flash("BACK ON YOUR FEET"); }} />}
       <LobbyHud
+        phonePlan={access.plan}
+        onPlaceCall={placeCall}
         towerMap={towerMap}
         identity={{ creditScore: DEFAULT_CREDIT_SCORE, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { checkAnswer, type Challenge } from "../data/challenges";
 import { sfx } from "../audio/sfx";
+import { AsciiFrame } from "./AsciiFrame";
 
 type Props = { challenge: Challenge; bonus: number; onDone: (solved: boolean) => void };
 const amber = "#ffb347";
@@ -26,7 +27,7 @@ export function TerminalChallenge({ challenge, bonus, onDone }: Props) {
   return (
     <div data-testid="panel-challenge" className="absolute inset-0 z-40 flex items-end justify-center sm:items-center" style={{ background: "rgba(0,0,0,0.9)", color: amber }}
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") onDone(false); }}>
-      <div className="w-[min(420px,100%)] p-4 font-mono text-sm" style={{ background: "#05060a", border: "1px solid #ffb347", paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)" }}>
+      <AsciiFrame title="TERMINAL" className="w-[min(420px,calc(100%-16px))] font-mono text-sm" style={{ marginBottom: "calc(env(safe-area-inset-bottom, 0px) + 8px)" }}>
         <div className="mb-2 text-[10px] tracking-[0.3em] text-[#a8864f]">BONUS ƒ{bonus} · {left} {left === 1 ? "TRY" : "TRIES"}</div>
         {challenge.prompt.map((line) => <div key={line}>{line}</div>)}
         {log.map((line, i) => <div key={i} style={{ color: line === "ACCESS DENIED" ? "#ff6b5a" : "#a8864f" }}>{line}</div>)}
@@ -35,7 +36,7 @@ export function TerminalChallenge({ challenge, bonus, onDone }: Props) {
           <input ref={inputRef} data-testid="input-challenge" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
             autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-w-0 flex-1 bg-transparent outline-none" style={{ color: "#f6efe0", caretColor: amber }} />
         </div>
-      </div>
+      </AsciiFrame>
     </div>
   );
 }

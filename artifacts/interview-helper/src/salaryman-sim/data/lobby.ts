@@ -15,6 +15,8 @@ const WIDTH = PLATE.width;
 const HEIGHT = PLATE.height;
 const MIDX = Math.floor(WIDTH / 2);
 const ENTRANCE_Y = HEIGHT - 1;
+/** The street entrance is grand: 24 tiles of glass doors, with plenty of room for the crowds in the building. */
+const ENTRANCE_HALF = 12;
 const WX = PLATE.walkX0 + 1;
 
 type Placement = { x: number; y: number; sprite: string; interaction?: SimProp["interaction"] };
@@ -110,12 +112,17 @@ function makeProps(): SimProp[] {
       open: false,
       auto: true,
     },
+    // the rest of the grand entrance: ten more glass doors each side of the middle pair
+    ...Array.from({ length: ENTRANCE_HALF - 1 }, (_, i): SimProp[] => [
+      { id: `entrance-door-l${i + 1}`, kind: "glass-door", sprite: "glass-door-left", x: MIDX - 2 - i, y: ENTRANCE_Y, solid: true, interaction: "door", open: false, auto: true },
+      { id: `entrance-door-r${i + 1}`, kind: "glass-door", sprite: "glass-door-right", x: MIDX + 1 + i, y: ENTRANCE_Y, solid: true, interaction: "door", open: false, auto: true },
+    ]).flat(),
   ];
 }
 
 function makeRows(): string[] {
   // the shared plate, with the street entrance cut into the south wall
-  return makePlateRows([], true).map((row, y) => (y === ENTRANCE_Y ? `${row.slice(0, MIDX - 1)}..${row.slice(MIDX + 1)}` : row));
+  return makePlateRows([], true).map((row, y) => (y === ENTRANCE_Y ? `${row.slice(0, MIDX - ENTRANCE_HALF)}${".".repeat(ENTRANCE_HALF * 2)}${row.slice(MIDX + ENTRANCE_HALF)}` : row));
 }
 
 export const LOBBY_FLOOR_DATA: FloorData = {

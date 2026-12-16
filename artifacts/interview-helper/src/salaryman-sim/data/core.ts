@@ -4,17 +4,18 @@
  * vertical utility risers (power and water, basement to roof) each own a block of the plate, so
  * the space left for suites is what remains.
  *
- * Two banks face each other across the lift lobby, which is the concourse running through the
- * middle of the floor: three elevators on the north side, three on the south side, with the
- * service lift, stairwells and the rest beside them. Blocks share their walls; a block's
- * "front" wall is the one on the lift lobby.
+ * Two banks face each other across a north-south aisle in the middle of the floor: three elevators
+ * on the west side, three on the east side, doors facing each other. Walk in from the street and you
+ * see an elevator wall on either side of you, and the STAIRS / EXIT corridor straight ahead at the
+ * back. Blocks share their walls; a block's "front" wall is the one on the aisle.
  */
 export const CORE = {
-  x0: 149,
+  y0: 149,
   pitch: 12,
-  north: { back: 145, front: 154 },
-  south: { front: 181, back: 190 },
+  west: { back: 145, front: 154 },
+  east: { front: 181, back: 190 },
 } as const;
+export const CORE_Y1 = CORE.y0 + 3 * CORE.pitch;
 
 export type CoreKind = "elevator" | "service_elevator" | "stairwell" | "restroom" | "storage" | "power_riser" | "water_riser";
 export type CoreBlock = {
@@ -43,18 +44,19 @@ const BACK_ROOMS: Array<[string, CoreKind, "n" | "s", number, number, boolean]> 
   ["stairwell-2", "stairwell", "s", 289, 333, false],
 ];
 
+/** Elevator banks: side "n" is the west bank (doors face east), side "s" the east bank (doors face west). */
 function build(side: "n" | "s"): CoreBlock[] {
   const ids = side === "n" ? ["E1", "E2", "E3"] : ["E4", "E5", "E6"];
   return ids.map((id, slot) => {
-    const x0 = CORE.x0 + slot * CORE.pitch;
-    const north = side === "n";
+    const west = side === "n";
+    const y0 = CORE.y0 + slot * CORE.pitch;
     return {
       id, kind: "elevator" as const, side, slot, staffOnly: false,
-      x0, x1: x0 + CORE.pitch,
-      y0: north ? CORE.north.back : CORE.south.front,
-      y1: north ? CORE.north.front : CORE.south.back,
-      doorX: x0 + CORE.pitch / 2,
-      doorY: north ? CORE.north.front : CORE.south.front,
+      x0: west ? CORE.west.back : CORE.east.front,
+      x1: west ? CORE.west.front : CORE.east.back,
+      y0, y1: y0 + CORE.pitch,
+      doorX: west ? CORE.west.front : CORE.east.front,
+      doorY: y0 + CORE.pitch / 2,
     };
   });
 }
@@ -64,20 +66,20 @@ const backBlocks: CoreBlock[] = BACK_ROOMS.map(([id, kind, side, x0, x1, staffOn
 
 export const CORE_BLOCKS: readonly CoreBlock[] = [...build("n"), ...build("s"), ...backBlocks];
 export const coreBlock = (id: string) => CORE_BLOCKS.find((b) => b.id === id);
-export const CORE_X1 = CORE.x0 + 3 * CORE.pitch;
-/** The elevator lobby: the open space between the two banks, ringed by the walkway. */
-export const LIFT_LOBBY = { x0: CORE.x0, x1: CORE_X1, y0: CORE.north.front + 1, y1: CORE.south.front - 1 } as const;
+export const CORE_X1 = CORE.east.back;
+/** The elevator aisle: the open space between the two banks, running north and south. */
+export const LIFT_LOBBY = { x0: CORE.west.front + 1, x1: CORE.east.front - 1, y0: CORE.y0, y1: CORE_Y1 } as const;
 
 /** Floor area the core takes, in tiles (walls included). */
 export const coreAreaTiles = () => CORE_BLOCKS.reduce((n, b) => n + (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1), 0);
 
 /** Where you step out: in the lift lobby in front of the doors, the same on every floor. */
 export const ARRIVAL = {
-  lift: { x: Math.floor((CORE.x0 + CORE_X1) / 2), y: Math.floor((LIFT_LOBBY.y0 + LIFT_LOBBY.y1) / 2) },
+  lift: { x: Math.floor((LIFT_LOBBY.x0 + LIFT_LOBBY.x1) / 2), y: Math.floor((LIFT_LOBBY.y0 + LIFT_LOBBY.y1) / 2) },
   stairs: { x: coreBlock("stairwell-1")!.doorX, y: BACK.wall1 + 2 },
 } as const;
 
-/** Sprite names: the north bank doors face south, the south bank doors face north. */
+/** Sprite names: the west bank doors face east, the east bank doors face west. */
 export function coreSprite(b: CoreBlock): string {
   if (b.kind === "elevator") return b.side === "n" ? `elevator-e${b.id.slice(1)}` : `elevator-s${b.id.slice(1)}`;
   if (b.kind === "service_elevator") return "service-elevator";

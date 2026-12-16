@@ -27,7 +27,7 @@ describe("tower floors 02-07", () => {
         expect(seen.has(`${npc.x + (west ? 1 : -1)},${npc.y}`), npc.id).toBe(true);
       }
       // the first elevator's doors are reachable from the walkway, and so is the back corridor
-      expect(seen.has(`${coreBlock("E1")!.doorX},${coreBlock("E1")!.doorY + 1}`)).toBe(true);
+      expect(seen.has(`${coreBlock("E1")!.doorX + 1},${coreBlock("E1")!.doorY}`)).toBe(true);
       expect(seen.has(`${BACK.openX0},${BACK.wall1 + 3}`)).toBe(true);
     });
   }

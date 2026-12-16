@@ -264,15 +264,21 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   } else {
     g.add(box(0.8, 0.8, 0.8, mat(0x444444)));
   }
+  // wall machines (cash machine, vending machine, payphone) face away from the wall, into the room
+  if (/^(atm|vending|payphone)/.test(k)) g.rotation.y = o.x < 167 ? Math.PI / 2 : -Math.PI / 2;
   const westLift = k.startsWith("elevator-w-");
   if (westLift) g.rotation.y = Math.PI / 2;
   // the core's two banks face each other across the lift lobby: north-bank doors face south and sit on the
   // south face of the front wall; south-bank doors face north and sit on its north face
-  const northBank = /^elevator-e\d/.test(k);
-  const southBank = /^elevator-s\d/.test(k) || k === "service-elevator";
-  if (southBank) g.rotation.y = Math.PI;
-  if (northBank || southBank) g.scale.x = 1.5;
-  g.position.set(o.x + (westLift ? 0.15 : 0.5), 0, o.y + (northBank ? 1.15 : southBank ? -0.15 : 0.5));
+  // the banks stand west and east of a north-south aisle: west doors face east, east doors face west
+  const westBank = /^elevator-e\d/.test(k);
+  const eastBank = /^elevator-s\d/.test(k);
+  const svcBack = k === "service-elevator";
+  if (svcBack) g.rotation.y = Math.PI;
+  if (westBank) g.rotation.y = Math.PI / 2;
+  if (eastBank) g.rotation.y = -Math.PI / 2;
+  if (westBank || eastBank || svcBack) g.scale.x = 1.5;
+  g.position.set(o.x + (westLift ? 0.15 : westBank ? 1.15 : eastBank ? -0.15 : 0.5), 0, o.y + (svcBack ? -0.15 : 0.5));
   g.userData.spriteKey = k;
   return g;
 }

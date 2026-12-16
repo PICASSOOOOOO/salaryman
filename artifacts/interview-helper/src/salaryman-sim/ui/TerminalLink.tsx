@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { fmtFiat } from "../data/economy";
-import { CORE, CORE_X1 } from "../data/core";
+import { CORE, CORE_X1, CORE_Y1 } from "../data/core";
 
 const amber = "#ffb347";
 const dim = "#6b5433";
@@ -154,8 +154,8 @@ export function MiniMap({ dots, floorW, floorH, floorLabel }: { dots: readonly D
     <div data-testid="minimap" className="pointer-events-none border font-mono" style={{ borderColor: amber, background: "#000", padding: 3 }}>
       <svg viewBox={`${x0} ${y0} ${VW} ${VH}`} width="132" height="82" style={{ background: "#000", display: "block" }} role="img" aria-label="Floor map">
         <rect x="0" y="0" width={floorW} height={floorH} fill="#05070b" stroke="#3a2a10" strokeWidth="0.8" />
-        <rect x={CORE.x0} y={CORE.north.back} width={CORE_X1 - CORE.x0} height={CORE.south.back - CORE.north.back} fill="#0b1a20" stroke="#16c6e0" strokeOpacity="0.5" strokeWidth="0.5" />
-        <path d={`M0 ${CORE.north.back}H${floorW}M0 ${CORE.south.back}H${floorW}`} stroke="#6b5433" strokeWidth="0.5" />
+        <rect x={CORE.west.back} y={CORE.y0} width={CORE_X1 - CORE.west.back} height={CORE_Y1 - CORE.y0} fill="#0b1a20" stroke="#16c6e0" strokeOpacity="0.5" strokeWidth="0.5" />
+        <path d={`M${CORE.west.back} 0V${floorH}M${CORE.east.back} 0V${floorH}`} stroke="#6b5433" strokeWidth="0.5" />
         {dots.filter((d) => d.kind !== "you").map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={R * 0.8} fill={d.kind === "human" ? "#ff2fd0" : "#16e6ff"} />)}
         <circle cx={me.x} cy={me.y} r={R * 1.3} fill="#fff"><animate attributeName="opacity" values="1;0.4;1" dur="1.4s" repeatCount="indefinite" /></circle>
       </svg>

@@ -2660,5 +2660,13 @@
     "changes": [
       "Terminal drops down under its button; tower map on M key or terminal toggle"
     ]
+  },
+  {
+    "version": "v33.5",
+    "date": "2026-12-16",
+    "commitHash": "4ec80106f055c0a4c6ee2f5eb6449331c33e371f",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
