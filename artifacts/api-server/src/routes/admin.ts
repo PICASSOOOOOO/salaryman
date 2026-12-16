@@ -156,6 +156,8 @@ async function requirePicassoAdmin(req: Request, res: Response): Promise<boolean
 async function requirePicassoStaff(req: Request, res: Response): Promise<boolean> {
   if (!requireAuth(req, res)) return false;
   const user = req.user!;
+  // Platform admins (testers excluded by isPlatformAdminEmail) are staff too.
+  if (isPlatformAdminEmail(user.email ?? undefined)) return true;
   if (isPicassoOrgMemberEmail(user.email ?? undefined)) return true;
   if (isPicassoOrgEmployeeEmail(user.email ?? undefined)) return true;
   if (await isPicassoOrgOwner(user.id)) return true;
