@@ -521,7 +521,7 @@ export default function SalarymanSimWidget() {
                 saveNow();
               }
             } else if (target?.interaction === "jobs") {
-              setPanel({ type: "jobs", title: "JOB BOARD" });
+              setPanel({ type: "jobs", title: "CLASSIFIEDS" });
             } else if (target?.interaction === "radio") {
               setRadioOn((v) => !v);
               setPanel({ type: "radio", title: STATION });

@@ -2454,5 +2454,13 @@
     "changes": [
       "SALARYMAN: lift crew takes the first jobs on the board"
     ]
+  },
+  {
+    "version": "v30.4",
+    "date": "2026-12-16",
+    "commitHash": "1b34b589a59f9fa6621fe041a0c8679832a7d70d",
+    "changes": [
+      "SALARYMAN: job board holds 6 jobs so players always have 4 free"
+    ]
   }
 ]

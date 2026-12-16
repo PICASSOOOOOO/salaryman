@@ -1,7 +1,7 @@
 /**
  * The work loop, basics only: Pablo Corp posts building jobs, the player takes one, it runs in real time,
  * and the wage is paid in fiat when it is done. NPCs and other employers build on this later.
- * The job board's official name is still to be given by the user.
+ * The job board is officially called CLASSIFIEDS (named by the user).
  */
 export type Job = { id: string; title: string; duty: string; wageFiat: number; minutes: number };
 
