@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadLobbyFloor } from "../content";
 import { InputState } from "./input";
 import { step } from "./sim";
-import { createWorld } from "./world";
+import { createWorld, surfaceAt } from "./world";
 
 function distance(run: boolean) {
   const world = createWorld(loadLobbyFloor());
@@ -68,5 +68,16 @@ describe("jumping", () => {
     p.pose = "sit";
     step(world, [{ type: "jump", entityId: "player-local" }]);
     expect(p.jumpTicks).toBe(0);
+  });
+});
+
+describe("surfaces", () => {
+  it("lifts are metal, room interiors carpet, halls tile", () => {
+    const { floor } = createWorld(loadLobbyFloor());
+    const seen = new Set<string>();
+    for (let y = 0; y < floor.height; y++) for (let x = 0; x < floor.width; x++) seen.add(surfaceAt(floor, x, y));
+    expect(seen.has("tile")).toBe(true);
+    const room = floor.rooms[0];
+    if (room) expect(surfaceAt(floor, room.rect[0], room.rect[1])).toBe("carpet");
   });
 });

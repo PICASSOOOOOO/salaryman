@@ -73,6 +73,19 @@ export function tileAt(floor: Floor, x: number, y: number): TileDef | undefined 
   return floor.tiles[floor.cells[y * floor.width + x]];
 }
 
+export type Surface = "tile" | "carpet" | "metal";
+
+/** What the ground is made of at a tile: lifts are metal, room interiors carpet, halls tile. */
+export function surfaceAt(floor: Floor, x: number, y: number): Surface {
+  const kind = tileAt(floor, x, y)?.kind;
+  if (kind === "elevator" || kind === "service_elevator") return "metal";
+  for (const room of floor.rooms) {
+    const [rx, ry, rw, rh] = room.rect;
+    if (x >= rx && y >= ry && x < rx + rw && y < ry + rh) return "carpet";
+  }
+  return "tile";
+}
+
 export function isWalkable(floor: Floor, x: number, y: number): boolean {
   const tile = tileAt(floor, x, y);
   return tile !== undefined && !tile.solid;

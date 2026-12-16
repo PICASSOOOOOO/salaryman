@@ -2269,5 +2269,14 @@
     "changes": [
       "SALARYMAN: sneaking (hold Ctrl or C: slow, quiet, crouched) and a seated pose"
     ]
+  },
+  {
+    "version": "v27.9",
+    "date": "2026-12-16",
+    "commitHash": "45b8d158a493652e1e811f422155e1c54bee8ac3",
+    "changes": [
+      "CLAUDE.md: sim notes from ASCII Fort (radio, generated audio)",
+      "SALARYMAN: jump (Space) with an airborne pose"
+    ]
   }
 ]

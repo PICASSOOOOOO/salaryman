@@ -59,7 +59,12 @@ export const sfx = {
   setMuted(value: boolean) { muted = value; },
   /** Wake the audio context from a user gesture. */
   unlock() { audio(); },
-  step() { noise(0.07, 0.22, 700 + Math.random() * 300); },
+  /** A footstep; the sound follows the ground: tile clicks, carpet thuds, metal rings. */
+  step(surface: "tile" | "carpet" | "metal" = "tile") {
+    if (surface === "carpet") noise(0.09, 0.16, 320 + Math.random() * 120);
+    else if (surface === "metal") { noise(0.05, 0.2, 2400 + Math.random() * 600); tone(260 + Math.random() * 40, 0.12, "triangle", 0.035); }
+    else { noise(0.04, 0.22, 1700 + Math.random() * 500); tone(140, 0.03, "square", 0.02); }
+  },
   click() { tone(660, 0.05, "square", 0.08); },
   /** One letter of speech: a tiny blip whose pitch follows the speaker. */
   blip(pitch = 1) { tone((300 + Math.random() * 90) * pitch, 0.04, "square", 0.045); },

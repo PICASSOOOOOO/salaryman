@@ -37,7 +37,7 @@ import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { meets, PLAYER_START_STATS } from "./data/stats";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
-import { createNpc, createWorld } from "./engine/world";
+import { createNpc, createWorld, surfaceAt } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
@@ -438,7 +438,7 @@ export default function SalarymanSimWidget() {
         const moved = events.some((event) => event.type === "moved" && event.entityId === PLAYER_ID);
         if (moved) {
           lastPlayerMoveTick.current = current.tick;
-          if (current.tick - lastStepSoundTick.current >= 14 && !current.entities.get(PLAYER_ID)?.sneaking) { lastStepSoundTick.current = current.tick; sfx.step(); }
+          if (current.tick - lastStepSoundTick.current >= 14 && !current.entities.get(PLAYER_ID)?.sneaking) { lastStepSoundTick.current = current.tick; const me = current.entities.get(PLAYER_ID); sfx.step(me ? surfaceAt(current.floor, Math.round(me.x), Math.round(me.y)) : "tile"); }
           if (current.tick - lastStaminaChangeTick.current >= (current.entities.get(PLAYER_ID)?.running ? TICKS_PER_QUARTER_SPENT / 2 : TICKS_PER_QUARTER_SPENT)) {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
             lastStaminaChangeTick.current = current.tick;
