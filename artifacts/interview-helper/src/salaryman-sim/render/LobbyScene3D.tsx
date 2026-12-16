@@ -635,6 +635,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       }
     }
     const wallM = mat(0x3c4150);
+    const glassM = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x0b3a48, emissiveIntensity: 0.6, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false });
+    const windowM = new THREE.MeshStandardMaterial({ color: 0x1a2a38, emissive: 0x6fb8ff, emissiveIntensity: 0.55, roughness: 0.1 });
     floorRows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         if (row[x] !== "#") continue;
@@ -642,6 +644,17 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const outer = x === 0 || y === 0 || x === row.length - 1 || y === H - 1;
         // tower floors: partitions are waist-high with a neon trim, so the suites read from above
         const low = propsRef.current.bright && !outer;
+        // shop fronts on the walkway are glass, full height; the street-side showrooms get a glass front too
+        const shopFront = (x === PLATE.walkX0 || x === PLATE.walkX1) && y > PLATE.frontWall && y < H - 1;
+        const showroom = south && (x < PLATE.walkX0 || x > PLATE.walkX1) && x > 0 && x < row.length - 1;
+        // lots of windows along every outer wall for light
+        const window_ = outer && !south && (y === 0 || x === 0 || x === row.length - 1) && ((y === 0 ? x : y) % 5 < 3) && (y === 0 || y > PLATE.backWall);
+        if (shopFront || showroom || window_) {
+          const g = box(1, WALL_H, shopFront ? 0.25 : 1, window_ ? windowM : glassM);
+          g.position.set(x + 0.5, WALL_H / 2, y + 0.5);
+          scene.add(g);
+          continue;
+        }
         const h = south ? 0.4 : low ? 1.5 : WALL_H;
         const w = box(1, h, 1, wallM);
         w.position.set(x + 0.5, h / 2, y + 0.5);
