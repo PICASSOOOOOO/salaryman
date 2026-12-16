@@ -3,7 +3,8 @@ import type { FloorData, SimProp } from "../engine/types";
 import { RADIO_TILE } from "./radio";
 import { SHADOW_TOWER } from "./shadow-tower";
 
-import { PLATE, coreMachines, makePlateRows, wallFixtures } from "./tower-floors";
+import { LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, unitGeom, wallFixtures } from "./tower-floors";
+import type { TowerFloorNpc } from "./tower-floors";
 import { CORE_BLOCKS, coreSprite, coreBlock } from "./core";
 
 /**
@@ -41,8 +42,17 @@ export const LOBBY_LAYOUT = { entranceY: ENTRANCE_Y, spawn: { x: MIDX, y: HEIGHT
 
 const wall = wallFixtures("01", PLATE.lobbyEdges);
 
+/** Shopfronts: a sign either side of every door ("for rent" on the empty units) and a keeper behind each counter. */
+const LOBBY_SIGNS: SimProp[] = Array.from({ length: 10 }, (_, i) => {
+  const u = unitGeom(i, PLATE.lobbyEdges);
+  const shop = LOBBY_SHOPS.find((l) => l.index === i);
+  const side = u.west ? "n" : "s";
+  return [-1, 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: u.doorX, y: u.doorY + dy, solid: true }));
+}).flat();
+
 const DECORATION_PROPS: SimProp[] = [
   ...floorFurnishing("01"),
+  ...LOBBY_SIGNS,
   ...wall.props,
   ...coreMachines("01"),
   // the street door: a security desk by it, plants either side
@@ -54,6 +64,12 @@ const DECORATION_PROPS: SimProp[] = [
   { id: "seating-bench-west", kind: "seating", sprite: "bench-west", x: 116, y: 142, solid: true },
   { id: "seating-bench-east", kind: "seating", sprite: "bench-east", x: 168, y: 142, solid: true },
 ];
+
+export const LOBBY_SHOP_NPCS: TowerFloorNpc[] = LOBBY_SHOPS.map((l) => {
+  const u = unitGeom(l.index, PLATE.lobbyEdges);
+  const keeperDepth = 27;
+  return { id: `shop:${l.id}`, displayName: l.name, x: u.west ? PLATE.walkX0 - keeperDepth : PLATE.walkX1 + keeperDepth, y: u.doorY, businessId: l.id, type: l.type, name: l.name };
+});
 
 function makeProps(): SimProp[] {
   const lobby = SHADOW_TOWER.floors.find((floor) => floor.id === "01");

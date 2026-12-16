@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadTowerFloor } from "../content";
-import { OPEN_TOWER_FLOOR_IDS, PLATE, buildTowerFloor } from "./tower-floors";
+import { OPEN_TOWER_FLOOR_IDS, MOVED_TO_LOBBY, PLATE, buildTowerFloor } from "./tower-floors";
 import { SHADOW_TOWER } from "./shadow-tower";
 import { isWalkable } from "../engine/world";
 import { BACK, coreBlock } from "./core";
@@ -33,7 +33,7 @@ describe("tower floors 02-07", () => {
   }
   it("seeds the approved rosters: 8 on floors 2-5 and 6 wait, vacant floor 7 has no shopkeepers", () => {
     for (const id of ["02", "03", "04", "05", "06"]) {
-      const expected = SHADOW_TOWER.businesses.filter((b) => b.slotId.startsWith(`${id}-`)).length;
+      const expected = SHADOW_TOWER.businesses.filter((b) => b.slotId.startsWith(`${id}-`) && !MOVED_TO_LOBBY.has(b.id)).length;
       expect(loadTowerFloor(id).npcs.length).toBe(expected);
     }
     expect(loadTowerFloor("07").npcs.length).toBe(0);

@@ -33,6 +33,20 @@ export const PLATE = {
 export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
 
+/**
+ * The lobby's units (index 0-4 west column north to south, 5-9 east). Occupied spaces sit toward the front, vacant ones toward the back;
+ * the two corner units by the street are showrooms. These shops moved down from the upper floors, whose old suites now stand vacant.
+ */
+export const LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: string; type: "shop" | "service" | "office" }> = [
+  { index: 4, id: "01-electronics", name: "Electronics", type: "shop" },
+  { index: 3, id: "01-banco-ombra", name: "Banco Ombra", type: "service" },
+  { index: 2, id: "01-pablo-corp-real-estate", name: "Shadow Space", type: "office" },
+  { index: 9, id: "01-furniture", name: "Furniture", type: "shop" },
+  { index: 8, id: "01-common-table-67", name: "Common Table 67", type: "shop" },
+];
+/** Businesses that now live in the lobby; their old suites upstairs are drawn vacant. */
+export const MOVED_TO_LOBBY: ReadonlySet<string> = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
+
 export type UnitGeom = { index: number; west: boolean; x0: number; x1: number; y0: number; y1: number; doorX: number; doorY: number };
 /** A unit's interior and its door on the walkway wall. Index 0-4 are the west column top to bottom, 5-9 the east column. */
 export function unitGeom(index: number, edges: readonly number[] = UPPER_EDGES): UnitGeom {
@@ -82,9 +96,10 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
     // restrooms are open to everyone; every other block is entered through a prop (elevator, stairs, keycard door)
     if (b.kind === "restroom") set(b.doorX, b.doorY, "+");
   }
-  if (!lobby) {
-    // shop counters just inside each door, with the keeper behind them
+  {
+    // shop counters just inside each door, with the keeper behind them (the lobby counters only where a shop stands)
     for (let i = 0; i < 10; i++) {
+      if (lobby && !LOBBY_SHOPS.some((l) => l.index === i)) continue;
       const u = unitGeom(i);
       const cx = u.west ? WALK_X0 - COUNTER_DEPTH : WALK_X1 + COUNTER_DEPTH;
       for (let y = u.doorY - COUNTER_HALF; y <= u.doorY + COUNTER_HALF; y++) set(cx, y, "R");
@@ -99,7 +114,8 @@ function unitInfo(floorId: string, index: number) {
   const g = unitGeom(index);
   const slotId = `${floorId}-${String(index + 1).padStart(2, "0")}`;
   const slot = SHADOW_TOWER.slots.find((s) => s.id === slotId);
-  const business = slot?.businessId ? SHADOW_TOWER.businesses.find((b) => b.id === slot.businessId) : undefined;
+  const found = slot?.businessId ? SHADOW_TOWER.businesses.find((b) => b.id === slot.businessId) : undefined;
+  const business = found && !MOVED_TO_LOBBY.has(found.id) ? found : undefined;
   return { ...g, slotId, business };
 }
 

@@ -2783,5 +2783,13 @@
     "changes": [
       "SALARYMAN: phone and desktop layouts for conversations (device detection)"
     ]
+  },
+  {
+    "version": "v35.1",
+    "date": "2026-12-16",
+    "commitHash": "772e85d7d29bdc84a46e7fdedf3a17719ad0764d",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

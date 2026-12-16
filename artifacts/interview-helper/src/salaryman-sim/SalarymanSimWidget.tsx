@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOBBY_SPRITES } from "./assets";
-import { LOBBY_FLOOR_DATA, LOBBY_NPCS } from "./data/lobby";
+import { LOBBY_FLOOR_DATA, LOBBY_NPCS, LOBBY_SHOP_NPCS } from "./data/lobby";
 import { challengeBonus, challengeFor, difficultyFor, needsChallenge, type Challenge } from "./data/challenges";
 import { TerminalChallenge } from "./ui/TerminalChallenge";
 import { TIP_FIAT, toruDance, whereToru } from "./data/toru";
@@ -184,7 +184,7 @@ export default function SalarymanSimWidget() {
   const bedRef = useRef(saved?.bed ?? null);
   const wakeInBedRef = useRef(!!saved?.bed);
   const { floor, floorData, floorNpcs } = useMemo(() => {
-    if (floorId === "01") return { floor: loadLobbyFloor(), floorData: LOBBY_FLOOR_DATA, floorNpcs: [] };
+    if (floorId === "01") return { floor: loadLobbyFloor(), floorData: LOBBY_FLOOR_DATA, floorNpcs: LOBBY_SHOP_NPCS };
     const t = loadTowerFloor(floorId);
     return { floor: t.floor, floorData: t.data, floorNpcs: t.npcs };
   }, [floorId]);
@@ -656,7 +656,7 @@ export default function SalarymanSimWidget() {
             const target = current.entities.get(interaction.targetId);
             if (target) {
               const shop = floorNpcs.find((n) => n.id === target.id);
-              if (shop?.businessId.endsWith("pablo-corp-real-estate")) setPanel({ type: "realestate", title: "PABLO CORP REAL ESTATE" });
+              if (shop?.businessId.endsWith("pablo-corp-real-estate")) setPanel({ type: "realestate", title: "SHADOW SPACE" });
               else if (shop) {
                 const who = counterPerson(shop.businessId, new Date().getHours());
                 if (who) registerPortrait(who.id, who.face);
