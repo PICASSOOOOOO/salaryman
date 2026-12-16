@@ -152,6 +152,9 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const pillow = box(0.9, 0.18, 0.5, mat(0xe8e2d0, 0x3a3830, 0.4));
     pillow.position.set(0, 0.7, -0.8);
     g.add(pillow);
+  } else if (k === "briefcase-floor") {
+    const bag = box(0.7, 0.5, 0.18, mat(0x5a3418, 0x1a0c04, 0.4)); bag.position.y = 0.25; g.add(bag);
+    const handle = box(0.3, 0.06, 0.06, mat(0x2a1a0c)); handle.position.y = 0.55; g.add(handle);
   } else if (k === "toilet") {
     // a stall: partitions either side, a white bowl and tank
     for (const sx of [-1.4, 1.4]) { const wall = box(0.08, 1.9, 2.2, mat(0x5a6070)); wall.position.set(sx, 0.95, 0.6); g.add(wall); }
@@ -383,8 +386,8 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   // wall machines (cash machine, vending machine, payphone) face away from the wall, into the room
   // walkway-wall machines face into the room; machines on the elevator banks face out to the ring walkway
   if (/^(atm|vending|payphone)/.test(k)) {
-    const coreSide = o.x > 85 && o.x < 157;
-    g.rotation.y = coreSide ? (o.x < 120 ? -Math.PI / 2 : Math.PI / 2) : o.x < 120 ? Math.PI / 2 : -Math.PI / 2;
+    const coreSide = o.x > 81 && o.x < 149;
+    g.rotation.y = coreSide ? (o.x < 114 ? -Math.PI / 2 : Math.PI / 2) : o.x < 114 ? Math.PI / 2 : -Math.PI / 2;
   }
   const westLift = k.startsWith("elevator-w-");
   if (westLift) g.rotation.y = Math.PI / 2;
@@ -411,8 +414,8 @@ export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: 
 // 1983 Tokyo office swag: big boxy double-breasted suits in olive, tan and gray, pale shirts, striped ties with a pin
 export const LOOKS: Record<string, Look> = {
   // the hero is a poor worker: one cheap, worn gray suit, a dingy shirt, a dull plain tie, an old briefcase
-  boy: { suit: 0x1b2540, shirt: 0xd8d4c4, hair: 0x1c1a1a, skin: 0xd9a882, tie: 0x3a4058, hairStyle: "slick", briefcase: true },
-  girl: { suit: 0x1f2444, shirt: 0xe6e0d0, hair: 0x1c1418, skin: 0xe2b394, hairStyle: "bob", skirt: true, purse: true, wide: 1.0 },
+  boy: { suit: 0x1b2540, shirt: 0xd8d4c4, hair: 0x1c1a1a, skin: 0xd9a882, tie: 0x3a4058, hairStyle: "slick", briefcase: false },
+  girl: { suit: 0x1f2444, shirt: 0xe6e0d0, hair: 0x1c1418, skin: 0xe2b394, hairStyle: "bob", skirt: true, purse: false, wide: 1.0 },
   // made, not born: pale cool skin, a dark plain suit, a single cyan line at the throat
   replicant: { suit: 0x141c30, shirt: 0xcfd6dc, hair: 0x0e1216, skin: 0xc6ced4, tie: 0x16c6e0, hairStyle: "crop" },
   receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, tie: 0xff7a59, hairStyle: "bob", skirt: true },
@@ -722,8 +725,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         edge.position.set(W / 2 + dx, 0.03, 18);
         scene.add(edge);
       }
-      for (const z of [109.6, 131.4]) {
-        const inlay = box(32, 0.03, 0.12, mat(0x000000, NEON.cyan, 2));
+      for (const z of [104.1, 124.8]) {
+        const inlay = box(30, 0.03, 0.12, mat(0x000000, NEON.cyan, 2));
         inlay.position.set(W / 2, 0.03, z);
         scene.add(inlay);
       }

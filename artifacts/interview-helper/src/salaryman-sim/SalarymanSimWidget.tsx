@@ -801,6 +801,15 @@ export default function SalarymanSimWidget() {
               if (key) { setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash("BOTTLE REFILLED"); }
               else if (Date.now() - lastSipAt < 600000) flash("YOU ARE NOT THIRSTY");
               else { lastSipAt = Date.now(); staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 1); setStamina(staminaRef.current); sfx.rest(); flash("A SIP OF WATER · +¼ HEART"); }
+            } else if (target?.interaction === "pickup") {
+              const pk = pocketRef.current;
+              if (pk.secondary && pk.primary) { sfx.deny(); flash("POCKETS FULL"); }
+              else {
+                setPocketItems(pk.secondary ? { ...pk, primary: "BRIEFCASE" } : { ...pk, secondary: "BRIEFCASE" });
+                current.props.delete(target.id);
+                sfx.coin();
+                flash("BRIEFCASE · IN YOUR POCKETS");
+              }
             } else if (target?.interaction === "toilet") {
               // a real break: five minutes in the stall, a heart back at the end (less if you leave early)
               const until = Date.now() + TOILET_BREAK_MS;

@@ -3007,5 +3007,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v37.9",
+    "date": "2026-12-16",
+    "commitHash": "0f56383bf32f4a8ccd7a988ab821b89a7b20cc7f",
+    "changes": [
+      "SALARYMAN: plain PCF shadows (the soft kind is deprecated)"
+    ]
   }
 ]

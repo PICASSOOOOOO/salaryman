@@ -13,14 +13,14 @@ export const setPaintLevel = (l: PaintLevel) => { currentPaint = l; };
 export const getPaintMix = () => PAINT_MIX[currentPaint];
 
 export const SIM_SETTINGS_KEY = "salaryman.sim.settings";
-export const DEFAULT_SIM_SETTINGS: SimSettings = { muted: false, paint: 1, fps: true };
+export const DEFAULT_SIM_SETTINGS: SimSettings = { muted: false, paint: 1, fps: false };
 
 export function loadSimSettings(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): SimSettings {
   try {
     const raw = storage?.getItem(SIM_SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SIM_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<SimSettings>;
-    return { muted: parsed.muted === true, paint: parsed.paint === 0 || parsed.paint === 2 ? parsed.paint : 1, fps: parsed.fps !== false };
+    return { muted: parsed.muted === true, paint: parsed.paint === 0 || parsed.paint === 2 ? parsed.paint : 1, fps: parsed.fps === true };
   } catch {
     return { ...DEFAULT_SIM_SETTINGS };
   }

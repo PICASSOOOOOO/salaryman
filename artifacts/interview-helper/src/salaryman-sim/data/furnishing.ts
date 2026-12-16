@@ -13,34 +13,34 @@ export const TOILET_QUARTERS = 4;
 export function floorFurnishing(floorId: string): SimProp[] {
   const p = (id: string, kind: string, sprite: string, x: number, y: number, solid = true, interaction?: SimProp["interaction"]): SimProp => ({ id: `${id}-${floorId}`, kind, sprite, x, y, solid, ...(interaction ? { interaction } : {}) });
   const out: SimProp[] = [];
-  for (const x of [84, 156]) out.push(p(`sofa-n-${x}`, "seating", "sofa-north", x, BACK.wall2 + 34));
-  for (const x of [84, 156]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 170));
-  for (const x of [74, 167]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 121, true, "cooler"));
-  for (const x of [71, 170]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 236));
-  out.push(p("directory", "directory", "directory-board", 93, BACK.wall2 + 6, true, "directory"));
-  out.push(p("table-n", "table", "table-low", 149, BACK.wall2 + 6));
+  for (const x of [80, 148]) out.push(p(`sofa-n-${x}`, "seating", "sofa-north", x, BACK.wall2 + 32));
+  for (const x of [80, 148]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 161));
+  for (const x of [70, 159]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 115, true, "cooler"));
+  for (const x of [67, 161]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 224));
+  out.push(p("directory", "directory", "directory-board", 88, BACK.wall2 + 6, true, "directory"));
+  out.push(p("table-n", "table", "table-low", 142, BACK.wall2 + 6));
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));
   // decor to break up the white floor: patterned rugs under the lounges and around the elevators, long planters of
   // greenery down the walkway, and neon floor inlays along the shop fronts (rugs and inlays are flat: you walk over them)
   const rug = (id: string, color: string, x: number, y: number, w: number, h: number) => out.push(p(id, "rug", `rug-${color}-${w}x${h}`, x, y, false));
-  rug("rug-lounge-nw", "garnet", 84, BACK.wall2 + 34, 14, 9);
-  rug("rug-lounge-ne", "teal", 156, BACK.wall2 + 34, 14, 9);
-  rug("rug-lounge-sw", "plum", 84, 170, 14, 9);
-  rug("rug-lounge-se", "amber", 156, 170, 14, 9);
-  rug("rug-core-n", "indigo", 120, 102, 34, 8);
-  rug("rug-core-s", "indigo", 120, 140, 34, 8);
-  for (const y of [55, 88, 152, 190, 222]) {
-    out.push(p(`planter-w-${y}`, "planter", "planter-long", 92, y));
-    out.push(p(`planter-e-${y}`, "planter", "planter-long", 148, y));
+  rug("rug-lounge-nw", "garnet", 80, BACK.wall2 + 32, 14, 9);
+  rug("rug-lounge-ne", "teal", 148, BACK.wall2 + 32, 14, 9);
+  rug("rug-lounge-sw", "plum", 80, 161, 14, 9);
+  rug("rug-lounge-se", "amber", 148, 161, 14, 9);
+  rug("rug-core-n", "indigo", 114, 97, 32, 8);
+  rug("rug-core-s", "indigo", 114, 133, 32, 8);
+  for (const y of [52, 84, 144, 180, 211]) {
+    out.push(p(`planter-w-${y}`, "planter", "planter-long", 87, y));
+    out.push(p(`planter-e-${y}`, "planter", "planter-long", 141, y));
   }
-  for (const x of [66, 175]) out.push(p(`inlay-${x}`, "inlay", x < 120 ? "inlay-magenta" : "inlay-cyan", x, 139, false));
+  for (const x of [63, 166]) out.push(p(`inlay-${x}`, "inlay", x < 114 ? "inlay-magenta" : "inlay-cyan", x, 132, false));
   // the halls are named, like streets: signs hang from the ceiling so nobody gets lost on a floor this big
   const hall = (word: string, x: number, y: number, k: number) => out.push(p(`hallsign-${word}-${k}`, "sign", `hallsign-${word}`, x, y, false));
-  hall("north", 120, BACK.wall2 + 12, 0);
-  hall("north", 98, BACK.wall2 + 22, 1); hall("north", 142, BACK.wall2 + 22, 2);
-  for (const [k, y] of [70, 120, 165, 205].entries()) { hall("west", 72, y, k); hall("east", 169, y, k); }
-  hall("south", 120, 160, 0); hall("south", 100, 215, 1); hall("south", 140, 215, 2);
+  hall("north", 114, BACK.wall2 + 11, 0);
+  hall("north", 93, BACK.wall2 + 21, 1); hall("north", 135, BACK.wall2 + 21, 2);
+  for (const [k, y] of [66, 114, 157, 195].entries()) { hall("west", 68, y, k); hall("east", 161, y, k); }
+  hall("south", 114, 152, 0); hall("south", 95, 204, 1); hall("south", 133, 204, 2);
   // restrooms: a row of stalls along the back wall and sinks by the door. A stall is a real break (see TOILET_BREAK_MS).
   for (const id of ["restroom-n", "restroom-s"]) {
     const b = coreBlock(id);

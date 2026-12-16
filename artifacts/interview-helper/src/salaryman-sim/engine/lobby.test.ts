@@ -30,7 +30,7 @@ describe("Floor 1 lobby runtime", () => {
     ]));
     expect(new Set(props.map(({ id }) => id)).size).toBe(props.length);
     expect(props.every(({ sprite }) => Boolean(sprite))).toBe(true);
-    expect(props.every(({ sprite }) => sprite in LOBBY_SPRITES || sprite.startsWith("elevator-w-") || sprite.startsWith("shopsign-") || sprite.startsWith("bladesign-") || sprite.startsWith("slidedoor") || sprite === "toilet" || sprite === "sink" || /^(rug|planter|inlay|hallsign)-/.test(sprite))).toBe(true);
+    expect(props.every(({ sprite }) => sprite in LOBBY_SPRITES || sprite.startsWith("elevator-w-") || sprite.startsWith("shopsign-") || sprite.startsWith("bladesign-") || sprite.startsWith("slidedoor") || sprite === "toilet" || sprite === "sink" || sprite === "briefcase-floor" || /^(rug|planter|inlay|hallsign)-/.test(sprite))).toBe(true);
     expect(props.every(({ x, y }) => x >= 0 && y >= 0 && x < floor.width && y < floor.height)).toBe(true);
     const world = createWorld(floor);
     const elevator = world.props.get("E1")!;
@@ -83,14 +83,14 @@ describe("Floor 1 lobby runtime", () => {
     expect([...world.entities.values()].find(({ id }) => id === "player-local")?.character).toBeUndefined();
 
     const player = world.entities.get("player-local")!;
-    player.x = 119;
+    player.x = 113;
     player.y = LOBBY_LAYOUT.entranceY - 1;
     player.facing = "s";
     // the entrance doors slide open by themselves when you walk up, and close once you walk away
     expect(step(world, [])).toContainEqual({ type: "door-toggled", propId: "entrance-door-left", open: true });
     expect(world.props.get("entrance-door-left")?.solid).toBe(false);
-    player.x = 120;
-    player.y = 210;
+    player.x = 114;
+    player.y = 200;
     step(world, []);
     expect(world.props.get("entrance-door-left")?.solid).toBe(true);
   });
@@ -127,8 +127,8 @@ describe("Floor 1 lobby runtime", () => {
   it("sitting on a lobby bench is resting, not working", () => {
     const world = createWorld(loadLobbyFloor());
     const player = world.entities.get("player-local")!;
-    player.x = 99;
-    player.y = 120;
+    player.x = 94;
+    player.y = 114;
     player.facing = "s";
     step(world, [{ type: "interact", entityId: player.id }]);
     expect(player.pose).toBe("sit");

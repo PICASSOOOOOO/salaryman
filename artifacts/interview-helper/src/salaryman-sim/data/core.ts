@@ -10,10 +10,10 @@
  * back. Blocks share their walls; a block's "front" wall is the one on the aisle.
  */
 export const CORE = {
-  y0: 111,
+  y0: 105,
   pitch: 6,
-  west: { back: 107, front: 112 },
-  east: { front: 129, back: 134 },
+  west: { back: 102, front: 107 },
+  east: { front: 122, back: 127 },
 } as const;
 export const CORE_Y1 = CORE.y0 + 3 * CORE.pitch;
 
@@ -31,19 +31,19 @@ export type CoreBlock = {
 };
 
 /** The back strip: rooms against the north wall, doors opening south onto the back corridor. */
-export const BACK = { wall1: 22, wall2: 37, corridorY0: 23, corridorY1: 36, openX0: 109, openX1: 133 } as const;
+export const BACK = { wall1: 21, wall2: 35, corridorY0: 22, corridorY1: 34, openX0: 104, openX1: 126 } as const;
 // left to right, as on the approved plan: STAIRS · SERVICE ELEV 1 · HOMMES · FEMMES · SERVICE ELEV 2 · STAIRS
 // (the risers and a storeroom fill the gaps between them, behind keycard doors)
 const BACK_ROOMS: Array<[string, CoreKind, "n" | "s", number, number, boolean]> = [
-  ["stairwell-1", "stairwell", "n", 0, 34, false],
-  ["power-riser", "power_riser", "n", 34, 41, true],
-  ["service-elevator", "service_elevator", "n", 41, 78, true],
-  ["restroom-n", "restroom", "n", 78, 114, false],
-  ["storage-n", "storage", "n", 114, 128, true],
-  ["restroom-s", "restroom", "s", 128, 163, false],
-  ["service-elevator-2", "service_elevator", "s", 163, 201, true],
-  ["water-riser", "water_riser", "s", 201, 207, true],
-  ["stairwell-2", "stairwell", "s", 207, 240, false],
+  ["stairwell-1", "stairwell", "n", 0, 32, false],
+  ["power-riser", "power_riser", "n", 32, 39, true],
+  ["service-elevator", "service_elevator", "n", 39, 74, true],
+  ["restroom-n", "restroom", "n", 74, 108, false],
+  ["storage-n", "storage", "n", 108, 122, true],
+  ["restroom-s", "restroom", "s", 122, 155, false],
+  ["service-elevator-2", "service_elevator", "s", 155, 191, true],
+  ["water-riser", "water_riser", "s", 191, 197, true],
+  ["stairwell-2", "stairwell", "s", 197, 228, false],
 ];
 
 /** Elevator banks: side "n" is the west bank (doors face east), side "s" the east bank (doors face west). */

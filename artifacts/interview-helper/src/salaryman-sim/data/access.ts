@@ -9,7 +9,7 @@ import { chainOf } from "./roster";
 import { isAsleep, isWorking } from "./lives";
 
 /** The manager's private office sits at the back of the shop, centred behind the counter. The shift lead's desk is right outside its door, so the crew stays together and the floor space is shared. */
-export const OFFICE = { dx: -10, width: 18, depth: 12 } as const;
+export const OFFICE = { dx: -9, width: 16, depth: 11 } as const;
 export const officeDoorId = (unitId: string) => `office-${unitId}`;
 export const officeOwnerId = (unitId: string) => `npc:${unitId}:manager`;
 

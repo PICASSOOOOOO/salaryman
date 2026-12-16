@@ -6,8 +6,8 @@ describe("rooms are their own scenes", () => {
   it("a unit, the walkway, the corridor and a doorway are different rooms", () => {
     const unit = roomAt(40, 85);
     expect(unit.x1).toBe(PLATE.walkX0);
-    expect(roomAt(120, 195).id).toBe("walkway");
-    expect(roomAt(120, 30).id).toBe("corridor");
+    expect(roomAt(114, 185).id).toBe("walkway");
+    expect(roomAt(114, 28).id).toBe("corridor");
     expect(roomAt(PLATE.walkX0, 62).id.endsWith("-door")).toBe(true);
   });
   it("two units are separate; one unit is one room", () => {

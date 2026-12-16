@@ -11,28 +11,28 @@ import { floorFurnishing } from "./furnishing";
  * an east-west hallway running through it, four suites on each side.
  * Shops are found by walking: the Tower has no directory.
  */
-// A square building, 241 x 241 (shrunk twice by 15%, Dec 16, so the clinic, hostel and shops are a short walk from the elevators), the elevator core dead center. Entrance on the south wall.
+// A square building, 229 x 229 (shrunk 15%, 15% and 5%, Dec 16, so the clinic, hostel and shops are a short walk from the elevators), the elevator core dead center. Entrance on the south wall.
 // West and east columns of long, shallow units whose long side faces the walkway; the back strip
 // (stairwells, service elevators, restrooms) sits against the north wall behind a corridor.
 // Walls between units are one tile thin.
-const W = 241;
-const H = 241;
-const WALK_X0 = 63;   // west units' walkway wall
-const WALK_X1 = 178;  // east units' walkway wall
-const LOBBY_EDGES = [37, 70, 104, 138, 172, 240] as const;  // every floor: four equal units and a large corner unit a side (a showroom in the lobby, a big office above)
+const W = 229;
+const H = 229;
+const WALK_X0 = 60;   // west units' walkway wall
+const WALK_X1 = 169;  // east units' walkway wall
+const LOBBY_EDGES = [35, 66, 99, 131, 163, 228] as const;  // every floor: four equal units and a large corner unit a side (a showroom in the lobby, a big office above)
 // the lower floors (02-07) split the same plate into more, smaller suites: seven a side. Higher floors keep the lobby plan, ten suites.
-const UPPER_EDGES = [37, 66, 95, 124, 153, 182, 211, 240] as const;
+const UPPER_EDGES = [35, 63, 90, 118, 145, 173, 200, 228] as const;
 export const HIGH_EDGES = LOBBY_EDGES;
 /** Suites a floor holds with a given set of edges: one column each side. */
 export const suitesFor = (edges: readonly number[]) => 2 * (edges.length - 1);
 /** On the ten-suite plan (lobby and high floors) the corner showrooms reach further in than the walkway wall. */
-const SHOW_X0 = 82;
-const SHOW_X1 = 159;
+const SHOW_X0 = 78;
+const SHOW_X1 = 151;
 /** Shop doorways are wide: five tiles of sliding glass, not an office door. */
 export const DOOR_HALF = 2;
-const COUNTER_DEPTH = 18;
-const KEEPER_DEPTH = 23;
-const COUNTER_HALF = 9;
+const COUNTER_DEPTH = 17;
+const KEEPER_DEPTH = 22;
+const COUNTER_HALF = 8;
 
 export const PLATE = {
   width: W, height: H, walkX0: WALK_X0, walkX1: WALK_X1, showX0: SHOW_X0, showX1: SHOW_X1,
@@ -218,8 +218,10 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
     }
     if (u.business?.name === "Hostel") {
       // two free-trial beds at the back of the hostel
-      for (const dy of [-8, 8]) {
+      for (const dy of [-7, 7]) {
         props.push({ id: `bed-${u.slotId}-${dy}`, kind: "bed", sprite: "bed-hostel", x: u.west ? 4 : W - 5, y: u.doorY + dy, solid: true, interaction: "sleep" });
+        // your briefcase waits beside the bed (pick it up and it goes in a POCKETS slot)
+        if (dy < 0) props.push({ id: `briefcase-${u.slotId}`, kind: "item", sprite: "briefcase-floor", x: u.west ? 7 : W - 8, y: u.doorY + dy, solid: true, interaction: "pickup" });
       }
     }
     if (u.business) {

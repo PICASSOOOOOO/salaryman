@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { perf } from "../settings";
 
-/** Small amber frame-rate readout, top left. Turned on and off in TERMINAL LINK, GRAPHICS. */
+/** Frame-rate readout on a black chip, top right beside the terminal button (off by default). Turned on and off in TERMINAL LINK, GRAPHICS. */
 export function FpsMeter() {
   const [fps, setFps] = useState(0);
   useEffect(() => {
@@ -10,7 +10,7 @@ export function FpsMeter() {
   }, []);
   const color = fps >= 50 ? "#9be38d" : fps >= 30 ? "#ffb347" : "#ff6b5a";
   return (
-    <div data-testid="text-fps" className="pointer-events-none absolute left-2 top-2 z-20 font-mono text-[11px] tracking-[0.2em]" style={{ color, textShadow: "0 0 4px #000, 0 0 2px #000", backgroundColor: "transparent" }}>
+    <div data-testid="text-fps" className="pointer-events-none absolute right-16 top-4 z-20 px-2 py-1 font-mono text-[13px] font-semibold tracking-[0.15em] sm:right-20" style={{ color, background: "#000", border: "1px solid #6b5433" }}>
       {fps} FPS
     </div>
   );

@@ -8,7 +8,7 @@ import { rentableSlots } from "./lease";
 import { sameRoom } from "./rooms";
 
 /** The radio device: its floor and tile. Music only plays from here, and gets quieter with distance. */
-export const RADIO_TILE = { floorId: "01", x: 159, y: 121 } as const;
+export const RADIO_TILE = { floorId: "01", x: 151, y: 115 } as const;
 export const RADIO_RANGE = 60;
 
 /** 0 to 1: how loud the radio sounds to a listener. Silent on other floors and past its range. */
