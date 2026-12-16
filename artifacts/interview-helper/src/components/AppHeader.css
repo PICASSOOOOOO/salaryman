@@ -427,9 +427,11 @@
   font-size: 1.15rem;
   font-weight: 700;
   line-height: 1;
+  /* the fiat sign is a lowercase ƒ: the button's uppercase styling must not turn it into Ƒ */
+  text-transform: none !important;
 }
 
-/* The Ƒ and settings buttons stay visible on phones (icon only). */
+/* The ƒ and settings buttons stay visible on phones (icon only). */
 .start-work-button.start-work-button--icon > svg:last-of-type {
   display: block;
 }

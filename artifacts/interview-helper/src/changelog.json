@@ -3400,5 +3400,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v42.8",
+    "date": "2026-12-16",
+    "commitHash": "63c7cc808630296af69064b4583b6230a94970e3",
+    "changes": [
+      "SALARYMAN: staff testing grant raised to ƒ60,000 (+ƒ50,000 top-up)"
+    ]
   }
 ]
