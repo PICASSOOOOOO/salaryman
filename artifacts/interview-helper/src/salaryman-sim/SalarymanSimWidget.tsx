@@ -24,6 +24,7 @@ function canUseWebGL(): boolean {
 }
 const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
 import { LobbyHud } from "./ui/LobbyHud";
+import type { RadarPoi } from "./ui/Radar";
 import { CORE, CORE_BLOCKS, CORE_Y1, LIFT_LOBBY, carExit } from "./data/core";
 import { SimControls } from "./ui/SimControls";
 import { SimMenu } from "./ui/SimMenu";
@@ -191,6 +192,19 @@ export default function SalarymanSimWidget() {
     const t = loadTowerFloor(floorId);
     return { floor: t.floor, floorData: t.data, floorNpcs: t.npcs };
   }, [floorId]);
+  /** What the radar marks on this floor: exits (elevators, stairs, the street doors) and every business door. */
+  const radarPois = useMemo((): RadarPoi[] => {
+    const out: RadarPoi[] = [];
+    for (const p of floorData.props ?? []) {
+      if (p.interaction === "lift") out.push({ x: p.x, y: p.y, kind: "elevator", label: p.id.startsWith("lift-e") || /^E\d/.test(p.id) ? undefined : "SVC" });
+      else if (p.interaction === "stairs") out.push({ x: p.x, y: p.y, kind: "stairs", label: "STAIRS" });
+      else if (p.id === "entrance-door-left") out.push({ x: p.x, y: p.y, kind: "entrance", label: "STREET" });
+      else if (p.interaction === "forrent" && p.id.endsWith("--3")) out.push({ x: p.x, y: p.y, kind: "vacant", label: "FOR RENT" });
+      else if (p.interaction === "atm" || p.interaction === "vending" || p.interaction === "payphone") out.push({ x: p.x, y: p.y, kind: "machine" });
+    }
+    for (const n of floorNpcs) out.push({ x: n.x, y: n.y, kind: n.type === "shop" ? "shop" : n.type === "office" ? "office" : "service", label: n.name.toUpperCase().slice(0, 14) });
+    return out;
+  }, [floorData, floorNpcs]);
   const [identity, setIdentity] = useState<PlayerCharacter | null>(saved?.character ?? null);
   const [origin, setOrigin] = useState<Origin>(saved?.origin ?? DEFAULT_ORIGIN);
   const originRef = useRef(origin);
@@ -1221,6 +1235,9 @@ export default function SalarymanSimWidget() {
         phonePlan={access.plan}
         onPlaceCall={placeCall}
         towerMap={towerMap}
+        onToggleMap={() => setTowerMap((v) => !v)}
+        radarPois={radarPois}
+        radarPeople={(snapshot?.npcs ?? []).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
         identity={{ creditScore, goldOz: goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}

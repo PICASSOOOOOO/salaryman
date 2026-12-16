@@ -7,6 +7,7 @@ import { StatusBoard } from "./TerminalLink";
 import { AsciiFrame } from "./AsciiFrame";
 import { PAYPHONE_CALL_FIAT } from "../data/staff";
 import { Compass } from "./Compass";
+import { Radar, type RadarPerson, type RadarPoi } from "./Radar";
 import { DirectoryPanel } from "./Directory";
 import { CORE, CORE_Y1 } from "../data/core";
 import { isOpenTowerFloor } from "../data/tower-floors";
@@ -37,6 +38,9 @@ const VENDING_ITEMS = [
 ] as const;
 
 type LobbyHudProps = {
+  radarPois?: readonly RadarPoi[];
+  radarPeople?: readonly RadarPerson[];
+  onToggleMap?: () => void;
   onSkipLine?: () => void;
   viewQuarter?: number;
   facing?: "n" | "s" | "e" | "w";
@@ -282,20 +286,23 @@ function TowerSide({ floors, basements, currentFloorId, people = [] }: { floors:
         const under = i >= groundIndex;
         return (
           <g key={floor.id}>
-            <rect x="10" y={y} width="24" height={rowH - 1} fill={here ? "rgba(255,179,71,.35)" : under ? "rgba(60,50,40,.55)" : "rgba(93,210,117,.10)"} stroke={here ? "#fff0c6" : under ? "rgba(168,124,60,.5)" : "rgba(93,210,117,.5)"} strokeWidth={here ? 1.2 : 0.6} />
-            {[14, 20, 26, 30].map((wx) => <rect key={wx} x={wx} y={y + 1.5} width="2.4" height={Math.max(1.2, rowH - 4)} fill={here ? "#ffb347" : floor.id === "01" || isOpenTowerFloor(floor.id) ? "rgba(130,219,147,.45)" : "rgba(60,60,60,.5)"} />)}
+            <rect x="10" y={y} width="24" height={rowH - 1} fill={here ? "rgba(255,255,255,.32)" : under ? "rgba(40,40,40,.6)" : "rgba(255,255,255,.06)"} stroke={here ? "#ffffff" : under ? "rgba(150,150,150,.45)" : "rgba(255,255,255,.4)"} strokeWidth={here ? 1.2 : 0.6} />
+            {[14, 20, 26, 30].map((wx) => <rect key={wx} x={wx} y={y + 1.5} width="2.4" height={Math.max(1.2, rowH - 4)} fill={here ? "#ffffff" : floor.id === "01" || isOpenTowerFloor(floor.id) ? "rgba(255,255,255,.45)" : "rgba(80,80,80,.5)"} />)}
             {here && people.map((p, k) => <circle key={k} cx={11 + p.x * 22} cy={y + rowH / 2} r={p.you ? 1.6 : 0.9} fill={p.you ? "#ffffff" : "#00e5ff"}>{p.you && <animate attributeName="opacity" values="1;0.35;1" dur="1.4s" repeatCount="indefinite" />}</circle>)}
-            {here && <path d={`M2 ${y + rowH / 2 - 3}l6 3-6 3z`} fill="#fff0c6" />}
+            {here && <path d={`M2 ${y + rowH / 2 - 3}l6 3-6 3z`} fill="#ffffff" />}
           </g>
         );
       })}
-      <path d={`M4 ${2 + groundIndex * rowH - 0.5}h34`} stroke="#82db93" strokeWidth="0.8" strokeDasharray="2 1.5" />
+      <path d={`M4 ${2 + groundIndex * rowH - 0.5}h34`} stroke="#35ff6a" strokeWidth="0.8" strokeDasharray="2 1.5" />
     </svg>
   );
 }
 
 export function LobbyHud({
   towerMap = false,
+  radarPois = [],
+  radarPeople = [],
+  onToggleMap,
   phonePlan = false,
   onPlaceCall,
   timeLabel,
@@ -424,13 +431,10 @@ export function LobbyHud({
 
       <Compass viewQuarter={viewQuarter} facing={facing} className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2" />
       {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
-      {towerMap && !fiatOpen && <div
-        data-testid="panel-tower-side"
-        className="pointer-events-none absolute left-2 z-10"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)", background: "#000", border: "1px solid #ffb347", padding: 3 }}
-      >
-        <TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />
-      </div>}
+      {!fiatOpen && !(panel && panel.type === "dialogue") && (
+        <Radar px={playerX} py={playerY} pois={radarPois} people={radarPeople} expanded={towerMap} onToggle={() => onToggleMap?.()}
+          tower={<TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />} />
+      )}
 
       {panel?.type === "dialogue" && (
         <DialogueScene title={panel.title} portrait={panel.portrait} mood={panel.mood} typedText={typedText} fullText={panel.script} onSkip={onSkipLine} replies={panel.replies} stats={stats} onReply={onReply} onClose={onClosePanel} />
