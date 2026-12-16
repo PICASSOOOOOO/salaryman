@@ -16,13 +16,14 @@ export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, b
   const slots: (string | null)[] = [pockets.primary, pockets.secondary, ...(briefcase ? extra : [])];
   const [tab, setTab] = useState<"case" | "body">(initialTab);
   return (
-    <AsciiFrame modal title="SUITCASE" onClose={onClose} testId="panel-suitcase" className="absolute bottom-28 right-3 z-30 max-h-[60vh] w-[min(320px,calc(100vw-24px))] overflow-y-auto text-left">
+    // opened for BODY & STATS it is just the body (titled BODY, no tabs); from the case button it is the SUITCASE
+    <AsciiFrame modal title={initialTab === "body" ? "BODY" : "SUITCASE"} onClose={onClose} testId="panel-suitcase" className="absolute bottom-28 right-3 z-30 max-h-[60vh] w-[min(320px,calc(100vw-24px))] overflow-y-auto text-left">
       <div className="space-y-3 font-mono text-xs">
-        <div className="flex gap-2">
+        {initialTab !== "body" && <div className="flex gap-2">
           {(["case", "body"] as const).map((t) => (
             <button key={t} type="button" data-testid={`tab-${t}`} className="flex-1 py-1 tracking-[0.25em]" style={{ ...btn, borderColor: tab === t ? amber : "#3a2c18" }} onClick={() => setTab(t)}>{t === "case" ? "CASE" : "BODY"}</button>
           ))}
-        </div>
+        </div>}
         {tab === "body" ? <>
           {xp && (
             <div className="space-y-1" data-testid="panel-level">

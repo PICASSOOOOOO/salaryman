@@ -21,6 +21,7 @@ import type { Expression } from "../data/portraits";
 import type { StatKey, Stats } from "../data/stats";
 import { DialogueScene } from "./DialogueScene";
 import { IV_FIAT, IV_SECONDS, MEDICINE } from "../data/medicine";
+import { tradeFor } from "../data/trades";
 import type { TowerBasement, TowerFloor } from "../engine/types";
 
 export type LobbyPanel =
@@ -35,6 +36,7 @@ export type LobbyPanel =
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
   | { type: "medicine"; title: string }
+  | { type: "shop"; title: string; shop: string }
   | { type: "payphone"; title: string };
 
 const VENDING_ITEMS = [
@@ -111,6 +113,7 @@ type LobbyHudProps = {
   onWithdraw: (amount?: number) => void;
   onBuyVendingItem: (itemId: string, price: number) => void;
   onBuyMedicine?: (id: string) => void;
+  onBuyShopItem?: (shop: string, item: string) => void;
   onStartIv?: () => void;
 };
 
@@ -376,6 +379,7 @@ export function LobbyHud({
   onWithdraw,
   onBuyVendingItem,
   onBuyMedicine,
+  onBuyShopItem,
   onStartIv,
 }: LobbyHudProps) {
   const [fiatOpen, setFiatOpen] = useState(false);
@@ -560,6 +564,16 @@ export function LobbyHud({
               {MEDICINE.map((m) => (
                 <InlineAction key={m.id} testId={`button-med-${m.id}`} onClick={() => onBuyMedicine?.(m.id)} disabled={cashFiat < m.price}>
                   {m.name} · ƒ{m.price} · {m.note}
+                </InlineAction>
+              ))}
+            </div>
+          )}
+          {panel.type === "shop" && (
+            <div className="space-y-2 text-xs" data-testid="panel-shop">
+              <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
+              {tradeFor(panel.shop).stock.map((it) => (
+                <InlineAction key={it.name} testId={`button-buy-${it.name.toLowerCase().replace(/\W+/g, "-")}`} onClick={() => onBuyShopItem?.(panel.shop, it.name)} disabled={cashFiat < it.price}>
+                  {it.name} · ƒ{it.price.toLocaleString()} · {it.note}
                 </InlineAction>
               ))}
             </div>

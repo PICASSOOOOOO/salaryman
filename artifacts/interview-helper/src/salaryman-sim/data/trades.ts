@@ -1,0 +1,70 @@
+/**
+ * What every shop in Shadow Tower says and sells (user, Dec 16: each shop is its own place, and the shelves are full).
+ * Keyed by trade name (the business name in data/shadow-tower.ts). The brand (data/brands.ts) is what the sign says.
+ *
+ * An item's `use`:
+ *  - "regen:<KEY>"  regenerates heart points over time (data/effects.ts CONSUMABLE_REGEN)
+ *  - "rush:<min>"   a speed perk: you walk and jog faster for that many minutes (soda, coffee, beer)
+ *  - "xp:<n>"       experience on use (books, lessons)
+ *  - "focus:<min>"  the FOCUS buff (data/medicine.ts)
+ *  - "carry"        kept: tools, gifts, goods (some open doors: LOCKPICK, CROWBAR)
+ * A `service` is done on the spot when bought (a haircut, a night's bed, a desk hour).
+ * Prices are ƒ, paid from cash.
+ */
+export type TradeItem = { name: string; price: number; note: string; use?: string; service?: boolean };
+/** What the counter opens: a stock list (default), or one of the tower's own panels. */
+export type TradeOpens = "stock" | "atm" | "realestate" | "medicine";
+export type Trade = { hello: string[]; ask: string; opens?: TradeOpens; stock: TradeItem[] };
+
+const food = (name: string, price: number, key: string, note: string): TradeItem => ({ name, price, note, use: `regen:${key}` });
+const keep = (name: string, price: number, note: string): TradeItem => ({ name, price, note, use: "carry" });
+const svc = (name: string, price: number, note: string, use?: string): TradeItem => ({ name, price, note, service: true, use });
+
+export const TRADES: Record<string, Trade> = {
+  "Shadow Space": { hello: ["Every square meter in this tower passes through this desk.", "Looking to rent, buy, or just dreaming?"], ask: "Show me the listings.", opens: "realestate", stock: [] },
+  "Banco Ombra": { hello: ["Banco Ombra. Pablo Corp's bank, and so yours.", "Deposits, withdrawals, debts. We keep it all."], ask: "I need the teller.", opens: "atm", stock: [] },
+  Electronics: { hello: ["If it plugs in, we stock it.", "New stock off the dock this morning."], ask: "What's new?", stock: [keep("EARBUDS", 60, "BLOCK THE MURMUR"), keep("POWER BANK", 45, "KEEPS A PHONE ALIVE"), keep("FLASHLIGHT", 25, "FOR BLACKOUTS"), keep("USB KEY", 15, "CARRY FILES")] },
+  "Common Table 67": { hello: ["Sit anywhere. The soup is hot.", "Long table, short menu, honest food."], ask: "What's cooking?", stock: [food("SOUP", 9, "SOUP", "+15 PTS/S · 40S"), food("RICE BOWL", 12, "MEAL", "+20 PTS/S · 60S"), food("SODA", 3, "SODA", "+8 PTS/S · 20S · FASTER"), food("WATER BOTTLE", 2, "WATER BOTTLE", "+12 PTS/S · 30S")] },
+  Furniture: { hello: ["An office is only as good as its chair.", "Desks, sofas, coolers. Delivered to your suite."], ask: "Show me the floor models.", stock: [keep("WATER COOLER", 3000, "FOR YOUR OFFICE"), keep("DESK", 900, "FOR YOUR OFFICE"), keep("OFFICE CHAIR", 400, "FOR YOUR OFFICE"), keep("SOFA", 1200, "FOR YOUR OFFICE"), keep("FLOOR LAMP", 220, "FOR YOUR OFFICE")] },
+  "Lumen Care Clinic": { hello: ["Lumen Care. Sit, breathe. A doctor will see you.", "You look pale. Let's get you on a drip."], ask: "I need a doctor.", opens: "medicine", stock: [] },
+  "Third Shift Pharmacy": { hello: ["Third Shift. We never close.", "Prescription or over the counter?"], ask: "What do you have?", opens: "medicine", stock: [] },
+  Fish: { hello: ["Caught last night, iced this morning.", "Smell that? That's fresh."], ask: "What's fresh?", stock: [food("GRILLED FISH", 14, "MEAL", "+20 PTS/S · 60S"), food("FISH BALLS", 6, "SNACK", "+10 PTS/S · 45S")] },
+  "Terminal Repair": { hello: ["Broken terminal? Broken anything? Bring it here.", "We fix what Pablo Corp breaks."], ask: "What can you fix?", stock: [keep("LOCKPICK", 120, "OPENS STAFF DOORS · NEEDS TECH"), keep("SPARE CABLE", 8, "ALWAYS USEFUL"), svc("TERMINAL TUNE-UP", 40, "+40 XP", "xp:40")] },
+  Hostel: { hello: ["Bunk 69. Clean sheets, quiet hours after ten.", "Need a bed? We have a few left."], ask: "I need a bed.", stock: [svc("ONE NIGHT", 25, "A BUNK FOR A NIGHT", "night:1"), svc("ONE WEEK", 140, "A BUNK FOR 7 NIGHTS", "night:7"), food("TEA", 3, "TEA", "+8 PTS/S · 40S")] },
+  "Public Lockers": { hello: ["Lockbox. Your stuff, safe, by the day.", "Keys are yours until you stop paying."], ask: "I want a locker.", stock: [svc("LOCKER · ONE DAY", 5, "STORAGE COMES WITH THE NEXT UPDATE")] },
+  Phone: { hello: ["Signal & Sons. Phones, plans, repairs.", "You still on a payphone? Let's fix that."], ask: "Show me phones.", stock: [keep("BURNER PHONE", 80, "A NUMBER OF YOUR OWN (SOON)"), keep("PHONE CASE", 12, "STYLE")] },
+  "Liquor/Alcohol and Cigarettes": { hello: ["Smoke & Amber. ID on the counter.", "Long day? We have something for that."], ask: "What's on the shelf?", stock: [food("BEER", 6, "BEER", "+10 PTS/S · 30S · FASTER"), food("WHISKEY", 18, "WHISKEY", "+5 PTS/S · 60S · BRAVE"), keep("CIGARETTES", 9, "A BREAK, A CONVERSATION")] },
+  Tools: { hello: ["Ironclad. Built to outlast the building.", "Tell me the job, I'll tell you the tool."], ask: "Show me the tools.", stock: [keep("CROWBAR", 45, "FORCES DOORS · NEEDS STRENGTH"), keep("PIPE", 20, "A HEAVY SWING"), keep("BAT", 35, "A HEAVY SWING"), keep("LOCKPICK", 140, "OPENS STAFF DOORS · NEEDS TECH"), keep("TOOLBOX", 60, "FOR REPAIR JOBS")] },
+  "Jewelry/Watches and Gold Exchange": { hello: ["Aurum Exchange. Gold doesn't lie.", "Buying, selling, appraising."], ask: "What are you showing?", stock: [keep("GOLD RING", 400, "WEALTH YOU CAN WEAR"), keep("WATCH", 650, "A SUIT'S BEST FRIEND"), keep("GOLD COIN", 2100, "HOLDS VALUE")] },
+  Tea: { hello: ["Steep. Sit, it takes three minutes.", "Green, black, or something to calm you?"], ask: "What's brewing?", stock: [food("TEA", 3, "TEA", "+8 PTS/S · 40S"), food("CALM TEA", 6, "CALM", "+6 PTS/S · 90S"), food("MATCHA", 7, "COFFEE", "+6 PTS/S · 30S · FASTER")] },
+  "Formal Clothing": { hello: ["Savile 69. A suit is a contract you wear.", "Let me guess your size."], ask: "Show me the suits.", stock: [keep("NAVY SUIT", 480, "FOR THE WARDROBE (SOON)"), keep("SILK TIE", 70, "FOR THE WARDROBE (SOON)"), keep("WHITE SHIRT", 60, "FOR THE WARDROBE (SOON)")] },
+  Shoes: { hello: ["Last & Leather. You walk a lot in this tower.", "Your shoes tell me your floor."], ask: "Show me shoes.", stock: [keep("OXFORDS", 180, "FOR THE WARDROBE (SOON)"), keep("RUNNERS", 90, "FOR THE WARDROBE (SOON)"), svc("SHOE SHINE", 6, "+10 XP", "xp:10")] },
+  Music: { hello: ["Tone Row. Try anything, break nothing.", "You play? You should."], ask: "What's on the wall?", stock: [keep("HARMONICA", 25, "PLAY FOR TIPS (SOON)"), keep("GUITAR", 320, "PLAY FOR TIPS (SOON)"), svc("LESSON", 30, "+60 XP", "xp:60")] },
+  Mirror: { hello: ["Silverback Mirrors. Look at yourself.", "Every office needs one. Ask the vain ones."], ask: "Show me mirrors.", stock: [keep("HAND MIRROR", 15, "CHECK YOUR TIE"), keep("WALL MIRROR", 260, "FOR YOUR OFFICE")] },
+  Lighting: { hello: ["Halo Lighting. The tower's only as bright as we make it.", "Warm or cool?"], ask: "Show me lights.", stock: [keep("DESK LAMP", 45, "FOR YOUR OFFICE"), keep("NEON SIGN", 900, "FOR YOUR SUITE"), keep("BULBS", 6, "FOR REPAIR JOBS")] },
+  Cafe: { hello: ["Night Owl. Coffee strong enough for the night shift.", "What'll keep you up?"], ask: "What's brewing?", stock: [food("COFFEE", 4, "COFFEE", "+6 PTS/S · 30S · FASTER"), food("ESPRESSO", 5, "ESPRESSO", "+4 PTS/S · 20S · MUCH FASTER"), food("PASTRY", 5, "SNACK", "+10 PTS/S · 45S")] },
+  Antique: { hello: ["Relic & Rust. Everything here outlived its owner.", "Don't touch the clock."], ask: "What's old and good?", stock: [keep("OLD CLOCK", 340, "IT STILL TICKS"), keep("BRASS KEY", 60, "OPENS NOTHING ANYMORE")] },
+  Record: { hello: ["33 RPM. Vinyl only.", "Flip it, don't skip it."], ask: "What's spinning?", stock: [keep("RECORD", 28, "FOR THE RADIO (SOON)"), keep("RARE PRESSING", 180, "COLLECTORS PAY MORE")] },
+  Book: { hello: ["Dog-Ear Books. Read it, fold it, keep it.", "Self-help is in the back. Everyone goes there."], ask: "What should I read?", stock: [{ name: "BUSINESS BOOK", price: 18, note: "+80 XP", use: "xp:80" }, { name: "NOVEL", price: 12, note: "+40 XP · CALMS YOU", use: "xp:40" }, { name: "MANUAL", price: 25, note: "+120 XP", use: "xp:120" }] },
+  Restaurant: { hello: ["Neon Noodle. Slurp loud, we don't mind.", "Broth's been going since Tuesday."], ask: "What's on the menu?", stock: [food("NOODLES", 11, "MEAL", "+20 PTS/S · 60S"), food("DUMPLINGS", 8, "SNACK", "+10 PTS/S · 45S"), food("BEER", 6, "BEER", "+10 PTS/S · 30S · FASTER")] },
+  TV: { hello: ["Static TV. Every channel, no signal.", "Pablo's on at nine."], ask: "Show me screens.", stock: [keep("TV SET", 520, "FOR YOUR OFFICE"), keep("ANTENNA", 30, "BETTER SIGNAL")] },
+  Mattress: { hello: ["Deep Sleep. Lie down, you've earned it.", "Hostel bunks ruin backs. We fix backs."], ask: "Show me beds.", stock: [keep("MATTRESS", 700, "FOR YOUR APARTMENT"), keep("PILLOW", 35, "BETTER SLEEP (SOON)")] },
+  Salon: { hello: ["Gloss. Sit, let me fix that.", "Wash, cut, color?"], ask: "What can you do?", stock: [svc("CUT AND STYLE", 45, "LOOK THE PART (+20 XP)", "xp:20"), svc("COLOR", 80, "HAIR COLOR (WARDROBE SOON)")] },
+  Barber: { hello: ["Straight Razor. Sit still.", "Shave or cut?"], ask: "Cut or shave?", stock: [svc("HAIRCUT", 18, "SHARP (+15 XP)", "xp:15"), svc("HOT SHAVE", 14, "SMOOTH (+10 XP)", "xp:10")] },
+  Radio: { hello: ["Shadow Tower Radio. You're live. Kidding.", "Got a song request?"], ask: "Can I request a song?", stock: [svc("SONG REQUEST", 5, "ON THE RADIO NEXT")] },
+  "Music Studio": { hello: ["Red Light Studio. When the light's on, hush.", "Booking by the hour."], ask: "Book me an hour.", stock: [svc("STUDIO HOUR", 60, "+100 XP", "xp:100")] },
+  School: { hello: ["Night School. Never too late.", "What do you want to be good at?"], ask: "What classes run tonight?", stock: [svc("CLASS", 40, "+150 XP", "xp:150"), svc("CERTIFICATE COURSE", 300, "+1,200 XP", "xp:1200")] },
+  "Art Supply": { hello: ["Pigment. Every color Pablo ever used.", "Paint, ink, canvas."], ask: "What do you carry?", stock: [keep("SKETCHBOOK", 14, "DRAW (SOON)"), keep("PAINT SET", 55, "PAINT (SOON)"), keep("SPRAY CAN", 9, "TAG A WALL (SOON)")] },
+  "Meeting Room": { hello: ["The Round Table. Book it, use it, leave it clean.", "Nobody leaves a meeting happy."], ask: "Book the room.", stock: [svc("ROOM HOUR", 35, "FOCUS · 60 MIN", "focus:60")] },
+  "Public Workspace": { hello: ["Hot Desk. Plug in, log on, get paid.", "Wi-fi password's on the wall."], ask: "I need a desk.", stock: [svc("DESK HOUR", 10, "FOCUS · 60 MIN", "focus:60"), svc("DESK DAY", 50, "FOCUS · 8 HOURS", "focus:480"), food("COFFEE", 4, "COFFEE", "+6 PTS/S · 30S · FASTER")] },
+  "Study Hall": { hello: ["Quiet Hours. Whisper.", "A seat and a lamp. That's all you need."], ask: "A seat, please.", stock: [svc("STUDY HOUR", 6, "+50 XP", "xp:50")] },
+  "Flower Shop": { hello: ["Wild Bloom. Someone deserves these.", "For an apology or a celebration?"], ask: "What's blooming?", stock: [keep("ROSES", 30, "A GIFT"), keep("ORCHID", 45, "FOR YOUR OFFICE"), keep("BOUQUET", 22, "A GIFT")] },
+};
+
+const FALLBACK: Trade = { hello: ["Welcome in.", "Take your time."], ask: "What do you sell?", stock: [food("WATER BOTTLE", 2, "WATER BOTTLE", "+12 PTS/S · 30S")] };
+export const tradeFor = (shopName: string): Trade => TRADES[shopName] ?? FALLBACK;
+/** The item as sold anywhere in the tower (the first shop that stocks it). */
+export function tradeItem(name: string): TradeItem | undefined {
+  for (const t of Object.values(TRADES)) { const i = t.stock.find((s) => s.name === name && !s.service); if (i) return i; }
+  return undefined;
+}

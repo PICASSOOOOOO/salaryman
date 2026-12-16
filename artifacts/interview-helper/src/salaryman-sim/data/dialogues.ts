@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart"; term?: number; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop"; term?: number; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -241,12 +241,13 @@ export const DIALOGUES: Record<string, Dialogue> = {
     nodes: {
       start: {
         mood: "professional",
+        // each trade has its own welcome and its own ask (data/trades.ts)
         text: [
-          "{manner} {who} here, at {shop}. What do you need?",
-          "{manner} Welcome to {shop}. I am {who}. Take your time, nothing here bites.",
-          "{manner} {who}. Slow day at {shop}. You buying or just staying out of the rain?",
+          "{manner} {who}, {shop}. {hello}",
+          "{manner} {hello} I am {who}.",
+          "{manner} {who} here. {hello}",
         ],
-        replies: [{ label: "What do you sell?", next: "stock" }, { label: "Heard anything lately?", next: "gossip" }, { label: "Just browsing.", next: null }],
+        replies: [{ label: "{ask}", next: null, action: "shop" }, { label: "Heard anything lately?", next: "gossip" }, { label: "Just browsing.", next: null }],
       },
       gossip: { mood: "nervous", text: "{gossip}", replies: [{ label: "Thanks.", next: null }, { label: "Back.", next: "start" }] },
       stock: { mood: "nervous", text: "The shelves are still being stocked. Come back soon, I promise it will be worth it.", replies: [{ label: "I will.", next: null }, { label: "Back.", next: "start" }] },

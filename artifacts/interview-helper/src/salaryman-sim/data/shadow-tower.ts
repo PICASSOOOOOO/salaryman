@@ -38,7 +38,7 @@ const FLOOR_SEEDS: FloorSeed[] = [
       { id: "pablo-corp-real-estate", name: "Pablo Corp Real Estate", type: "office" },
       { id: "fish", name: "Fish", type: "shop" },
       { id: "furniture", name: "Furniture", type: "shop" },
-      { id: "mender-9-terminal-works", name: "Mender-9 Terminal Works", type: "service" },
+      { id: "mender-9-terminal-works", name: "Terminal Repair", type: "service" },
       // critical services consolidated low in the building (user, Dec 16): beds and lockers sit with the clinic and pharmacy
       { id: "hostel", name: "Hostel", type: "service", at: 1 },
       { id: "public-lockers", name: "Public Lockers", type: "service", at: 18 },

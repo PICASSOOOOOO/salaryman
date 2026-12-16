@@ -54,7 +54,8 @@ import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
 import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, startStats, type Origin } from "./data/origins";
 import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
-import { CONSUMABLE_REGEN, regenQuarters, type Regen } from "./data/effects";
+import { CONSUMABLE_REGEN, RUSH, regenQuarters, type Regen } from "./data/effects";
+import { tradeFor, tradeItem } from "./data/trades";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
@@ -74,7 +75,7 @@ import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/wor
 import { combatTick, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
-import { errandFor, type AppNotice, type Errand } from "./data/errands";
+import { errandFor, isPlayerNotice, type AppNotice, type Errand } from "./data/errands";
 import { SimBell } from "./ui/SimBell";
 import { ARTIFICIAL_HEART_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
 import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
@@ -224,7 +225,7 @@ export default function SalarymanSimWidget() {
   /** What the radar marks on this floor: exits (elevators, stairs, the street doors) and every business door. */
   // ---- errands: work done for you by the tower's shops (the same people run the widgets) ----
   const sessionStart = useRef(Date.now());
-  const [errands, setErrands] = useState<Errand[]>(() => { try { return JSON.parse(localStorage.getItem("salaryman.errands") ?? "[]") as Errand[]; } catch { return []; } });
+  const [errands, setErrands] = useState<Errand[]>(() => { try { return (JSON.parse(localStorage.getItem("salaryman.errands") ?? "[]") as Errand[]).filter((e) => !/^auto-?error|unhandled|exception/i.test(e.title) && !/mender/i.test(e.shop)); } catch { return []; } });
   useEffect(() => { try { localStorage.setItem("salaryman.errands", JSON.stringify(errands.slice(0, 40))); } catch { /* storage full */ } }, [errands]);
   // your bed (where you saved last), shown on the radar
   const [bedMark, setBedMark] = useState<{ floorId: string; x: number; y: number } | null>(saved?.bed ?? null);
@@ -401,6 +402,14 @@ export default function SalarymanSimWidget() {
     if (reply.action === "tip") {
       // Toru works for tips: ƒ20 from cash
       if (moneyRef.current.cash >= TIP_FIAT) { setCashFiat((v) => Math.max(0, v - TIP_FIAT)); } else next = "nocash";
+    }
+    if (reply.action === "shop") {
+      // the counter: each trade opens its own stock, or the tower panel it runs (teller, listings, medicine)
+      const shopName = current.vars.shopName ?? "";
+      const t = tradeFor(shopName);
+      const p: LobbyPanel = t.opens === "atm" ? { type: "atm", title: "BANCO OMBRA" } : t.opens === "medicine" ? { type: "medicine", title: brandOf(shopName).name } : t.opens === "realestate" ? { type: "realestate", title: "SHADOW SPACE" } : { type: "shop", title: brandOf(shopName).name, shop: shopName };
+      panelRef.current = p; setPanel(p);
+      return;
     }
     if (reply.action === "freeheart") {
       freeHeartRef.current = true;
@@ -844,7 +853,7 @@ export default function SalarymanSimWidget() {
                 const who = counterPerson(shop.businessId, new Date().getHours());
                 if (who) registerPortrait(who.id, who.face);
                 const job = errands.find((e) => e.shop === shop.name);
-                openDialogue("shopkeeper", { ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+                openDialogue("shopkeeper", { ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeFor(shop.name).hello[new Date().getHours() % tradeFor(shop.name).hello.length], ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
               else {
                 // they stop to talk, and can tell you where they were going
@@ -887,8 +896,8 @@ export default function SalarymanSimWidget() {
                 flash("HOSTEL VOUCHER · 7 FREE DAYS");
               }
             } else if (target?.interaction === "sleep") {
-              if (voucherRef.current === null) flash("SEE RECEPTION FOR A BED");
-              else if (voucherRef.current <= 0) flash("VOUCHER USED UP");
+              if (voucherRef.current === null) flash("CHECK IN AT THE BUNK 69 COUNTER");
+              else if (voucherRef.current <= 0) flash("NO NIGHTS LEFT · BUY ONE AT THE BUNK 69 COUNTER");
               else {
                 voucherRef.current -= 1;
                 setVoucherDays(voucherRef.current);
@@ -1086,7 +1095,7 @@ export default function SalarymanSimWidget() {
         if (stop) return;
         setErrands((prev) => {
           const known = new Set(prev.map((e) => e.id));
-          const fresh = (data.notifications ?? []).filter((n) => !known.has(n.id)).map((n) => errandFor(n, sessionStart.current));
+          const fresh = (data.notifications ?? []).filter((n) => !known.has(n.id) && isPlayerNotice(n)).map((n) => errandFor(n, sessionStart.current));
           if (!fresh.length) return prev;
           const live = fresh.find((e) => e.live);
           if (live) { sfx.knock(); flash(`🔔 ${live.shop.toUpperCase()} · ${live.title.toUpperCase()}`); }
@@ -1261,6 +1270,53 @@ export default function SalarymanSimWidget() {
     }, 250);
     return () => window.clearInterval(t);
   }, []);
+  // speed perks: the player's walk speeds up for a while (soda, coffee, espresso, beer)
+  const rushUntil = useRef(0);
+  const applyRush = useCallback((name: string) => {
+    const r = RUSH[name];
+    const me = worldRef.current?.entities.get(PLAYER_ID);
+    if (!r || !me) return;
+    me.pace = r.pace;
+    rushUntil.current = Date.now() + r.minutes * 60_000;
+    window.setTimeout(() => { if (Date.now() >= rushUntil.current - 50) { const m2 = worldRef.current?.entities.get(PLAYER_ID); if (m2) m2.pace = 1; } }, r.minutes * 60_000);
+  }, []);
+  /** Anything bought in a tower shop, used from a hand or the SUITCASE. Returns false if it is not a shop item with a use. */
+  const useShopItem = useCallback((name: string): boolean => {
+    const it = tradeItem(name);
+    if (!it?.use || it.use === "carry") return false;
+    const [kind, arg] = it.use.split(":");
+    if (kind === "regen") {
+      const r = CONSUMABLE_REGEN[arg];
+      if (r) startRegen(r);
+      if (/WATER|TEA|SODA|BEER|COFFEE|ESPRESSO|MATCHA|WHISKEY/.test(name)) bodyRef.current.lastDrinkAt = Date.now(); else bodyRef.current.lastMealAt = Date.now();
+      applyRush(arg);
+      sfx.rest();
+      flash(`${name} · ${it.note}`);
+    } else if (kind === "xp") { setXp((x) => x + Number(arg)); sfx.coin(); flash(`${name} · +${arg} XP`); }
+    else if (kind === "focus") { buffRef.current.focus = Math.max(Date.now(), buffRef.current.focus ?? 0) + Number(arg) * 60_000; flash(`${name} · FOCUS`); }
+    else return false;
+    return true;
+  }, [flash, startRegen, applyRush]);
+  const buyShopItem = useCallback((shopName: string, itemName: string) => {
+    const it = tradeFor(shopName).stock.find((s) => s.name === itemName);
+    if (!it) return;
+    if (moneyRef.current.cash < it.price) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
+    sfx.coin();
+    setCashFiat((balance) => balance - it.price);
+    if (it.service) {
+      // done on the spot: a night's bunk, a haircut, a class, a desk hour
+      const [kind, arg] = (it.use ?? "").split(":");
+      if (kind === "night") { voucherRef.current = (voucherRef.current ?? 0) + Number(arg); setVoucherDays(voucherRef.current); flash(`${it.name} · ${voucherRef.current} NIGHTS · SLEEP IN ANY FREE BUNK`); }
+      else if (kind === "xp") { setXp((x) => x + Number(arg)); flash(`${it.name} · +${arg} XP`); }
+      else if (kind === "focus") { buffRef.current.focus = Math.max(Date.now(), buffRef.current.focus ?? 0) + Number(arg) * 60_000; flash(`${it.name} · FOCUS`); }
+      else flash(`${it.name} · ${it.note}`);
+      return;
+    }
+    const pk = pocketRef.current;
+    if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: it.name } : { ...pk, secondary: it.name }); flash(`${it.name} · IN HAND · TAP IT TO USE`); return; }
+    setBag((b) => [...b, it.name]);
+    flash(`${it.name} · IN YOUR SUITCASE (I)`);
+  }, [flash]);
   // Lumen Care medicine: hearts back, a timed buff, or a bandage for bleeding
   const takeMedicine = useCallback((name: string) => {
     const m = medicineByName(name);
@@ -1301,6 +1357,7 @@ export default function SalarymanSimWidget() {
     const key = slot === 0 ? "primary" : "secondary";
     const item = pocketRef.current[key];
     if (item && medicineByName(item)) { takeMedicine(item); setPocketItems({ ...pocketRef.current, [key]: null }); return; }
+    if (item && item !== "WATER BOTTLE" && item !== "TEA" && useShopItem(item)) { setPocketItems({ ...pocketRef.current, [key]: null }); return; }
     if (item === "TEA" || item === "WATER BOTTLE") bodyRef.current.lastDrinkAt = Date.now();
     if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
     if (item === "TEA" || item === "SNACK") {
@@ -1665,6 +1722,7 @@ export default function SalarymanSimWidget() {
     const item = bagRef.current[index];
     if (!item) return;
     if (medicineByName(item)) { takeMedicine(item); setBag((b) => b.filter((_, i) => i !== index)); return; }
+    if (item !== "WATER BOTTLE" && item !== "TEA" && useShopItem(item)) { setBag((b) => b.filter((_, i) => i !== index)); return; }
     if (item === "TEA" || item === "WATER BOTTLE") bodyRef.current.lastDrinkAt = Date.now();
     if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
     const r = CONSUMABLE_REGEN[item];
@@ -1836,6 +1894,7 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
         onBuyMedicine={buyMedicine}
+        onBuyShopItem={buyShopItem}
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}

@@ -11,7 +11,7 @@ const TENANTS_BY_FLOOR: Record<string, string[]> = {
     "Pablo Corp Real Estate",
     "Fish",
     "Furniture",
-    "Mender-9 Terminal Works",
+    "Terminal Repair",
     "Hostel",
     "Public Lockers",
   ],

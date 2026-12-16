@@ -13,6 +13,22 @@ export const CONSUMABLE_REGEN: Record<string, Regen> = {
   SNACK: { label: "SNACK", pointsPerSec: 10, seconds: 45 },
   ELECTROLYTES: { label: "ELECTROLYTES", pointsPerSec: 20, seconds: 50 },
   "STAMINA TABS": { label: "STAMINA TABS", pointsPerSec: 25, seconds: 80 },
+  SOUP: { label: "SOUP", pointsPerSec: 15, seconds: 40 },
+  MEAL: { label: "A MEAL", pointsPerSec: 20, seconds: 60 },
+  SODA: { label: "SODA", pointsPerSec: 8, seconds: 20 },
+  BEER: { label: "BEER", pointsPerSec: 10, seconds: 30 },
+  WHISKEY: { label: "WHISKEY", pointsPerSec: 5, seconds: 60 },
+  CALM: { label: "CALM TEA", pointsPerSec: 6, seconds: 90 },
+  COFFEE: { label: "COFFEE", pointsPerSec: 6, seconds: 30 },
+  ESPRESSO: { label: "ESPRESSO", pointsPerSec: 4, seconds: 20 },
+};
+
+/** Speed perks: drinks that put a spring in your step. Walk-time multiplier (lower is faster) and minutes. */
+export const RUSH: Record<string, { pace: number; minutes: number }> = {
+  SODA: { pace: 0.8, minutes: 5 },
+  BEER: { pace: 0.85, minutes: 5 },
+  COFFEE: { pace: 0.75, minutes: 10 },
+  ESPRESSO: { pace: 0.65, minutes: 8 },
 };
 
 /** Total points a regen gives if it runs its full time. */

@@ -12,13 +12,21 @@ export type Errand = { id: number; shop: string; title: string; story: string[];
 const WHO: Array<[RegExp, string, string]> = [
   [/missed_call|voicemail|^dm$/, "Phone", "took the call"],
   [/campaign/, "Radio", "ran the campaign"],
-  [/ticket|error_report|dev_task/, "Mender-9 Terminal Works", "worked the ticket"],
+  [/ticket|dev_task/, "Terminal Repair", "worked the ticket"],
   [/^job_/, "Public Workspace", "handled the hiring"],
   [/^org_/, "Meeting Room", "sat the meeting"],
   [/referral|fiat|bank|payment/, "Banco Ombra", "settled the account"],
   [/alpha|school|course/, "School", "reviewed the file"],
   [/media|data_deletion/, "Public Lockers", "filed the papers"],
 ];
+
+/**
+ * Only the player's own business becomes an errand. Site plumbing (automatic error reports, system and admin
+ * alerts, debug notices) never shows up in the sim (user, Dec 16).
+ */
+export function isPlayerNotice(n: AppNotice): boolean {
+  return !/error|auto|system|admin|debug|alert|crash|health|deploy|security_scan/i.test(n.type) && !/^auto-?error|unhandled|exception|stack trace/i.test(n.title ?? "");
+}
 
 export function errandFor(n: AppNotice, sessionStart: number, now = Date.now()): Errand {
   const hit = WHO.find(([re]) => re.test(n.type));
