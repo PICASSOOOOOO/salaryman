@@ -44,14 +44,14 @@ export default function AbandonmentBanner() {
   if (stage.toUpperCase() === "ALPHA" && !alphaSeen) {
     return (
       <div className="abandonment-banner fixed top-0 left-0 right-0 z-[60] border-b-2 bg-amber-50 border-amber-500 text-amber-950">
-        <div className="relative max-w-7xl mx-auto px-3 sm:px-4 py-2 flex items-start sm:items-center gap-2 sm:gap-3 text-xs sm:text-sm font-mono">
+        <div className="relative max-w-7xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:text-sm font-mono">
           <span className="font-bold uppercase tracking-wider shrink-0">Alpha</span>
-          <span className="flex-1 min-w-0 break-words pr-6 sm:pr-0">
+          <span className="flex-1 min-w-0 break-words basis-full sm:basis-0">
             salaryman is in early testing. Your data may be wiped at any time, so keep your own backups.
           </span>
           <button
             onClick={() => { try { localStorage.setItem("salaryman-alpha-notice", "1"); } catch { /* private mode */ } setAlphaSeen(true); }}
-            className="absolute right-2 top-1.5 sm:static px-2 py-0.5 text-xs uppercase border border-current/40 hover:bg-current/10 rounded shrink-0"
+            className="px-2 py-0.5 text-xs uppercase border border-current/40 hover:bg-current/10 rounded shrink-0"
             aria-label="Got it"
           >
             Got it
@@ -70,14 +70,14 @@ export default function AbandonmentBanner() {
 
   return (
     <div className={`abandonment-banner fixed top-0 left-0 right-0 z-[60] border-b-2 ${tone} shadow-[0_0_30px_rgba(217,70,239,0.4)]`}>
-      <div className="relative max-w-7xl mx-auto px-3 sm:px-4 py-2 flex items-start sm:items-center gap-2 sm:gap-3 text-xs sm:text-sm font-mono">
+      <div className="relative max-w-7xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:text-sm font-mono">
         <span className="font-bold uppercase tracking-wider shrink-0">Notice</span>
-        <span className="flex-1 min-w-0 break-words pr-6 sm:pr-0">
+        <span className="flex-1 min-w-0 break-words basis-full sm:basis-0">
           If your account is inactive for more than 30 days, it will be deleted.
         </span>
         <button
           onClick={() => setDismissed(true)}
-          className="absolute right-2 top-1.5 sm:static px-2 py-0.5 text-xs uppercase border border-current/40 hover:bg-current/10 rounded shrink-0"
+          className="px-2 py-0.5 text-xs uppercase border border-current/40 hover:bg-current/10 rounded shrink-0"
           aria-label="Dismiss"
         >
           ×
