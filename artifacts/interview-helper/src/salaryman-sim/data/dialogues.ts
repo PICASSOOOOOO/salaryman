@@ -198,6 +198,20 @@ export const DIALOGUES: Record<string, Dialogue> = {
       done: { mood: "happy", text: "Done. Ten hearts, one beat. You will find me again when you are ready for the next.", replies: [{ label: "Thanks.", next: null }] },
     },
   },
+  beggar: {
+    title: "{who} · OUT OF WORK",
+    portrait: "Visitor",
+    nodes: {
+      start: {
+        mood: "sad",
+        text: "{line}",
+        replies: [{ label: "Here. (ƒ20)", next: "tipped", action: "tip" }, { label: "What happened?", next: "story" }, { label: "Not today.", next: null }],
+      },
+      story: { mood: "sad", text: "{story}", replies: [{ label: "Here. (ƒ20)", next: "tipped", action: "tip" }, { label: "Good luck.", next: null }] },
+      tipped: { mood: "happy", text: "Thank you. Really. I will remember your face.", replies: [{ label: "Take care.", next: null }] },
+      nocash: { mood: "nervous", text: "You are as broke as me. Keep it.", replies: [{ label: "Sorry.", next: null }] },
+    },
+  },
   towerlife: {
     title: "{who} · {job}",
     portrait: "Visitor",

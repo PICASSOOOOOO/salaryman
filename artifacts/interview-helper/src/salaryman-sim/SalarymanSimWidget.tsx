@@ -86,6 +86,7 @@ import { lifeSpots, syncHomeLife, syncTowerLife, type LifeSpots } from "./engine
 import type { HomeSuite } from "./data/tower-floors";
 import { householdOf } from "./data/households";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
+import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
@@ -918,7 +919,7 @@ export default function SalarymanSimWidget() {
               const shop = floorNpcs.find((n) => n.id === target.id);
               if (shop?.businessId.endsWith("pablo-corp-real-estate")) setPanel({ type: "realestate", title: "SHADOW SPACE" });
               else if (shop) {
-                const who = counterPerson(shop.businessId, new Date().getHours());
+                const who = shop.businessId === CORNER_STORE.id ? cornerKeeper(new Date().getHours()) : counterPerson(shop.businessId, new Date().getHours());
                 if (who) registerPortrait(who.id, who.face);
                 const job = errands.find((e) => e.shop === shop.name);
                 openDialogue("shopkeeper", { ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeFor(shop.name).hello[new Date().getHours() % tradeFor(shop.name).hello.length], ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
@@ -930,6 +931,12 @@ export default function SalarymanSimWidget() {
                 const kid = !who ? householdOf(target.id.slice(5)) : undefined;
                 const child = kid?.children.find((c) => lifeId(c.id) === target.id);
                 if (kid && child) openDialogue("towerlife", { who: child.name.toUpperCase(), job: `${child.age} · ${kid.surname.toUpperCase()} HOME`, line: childLine(child.age, kid), gossip: child.age < 9 ? "My dad says the elevators are haunted. They are not. Probably." : "Everyone on this floor knows everything. Nobody says it out loud.", portrait: "Visitor" });
+                else if (who && target.lifeSig?.startsWith("jobless")) {
+                  const fate = target.lifeSig.split(":")[1];
+                  const line = fateLine(who.id, brandOf(who.unitName).name);
+                  if (fate === "begging") openDialogue("beggar", { who: who.name.toUpperCase(), line, story: `I was ${who.title.toLowerCase()} at ${brandOf(who.unitName).name}. Two of the same shop in one tower, and they closed ours. ${who.backstory}`, portrait: who.id });
+                  else openDialogue("towerlife", { who: who.name.toUpperCase(), job: fate === "crook" ? "LOITERING" : "OUT OF WORK", line, gossip: fate === "crook" ? "I hear nothing. I see nothing. You should do the same." : somethingHeard(mindsRef.current, who.id) || "Nothing worth repeating. Quiet day.", portrait: who.id });
+                }
                 else if (who) openDialogue("towerlife", { who: who.name.toUpperCase(), job: who.title.toUpperCase(), line: lifeLine(target.lifeSig ?? "crew", brandOf(who.unitName).name, (target.pace ?? 1) > 1.25), gossip: somethingHeard(mindsRef.current, who.id) || "Nothing worth repeating. Quiet day.", portrait: who.id });
               }
               else {

@@ -19,7 +19,7 @@ export function listingFor(slot: TowerUnitSlot, aprBps?: number): string[] {
   const area = slot.sizeSqM;
   const floorNo = Number(slot.floorId);
   // above floor 10 a suite can be a home: families are who the residential floors are for
-  const homeSuits = area < 40 ? "A STUDIO FOR ONE OR TWO" : area < 90 ? "A FAMILY HOME (TWO OR THREE BEDROOMS), OR A SHOP FOR THE FLOOR'S FAMILIES: A CORNER STORE, A DAYCARE, A LAUNDRY" : "A LARGE FAMILY HOME, OR A HOME WITH ITS OWN STUDIO OR SHOP";
+  const homeSuits = area < 40 ? "A STUDIO FOR ONE OR TWO" : area < 90 ? "A FAMILY HOME (TWO OR THREE BEDROOMS), OR A SHOP FOR THE FLOOR'S FAMILIES: A DAYCARE, A TUTOR, A CORNER CAFE" : "A LARGE FAMILY HOME, OR A HOME WITH ITS OWN STUDIO OR SHOP";
   const suits = floorNo > 10 ? homeSuits : area < 25 ? "A KIOSK, A STALL, A ONE-PERSON TRADE" : area < 60 ? "A SMALL SHOP OR A PRIVATE OFFICE" : area < 120 ? "A SHOP WITH A BACK ROOM, A TEAM OFFICE" : "A FLAGSHIP STORE, A SHOWROOM, HEAD OFFICE";
   const zoning = lobby ? "BUSINESS ONLY" : floorNo > 10 ? "BUSINESS OR HOME" : "BUSINESS ONLY (HOMES START ABOVE FLOOR 10)";
   const monthly = Math.round(slot.rentFiatPerDay * 30);

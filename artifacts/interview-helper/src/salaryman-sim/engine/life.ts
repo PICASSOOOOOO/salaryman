@@ -19,6 +19,8 @@ export type LifeSpots = {
   service: { x: number; y: number };
   /** Walkable tiles beside the lounge seats. */
   lounge: Array<{ x: number; y: number }>;
+  /** Just inside the street doors. */
+  street: { x: number; y: number };
   /** In front of CLASSIFIEDS, where the out-of-work wait. */
   jobs: { x: number; y: number };
   /** Each shop's keeper tile (the counter gap), by unit id. */
@@ -72,7 +74,12 @@ function routeFor(world: World, plan: LifePlan, spots: LifeSpots): Route | null 
     if (!stops.length) return null;
     return { start: spots.service, waypoints: [...stops, spots.service], leaves: true };
   }
-  if (plan.kind === "jobless") return { start: spots.elevators, waypoints: [spots.jobs, ...(spots.lounge.length ? [pick(spots.lounge, id)] : []), spots.jobs], rests: true };
+  if (plan.kind === "jobless") {
+    // the beggars stand by the street doors, the wallet lifter drifts between the lounges, the rest watch CLASSIFIEDS
+    if (plan.fate === "begging") return { start: spots.elevators, waypoints: [spots.street] };
+    if (plan.fate === "crook" && spots.lounge.length > 1) return { start: spots.elevators, waypoints: [pick(spots.lounge, id), pick(spots.lounge, `${id}:b`), pick(spots.lounge, `${id}:c`)] };
+    return { start: spots.elevators, waypoints: [spots.jobs, ...(spots.lounge.length ? [pick(spots.lounge, id)] : []), spots.jobs], rests: true };
+  }
   if (plan.kind === "offduty") {
     if (!spots.lounge.length) return null;
     return { start: spots.elevators, waypoints: [pick(spots.lounge, id), pick(spots.lounge, `${id}:2`), spots.elevators], rests: true, leaves: true };
@@ -87,7 +94,7 @@ function routeFor(world: World, plan: LifePlan, spots: LifeSpots): Route | null 
   return { start: work[0], waypoints: work };
 }
 
-const signature = (p: LifePlan) => `${p.kind}:${"onBreak" in p ? p.onBreak : ""}`;
+const signature = (p: LifePlan) => (p.kind === "jobless" ? `jobless:${p.fate}` : `${p.kind}:${"onBreak" in p ? p.onBreak : ""}`);
 
 /** Bring the world's walking roster in line with the clock. Returns how many people are out on the floor. */
 export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number {
@@ -154,7 +161,8 @@ export function lifeSpots(world: World, shops: Array<{ businessId: string; x: nu
     if (p) lounge.push(p);
   }
   const jobs = nearestWalkable(world, Math.floor(world.floor.width / 2) - 8, world.floor.height - 20, 6) ?? elevators;
-  return { elevators, service, lounge, jobs, shops: new Map(shops.map((s) => [s.businessId, { x: s.x, y: s.y }])) };
+  const street = nearestWalkable(world, Math.floor(world.floor.width / 2) - 6, world.floor.height - 7, 6) ?? jobs;
+  return { elevators, service, lounge, jobs, street, shops: new Map(shops.map((s) => [s.businessId, { x: s.x, y: s.y }])) };
 }
 
 /** People at home on a residential floor: whoever lives in each home and is awake and off work is inside it. */
@@ -191,7 +199,7 @@ export function syncHomeLife(world: World, homes: readonly HomeSuite[], now: Dat
     if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd) continue;
     const working = e.lifeSig === "home" && (() => { const p = ROSTER.find((n) => lifeId(n.id) === e.id); return p ? isWorking(p, hour) : false; })();
     // off to work: out to the elevators; off to bed (or a child's bedtime): to the bed, where they stay out of sight
-    sendHome(e, { elevators: working || !e.bedSide ? elevators : e.bedSide, service: elevators, lounge: [], jobs: elevators, shops: new Map() });
+    sendHome(e, { elevators: working || !e.bedSide ? elevators : e.bedSide, service: elevators, lounge: [], jobs: elevators, street: elevators, shops: new Map() });
   }
   return wanted.size;
 }

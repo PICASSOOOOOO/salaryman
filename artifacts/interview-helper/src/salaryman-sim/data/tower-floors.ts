@@ -4,6 +4,7 @@ import { SHADOW_TOWER } from "./shadow-tower";
 import { BACK, CORE, CORE_BLOCKS, coreSprite } from "./core";
 import { floorFurnishing } from "./furnishing";
 import { blockName, householdsOn, type Household } from "./households";
+import { CORNER_STORE } from "./jobless-fates";
 
 /**
  * Floors 02-07 of Shadow Tower, generated from the tower roster in shadow-tower.ts
@@ -153,8 +154,18 @@ const ON_02: ReadonlyMap<number, string> = (() => {
   }
   return m;
 })();
+const findBusiness = (id: string) => SHADOW_TOWER.businesses.find((b) => b.id === id);
 /** The business drawn in a suite: lobby-bound and relocated ones are drawn at their new home, not their old slot. */
+/** Suites roomy enough for staff blocks or a shop, by geometry alone, in plate order. */
+export function roomySuites(floorId: string): number[] {
+  return Array.from({ length: suitesFor(UPPER_EDGES) }, (_, i) => unitGeom(i))
+    .filter((u) => Math.max(u.x1 - u.x0, u.y1 - u.y0) >= 20 && Math.min(u.x1 - u.x0, u.y1 - u.y0) >= 12)
+    .map((u) => u.index);
+}
+/** The corner store the out-of-work founder opened on 11, right after the six staff blocks. */
+const CORNER_INDEX = 6;
 export function businessAt(floorId: string, index: number) {
+  if (floorId === "11" && index === roomySuites("11")[CORNER_INDEX]) return { ...CORNER_STORE, slotId: `11-${String(index + 1).padStart(2, "0")}` } as unknown as ReturnType<typeof findBusiness>;
   if (floorId === "02" && ON_02.has(index)) return SHADOW_TOWER.businesses.find((b) => b.id === ON_02.get(index));
   const slotId = `${floorId}-${String(index + 1).padStart(2, "0")}`;
   const slot = SHADOW_TOWER.slots.find((s) => s.id === slotId);
@@ -493,9 +504,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   // staff live small: each block (one suite) holds several homes; blocks take the roomier suites in order
   const byBlock = new Map<number, Household[]>();
   for (const h of householdsOn(floorId)) byBlock.set(h.block, [...(byBlock.get(h.block) ?? []), h]);
-  const roomy = Array.from({ length: suitesFor(UPPER_EDGES) }, (_, i) => unitInfo(floorId, i))
-    .filter((u) => !u.business && Math.max(u.x1 - u.x0, u.y1 - u.y0) >= 20 && Math.min(u.x1 - u.x0, u.y1 - u.y0) >= 12)
-    .map((u) => u.index);
+  const roomy = roomySuites(floorId).filter((i) => !unitInfo(floorId, i).business);
   const blockAt = new Map([...byBlock.keys()].map((b) => [roomy[b], b] as const).filter(([i]) => i !== undefined));
   const homes: HomeSuite[] = [];
   for (let i = 0; i < suitesFor(UPPER_EDGES); i++) {

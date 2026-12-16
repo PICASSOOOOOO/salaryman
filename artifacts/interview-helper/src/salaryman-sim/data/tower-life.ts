@@ -12,6 +12,7 @@
 import { ROSTER, counterPerson, staffOf, type RosterNpc } from "./roster";
 import { isAsleep, isWorking, shiftOf } from "./lives";
 import { CLOSED_UNITS } from "./tower-floors";
+import { fateOf, type Fate } from "./jobless-fates";
 
 export const SHIFT_CHANGE_HOURS = [0, 8, 16] as const;
 /** How long a shift change takes on the floor (minutes). */
@@ -96,12 +97,13 @@ export type LifePlan =
   | { kind: "arriving" | "leaving"; person: RosterNpc; unitId: string }
   | { kind: "offduty"; person: RosterNpc; tired: boolean }
   | { kind: "courier"; person: RosterNpc; stops: string[] }
-  | { kind: "jobless"; person: RosterNpc };
+  | { kind: "jobless"; person: RosterNpc; fate: Fate };
 
 /** The staff of the shops that closed: out of work, they spend the day in the lobby by CLASSIFIEDS (9 AM to 8 PM). */
 export function jobless(hour: number, roster: readonly RosterNpc[] = ROSTER): RosterNpc[] {
   if (hour < 9 || hour >= 20) return [];
-  return roster.filter((n) => CLOSED_UNITS.has(n.unitId) && !isAsleep(n, hour, roster) && hash(`${n.id}:out-of-work:${hour}`) < 0.7);
+  // the founder, partners and the hired have work again; the rest spend their days in the lobby
+  return roster.filter((n) => CLOSED_UNITS.has(n.unitId) && ["begging", "crook", "searching"].includes(fateOf(n.id) ?? "searching") && !isAsleep(n, hour, roster) && hash(`${n.id}:out-of-work:${hour}`) < 0.8);
 }
 
 /** Everyone who should be walking a floor with these shops at this moment. */
@@ -120,7 +122,7 @@ export function floorLife(shopIds: readonly string[], now: Date, roster: readonl
     }
   }
   couriers(hour, minute, roster).forEach((n, i) => add({ kind: "courier", person: n, stops: courierStops(i, hour, shopIds) }));
-  for (const n of jobless(hour, roster)) add({ kind: "jobless", person: n });
+  for (const n of jobless(hour, roster)) add({ kind: "jobless", person: n, fate: fateOf(n.id) ?? "searching" });
   for (const n of offDuty(hour, 6, roster, new Set([...shopIds, ...CLOSED_UNITS]))) add({ kind: "offduty", person: n, tired: hash(`${n.id}:tired:${hour}`) < 0.4 });
   return out;
 }

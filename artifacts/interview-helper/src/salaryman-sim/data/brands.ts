@@ -23,6 +23,7 @@ export const BRANDS: Record<string, Brand> = {
   "Liquor/Alcohol and Cigarettes": b("SMOKE & AMBER", "Last call is a state of mind.", "circle", "#ffb347", "#140c04", "&"),
   "Tools": b("IRONCLAD TOOLWORKS", "Built to outlast you.", "hex", "#c8ccd2", "#101214", "T"),
   "Jewelry/Watches and Gold Exchange": b("AURUM EXCHANGE", "Gold speaks every language.", "diamond", "#ffd27a", "#140f04", "Au"),
+  "Corner Store": b("ELEVEN AFTER ELEVEN", "Open when you need it.", "square", "#ffd34f", "#1a1300", "11"),
   "Tea": b("STEEP", "Slow down. Steep.", "circle", "#9ee37d", "#0b1406", "茶"),
   "Formal Clothing": b("SAVILE 69", "Cut for the climb.", "square", "#e6e0d0", "#121018", "69"),
   "Shoes": b("LAST & LEATHER", "Walk like you own the floor.", "triangle", "#c98a52", "#140c06", "L"),
