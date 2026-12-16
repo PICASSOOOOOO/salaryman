@@ -181,7 +181,7 @@ export default function Pricing() {
                     PIXEL AGENTS
                   </h2>
                   <p style={{ fontSize: 12, color: "#94a3b8", marginTop: 4, maxWidth: 460, lineHeight: 1.5 }}>
-                    A curated nine-agent workforce managed across four teams. Includes bot chaining and business workflows. CALLL HOME is billed separately.
+                    Automation for your whole business, run by PABLO PRIME. Includes bot chaining and business workflows. CALLL HOME is billed separately.
                   </p>
                 </div>
               </div>
