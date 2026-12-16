@@ -83,14 +83,14 @@ describe("Floor 1 lobby runtime", () => {
     expect([...world.entities.values()].find(({ id }) => id === "player-local")?.character).toBeUndefined();
 
     const player = world.entities.get("player-local")!;
-    player.x = 141;
+    player.x = 119;
     player.y = LOBBY_LAYOUT.entranceY - 1;
     player.facing = "s";
     // the entrance doors slide open by themselves when you walk up, and close once you walk away
     expect(step(world, [])).toContainEqual({ type: "door-toggled", propId: "entrance-door-left", open: true });
     expect(world.props.get("entrance-door-left")?.solid).toBe(false);
-    player.x = 142;
-    player.y = 250;
+    player.x = 120;
+    player.y = 210;
     step(world, []);
     expect(world.props.get("entrance-door-left")?.solid).toBe(true);
   });
@@ -127,8 +127,8 @@ describe("Floor 1 lobby runtime", () => {
   it("sitting on a lobby bench is resting, not working", () => {
     const world = createWorld(loadLobbyFloor());
     const player = world.entities.get("player-local")!;
-    player.x = 116;
-    player.y = 141;
+    player.x = 99;
+    player.y = 120;
     player.facing = "s";
     step(world, [{ type: "interact", entityId: player.id }]);
     expect(player.pose).toBe("sit");

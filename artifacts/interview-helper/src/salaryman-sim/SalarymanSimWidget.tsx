@@ -632,6 +632,10 @@ export default function SalarymanSimWidget() {
       player.y = arriveRef.current.y;
       arriveRef.current = null;
     }
+    // a spot saved on an older floor plan may now be inside a wall: start at the floor's spawn instead
+    if (player.x < 1 || player.y < 1 || player.x >= floor.width - 1 || player.y >= floor.height - 1 || !isWorldWalkable(world, player.x, player.y, PLAYER_ID)) {
+      player.x = floor.spawn.x; player.y = floor.spawn.y;
+    }
     if (floorId === "01") {
       for (const npc of LOBBY_NPCS) {
         if (npc.id === "lobby-toru" && whereToru(new Date().getHours(), Math.floor(Date.now() / 864e5)) !== "lobby") continue;

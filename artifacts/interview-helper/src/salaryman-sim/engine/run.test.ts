@@ -8,7 +8,7 @@ import { npcMovementIntents } from "./nav";
 function distance(run: boolean) {
   const world = createWorld(loadLobbyFloor());
   const p = world.entities.get("player-local")!;
-  p.x = 20; p.y = 24;
+  p.x = 20; p.y = 66;
   const startY = p.y;
   for (let i = 0; i < 60; i++) step(world, [{ type: "move", entityId: "player-local", dx: 0, dy: -1, run }]);
   return { tiles: startY - p.y, running: p.running };
@@ -40,7 +40,7 @@ describe("sneaking", () => {
     const tiles = (sneak: boolean) => {
       const world = createWorld(loadLobbyFloor());
       const p = world.entities.get("player-local")!;
-      p.x = 20; p.y = 24;
+      p.x = 20; p.y = 66;
       for (let i = 0; i < 60; i++) step(world, [{ type: "move", entityId: "player-local", dx: 0, dy: -1, sneak }]);
       return { tiles: 24 - p.y, sneaking: p.sneaking };
     };
@@ -87,7 +87,7 @@ describe("kneeling", () => {
   it("X toggles it, moving stands up, a seated player cannot kneel", () => {
     const world = createWorld(loadLobbyFloor());
     const p = world.entities.get("player-local")!;
-    p.x = 20; p.y = 24;
+    p.x = 20; p.y = 66;
     const a = new InputState();
     a.keyDown("KeyX");
     step(world, a.drain("player-local"));
@@ -112,7 +112,7 @@ describe("knocking", () => {
     expect(ev.find((e) => e.type === "knocked")).toMatchObject({ target: "door" });
     expect(p.knockTicks).toBeGreaterThan(0);
     for (let i = 0; i < 40; i++) step(world, []);
-    p.x = 20; p.y = 24; p.facing = "n";
+    p.x = 20; p.y = 66; p.facing = "n";
     const ev2 = step(world, [{ type: "knock", entityId: "player-local" }]);
     expect(ev2.find((e) => e.type === "knocked")).toMatchObject({ target: "none" });
   });

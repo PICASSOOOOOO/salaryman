@@ -239,7 +239,7 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Public elevators have no doors:** open cabins you walk into. The elevator banks are thick enough to hold the cabins and the people inside; the other side of that thickness (the outer faces toward the ring walkway) is where VEND KING, BANCO OMBRA and payphone machines live, with plants between, facing away from the wall (`coreMachines` in `data/tower-floors.ts`). Machines can also stand on other back walls.
 
 ### Sim design decisions (user, Dec 16, part 20)
-- **Floor plans:** one 284x284 plate (15% smaller than before), same walls, core and corridor everywhere. The lobby and the higher floors (8 and up) use the lobby plan: four suites plus a large corner suite each side, 10 suites. The lower floors 02-07 split the same columns into seven suites a side, 14 suites (user, Dec 16: the plate is large enough).
+- **Floor plans:** one 241x241 plate (shrunk 15% twice, Dec 16), same walls, core and corridor everywhere. The lobby and the higher floors (8 and up) use the lobby plan: four suites plus a large corner suite each side, 10 suites. The lower floors 02-07 split the same columns into seven suites a side, 14 suites (user, Dec 16: the plate is large enough).
 - **Lobby shops:** west Electronics (corner), Banco Ombra, SHADOW SPACE, 2 for rent; east Furniture (corner), Common Table 67, 3 for rent. Their old upstairs suites are vacant (`MOVED_TO_LOBBY`).
 - **Elevators:** you step out in front of the car you rode. Ride time is fixed by distance (you are already inside). The ride screen shows riders and capacity (never full yet). Service elevator is open to anyone. Live floor numbers above every car; the elevator board pops up at the top of the screen near the banks, no clicking.
 - **Passing out:** you wake in a clinic bed on the Mezzanine; black screen with a growing flower while the 15-minute lock runs.
@@ -262,3 +262,4 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Radar:** a round white radar (bottom left on desktop, top right on phone) shows people (red when hostile), exits in green and businesses by color. Tap it (or M) to expand it with the whole tower beside it.
 - **Shop doors** are five tiles of sliding glass that glide open and shut. Room changes fade in like fog. FOR RENT signs let you rent or buy the suite on the spot (or at SHADOW SPACE).
 - **The view survives a remount** (going full screen): floor, position, zoom and camera turn are kept.
+- **Critical services sit right off the elevators** (user, Dec 16): Lumen Care Clinic and the Hostel take the middle west suite of their floors, the pharmacy the middle east one (`at` in `data/shadow-tower.ts`).

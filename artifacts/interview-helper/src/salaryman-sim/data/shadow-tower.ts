@@ -13,6 +13,8 @@ type TenantSeed = {
   id: string;
   name: string;
   type: TowerBusinessType;
+  /** Suite index (0-based). Critical services sit right off the elevators: the middle rows (2 west, 9 east). */
+  at?: number;
 };
 
 type FloorSeed = {
@@ -30,8 +32,8 @@ const FLOOR_SEEDS: FloorSeed[] = [
     id: "02",
     tenants: [
       { id: "common-table-67", name: "Common Table 67", type: "shop" },
-      { id: "lumen-care-clinic", name: "Lumen Care Clinic", type: "service" },
-      { id: "third-shift-pharmacy", name: "Third Shift Pharmacy", type: "shop" },
+      { id: "lumen-care-clinic", name: "Lumen Care Clinic", type: "service", at: 2 },
+      { id: "third-shift-pharmacy", name: "Third Shift Pharmacy", type: "shop", at: 9 },
       { id: "banco-ombra", name: "Banco Ombra", type: "service" },
       { id: "pablo-corp-real-estate", name: "Pablo Corp Real Estate", type: "office" },
       { id: "fish", name: "Fish", type: "shop" },
@@ -73,7 +75,7 @@ const FLOOR_SEEDS: FloorSeed[] = [
       { id: "phone", name: "Phone", type: "shop" },
       { id: "tv", name: "TV", type: "shop" },
       { id: "mattress", name: "Mattress", type: "shop" },
-      { id: "hostel", name: "Hostel", type: "service" },
+      { id: "hostel", name: "Hostel", type: "service", at: 2 },
       { id: "salon", name: "Salon", type: "service" },
       { id: "barber", name: "Barber", type: "service" },
     ],
@@ -101,8 +103,20 @@ const floorLabel: Record<FloorSeed["id"], string> = {
   "06": "Floor 6",
 };
 
+/** Where each tenant sits: pinned ones first, the rest fill the free suites in order. */
+function placeTenants(tenants: readonly TenantSeed[]): Array<{ tenant: TenantSeed; index: number }> {
+  const taken = new Set(tenants.filter((t) => t.at !== undefined).map((t) => t.at!));
+  let next = 0;
+  return tenants.map((tenant) => {
+    if (tenant.at !== undefined) return { tenant, index: tenant.at };
+    while (taken.has(next)) next++;
+    taken.add(next);
+    return { tenant, index: next++ };
+  });
+}
+
 const businesses: TowerBusiness[] = FLOOR_SEEDS.flatMap((floor) =>
-  floor.tenants.map((tenant, index) => {
+  placeTenants(floor.tenants).map(({ tenant, index }) => {
     const unitNumber = index + 1;
     const slotId = `${floor.id}-${String(unitNumber).padStart(2, "0")}`;
     return {

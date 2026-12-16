@@ -2919,5 +2919,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v36.8",
+    "date": "2026-12-16",
+    "commitHash": "f6e5237007c5acf2ab99b688e866c866c43ecade",
+    "changes": [
+      "SALARYMAN: fix duplicate zoomRef (build) and where-are-you-headed crash"
+    ]
   }
 ]

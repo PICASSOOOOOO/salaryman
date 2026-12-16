@@ -13,20 +13,20 @@ export const TOILET_QUARTERS = 4;
 export function floorFurnishing(floorId: string): SimProp[] {
   const p = (id: string, kind: string, sprite: string, x: number, y: number, solid = true, interaction?: SimProp["interaction"]): SimProp => ({ id: `${id}-${floorId}`, kind, sprite, x, y, solid, ...(interaction ? { interaction } : {}) });
   const out: SimProp[] = [];
-  for (const x of [99, 184]) out.push(p(`sofa-n-${x}`, "seating", "sofa-north", x, BACK.wall2 + 40));
-  for (const x of [99, 184]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 200));
-  for (const x of [87, 196]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 142, true, "cooler"));
-  for (const x of [83, 200]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 278));
-  out.push(p("directory", "directory", "directory-board", 109, BACK.wall2 + 7, true, "directory"));
-  out.push(p("table-n", "table", "table-low", 175, BACK.wall2 + 7));
+  for (const x of [84, 156]) out.push(p(`sofa-n-${x}`, "seating", "sofa-north", x, BACK.wall2 + 34));
+  for (const x of [84, 156]) out.push(p(`sofa-s-${x}`, "seating", "sofa-south", x, 170));
+  for (const x of [74, 167]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 121, true, "cooler"));
+  for (const x of [71, 170]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 236));
+  out.push(p("directory", "directory", "directory-board", 93, BACK.wall2 + 6, true, "directory"));
+  out.push(p("table-n", "table", "table-low", 149, BACK.wall2 + 6));
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));
   // restrooms: a row of stalls along the back wall and sinks by the door. A stall is a real break (see TOILET_BREAK_MS).
   for (const id of ["restroom-n", "restroom-s"]) {
     const b = coreBlock(id);
     if (!b) continue;
-    for (let k = 0; k < 4; k++) out.push(p(`toilet-${id}-${k}`, "toilet", "toilet", b.x0 + 5 + k * 9, 3, true, "toilet"));
-    for (let k = 0; k < 3; k++) out.push(p(`sink-${id}-${k}`, "sink", "sink", b.x0 + 8 + k * 10, b.y1 - 4));
+    for (let k = 0; k < 4; k++) out.push(p(`toilet-${id}-${k}`, "toilet", "toilet", b.x0 + 4 + k * 8, 3, true, "toilet"));
+    for (let k = 0; k < 3; k++) out.push(p(`sink-${id}-${k}`, "sink", "sink", b.x0 + 7 + k * 9, b.y1 - 4));
   }
   // restroom signs hang off the corridor wall like street signs, beside each restroom door
   for (const [id, word] of [["restroom-n", "hommes"], ["restroom-s", "femmes"]] as const) {
