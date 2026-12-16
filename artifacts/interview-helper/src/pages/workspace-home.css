@@ -464,11 +464,6 @@
     display: none;
   }
 
-  /* Adding is done with the + in each widget. */
-  [data-testid="add-workspace-feature"] {
-    display: none;
-  }
-
   .workspace-overview {
     position: fixed;
     z-index: 45;
