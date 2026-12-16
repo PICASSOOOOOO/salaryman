@@ -29,7 +29,7 @@ export const payerOf = (n: RosterNpc): "shop profit" | "Pablo Corp" => (n.rank =
 
 /** Where people can live. Rent is per person per day (roommates split an apartment). */
 export const HOUSING: Record<HomeKind, { landlord: string; floors: string[]; capacity: number; rentPerDay: number; label: string }> = {
-  hostel: { landlord: "Hostel", floors: ["02", "14"], capacity: 240, rentPerDay: 18, label: "a hostel bed" },
+  hostel: { landlord: "Hostel", floors: ["01", "14"], capacity: 240, rentPerDay: 18, label: "a hostel bed" },
   hotel: { landlord: "Hotel", floors: ["13"], capacity: 90, rentPerDay: 40, label: "a hotel room" },
   apartment: { landlord: "Pablo Corp Real Estate", floors: ["08", "09", "10", "11", "12"], capacity: 200, rentPerDay: 70, label: "an apartment" },
 };

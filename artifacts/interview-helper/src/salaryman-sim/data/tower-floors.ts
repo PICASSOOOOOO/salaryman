@@ -113,10 +113,13 @@ const BASE_LOBBY_SHOPS: ReadonlyArray<{ index: number; id: string; name: string;
 ];
 /**
  * Consolidation (user, Dec 16): every company that can be moves down to the lobby, the clinic included. The rest
- * (the Hostel's beds, and second shops of a trade already in the lobby) sit on the Mezzanine. Floors 3 and up stand vacant.
+ * (no repeats: second shops of a trade are closed). Floors 2 and up stand vacant, ready to rent.
  * Businesses keep their ids, so their staff and records follow them.
  */
-const STAY_ON_02 = new Set(["02-hostel", "05-antique", "05-phone"]);
+// no repeats (user, Dec 16): one shop per trade, and every business fits in the lobby, the Hostel included
+const STAY_ON_02 = new Set<string>();
+/** Second shops of a trade already open: closed, so no trade repeats. */
+const CLOSED = new Set(["05-antique", "05-phone"]);
 const ALREADY_IN_LOBBY = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
 /** Lobby slots in the order they fill: the clinic and pharmacy right off the elevators, then the inner suites, then the rest. */
 const LOBBY_PINS: Record<string, number> = { "02-lumen-care-clinic": 2, "02-third-shift-pharmacy": 10 };
@@ -125,7 +128,7 @@ const lobbyMoves = (() => {
   const order = Array.from({ length: suitesFor(LOBBY_EDGES) }, (_, i) => i).filter((i) => !taken.has(i));
   const out: Array<{ index: number; id: string; name: string; type: "shop" | "service" | "office" }> = [];
   for (const b of SHADOW_TOWER.businesses) {
-    if (STAY_ON_02.has(b.id) || ALREADY_IN_LOBBY.has(b.id)) continue;
+    if (STAY_ON_02.has(b.id) || ALREADY_IN_LOBBY.has(b.id) || CLOSED.has(b.id)) continue;
     const index = LOBBY_PINS[b.id] ?? order.shift();
     if (index === undefined) continue;
     out.push({ index, id: b.id, name: b.name, type: b.type as "shop" | "service" | "office" });
@@ -153,7 +156,7 @@ export function businessAt(floorId: string, index: number) {
   const slot = SHADOW_TOWER.slots.find((s) => s.id === slotId);
   const found = slot?.businessId ? SHADOW_TOWER.businesses.find((b) => b.id === slot.businessId) : undefined;
   if (!found) return undefined;
-  if (MOVED_TO_LOBBY.has(found.id)) return undefined;
+  if (MOVED_TO_LOBBY.has(found.id) || CLOSED.has(found.id)) return undefined;
   if (!found.slotId.startsWith("02-") && STAY_ON_02.has(found.id)) return undefined;
   return found;
 }

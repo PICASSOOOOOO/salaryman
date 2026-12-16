@@ -2,7 +2,7 @@ import { floorFurnishing } from "./furnishing";
 import type { FloorData, SimProp } from "../engine/types";
 import { SHADOW_TOWER } from "./shadow-tower";
 
-import { CLINIC_SPAWN, DOOR_HALF, doorHalf, nameSign, shopFit, shopFitProps, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, suitesFor, unitGeom, wallFixtures } from "./tower-floors";
+import { CLINIC_SPAWN, inward, DOOR_HALF, doorHalf, nameSign, shopFit, shopFitProps, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, suitesFor, unitGeom, wallFixtures } from "./tower-floors";
 import type { TowerFloorNpc } from "./tower-floors";
 import { CORE_BLOCKS, coreSprite, coreBlock } from "./core";
 
@@ -52,6 +52,11 @@ const LOBBY_SIGNS: SimProp[] = Array.from({ length: suitesFor(PLATE.lobbyEdges) 
     ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY, !shop, hz, doorHalf(u)),
     ...(shop ? [nameSign(u, `01-${String(i + 1).padStart(2, "0")}`, shop.type, shop.name), ...shopFitProps(u, shop.id, shop.name)] : []),
     // the clinic's recovery bed, at the back of the clinic: you wake here after passing out
+    // the Hostel's free-trial beds, and your briefcase waiting beside the first one (public side of its STAFF ONLY wall)
+    ...(shop?.name === "Hostel" ? [-6, 6].flatMap((dy): SimProp[] => [
+      { id: `bed-01-hostel-${dy}`, kind: "bed", sprite: "bed-hostel", x: u.doorX + inward(u)[0] * 5, y: u.doorY + dy + inward(u)[1] * 5, solid: true, interaction: "sleep" },
+      ...(dy < 0 ? [{ id: "briefcase-01-hostel", kind: "item", sprite: "briefcase-floor", x: u.doorX + inward(u)[0] * 3, y: u.doorY + dy + inward(u)[1] * 3, solid: true, interaction: "pickup" } as SimProp] : []),
+    ]) : []),
     ...(shop?.name === "Lumen Care Clinic" ? [{ id: "bed-clinic-lobby", kind: "bed", sprite: "bed-hostel", x: CLINIC_SPAWN.x, y: CLINIC_SPAWN.y, solid: false } as SimProp] : []),
   ];
 }).flat();
