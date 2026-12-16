@@ -52,6 +52,8 @@ export type LobbyCanvasProps = {
   viewQuarter?: number;
   /** Lift the base light for floors built from narrow hallways and suites. */
   bright?: boolean;
+  /** The floor's own look: material, pattern, wall color and neon trim (data/floor-styles.ts). */
+  floorStyle?: import("../data/floor-styles").FloorStyle;
   /** 0 to 1: how well the building is kept. Low care dims the lights and lets the neon ring out. */
   care?: number;
   onZoomChange: (nextZoom: number) => void;

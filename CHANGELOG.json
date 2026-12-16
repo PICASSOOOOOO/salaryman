@@ -3552,5 +3552,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v45.0",
+    "date": "2026-12-16",
+    "commitHash": "e02b21b16311dc832ba2d79632f36bb4cf947a3f",
+    "changes": [
+      "SALARYMAN: Mara Chen lives in the staff quarters on 11"
+    ]
   }
 ]

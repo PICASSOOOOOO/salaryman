@@ -9,6 +9,7 @@ import { brandOf } from "../data/brands";
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { paintFloor } from "../data/floor-styles";
 import { getPaintMix, perf } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
@@ -826,21 +827,25 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       c.width = 512;
       c.height = 512;
       const g = c.getContext("2d")!;
-      // light polished floor: no dark grid, only a faint soft seam so large areas do not look flat
-      g.fillStyle = "#8d94a3";
-      g.fillRect(0, 0, 512, 512);
-      g.strokeStyle = "#868d9c";
-      g.lineWidth = 2;
-      for (let i = 0; i <= 512; i += 128) {
-        g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
-        g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke();
+      // each floor has its own material and pattern (data/floor-styles.ts); a light polished floor if none is given
+      const style = propsRef.current.floorStyle;
+      if (style) paintFloor(g, style, W + H);
+      else {
+        g.fillStyle = "#8d94a3";
+        g.fillRect(0, 0, 512, 512);
+        g.strokeStyle = "#868d9c";
+        g.lineWidth = 2;
+        for (let i = 0; i <= 512; i += 128) {
+          g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
+          g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke();
+        }
       }
       const t = new THREE.CanvasTexture(c);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(W / 4, H / 4);
       return t;
     })();
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: propsRef.current.bright ? 0xd8d8d8 : 0xffffff, roughness: 0.9, metalness: 0.05 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: propsRef.current.bright && !propsRef.current.floorStyle ? 0xd8d8d8 : 0xffffff, roughness: 0.9, metalness: 0.05 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, H / 2);
     floor.receiveShadow = true;
@@ -887,7 +892,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
       }
     }
-    const wallM = mat(0x3c4150);
+    const wallM = mat(propsRef.current.floorStyle?.wall ?? 0x3c4150);
     const glassM = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x0b3a48, emissiveIntensity: 0.6, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false });
     const windowM = new THREE.MeshStandardMaterial({ color: 0x1a2a38, emissive: 0x6fb8ff, emissiveIntensity: 0.55, roughness: 0.1 });
     // Every wall, counter, window and trim tile is one instance of a shared mesh: a floor has thousands of them, and
@@ -898,7 +903,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       if (!b) { b = { w, h, d, m, at: [], shadow: false }; batches.set(key, b); }
       b.at.push(x, y, z);
     };
-    const counterM = mat(0x2a2d3a), counterTopM = mat(0x000000, NEON.amber, 0.9), trimM = mat(0x000000, NEON.cyan, 1.6);
+    const counterM = mat(0x2a2d3a), counterTopM = mat(0x000000, NEON.amber, 0.9), trimM = mat(0x000000, propsRef.current.floorStyle?.trim ?? NEON.cyan, 1.6);
     floorRows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         if (row[x] === "R") {

@@ -81,6 +81,7 @@ import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
+import { floorStyle } from "./data/floor-styles";
 import { lifeSpots, syncHomeLife, syncTowerLife, type LifeSpots } from "./engine/life";
 import type { HomeSuite } from "./data/tower-floors";
 import { householdOf } from "./data/households";
@@ -2035,6 +2036,7 @@ export default function SalarymanSimWidget() {
           floorHeight={floor.height}
           key={floorData.id}
           bright={floorId !== "01"}
+          floorStyle={floorStyle(floorId)}
           care={floorDark(power, floorId) ? care * 0.25 : care}
           floorRows={floorData.rows}
           cameraFocus={asPoint(player)}
