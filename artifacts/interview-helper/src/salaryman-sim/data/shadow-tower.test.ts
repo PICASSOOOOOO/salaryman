@@ -43,9 +43,9 @@ describe("Shadow Tower simulation data", () => {
       expect(floorBusiness.map(({ name }) => name)).toEqual(names);
     }
 
-    expect(SHADOW_TOWER.slots).toHaveLength(84);
+    expect(SHADOW_TOWER.slots).toHaveLength(60);
     expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "npc")).toHaveLength(40);
-    expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "vacant")).toHaveLength(44);
+    expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "vacant")).toHaveLength(20);
     expect(SHADOW_TOWER.slots.filter(({ floorId }) => floorId === "07").every(({ owner }) => owner.kind === "vacant")).toBe(true);
     expect(SHADOW_TOWER.businesses.some(({ name }) => ["Florist", "Gift Shop", "Laundry", "Rinse 67"].includes(name))).toBe(false);
     expect(new Set(SHADOW_TOWER.businesses.map(({ id }) => id)).size).toBe(SHADOW_TOWER.businesses.length);

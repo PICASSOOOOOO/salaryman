@@ -22,7 +22,7 @@ const REQUIRED_TENANT_COUNTS: Record<string, number> = {
   "06": 8,
   "07": 0,
 };
-const SLOTS_PER_OPEN_FLOOR = 14;
+const SLOTS_PER_OPEN_FLOOR = 10;
 const SLOTS_PER_HIGH_FLOOR = 10;
 
 function duplicates(values: string[]): string[] {

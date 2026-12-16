@@ -298,6 +298,16 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     plane.rotation.x = -Math.PI / 2;
     plane.position.y = 0.02;
     g.add(plane);
+  } else if (k === "floorlamp") {
+    // a tall floor lamp: thin pole, warm glowing shade
+    const pole = box(0.06, 1.9, 0.06, mat(0x2a2d3a)); pole.position.y = 0.95; g.add(pole);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.35, 12), mat(0xf2e2c0, 0xffc870, 1.6)); shade.position.y = 2.0; g.add(shade);
+    const foot = box(0.35, 0.05, 0.35, mat(0x2a2d3a)); foot.position.y = 0.03; g.add(foot);
+  } else if (k.startsWith("wallart-")) {
+    // framed art on the wall: a block of color and a neon frame, different on each panel
+    const palette = [[0xc9963a, NEON.magenta], [0x1f6b8a, NEON.cyan], [0x7a2030, NEON.amber], [0x2f6b34, NEON.cyan]][Number(k.slice(-1)) % 4];
+    const frame = box(1.8, 1.1, 0.06, mat(0x000000, palette[1], 1.2)); frame.position.set(0, 1.8, -0.45); g.add(frame);
+    const canvas = box(1.6, 0.9, 0.07, mat(palette[0], palette[0], 0.25)); canvas.position.set(0, 1.8, -0.44); g.add(canvas);
   } else if (k === "planter-long") {
     // a long concrete planter overflowing with green
     const bed = box(5, 0.7, 1.3, mat(0x3a3f48));
@@ -910,7 +920,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (existing) scene.remove(existing);
         const m = buildProp(o);
         // only people and furniture-sized things cast; flat and wall-mounted things only receive
-        shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet)/.test(o.spriteKey));
+        shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet|floorlamp)/.test(o.spriteKey));
         if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");
         propMeshes.set(key, m);
         scene.add(m);

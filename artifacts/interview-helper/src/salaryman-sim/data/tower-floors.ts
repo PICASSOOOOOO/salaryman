@@ -20,8 +20,8 @@ const H = 229;
 const WALK_X0 = 60;   // west units' walkway wall
 const WALK_X1 = 169;  // east units' walkway wall
 const LOBBY_EDGES = [35, 66, 99, 131, 163, 228] as const;  // every floor: four equal units and a large corner unit a side (a showroom in the lobby, a big office above)
-// the lower floors (02-07) split the same plate into more, smaller suites: seven a side. Higher floors keep the lobby plan, ten suites.
-const UPPER_EDGES = [35, 63, 90, 118, 145, 173, 200, 228] as const;
+// every floor follows the lobby plan (user, Dec 16): four suites and a large corner suite a side; only the lobby has reception
+const UPPER_EDGES = LOBBY_EDGES;
 export const HIGH_EDGES = LOBBY_EDGES;
 /** Suites a floor holds with a given set of edges: one column each side. */
 export const suitesFor = (edges: readonly number[]) => 2 * (edges.length - 1);

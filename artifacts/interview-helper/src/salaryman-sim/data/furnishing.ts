@@ -34,6 +34,16 @@ export function floorFurnishing(floorId: string): SimProp[] {
     out.push(p(`planter-w-${y}`, "planter", "planter-long", 87, y));
     out.push(p(`planter-e-${y}`, "planter", "planter-long", 141, y));
   }
+  // runners down both sides of the walkway, a long rug in front of the back corridor, and lounge corners
+  rug("rug-runner-w", "garnet", 72, 132, 5, 150);
+  rug("rug-runner-e", "garnet", 157, 132, 5, 150);
+  rug("rug-corridor", "teal", 114, BACK.wall2 + 6, 40, 6);
+  rug("rug-lounge-mid-w", "amber", 84, 132, 10, 12);
+  rug("rug-lounge-mid-e", "plum", 144, 132, 10, 12);
+  // floor lamps by the lounges and framed art along the corridor wall
+  for (const [x, y] of [[73, BACK.wall2 + 32], [155, BACK.wall2 + 32], [73, 161], [155, 161]]) out.push(p(`lamp-${x}-${y}`, "lamp", "floorlamp", x, y));
+  for (const [k, x] of [64, 86, 142, 164].entries()) out.push(p(`art-${x}`, "art", `wallart-${k % 4}`, x, BACK.wall2 + 1, false));
+  for (const [x, y] of [[80, 132], [148, 132]]) out.push(p(`armchair-${x}`, "seating", "chair-south", x, y));
   for (const x of [63, 166]) out.push(p(`inlay-${x}`, "inlay", x < 114 ? "inlay-magenta" : "inlay-cyan", x, 132, false));
   // the halls are named, like streets: signs hang from the ceiling so nobody gets lost on a floor this big
   const hall = (word: string, x: number, y: number, k: number) => out.push(p(`hallsign-${word}-${k}`, "sign", `hallsign-${word}`, x, y, false));
