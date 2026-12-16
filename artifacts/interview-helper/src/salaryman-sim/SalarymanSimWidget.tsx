@@ -42,7 +42,8 @@ import { careAt } from "./data/upkeep";
 import { dayOf } from "./data/pablo-corp";
 import { gossipRound, seedMinds, somethingHeard } from "./data/social";
 import { registerPortrait } from "./data/portraits";
-import { meets, PLAYER_START_STATS } from "./data/stats";
+import { meets } from "./data/stats";
+import { BODIES, DEFAULT_ORIGIN, manner, startStats, type Origin } from "./data/origins";
 import { PASS_OUT_LOCK_MS } from "./data/economy";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
@@ -181,6 +182,12 @@ export default function SalarymanSimWidget() {
     return { floor: t.floor, floorData: t.data, floorNpcs: t.npcs };
   }, [floorId]);
   const [identity, setIdentity] = useState<PlayerCharacter | null>(saved?.character ?? null);
+  const [origin, setOrigin] = useState<Origin>(saved?.origin ?? DEFAULT_ORIGIN);
+  const originRef = useRef(origin);
+  originRef.current = origin;
+  const playerStats = useMemo(() => startStats(origin), [origin]);
+  const statsRef = useRef(playerStats);
+  statsRef.current = playerStats;
   const [employment, setEmployment] = useState<Employment | null>(saved?.employment ?? null);
   const [employments, setEmployments] = useState<Employment[]>([]);
   useEffect(() => {
@@ -240,7 +247,7 @@ export default function SalarymanSimWidget() {
     const current = panelRef.current;
     if (!current || current.type !== "dialogue") return;
     const reply = current.replies[index];
-    if (!reply || !meets(PLAYER_START_STATS, reply.need)) return;
+    if (!reply || !meets(statsRef.current, reply.need)) return;
     const next = reply.next;
     if (next === null || next === undefined) { panelRef.current = null; setPanel(null); return; }
     openDialogue(current.key, current.vars, next);
@@ -272,7 +279,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, origin: originRef.current, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -543,7 +550,7 @@ export default function SalarymanSimWidget() {
               else if (shop) {
                 const who = counterPerson(shop.businessId, new Date().getHours());
                 if (who) registerPortrait(who.id, who.face);
-                openDialogue("shopkeeper", { gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: shop.name.toUpperCase(), who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+                openDialogue("shopkeeper", { manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: shop.name.toUpperCase(), who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
               else openDialogue(target.npcRole ?? "visitor", jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {});
             }
@@ -858,7 +865,7 @@ export default function SalarymanSimWidget() {
   const player = snapshot?.player;
   const propFixtures = snapshot?.props ?? [];
 
-  if (!identity) return <Onboarding employments={employments} onChoose={(c, e) => { setEmployment(e); setIdentity(c); }} />;
+  if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
 
   return (
     <main ref={rootRef} data-testid="salaryman-sim-widget" onContextMenu={(e) => e.preventDefault()} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
@@ -923,7 +930,7 @@ export default function SalarymanSimWidget() {
         panel={panel}
         typedText={typedText}
         onReply={replyDialogue}
-        stats={PLAYER_START_STATS}
+        stats={playerStats}
         floors={SHADOW_TOWER.floors}
         basements={SHADOW_TOWER.basements}
         onToggleDetails={() => setDetailsOpen((open) => !open)}

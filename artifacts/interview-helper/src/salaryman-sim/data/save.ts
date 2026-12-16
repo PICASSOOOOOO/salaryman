@@ -4,11 +4,14 @@ import type { Plan } from "./debt";
 import { parseLease, type Lease } from "./lease";
 import { parsePieces, type Piece } from "./build";
 import { parseActiveJob, type ActiveJob } from "./jobs";
+import { parseOrigin, type Origin } from "./origins";
 
 /** What the game keeps between visits. Autosaved, and saved again when you sleep in a bed. */
 export type SaveGame = {
   v: 1;
   character: "boy" | "girl";
+  /** Body and faction chosen at the start. */
+  origin?: Origin | null;
   employment?: Employment | null;
   lease?: Lease | null;
   /** Walls, doors and furniture the player built in their suite. */
@@ -64,6 +67,7 @@ export function parseSave(raw: string | null | undefined): SaveGame | null {
     return {
       v: 1,
       character: d.character,
+      origin: parseOrigin(d.origin),
       employment: parseEmployment(d.employment),
       lease: parseLease(d.lease),
       built: parsePieces(d.built),

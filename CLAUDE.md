@@ -169,6 +169,12 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Opening screen** now reads "Welcome, stranger. It's getting dangerous out there." (centered).
 - **NPC portraits (user):** no border, more realistic, blinking, moving hair, personality. Built: no borders; each person blinks on their own rhythm (sometimes twice, nervous faster, mad rarely), glances around, moves the mouth while they talk, hair sways (`personalityFor`, `blinkAmount` in `data/portraits.ts`). Still to do: take more hints from the videos he sent (expressive eyebrows, head tilt, breathing), richer shading for realism.
 
+### Sim design decisions (user, Dec 16, part 11)
+- **Character choice** is a standing, rotating bust (no walking figure). Three bodies: SALARYMAN, SALARYWOMAN, REPLICANT (the third race; rare in the building, meets prejudice, intrinsic power is replicant-only). Three factions: OUTLANDER, SUIT, CITIZEN (names as the user gave them). Each faction gives a backstory, a skill bonus, a penalty, and changes how people treat you and what they say (`data/origins.ts`: `FACTIONS`, `manner`, `startStats`). Advantages and disadvantages apply to NPC treatment. Built: stats, shopkeeper opening line, saved origin. Still to do: faction effects on prices-neither (never), security attention, other dialogue, replicant look in the world, replicant intrinsic power, clothes changeable in the SUITCASE, a richer backstory per faction.
+- Women carry a purse, not a briefcase. Briefcases, purses and backpacks are bought items that raise what you carry (POCKETS).
+- No repeated words on screens ("registration" and "register" must not both appear). Keep copy short. Menu and button backgrounds are always dark (set inline).
+- The player may be the owner of an org: the work screen reads "WHO ARE YOU WITH?" and lists the org with the title (OWNER).
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.

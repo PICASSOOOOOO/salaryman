@@ -4,17 +4,17 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { CELL, asciiShader, buildPerson, glyphAtlas, type Look, type Rig } from "./LobbyScene3D";
 
 export type GlbSlots = { suit?: number; shirt?: number; tie?: number; shoe?: number; hair?: number; glasses?: boolean; noTie?: boolean };
-type Props = { look: Look; walking: boolean; className?: string; modelUrl?: string; slots?: GlbSlots };
+type Props = { look: Look; walking: boolean; className?: string; modelUrl?: string; slots?: GlbSlots; /** head and shoulders, standing, sweeping side to side */ bust?: boolean };
 const GLB_SLOT: Record<string, keyof GlbSlots> = {
   "Charcoal navy 1980s suit": "suit", "Warm ivory shirt": "shirt", "Muted burgundy tie": "tie",
   "Polished black leather shoes": "shoe", "Procedural salt-and-pepper hair": "hair",
 };
 
 /** Live 3D person through the same ASCII shader as the world: slow turntable, drag to turn, idle or walk animation. */
-export function PersonPreview3D({ look, walking, className, modelUrl, slots }: Props) {
+export function PersonPreview3D({ look, walking, className, modelUrl, slots, bust }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ look, walking, slots });
-  stateRef.current = { look, walking, slots };
+  const stateRef = useRef({ look, walking, slots, bust });
+  stateRef.current = { look, walking, slots, bust };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -143,6 +143,12 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots }: P
         renderer.render(post, postCam);
         return;
       }
+      if (st.bust) {
+        camera.fov = 22;
+        camera.position.set(0, 1.5, 4.6);
+        camera.lookAt(0, 1.4, 0);
+        camera.updateProjectionMatrix();
+      }
       const k = JSON.stringify(st.look);
       if (k !== lastKey) {
         if (rig) scene.remove(rig.group);
@@ -152,7 +158,8 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots }: P
         lastKey = k;
       }
       if (!rig) return;
-      if (!dragging) yaw += dt * 0.45;
+      // a bust sweeps slowly from side to side like a scan; a full figure turns on a turntable
+      if (!dragging) { if (st.bust) yaw = Math.sin(now / 1000 * 0.55) * 1.15; else yaw += dt * 0.45; }
       rig.group.rotation.y = yaw;
       const moving = st.walking;
       if (moving) rig.phase += dt * 6.5;
@@ -173,7 +180,7 @@ export function PersonPreview3D({ look, walking, className, modelUrl, slots }: P
       rig.torso.rotation.x = moving ? 0.1 : 0.05;
       rig.torso.rotation.z = 0.04;
       rig.torso.scale.y = 1 + Math.sin(t * 1.8) * 0.008;
-      rig.head.rotation.y = moving ? s * 0.05 : Math.sin(t * 0.6) * 0.25;
+      rig.head.rotation.y = moving ? s * 0.05 : st.bust ? 0 : Math.sin(t * 0.6) * 0.25;
       rig.group.position.y = moving ? Math.abs(s) * 0.03 : 0;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);

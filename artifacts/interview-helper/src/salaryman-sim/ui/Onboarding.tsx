@@ -7,8 +7,9 @@ import type { Dialogue } from "../data/dialogues";
 import { PLAYER_START_STATS } from "../data/stats";
 import { sfx } from "../audio/sfx";
 import type { Employment } from "../data/employment";
+import { BODIES, DEFAULT_ORIGIN, FACTIONS, startStats, type Body, type Faction, type Origin } from "../data/origins";
+import { STAT_LABEL, type StatKey } from "../data/stats";
 
-type Character = "boy" | "girl";
 type Phase = "prologue" | "intro" | "choose" | "work" | "kit";
 const amber = "#ffb347";
 
@@ -41,19 +42,27 @@ function Scripted({ script, done }: { script: Dialogue; done: () => void }) {
   );
 }
 
-const CARD: Record<Character, { name: string; line: string }> = {
-  boy: { name: "SALARYMAN", line: "Formal dress, trousers, tie." },
-  girl: { name: "SALARYWOMAN", line: "Formal dress, skirt, briefcase." },
-};
+/** Dark buttons only: set inline so no site style can turn them light. */
+function Pick({ on, children, onClick, testId }: { on: boolean; children: React.ReactNode; onClick: () => void; testId: string }) {
+  return (
+    <button type="button" data-testid={testId} onClick={() => { sfx.click(); onClick(); }}
+      style={{ flex: 1, minHeight: 44, padding: "6px 4px", background: on ? "#2a1f10" : "#000", color: on ? "#ffb347" : "#a8864f", border: `1px solid ${on ? "#ffb347" : "#3a2f1c"}`, fontSize: 12, letterSpacing: "0.12em" }}>
+      {children}
+    </button>
+  );
+}
 
-/** First thing a player sees: registration at Reception, then pick who walks into the tower. Same 3D ASCII look as the game. */
-export function Onboarding({ onChoose, employments = [] }: { onChoose: (c: Character, e: Employment | null) => void; employments?: Employment[] }) {
+const fmt = (m: Partial<Record<StatKey, number>>, sign: string) => Object.entries(m).map(([k, v]) => `${STAT_LABEL[k as StatKey]} ${sign}${v}`).join(" · ");
+
+/** First thing a player sees: pick who walks into the tower. Same 3D ASCII look as the game. */
+export function Onboarding({ onChoose, employments = [] }: { onChoose: (o: Origin, e: Employment | null) => void; employments?: Employment[] }) {
   const [returning] = useState(() => hasSeenIntro());
   const [phase, setPhase] = useState<Phase>(() => (shouldPlayIntro() ? "prologue" : "choose"));
-  const [pick, setPick] = useState<Character>("boy");
-  const [chosen, setChosen] = useState<Character | null>(null);
+  const [body, setBody] = useState<Body>(DEFAULT_ORIGIN.body);
+  const [faction, setFaction] = useState<Faction>(DEFAULT_ORIGIN.faction);
+  const [chosen, setChosen] = useState<Origin | null>(null);
   const [job, setJob] = useState<Employment | null>(null);
-  const finish = (c: Character, e: Employment | null) => { markIntroSeen(); onChoose(c, e); };
+  const finish = (o: Origin, e: Employment | null) => { markIntroSeen(); onChoose(o, e); };
 
   const wrap = "salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono";
 
@@ -72,18 +81,17 @@ export function Onboarding({ onChoose, employments = [] }: { onChoose: (c: Chara
     const next = (e: Employment | null) => { sfx.click(); setJob(e); if (returning) finish(chosen, e); else setPhase("kit"); };
     return (
       <main data-testid="salaryman-sim-work" className={`${wrap} flex flex-col items-center justify-center px-5`} style={{ color: amber }}>
-        <p className="text-[11px] tracking-[0.3em] text-[#00e5ff]">REGISTRATION · RECEPTION</p>
-        <h1 className="mt-2 text-lg tracking-[0.2em]">WHO DO YOU WORK FOR?</h1>
+        <h1 className="text-lg tracking-[0.2em]">WHO ARE YOU WITH?</h1>
         <div className="mt-5 w-full max-w-[340px] space-y-2">
           {employments.map((e) => (
             <button key={e.orgId} type="button" data-testid={`button-employment-${e.orgId}`} onClick={() => next(e)}
-              className="block w-full border border-[#6b5433] bg-black px-4 py-3 text-left text-sm tracking-[0.12em]">
+              style={{ background: "#000", color: "#ffb347" }} className="block w-full border border-[#6b5433] px-4 py-3 text-left text-sm tracking-[0.12em]">
               <div>{e.orgName.toUpperCase()}</div>
               <div className="mt-1 text-xs opacity-80">{e.title.toUpperCase()}</div>
             </button>
           ))}
           <button type="button" data-testid="button-employment-none" onClick={() => next(null)}
-            className="block w-full border border-[#6b5433] bg-black px-4 py-3 text-left text-sm tracking-[0.12em]">
+            style={{ background: "#000", color: "#ffb347" }} className="block w-full border border-[#6b5433] px-4 py-3 text-left text-sm tracking-[0.12em]">
             <div>NO ONE YET</div>
             <div className="mt-1 text-xs opacity-80">LOOKING FOR WORK</div>
           </button>
@@ -94,27 +102,34 @@ export function Onboarding({ onChoose, employments = [] }: { onChoose: (c: Chara
   if (phase === "kit" && chosen) {
     return <main data-testid="salaryman-sim-kit" className={wrap}><Scripted script={ONBOARDING_KIT} done={() => finish(chosen, job)} /></main>;
   }
+  const f = FACTIONS[faction];
+  const b = BODIES[body];
+  const stats = startStats({ body, faction });
+  void stats;
+  const bodyPlus = fmt(b.plus, "+");
   return (
-    <main data-testid="salaryman-sim-character-select" onContextMenu={(e) => e.preventDefault()} className={`${wrap} flex flex-col`} style={{ color: amber }}>
-      <div className="px-5 pt-[calc(env(safe-area-inset-top)+18px)] text-center">
-        <p className="text-[11px] tracking-[0.3em] text-[#00e5ff]">REGISTRATION · RECEPTION</p>
-        <h1 className="mt-2 text-lg tracking-[0.2em]">WHO WALKS IN?</h1>
+    <main data-testid="salaryman-sim-character-select" onContextMenu={(e) => e.preventDefault()} className={`${wrap} flex flex-col`} style={{ color: amber, colorScheme: "dark" }}>
+      <h1 className="px-5 pt-[calc(env(safe-area-inset-top)+18px)] text-center text-lg tracking-[0.2em]">WHO ARE YOU?</h1>
+      <div className="relative min-h-0 flex-1" data-testid="preview-character">
+        <PersonPreview3D look={LOOKS[b.look]} walking={false} bust className="absolute inset-0" />
       </div>
-      <div className="relative min-h-0 flex-1">
-        {(["boy", "girl"] as const).map((c) => (
-          <div key={c} className="absolute inset-y-0 w-1/2 transition-opacity" style={{ left: c === "boy" ? 0 : "50%", opacity: pick === c ? 1 : 0.45 }}>
-            <PersonPreview3D look={LOOKS[c]} walking={pick === c} className="absolute inset-0" />
-            <button type="button" data-testid={`button-character-${c}`} aria-label={CARD[c].name} onClick={() => { sfx.click(); setPick(c); }} className="absolute inset-0" />
-          </div>
-        ))}
-      </div>
-      <div className="px-5 pb-[calc(env(safe-area-inset-bottom)+22px)] text-center">
-        <div className="mx-auto mb-3 w-[min(320px,100%)] border border-[#6b5433] bg-black/80 px-4 py-2" data-testid="panel-character-card">
-          <div className="text-sm tracking-[0.3em]">{CARD[pick].name}</div>
-          <div className="mt-1 text-xs opacity-80">{CARD[pick].line}</div>
+      <div className="mx-auto w-[min(380px,100%)] px-4 pb-[calc(env(safe-area-inset-bottom)+18px)]">
+        <div style={{ display: "flex", gap: 6 }}>
+          {(Object.keys(BODIES) as Body[]).map((k) => <Pick key={k} on={body === k} testId={`button-body-${k}`} onClick={() => setBody(k)}>{BODIES[k].name}</Pick>)}
         </div>
-        <button type="button" data-testid="button-character-confirm" onClick={() => { sfx.click(); setChosen(pick); if (employments.length > 0) { setPhase("work"); return; } if (returning) { finish(pick, null); return; } setPhase("kit"); }}
-          className="w-[min(320px,100%)] border border-[#ffb347] bg-[#2a1f10] px-4 py-3 text-sm tracking-[0.25em]">REGISTER</button>
+        <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+          {(Object.keys(FACTIONS) as Faction[]).map((k) => <Pick key={k} on={faction === k} testId={`button-faction-${k}`} onClick={() => setFaction(k)}>{FACTIONS[k].name}</Pick>)}
+        </div>
+        <div data-testid="panel-character-card" style={{ background: "#000", padding: "10px 2px", fontSize: 12, lineHeight: 1.5 }}>
+          <div style={{ opacity: 0.9 }}>{f.backstory}</div>
+          <div style={{ color: "#9be38d" }}>+ {fmt(f.plus, "+")}{bodyPlus ? ` · ${bodyPlus}` : ""}</div>
+          <div style={{ color: "#ff6b5a" }}>− {fmt(f.minus, "−")}</div>
+          <div style={{ opacity: 0.8 }}>{f.advantage} · {f.disadvantage}</div>
+          {b.note && <div style={{ color: "#7aa7ff" }}>{b.note}</div>}
+        </div>
+        <button type="button" data-testid="button-character-confirm"
+          onClick={() => { sfx.click(); const o = { body, faction }; setChosen(o); if (employments.length > 0) { setPhase("work"); return; } if (returning) { finish(o, null); return; } setPhase("kit"); }}
+          style={{ width: "100%", minHeight: 48, background: "#2a1f10", color: "#ffb347", border: "1px solid #ffb347", letterSpacing: "0.25em", fontSize: 14 }}>CONTINUE</button>
       </div>
     </main>
   );

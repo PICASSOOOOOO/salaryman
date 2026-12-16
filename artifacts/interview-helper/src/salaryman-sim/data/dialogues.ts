@@ -127,7 +127,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
     nodes: {
       start: {
         mood: "professional",
-        text: "{who} here. Welcome to {shop}. What can I do for you?",
+        text: "{manner} {who} here, at {shop}. What do you need?",
         replies: [{ label: "What do you sell?", next: "stock" }, { label: "Heard anything lately?", next: "gossip" }, { label: "Just browsing.", next: null }],
       },
       gossip: { mood: "nervous", text: "{gossip}", replies: [{ label: "Thanks.", next: null }, { label: "Back.", next: "start" }] },

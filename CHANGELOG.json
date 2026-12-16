@@ -2554,5 +2554,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v32.1",
+    "date": "2026-12-16",
+    "commitHash": "7c882e237e653ba13d4a318cd05c70d877f83c87",
+    "changes": [
+      "SALARYMAN: borderless portraits that blink, glance, talk and sway"
+    ]
   }
 ]
