@@ -31,19 +31,20 @@ export type CoreBlock = {
 };
 
 /** The back strip: rooms against the north wall, doors opening south onto the back corridor. */
-export const BACK = { wall1: 21, wall2: 35, corridorY0: 22, corridorY1: 34, openX0: 104, openX1: 126 } as const;
+// half the size it was (user, Dec 16): shallow rooms, a short narrow corridor, centered; the back corners are suites
+export const BACK = { wall1: 11, wall2: 18, corridorY0: 12, corridorY1: 17, openX0: 108, openX1: 120, x0: 57, x1: 171 } as const;
 // left to right, as on the approved plan: STAIRS · SERVICE ELEV 1 · HOMMES · FEMMES · SERVICE ELEV 2 · STAIRS
 // (the risers and a storeroom fill the gaps between them, behind keycard doors)
 const BACK_ROOMS: Array<[string, CoreKind, "n" | "s", number, number, boolean]> = [
-  ["stairwell-1", "stairwell", "n", 0, 32, false],
-  ["power-riser", "power_riser", "n", 32, 39, true],
-  ["service-elevator", "service_elevator", "n", 39, 74, true],
-  ["restroom-n", "restroom", "n", 74, 108, false],
-  ["storage-n", "storage", "n", 108, 122, true],
-  ["restroom-s", "restroom", "s", 122, 155, false],
-  ["service-elevator-2", "service_elevator", "s", 155, 191, true],
-  ["water-riser", "water_riser", "s", 191, 197, true],
-  ["stairwell-2", "stairwell", "s", 197, 228, false],
+  ["stairwell-1", "stairwell", "n", 57, 73, false],
+  ["power-riser", "power_riser", "n", 73, 77, true],
+  ["service-elevator", "service_elevator", "n", 77, 95, true],
+  ["restroom-n", "restroom", "n", 95, 112, false],
+  ["storage-n", "storage", "n", 112, 119, true],
+  ["restroom-s", "restroom", "s", 119, 136, false],
+  ["service-elevator-2", "service_elevator", "s", 136, 154, true],
+  ["water-riser", "water_riser", "s", 154, 157, true],
+  ["stairwell-2", "stairwell", "s", 157, 171, false],
 ];
 
 /** Elevator banks: side "n" is the west bank (doors face east), side "s" the east bank (doors face west). */

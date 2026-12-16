@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { getPaintMix, perf } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import { PLATE } from "../data/tower-floors";
+import { PLATE, glassFrontAt } from "../data/tower-floors";
 import { roomAt, plateRooms } from "../data/rooms";
 import { toruDance } from "../data/toru";
 import { carAt } from "../data/transit";
@@ -385,7 +385,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   } else if (k.startsWith("glass") || k.startsWith("slidedoor")) {
     // a sliding glass panel with a thin neon edge; it glides along the wall when it opens (see the loop)
     const m = new THREE.MeshStandardMaterial({ color: 0x66ccff, emissive: NEON.cyan, emissiveIntensity: 0.25, transparent: true, opacity: 0.35 });
-    const v = k.startsWith("slidedoor");
+    const v = k === "slidedoor-v";
     const panel = new THREE.Group();
     panel.add(box(v ? 0.08 : 1.0, 2.6, v ? 1.0 : 0.08, m));
     const edge = box(v ? 0.1 : 0.06, 2.6, v ? 0.06 : 0.1, mat(0x000000, NEON.cyan, 1.4));
@@ -781,7 +781,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const south = y === H - 1;
         const outer = x === 0 || y === 0 || x === row.length - 1 || y === H - 1;
         const low = propsRef.current.bright && !outer;
-        const shopFront = ((x === PLATE.walkX0 || x === PLATE.walkX1) && y > PLATE.frontWall && y < H - 1) || ((x === PLATE.outerX0 || x === PLATE.outerX1) && y > PLATE.lobbyEdges[0] && y < PLATE.lobbyEdges[PLATE.lobbyEdges.length - 2]);
+        const front = W === PLATE.width ? glassFrontAt(x, y, floorRows[H - 1]?.[Math.floor(W / 2)] === ".") : null;
+        const shopFront = front === "v";
+        if (front === "h") { put("glass-h", 1, WALL_H, 0.25, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
         const showroom = south && (x < PLATE.showX0 || x > PLATE.showX1) && x > 0 && x < row.length - 1;
         const window_ = outer && !south && (y === 0 || x === 0 || x === row.length - 1) && ((y === 0 ? x : y) % 5 < 3) && (y === 0 || y > PLATE.backWall);
         if (shopFront) { put("glass-v", 0.25, WALL_H, 1, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }

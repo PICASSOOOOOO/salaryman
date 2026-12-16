@@ -1,3 +1,4 @@
+import { PLATE, suitesFor } from "../data/tower-floors";
 import { SHADOW_TOWER } from "../data/shadow-tower";
 import { LOBBY_SHOPS, MOVED_TO_LOBBY } from "../data/tower-floors";
 
@@ -8,7 +9,7 @@ export function DirectoryPanel({ here }: { here: string }) {
     const names = f.id === "01"
       ? LOBBY_SHOPS.map((l) => l.name)
       : SHADOW_TOWER.businesses.filter((b) => b.slotId.startsWith(`${f.id}-`) && !MOVED_TO_LOBBY.has(b.id)).map((b) => b.name);
-    return { id: f.id, label: f.label, names, vacant: 26 - names.length };
+    return { id: f.id, label: f.label, names, vacant: suitesFor(PLATE.upperEdges) - names.length };
   }).reverse();
   return (
     <div data-testid="panel-directory" className="space-y-2 font-mono text-xs">

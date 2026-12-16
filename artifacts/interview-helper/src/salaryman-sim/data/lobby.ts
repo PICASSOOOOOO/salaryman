@@ -2,7 +2,7 @@ import { floorFurnishing } from "./furnishing";
 import type { FloorData, SimProp } from "../engine/types";
 import { SHADOW_TOWER } from "./shadow-tower";
 
-import { DOOR_HALF, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, unitGeom, wallFixtures } from "./tower-floors";
+import { DOOR_HALF, LOBBY_SHOPS, PLATE, coreMachines, makePlateRows, suiteDoors, suitesFor, unitGeom, wallFixtures } from "./tower-floors";
 import type { TowerFloorNpc } from "./tower-floors";
 import { CORE_BLOCKS, coreSprite, coreBlock } from "./core";
 
@@ -42,13 +42,14 @@ export const LOBBY_LAYOUT = { entranceY: ENTRANCE_Y, spawn: { x: MIDX, y: HEIGHT
 const wall = wallFixtures("01", PLATE.lobbyEdges);
 
 /** Shopfronts: a sign either side of every door ("for rent" on the empty units) and a keeper behind each counter. */
-const LOBBY_SIGNS: SimProp[] = Array.from({ length: 10 }, (_, i) => {
+const LOBBY_SIGNS: SimProp[] = Array.from({ length: suitesFor(PLATE.lobbyEdges) }, (_, i) => {
   const u = unitGeom(i, PLATE.lobbyEdges);
   const shop = LOBBY_SHOPS.find((l) => l.index === i);
   const side = u.west ? "n" : "s";
+  const hz = u.face === "n" || u.face === "s";
   return [
-    ...[-(DOOR_HALF + 1), DOOR_HALF + 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: u.doorX, y: u.doorY + dy, solid: true, ...(shop ? {} : { interaction: "forrent" as const }) })),
-    ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY, !shop),
+    ...[-(DOOR_HALF + 1), DOOR_HALF + 1].map((dy): SimProp => ({ id: `lobby-sign-${i}-${dy}`, kind: "shopsign", sprite: `shopsign-${shop ? shop.type : "vacant"}-${side}`, x: hz ? u.doorX + dy : u.doorX, y: hz ? u.doorY : u.doorY + dy, solid: true, ...(shop ? {} : { interaction: "forrent" as const }) })),
+    ...suiteDoors(`01-${String(i + 1).padStart(2, "0")}`, u.doorX, u.doorY, !shop, hz),
   ];
 }).flat();
 
@@ -70,7 +71,7 @@ const DECORATION_PROPS: SimProp[] = [
 
 export const LOBBY_SHOP_NPCS: TowerFloorNpc[] = LOBBY_SHOPS.map((l) => {
   const u = unitGeom(l.index, PLATE.lobbyEdges);
-  const keeperDepth = 22;
+  const keeperDepth = 13;
   return { id: `shop:${l.id}`, displayName: l.name, x: u.west ? u.doorX - keeperDepth : u.doorX + keeperDepth, y: u.doorY, businessId: l.id, type: l.type, name: l.name };
 });
 

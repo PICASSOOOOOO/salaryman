@@ -22,7 +22,7 @@ export function floorFurnishing(floorId: string): SimProp[] {
   out.push(p("table-lounge-n", "table", "table-low", 114, 71));
   out.push(p("table-lounge-s", "table", "table-low", 114, 157));
   for (const x of [88, 140]) out.push(p(`cooler-${x}`, "cooler", "cooler-hall", x, 115, true, "cooler"));
-  for (const x of [88, 140]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 224));
+  for (const x of [88, 140]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 199));
   out.push(p("directory", "directory", "directory-board", 96, BACK.wall2 + 7, true, "directory"));
   out.push(p("table-n", "table", "table-low", 132, BACK.wall2 + 7));
   // the floor's radio sits on the west lounge; walk up and press F to switch it off or on
@@ -46,15 +46,16 @@ export function floorFurnishing(floorId: string): SimProp[] {
   rug("rug-lounge-s", "plum", 114, 159, 24, 10);
   rug("rug-core-n", "indigo", 114, 97, 32, 8);
   rug("rug-core-s", "indigo", 114, 133, 32, 8);
-  rug("rug-service-w", "indigo", 40, 102, 5, 120);
-  rug("rug-service-e", "indigo", 188, 102, 5, 120);
-  for (const y of [52, 84, 120, 180, 211]) {
+  rug("rug-service-w", "indigo", 40, 112, 5, 176);
+  rug("rug-service-e", "indigo", 188, 112, 5, 176);
+  rug("rug-south-hall", "indigo", 114, 205, 200, 4);
+  for (const y of [52, 84, 120, 180, 196]) {
     out.push(p(`planter-w-${y}`, "planter", "planter-long", 89, y));
     out.push(p(`planter-e-${y}`, "planter", "planter-long", 139, y));
   }
   rug("rug-runner-w", "garnet", 94, 132, 3, 120);
   rug("rug-runner-e", "garnet", 134, 132, 3, 120);
-  rug("rug-corridor", "teal", 114, BACK.wall2 + 6, 40, 6);
+  rug("rug-corridor", "teal", 114, BACK.wall2 + 3, 30, 4);
   rug("rug-lounge-mid-w", "amber", 95, 132, 8, 10);
   rug("rug-lounge-mid-e", "plum", 133, 132, 8, 10);
   // floor lamps by the lounges and framed art along the north wall
@@ -63,7 +64,7 @@ export function floorFurnishing(floorId: string): SimProp[] {
   for (const [x, y] of [[95, 133], [133, 133]]) out.push(p(`armchair-${x}`, "seating", "chair-south", x, y));
   // the halls are named, like streets: signs hang from the ceiling so nobody gets lost on a floor this big
   const hall = (word: string, x: number, y: number, k: number) => out.push(p(`hallsign-${word}-${k}`, "sign", `hallsign-${word}`, x, y, false));
-  hall("north", 114, BACK.wall2 + 11, 0);
+  hall("north", 114, BACK.wall2 + 8, 0);
   hall("north", 40, BACK.wall2 + 3, 1); hall("north", 188, BACK.wall2 + 3, 2);
   for (const [k, y] of [66, 114, 157, 195].entries()) { hall("west", 93, y, k); hall("east", 135, y, k); }
   hall("south", 114, 152, 0); hall("south", 96, 204, 1); hall("south", 132, 204, 2);
@@ -71,8 +72,8 @@ export function floorFurnishing(floorId: string): SimProp[] {
   for (const id of ["restroom-n", "restroom-s"]) {
     const b = coreBlock(id);
     if (!b) continue;
-    for (let k = 0; k < 4; k++) out.push(p(`toilet-${id}-${k}`, "toilet", "toilet", b.x0 + 4 + k * 8, 3, true, "toilet"));
-    for (let k = 0; k < 3; k++) out.push(p(`sink-${id}-${k}`, "sink", "sink", b.x0 + 7 + k * 9, b.y1 - 4));
+    for (let k = 0; k < 2; k++) out.push(p(`toilet-${id}-${k}`, "toilet", "toilet", b.x0 + 4 + k * 8, 3, true, "toilet"));
+    for (let k = 0; k < 2; k++) out.push(p(`sink-${id}-${k}`, "sink", "sink", b.x0 + 5 + k * 7, b.y1 - 3));
   }
   // restroom signs hang off the corridor wall like street signs, beside each restroom door
   for (const [id, word] of [["restroom-n", "hommes"], ["restroom-s", "femmes"]] as const) {

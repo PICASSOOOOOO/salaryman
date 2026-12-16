@@ -3,7 +3,7 @@
  * inside your own suite. Later, shops sell these and NPCs with jobs do the building; this is the basic rule set.
  */
 import type { SimProp } from "../engine/types";
-import { unitGeom } from "./tower-floors";
+import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
 export type PieceType = "wall" | "door" | "desk" | "chair" | "plant";
 export type Piece = { id: string; type: PieceType; x: number; y: number };
@@ -27,7 +27,7 @@ export function suiteRect(slotId: string): Rect | null {
   const m = /^(\d{2})-(\d{2})$/.exec(slotId);
   if (!m) return null;
   const index = Number(m[2]) - 1;
-  if (index < 0 || index >= 10) return null;
+  if (index < 0 || index >= suitesFor(PLATE.upperEdges)) return null;
   const u = unitGeom(index);
   return { x0: u.x0, x1: u.x1, y0: u.y0, y1: u.y1 };
 }
