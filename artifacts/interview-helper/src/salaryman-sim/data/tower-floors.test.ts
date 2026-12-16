@@ -49,11 +49,11 @@ describe("shared plate", () => {
 });
 
 describe("stairwells", () => {
-  it("every open floor has a stairwell at each end of the hall, reachable from the hall", () => {
+  it("every open floor has a stairwell on each side of the core, reachable from the lift lobby", () => {
     for (const id of OPEN_TOWER_FLOOR_IDS) {
       const { data } = buildTowerFloor(id);
       const stairs = data.props!.filter((p) => p.interaction === "stairs");
-      expect(stairs.map((s) => s.id).sort()).toEqual(["stairs-east", "stairs-west"]);
+      expect(stairs.map((s) => s.id).sort()).toEqual(["stairs-north", "stairs-south"]);
     }
   });
 });

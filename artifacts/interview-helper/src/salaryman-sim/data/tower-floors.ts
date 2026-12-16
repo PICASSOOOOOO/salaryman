@@ -1,11 +1,13 @@
 import type { FloorData, SimProp } from "../engine/types";
 import { OFFICE, officeDoorId, officeOwnerId } from "./access";
 import { SHADOW_TOWER } from "./shadow-tower";
+import { CORE_BLOCKS, coreSprite } from "./core";
 
 /**
  * Floors 02-07 of Shadow Tower, generated from the tower roster in shadow-tower.ts
  * (the approved Floor 2-6 shops; Floor 7 is vacant). One shared floor plate:
- * a west lift lobby, an east-west hallway, four suites on each side.
+ * a central building core (six lifts, stairs, restrooms, storage, risers; see core.ts),
+ * an east-west hallway running through it, four suites on each side.
  * Shops are found by walking: the Tower has no directory.
  */
 // One shared plate for every floor, about ten times the area of the first plate (148x88):
@@ -55,6 +57,13 @@ export function makePlateRows(offices: readonly OfficeRoom[] = []): string[] {
     for (let y = o.y0; y <= o.y1; y++) { set(o.x0, y, "#"); set(o.x1, y, "#"); }
     set(o.doorX, o.doorY, ".");
   }
+  // the building core: real blocks on the plate, walls shared, a door tile on the lift-lobby side
+  for (const b of CORE_BLOCKS) {
+    for (let x = b.x0; x <= b.x1; x++) { set(x, b.y0, "#"); set(x, b.y1, "#"); }
+    for (let y = b.y0; y <= b.y1; y++) { set(b.x0, y, "#"); set(b.x1, y, "#"); }
+    // restrooms are open to everyone; every other block is entered through a prop (lift, stairs, keycard door)
+    if (b.kind === "restroom") set(b.doorX, b.doorY, "+");
+  }
   // shop counters just inside each door, with the keeper behind them
   for (const dx of DOOR_X) {
     for (let x = dx - COUNTER_HALF; x <= dx + COUNTER_HALF; x++) { set(x, NORTH_WALL - COUNTER_DEPTH, "R"); set(x, SOUTH_WALL + COUNTER_DEPTH, "R"); }
@@ -75,22 +84,28 @@ function unitInfo(floorId: string, index: number) {
 
 export function buildTowerFloor(floorId: string): { data: FloorData; npcs: TowerFloorNpc[] } {
   if (!isOpenTowerFloor(floorId)) throw new Error(`Floor ${floorId} is not open`);
-  const props: SimProp[] = ["e1", "e2", "e3", "e4"].map((id, i) => ({
-    id: `lift-${id}`, kind: "elevator", sprite: `elevator-w-${id}`, x: 1, y: HALL_TOP + 4 + i * 4, solid: true, interaction: "lift" as const,
-  }));
-  // a stairwell at each end of the hall: slower than the lifts and it costs a quarter heart per flight
-  props.push({ id: "stairs-west", kind: "stairwell", sprite: "stairwell-west", x: 1, y: HALL_TOP + 1, solid: true, interaction: "stairs" });
-  props.push({ id: "stairs-east", kind: "stairwell", sprite: "stairwell-east", x: W - 2, y: HALL_TOP + 1, solid: true, interaction: "stairs" });
-  // hallway furniture so the big floors are lived in: a cash machine and vending machine by the lifts,
+  const props: SimProp[] = [];
+  for (const b of CORE_BLOCKS) {
+    if (b.kind === "elevator" || b.kind === "service_elevator") {
+      props.push({ id: b.kind === "elevator" ? `lift-${b.id.toLowerCase()}` : "lift-service", kind: b.kind === "elevator" ? "elevator" : "service_elevator", sprite: coreSprite(b), x: b.doorX, y: b.doorY, solid: true, interaction: "lift" as const });
+    } else if (b.kind === "stairwell") {
+      // slower than the lifts and it costs a quarter heart per flight
+      props.push({ id: b.id === "stairwell-1" ? "stairs-north" : "stairs-south", kind: "stairwell", sprite: coreSprite(b), x: b.doorX, y: b.doorY, solid: true, interaction: "stairs" });
+    } else if (b.staffOnly) {
+      // storage and the power and water risers: a keycard door for the service crews
+      props.push({ id: `door-${b.id}`, kind: "glass-door", sprite: "glass-door-left", x: b.doorX, y: b.doorY, solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: "service" } });
+    }
+  }
+  // hallway furniture so the big floors are lived in: a cash machine and vending machine by the core,
   // benches to rest on between the suites, plants along the south wall
-  props.push({ id: "hall-atm", kind: "atm", sprite: "atm-lobby", x: 6, y: HALL_TOP, solid: true, interaction: "atm" });
-  props.push({ id: "hall-vending", kind: "vending", sprite: "vending-lobby", x: 9, y: HALL_TOP, solid: true, interaction: "vending" });
+  props.push({ id: "hall-atm", kind: "atm", sprite: "atm-lobby", x: 197, y: HALL_TOP, solid: true, interaction: "atm" });
+  props.push({ id: "hall-vending", kind: "vending", sprite: "vending-lobby", x: 199, y: HALL_TOP, solid: true, interaction: "vending" });
   const restSeats: Array<{ x: number; y: number }> = [];
-  for (const bx of [117, 231, 345]) {
+  for (const bx of [117, 190, 270, 345]) {
     props.push({ id: `hall-bench-${bx}`, kind: "seating", sprite: "bench-west", x: bx, y: HALL_TOP + 1, solid: true });
     restSeats.push({ x: bx, y: HALL_TOP + 1 });
   }
-  for (const px of [4, 117, 231, 345, 456]) {
+  for (const px of [4, 117, 196, 264, 345, 456]) {
     props.push({ id: `hall-plant-${px}`, kind: "plant", sprite: "plant-west", x: px, y: HALL_BOTTOM, solid: true });
   }
   const npcs: TowerFloorNpc[] = [];

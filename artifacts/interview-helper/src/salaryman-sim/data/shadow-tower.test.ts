@@ -80,6 +80,8 @@ describe("Shadow Tower simulation data", () => {
       "E2",
       "E3",
       "E4",
+      "E5",
+      "E6",
       "service-elevator",
       "stairwell-1",
       "stairwell-2",

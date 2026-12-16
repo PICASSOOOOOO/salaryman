@@ -79,6 +79,9 @@ const OBJECT_INK: Record<string, string> = {
   "radio-lobby": "#ff4fd8",
   "jobboard-lobby": "#7fe8ff",
   "service-elevator": "#a8c99b",
+  "elevator-s4": "#8fb8c8",
+  "elevator-s5": "#8fb8c8",
+  "elevator-s6": "#8fb8c8",
   "stairwell-west": "#8bbf8c",
   "stairwell-east": "#95bda5",
 };

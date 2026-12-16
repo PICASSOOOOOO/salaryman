@@ -7,6 +7,8 @@ const REQUIRED_CORE = [
   ["E2", "elevator"],
   ["E3", "elevator"],
   ["E4", "elevator"],
+  ["E5", "elevator"],
+  ["E6", "elevator"],
   ["service-elevator", "service_elevator"],
   ["stairwell-1", "stairwell"],
   ["stairwell-2", "stairwell"],

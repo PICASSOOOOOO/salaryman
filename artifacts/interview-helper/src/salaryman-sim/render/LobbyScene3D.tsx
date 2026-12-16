@@ -228,9 +228,13 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   }
   const westLift = k.startsWith("elevator-w-");
   if (westLift) g.rotation.y = Math.PI / 2;
-  // west lifts sit flush against the wall (their 0.3 depth starts at the wall face)
-  const northLift = (k.startsWith("elevator-e") || k === "service-elevator");
-  g.position.set(o.x + (westLift ? 0.15 : 0.5), 0, o.y + (northLift ? 0.15 : 0.5));
+  // the core's two banks face each other across the lift lobby: north-bank doors face south and sit on the
+  // south face of the front wall; south-bank doors face north and sit on its north face
+  const northBank = /^elevator-e\d/.test(k);
+  const southBank = /^elevator-s\d/.test(k) || k === "service-elevator";
+  if (southBank) g.rotation.y = Math.PI;
+  if (northBank || southBank) g.scale.x = 1.5;
+  g.position.set(o.x + (westLift ? 0.15 : 0.5), 0, o.y + (northBank ? 1.15 : southBank ? -0.15 : 0.5));
   g.userData.spriteKey = k;
   return g;
 }
@@ -511,9 +515,11 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         edge.position.set(W / 2 + dx, 0.03, 18);
         scene.add(edge);
       }
-      const inlay = box(13, 0.03, 0.12, mat(0x000000, NEON.cyan, 2));
-      inlay.position.set(W / 2 - 1, 0.03, 7);
-      scene.add(inlay);
+      for (const z of [122.3, 147.7]) {
+        const inlay = box(56, 0.03, 0.12, mat(0x000000, NEON.cyan, 2));
+        inlay.position.set(W / 2, 0.03, z);
+        scene.add(inlay);
+      }
       for (let z = 5; z < H - 3; z += 5) {
         for (const x of [1.15, W - 1.15]) {
           const sconce = box(0.25, 0.7, 0.25, mat(0x000000, 0xffd9a0, 3));

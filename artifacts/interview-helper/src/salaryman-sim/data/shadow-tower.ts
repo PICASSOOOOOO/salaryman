@@ -265,6 +265,8 @@ export const SHADOW_TOWER: TowerBuildingData = {
       { id: "E2", kind: "elevator", editable: false, ownable: false },
       { id: "E3", kind: "elevator", editable: false, ownable: false },
       { id: "E4", kind: "elevator", editable: false, ownable: false },
+      { id: "E5", kind: "elevator", editable: false, ownable: false },
+      { id: "E6", kind: "elevator", editable: false, ownable: false },
       { id: "service-elevator", kind: "service_elevator", editable: false, ownable: false },
       { id: "stairwell-1", kind: "stairwell", editable: false, ownable: false },
       { id: "stairwell-2", kind: "stairwell", editable: false, ownable: false },

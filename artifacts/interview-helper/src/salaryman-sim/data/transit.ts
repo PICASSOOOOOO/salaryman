@@ -3,14 +3,14 @@
  * Everything is a pure function of the clock, so the cars are in the same place for everyone,
  * stay in sync with what the panel says, and can be tested.
  *
- * Four passenger lifts (E1 to E4) sweep the open floors up and down, stopping at every floor with
+ * Six passenger lifts (E1 to E6, three on each side of the lift lobby) sweep the open floors up and down, stopping at every floor with
  * the doors open for a while. You call the one that arrives first. The service lift is staff-only.
  * The stairs cost a quarter heart per flight and take longer, but they are always there.
  */
 import { OPEN_TOWER_FLOOR_IDS } from "./tower-floors";
 
-export type CarId = "E1" | "E2" | "E3" | "E4";
-export const CARS: readonly CarId[] = ["E1", "E2", "E3", "E4"];
+export type CarId = "E1" | "E2" | "E3" | "E4" | "E5" | "E6";
+export const CARS: readonly CarId[] = ["E1", "E2", "E3", "E4", "E5", "E6"];
 
 /** Floors the passenger lifts serve today (lobby first). Basements open later through the service lift. */
 export const SERVED_FLOORS: readonly string[] = ["01", ...OPEN_TOWER_FLOOR_IDS];
@@ -103,9 +103,4 @@ export const SERVICE_FLOORS: readonly string[] = ["B6", "B5", "B4", "B3", "B2", 
 export const mayRideService = (keys: ReadonlySet<string> | readonly string[] | undefined) =>
   Boolean(keys && (keys instanceof Set ? keys.has("staff") : (keys as readonly string[]).includes("staff")));
 
-/** Where you step out: in front of the lift doors or the stairwell, the same spot on every floor. */
-export const HALL_TOP_ROW = 113;
-export const ARRIVAL = {
-  lift: { x: 4, y: HALL_TOP_ROW + 6 },
-  stairs: { x: 3, y: HALL_TOP_ROW + 3 },
-} as const;
+export { ARRIVAL } from "./core";

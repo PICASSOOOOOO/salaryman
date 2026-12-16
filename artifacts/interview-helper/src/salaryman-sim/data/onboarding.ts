@@ -64,7 +64,7 @@ export const shouldPlayIntro = (s: Pick<Storage, "getItem"> | undefined = global
 
 /** The story before the building: how the player ends up at the lobby doors. */
 export const ONBOARDING_PROLOGUE: readonly string[] = [
-  "The server took you in at the bottom of the night.",
-  "No home, no desk, a name on a list somewhere in Pablo Corp.",
-  "Ahead of you, Shadow Tower. The lights are on. The doors are not locked.",
+  "Welcome, stranger.",
+  "It's getting dangerous out there.",
+  "Shadow Tower still has its lights on. Come inside.",
 ];

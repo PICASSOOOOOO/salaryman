@@ -20,6 +20,8 @@ describe("Floor 1 lobby runtime", () => {
       "E2",
       "E3",
       "E4",
+      "E5",
+      "E6",
       "service-elevator",
       "stairwell-1",
       "stairwell-2",
@@ -96,7 +98,7 @@ describe("Floor 1 lobby runtime", () => {
     const world = createWorld(loadLobbyFloor());
     const player = world.entities.get("player-local")!;
     const interactions = [
-      { id: "E1", x: LOBBY_LAYOUT.E1.x + 1, y: LOBBY_LAYOUT.E1.y, facing: "w" as const },
+      { id: "E1", x: LOBBY_LAYOUT.E1.x, y: LOBBY_LAYOUT.E1.y + 1, facing: "n" as const },
       { id: "atm", x: LOBBY_LAYOUT.atm.x, y: LOBBY_LAYOUT.atm.y + 1, facing: "n" as const },
       { id: "vending-machine", x: LOBBY_LAYOUT["vending-machine"].x, y: LOBBY_LAYOUT["vending-machine"].y + 1, facing: "n" as const },
       { id: "lobby-payphone", x: LOBBY_LAYOUT["lobby-payphone"].x, y: LOBBY_LAYOUT["lobby-payphone"].y - 1, facing: "s" as const },

@@ -59,10 +59,10 @@ export function Onboarding({ onChoose, employments = [] }: { onChoose: (c: Chara
 
   if (phase === "prologue") {
     return (
-      <main data-testid="salaryman-sim-intro" className={wrap}>
-        <div data-testid="panel-prologue" className="mx-auto max-w-md space-y-4 p-6 font-mono text-sm leading-relaxed text-[#ffb347]">
-          {ONBOARDING_PROLOGUE.map((line) => <p key={line}>{line}</p>)}
-          <button type="button" data-testid="button-prologue-continue" onClick={() => setPhase("intro")} className="min-h-11 w-full border border-[#ffb347] bg-black px-3 tracking-[0.25em]">WALK IN</button>
+      <main data-testid="salaryman-sim-intro" className={`${wrap} flex items-center justify-center`}>
+        <div data-testid="panel-prologue" className="mx-auto w-full max-w-md space-y-5 p-6 text-center font-mono text-base leading-relaxed text-[#ffb347]">
+          {ONBOARDING_PROLOGUE.map((line, i) => <p key={line} className={i === 0 ? "text-xl tracking-[0.2em]" : ""}>{line}</p>)}
+          <button type="button" data-testid="button-prologue-continue" onClick={() => setPhase("intro")} className="mt-4 min-h-11 w-full border border-[#ffb347] bg-black px-3 tracking-[0.25em]">WALK IN</button>
         </div>
       </main>
     );
