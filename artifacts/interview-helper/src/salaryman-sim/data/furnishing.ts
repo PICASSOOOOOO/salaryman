@@ -22,7 +22,8 @@ export function floorFurnishing(floorId: string): SimProp[] {
   out.push(p("table-lounge-n", "table", "table-low", 114, 71));
   out.push(p("table-lounge-s", "table", "table-low", 114, 157));
   // no water coolers in the halls (user, Dec 16): they belong in offices and are bought for about ƒ3,000
-  for (const x of [100, 128]) out.push(p(`bin-${x}`, "bin", "bin-hall", x, 199));
+  // bins take whatever you hold; litter in a bin pays (data/trash.ts). More bins by the lounges and the back corridor.
+  for (const [x, y] of [[100, 199], [128, 199], [102, 67], [126, 67], [102, 161], [126, 161], [104, 25], [124, 25]] as const) out.push(p(`bin-${x}-${y}`, "bin", "bin-hall", x, y, true, "trash"));
   out.push(p("directory", "directory", "directory-board", 96, BACK.wall2 + 7, true, "directory"));
   out.push(p("table-n", "table", "table-low", 132, BACK.wall2 + 7));
   // the floor's radio sits on the west lounge; walk up and press F to switch it off or on

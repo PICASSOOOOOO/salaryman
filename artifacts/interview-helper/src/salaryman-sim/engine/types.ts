@@ -64,7 +64,7 @@ export type Floor = {
 export type Facing = "n" | "s" | "e" | "w";
 export type PlayerCharacter = "boy" | "girl";
 export type NpcRole = "receptionist" | "security" | "visitor" | "builder" | "engineer" | "dancer" | "collector";
-export type InteractionKind = "dialogue" | "lift" | "atm" | "vending" | "payphone" | "door" | "sleep" | "stairs" | "radio" | "jobs" | "directory" | "cooler" | "forrent" | "toilet" | "pickup" | "medicine" | "iv" | "street";
+export type InteractionKind = "dialogue" | "lift" | "atm" | "vending" | "payphone" | "door" | "sleep" | "stairs" | "radio" | "jobs" | "directory" | "cooler" | "forrent" | "toilet" | "pickup" | "medicine" | "iv" | "street" | "trash";
 
 export type SimProp = {
   id: string;

@@ -61,6 +61,7 @@ import { accrueCard, BANK_KEY, cardOffer, cardRoom, COLLATERAL_VALUE, loadBank, 
 import { BankPanel } from "./ui/BankPanel";
 import { cityName } from "./data/city";
 import { loadPlaces, savePlaces, type Place } from "./data/places";
+import { CLEANUP_FIAT, CLEANUP_XP, LITTER_CAP, LITTER_EVERY_MS, litterId, litterItem, TRASH_ITEM } from "./data/trash";
 import { loadFile, pointsAvailable, SKILL_KEY, spendFolder, spendStat, withFile, type SkillFile } from "./data/skills";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
@@ -962,6 +963,28 @@ export default function SalarymanSimWidget() {
               setCashFiat((c) => c + found);
               sfx.coin();
               flash(`YOU PICK UP ƒ${found}`);
+            } else if (target?.interaction === "pickup" && target.id.startsWith("litter-")) {
+              // litter or something someone dropped: into an empty hand, else the SUITCASE
+              const name = litterItem(target.id) ?? TRASH_ITEM;
+              current.props.delete(target.id);
+              const pk = pocketRef.current;
+              if (!pk.primary || !pk.secondary) setPocketItems(!pk.primary ? { ...pk, primary: name } : { ...pk, secondary: name });
+              else setBag((b) => [...b, name]);
+              sfx.click();
+              flash(name === TRASH_ITEM ? "TRASH · IN HAND · A BIN PAYS ƒ2 A PIECE" : `${name} · PICKED UP`);
+            } else if (target?.interaction === "trash") {
+              // a bin takes what you hold; litter pays the cleaning rate
+              const key = heldSlotRef.current === 1 ? "secondary" : "primary";
+              const pk = pocketRef.current;
+              const item = pk[key] ?? (key === "primary" ? pk.secondary : pk.primary);
+              const k2 = pk[key] ? key : key === "primary" ? "secondary" : "primary";
+              if (!item) { flash("NOTHING IN HAND · PICK UP TRASH OR HOLD WHAT YOU WANT TO THROW AWAY"); }
+              else {
+                setPocketItems({ ...pk, [k2]: null });
+                sfx.click();
+                if (item === TRASH_ITEM) { setCashFiat((c) => c + CLEANUP_FIAT); setXp((x) => x + CLEANUP_XP); flash(`BINNED · +ƒ${CLEANUP_FIAT} · +${CLEANUP_XP} XP · THANKS FOR KEEPING IT CLEAN`); }
+                else flash(`${item} · THROWN AWAY`);
+              }
             } else if (target?.interaction === "pickup") {
               const pk = pocketRef.current;
               if (pk.secondary && pk.primary) { sfx.deny(); flash("POCKETS FULL"); }
@@ -1384,6 +1407,38 @@ export default function SalarymanSimWidget() {
     sfx.pay();
     if (left <= 0) { setCreditScore((v) => Math.min(850, v + 5)); flash("CARD PAID OFF · CREDIT +5"); } else flash(`CARD · ƒ${left.toFixed(2)} LEFT`);
   }, [flash]);
+  /** Drop something where you stand: it lies on the floor until someone picks it up. */
+  const dropItem = useCallback((where: "hand" | "case", index: number) => {
+    const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+    if (!w || !me) return;
+    let name: string | null = null;
+    if (where === "hand") {
+      if (index < 2) { const key = index === 0 ? "primary" : "secondary"; name = pocketRef.current[key]; if (name) setPocketItems({ ...pocketRef.current, [key]: null }); }
+      else { name = extraRef.current[index - 2] ?? null; if (name) setExtra((e) => e.map((v, i) => (i === index - 2 ? null : v))); }
+    } else { name = bagRef.current[index] ?? null; if (name) setBag((b) => b.filter((_, i) => i !== index)); }
+    if (!name) return;
+    const id = litterId(name);
+    w.props.set(id, { id, kind: "item", sprite: "litter", x: Math.round(me.x), y: Math.round(me.y), solid: false, interaction: "pickup" });
+    sfx.click();
+    flash(`${name} · DROPPED`);
+  }, [flash]);
+  // people drop litter: a new piece every few minutes near the lounges and benches, up to a cap per floor
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current;
+      if (!w) return;
+      const litter = [...w.props.values()].filter((p) => p.id.startsWith("litter-"));
+      if (litter.length >= LITTER_CAP) return;
+      const seats = floorData.restSeats ?? [];
+      if (!seats.length) return;
+      const s = seats[Math.floor(Math.random() * seats.length)];
+      const x = s.x + (Math.random() < 0.5 ? -2 : 2), y = s.y + (Math.random() < 0.5 ? -1 : 1);
+      if (!isWorldWalkable(w, x, y)) return;
+      const id = litterId(TRASH_ITEM);
+      w.props.set(id, { id, kind: "item", sprite: "litter", x, y, solid: false, interaction: "pickup" });
+    }, LITTER_EVERY_MS);
+    return () => window.clearInterval(t);
+  }, [floorData]);
   // speed perks: the player's walk speeds up for a while (soda, coffee, espresso, beer)
   const rushUntil = useRef(0);
   const applyRush = useCallback((name: string) => {
@@ -2038,7 +2093,7 @@ export default function SalarymanSimWidget() {
         bankPanel={<BankPanel credit={creditScore} aprBps={aprBpsFromScore(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
         onStartIv={startIv}
       />
-      {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onClose={() => setSuitcaseOpen(false)} />}
+      {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} onClose={() => setSuitcaseOpen(false)} />}
       <SimControls onQuickSlot={quickSlot} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}

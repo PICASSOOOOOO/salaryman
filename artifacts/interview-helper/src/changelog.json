@@ -3408,5 +3408,13 @@
     "changes": [
       "SALARYMAN: staff testing grant raised to ƒ60,000 (+ƒ50,000 top-up)"
     ]
+  },
+  {
+    "version": "v42.9",
+    "date": "2026-12-16",
+    "commitHash": "f9adb48e67b4afb36a228e95a8b5e4c096285dd7",
+    "changes": [
+      "Header: keep the fiat sign a lowercase ƒ (no uppercase transform)"
+    ]
   }
 ]

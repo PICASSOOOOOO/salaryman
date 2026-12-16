@@ -429,7 +429,15 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     jug.position.y = 1.25;
     g.add(jug);
   } else if (k.startsWith("bin")) {
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.6, 10), mat(0x30343e)));
+    // a steel bin with a lit green rim, so it reads from above as "put trash here"
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.7, 12), mat(0x5a6270)));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.035, 6, 16), mat(0x0a2a12, 0x35ff6a, 1.4));
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.71; g.add(rim);
+  } else if (k === "litter") {
+    // a crumpled paper cup and a wrapper on the floor
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.22, 8), mat(0xe8e2d0));
+    cup.rotation.z = Math.PI / 2; cup.position.set(0.05, 0.08, 0); g.add(cup);
+    const wrap = box(0.18, 0.03, 0.12, mat(0xd04a7a)); wrap.position.set(-0.12, 0.02, 0.08); wrap.rotation.y = 0.6; g.add(wrap);
   } else if (k.startsWith("directory")) {
     g.add(box(1.2, 1.6, 0.12, mat(0x1c2230)));
     const face = box(1.0, 1.2, 0.04, mat(0x000000, NEON.cyan, 1.6));
