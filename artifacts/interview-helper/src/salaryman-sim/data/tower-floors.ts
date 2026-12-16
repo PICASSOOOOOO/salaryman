@@ -3,7 +3,7 @@ import { OFFICE, officeDoorId, officeOwnerId } from "./access";
 import { SHADOW_TOWER } from "./shadow-tower";
 import { BACK, CORE, CORE_BLOCKS, coreSprite } from "./core";
 import { floorFurnishing } from "./furnishing";
-import { householdsOn, residenceName } from "./households";
+import { blockName, householdsOn, type Household } from "./households";
 
 /**
  * Floors 02-07 of Shadow Tower, generated from the tower roster in shadow-tower.ts
@@ -490,13 +490,19 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
   const npcs: TowerFloorNpc[] = [];
   const offices: OfficeRoom[] = [];
   const occupied = new Set<number>();
-  const homesHere = new Map(householdsOn(floorId).map((h) => [h.suite, h]));
+  // staff live small: each block (one suite) holds several homes; blocks take the roomier suites in order
+  const byBlock = new Map<number, Household[]>();
+  for (const h of householdsOn(floorId)) byBlock.set(h.block, [...(byBlock.get(h.block) ?? []), h]);
+  const roomy = Array.from({ length: suitesFor(UPPER_EDGES) }, (_, i) => unitInfo(floorId, i))
+    .filter((u) => !u.business && Math.max(u.x1 - u.x0, u.y1 - u.y0) >= 20 && Math.min(u.x1 - u.x0, u.y1 - u.y0) >= 12)
+    .map((u) => u.index);
+  const blockAt = new Map([...byBlock.keys()].map((b) => [roomy[b], b] as const).filter(([i]) => i !== undefined));
   const homes: HomeSuite[] = [];
   for (let i = 0; i < suitesFor(UPPER_EDGES); i++) {
     const u = unitInfo(floorId, i);
-    const home = homesHere.get(i);
-    if (home && !u.business) {
-      // someone's home: a keyed door, their name over it, and a lived-in room (sofa, low table, bed at the back)
+    const block = blockAt.has(i) ? byBlock.get(blockAt.get(i)!) ?? [] : [];
+    if (block.length && !u.business) {
+      // staff quarters: a keyed door, the block's name over it, and each home a small corner of the suite (bed and seat)
       const side = u.west ? "n" : "s";
       for (const dy of [-(doorHalf(u) + 1), doorHalf(u) + 1]) {
         const hz = u.face === "n" || u.face === "s";
@@ -504,26 +510,32 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       }
       const rect = { x0: u.x0, y0: u.y0, x1: u.x1, y1: u.y1 };
       props.push(...suiteDoors(u.slotId, u.doorX, u.doorY, true, u.face === "n" || u.face === "s", doorHalf(u), rect));
-      props.push(nameSign(u, u.slotId, "office", residenceName(home)));
+      props.push(nameSign(u, u.slotId, "office", blockName(block[0])));
       const [ix, iy] = inward(u);
       const depth = ix ? u.x1 - u.x0 : u.y1 - u.y0;
-      const at = (d: number, side = 0) => ({ x: u.doorX + ix * d + (iy ? side : 0), y: u.doorY + iy * d + (ix ? side : 0) });
-      const sofa = at(5), table = at(8), bed = at(Math.max(10, depth - 4));
-      if (home.kind === "dorm") {
-        // a dorm: bunks in two rows down the room, a bench by the door
-        props.push({ id: `home-sofa-${u.slotId}`, kind: "seating", sprite: "bench-west", x: sofa.x, y: sofa.y, solid: true });
-        for (let k = 0; k < 3; k += 1) for (const side of [-4, 4]) {
-          const b = at(Math.min(depth - 3, 9 + k * 4), side);
-          props.push({ id: `home-bunk-${u.slotId}-${k}-${side}`, kind: "bed", sprite: "bed-hostel", x: b.x, y: b.y, solid: true });
+      const length = ix ? u.y1 - u.y0 : u.x1 - u.x0;
+      const at = (d: number, sd = 0) => ({ x: u.doorX + ix * d + (iy ? sd : 0), y: u.doorY + iy * d + (ix ? sd : 0) });
+      if (block[0].kind === "dorm") {
+        // a dorm: bunks along the back wall and down the room, a bench by the door
+        const h = block[0];
+        props.push({ id: `home-seat-${u.slotId}`, kind: "seating", sprite: "bench-west", x: at(4).x, y: at(4).y, solid: true });
+        const n = h.adults.length, step = Math.max(3, Math.floor((length - 4) / Math.max(1, Math.ceil(n / 2))));
+        for (let k = 0; k < Math.ceil(n / 2); k += 1) for (const d of [depth - 3, depth - 7]) {
+          const b = at(Math.max(6, d), -Math.floor(length / 2) + 3 + k * step);
+          props.push({ id: `home-bunk-${u.slotId}-${k}-${d}`, kind: "bed", sprite: "bed-hostel", x: b.x, y: b.y, solid: true });
         }
-      } else {
-        props.push({ id: `home-sofa-${u.slotId}`, kind: "seating", sprite: home.kind === "hotel" ? "chair-south" : "sofa-south", x: sofa.x, y: sofa.y, solid: true });
-        if (home.kind !== "hotel") props.push({ id: `home-table-${u.slotId}`, kind: "table", sprite: "table-low", x: table.x, y: table.y, solid: true });
-        props.push({ id: `home-bed-${u.slotId}`, kind: "bed", sprite: "bed-hostel", x: bed.x, y: bed.y, solid: true });
-        if (home.children.length || home.adults.length > 1 && home.kind === "hotel") props.push({ id: `home-bed2-${u.slotId}`, kind: "bed", sprite: "bed-hostel", x: bed.x + (iy ? 4 : 0), y: bed.y + (ix ? 4 : 0), solid: true });
+        homes.push({ householdId: h.id, slotId: u.slotId, rect, spots: [ix ? at(4, 1) : at(3, 0), at(Math.min(depth - 2, 8), -3), at(Math.min(depth - 2, 8), 3)] });
+        continue;
       }
-      // the first spot is right beside the sofa (it runs east-west), so whoever stops there sits down
-      homes.push({ householdId: home.id, slotId: u.slotId, rect, spots: [ix ? at(5, 1) : at(4, 0), at(10, -3), at(7, 3)] });
+      // the homes sit side by side along the suite, each with a bed at the back and a seat up front
+      const share = length / block.length;
+      block.forEach((h, k) => {
+        const mid = Math.round(-length / 2 + share * (k + 0.5));
+        const seat = at(4, mid), bed = at(Math.max(7, depth - 3), mid);
+        props.push({ id: `home-seat-${h.id}`, kind: "seating", sprite: h.kind === "hotel" ? "chair-south" : "sofa-south", x: seat.x, y: seat.y, solid: true });
+        props.push({ id: `home-bed-${h.id}`, kind: "bed", sprite: "bed-hostel", x: bed.x, y: bed.y, solid: true });
+        homes.push({ householdId: h.id, slotId: u.slotId, rect, spots: [ix ? at(4, mid + 1) : at(3, mid), at(Math.max(6, depth - 6), mid - 1), at(6, mid + 1)] });
+      });
       continue;
     }
     const type = u.business ? u.business.type : "vacant";

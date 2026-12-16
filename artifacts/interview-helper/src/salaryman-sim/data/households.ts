@@ -9,6 +9,8 @@ import { assignHomes, isAsleep, isWorking } from "./lives";
 
 /** Residential floors that are open today (more stack above as the tower fills). */
 export const RESIDENTIAL_FLOORS = ["11", "12"] as const;
+/** Staff apartments are all on 11; 12 is left for players' homes. */
+export const STAFF_APARTMENTS = "11";
 export const isResidentialFloor = (id: string) => (RESIDENTIAL_FLOORS as readonly string[]).includes(id);
 
 export type Child = { id: string; name: string; age: number };
@@ -16,7 +18,6 @@ export type Child = { id: string; name: string; age: number };
 export const HOTEL_FLOOR = "13";
 export const HOSTEL_FLOOR = "14";
 export const LIVING_FLOORS = [...RESIDENTIAL_FLOORS, HOTEL_FLOOR, HOSTEL_FLOOR] as const;
-const DORM_BUNKS = 6;
 
 export type Household = {
   id: string;
@@ -25,8 +26,11 @@ export type Household = {
   adults: RosterNpc[];
   children: Child[];
   floorId: string;
-  /** Suite index on the floor (0-based); the suite id is `${floorId}-${index + 1}`. */
-  suite: number;
+  /** Staff live small and close together: several homes share one suite (a block), each in its own corner of it. */
+  block: number;
+  /** Which home in the block (0-based), and how many share it. */
+  slot: number;
+  of: number;
 };
 
 const hash = (s: string): number => {
@@ -36,13 +40,10 @@ const hash = (s: string): number => {
 };
 const surnameOf = (n: RosterNpc) => n.name.split(" ").slice(-1)[0];
 
-/**
- * Suites a residential floor gives to homes, spread along the plate (every third suite from the second),
- * so the rest stay for rent to players who want a home.
- */
-export function homeSuites(count: number): number[] {
-  return Array.from({ length: count }, (_, k) => 1 + k * 3);
-}
+/** Homes per suite: small staff units, packed so most suites stay free for players to rent. */
+export const PER_BLOCK = { apartment: 4, hotel: 6, dorm: 1 } as const;
+/** Bunks per hostel dorm. */
+const DORM_SIZE = 12;
 
 export function buildHouseholds(roster: readonly RosterNpc[] = ROSTER): Household[] {
   const homes = assignHomes(roster);
@@ -65,16 +66,10 @@ export function buildHouseholds(roster: readonly RosterNpc[] = ROSTER): Househol
       const pool = GIVEN.filter((g) => !parents.has(g));
       return { id, name: `${pool[Math.floor(hash(`${id}:name`) * pool.length)]} ${surname}`, age: 3 + Math.floor(hash(`${id}:age`) * 14) };
     });
-    out.push({ id: `home:${a.id}`, surname, kind: kids ? "family" : partner ? "couple" : "single", adults: partner ? [a, partner] : [a], children, floorId: "", suite: -1 });
+    out.push({ id: `home:${a.id}`, surname, kind: kids ? "family" : partner ? "couple" : "single", adults: partner ? [a, partner] : [a], children, floorId: STAFF_APARTMENTS, block: 0, slot: 0, of: 1 });
   }
-  // deal households onto the residential floors, then give each a suite
-  const perFloor = new Map<string, number>();
-  out.forEach((h, k) => {
-    h.floorId = RESIDENTIAL_FLOORS[k % RESIDENTIAL_FLOORS.length];
-    const n = perFloor.get(h.floorId) ?? 0;
-    perFloor.set(h.floorId, n + 1);
-    h.suite = homeSuites(n + 1)[n];
-  });
+  // staff apartments: four small units to a suite, all on floor 11 (floor 12 stays free for players' homes)
+  out.forEach((h, k) => { h.block = Math.floor(k / PER_BLOCK.apartment); h.slot = k % PER_BLOCK.apartment; h.of = Math.min(PER_BLOCK.apartment, out.length - h.block * PER_BLOCK.apartment); });
   // the hotel: one or two guests a room (friends from work share), every suite in order
   const hotel = roster.filter((n) => homes.get(n.id)?.kind === "hotel").sort((a, b) => (a.unitId + a.id < b.unitId + b.id ? -1 : 1));
   let room = 0;
@@ -82,12 +77,12 @@ export function buildHouseholds(roster: readonly RosterNpc[] = ROSTER): Househol
     const two = i + 1 < hotel.length && hotel[i + 1].unitId === hotel[i].unitId && hash(`${hotel[i].id}:share`) < 0.6;
     const guests = hotel.slice(i, i + (two ? 2 : 1));
     i += guests.length;
-    out.push({ id: `room:${HOTEL_FLOOR}-${room + 1}`, surname: `ROOM ${HOTEL_FLOOR}${String(room + 1).padStart(2, "0")}`, kind: "hotel", adults: guests, children: [], floorId: HOTEL_FLOOR, suite: room });
+    out.push({ id: `room:${HOTEL_FLOOR}-${room + 1}`, surname: `ROOM ${HOTEL_FLOOR}${String(room + 1).padStart(2, "0")}`, kind: "hotel", adults: guests, children: [], floorId: HOTEL_FLOOR, block: Math.floor(room / PER_BLOCK.hotel), slot: room % PER_BLOCK.hotel, of: PER_BLOCK.hotel });
   }
   // the second hostel: dorms of six bunks for the hostel dwellers housed on 14
   const dorm = roster.filter((n) => homes.get(n.id)?.kind === "hostel" && homes.get(n.id)?.floorId === HOSTEL_FLOOR).sort((a, b) => (a.id < b.id ? -1 : 1));
-  for (let d = 0; d * DORM_BUNKS < dorm.length; d += 1) {
-    out.push({ id: `dorm:${HOSTEL_FLOOR}-${d + 1}`, surname: `DORM ${String.fromCharCode(65 + (d % 26))}${d >= 26 ? 2 : ""}`, kind: "dorm", adults: dorm.slice(d * DORM_BUNKS, (d + 1) * DORM_BUNKS), children: [], floorId: HOSTEL_FLOOR, suite: d * 2 });
+  for (let d = 0; d * DORM_SIZE < dorm.length; d += 1) {
+    out.push({ id: `dorm:${HOSTEL_FLOOR}-${d + 1}`, surname: `DORM ${String.fromCharCode(65 + (d % 26))}`, kind: "dorm", adults: dorm.slice(d * DORM_SIZE, (d + 1) * DORM_SIZE), children: [], floorId: HOSTEL_FLOOR, block: d, slot: 0, of: 1 });
   }
   return out;
 }
@@ -104,4 +99,6 @@ export function homeNow(h: Household, hour: number, roster: readonly RosterNpc[]
 }
 
 /** The plate on the door. */
+/** The plate on a block's door: who lives in it. */
+export const blockName = (h: Household) => (h.kind === "dorm" ? h.surname : h.kind === "hotel" ? `ROOMS ${h.floorId}${String(h.block * PER_BLOCK.hotel + 1).padStart(2, "0")}-${String(h.block * PER_BLOCK.hotel + PER_BLOCK.hotel).padStart(2, "0")}` : `STAFF QUARTERS ${String.fromCharCode(65 + h.block)}`);
 export const residenceName = (h: Household) => (h.kind === "hotel" || h.kind === "dorm" ? h.surname : `${h.surname.toUpperCase()} RESIDENCE`);

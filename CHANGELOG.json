@@ -3536,5 +3536,13 @@
     "changes": [
       "SALARYMAN: neighbors visit each other in the evenings on the apartment floors"
     ]
+  },
+  {
+    "version": "v44.8",
+    "date": "2026-12-16",
+    "commitHash": "869170c82435a0b071fb67e00be90bf2e5655a62",
+    "changes": [
+      "SALARYMAN: staff of the closed shops wait by CLASSIFIEDS in the lobby by day"
+    ]
   }
 ]
