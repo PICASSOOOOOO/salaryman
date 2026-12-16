@@ -209,6 +209,15 @@ export function buildRoster(): RosterNpc[] {
 }
 
 export const ROSTER: readonly RosterNpc[] = buildRoster();
+const ROSTER_NAMES = new Set(ROSTER.map((n) => n.name));
+/** Same people every time: a hire's name depends only on their id, and never repeats a name in the original roster. */
+function hireName(id: string): string {
+  for (let i = 0; i < 400; i++) {
+    const n = `${pick(GIVEN, `${id}:g:${i}`)} ${pick(FAMILY, `${id}:f:${i}`)}`;
+    if (!ROSTER_NAMES.has(n)) return n;
+  }
+  return id;
+}
 
 /** Head count by rank and by kind of unit. */
 export function headCount(roster: readonly RosterNpc[] = ROSTER) {
@@ -243,4 +252,12 @@ export function counterPerson(unitId: string, hour: number, roster: readonly Ros
   if (owner && OWNER_HOURS.some(([a, b]) => hour >= a && hour < b)) return owner;
   if (manager && hour >= 8 && hour < 18) return manager;
   return lead ?? manager ?? owner ?? null;
+}
+
+/** Hire a new person into a unit (a replacement, or growth). Same generators as the original roster, so they get a face, quirks and a story too. */
+export function hire(unitId: string, rank: Rank, title: string, seq: number, reportsTo: string | null, unitName?: string): RosterNpc {
+  const u: Unit = buildUnits().find((x) => x.id === unitId) ?? { id: unitId, name: unitName ?? unitId, kind: "office", where: "Shadow Tower", staff: [], owner: false };
+  const id = `npc:${unitId}:hire-${seq}`;
+  const name = hireName(id);
+  return { id, name, rank, title, unitId, unitName: u.name, employer: PUBLIC_EMPLOYER, reportsTo, personality: personalityFor(id), backstory: backstoryFor(id, name, title, u), face: faceFor(id, u, rank), aiGroup: seq % AI_GROUPS, goal: GOAL[rank] };
 }

@@ -152,6 +152,15 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Planned residential floors (placeholders, not built):** apartments on floors 8 to 12, a hotel on 13, a second hostel on 14. Hostel beds on floor 5 exist today.
 - Not wired into the world yet: NPCs do not walk to bed or work by these schedules.
 
+### Sim design decisions (user, Dec 16, part 9)
+- **Pablo Corp is a real business run by the owner.** It must book a positive net profit every day, with prices moving with inflation and a bitcoin-linked fiat swing (`data/pablo-corp.ts`; the bitcoin walk is simulated until a real feed is wired in). `OUTSIDE_TRADE_FIAT` (what the city outside pays the tower) is an assumption to tune. Money moving between people is accounted for in `data/lives.ts`.
+- **NPCs keep the economy running alone.** People leave through sickness, quirks, violence, adventure or death, each with a logged story, and replacements are hired after a gap (`data/workforce.ts`). The log is the history of the tower.
+- **The owner's place:** the penthouse on the top floor is the owner's office and home. The owner walks around like everyone else and may have one optional suit (a bodyguard who fights and speaks for them). A PABLO CORP menu inside the SALARYMAN widget shows what the owner built, owns and who works for them. Not built yet.
+- **Open design question (recommendation, change if wrong):** the user cannot play Pablo and be a player too. Recommendation: Pablo is the legend and the company's public face (broadcasts, ads, orders), run by the story and a bot; the owner plays as a normal SALARYMAN or SALARYWOMAN with the owner's key (penthouse, PABLO CORP menu, the suit) and chooses whether to be known as Pablo.
+- **Org system (outside the sim, not built, needs a go-ahead):** a section in each org for fictitious businesses it manages, with Pablo Corp under Picasso having all the real-org tools.
+- **Doors:** open automatically when you walk up, unless locked. Locks need a passcode, keycard or fingerprint (you are that person). Not built yet.
+- **Building care:** the look follows maintenance. Cared-for: bright, warm, inviting. Neglected: neon rings out more and the building darkens; more neon means work is abundant. Not built yet.
+
 ### How to build it
 - **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
   from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.

@@ -2498,5 +2498,13 @@
       "31.1 hemingway label",
       "HEMINGWAY is labeled WORD PROCESSOR in the widget menu"
     ]
+  },
+  {
+    "version": "v31.4",
+    "date": "2026-12-16",
+    "commitHash": "dbc04e7ad30532feb034c91f437185a3613d5383",
+    "changes": [
+      "31.3 deck labels"
+    ]
   }
 ]

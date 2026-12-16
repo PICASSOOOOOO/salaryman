@@ -1,0 +1,83 @@
+/**
+ * Pablo Corp runs like any other business, real or not: it has to book a positive net profit every day.
+ * Prices follow the money: inflation, and a bitcoin-linked fiat swing, move rents and fees. The outside
+ * city trades with the tower too (shipping, ads, collections, bank spread); that is an assumption to tune.
+ * Everything here is deterministic from the day number, so it can be rebuilt, tested and audited.
+ */
+import { SHADOW_TOWER } from "./shadow-tower";
+import { ROSTER } from "./roster";
+import { dailyWage, towerBooks } from "./lives";
+
+export const DAY_MS = 86_400_000;
+const EPOCH = Date.UTC(2026, 0, 1);
+export const dayOf = (now: number) => Math.floor((now - EPOCH) / DAY_MS);
+
+function unit(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+}
+
+// ---------- the money around us ----------
+export const BTC_BASE = 100_000;
+export const INFLATION_PER_DAY = 0.0003; // about 11% a year
+const btcCache: number[] = [BTC_BASE];
+/** Fiat per bitcoin: a bounded daily random walk (swings of up to 4% a day). Swap for a real feed later. */
+export function btcFiat(day: number): number {
+  const d = Math.max(0, day);
+  for (let i = btcCache.length; i <= d; i++) {
+    const step = (unit(`btc:${i}`) - 0.5) * 0.08;
+    const pull = (BTC_BASE - btcCache[i - 1]) / BTC_BASE * 0.02;
+    btcCache.push(Math.min(BTC_BASE * 3, Math.max(BTC_BASE / 3, btcCache[i - 1] * (1 + step + pull))));
+  }
+  return btcCache[d];
+}
+export const inflation = (day: number) => Math.pow(1 + INFLATION_PER_DAY, Math.max(0, day));
+/** One number for "how expensive things are today": inflation, with a fifth of prices moving with bitcoin. */
+export const priceIndex = (day: number) => inflation(day) * (0.8 + 0.2 * (btcFiat(day) / BTC_BASE));
+export const macro = (now: number) => { const day = dayOf(now); return { day, btcFiat: Math.round(btcFiat(day)), inflation: inflation(day), priceIndex: priceIndex(day) }; };
+
+// ---------- the company's books ----------
+/** What the outside city pays Pablo Corp each day (shipping, ads, collections, bank spread, visitors). Tune against the real economy. */
+export const OUTSIDE_TRADE_FIAT = 17_500;
+/** Non-wage running costs per day: power, water, supplies and repairs. */
+export const OPERATING_COSTS_FIAT = 4_200;
+/** Pablo Corp's share of resident spending: the services it owns (clinic, bank, school, radio...). */
+const SERVICE_SHARE = 0.3;
+export const TARGET_MARGIN = 0.1;
+
+export type Books = {
+  day: number;
+  priceIndex: number;
+  revenue: { residentialRent: number; commercialRent: number; services: number; outsideTrade: number };
+  costs: { wages: number; operating: number };
+  totalRevenue: number;
+  totalCosts: number;
+  netProfit: number;
+  margin: number;
+};
+const commercialRentBase = () => SHADOW_TOWER.slots.filter((s) => s.owner.kind === "npc").reduce((sum, s) => sum + s.rentFiatPerDay, 0);
+
+/** The day's books at a given price level. Rents, wages and fees all move with prices; only the lever `rentFactor` (≤ 1.25 by affordability) is a choice. */
+export function pabloBooks(day: number, rentFactor = 1): Books {
+  const idx = priceIndex(day);
+  const b = towerBooks(ROSTER);
+  const residentialRent = (b.rentToHostel + b.rentToHotel + b.rentToRealEstate) * idx * rentFactor;
+  const commercialRent = commercialRentBase() * idx * rentFactor;
+  const services = b.spentInShops * SERVICE_SHARE * idx;
+  const outsideTrade = OUTSIDE_TRADE_FIAT * idx;
+  const wages = b.paidByPabloCorp * idx;
+  const operating = OPERATING_COSTS_FIAT * idx;
+  const totalRevenue = residentialRent + commercialRent + services + outsideTrade;
+  const totalCosts = wages + operating;
+  const net = totalRevenue - totalCosts;
+  const r = (x: number) => Math.round(x);
+  return { day, priceIndex: idx, revenue: { residentialRent: r(residentialRent), commercialRent: r(commercialRent), services: r(services), outsideTrade: r(outsideTrade) }, costs: { wages: r(wages), operating: r(operating) }, totalRevenue: r(totalRevenue), totalCosts: r(totalCosts), netProfit: r(net), margin: totalRevenue ? net / totalRevenue : 0 };
+}
+/** The smallest rent factor that books the target margin, kept within what residents can afford (1.0 to 1.25). Null means the plan cannot balance without cutting wages. */
+export function balancedRentFactor(day: number): number | null {
+  for (let f = 1; f <= 1.25001; f += 0.01) if (pabloBooks(day, f).margin >= TARGET_MARGIN) return Math.round(f * 100) / 100;
+  return null;
+}
+export const wageBillBy = (rank: string) => ROSTER.filter((n) => n.rank === rank).reduce((s, n) => s + dailyWage(n), 0);
