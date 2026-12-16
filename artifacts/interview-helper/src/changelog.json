@@ -2684,5 +2684,15 @@
     "changes": [
       "Public elevators are open cabins with no doors"
     ]
+  },
+  {
+    "version": "v33.9",
+    "date": "2026-12-16",
+    "commitHash": "dda95a516ca51661dc3f6678b37355bee25ca7af",
+    "changes": [
+      "33.8 add feature label back",
+      "Phone: bring back the Add feature label on the top button",
+      "Machines on the outer faces of the elevator banks, facing the ring walkway"
+    ]
   }
 ]

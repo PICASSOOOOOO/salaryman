@@ -37,12 +37,12 @@ export function PassedOut({ lockUntil, onDone }: { lockUntil: number; onDone: ()
     if (left <= 0) onDone();
   }, [left, onDone]);
   return (
-    <div data-testid="panel-passed-out" className="absolute inset-0 z-[60] flex flex-col items-center justify-center bg-black px-4 text-center font-mono" style={{ color: amber }}>
+    <div data-testid="panel-passed-out" className="absolute inset-0 z-[60] flex flex-col items-center justify-center bg-black px-4 text-center font-mono" style={{ color: amber, backgroundColor: "#000" }}>
       <p className="text-[11px] tracking-[0.3em]" style={{ color: cyan }}>LUMEN CARE CLINIC · MEZZANINE</p>
-      <pre className="my-4 max-w-full overflow-hidden text-[8px] leading-[9px] sm:text-[11px] sm:leading-[12px]" aria-hidden>{SCENE}</pre>
+      <pre className="my-4 max-w-full overflow-hidden border-0 p-0 text-[8px] leading-[9px] sm:text-[11px] sm:leading-[12px]" style={{ backgroundColor: "#000", color: amber }} aria-hidden>{SCENE}</pre>
       <p className="text-sm tracking-[0.2em]">THE DOCTORS ARE GIVING YOU FLUIDS</p>
       <p data-testid="text-passed-out-timer" className="mt-3 text-3xl tracking-[0.3em]">{mmss(left)}</p>
-      <p className="mt-3 max-w-[300px] text-xs opacity-80">TAKE A BREAK. DRINK WATER. EAT SOMETHING.</p>
+      <p className="mt-3 max-w-[300px] text-xs" style={{ color: amber }}>TAKE A BREAK. DRINK WATER. EAT SOMETHING.</p>
     </div>
   );
 }
