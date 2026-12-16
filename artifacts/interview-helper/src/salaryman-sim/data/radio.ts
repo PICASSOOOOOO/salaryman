@@ -42,7 +42,7 @@ const ADS: string[] = [
   "Common Table 67. One long table. Everyone eats.",
   "SHADOW SPACE, in the lobby. A suite of your own, rented or bought.",
   "Pablo Corp. We keep the lights on. And the elevators moving.",
-  "Terminal Repair. If it hums, we can fix it.",
+  "Fix & Flux. If it hums, we can fix it.",
 ];
 
 /** News built from what is actually true in the tower right now. */
