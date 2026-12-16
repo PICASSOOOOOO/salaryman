@@ -110,7 +110,7 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       }
     }
     if (u.business) {
-      // the manager's private office: a locked door only they (and their bosses) walk through
+      // the manager's private office at the back of the shop, with the shift lead's desk right outside its door
       const room = officeRoom(u.doorX, u.north);
       offices.push(room);
       const unitId = u.business.id;
@@ -118,6 +118,9 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
       const inner = u.north ? room.y0 + 4 : room.y1 - 4;
       props.push({ id: `desk-${unitId}`, kind: "desk", sprite: "reception-desk", x: room.doorX, y: inner, solid: true });
       props.push({ id: `chair-${unitId}`, kind: "seating", sprite: "chair-south", x: room.doorX, y: u.north ? inner - 2 : inner + 2, solid: true });
+      const out = u.north ? room.doorY + 5 : room.doorY - 5;
+      props.push({ id: `leaddesk-${unitId}`, kind: "desk", sprite: "reception-desk", x: room.doorX, y: out, solid: true });
+      props.push({ id: `leadchair-${unitId}`, kind: "seating", sprite: "chair-south", x: room.doorX, y: u.north ? out + 2 : out - 2, solid: true });
       npcs.push({
         id: `shop:${u.business.id}`,
         displayName: u.business.name,

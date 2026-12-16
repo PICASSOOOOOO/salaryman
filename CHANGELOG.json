@@ -2522,5 +2522,13 @@
     "changes": [
       "SALARYMAN: automatic and locked doors, building upkeep drives light and neon"
     ]
+  },
+  {
+    "version": "v31.7",
+    "date": "2026-12-16",
+    "commitHash": "b7a46c20c7324023a5c9b62a2f876065a20917bf",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

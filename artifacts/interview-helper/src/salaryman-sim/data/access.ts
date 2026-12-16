@@ -8,8 +8,8 @@ import { ROSTER, type RosterNpc } from "./roster";
 import { chainOf } from "./roster";
 import { isAsleep, isWorking } from "./lives";
 
-/** Where a suite's private office sits, relative to the shop door: back corner, away from the counter. */
-export const OFFICE = { dx: 22, width: 30, depth: 20 } as const;
+/** The manager's private office sits at the back of the shop, centred behind the counter. The shift lead's desk is right outside its door, so the crew stays together and the floor space is shared. */
+export const OFFICE = { dx: -15, width: 30, depth: 16 } as const;
 export const officeDoorId = (unitId: string) => `office-${unitId}`;
 export const officeOwnerId = (unitId: string) => `npc:${unitId}:manager`;
 
