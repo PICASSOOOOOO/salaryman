@@ -492,7 +492,7 @@ export function LobbyHud({
       </div>
 
       {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
-      {!fiatOpen && !(panel && panel.type === "dialogue") && (!phone || towerMap) && (
+      {!fiatOpen && !(panel && panel.type === "dialogue") && (!phone || towerMap || radarPois.some((p) => p.kind === "waypoint")) && (
         <Radar rows={planRows} px={playerX} py={playerY} heading={playerHeading} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower onToggle={() => onToggleMap?.()}
           tower={<TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />} />
       )}

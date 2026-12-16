@@ -87,6 +87,7 @@ import type { HomeSuite } from "./data/tower-floors";
 import { householdOf } from "./data/households";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
+import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
@@ -478,6 +479,20 @@ export default function SalarymanSimWidget() {
       if (reply.action === "plan") { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); return; }
     }
     if (next === null || next === undefined) { panelRef.current = null; setPanel(null); return; }
+    if (reply.action === "report") {
+      // telling security about a lifted wallet: if the thief is still on this floor they find him and hand it back
+      const t = loadTheft();
+      const here = !!(t && worldRef.current?.entities.has(t.thiefId));
+      const out = reportOutcome(t, Date.now(), here);
+      if (out.refund > 0 && t) {
+        setCashFiat((v) => v + out.refund);
+        saveTheft({ ...t, settled: true });
+        const thief = worldRef.current?.entities.get(t.thiefId);
+        if (thief) { thief.npcWaypoints = [{ x: thief.x, y: thief.y }]; thief.leaveAtEnd = true; }
+      }
+      openDialogue(current.key, { ...current.vars, report: out.line }, next ?? "report");
+      return;
+    }
     openDialogue(current.key, current.vars, next);
   }, [openDialogue]);
   const [danceId, setDanceId] = useState<string | undefined>(undefined);
@@ -1479,6 +1494,32 @@ export default function SalarymanSimWidget() {
     }, 15000);
     return () => window.clearInterval(t);
   }, []);
+  // the wallet lifter: brushing past him costs a little cash, at most once an hour; security in sight stops it on the spot
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current;
+      const me = w?.entities.get(PLAYER_ID);
+      if (!w || !me) return;
+      const thief = [...w.entities.values()].find((e) => e.lifeSig === "jobless:crook");
+      if (!thief || Math.hypot(thief.x - me.x, thief.y - me.y) > LIFT_REACH) return;
+      const now = Date.now();
+      if (!canLift(loadTheft(), now) || moneyRef.current.cash < 20) return;
+      const amount = liftAmount(moneyRef.current.cash);
+      const name = ROSTER.find((n) => lifeId(n.id) === thief.id)?.name ?? "Someone";
+      const guard = [...w.entities.values()].find((e) => e.npcRole === "security" && Math.hypot(e.x - thief.x, e.y - thief.y) <= SECURITY_SIGHT);
+      if (guard) {
+        // seen: security steps in before the money leaves your pocket
+        saveTheft({ at: now, amount: 0, thiefId: thief.id, thiefName: name, settled: true });
+        thief.npcWaypoints = [{ x: thief.x, y: thief.y }]; thief.leaveAtEnd = true;
+        flash(`SECURITY · CAUGHT ${name.toUpperCase()} WITH HIS HAND IN YOUR POCKET`);
+        return;
+      }
+      setCashFiat((v) => Math.max(0, v - amount));
+      saveTheft({ at: now, amount, thiefId: thief.id, thiefName: name, settled: false });
+      if (Math.random() < noticeChance(statsRef.current.stealth ?? 0)) { sfx.deny(); flash(`YOUR POCKET FEELS LIGHTER · ƒ${amount} GONE · TELL SECURITY`); }
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [flash]);
   // people drop litter: a new piece every few minutes near the lounges and benches, up to a cap per floor
   useEffect(() => {
     const t = window.setInterval(() => {

@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -108,6 +108,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
           "Pablo Corp pays me to watch faces. Yours is new. Who are you here to see?",
         ],
         replies: [
+          { label: "Someone lifted my wallet.", next: "report", action: "report" },
           { label: "What do you see on a shift like this?", next: "shift" },
           { label: "Is it safe here?", next: "safe" },
           { label: "Where is the clinic?", next: "clinic" },
@@ -121,6 +122,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [{ label: "Relax, I am only a worker.", next: "calm" }, { label: "Understood.", next: null }],
       },
       cover: { mood: "surprised", text: "You? Ha. Come back when you can take a hit. Then we talk.", replies: [{ label: "Fair.", next: null }] },
+      report: { mood: "professional", text: "{report}", replies: [{ label: "Thanks.", next: null }] },
       shift: {
         mood: "nervous",
         text: [
