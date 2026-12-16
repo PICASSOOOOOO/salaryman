@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOBBY_SPRITES } from "./assets";
 import { LOBBY_FLOOR_DATA, LOBBY_NPCS } from "./data/lobby";
+import { challengeBonus, challengeFor, difficultyFor, needsChallenge, type Challenge } from "./data/challenges";
+import { TerminalChallenge } from "./ui/TerminalChallenge";
 import { TIP_FIAT, toruDance, whereToru } from "./data/toru";
 import { SHADOW_TOWER } from "./data/shadow-tower";
 import { JUMP_TICKS, STEP_SECONDS, step } from "./engine/sim";
@@ -333,6 +335,9 @@ export default function SalarymanSimWidget() {
   }, []);
   const staminaRef = useRef(saved?.stamina ?? MAX_STAMINA);
   const wakeAtClinicRef = useRef(false);
+  const [challenge, setChallenge] = useState<{ c: Challenge; wage: number } | null>(null);
+  const challengeRef = useRef<{ c: Challenge; wage: number } | null>(null);
+  challengeRef.current = challenge;
   const [towerMap, setTowerMap] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenRef = useRef(false);
@@ -827,10 +832,25 @@ export default function SalarymanSimWidget() {
   const collectJob = useCallback(() => {
     const due = wageDue(jobRef.current, Date.now());
     if (due <= 0) { sfx.deny(); flash("NOT DONE YET"); return; }
+    if (needsChallenge(due)) {
+      // the hardest jobs ask for a code at a terminal first; solving it pays a bonus
+      setChallenge({ c: challengeFor(jobRef.current?.startedAt ?? 1, difficultyFor(due)), wage: due });
+      return;
+    }
     setCashFiat((v) => v + due);
     setJob(null);
     sfx.coin();
     flash(`PAID ƒ${due}`);
+  }, [flash]);
+  const finishChallenge = useCallback((solved: boolean) => {
+    const ch = challengeRef.current;
+    if (!ch) return;
+    const pay = ch.wage + (solved ? challengeBonus(ch.wage) : 0);
+    setCashFiat((v) => v + pay);
+    setJob(null);
+    setChallenge(null);
+    sfx.coin();
+    flash(solved ? `PAID ƒ${pay} · BONUS` : `PAID ƒ${pay}`);
   }, [flash]);
 
   const rentSuite = useCallback((slotId: string) => {
@@ -967,6 +987,7 @@ export default function SalarymanSimWidget() {
         onBuyVendingItem={buyVendingItem}
       />
       <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} />
+      {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore: DEFAULT_CREDIT_SCORE, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (

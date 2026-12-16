@@ -358,7 +358,7 @@ export function LobbyHud({
         )}
       </div>
 
-      {towerMap && <div
+      {towerMap && !fiatOpen && <div
         data-testid="panel-tower-side"
         className="pointer-events-none absolute left-2 z-10"
         style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)", background: "#000", border: "1px solid #ffb347", padding: 3 }}

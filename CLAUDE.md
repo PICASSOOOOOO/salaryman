@@ -221,3 +221,8 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 
 ### Sim design decisions (user, Dec 16, part 16)
 - **TERMINAL LINK** is a dropdown under its button (like the fiat board), left-justified, not a full window. **The tower map is hidden by default**: M key on desktop, TOWER MAP in the terminal on mobile. (This replaces the "vertical map always at bottom left" notes.)
+
+### Sim design decisions (user, Dec 16, part 17)
+- **Keyboard in conversations, like a terminal:** up/down (or W/S) move the highlight, Enter picks, 1-9 pick directly, Y picks the first answer, N the last, Esc closes. Click and tap still work.
+- **Terminal challenges** (`data/challenges.ts`): the hardest jobs (wage ƒ140+) ask for a short code at a terminal before paying: a sequence, a cipher, or a password rule. Three tries. Solving pays a +50% fiat bonus; failing still pays the base wage. The aesthetic: work, and get rewarded in cold hard fiat. Feature name pending (ask the user; not yet named).
+- The tower map hides while the fiat board is open so they never collide.

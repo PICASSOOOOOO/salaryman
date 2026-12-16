@@ -2652,5 +2652,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v33.4",
+    "date": "2026-12-16",
+    "commitHash": "1aa50d42395dfc58ae637c3935b274630b6df71a",
+    "changes": [
+      "Terminal drops down under its button; tower map on M key or terminal toggle"
+    ]
   }
 ]
