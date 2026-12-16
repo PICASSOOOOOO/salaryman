@@ -35,6 +35,7 @@ import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
 import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
+import { ridersFor, type Rider } from "./data/elevator-riders";
 import { sfx } from "./audio/sfx";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
@@ -591,7 +592,7 @@ export default function SalarymanSimWidget() {
   const [voucherDays, setVoucherDays] = useState<number | null>(saved?.voucher ?? null);
   const voucherRef = useRef<number | null>(saved?.voucher ?? null);
   const [notice, setNotice] = useState("");
-  type Ride = { label: string; to: string; stairs: boolean; startedAt: number; endAt: number };
+  type Ride = { label: string; to: string; stairs: boolean; startedAt: number; endAt: number; riders: Rider[] };
   const [ride, setRide] = useState<Ride | null>(null);
   const rideRef = useRef<Ride | null>(null);
   const arriveRef = useRef<{ x: number; y: number } | null>(null);
@@ -1365,7 +1366,9 @@ export default function SalarymanSimWidget() {
     }
     closePanel();
     const startedAt = Date.now();
-    const r = { label, to, stairs, startedAt, endAt: startedAt + seconds * 1000 };
+    // the people actually riding with you (residents, crews changing shift, the B1 run on the service car)
+    const riders = stairs ? [] : ridersFor(from, to, new Date(), ELEVATOR_CAPACITY, /SERVICE/i.test(label));
+    const r = { label, to, stairs, startedAt, endAt: startedAt + seconds * 1000, riders };
     rideRef.current = r;
     setRide(r);
     travelTimer.current = window.setTimeout(() => {
@@ -2214,6 +2217,16 @@ export default function SalarymanSimWidget() {
 /** A dark car or stairwell screen with the floor counting over while you travel. */
 /** People a public elevator carries. Nobody else rides yet, so it is never full; it will be once the building is populated. */
 const ELEVATOR_CAPACITY = 12;
+/** The open cabin seen from above: you (@) and everyone riding with you (☺). */
+function cabinArt(others: number): string {
+  const slots = ["@", ...Array.from({ length: others }, () => "☺")];
+  const rows: string[] = [];
+  for (let r = 0; r < 5; r += 1) {
+    const cells = slots.slice(r * 3, r * 3 + 3);
+    rows.push(`║  ${cells.map((c) => ` ${c}  `).join("").padEnd(12, " ")}  ║`);
+  }
+  return `╔════════════════╗\n${rows.join("\n")}\n╚════════════════╝`;
+}
 /** The Banco Ombra agent who finds a player in debt with no payment plan. */
 const COLLECTOR_ID = "collector-agent";
 /** The agent doesn't vanish: he turns around and walks back to the elevators. */
@@ -2282,7 +2295,7 @@ function HitFlash() {
   );
 }
 
-function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number }; from: string }) {
+function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number; riders: Rider[] }; from: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 200);
@@ -2300,9 +2313,15 @@ function TransitOverlay({ ride, from }: { ride: { label: string; to: string; sta
   return (
     <div data-testid="overlay-transit" className="absolute inset-0 z-40 flex flex-col items-center justify-center font-mono text-[#ffb347]" style={{ background: "#000" }}>
       <div className="text-xs tracking-[0.3em] opacity-80">{ride.label}</div>
-      <pre aria-hidden="true" className="my-3 text-center text-[13px] leading-[14px]" style={{ background: "#000", color: "#8a6a35" }}>{ride.stairs ? "" : "╔════════════════╗\n║                ║\n║                ║\n║                ║\n║                ║\n║                ║\n╚════════════════╝"}</pre>
+      <pre aria-hidden="true" className="my-3 text-center text-[13px] leading-[14px]" style={{ background: "#000", color: "#8a6a35" }}>{ride.stairs ? "" : cabinArt(ride.riders.length)}</pre>
       <div className="text-7xl tracking-widest" data-testid="text-transit-floor">{shown}<span className="ml-3 text-4xl">{shown === ride.to ? "◆" : up ? "▲" : "▼"}</span></div>
-      {!ride.stairs && <div className="mt-3 text-[11px] tracking-[0.2em] opacity-70" data-testid="text-transit-load">RIDERS 1 / {ELEVATOR_CAPACITY} · NOT FULL</div>}
+      {!ride.stairs && <div className="mt-3 text-[11px] tracking-[0.2em] opacity-70" data-testid="text-transit-load">RIDERS {ride.riders.length + 1} / {ELEVATOR_CAPACITY} · {ride.riders.length + 1 >= ELEVATOR_CAPACITY ? "FULL" : "NOT FULL"}</div>}
+      {!ride.stairs && ride.riders.length > 0 && (
+        <div className="mt-3 flex flex-col items-center gap-0.5 text-[10px] tracking-[0.15em]" style={{ color: "#c9a060" }} data-testid="list-transit-riders">
+          {ride.riders.slice(0, 5).map((r) => <div key={r.id}>{r.name.toUpperCase()} · {r.doing}</div>)}
+          {ride.riders.length > 5 && <div className="opacity-60">+{ride.riders.length - 5} MORE</div>}
+        </div>
+      )}
       <div className="mt-4 text-xs tracking-[0.2em] opacity-70">{ride.stairs ? "CLIMBING" : "RIDING"} · {left}S</div>
     </div>
   );
