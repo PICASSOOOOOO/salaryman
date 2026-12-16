@@ -1449,6 +1449,12 @@ async function runPabloCompletion(
   }
   if (userId && /\b(?:crm|leads?|clients?|customers?|prospects?|contacts?|call(?:s|ed|ing)?|call back|follow[- ]?up|pipeline|deals?)\b/i.test(latestUserText)) {
     tools.push(PABLO_CRM_LOOKUP_TOOL);
+    // Follow-up work can be handed to PABLO PRIME (crm_calls); enabling still
+    // needs the user's named confirmation inside the workbench tool.
+    for (const tool of PABLO_WORKBENCH_TOOLS) {
+      const name = tool.function.name;
+      if ((name === "pablo_get_automation_status" || name === "pablo_update_automation") && !tools.includes(tool)) tools.push(tool);
+    }
   }
   if (userId && memoryEnabled) tools.push(PABLO_MEMORY_TOOL);
    if (userId && attachedCrmFile) tools.push(PABLO_CRM_IMPORT_TOOL);
