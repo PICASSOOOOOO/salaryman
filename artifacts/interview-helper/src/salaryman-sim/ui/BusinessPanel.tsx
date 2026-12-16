@@ -15,13 +15,13 @@ function Row({ icon, value, tone = "#ffb347", testId }: { icon: JSX.Element; val
 }
 
 /** The fictitious business view. Picasso is the real business and PABLO CORP at once: what it books, who works for it. */
-export function BusinessPanel({ orgName }: { orgName: string }) {
+export function BusinessPanel({ orgName, compact = false }: { orgName: string; compact?: boolean }) {
   const day = dayOf(Date.now());
   const b = pabloBooks(day);
   const m = macro(Date.now());
   return (
     <div data-testid="panel-business" className="space-y-2">
-      <div className="flex items-center gap-2 font-mono text-xs tracking-[0.25em]">{Icon.org}<span>{orgName.toUpperCase()} · PABLO CORP</span></div>
+      {!compact && <div className="flex items-center gap-2 font-mono text-xs tracking-[0.25em]">{Icon.org}<span>{orgName.toUpperCase()} · PABLO CORP</span></div>}
       <div className="grid grid-cols-2 gap-1.5">
         <Row testId="biz-people" icon={Icon.people} value={`${ROSTER.length}`} />
         <Row testId="biz-units" icon={Icon.floor} value={`${UNITS}`} />

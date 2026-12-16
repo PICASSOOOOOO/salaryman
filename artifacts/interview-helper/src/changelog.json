@@ -2775,5 +2775,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v35.0",
+    "date": "2026-12-16",
+    "commitHash": "3c44bc90b18b9bb1ed12d19f1859592f52466343",
+    "changes": [
+      "SALARYMAN: phone and desktop layouts for conversations (device detection)"
+    ]
   }
 ]

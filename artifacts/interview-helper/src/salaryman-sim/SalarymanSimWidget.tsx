@@ -389,7 +389,10 @@ export default function SalarymanSimWidget() {
   const [nearLabel, setNearLabel] = useState("");
   const [nearAt, setNearAt] = useState<{ x: number; y: number } | null>(null);
   /** Starting kit: a water bottle in the primary pocket and, from Reception, a 7-day hostel voucher. */
-  const [pocketItems] = useState<{ primary: string | null; secondary: string | null }>({ primary: "WATER BOTTLE", secondary: null });
+  const [pocketItems, setPocketItems] = useState<{ primary: string | null; secondary: string | null }>({ primary: "WATER BOTTLE", secondary: null });
+  const pocketRef = useRef(pocketItems);
+  pocketRef.current = pocketItems;
+
   const [voucherDays, setVoucherDays] = useState<number | null>(saved?.voucher ?? null);
   const voucherRef = useRef<number | null>(saved?.voucher ?? null);
   const [notice, setNotice] = useState("");
@@ -873,6 +876,19 @@ export default function SalarymanSimWidget() {
       flash(`${to} · ${SHADOW_TOWER.floors.find((f) => f.id === to)?.label ?? ""}`.toUpperCase());
     }, seconds * 1000);
   }, [closePanel, flash]);
+  // use what is held: water restores half a heart and leaves an empty bottle
+  const useHeldItem = useCallback((slot: number) => {
+    const key = slot === 0 ? "primary" : "secondary";
+    const item = pocketRef.current[key];
+    if (item === "WATER BOTTLE") {
+      staminaRef.current = Math.min(MAX_STAMINA, staminaRef.current + 2);
+      setStamina(staminaRef.current);
+      setPocketItems({ ...pocketRef.current, [key]: "EMPTY BOTTLE" });
+      sfx.rest();
+      flash("YOU DRINK THE WATER · +½ HEART");
+    } else if (item === "EMPTY BOTTLE") { sfx.deny(); flash("EMPTY · REFILL AT A COOLER"); }
+    else sfx.deny();
+  }, [flash]);
   useEffect(() => () => { if (travelTimer.current) window.clearTimeout(travelTimer.current); }, []);
 
   const deposit = useCallback(() => {
@@ -1096,10 +1112,10 @@ export default function SalarymanSimWidget() {
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
       />
-      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} />
+      <SimControls input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
-      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} />}
+      {menuOpen && <SimMenu status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: 1, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} property={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? { label: `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}`, rentPerDay: sl.rentFiatPerDay } : null; })()} />}
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
         <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 text-xs tracking-[0.2em] text-[#ffb347]">

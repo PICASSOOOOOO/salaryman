@@ -16,6 +16,8 @@ type Props = {
   canTurn: boolean;
   onExit: () => void;
   pocketItems: { primary: string | null; secondary: string | null };
+  /** Use whatever is held in a slot (drink it, read it). Tapping the held slot again, or the R key, calls this. */
+  onUseItem?: (slot: number) => void;
 };
 
 const amber = "#ffb347";
@@ -158,9 +160,24 @@ function PocketSlots({ items, active, onPick }: { items: { primary: string | nul
   );
 }
 
-export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems }: Props) {
+export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem }: Props) {
   const touch = useCoarsePointer();
   const [active, setActive] = useState(0);
+  const activeRef = useRef(0);
+  activeRef.current = active;
+  const useRefFn = useRef(onUseItem);
+  useRefFn.current = onUseItem;
+  // 1 and 2 pick the primary and secondary slot, R uses what is held
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === "Digit1") setActive(0);
+      else if (e.code === "Digit2") setActive(1);
+      else if (e.code === "KeyR") useRefFn.current?.(activeRef.current);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [sneakOn, setSneakOn] = useState(false);
   useGamepad(input, _canTurn, onExit);
   return (
@@ -175,7 +192,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems }: P
       >
         {Icon.link}
       </button>
-      <PocketSlots items={pocketItems} active={active} onPick={setActive} />
+      <PocketSlots items={pocketItems} active={active} onPick={(i) => { if (i === activeRef.current) onUseItem?.(i); else setActive(i); }} />
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">

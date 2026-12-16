@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { SimSettings, PaintLevel } from "../settings";
-import { Icon, StatusBoard, type Status } from "./TerminalLink";
+import { Icon, type Status } from "./TerminalLink";
 import { BusinessPanel } from "./BusinessPanel";
 import { AsciiFrame } from "./AsciiFrame";
 
@@ -12,15 +12,18 @@ type Props = {
   /** Show or hide the tower map (also the M key). */
   onMap: () => void;
   mapOpen: boolean;
+  /** The suite the player rents or owns, if any. */
+  property?: { label: string; rentPerDay: number } | null;
 };
 
 const amber = "#ffb347";
-type View = "main" | "settings" | "business";
+type View = "main" | "settings";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen }: Props) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property }: Props) {
   const [view, setView] = useState<View>("main");
-  const hasBusiness = /picasso|pablo/i.test(status.org ?? "");
+  const org = (status.org ?? "").trim();
+  const hasPablo = /picasso|pablo/i.test(org);
   const btn = "flex min-h-10 items-center justify-start gap-2 border border-[#6b5433] px-3 font-mono text-xs tracking-[0.18em]";
   const dark = { background: "#05060a", color: amber } as const;
   const seg = (on: boolean) => ({ background: on ? "#3a2a10" : "#05060a", color: on ? "#fff0c6" : amber, borderColor: on ? "#fff0c6" : "#6b5433" });
@@ -36,12 +39,11 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen }
 
         {view === "main" && (
           <>
-            <StatusBoard s={status} />
+            <Portfolio org={org} job={status.job} hasPablo={hasPablo} property={property ?? null} />
             <div className="grid gap-1.5 pt-1">
               <button type="button" data-testid="button-menu-resume" className={btn} style={dark} onClick={onResume}>{Icon.play}<span>BACK TO WORK</span></button>
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
-              {hasBusiness && <button type="button" data-testid="button-menu-business" className={btn} style={dark} onClick={() => setView("business")}>{Icon.org}<span>BUSINESS</span></button>}
             </div>
           </>
         )}
@@ -67,9 +69,40 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen }
           </div>
         )}
 
-        {view === "business" && <BusinessPanel orgName={status.org ?? ""} />}
         </div>
       </AsciiFrame>
+    </div>
+  );
+}
+
+const card = { background: "#05060a", border: "1px solid #6b5433" } as const;
+
+/** What the player holds: businesses and property. Money, stamina and the rest live on the fiat board, not here. */
+function Portfolio({ org, job, hasPablo, property }: { org: string; job: string | null; hasPablo: boolean; property: { label: string; rentPerDay: number } | null }) {
+  return (
+    <div data-testid="panel-portfolio" className="space-y-2 font-mono">
+      <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">BUSINESSES</div>
+      {org ? (
+        <div className="space-y-1 px-2 py-2" style={card} data-testid="portfolio-org">
+          <div className="flex items-center gap-2 text-sm">{Icon.org}<span className="truncate">{org.toUpperCase()}</span></div>
+          <div className="text-[11px] tracking-[0.2em] text-[#a8864f]">{(job ?? "MEMBER").toUpperCase()} · REAL BUSINESS</div>
+        </div>
+      ) : (
+        <div className="px-2 py-2 text-xs text-[#a8864f]" style={card}>NO BUSINESS YET. PICK ONE AT RECEPTION.</div>
+      )}
+      {hasPablo && (
+        <div className="space-y-1 px-2 py-2" style={card} data-testid="portfolio-pablo">
+          <div className="flex items-center gap-2 text-sm">{Icon.org}<span>PABLO CORP</span></div>
+          <div className="text-[11px] tracking-[0.2em] text-[#a8864f]">OWNER · THE TOWER</div>
+          <BusinessPanel orgName="" compact />
+        </div>
+      )}
+      <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">PROPERTY</div>
+      {property ? (
+        <div className="flex items-center gap-2 px-2 py-2 text-sm" style={card} data-testid="portfolio-property">{Icon.floor}<span className="truncate">{property.label} · ƒ{property.rentPerDay}/DAY</span></div>
+      ) : (
+        <div className="px-2 py-2 text-xs leading-5 text-[#a8864f]" style={card} data-testid="portfolio-property">NO OFFICE, NO DESK, NO TERMINAL. BUY OR RENT A SUITE AT SHADOW SPACE.</div>
+      )}
     </div>
   );
 }
