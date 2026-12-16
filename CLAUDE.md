@@ -206,3 +206,6 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Windows:** lots of them along every outer wall for light.
 - **Each room is its own scene** (inside a room you see only that room); music is per room if it has a radio.
 - **HUD:** the vertical tower map is small, black and bottom left; the minimap stays centered at the bottom.
+
+### Sim design decisions (user, Dec 16, part 13)
+- **Map:** delete the square per-floor minimap from the HUD. Keep only the **vertical map** (the whole tower, 69 floors). It follows the character up and down the building, and it is centered inside its container at the bottom left. The per-floor map is an option inside the vertical map: a toggle on the vertical map opens it and adjusts it from there. It is not a separate always-on square.
