@@ -375,7 +375,7 @@ export function LobbyHud({
         {nearLabel}
       </div>
 
-      <div className="absolute left-3 top-3 max-w-[70vw] rounded-lg px-3 py-2 text-[#ffb347] sm:left-6 sm:top-4" style={{ background: "#000", border: "2px solid #ffb347", boxShadow: "0 0 12px rgba(0,0,0,.8)" }}>
+      <div className="absolute left-3 top-3 max-w-[70vw] rounded-lg px-3 py-2 text-[#ffb347] sm:left-6 sm:top-5" style={{ background: "#000", border: "2px solid #ffb347", boxShadow: "0 0 12px rgba(0,0,0,.8)" }}>
         <button
           type="button"
           data-testid="button-stamina-details"
