@@ -15,6 +15,8 @@ export type SaveGame = {
   built?: Piece[];
   /** The job the player has taken, if any. */
   job?: ActiveJob | null;
+  /** Where the player last slept: they wake here on return. */
+  bed?: { floorId: string; x: number; y: number } | null;
   /** Real time when the clinic lets the player go after passing out. */
   lockUntil?: number | null;
   cash: number;
@@ -46,6 +48,13 @@ function parsePlan(x: unknown): Plan | null {
   };
 }
 
+function parseBed(x: unknown): { floorId: string; x: number; y: number } | null {
+  if (!x || typeof x !== "object") return null;
+  const b = x as Record<string, unknown>;
+  if (typeof b.floorId !== "string" || !/^[0-9]{2}$|^B[0-9]$/.test(b.floorId)) return null;
+  return { floorId: b.floorId, x: num(b.x, 0, 2000, 0), y: num(b.y, 0, 2000, 0) };
+}
+
 /** Reads a save defensively: anything missing or wrong falls back to a safe value; garbage returns null. */
 export function parseSave(raw: string | null | undefined): SaveGame | null {
   if (!raw) return null;
@@ -59,6 +68,7 @@ export function parseSave(raw: string | null | undefined): SaveGame | null {
       lease: parseLease(d.lease),
       built: parsePieces(d.built),
       job: parseActiveJob(d.job),
+      bed: parseBed(d.bed),
       lockUntil: typeof d.lockUntil === "number" && d.lockUntil > Date.now() && d.lockUntil < Date.now() + 3600e3 ? d.lockUntil : null,
       cash: num(d.cash, 0, 1e12, 0),
       bank: num(d.bank, 0, 1e12, 0),

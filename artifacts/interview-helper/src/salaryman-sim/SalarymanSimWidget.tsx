@@ -152,7 +152,9 @@ export default function SalarymanSimWidget() {
     const ticked = tickPlan(g.plan, Date.now());
     return { ...g, plan: ticked.plan, debt: g.debt + ticked.defaultedAmount };
   });
-  const [floorId, setFloorId] = useState("01");
+  const [floorId, setFloorId] = useState(saved?.bed?.floorId ?? "01");
+  const bedRef = useRef(saved?.bed ?? null);
+  const wakeInBedRef = useRef(!!saved?.bed);
   const { floor, floorData, floorNpcs } = useMemo(() => {
     if (floorId === "01") return { floor: loadLobbyFloor(), floorData: LOBBY_FLOOR_DATA, floorNpcs: [] };
     const t = loadTowerFloor(floorId);
@@ -250,7 +252,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, bed: bedRef.current, built: builtRef.current, job: jobRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -414,6 +416,12 @@ export default function SalarymanSimWidget() {
       player.y = CLINIC_SPAWN.y;
       wakeAtClinicRef.current = false;
     }
+    if (wakeInBedRef.current && bedRef.current && bedRef.current.floorId === floorId) {
+      // tied to your bed: back from logging off, you wake where you slept
+      player.x = bedRef.current.x;
+      player.y = bedRef.current.y;
+    }
+    wakeInBedRef.current = false;
     if (floorId === "01") {
       for (const npc of LOBBY_NPCS) {
         world.entities.set(npc.id, createNpc(
@@ -507,6 +515,8 @@ export default function SalarymanSimWidget() {
                 setVoucherDays(voucherRef.current);
                 staminaRef.current = MAX_STAMINA;
                 setStamina(MAX_STAMINA);
+                const meNow = worldRef.current?.entities.get(PLAYER_ID);
+                if (meNow) bedRef.current = { floorId, x: Math.round(meNow.x), y: Math.round(meNow.y) };
                 flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
                 saveNow();
               }

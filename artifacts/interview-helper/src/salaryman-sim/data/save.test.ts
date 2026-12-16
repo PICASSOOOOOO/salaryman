@@ -7,7 +7,7 @@ const mem = () => { const m = new Map<string, string>(); return { getItem: (k: s
 describe("save game", () => {
   it("round-trips", () => {
     const s = mem(); writeSave(base, s);
-    expect(loadSave(s)).toEqual({ ...base, employment: null, lease: null, built: [], job: null, lockUntil: null });
+    expect(loadSave(s)).toEqual({ ...base, employment: null, lease: null, bed: null, built: [], job: null, lockUntil: null });
   });
   it("keeps the chosen org and title", () => {
     const s = mem(); writeSave({ ...base, employment: { orgId: 1, orgName: "Picasso AI LLC", title: "CEO" } }, s);
@@ -38,5 +38,16 @@ describe("save lease", () => {
     const s = mem(); writeSave({ ...base, lease: { slotId: "07-01", startedAt: 1, paidThrough: 2, arrears: 0 } }, s);
     expect(loadSave(s)?.lease?.slotId).toBe("07-01");
     expect(parseSave(JSON.stringify({ ...base, lease: { slotId: "99-99" } }))?.lease).toBeNull();
+  });
+});
+
+describe("bed tie", () => {
+  it("keeps where you slept and drops junk", () => {
+    const s = mem();
+    writeSave({ ...base, bed: { floorId: "02", x: 10, y: 20 } }, s);
+    expect(loadSave(s)?.bed).toEqual({ floorId: "02", x: 10, y: 20 });
+    const t = mem();
+    writeSave({ ...base, bed: { floorId: "../x", x: 1, y: 1 } }, t);
+    expect(loadSave(t)?.bed).toBeNull();
   });
 });
