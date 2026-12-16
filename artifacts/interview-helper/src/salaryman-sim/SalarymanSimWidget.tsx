@@ -40,11 +40,12 @@ import { PASS_OUT_LOCK_MS } from "./data/economy";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
 import { STATION, radioLoudness } from "./data/radio";
+import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { PassedOut } from "./ui/PassedOut";
 import { rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
-import { createNpc, createWorld, surfaceAt } from "./engine/world";
+import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
@@ -228,6 +229,9 @@ export default function SalarymanSimWidget() {
   const lockRef = useRef<number | null>(null);
   lockRef.current = lockUntil;
   const [lease, setLease] = useState<Lease | null>(saved?.lease ?? null);
+  const [built, setBuilt] = useState<Piece[]>(saved?.built ?? []);
+  const builtRef = useRef<Piece[]>([]);
+  builtRef.current = built;
   const leaseRef = useRef<Lease | null>(null);
   leaseRef.current = lease;
   const [plan, setPlan] = useState<Plan | null>(saved?.plan ?? null);
@@ -240,7 +244,7 @@ export default function SalarymanSimWidget() {
     const who = identityRef.current;
     if (!who || skipSaveRef.current) return;
     const m = moneyRef.current;
-    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
+    writeSave({ v: 1, character: who, employment: employmentRef.current, lease: leaseRef.current, built: builtRef.current, lockUntil: lockRef.current, cash: m.cash, bank: m.bank, debt: m.debt, plan: planRef.current, stamina: staminaRef.current, voucher: voucherRef.current, savedAt: Date.now() });
   }, []);
   useEffect(() => {
     const t = window.setInterval(saveNow, 15000);
@@ -409,6 +413,13 @@ export default function SalarymanSimWidget() {
     }
     for (const npc of floorNpcs) {
       world.entities.set(npc.id, createNpc(npc.id, npc.displayName, "visitor", npc.x, npc.y, [{ x: npc.x, y: npc.y }]));
+    }
+    const l0 = leaseRef.current;
+    if (l0 && floorId === l0.slotId.slice(0, 2)) {
+      for (const piece of builtRef.current) {
+        const prop = pieceToProp(piece);
+        if (prop) world.props.set(prop.id, prop);
+      }
     }
     worldRef.current = world;
     setSnapshot(sceneSnapshot(world));
@@ -635,6 +646,41 @@ export default function SalarymanSimWidget() {
     setDebtFiat(paid.toDebt);
   }, []);
 
+  /** Your own pieces that belong on this floor: only the floor of the suite you hold. */
+  const placeFacing = useCallback((type: string) => {
+    const l = leaseRef.current;
+    const world = worldRef.current;
+    const me = world?.entities.get(PLAYER_ID);
+    if (!l || !world || !me) return;
+    if (!floorId || floorId !== l.slotId.slice(0, 2)) { sfx.deny(); flash("BUILD IN THE SUITE YOU HOLD"); return; }
+    const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[me.facing];
+    const x = me.x + d[0], y = me.y + d[1];
+    const blocked = !isWorldWalkable(world, x, y) || [...world.entities.values()].some((e) => e.x === x && e.y === y);
+    const m = moneyRef.current;
+    const res = placePiece(l.slotId, type, x, y, builtRef.current, blocked, m.cash, m.bank);
+    if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH ƒ" : res.reason === "outside" ? "ONLY INSIDE YOUR SUITE" : "SOMETHING IS IN THE WAY"); return; }
+    const prop = pieceToProp(res.piece);
+    if (prop) world.props.set(prop.id, prop);
+    setCashFiat((v) => v - res.fromCash);
+    setBankFiat((v) => v - res.fromBank);
+    setBuilt((v) => [...v, res.piece]);
+    sfx.coin();
+    flash(`${type.toUpperCase()} PLACED`);
+  }, [floorId, flash]);
+  const removeFacing = useCallback(() => {
+    const world = worldRef.current;
+    const me = world?.entities.get(PLAYER_ID);
+    if (!world || !me) return;
+    const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[me.facing];
+    const piece = builtRef.current.find((p) => p.x === me.x + d[0] && p.y === me.y + d[1]);
+    if (!piece) { sfx.deny(); flash("NOTHING OF YOURS IN FRONT"); return; }
+    world.props.delete(piece.id);
+    setBuilt((v) => v.filter((p) => p.id !== piece.id));
+    setCashFiat((v) => v + refundFiat(piece.type));
+    sfx.click();
+    flash(`${piece.type.toUpperCase()} TAKEN BACK`);
+  }, [flash]);
+
   const rentSuite = useCallback((slotId: string) => {
     if (leaseRef.current) return;
     const m = moneyRef.current;
@@ -721,6 +767,9 @@ export default function SalarymanSimWidget() {
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay }))}
         onRentSuite={rentSuite}
         people={people}
+        canBuild={Boolean(lease) && Boolean(floorId) && floorId === lease?.slotId.slice(0, 2)}
+        onPlace={placeFacing}
+        onRemove={removeFacing}
         radioOn={radioOn}
         onToggleRadio={() => setRadioOn((v) => !v)}
         orgName={employment?.orgName}

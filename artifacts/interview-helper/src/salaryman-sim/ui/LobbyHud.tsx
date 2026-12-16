@@ -1,3 +1,4 @@
+import { CATALOG } from "../data/build";
 import { broadcastAt } from "../data/radio";
 import type { Plan } from "../data/debt";
 import { fmtFiat } from "../data/economy";
@@ -38,6 +39,9 @@ type LobbyHudProps = {
   netWorthFiat: number;
   orgName?: string;
   people?: readonly TowerPerson[];
+  canBuild?: boolean;
+  onPlace?: (type: string) => void;
+  onRemove?: () => void;
   radioOn?: boolean;
   onToggleRadio?: () => void;
   suiteLabel?: string;
@@ -147,6 +151,9 @@ export function LobbyHud({
   netWorthFiat,
   orgName,
   people,
+  canBuild = false,
+  onPlace,
+  onRemove,
   radioOn = false,
   onToggleRadio,
   suiteLabel,
@@ -212,6 +219,19 @@ export function LobbyHud({
             <div>CREDIT —</div>
             <div data-testid="text-org">ORG {orgName ? orgName.toUpperCase() : "—"}</div>
             {suiteLabel && <div data-testid="text-suite">{suiteLabel}</div>}
+            {canBuild && (
+              <div data-testid="panel-build" className="space-y-1 border border-[#6b5433] bg-black p-2">
+                <div className="text-[10px] tracking-[0.25em] text-[#a8864f]">BUILD IN FRONT OF YOU</div>
+                <div className="flex flex-wrap gap-1">
+                  {CATALOG.map((c) => (
+                    <button key={c.type} type="button" data-testid={`button-build-${c.type}`} onClick={() => onPlace?.(c.type)} className="min-h-9 border border-[#ffb347] bg-black px-2 text-[11px] text-[#ffb347]">
+                      {c.label} ƒ{c.priceFiat}
+                    </button>
+                  ))}
+                  <button type="button" data-testid="button-build-remove" onClick={() => onRemove?.()} className="min-h-9 border border-[#a8864f] bg-black px-2 text-[11px] text-[#a8864f]">TAKE BACK</button>
+                </div>
+              </div>
+            )}
             <div data-testid="text-job-title">JOB TITLE {jobTitle ? jobTitle.toUpperCase() : "—"}</div>
             <div>HOSTEL VOUCHER {voucherDays === null ? "—" : `${voucherDays} DAYS`}</div>
           </div>

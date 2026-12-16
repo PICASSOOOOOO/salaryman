@@ -2,6 +2,7 @@ import { parseEmployment, type Employment } from "./employment";
 import { MAX_STAMINA_QUARTERS } from "./economy";
 import type { Plan } from "./debt";
 import { parseLease, type Lease } from "./lease";
+import { parsePieces, type Piece } from "./build";
 
 /** What the game keeps between visits. Autosaved, and saved again when you sleep in a bed. */
 export type SaveGame = {
@@ -9,6 +10,8 @@ export type SaveGame = {
   character: "boy" | "girl";
   employment?: Employment | null;
   lease?: Lease | null;
+  /** Walls, doors and furniture the player built in their suite. */
+  built?: Piece[];
   /** Real time when the clinic lets the player go after passing out. */
   lockUntil?: number | null;
   cash: number;
@@ -51,6 +54,7 @@ export function parseSave(raw: string | null | undefined): SaveGame | null {
       character: d.character,
       employment: parseEmployment(d.employment),
       lease: parseLease(d.lease),
+      built: parsePieces(d.built),
       lockUntil: typeof d.lockUntil === "number" && d.lockUntil > Date.now() && d.lockUntil < Date.now() + 3600e3 ? d.lockUntil : null,
       cash: num(d.cash, 0, 1e12, 0),
       bank: num(d.bank, 0, 1e12, 0),
