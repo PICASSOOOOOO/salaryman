@@ -34,7 +34,6 @@ const APP_LABELS: Record<string, string> = {
   leads: "LEADS",
   creative: "CREATIVE",
   marketing: "MARKETING",
-  pledge: "PLEDGE STORE",
   settings: "SETTINGS",
   profile: "PROFILE",
   admin: "ADMIN",

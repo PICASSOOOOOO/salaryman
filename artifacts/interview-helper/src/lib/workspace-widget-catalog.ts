@@ -128,7 +128,6 @@ const rawGroups: WorkspaceWidgetGroup[] = [
       standalone("workspace-calculator", "/workspace/calculator", "CALCULATOR", Calculator),
       ...moduleSubfeatures("business", [
         "office",
-        "pledge-store",
         "org",
         "documents",
         "deals",

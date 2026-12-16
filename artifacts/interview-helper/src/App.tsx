@@ -166,10 +166,9 @@ function PhoneGate({ redirectTo }: { redirectTo?: string } = {}) {
   return <CalllHomePage />;
 }
 
-function LegacyUpgradeRedirect() {
-  const params = new URLSearchParams(window.location.search);
-  params.set("view", "prime");
-  return <Redirect to={`/pricing?${params.toString()}`} />;
+/** Old pledge, pricing and investor links all land on the plans page at /upgrade. */
+function ToUpgradeRedirect() {
+  return <Redirect to={`/upgrade${window.location.search}`} />;
 }
 
 function PledgeStoreRoute() {
@@ -596,8 +595,8 @@ function AppShell() {
             <Route path="/profile" component={Profile} />
             <Route path="/profiles" component={ProfilePicker} />
             <Route path="/profile/:userId" component={MemberProfile} />
-            <Route path="/upgrade" component={LegacyUpgradeRedirect} />
-            <Route path="/pricing" component={PledgeStoreRoute} />
+            <Route path="/upgrade" component={PledgeStoreRoute} />
+            <Route path="/pricing" component={ToUpgradeRedirect} />
             <Route path="/wallet">{() => (
               <FeatureAuthGate context="Sign in to view your account and balances.">
                 <Wallet />
@@ -643,7 +642,7 @@ function AppShell() {
             <Route path="/meet/:code">{(params) => <MeetPage params={params} />}</Route>
 
             {/* BUSINESS module */}
-            <Route path="/business/marketplace">{() => <Redirect to="/pledge" />}</Route>
+            <Route path="/business/marketplace" component={ToUpgradeRedirect} />
             <Route path="/business/floor-plans">{() => <GameLock><BusinessFloorPlanner /></GameLock>}</Route>
             <Route path="/marketplace">{() => <GameLock><Marketplace /></GameLock>}</Route>
             <Route path="/business/services" component={BusinessServices} />
@@ -838,9 +837,9 @@ function AppShell() {
 
 
             {/* Investor portal — standalone page */}
-            <Route path="/pledge/agents">{() => <Redirect to="/pricing" />}</Route>
-            <Route path="/pledge" component={PledgeStoreRoute} />
-            <Route path="/investors" component={PledgeStore} />
+            <Route path="/pledge/agents" component={ToUpgradeRedirect} />
+            <Route path="/pledge" component={ToUpgradeRedirect} />
+            <Route path="/investors" component={ToUpgradeRedirect} />
             {/* Legacy alias — keeps existing links working */}
             <Route path="/legal/investors">{() => <Redirect to="/investors" />}</Route>
 

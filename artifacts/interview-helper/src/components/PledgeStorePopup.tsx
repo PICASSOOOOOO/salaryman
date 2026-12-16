@@ -23,7 +23,7 @@ export function usePledgePopup(): PledgePopupContextValue {
 export function PledgeStorePopupProvider({ children }: { children: ReactNode }) {
   const [, navigate] = useLocation();
   const openPledgePopup = useCallback(
-    (_opts?: OpenOptions) => navigate("/pricing"),
+    (_opts?: OpenOptions) => navigate("/upgrade"),
     [navigate],
   );
   const closePledgePopup = useCallback(() => {}, []);

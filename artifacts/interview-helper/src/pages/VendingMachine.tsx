@@ -3,7 +3,7 @@
  *
  * One pixel/cyberpunk machine for working FLORIN-only (ƒ) supplies.
  * Real-money goods (bots/Pixel Agents, subscriptions, pledges) live exclusively
- * in the Pledge Store (/pledge) — this machine never touches USD/Stripe.
+ * on the plans page (/upgrade) — this machine never touches USD/Stripe.
  *
  * Usage:
  *   <Route path="/vending"><VendingMachine /></Route>

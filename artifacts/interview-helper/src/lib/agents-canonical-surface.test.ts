@@ -12,11 +12,16 @@ describe("canonical Pixel Agents marketplace surface", () => {
     "/intel/agents",
     "/store/bots/vending",
     "/agents",
-    "/pledge/agents",
   ])("redirects legacy agent link %s to /pricing", (path) => {
     const routeAt = app.indexOf(`path="${path}"`);
     expect(routeAt).toBeGreaterThan(-1);
     expect(app.slice(routeAt, routeAt + 160)).toContain('to="/pricing"');
+  });
+
+  it("sends every old pledge link to the plans page at /upgrade", () => {
+    for (const path of ["/pledge", "/pledge/agents", "/pricing", "/investors"]) {
+      expect(app).toContain(`<Route path="${path}" component={ToUpgradeRedirect} />`);
+    }
   });
 
   it("keeps legacy plan views on the canonical pricing page", () => {
@@ -34,8 +39,8 @@ describe("canonical Pixel Agents marketplace surface", () => {
     expect(pledge).toContain('item.subscriptionFeature === "claw_bot" ? "PABLO PRIME"');
   });
 
-  it("keeps /pricing public and returns buyers to the storefront after sign-in", () => {
-    const pricingRoute = '<Route path="/pricing" component={PledgeStoreRoute} />';
+  it("keeps /upgrade public and returns buyers to the storefront after sign-in", () => {
+    const pricingRoute = '<Route path="/upgrade" component={PledgeStoreRoute} />';
     const pricingRouteAt = app.indexOf(pricingRoute);
     expect(pricingRouteAt).toBeGreaterThan(-1);
     expect(app.slice(pricingRouteAt - 220, pricingRouteAt)).not.toContain("FeatureAuthGate");
