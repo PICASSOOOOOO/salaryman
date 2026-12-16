@@ -37,7 +37,7 @@ import {
   shouldRetryPabloCommandResponse,
 } from "../lib/pablo-response";
 import { resolvePabloOrgContext } from "../lib/pablo-org-context";
-import { completeInternalText, getInternalOpenAiModel, selectClaudeTools } from "../lib/internal-ai";
+import { completeInternalText, getInternalOpenAiModel, isPabloClaudePrimary, selectClaudeTools } from "../lib/internal-ai";
 import { getPabloChatMemoryContext, savePabloChatMemories } from "../lib/pablo-chat-memory";
 import { isPabloNavPath } from "../lib/pablo-navigation";
 import { getOpenAiTextModel, isAstraRequested, isAstraVerified } from "../lib/openai-models";
@@ -1458,32 +1458,18 @@ async function runPabloCompletion(
   }
   if (userId && memoryEnabled) tools.push(PABLO_MEMORY_TOOL);
    if (userId && attachedCrmFile) tools.push(PABLO_CRM_IMPORT_TOOL);
-  let first;
-  let firstProvider: "gpt" | "claude" = "gpt";
-  try {
-    first = await openai.chat.completions.create({
-      model: await getInternalOpenAiModel(),
-      messages,
-      max_completion_tokens: 8192,
-      ...(tools.length ? { tools: tools as any, tool_choice: "auto" as const } : {}),
-    });
-  } catch (gptError) {
-    log.warn(
-      { phase: "primary-provider-tool-selection", ...safePabloErrorFields(gptError) },
-      "Pablo primary provider failed; using Claude tool selection",
-    );
+  let first: any;
+  let firstProvider = "gpt" as "gpt" | "claude";
+  const claudeToolDefs = tools.map((tool) => ({
+    name: tool.function.name,
+    description: tool.function.description,
+    inputSchema: tool.function.parameters,
+  }));
+  const runClaudeFirst = async () => {
     firstProvider = "claude";
-    const claude = await selectClaudeTools(
-      messages,
-      tools.map((tool) => ({
-        name: tool.function.name,
-        description: tool.function.description,
-        inputSchema: tool.function.parameters,
-      })),
-      600,
-    );
+    const claude = await selectClaudeTools(messages, claudeToolDefs, 8192);
     if (claude.usage) usages.push(claude.usage);
-    first = {
+    return {
       choices: [{
         message: {
           content: claude.content,
@@ -1495,6 +1481,25 @@ async function runPabloCompletion(
         },
       }],
     };
+  };
+  const runGptFirst = async () => {
+    firstProvider = "gpt";
+    return openai.chat.completions.create({
+      model: await getInternalOpenAiModel(),
+      messages,
+      max_completion_tokens: 8192,
+      ...(tools.length ? { tools: tools as any, tool_choice: "auto" as const } : {}),
+    });
+  };
+  const claudePrimary = isPabloClaudePrimary();
+  try {
+    first = claudePrimary ? await runClaudeFirst() : await runGptFirst();
+  } catch (primaryError) {
+    log.warn(
+      { phase: "primary-provider-tool-selection", provider: claudePrimary ? "claude" : "gpt", ...safePabloErrorFields(primaryError) },
+      "Pablo primary provider failed; using the backup provider",
+    );
+    first = claudePrimary ? await runGptFirst() : await runClaudeFirst();
   }
   if (first.usage) usages.push({ prompt_tokens: first.usage.prompt_tokens, completion_tokens: first.usage.completion_tokens });
 
@@ -1689,7 +1694,7 @@ async function runPabloCompletion(
           description: tool.function.description,
           inputSchema: tool.function.parameters,
         })),
-        400,
+        8192,
       );
       if (selected.usage) usages.push(selected.usage);
       secondMessage = {
