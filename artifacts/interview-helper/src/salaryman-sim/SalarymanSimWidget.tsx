@@ -77,6 +77,7 @@ import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/buil
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
 import { checkOdds, rapportOf, updateRapport } from "./data/rapport";
+import { violenceOf } from "./data/violence";
 import { OFFERS, dealStep, late, listDeals, offerDeal, type Deal } from "./data/deals";
 import { FAMILY_BUSINESS, FAMILY_FLOOR, FAMILY_LOAN, FAMILY_MEMBERS, FAMILY_TABLE, GUARD_LINES, loadFamilyLoan, overdue, saveFamilyLoan } from "./data/family";
 import { STAKE_CAP, addStake, loadStakes, saveStakes, stakeStanding, stakesPerHour, type Stakes } from "./data/stakes";
@@ -1223,14 +1224,22 @@ function SalarymanSimWorld() {
         let foes = 0, foeName = "";
         for (const e of current.entities.values()) {
           if ((e.downTicks ?? 0) > 0 || e.dead) continue;
-          if (e.hostileTo === PLAYER_ID && !e.standoffDone) { e.standoffDone = true; e.hostileTo = undefined; e.pendingStandoff = true; e.pauseTicks = 60 * 60; }
+          if (e.hostileTo === PLAYER_ID && !e.standoffDone) {
+            e.standoffDone = true;
+            // the violent ones do not talk first: an ambush (user, Dec 17), by trade, temper and how they feel about you
+            const person = ROSTER.find((n) => n.id === e.id);
+            const role = e.id === YAKUZA_ID ? "enforcer" : e.id.startsWith("yakuza-guard") ? "guard" : e.id.startsWith("yakuza-lieutenant") ? "lieutenant" : e.npcRole === "collector" ? "collector" : e.npcRole === "security" ? "security" : e.lifeSig?.startsWith("thief") ? "thief" : undefined;
+            const pid = person?.id ?? e.id;
+            if (Math.random() < violenceOf({ role, personality: person?.personality, disp: rapportOf(pid).disp })) { ambushRef.current.add(e.id); }
+            else { e.hostileTo = undefined; e.pendingStandoff = true; e.pauseTicks = 60 * 60; }
+          }
           if (e.pendingStandoff && !panelRef.current && !standoffRef.current) { e.pendingStandoff = false; standoffRef.current = e.id; openStandoffRef.current(e); }
           if (e.hostileTo === PLAYER_ID) { foes++; foeName = e.displayName; }
         }
         if ((foes > 0) !== encounterRef.current) {
           encounterRef.current = foes > 0;
-          if (foes > 0) { setEncounter({ at: Date.now(), foe: foeName }); sfx.hit(); }
-          else { setEncounter(null); flash("ENCOUNTER OVER"); }
+          if (foes > 0) { const amb = [...current.entities.values()].some((x) => x.hostileTo === PLAYER_ID && ambushRef.current.has(x.id)); setEncounter({ at: Date.now(), foe: foeName, ambush: amb }); sfx.hit(); if (amb) setHitAt(Date.now()); }
+          else { setEncounter(null); ambushRef.current.clear(); flash("ENCOUNTER OVER"); }
         }
         // fights: hostile people close in and swing; blows on the player come off their hearts
         for (const b of combatTick(current, PLAYER_ID, guardRef.current)) {
@@ -1613,7 +1622,8 @@ function SalarymanSimWorld() {
   const haggledRef = useRef(new Map<string, number>());
   const haggle = (shopName: string) => (haggledRef.current.get(shopName) === dayOf(Date.now()) ? 0.9 : 1);
   const encounterRef = useRef(false);
-  const [encounter, setEncounter] = useState<{ at: number; foe: string } | null>(null);
+  const [encounter, setEncounter] = useState<{ at: number; foe: string; ambush?: boolean } | null>(null);
+  const ambushRef = useRef(new Set<string>());
   const openStandoffRef = useRef<(e: { id: string; displayName: string; npcRole?: string }) => void>(() => {});
   openStandoffRef.current = (e) => {
     const why = e.id.startsWith("yakuza") ? "The family does not like how this is going." : e.npcRole === "collector" ? "Banco Ombra is done waiting." : e.npcRole === "security" ? "Security wants a word, and not a polite one." : "Something about you has set them off.";
@@ -3119,7 +3129,7 @@ function SalarymanSimWorld() {
           <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 160px 40px #3a000099" }} />
           {Date.now() - encounter.at < 2200 && (
             <div className="absolute inset-x-0 top-[38%] text-center font-mono" style={{ animation: "sm-card 2.2s ease-out forwards" }}>
-              <div className="text-[11px] tracking-[0.6em] text-[#ff6a6a]">ENCOUNTER</div>
+              <div className="text-[11px] tracking-[0.6em] text-[#ff6a6a]">{encounter.ambush ? "AMBUSH" : "ENCOUNTER"}</div>
               <div className="mt-2 text-2xl tracking-[0.25em] text-[#ffe2b8] sm:text-3xl">{encounter.foe.toUpperCase()}</div>
               <div className="mx-auto mt-2 h-px w-48" style={{ background: "linear-gradient(90deg,transparent,#ff3b3b,transparent)" }} />
             </div>
