@@ -3808,5 +3808,13 @@
     "changes": [
       "SALARYMAN: real-size rugs, flagstone walkways, terrazzo round the elevators"
     ]
+  },
+  {
+    "version": "v48.6",
+    "date": "2026-12-17",
+    "commitHash": "fe832ac915bc076c9836b9fa5774d9cc67b628e6",
+    "changes": [
+      "SALARYMAN: floors 5% smaller on every floor (218x218), saved spots moved once"
+    ]
   }
 ]

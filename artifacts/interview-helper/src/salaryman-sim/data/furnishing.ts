@@ -52,6 +52,15 @@ export function floorFurnishing(floorId: string): SimProp[] {
   pave("pave-walk-e", "walk", CORE.east.back + 4, Y(112), 6, 170);
   pave("pave-service-w", "walk", X(40), Y(112), 7, 170); // the service walkway between OUTER_X0 and BACK_X0 (tower-floors.ts)
   pave("pave-service-e", "walk", X(188), Y(112), 7, 170);
+  // ceiling pendants are where the light comes from (user, Dec 17): over the walkways every so often, over the
+  // lounges and the elevator lobby; the floor between them falls into shade
+  const pendant = (id: string, x: number, y: number) => out.push(p(`pendant-${id}`, "light", "pendant", x, y, false));
+  for (const y of [34, 58, 82, 146, 170, 194]) { pendant(`w-${y}`, CORE.west.back - 4, Y(y)); pendant(`e-${y}`, CORE.east.back + 4, Y(y)); }
+  for (const y of [46, 100, 160, 205]) { pendant(`sw-${y}`, X(40), Y(y)); pendant(`se-${y}`, X(188), Y(y)); }
+  pendant("lounge-n", X(114), Y(69)); pendant("lounge-s", X(114), Y(159));
+  pendant("core-n", X(114), CORE.y0 + 2); pendant("core-s", X(114), CORE_Y1 - 2);
+  pendant("corridor", X(114), BACK.wall2 + 4);
+  if (floorId === "01") { pendant("guest-w", X(100), Y(188)); pendant("guest-e", X(128), Y(188)); }
   // rugs sit only under seating, at real area-rug sizes (user, Dec 17: "rugs are usually not that big")
   rug("rug-lounge-n", "garnet", X(114), Y(69), 9, 6);
   rug("rug-lounge-s", "plum", X(114), Y(159), 9, 6);

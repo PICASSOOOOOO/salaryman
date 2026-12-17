@@ -505,6 +505,11 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     // every rug sits at its own height so overlapping rugs never fight for the same depth (striped glitches)
     plane.position.y = 0.02 + ((rugLayer++ % 40) * 0.0015);
     g.add(plane);
+  } else if (k === "pendant") {
+    // a ceiling pendant: a cord from the ceiling and a warm glowing shade, the light you walk under
+    const cord = box(0.03, 0.9, 0.03, mat(0x1a1a1a)); cord.position.y = WALL_H - 0.45; g.add(cord);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.4, 14, 1, true), mat(0x3a2a1a, 0x000000, 0)); shade.position.y = WALL_H - 1.05; g.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(0xfff0d0, 0xffc870, 3)); bulb.position.y = WALL_H - 1.2; g.add(bulb);
   } else if (k === "floorlamp") {
     // a tall floor lamp: thin pole, warm glowing shade
     const pole = box(0.06, 1.9, 0.06, mat(0x2a2d3a)); pole.position.y = 0.95; g.add(pole);
@@ -1052,7 +1057,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     floor.position.set(W / 2, 0, H / 2);
     floor.receiveShadow = true;
     scene.add(floor);
-    const keyLight = new THREE.DirectionalLight(0xffe0bb, 2.9);
+    const keyLight = new THREE.DirectionalLight(0xffe0bb, 1.1);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.left = -16; keyLight.shadow.camera.right = 16;
@@ -1064,7 +1069,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // a second fixture throws a second, fainter shadow in another direction, like a real room with several lights
     // (phones keep one shadow-casting light for speed)
     const fillLight = keyLight.clone() as THREE.DirectionalLight;
-    fillLight.intensity = 0.9;
+    fillLight.intensity = 0.35;
     fillLight.shadow = keyLight.shadow.clone();
     fillLight.castShadow = false; // a second shadow pass cost too many frames; the fill still lights from the other side
     scene.add(fillLight, fillLight.target);
@@ -1191,8 +1196,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // tower floor: cool strip lights down the hallway, warm light in every suite, amber at the lifts
       if (W * H > 3000) {
         // the plate is far too big for a light per spot, so a few lights follow the player along the hall and suites
-        for (let i = 0; i < 7; i++) towerLights.cool.push(pl(0x9ad8ff, 60, 0, 3, H / 2, 24));
-        for (let i = 0; i < 9; i++) towerLights.warm.push(pl(0xffd9a0, 190, 0, 2.8, 0, 36));
+        // light comes from the lighting objects (pendants, lamps, machines), see placeSources
         pl(NEON.amber, 30, 3, 2.5, H / 2, 16);
       } else {
         for (let x = 8; x < W - 4; x += 14) pl(0x9ad8ff, 70, x, 3, H / 2, 24);
@@ -1219,14 +1223,26 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // pool of fixture lights hops between the grid cells nearest the player.
     const fixturePool: THREE.PointLight[] = [];
     const bigFloor = W * H > 3000;
+    // the nearest lighting objects to the player get a real light each (a pool, so big floors stay fast); between
+    // them the floor falls into shadow and dark corners (user, Dec 17)
+    type LightSource = { x: number; z: number; y: number; c: number; i: number; d: number };
+    const lightSources: LightSource[] = [];
+    let lightsDirty = true;
+    let lastLightAt = 0;
+    const sourcePool: THREE.PointLight[] = [];
+    if (bigFloor) for (let i = 0; i < 12; i++) { const l = new THREE.PointLight(0xffcf8a, 0, 12, 1.6); scene.add(l); sourcePool.push(l); }
+    const placeSources = (px: number, pz: number, now: number) => {
+      if (!lightsDirty && now - lastLightAt < 250) return;
+      lightsDirty = false; lastLightAt = now;
+      const near = lightSources.map((s2) => ({ s2, d: (s2.x - px) ** 2 + (s2.z - pz) ** 2 })).sort((a, b) => a.d - b.d).slice(0, sourcePool.length);
+      sourcePool.forEach((l, k) => {
+        const n = near[k];
+        if (!n) { l.intensity = 0; return; }
+        l.position.set(n.s2.x, n.s2.y, n.s2.z); l.color.setHex(n.s2.c); l.intensity = n.s2.i * lift; l.distance = n.s2.d;
+      });
+    };
     if (bigFloor) {
-      if (!propsRef.current.bright) {
-        for (let i = 0; i < 15; i++) {
-          const l = new THREE.PointLight(FIXTURE, 38, 20, 1.1);
-          scene.add(l);
-          fixturePool.push(l);
-        }
-      }
+      // (the old even grid of fixture lights is gone: light comes only from lighting objects)
     } else {
       for (let fx = 5; fx < W; fx += 10) {
         for (let fz = 5; fz < H && !propsRef.current.bright; fz += 10) {
@@ -1246,6 +1262,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // ---- props ----
     const propMeshes = new Map<string, THREE.Object3D>();
     const syncProps = (list: LobbyCanvasObject[]) => {
+      // the lighting objects are where the light comes from (user, Dec 17): pendants, floor lamps, lit lamps, machines
+      lightSources.length = 0;
+      for (const o of list) {
+        const sk = o.spriteKey;
+        if (sk === "pendant") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: WALL_H - 1.3, c: 0xffcf8a, i: 70, d: 14 });
+        else if (sk === "floorlamp" || sk === "lamp-lit") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 2.0, c: 0xffc070, i: 34, d: 9 });
+        else if (/^(vending|atm|payphone)/.test(sk)) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.6, c: /^vending/.test(sk) ? 0xff5ad8 : /^atm/.test(sk) ? 0x5ae8ff : 0xffb347, i: 14, d: 6 });
+        else if (sk.startsWith("namesign-") || sk.startsWith("shopsign")) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 3.2, c: 0xffd7a0, i: 22, d: 8 });
+      }
+      lightsDirty = true;
       for (const o of list) {
         const key = o.id ?? `${o.spriteKey}@${o.x},${o.y}`;
         const existing = propMeshes.get(key);
@@ -1622,7 +1648,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       playerLight.position.set(pp.x - Math.sin(yaw) * 1.1, 1.5, pp.z + Math.cos(yaw) * 1.1);
       neonA.position.set(pp.x - 6, 5, pp.z + 4);
       neonB.position.set(pp.x + 6, 5, pp.z - 4);
-      if (bigFloor) lightFixtures(pp.x, pp.z);
+      if (bigFloor) placeSources(pp.x, pp.z, now);
       {
         // the key light sits at the ceiling fixture nearest the player (fixtures every 10 tiles), so shadows fall away from it
         const fx = Math.round((pp.x - 5) / 10) * 10 + 5, fz = Math.round((pp.z - 5) / 10) * 10 + 5;
@@ -1737,8 +1763,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       {
         const care = propsRef.current.care ?? 1;
         const dim = 0.55 + 0.45 * Math.max(0, Math.min(1, care));
-        ambient.intensity = 2.4 * lift * dim;
-        hemi.intensity = 1.4 * lift * dim;
+        // low fill: the lighting objects light the space, with shadow and darkness between them (user, Dec 17)
+        ambient.intensity = 0.7 * lift * dim;
+        hemi.intensity = 0.45 * lift * dim;
         const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
         const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
         neonA.intensity = 90 * neon * flick;
