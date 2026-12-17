@@ -10,3 +10,14 @@ describe("shelves", () => {
     expect(onShelf(s, "Cafe", "COFFEE", 4)).toBe(6);
   });
 });
+
+import { restockShop as rs } from "./supply";
+describe("a courier at the counter", () => {
+  it("tops that shop up by one delivery, never past the cap", () => {
+    const s = { counts: { "Cafe::COFFEE": 1, "Cafe::SODA": 11 }, lastDelivery: 0 };
+    const n = rs(s, "Cafe", [{ name: "COFFEE", price: 4 }, { name: "SODA", price: 3 }, { name: "TABLE", price: 5, service: true }]);
+    expect(n.counts["Cafe::COFFEE"]).toBe(7);
+    expect(n.counts["Cafe::SODA"]).toBe(12);
+    expect(n.counts["Cafe::TABLE"]).toBeUndefined();
+  });
+});

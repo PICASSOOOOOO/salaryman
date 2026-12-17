@@ -62,7 +62,7 @@ import { accrueCard, BANK_KEY, cardOffer, cardRoom, COLLATERAL_VALUE, loadBank, 
 import { BankPanel } from "./ui/BankPanel";
 import { cityName } from "./data/city";
 import { loadPlaces, savePlaces, type Place } from "./data/places";
-import { capFor, deliver, loadShelves, minutesToDelivery, onShelf, SUPPLY_KEY, takeOne, type Shelves } from "./data/supply";
+import { restockShop, capFor, deliver, loadShelves, minutesToDelivery, onShelf, SUPPLY_KEY, takeOne, type Shelves } from "./data/supply";
 import { SWEEP_AT, SWEEP_CHECK_MS, sweepRoute, CLEANUP_FIAT, CLEANUP_XP, LITTER_CAP, LITTER_EVERY_MS, litterId, litterItem, TRASH_ITEM } from "./data/trash";
 import { loadFile, pointsAvailable, SKILL_KEY, spendFolder, spendStat, withFile, type SkillFile } from "./data/skills";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
@@ -1698,6 +1698,30 @@ export default function SalarymanSimWidget() {
       made++;
     }
   }, [floorData, care]);
+  // B1 couriers restock each shop they reach (once per shop per run)
+  useEffect(() => {
+    const done = new Set<string>();
+    const t = window.setInterval(() => {
+      const w = worldRef.current, spots = lifeSpotsRef.current;
+      if (!w || !spots) return;
+      const hour = new Date().getHours();
+      for (const e of w.entities.values()) {
+        if (!e.lifeSig?.startsWith("courier")) continue;
+        for (const [biz, at] of spots.shops) {
+          const k = `${hour}:${e.id}:${biz}`;
+          if (done.has(k) || Math.abs(at.x - e.x) + Math.abs(at.y - e.y) > 4) continue;
+          done.add(k);
+          const shop = LOBBY_SHOP_NPCS.find((n) => n.businessId === biz);
+          if (!shop) continue;
+          setShelves((s) => restockShop(s, shop.name, tradeFor(shop.name).stock));
+          const me = w.entities.get(PLAYER_ID);
+          if (me && Math.abs(me.x - e.x) + Math.abs(me.y - e.y) <= 10) flash(`B1 DELIVERY · ${brandOf(shop.name).name} RESTOCKED`);
+        }
+      }
+      if (done.size > 400) done.clear();
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [flash]);
   // the B1 trash crew comes up the service elevator when a floor gets messy, bins the litter and goes back down
   useEffect(() => {
     const send = window.setInterval(() => {
@@ -1775,7 +1799,7 @@ export default function SalarymanSimWidget() {
     let next: Shelves | null = shelvesRef.current;
     if (!it.service) {
       next = takeOne(shelvesRef.current, shopName, it.name, it.price);
-      if (!next) { sfx.deny(); flash(`SOLD OUT · NEXT DELIVERY FROM THE B1 DOCK IN ${minutesToDelivery(shelvesRef.current, Date.now())} MIN`); return; }
+      if (!next) { sfx.deny(); const onFloor = [...(worldRef.current?.entities.values() ?? [])].some((e) => e.lifeSig?.startsWith("courier")); flash(onFloor ? "SOLD OUT · A B1 COURIER IS ON THE FLOOR WITH STOCK" : `SOLD OUT · NEXT DELIVERY FROM THE B1 DOCK IN ${minutesToDelivery(shelvesRef.current, Date.now())} MIN`); return; }
     }
     if (!spend(it.price)) return;
     if (next && next !== shelvesRef.current) setShelves(next);

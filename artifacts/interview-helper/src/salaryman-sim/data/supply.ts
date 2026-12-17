@@ -33,3 +33,15 @@ export function deliver(s: Shelves, now: number, caps: (shopItemKey: string) => 
   return { counts, lastDelivery: s.lastDelivery + runs * RESTOCK_EVERY_MS };
 }
 export const minutesToDelivery = (s: Shelves, now: number) => Math.max(1, Math.ceil((s.lastDelivery + RESTOCK_EVERY_MS - now) / 60_000));
+
+/** A B1 courier reached the counter (user, Dec 17: the basement businesses at work): that shop's shelves go up by one
+ * delivery on the spot, on top of the hourly run that covers floors nobody is watching. */
+export function restockShop(s: Shelves, shop: string, items: Array<{ name: string; price: number; service?: boolean }>): Shelves {
+  const counts = { ...s.counts };
+  for (const it of items) {
+    if (it.service) continue;
+    const k = key(shop, it.name);
+    counts[k] = Math.min(capFor(it.price), (counts[k] ?? capFor(it.price)) + RESTOCK_PER_DELIVERY);
+  }
+  return { ...s, counts };
+}
