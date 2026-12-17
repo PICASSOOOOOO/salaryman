@@ -25,6 +25,14 @@ export function campCount(care: number, neglect: number): number {
   if (care >= 0.75 && neglect === 0) return 0;
   return Math.max(0, Math.min(CAMP_SPOTS.length, Math.ceil((0.75 - care) * 10) + neglect));
 }
+/** Camps spread up the building from the lobby (user, Dec 17): the vacant floors above fill once the lobby is crowded,
+ *  two fewer per floor going up. Residential floors (11 and up) keep their own doors shut. */
+export function floorCamps(floorId: string, lobbyCamps: number): number {
+  if (floorId === "01") return lobbyCamps;
+  const n = Number(floorId);
+  if (!Number.isFinite(n) || n < 2 || n > 10) return 0;
+  return Math.max(0, Math.min(CAMP_SPOTS.length, lobbyCamps - 3 - (n - 2) * 2));
+}
 /** Thieves working out of the camps: one for every two camps. */
 export const thiefCount = (camps: number) => Math.floor(camps / 2);
 /** The chance security in sight still stops a theft: falls as the camps outgrow the guards. */

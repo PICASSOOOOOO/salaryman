@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork" | "famloan" | "fampay"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -182,6 +182,37 @@ export const DIALOGUES: Record<string, Dialogue> = {
           { label: "Something with more money in it.", next: "blackmail" },
           { label: "Then I'll pay instead. ƒ{fee}.", next: null, action: "protect" },
           { label: "No. Get lost.", next: null, action: "refuse" },
+        ],
+      },
+    },
+  },
+  // the lieutenant at the family's table on floor 09 (data/family.ts): back-room deals
+  family: {
+    title: "THE FAMILY · THE LIEUTENANT",
+    portrait: "Yakuza",
+    nodes: {
+      start: {
+        mood: "professional",
+        text: "{greet}",
+        replies: [
+          { label: "I need money. No questions.", next: "loan" },
+          { label: "I want a piece of the business.", next: "buyin" },
+          { label: "{payline}", next: null, action: "fampay" },
+          { label: "Just passing.", next: null },
+        ],
+      },
+      loan: {
+        mood: "happy",
+        text: "No bank, no score, no forms. ƒ{loan} in your hand now, ƒ{owe} back to this table in {days} days. Late, and you are not a customer any more. You are a problem.",
+        replies: [{ label: "Deal.", next: null, action: "famloan" }, { label: "Not today.", next: "start" }],
+      },
+      buyin: {
+        mood: "surprised",
+        text: "A piece of protection and collections. You put money in, the family pays you out of what comes in, every hour. And we remember who invested.",
+        replies: [
+          { label: "ƒ2,000.", next: null, action: "stake", term: 2000 },
+          { label: "ƒ10,000.", next: null, action: "stake", term: 10000 },
+          { label: "Not yet.", next: "start" },
         ],
       },
     },

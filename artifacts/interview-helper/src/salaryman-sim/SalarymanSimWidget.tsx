@@ -76,9 +76,10 @@ import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
+import { FAMILY_BUSINESS, FAMILY_FLOOR, FAMILY_LOAN, FAMILY_MEMBERS, FAMILY_TABLE, GUARD_LINES, loadFamilyLoan, overdue, saveFamilyLoan } from "./data/family";
 import { STAKE_CAP, addStake, loadStakes, saveStakes, stakeStanding, stakesPerHour, type Stakes } from "./data/stakes";
 import { BLACKMAIL_PAY, PARTNER_INCOME, STANDING_FACTIONS, STANDING_EVENTS, YAKUZA_JOB_PAY, atWar, aprFactor, securityTrust, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
-import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
+import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, floorCamps, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
@@ -581,6 +582,31 @@ function SalarymanSimWorld() {
       if (e && w) { e.leaving = true; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 30; }
       panelRef.current = null; setPanel(null); return;
     }
+    if (reply.action === "famloan") {
+      if (loadFamilyLoan()) { sfx.deny(); flash("PAY THE TABLE FIRST"); }
+      else {
+        saveFamilyLoan({ owed: FAMILY_LOAN.owe, due: Date.now() + FAMILY_LOAN.days * 864e5 });
+        setCashFiat((v) => v + FAMILY_LOAN.amount);
+        sfx.coin();
+        flash(`THE FAMILY LENDS YOU ƒ${FAMILY_LOAN.amount.toLocaleString()} · ƒ${FAMILY_LOAN.owe.toLocaleString()} BACK IN ${FAMILY_LOAN.days} DAYS`);
+      }
+      panelRef.current = null; setPanel(null); return;
+    }
+    if (reply.action === "fampay") {
+      const loan = loadFamilyLoan();
+      const m = moneyRef.current;
+      if (loan) {
+        if (m.cash + m.bank < loan.owed) { sfx.deny(); flash(`ƒ${loan.owed.toLocaleString()} · YOU DO NOT HAVE IT`); }
+        else {
+          const fromCash = Math.min(m.cash, loan.owed);
+          setCashFiat(m.cash - fromCash); setBankFiat(m.bank - (loan.owed - fromCash));
+          saveFamilyLoan(null);
+          moveStanding({ yakuza: 5 });
+          sfx.pay(); flash("PAID IN FULL · THE TABLE IS SQUARE");
+        }
+      }
+      panelRef.current = null; setPanel(null); return;
+    }
     if (reply.action === "refwork") {
       // a refugee works an hour on the building with your crew: an hour off the backlog, once a day each
       const id = current.vars.rid ?? "";
@@ -605,7 +631,7 @@ function SalarymanSimWorld() {
       const fromBank = Math.min(m.bank, amount);
       setBankFiat(m.bank - fromBank); setCashFiat(m.cash - (amount - fromBank));
       setStakes((st) => addStake(st, shop, amount));
-      moveStanding({ citizens: stakeStanding(amount) });
+      moveStanding(current.vars.faction === "yakuza" ? { yakuza: stakeStanding(amount) } : { citizens: stakeStanding(amount) });
       sfx.pay();
       flash(`STAKE BOUGHT · ƒ${amount.toLocaleString()} IN ${(current.vars.shop ?? shop).toUpperCase()} · YOUR SHARE IS PAID HOURLY`);
       panelRef.current = null; setPanel(null); return;
@@ -1189,6 +1215,17 @@ function SalarymanSimWorld() {
                 if (who) registerPortrait(who.id, who.face);
                 const job = errands.find((e) => e.shop === shop.name);
                 openDialogue("shopkeeper", { stakeline: stakesRef.current[shop.name] ? `You already hold ƒ${stakesRef.current[shop.name].toLocaleString()} of us.` : "Nobody has asked us that in years.", ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeFor(shop.name).hello[new Date().getHours() % tradeFor(shop.name).hello.length], ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+              }
+              else if (target.id === "yakuza-lieutenant") {
+                target.pauseTicks = 60 * 20;
+                const tag = labelOf(standingRef.current.yakuza);
+                const loan = loadFamilyLoan();
+                if (tag.includes("COMPETITORS")) openDialogue("towerlife", { who: "THE LIEUTENANT", job: "THE FAMILY", line: "You have a lot of nerve coming up here. Walk back to the elevator while you still can.", gossip: "The family remembers. So should you.", portrait: "Yakuza" });
+                else openDialogue("family", { greet: loan ? `You owe this table ƒ${loan.owed.toLocaleString()}. ${Date.now() > loan.due ? "You are late." : "The clock is running."}` : tag === "PARTNERS" ? "Partner. Sit. What do you need?" : "Sit down. People only come up here when they want something.", loan: FAMILY_LOAN.amount.toLocaleString(), owe: FAMILY_LOAN.owe.toLocaleString(), days: String(FAMILY_LOAN.days), payline: loan ? `Here is what I owe. ƒ${loan.owed.toLocaleString()}.` : "Nothing for now.", shopName: FAMILY_BUSINESS, shop: "THE FAMILY", faction: "yakuza" });
+              }
+              else if (target.id.startsWith("yakuza-guard-")) {
+                target.pauseTicks = 60 * 10;
+                openDialogue("towerlife", { who: "A FAMILY MAN", job: "THE FAMILY", line: GUARD_LINES[Number(target.id.slice(-1)) % GUARD_LINES.length], gossip: "Ask the Lieutenant. Not me.", portrait: "Yakuza" });
               }
               else if (target.id.startsWith("refugee-") || target.id.startsWith("thief-")) {
                 target.pauseTicks = 60 * 20;
@@ -1907,11 +1944,15 @@ function SalarymanSimWorld() {
   // camps (user, Dec 17): refugees from outside make camps round fire barrels when the building is neglected, and
   // thieves work out of them. Same for everyone, from the care of the last seven days; gone when care comes back.
   const campsRef = useRef(0);
+  const campsSeenFloor = useRef("");
   useEffect(() => {
     const w = worldRef.current;
     if (!w) return;
     const day = dayOf(Date.now());
-    const camps = floorId === "01" ? campCount(care, neglectDays(day)) : 0;
+    const camps = floorCamps(floorId, campCount(care, neglectDays(day)));
+    // the building cared for again: security moves a camp on (user, Dec 17)
+    if (campsRef.current > camps && campsSeenFloor.current === floorId) flash(camps === 0 ? "SECURITY CLEARED THE LAST CAMP ON THIS FLOOR" : "SECURITY MOVED A CAMP ON");
+    campsSeenFloor.current = floorId;
     campsRef.current = camps;
     for (const id of [...w.props.keys()]) if (id.startsWith("camp-")) { const k = Number(id.split("-")[1]); if (k >= camps) w.props.delete(id); }
     for (const id of [...w.entities.keys()]) if (id.startsWith("refugee-") || id.startsWith("thief-")) { const k = Number(id.split("-")[1]); if (id.startsWith("refugee-") ? k >= camps : k >= thiefCount(camps)) w.entities.delete(id); }
@@ -1937,6 +1978,36 @@ function SalarymanSimWorld() {
       w.entities.set(id, e);
     }
   }, [floorData, care, floorId]);
+  // the family's table on floor 09: the lieutenant and two of his men; at war, the men come for you
+  useEffect(() => {
+    const w = worldRef.current;
+    if (!w || floorId !== FAMILY_FLOOR) return;
+    const t = FAMILY_TABLE;
+    const put = (id: string, sprite: string, x: number, y: number, solid: boolean) => { if (!w.props.has(id) && isWorldWalkable(w, x, y)) w.props.set(id, { id, kind: "family", sprite, x, y, solid }); };
+    put("family-table", "table-low", t.x, t.y, true);
+    put("family-chair-w", "chair-south", t.x - 2, t.y, true);
+    put("family-chair-e", "chair-south", t.x + 2, t.y, true);
+    put("family-lamp", "floorlamp", t.x + 4, t.y - 2, true);
+    for (const m of FAMILY_MEMBERS) {
+      if (w.entities.has(m.id)) continue;
+      const x = t.x + m.dx, y = t.y + m.dy;
+      if (!isWorldWalkable(w, x, y)) continue;
+      const e = createNpc(m.id, m.name, "visitor", x, y, [{ x, y }]);
+      if (m.role === "guard" && atWar(standingRef.current.yakuza)) { e.hostileTo = PLAYER_ID; e.fightTicks = 200; }
+      w.entities.set(m.id, e);
+    }
+  }, [floorData, floorId]);
+  // the family's loan: late, and you are at war with them
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const loan = loadFamilyLoan();
+      if (!loan || !overdue(loan, Date.now()) || loan.punished) return;
+      saveFamilyLoan({ ...loan, punished: true });
+      setStanding((s) => ({ ...s, yakuza: Math.min(s.yakuza, -65) }));
+      sfx.deny(); flash("YOU ARE LATE WITH THE FAMILY'S MONEY · YOU ARE NOT A CUSTOMER ANY MORE");
+    }, 60_000);
+    return () => window.clearInterval(t);
+  }, [flash]);
   // standing at a camp fire warms you: a little heart back every twenty seconds while you stay
   useEffect(() => {
     let lastWarm = 0;

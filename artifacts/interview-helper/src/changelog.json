@@ -3896,5 +3896,13 @@
     "changes": [
       "SALARYMAN: help refugees with money or crew work"
     ]
+  },
+  {
+    "version": "v49.7",
+    "date": "2026-12-17",
+    "commitHash": "cdbea155ec0393cabe8a1edc303d3cdedd7d3910",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
