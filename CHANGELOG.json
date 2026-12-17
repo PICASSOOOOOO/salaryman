@@ -3760,5 +3760,13 @@
     "changes": [
       "SALARYMAN: food and drink prices x10"
     ]
+  },
+  {
+    "version": "v48.0",
+    "date": "2026-12-17",
+    "commitHash": "d5404853a03185e4e6679be2290ce27af13f92a4",
+    "changes": [
+      "SALARYMAN: branded food and drink products in every shop and VEND KING"
+    ]
   }
 ]

@@ -48,6 +48,11 @@ export function glyphAtlas(): THREE.CanvasTexture {
   return t;
 }
 
+/** The floor writes alpha 0.5 into the scene target so the ASCII pass can tell floor from things standing on it. */
+export function markFloor(m: THREE.Material): void {
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 0.5;"); };
+}
+
 export const asciiShader = {
   uniforms: {
     tScene: { value: null as THREE.Texture | null },
@@ -73,7 +78,9 @@ export const asciiShader = {
       vec2 id = floor(px / cell);
       vec2 cuv = (id + 0.5) * cell / res;
       vec2 o = cell / res;
-      vec3 c = texture2D(tScene, cuv).rgb;
+      vec4 sc = texture2D(tScene, cuv);
+      vec3 c = sc.rgb;
+      float isFloor = step(0.25, sc.a) * step(sc.a, 0.75); // the floor writes alpha 0.5 (see markFloor)
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       // outlines: depth jumps between neighbouring cells become directional glyphs
       float d = ld(cuv);
@@ -81,35 +88,42 @@ export const asciiShader = {
       float gy = ld(cuv + vec2(0.0, o.y)) - ld(cuv - vec2(0.0, o.y));
       float edge = length(vec2(gx, gy)) / max(d, 0.001);
       float gi; vec3 col;
-      if (edge > 0.09 && d < far * 0.9 && !(bgBlank > 0.5 && d > far * 0.97)) {
-        float a = mod(atan(gy, gx), 3.14159265);
-        float k = a < 0.3927 || a > 2.7489 ? 0.0 : (a < 1.1781 ? 1.0 : (a < 1.9635 ? 2.0 : 3.0));
-        gi = nRamp + k;
-        col = max(c * 2.4, vec3(0.10, 0.85, 0.95) * 0.55);
+      // no straight outline characters (user, Dec 17: "less straight edges"): where something stands out against what
+      // is behind it, the cell gets a denser letter and a rim of light in its own colour, like a lit silhouette
+      float rim = (edge > 0.09 && d < far * 0.9 && !(bgBlank > 0.5 && d > far * 0.97)) ? clamp(edge * 6.0, 0.0, 1.0) : 0.0;
+      if (isFloor > 0.5) {
+        // the floor (user, Dec 17: "hard to see, hard to navigate"): a calm, regular field of small marks in the
+        // floor's own colour, so people, walls and things stand out against it. Shadow darkens it and thins the marks.
+        float t = smoothstep(0.02, 0.5, l);
+        float chk = mod(id.x + id.y, 2.0);
+        gi = t < 0.12 ? 0.0 : (chk < 1.0 ? 1.0 : (t > 0.45 ? 4.0 : 3.0));
+        col = c * 1.0;
       } else {
-        // contrast curve: dark areas fall away to blank, lit subjects get dense glyphs
+        // everything standing up (people, walls, counters, machines, plants): dense letters by brightness, no random
+        // jitter, so a body or a counter reads as one solid shape
         float t = smoothstep(0.015, 0.6, l);
         if (bgBlank > 0.5 && d > far * 0.97) t = 0.0;
-        // flat lit floors must not all get the same dense glyph (that reads as a dot screen, not text): bright areas
-        // top out in the letters, each cell is nudged by its own hash so neighbours differ, and local detail pushes denser
-        float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
         float lN = dot(texture2D(tScene, cuv + vec2(o.x, 0.0)).rgb + texture2D(tScene, cuv + vec2(0.0, o.y)).rgb, vec3(0.1495, 0.2935, 0.057));
         float detail = abs(l - lN);
-        // light drives the letters: lit floor stays in the quiet middle of the ramp, shadow thins it right down, so a
-        // person's shadow on the floor (and the shaded side of a body) reads as sparser, darker type
-        // things standing up (a depth step to a neighbour) get the bright, dense letters; a shadow on flat floor does not,
-        // it just thins and darkens the type
-        float obj = clamp(edge * 25.0, 0.0, 1.0);
-        float tt = t > 0.0 ? pow(t, 1.5) * 0.62 + (h - 0.5) * 0.14 + detail * 2.2 * max(obj, 0.12) : 0.0;
+        float tt = t > 0.0 ? 0.35 + pow(t, 0.9) * 0.6 + detail * 1.5 + rim * 0.25 : 0.0;
         gi = floor(clamp(tt, 0.0, 0.999) * nRamp);
-        // flat surfaces get quiet letters close to their own colour; people and objects (detail) get the bright ones
-        col = mix(c * 1.6, c * 2.3 + 0.02, clamp(detail * 10.0 * obj + obj * 0.5, 0.0, 1.0));
+        col = c * (2.1 + rim * 0.9) + 0.03;
       }
       vec2 f = fract(px / cell);
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
       // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
-      vec3 wash = c * (paint + 0.22); // light floors stay light under their letters
-      gl_FragColor = vec4(mix(wash, col, m), 1.0);
+      vec3 wash = c * (isFloor > 0.5 ? 0.3 : paint + 0.22); // the floor sits back, things standing up come forward
+      // glow: bright things (neon, screens, lamps, lit glyphs) spill soft light onto the cells around them
+      // only things standing up glow (the floor's own brightness never blooms)
+      vec3 g = vec3(0.0);
+      vec2 taps[8]; taps[0] = vec2(2.0, 0.0); taps[1] = vec2(-2.0, 0.0); taps[2] = vec2(0.0, 2.0); taps[3] = vec2(0.0, -2.0);
+      taps[4] = vec2(3.0, 3.0); taps[5] = vec2(-3.0, -3.0); taps[6] = vec2(3.0, -3.0); taps[7] = vec2(-3.0, 3.0);
+      for (int i = 0; i < 8; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g += s4.rgb * (1.0 - fl); }
+      g /= 8.0;
+      vec3 glow = max(g - 0.35, 0.0) * 0.8;
+      // a soft vignette pulls the eye to the middle, where you are
+      vec2 vq = vUv - 0.5; float vig = 1.0 - dot(vq, vq) * 0.55;
+      gl_FragColor = vec4((mix(wash, col, m) + glow) * vig, 1.0);
     }`,
 };
 
@@ -378,7 +392,9 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     // a patterned rug: border, field and a repeating diamond, flat on the floor
     const m = /^rug-(\w+)-(\d+)x(\d+)$/.exec(k);
     const [w, h] = m ? [Number(m[2]), Number(m[3])] : [8, 6];
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: rugTexture(m?.[1] ?? "garnet"), roughness: 0.95 }));
+    const rugM = new THREE.MeshStandardMaterial({ map: rugTexture(m?.[1] ?? "garnet"), roughness: 0.95 });
+    markFloor(rugM);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), rugM);
     plane.rotation.x = -Math.PI / 2;
     // every rug sits at its own height so overlapping rugs never fight for the same depth (striped glitches)
     plane.position.y = 0.02 + ((rugLayer++ % 40) * 0.0015);
@@ -869,7 +885,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       t.repeat.set(W / 4, H / 4);
       return t;
     })();
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTex, color: propsRef.current.bright && !propsRef.current.floorStyle ? 0xd8d8d8 : 0xffffff, roughness: 0.9, metalness: 0.05 }));
+    const floorM = new THREE.MeshStandardMaterial({ map: floorTex, color: propsRef.current.bright && !propsRef.current.floorStyle ? 0xd8d8d8 : 0xffffff, roughness: 0.9, metalness: 0.05 });
+    markFloor(floorM);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), floorM);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, H / 2);
     floor.receiveShadow = true;
