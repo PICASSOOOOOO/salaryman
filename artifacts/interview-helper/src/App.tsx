@@ -459,12 +459,18 @@ function AppShell() {
 
   useEffect(() => {
     if (!isAuthenticated || !onboardingResolved) return;
+    let hbInterval: ReturnType<typeof setInterval> | undefined;
     const sendHeartbeat = () => {
-      apiFetch('/api/world/heartbeat', { method: 'POST', credentials: 'include' }).catch(() => {});
+      apiFetch('/api/world/heartbeat', { method: 'POST', credentials: 'include' })
+        .then((res: Response) => {
+          // 410: the outside world is switched off; stop asking.
+          if (res?.status === 410 && hbInterval) { clearInterval(hbInterval); hbInterval = undefined; }
+        })
+        .catch(() => {});
     };
+    hbInterval = setInterval(sendHeartbeat, 30000);
     sendHeartbeat();
-    const hbInterval = setInterval(sendHeartbeat, 30000);
-    return () => clearInterval(hbInterval);
+    return () => { if (hbInterval) clearInterval(hbInterval); };
   }, [isAuthenticated, onboardingResolved]);
 
   useEffect(() => {
