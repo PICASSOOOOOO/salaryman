@@ -75,7 +75,7 @@ import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
-import { monthlyRent, suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
+import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
@@ -194,8 +194,7 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
       const lobbyShop = lm ? LOBBY_SHOPS.find((l) => l.index === Number(lm[1])) : undefined;
       const business = lobbyShop ?? (m ? SHADOW_TOWER.businesses.find((b) => b.slotId === m[1]) : undefined);
       const signSlot = m ? m[1] : lm ? `01-${String(Number(lm[1]) + 1).padStart(2, "0")}` : null;
-      const vacantSlot = signSlot ? slotById(signSlot) : undefined;
-      label = business ? business.name.toUpperCase() : ownSuite && signSlot === ownSuite.slotId ? (ownSuite.name ?? "YOUR SUITE") : vacantSlot ? `FOR RENT · ƒ${monthlyRent(vacantSlot).toLocaleString()}/MONTH` : "FOR RENT";
+      label = business ? business.name.toUpperCase() : ownSuite && signSlot === ownSuite.slotId ? (ownSuite.name ?? "YOUR SUITE") : "VACANT";
       reach = 4;
     }
     if (!label) continue;

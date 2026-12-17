@@ -3672,5 +3672,13 @@
     "changes": [
       "SALARYMAN: your suite gets a lit sign with the name you gave it"
     ]
+  },
+  {
+    "version": "v46.9",
+    "date": "2026-12-17",
+    "commitHash": "d318c4f62615a737585076f65f596ad2278b4d20",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
