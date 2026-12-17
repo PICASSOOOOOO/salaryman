@@ -1,0 +1,63 @@
+/**
+ * Standing with the tower's factions (user, Dec 17: the yakuza "can be ally or an enemy, considered a faction. Same as
+ * the suits. Same as the citizens. Same as the replicants."). Each faction thinks of you somewhere from -100 to 100:
+ * ENEMY, WARY, NEUTRAL, FRIENDLY, ALLY. Where you come from sets the start; what you do moves it. Saved with the save.
+ *
+ * The yakuza, headed by Pablo's half brother, work extortion, collections, blackmail and muscle. They go after
+ * criminals and the connected: anyone with a record on file, and anyone working a building crew.
+ */
+import type { Origin } from "./origins";
+
+export type StandingFaction = "yakuza" | "suits" | "citizens" | "replicants";
+export const STANDING_FACTIONS: ReadonlyArray<{ id: StandingFaction; name: string; who: string }> = [
+  { id: "yakuza", name: "YAKUZA", who: "Pablo's half brother's family: extortion, collections, blackmail, muscle" },
+  { id: "suits", name: "SUITS", who: "management, the bank, the money upstairs" },
+  { id: "citizens", name: "CITIZENS", who: "the shops, the crews, the families who live here" },
+  { id: "replicants", name: "REPLICANTS", who: "the made, few in the building, slow to trust" },
+];
+export type Standing = Record<StandingFaction, number>;
+export const STANDING_KEY = "salaryman.sim.standing";
+const clamp = (n: number) => Math.max(-100, Math.min(100, Math.round(n)));
+/** Where you come from sets where you start. */
+export function startStanding(o: Origin): Standing {
+  const s: Standing = { yakuza: 0, suits: 0, citizens: 0, replicants: 0 };
+  if (o.faction === "suit") { s.suits += 20; s.citizens -= 5; }
+  if (o.faction === "citizen") { s.citizens += 20; }
+  if (o.faction === "outlander") { s.yakuza += 10; s.suits -= 10; }
+  if (o.body === "replicant") { s.replicants += 30; s.citizens -= 10; }
+  return s;
+}
+export function loadStanding(o: Origin): Standing {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STANDING_KEY) ?? "null") as Partial<Standing> | null;
+    if (!raw) return startStanding(o);
+    const base = startStanding(o);
+    for (const f of STANDING_FACTIONS) if (typeof raw[f.id] === "number") base[f.id] = clamp(raw[f.id]!);
+    return base;
+  } catch { return startStanding(o); }
+}
+export function saveStanding(s: Standing): void { try { localStorage.setItem(STANDING_KEY, JSON.stringify(s)); } catch { /* private mode */ } }
+export const shift = (s: Standing, d: Partial<Standing>): Standing => ({ yakuza: clamp(s.yakuza + (d.yakuza ?? 0)), suits: clamp(s.suits + (d.suits ?? 0)), citizens: clamp(s.citizens + (d.citizens ?? 0)), replicants: clamp(s.replicants + (d.replicants ?? 0)) });
+export type StandingLabel = "ENEMY" | "WARY" | "NEUTRAL" | "FRIENDLY" | "ALLY";
+export const labelOf = (n: number): StandingLabel => (n <= -50 ? "ENEMY" : n <= -15 ? "WARY" : n < 25 ? "NEUTRAL" : n < 60 ? "FRIENDLY" : "ALLY");
+
+/** What moves standing. */
+export const STANDING_EVENTS = {
+  pickpocketCaught: { citizens: -8, yakuza: 4 } as Partial<Standing>,
+  crewJob: { citizens: 2 } as Partial<Standing>,
+  loanPaidOnTime: { suits: 2 } as Partial<Standing>,
+  artificialHeart: { replicants: 15 } as Partial<Standing>,
+  paidProtection: { yakuza: 10, suits: -3 } as Partial<Standing>,
+  yakuzaJob: { yakuza: 15, citizens: -6, suits: -4 } as Partial<Standing>,
+  refusedYakuza: { yakuza: -20, citizens: 3 } as Partial<Standing>,
+  beatEnforcer: { yakuza: -25, citizens: 5 } as Partial<Standing>,
+};
+
+/** Is the player someone the yakuza go after: a record on file, or working a building crew. */
+export const yakuzaTarget = (offenses: number, onCrew: boolean, s: Standing) => (offenses > 0 || onCrew) && labelOf(s.yakuza) !== "ALLY";
+/** How often an enforcer comes round: every two hours, sooner the worse they think of you. */
+export const enforcerEveryMs = (s: Standing) => (labelOf(s.yakuza) === "ENEMY" ? 45 : labelOf(s.yakuza) === "WARY" ? 75 : 120) * 60_000;
+/** Protection: 5% of what you carry and keep in the bank, at least ƒ100. */
+export const protectionFee = (cash: number, bank: number) => Math.max(100, Math.round((cash + bank) * 0.05));
+/** A collections run for the family pays this, once an hour. */
+export const YAKUZA_JOB_PAY = 300;

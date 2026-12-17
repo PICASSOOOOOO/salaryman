@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -144,6 +144,36 @@ export const DIALOGUES: Record<string, Dialogue> = {
       trouble: { mood: "mad", text: ["The ones who owe Banco Ombra and think nobody noticed. Everybody noticed.", "Replicants, people say. I say the ones in suits. Replicants at least say what they want."], replies: [{ label: "Noted.", next: "start" }] },
       calm: { mood: "happy", text: "Good. Keep it that way. Rest if you get tired; the hostel is cheaper than the clinic.", replies: [{ label: "Thanks.", next: null }] },
       clinic: { mood: "professional", text: "Lumen Care Clinic, up on the Mezzanine. Take the elevators.", replies: [{ label: "Thanks.", next: null }, { label: "Anything else?", next: "start" }] },
+    },
+  },
+  // the yakuza (user, Dec 17): Pablo's half brother's family; extortion, collections, blackmail, muscle. They come for
+  // the criminal and the connected. Pay, work for them, or turn them down and take the consequences.
+  yakuza: {
+    title: "THE FAMILY",
+    portrait: "Yakuza",
+    nodes: {
+      start: {
+        mood: "professional",
+        text: [
+          "Easy. Nobody is in trouble yet. The family hears things, and we heard about you: {why}. People like you need friends in this building.",
+          "My employer is Pablo's brother. Half brother. He looks after the people Pablo forgets. {why}. Looking after costs ƒ{fee}.",
+          "Walk with me a second. {why}. Security cannot watch everyone. We can. ƒ{fee} and nobody bothers you.",
+        ],
+        replies: [
+          { label: "Fine. ƒ{fee}.", next: null, action: "protect" },
+          { label: "What if I worked for you instead?", next: "work" },
+          { label: "Get lost.", next: null, action: "refuse" },
+        ],
+      },
+      work: {
+        mood: "happy",
+        text: "Collections. Someone owes the family; you go and stand close to them until they remember. ƒ{jobpay} a run. The suits will not like you for it. The family will.",
+        replies: [
+          { label: "I'm in.", next: null, action: "yakjob" },
+          { label: "Then I'll pay instead. ƒ{fee}.", next: null, action: "protect" },
+          { label: "No. Get lost.", next: null, action: "refuse" },
+        ],
+      },
     },
   },
   collector: {

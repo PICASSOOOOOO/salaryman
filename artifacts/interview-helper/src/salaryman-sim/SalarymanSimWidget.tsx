@@ -76,6 +76,7 @@ import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
+import { STANDING_EVENTS, YAKUZA_JOB_PAY, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
 import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
@@ -341,6 +342,11 @@ function SalarymanSimWorld() {
   const [identity, setIdentity] = useState<PlayerCharacter | null>(saved?.character ?? null);
   const [origin, setOrigin] = useState<Origin>(saved?.origin ?? DEFAULT_ORIGIN);
   const originRef = useRef(origin);
+  // standing with the factions (yakuza, suits, citizens, replicants): ally or enemy, by what you do
+  const [standing, setStanding] = useState<Standing>(() => loadStanding(saved?.origin ?? DEFAULT_ORIGIN));
+  const standingRef = useRef(standing);
+  useEffect(() => { standingRef.current = standing; saveStanding(standing); }, [standing]);
+  const moveStanding = useCallback((d: Partial<Standing>) => setStanding((s) => shiftStanding(s, d)), []);
   originRef.current = origin;
   // skill points from levels go into the body (stats) or the file cabinet (industry folders); saved on this device
   const [skillFile, setSkillFile] = useState<SkillFile>(() => loadFile());
@@ -533,6 +539,36 @@ function SalarymanSimWorld() {
       sendCollectorAway(worldRef.current);
       panelRef.current = null; setPanel(null); return;
     }
+    if (current.key === "yakuza" && (reply.action === "protect" || reply.action === "yakjob" || reply.action === "refuse")) {
+      const w = worldRef.current;
+      const e = w?.entities.get(YAKUZA_ID);
+      const m = moneyRef.current;
+      if (reply.action === "protect") {
+        const fee = protectionFee(m.cash, m.bank);
+        if (m.cash + m.bank < fee) { sfx.deny(); flash("YOU CANNOT COVER IT · HE REMEMBERS THAT"); moveStanding(STANDING_EVENTS.refusedYakuza); }
+        else {
+          const fromCash = Math.min(m.cash, fee);
+          setCashFiat(m.cash - fromCash); setBankFiat(m.bank - (fee - fromCash));
+          moveStanding(STANDING_EVENTS.paidProtection); sfx.pay();
+          flash(`PROTECTION PAID · ƒ${fee} · THE FAMILY WILL LEAVE YOU BE FOR A DAY`);
+          yakuzaNextAt.current = Date.now() + 24 * 3600e3;
+        }
+      } else if (reply.action === "yakjob") {
+        setCashFiat((v) => v + YAKUZA_JOB_PAY); tagFiat("earned", YAKUZA_JOB_PAY);
+        moveStanding(STANDING_EVENTS.yakuzaJob); sfx.coin();
+        flash(`A COLLECTIONS RUN FOR THE FAMILY · +ƒ${YAKUZA_JOB_PAY} · THE SUITS NOTICE`);
+        yakuzaNextAt.current = Date.now() + 3600e3;
+      } else {
+        moveStanding(STANDING_EVENTS.refusedYakuza);
+        // muscle: he answers with his fists
+        if (e) { e.hostileTo = PLAYER_ID; e.fightTicks = 200; }
+        sfx.deny(); flash("WRONG ANSWER");
+        yakuzaNextAt.current = Date.now() + enforcerEveryMs(shiftStanding(standingRef.current, STANDING_EVENTS.refusedYakuza));
+        panelRef.current = null; setPanel(null); return;
+      }
+      if (e && w) { e.leaving = true; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 30; }
+      panelRef.current = null; setPanel(null); return;
+    }
     if (reply.action === "labor") {
       saveDetail({ since: Date.now(), lastWork: Date.now(), paid: 0 });
       openDialogue(current.key, { ...current.vars, rate: String(CREW_RATE) }, "labor");
@@ -557,6 +593,7 @@ function SalarymanSimWorld() {
       } else {
         const offense = rec.offenses + 1, fine = fineFor(offense);
         saveRecord({ ...rec, offenses: offense });
+        moveStanding(STANDING_EVENTS.pickpocketCaught);
         if (offense >= SENTENCE_FROM_OFFENSE) {
           // no more fines: the stolen ƒ goes back, the fine is served on the crews
           setCashFiat((c) => Math.max(0, c - amount));
@@ -1515,6 +1552,7 @@ function SalarymanSimWorld() {
     const m = moneyRef.current;
     if (!canConvert(levelFromXp(xpRef.current).level, artificialRef.current)) { sfx.deny(); flash("YOU NEED TEN HEARTS TO PACK"); return; }
     if (m.cash + m.bank < ARTIFICIAL_HEART_FIAT) { sfx.deny(); flash(`ƒ${ARTIFICIAL_HEART_FIAT.toLocaleString()} · NOT ENOUGH`); return; }
+    moveStanding(STANDING_EVENTS.artificialHeart);
     const split = splitCharge(ARTIFICIAL_HEART_FIAT, m.cash, m.bank);
     setCashFiat(m.cash - split.fromCash); setBankFiat(m.bank - split.fromBank);
     setArtificial((a) => a + 1);
@@ -1859,6 +1897,37 @@ function SalarymanSimWorld() {
     }, 1000);
     return () => window.clearInterval(t);
   }, [flash, startRegen]);
+  // the yakuza enforcer (user, Dec 17): the family comes for the criminal and the connected (a record on file, or a
+  // building crew post). He steps out of an elevator, walks up and makes his offer: pay, work for them, or refuse.
+  const yakuzaNextAt = useRef(Date.now() + 10 * 60_000);
+  const yakuzaBeaten = useRef(false);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current;
+      const me = w?.entities.get(PLAYER_ID);
+      if (!w || !me || rideRef.current) return;
+      let e = w.entities.get(YAKUZA_ID);
+      if (e?.leaving) { const exit = carExit("E1"); if (Math.abs(e.x - exit.x) + Math.abs(e.y - exit.y) <= 1) w.entities.delete(YAKUZA_ID); return; }
+      if (e && (e.downTicks ?? 0) > 0 && !yakuzaBeaten.current) { yakuzaBeaten.current = true; moveStanding(STANDING_EVENTS.beatEnforcer); flash("YOU PUT THE FAMILY'S MAN ON THE FLOOR · THEY WILL REMEMBER"); }
+      if (e?.hostileTo) return;
+      const want = yakuzaTarget(loadRecord().offenses, !!crewPostRef.current, standingRef.current) && Date.now() >= yakuzaNextAt.current;
+      if (!want) return;
+      if (!e) {
+        const start = carExit("E1");
+        e = createNpc(YAKUZA_ID, "The Family's Man", "visitor", start.x, start.y, [{ x: me.x, y: me.y }]);
+        w.entities.set(YAKUZA_ID, e);
+        yakuzaBeaten.current = false;
+      }
+      e.npcWaypoints = [{ x: me.x, y: me.y }]; e.npcWaypointIndex = 0;
+      if (Math.abs(e.x - me.x) + Math.abs(e.y - me.y) <= 2 && !panelRef.current) {
+        const m = moneyRef.current;
+        const why = loadRecord().offenses > 0 ? "you have a record with security, and that makes you ours to look after" : "you work a building crew, and connected people get noticed";
+        openDialogue("yakuza", { why, fee: String(protectionFee(m.cash, m.bank)), jobpay: String(YAKUZA_JOB_PAY) });
+        yakuzaNextAt.current = Date.now() + 10 * 60_000; // if you walk off, he tries again later
+      }
+    }, 1500);
+    return () => window.clearInterval(t);
+  }, [flash, moveStanding, openDialogue]);
   // dead hall lamps: as many as the building's neglect calls for (more while you are on a detail)
   useEffect(() => {
     const w = worldRef.current;
@@ -2379,7 +2448,7 @@ function SalarymanSimWorld() {
     if (due <= 0) { sfx.deny(); flash("NOT DONE YET"); return; }
     // on a crew, the job's time counts against the building's backlog (filling a post the crews cannot)
     const doneJob = jobRef.current ? jobById(jobRef.current.id) : undefined;
-    if (onCrew && doneJob) { const day = dayOf(Date.now()); setCare(careAt(day, addHours(day, crewHours(doneJob.minutes, true)))); }
+    if (onCrew && doneJob) { const day = dayOf(Date.now()); setCare(careAt(day, addHours(day, crewHours(doneJob.minutes, true)))); moveStanding(STANDING_EVENTS.crewJob); }
     if (needsChallenge(due)) {
       // the hardest jobs ask for a code at a terminal first; solving it pays a bonus
       setChallenge({ c: challengeFor(jobRef.current?.startedAt ?? 1, difficultyFor(due)), wage: due });
@@ -2775,7 +2844,7 @@ function SalarymanSimWorld() {
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
-      {menuOpen && <SimMenu level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
+      {menuOpen && <SimMenu standing={standing} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
         onGoPlace={(p) => { setWaypoint({ floorId: p.floorId, x: p.x, y: p.y, shop: p.name.toUpperCase() }); toggleMenu(false); flash(p.floorId === floorId ? `WAYPOINT · ${p.name.toUpperCase()}` : `WAYPOINT · ${p.name.toUpperCase()} · FLOOR ${p.floorId} (TAKE THE ELEVATOR)`); }}
         onDeletePlace={(id) => setPlaces((ps) => ps.filter((p) => p.id !== id))}
@@ -2816,6 +2885,7 @@ function cabinArt(others: number): string {
 /** The Banco Ombra agent who finds a player in debt with no payment plan. */
 const COLLECTOR_ID = "collector-agent";
 /** The agent doesn't vanish: he turns around and walks back to the elevators. */
+const YAKUZA_ID = "yakuza-enforcer";
 function sendCollectorAway(w: World | null) {
   const a = w?.entities.get(COLLECTOR_ID);
   if (!a) return;

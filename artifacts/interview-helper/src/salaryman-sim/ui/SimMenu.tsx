@@ -6,6 +6,7 @@ import { AsciiFrame } from "./AsciiFrame";
 import { STAT_LABEL, type StatKey } from "../data/stats";
 import type { Place } from "../data/places";
 import { BUSINESS_INDUSTRY_GROUPS } from "../../lib/business-industries";
+import { STANDING_FACTIONS, labelOf } from "../data/standing";
 
 type Props = {
   status: Status;
@@ -24,10 +25,10 @@ type Props = {
 };
 
 const amber = "#ffb347";
-type View = "main" | "settings" | "skills" | "wardrobe" | "places";
+type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick }: Props & { skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing }: Props & { standing?: Record<string, number>; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
   const [view, setView] = useState<View>("main");
   const org = (status.org ?? "").trim();
   const hasPablo = /picasso|pablo/i.test(org);
@@ -44,6 +45,23 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
           {view !== "main" && <button type="button" data-testid="button-menu-back" aria-label="Back" className="h-9 w-9 border border-[#6b5433] text-lg" style={dark} onClick={() => setView("main")}>←</button>}
         </div>
 
+        {view === "standing" && standing && (
+          <div className="space-y-2 font-mono text-xs" data-testid="panel-standing">
+            <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">STANDING · WHO IS WITH YOU, WHO IS AGAINST YOU</div>
+            {STANDING_FACTIONS.map((f) => {
+              const n = standing[f.id] ?? 0;
+              const tag = labelOf(n);
+              const col = tag === "ALLY" ? "#82db93" : tag === "FRIENDLY" ? "#b8e08a" : tag === "NEUTRAL" ? "#ffb347" : tag === "WARY" ? "#ff9a5a" : "#ff5a5a";
+              return (
+                <div key={f.id} className="border border-[#2a2218] px-2 py-1" style={{ background: "#05060a" }}>
+                  <div className="flex justify-between"><span>{f.name}</span><span style={{ color: col }}>{tag} · {n > 0 ? "+" : ""}{n}</span></div>
+                  <div className="text-[10px] text-[#a8864f]">{f.who.toUpperCase()}</div>
+                </div>
+              );
+            })}
+            <button type="button" className={btn} style={dark} onClick={() => setView("main")}>BACK</button>
+          </div>
+        )}
         {view === "main" && (
           <>
             <Portfolio org={org} job={status.job} hasPablo={hasPablo} property={property ?? null} />
@@ -54,6 +72,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
               <button type="button" data-testid="button-menu-skills" className={btn} style={dark} onClick={() => setView("skills")}>{Icon.org}<span>SKILL CABINET</span></button>
               <button type="button" data-testid="button-menu-wardrobe" className={btn} style={dark} onClick={() => setView("wardrobe")}>{Icon.tag}<span>WARDROBE</span></button>
               <button type="button" data-testid="button-menu-places" className={btn} style={dark} onClick={() => setView("places")}>{Icon.tag}<span>ADDRESS BOOK</span></button>
+              {standing && <button type="button" data-testid="button-menu-standing" className={btn} style={dark} onClick={() => setView("standing")}>{Icon.org}<span>STANDING</span></button>}
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
               {onUnstick && <button type="button" data-testid="button-menu-unstick" className={btn} style={dark} onClick={onUnstick}>{Icon.play}<span>STUCK? BACK TO THE LOBBY</span></button>}
