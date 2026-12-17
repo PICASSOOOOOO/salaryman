@@ -3864,5 +3864,13 @@
     "changes": [
       "SALARYMAN: shop prices follow standing with the citizens"
     ]
+  },
+  {
+    "version": "v49.3",
+    "date": "2026-12-17",
+    "commitHash": "9b39b73d4eb268e247a7695fcc93ebfbdac38235",
+    "changes": [
+      "SALARYMAN: suits set bank rates and security's patience"
+    ]
   }
 ]

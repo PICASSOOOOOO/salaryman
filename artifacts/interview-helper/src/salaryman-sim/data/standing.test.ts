@@ -7,9 +7,10 @@ describe("faction standing", () => {
   it("moves with what you do and labels it", () => {
     let s = startStanding({ body: "man", faction: "citizen" } as never);
     s = shift(s, STANDING_EVENTS.refusedYakuza);
-    expect(labelOf(s.yakuza)).toBe("WARY");
-    expect(labelOf(80)).toBe("ALLY");
-    expect(labelOf(-60)).toBe("ENEMY");
+    expect(labelOf(s.yakuza)).toBe("COMPETITORS");
+    expect(labelOf(80)).toBe("PARTNERS");
+    expect(labelOf(-60)).toBe("VIOLENT COMPETITORS");
+    expect(labelOf(40)).toBe("ASSOCIATES");
   });
   it("targets the connected and the criminal", () => {
     const s = startStanding({ body: "man", faction: "citizen" } as never);

@@ -76,7 +76,7 @@ import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
-import { STANDING_EVENTS, YAKUZA_JOB_PAY, aprFactor, securityTrust, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
+import { PARTNER_INCOME, STANDING_FACTIONS, STANDING_EVENTS, YAKUZA_JOB_PAY, atWar, aprFactor, securityTrust, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
 import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
@@ -908,6 +908,13 @@ function SalarymanSimWorld() {
       lastPaidHour = hour;
       setBankFiat((value) => value + hourlyPay(DAILY_WAGE_FIAT));
       tagFiat("earned", hourlyPay(DAILY_WAGE_FIAT));
+      // partners in a faction's NPC businesses draw a share of the income every hour
+      for (const f of STANDING_FACTIONS) {
+        if (labelOf(standingRef.current[f.id]) !== "PARTNERS") continue;
+        const p = PARTNER_INCOME[f.id];
+        setBankFiat((value) => value + p.perHour); tagFiat("earned", p.perHour);
+        window.setTimeout(() => flash(`PARTNERS · ${f.name} · +ƒ${p.perHour} · ${p.from}`), 3500);
+      }
       // the owner of Pablo Corp books the tower's net profit: rents, shop sales and real estate deals, an hour at a time
       const e = employmentRef.current;
       if (e && /picasso|pablo/i.test(e.orgName) && /owner/i.test(e.title)) {
@@ -1921,6 +1928,13 @@ function SalarymanSimWorld() {
         yakuzaBeaten.current = false;
       }
       e.npcWaypoints = [{ x: me.x, y: me.y }]; e.npcWaypointIndex = 0;
+      if (Math.abs(e.x - me.x) + Math.abs(e.y - me.y) <= 4 && atWar(standingRef.current.yakuza)) {
+        // at war with the family: no offer, just muscle
+        e.hostileTo = PLAYER_ID; e.fightTicks = 240;
+        flash("THE FAMILY'S MAN · NO TALKING THIS TIME");
+        yakuzaNextAt.current = Date.now() + enforcerEveryMs(standingRef.current);
+        return;
+      }
       if (Math.abs(e.x - me.x) + Math.abs(e.y - me.y) <= 2 && !panelRef.current) {
         const m = moneyRef.current;
         const why = loadRecord().offenses > 0 ? "you have a record with security, and that makes you ours to look after" : "you work a building crew, and connected people get noticed";
@@ -2110,6 +2124,8 @@ function SalarymanSimWorld() {
     return true;
   }, [flash, startRegen, applyRush]);
   const buyShopItem = useCallback((shopName: string, itemName: string) => {
+    // at war with the citizens, the shops will not serve you
+    if (atWar(standingRef.current.citizens)) { sfx.deny(); flash("WE DO NOT SERVE YOU HERE · VIOLENT COMPETITORS"); return; }
     const it = tradeFor(shopName).stock.find((s) => s.name === itemName);
     if (!it) return;
     // goods come off the shelf (services never run out)

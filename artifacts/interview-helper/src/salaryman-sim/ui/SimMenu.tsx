@@ -6,7 +6,7 @@ import { AsciiFrame } from "./AsciiFrame";
 import { STAT_LABEL, type StatKey } from "../data/stats";
 import type { Place } from "../data/places";
 import { BUSINESS_INDUSTRY_GROUPS } from "../../lib/business-industries";
-import { STANDING_FACTIONS, labelOf } from "../data/standing";
+import { PARTNER_INCOME, STANDING_FACTIONS, labelOf } from "../data/standing";
 
 type Props = {
   status: Status;
@@ -47,15 +47,17 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
 
         {view === "standing" && standing && (
           <div className="space-y-2 font-mono text-xs" data-testid="panel-standing">
-            <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">STANDING · WHO IS WITH YOU, WHO IS AGAINST YOU</div>
+            <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">STANDING · PARTNERS AND COMPETITORS</div>
             {STANDING_FACTIONS.map((f) => {
               const n = standing[f.id] ?? 0;
               const tag = labelOf(n);
-              const col = tag === "ALLY" ? "#82db93" : tag === "FRIENDLY" ? "#b8e08a" : tag === "NEUTRAL" ? "#ffb347" : tag === "WARY" ? "#ff9a5a" : "#ff5a5a";
+              const col = tag === "PARTNERS" ? "#82db93" : tag === "ASSOCIATES" ? "#a8e08a" : tag === "COLLEAGUES" ? "#d0e08a" : tag === "NEUTRAL" ? "#ffb347" : tag === "COMPETITORS" ? "#ff9a5a" : tag === "ACTIVE COMPETITORS" ? "#ff6a4a" : "#ff2a2a";
               return (
                 <div key={f.id} className="border border-[#2a2218] px-2 py-1" style={{ background: "#05060a" }}>
                   <div className="flex justify-between"><span>{f.name}</span><span style={{ color: col }}>{tag} · {n > 0 ? "+" : ""}{n}</span></div>
                   <div className="text-[10px] text-[#a8864f]">{f.who.toUpperCase()}</div>
+                  {tag === "PARTNERS" && <div className="text-[10px] text-[#82db93]">PARTNERS · +ƒ{PARTNER_INCOME[f.id].perHour}/HOUR · {PARTNER_INCOME[f.id].from}</div>}
+                  {tag === "VIOLENT COMPETITORS" && <div className="text-[10px] text-[#ff2a2a]">AT WAR</div>}
                 </div>
               );
             })}

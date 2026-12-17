@@ -38,8 +38,26 @@ export function loadStanding(o: Origin): Standing {
 }
 export function saveStanding(s: Standing): void { try { localStorage.setItem(STANDING_KEY, JSON.stringify(s)); } catch { /* private mode */ } }
 export const shift = (s: Standing, d: Partial<Standing>): Standing => ({ yakuza: clamp(s.yakuza + (d.yakuza ?? 0)), suits: clamp(s.suits + (d.suits ?? 0)), citizens: clamp(s.citizens + (d.citizens ?? 0)), replicants: clamp(s.replicants + (d.replicants ?? 0)) });
-export type StandingLabel = "ENEMY" | "WARY" | "NEUTRAL" | "FRIENDLY" | "ALLY";
-export const labelOf = (n: number): StandingLabel => (n <= -50 ? "ENEMY" : n <= -15 ? "WARY" : n < 25 ? "NEUTRAL" : n < 60 ? "FRIENDLY" : "ALLY");
+/**
+ * Relationships are business terms (user, Dec 17: "war should be established and labeled as active competitors, or
+ * competitors, or violent competitors; or partners, associates, colleagues"). VIOLENT COMPETITORS is war. PARTNERS
+ * means you are partners in that faction's NPC businesses and draw a share of their income (PARTNER_INCOME).
+ */
+export type StandingLabel = "VIOLENT COMPETITORS" | "ACTIVE COMPETITORS" | "COMPETITORS" | "NEUTRAL" | "COLLEAGUES" | "ASSOCIATES" | "PARTNERS";
+export const labelOf = (n: number): StandingLabel => (n <= -60 ? "VIOLENT COMPETITORS" : n <= -30 ? "ACTIVE COMPETITORS" : n <= -10 ? "COMPETITORS" : n < 15 ? "NEUTRAL" : n < 35 ? "COLLEAGUES" : n < 60 ? "ASSOCIATES" : "PARTNERS");
+/** War: violent competitors. */
+export const atWar = (n: number) => labelOf(n) === "VIOLENT COMPETITORS";
+const tier = (n: number, t: [number, number, number, number, number, number, number]) => {
+  const i = ["VIOLENT COMPETITORS", "ACTIVE COMPETITORS", "COMPETITORS", "NEUTRAL", "COLLEAGUES", "ASSOCIATES", "PARTNERS"].indexOf(labelOf(n));
+  return t[i];
+};
+/** Partners draw a share of the faction's NPC businesses every hour (yakuza rackets, the bank, the shops, the made trades). */
+export const PARTNER_INCOME: Record<StandingFaction, { perHour: number; from: string }> = {
+  yakuza: { perHour: 90, from: "A CUT OF THE FAMILY'S PROTECTION AND COLLECTIONS" },
+  suits: { perHour: 120, from: "A SHARE OF BANCO OMBRA'S INTEREST" },
+  citizens: { perHour: 70, from: "A SHARE OF THE LOBBY SHOPS' TAKINGS" },
+  replicants: { perHour: 60, from: "A SHARE OF THE REPLICANT MECHANICS' TRADE" },
+};
 
 /** What moves standing. */
 export const STANDING_EVENTS = {
@@ -54,9 +72,10 @@ export const STANDING_EVENTS = {
 };
 
 /** Is the player someone the yakuza go after: a record on file, or working a building crew. */
-export const yakuzaTarget = (offenses: number, onCrew: boolean, s: Standing) => (offenses > 0 || onCrew) && labelOf(s.yakuza) !== "ALLY";
+/** The family comes for the criminal and the connected; at war, they come for you regardless. Partners are left alone. */
+export const yakuzaTarget = (offenses: number, onCrew: boolean, s: Standing) => labelOf(s.yakuza) !== "PARTNERS" && (offenses > 0 || onCrew || atWar(s.yakuza));
 /** How often an enforcer comes round: every two hours, sooner the worse they think of you. */
-export const enforcerEveryMs = (s: Standing) => (labelOf(s.yakuza) === "ENEMY" ? 45 : labelOf(s.yakuza) === "WARY" ? 75 : 120) * 60_000;
+export const enforcerEveryMs = (s: Standing) => tier(s.yakuza, [30, 60, 90, 120, 150, 180, 240]) * 60_000;
 /** Protection: 5% of what you carry and keep in the bank, at least ƒ100. */
 export const protectionFee = (cash: number, bank: number) => Math.max(100, Math.round((cash + bank) * 0.05));
 /** A collections run for the family pays this, once an hour. */
@@ -64,17 +83,14 @@ export const YAKUZA_JOB_PAY = 300;
 
 /** Shops are citizens: friends pay less, the people they distrust pay more (user, Dec 17: standing works both ways). */
 export function priceFactor(citizens: number): number {
-  const l = labelOf(citizens);
-  return l === "ALLY" ? 0.8 : l === "FRIENDLY" ? 0.9 : l === "WARY" ? 1.15 : l === "ENEMY" ? 1.4 : 1;
+  return tier(citizens, [1.4, 1.2, 1.1, 1, 0.95, 0.9, 0.8]);
 }
 export const shopPrice = (price: number, citizens: number) => Math.max(1, Math.round(price * priceFactor(citizens)));
 /** The bank is the suits: their standing moves the rate you are offered. */
 export function aprFactor(suits: number): number {
-  const l = labelOf(suits);
-  return l === "ALLY" ? 0.8 : l === "FRIENDLY" ? 0.9 : l === "WARY" ? 1.15 : l === "ENEMY" ? 1.35 : 1;
+  return tier(suits, [1.35, 1.2, 1.1, 1, 0.95, 0.9, 0.8]);
 }
 /** Security answers to the suits: the less the suits trust you, the harder it is to talk your way out. */
 export function securityTrust(suits: number): number {
-  const l = labelOf(suits);
-  return l === "ALLY" ? 1.2 : l === "FRIENDLY" ? 1.1 : l === "WARY" ? 0.8 : l === "ENEMY" ? 0.55 : 1;
+  return tier(suits, [0.55, 0.7, 0.85, 1, 1.05, 1.1, 1.2]);
 }
