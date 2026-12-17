@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EVICT_AFTER_DAYS, parseLease, rentableSlots, slotById, startLease, tickLease } from "./lease";
+import { hourlyRent, EVICT_AFTER_DAYS, parseLease, rentableSlots, slotById, startLease, tickLease } from "./lease";
 
 const H = 3600 * 1000;
 describe("lease", () => {
@@ -22,7 +22,7 @@ describe("lease", () => {
     const r = startLease(slot.id, 1000, 0, 0);
     if (!r.ok) throw new Error("no lease");
     const paid = tickLease(r.lease, 1000, 0, 26 * H);
-    expect(paid.fromCash).toBeCloseTo(2 * slot.rentFiatPerDay / 24, 5);
+    expect(paid.fromCash).toBeCloseTo(2 * hourlyRent(slot), 5); // rent follows the market (Dec 17)
     expect(paid.lease?.arrears).toBe(0);
     const broke = tickLease(r.lease, 0, 0, (24 + 24 * EVICT_AFTER_DAYS) * H);
     expect(broke.evicted).toBe(true);

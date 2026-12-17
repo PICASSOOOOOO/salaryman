@@ -33,6 +33,11 @@ export function floorFurnishing(floorId: string): SimProp[] {
     // the 80s tower (user, Dec 17): radios and CRT TVs everywhere, all playing the station
     out.push(p("radio-e", "radio", "radio-lobby", X(131), Y(128), true, "radio"));
     out.push(p("radio-back", "radio", "radio-lobby", X(132), BACK.wall2 + 6, true, "radio"));
+    // people play radios all over the floor (user, Dec 17: "we need music on more radios, people playing radios
+    // throughout the floor"): boomboxes set down along the service walkways and the west-east hall, never blocking
+    for (const [rx, ry] of [[40, 30], [40, 75], [40, 160], [40, 200], [188, 30], [188, 75], [188, 160], [188, 200], [62, 115], [166, 115], [100, 150], [128, 80]] as const) {
+      out.push(p(`radio-${rx}-${ry}`, "radio", "radio-lobby", X(rx), Y(ry), false, "radio"));
+    }
     out.push(p("tv-lounge-n", "tv", "crt-tv", X(114), Y(64), true, "radio"));
     out.push(p("tv-lounge-s", "tv", "crt-tv", X(114), Y(164), true, "radio"));
     if (floorId === "01") for (const x of [100, 128]) out.push(p(`tv-guest-${x}`, "tv", "crt-tv", X(x), Y(181), true, "radio"));

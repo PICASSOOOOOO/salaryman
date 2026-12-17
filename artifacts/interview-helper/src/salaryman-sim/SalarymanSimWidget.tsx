@@ -36,6 +36,7 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, floorLabel, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
 import { influenceOf } from "./data/influence";
 import { ambience } from "./audio/ambience";
+import { refreshLiveBtc } from "./data/pablo-corp";
 import { allRapport } from "./data/rapport";
 import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
@@ -981,6 +982,13 @@ function SalarymanSimWorld() {
   }, []);
   const lastRestTick = useRef(0);
   const lastStepSoundTick = useRef(0);
+  // the tower's prices follow the live bitcoin price (user, Dec 17); checked on open and every 10 minutes
+  useEffect(() => {
+    const b = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+    void refreshLiveBtc(b);
+    const t = window.setInterval(() => void refreshLiveBtc(b), 600_000);
+    return () => window.clearInterval(t);
+  }, []);
   // the tower's ambience (user, Dec 17: "the world is quiet; everything makes noise: workers, air con"): room tone,
   // the murmur of people nearby, machine hum, fire crackle, idling trucks, worn vents; and the life of the place in
   // one-shots (registers, typing, desk phones, elevator dings, coughs, a truck backing up, other people's footsteps)

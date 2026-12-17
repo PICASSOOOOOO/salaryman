@@ -7,6 +7,7 @@
  * criminals and the connected: anyone with a record on file, and anyone working a building crew.
  */
 import type { Origin } from "./origins";
+import { priceNow } from "./pablo-corp";
 
 export type StandingFaction = "yakuza" | "suits" | "citizens" | "replicants";
 export const STANDING_FACTIONS: ReadonlyArray<{ id: StandingFaction; name: string; who: string }> = [
@@ -88,7 +89,8 @@ export const BLACKMAIL_PAY = 600;
 export function priceFactor(citizens: number): number {
   return tier(citizens, [1.4, 1.2, 1.1, 1, 0.95, 0.9, 0.8]);
 }
-export const shopPrice = (price: number, citizens: number) => Math.max(1, Math.round(price * priceFactor(citizens)));
+/** Shop prices move with the market (live bitcoin and the tower's inflation) and with your standing with the citizens. */
+export const shopPrice = (price: number, citizens: number) => Math.max(1, Math.round(price * priceNow() * priceFactor(citizens)));
 /** The bank is the suits: their standing moves the rate you are offered. */
 export function aprFactor(suits: number): number {
   return tier(suits, [1.35, 1.2, 1.1, 1, 0.95, 0.9, 0.8]);

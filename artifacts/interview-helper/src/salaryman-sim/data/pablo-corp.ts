@@ -33,10 +33,29 @@ export function btcFiat(day: number): number {
   }
   return btcCache[d];
 }
-export const inflation = (day: number) => Math.pow(1 + INFLATION_PER_DAY, Math.max(0, day));
+/**
+ * The live bitcoin price (user, Dec 17: "make sure our economy follows bitcoin, and our own economy"): the server sends
+ * the same live market the rest of salaryman uses (`getMarketIndex`), so the tower and the app move on one price.
+ * Today's and later days follow it (BTC_BASE ƒ at BTC_ANCHOR_USD); the deterministic walk only fills in the past and
+ * any time the feed is down.
+ */
+export const BTC_ANCHOR_USD = 100_000;
+let liveBtcUsd: number | null = null;
+export function setLiveBtcUsd(usd: number | null | undefined) { if (usd && usd > 0) liveBtcUsd = usd; }
+export const liveBtc = () => liveBtcUsd;
+const walkBtcFiat = btcFiat;
+/** Fiat per bitcoin as the tower sees it: live when the market is reachable, otherwise the walk. */
+export function marketBtcFiat(day: number, today = dayOf(Date.now())): number {
+  return liveBtcUsd && day >= today ? BTC_BASE * (liveBtcUsd / BTC_ANCHOR_USD) : walkBtcFiat(day);
+}
+/** Inflation counts from the day the tower's economy went live (Dec 17, 2026), so today's prices are the base. */
+export const ECONOMY_START_DAY = 350;
+export const inflation = (day: number) => Math.pow(1 + INFLATION_PER_DAY, Math.max(0, day - ECONOMY_START_DAY));
 /** One number for "how expensive things are today": inflation, with a fifth of prices moving with bitcoin. */
-export const priceIndex = (day: number) => inflation(day) * (0.8 + 0.2 * (btcFiat(day) / BTC_BASE));
-export const macro = (now: number) => { const day = dayOf(now); return { day, btcFiat: Math.round(btcFiat(day)), inflation: inflation(day), priceIndex: priceIndex(day) }; };
+export const priceIndex = (day: number) => inflation(day) * (0.8 + 0.2 * Math.min(4, Math.max(0.25, marketBtcFiat(day) / BTC_BASE)));
+/** Today's price level, the factor every shop price, rent and wage in the tower is multiplied by. */
+export const priceNow = () => priceIndex(dayOf(Date.now()));
+export const macro = (now: number) => { const day = dayOf(now); return { day, btcFiat: Math.round(marketBtcFiat(day)), btcUsd: liveBtcUsd, inflation: inflation(day), priceIndex: priceIndex(day) }; };
 
 // ---------- the company's books ----------
 /** What the outside city pays Pablo Corp each day (shipping, ads, collections, bank spread, visitors). Tune against the real economy. */
@@ -81,3 +100,14 @@ export function balancedRentFactor(day: number): number | null {
   return null;
 }
 export const wageBillBy = (rank: string) => ROSTER.filter((n) => n.rank === rank).reduce((s, n) => s + dailyWage(n), 0);
+
+/** Pull the live market from the city's server (every 10 minutes while the sim is open); the walk covers any gap. */
+export async function refreshLiveBtc(base: string): Promise<number | null> {
+  try {
+    const r = await fetch(`${base}api/sim/world/macro`, { credentials: "include" });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { btcUsd: number | null };
+    setLiveBtcUsd(j.btcUsd);
+    return j.btcUsd;
+  } catch { return null; }
+}

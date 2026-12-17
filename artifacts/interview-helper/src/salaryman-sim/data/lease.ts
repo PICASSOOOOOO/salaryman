@@ -1,3 +1,4 @@
+import { priceNow } from "./pablo-corp";
 import { okImage, parseLogo, type DrawnLogo } from "./player-brand";
 /**
  * Renting a suite from Pablo Corp Real Estate. Rules, from the tower notes:
@@ -36,7 +37,7 @@ export function rentableSlots(leased: string | null, takenByOthers: ReadonlySet<
   return [...LOBBY_SLOTS.filter((s) => s.id !== leased && !takenByOthers.has(s.id)), ...upstairs];
 }
 
-export const hourlyRent = (slot: TowerUnitSlot) => slot.rentFiatPerDay / 24;
+export const hourlyRent = (slot: TowerUnitSlot) => (slot.rentFiatPerDay * priceNow()) / 24; // rent follows the market (Dec 17)
 
 /** Free to take: vacant in the plan, or its business has moved down to the lobby or closed. */
 const isFree = (slot: TowerUnitSlot) => slot.owner.kind === "vacant" || (slot.floorId !== "01" && !businessAt(slot.floorId, slot.unitNumber - 1));
@@ -48,7 +49,7 @@ export type StartResult = { ok: false; reason: "taken" | "short" } | { ok: true;
 export const LEASE_DAYS = 30;
 /** Rent is quoted by the month (user, Dec 16): thirty days of the daily rate, the first month paid up front. */
 export const LEASE_DISCOUNT = 1;
-export const monthlyRent = (slot: { rentFiatPerDay: number }) => Math.round(slot.rentFiatPerDay * LEASE_DAYS);
+export const monthlyRent = (slot: { rentFiatPerDay: number }) => Math.round(slot.rentFiatPerDay * priceNow() * LEASE_DAYS);
 export const leasePrice = (slot: TowerUnitSlot) => monthlyRent(slot);
 /**
  * Take a suite: rent (one day up front, then by the hour) or lease (30 days up front at 20% off).

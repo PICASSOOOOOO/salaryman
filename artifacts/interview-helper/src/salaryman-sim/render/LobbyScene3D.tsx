@@ -1374,8 +1374,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     }
 
     const lift = propsRef.current.bright ? 3.4 : 1.6;
-    const ambient = new THREE.AmbientLight(0x8a7462, 1.25 * lift); // low fill so the key light casts real shadows (user, Dec 17)
-    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x2a1a14, 1.0 * lift);
+    const ambient = new THREE.AmbientLight(0x8a7462, 1.5 * lift); // brighter (user, Dec 17: "it's dark") // low fill so the key light casts real shadows (user, Dec 17)
+    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x2a1a14, 1.2 * lift);
     scene.add(ambient, hemi);
     // neon that rings out when the building is neglected: magenta and cyan lights that follow the player and flicker
     const neonA = new THREE.PointLight(0xff2fd0, 0, 40, 1.2);
@@ -1996,8 +1996,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // low fill: the lighting objects light the space, with shadow and darkness between them (user, Dec 17)
         // shadows read as soft, warm shade with the ground still visible in them, never black pits
         // (user, Dec 17: "I think our issue is shadows")
-        ambient.intensity = 1.0 * lift * dim;
-        hemi.intensity = 0.72 * lift * dim;
+        ambient.intensity = 1.3 * lift * dim;
+        hemi.intensity = 0.95 * lift * dim;
         const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
         const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
         neonA.intensity = 90 * neon * flick;

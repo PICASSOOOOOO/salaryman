@@ -3,6 +3,7 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import { db, fiatTopupsTable, simDealsTable, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
+import { getMarketIndex } from "./real-estate";
 
 /**
  * SALARYMAN's shared floors (user, Dec 17): everything lying on a floor is one world for everyone on this server.
@@ -83,6 +84,13 @@ router.get("/sim/world/stream", async (req, res) => {
   req.on("close", () => { clearInterval(ping); set?.delete(me); });
 });
 // what the server is carrying (user, Dec 17: "monitor hosting workloads with so many guests")
+// the live market for the tower (user, Dec 17: "make sure our economy follows bitcoin, and our own economy"): the same
+// cached index the app's real estate and gold economy use, so one bitcoin price moves the whole site
+router.get("/sim/world/macro", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const m = await getMarketIndex();
+  res.json({ btcUsd: m.status === "unavailable" || !m.btcUsd ? null : m.btcUsd, status: m.status, asOf: m.asOf, appMultiplier: m.multiplier });
+});
 router.get("/sim/world/load", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   const cities: Record<string, { streams: number; onFloors: number }> = {};
