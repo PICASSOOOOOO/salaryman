@@ -7,6 +7,7 @@ import {
   LogOut,
   Menu,
   Settings as SettingsIcon,
+  Bug,
   X,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
@@ -28,6 +29,7 @@ import {
 } from "@/lib/navigation-menu";
 import { WORKSPACE_WIDGET_GROUPS, type WorkspaceWidgetGroup } from "@/lib/workspace-widget-catalog";
 import { NotificationBell } from "./NotificationBell";
+import { FeedbackModal } from "./FeedbackModal";
 import "./AppHeader.css";
 
 type SelectDestination = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => void;
@@ -62,6 +64,7 @@ function WorkspaceMenuEntryLink({
 export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }) {
   const [location, navigate] = useLocation();
   const { isAuthenticated, logout } = useAuth();
+  const [bugReportOpen, setBugReportOpen] = useState(false);
   const { isAdmin, isApprovedDev, isApprovedTester } = useAlpha();
   const env = (import.meta as any).env ?? {};
   const osIsLocked = isGameReleaseLocked({
@@ -264,6 +267,17 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
               >
                 <SettingsIcon aria-hidden="true" />
               </button>
+              <button
+                type="button"
+                className="start-work-button start-work-button--icon"
+                aria-label="Report a bug"
+                title="Report a bug"
+                data-testid="header-bug-report-button"
+                onClick={() => setBugReportOpen(true)}
+              >
+                <Bug aria-hidden="true" />
+              </button>
+              {bugReportOpen && <FeedbackModal onClose={() => setBugReportOpen(false)} />}
             </>
           )}
           {open && createPortal(

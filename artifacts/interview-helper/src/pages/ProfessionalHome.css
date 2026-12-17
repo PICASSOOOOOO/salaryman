@@ -158,64 +158,55 @@
     flex: 1 1 auto;
   }
 
-  /* Phones: two rows so the brand (name, version, tagline) is never cut.
-     Row 1 = brand, row 2 = START WORK + LOG IN / LOG OUT with full labels. */
-  .home-header.home-header {
-    height: auto;
-    align-content: center;
-    flex-wrap: wrap;
-    padding-block: 0.5rem;
-    row-gap: 0.4rem;
-  }
-
-  .home-header > a:first-child {
-    flex: 1 1 100%;
-  }
-
+  /* Phones: one row. Brand on the left, the menu and header controls on the right as small icon squares
+     (user, Dec 17: the menu sized normally, icons only on phones). */
   .home-header .app-brand-name {
     max-width: none;
     overflow: visible;
     text-overflow: clip;
   }
 
-  .home-header .app-brand-meta {
-    max-width: none;
-  }
-
   .home-header-actions {
-    flex: 1 1 100%;
-    gap: 0.2rem;
+    flex: 0 0 auto;
+    gap: 0.3rem;
   }
 
   .home-header .start-work-control {
-    width: 100%;
+    gap: 0.3rem;
   }
 
-  .home-header .start-work-button {
-    width: auto;
-    flex: 1 1 auto;
-    padding-inline: 0.7rem;
-  }
-
+  .home-header .start-work-control > button,
+  .home-header .start-work-control > a,
   .home-header .start-work-login {
-    width: auto;
-    flex: 0 0 auto;
-    padding-inline: 0.7rem;
+    position: relative;
+    display: inline-flex;
+    width: 1.9rem;
+    min-width: 1.9rem;
+    height: 1.9rem;
+    min-height: 1.9rem;
+    flex: 0 0 1.9rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid rgb(0 0 0 / 22%);
+    border-radius: 0.4rem;
   }
 
-  .home-header .start-work-button > svg:last-of-type {
-    display: inline;
+  .home-header .start-work-control > button svg,
+  .home-header .start-work-login svg {
+    width: 1rem;
+    height: 1rem;
   }
 
-  .home-header .start-work-button > span,
-  .home-header .start-work-login > span {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip: auto;
-    clip-path: none;
+  .home-header .start-work-control > button span.tabular-nums {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    min-width: 12px;
+    height: 12px;
+    padding: 0 2px;
+    font-size: 8px;
+    border-width: 0;
   }
 
   .home-stage {
