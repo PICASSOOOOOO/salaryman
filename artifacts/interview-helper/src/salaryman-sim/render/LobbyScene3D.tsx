@@ -1407,7 +1407,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       pl(NEON.amber, 20, 5, 2.4, 20, 9);
       pl(0x9ad8ff, 26, 20, 3, 10, 12);
     }
-    const playerLight = pl(0xffe6c4, 5, 0, 3, 0, 2.6); // small key light on the player, not a floodlight on the floor
+    // no light follows the player (user, Dec 17: "there's a spotlight on him at all times"): he is lit only by the room
+    const playerLight = pl(0xffe6c4, 0, 0, 3, 0, 2.6);
 
     // Building lighting: warm-white ceiling fixtures on a grid so every part of
     // the lobby is lit like a real office, with the neon accents on top.
@@ -1532,10 +1533,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;
       // each gait has its own stride (tiles per full two-step cycle) and swing: the legs move with the ground covered,
       // so feet never skate. A walk is short and even, a jog longer and bouncier, a tired shuffle short and slumped.
-      const G = sneak ? { stride: 1.4, sw: 0.26, arm: 0.5, bob: 0.006, lean: 0.55, slump: 0 }
-        : gait === "jog" ? { stride: 3.2, sw: 0.55, arm: 1.0, bob: 0.03, lean: 0.1, slump: 0 }
-        : gait === "tired" ? { stride: 1.9, sw: 0.26, arm: 0.3, bob: 0.006, lean: 0.14, slump: 0.18 }
-        : { stride: 2.6, sw: 0.42, arm: 0.5, bob: 0.008, lean: 0.03, slump: 0 };
+      // (user, Dec 17: "walking is stupid": stiff, skating, sluggish, odd turns; the @ansenjeo game as the target)
+      // strides match a real step (a full two-step cycle is two of the body's own steps) so the feet plant, not skate
+      const G = sneak ? { stride: 1.0, sw: 0.34, arm: 0.45, bob: 0.02, lean: 0.55, slump: 0, knee: 0.9 }
+        : gait === "jog" ? { stride: 2.1, sw: 0.7, arm: 1.0, bob: 0.07, lean: 0.14, slump: 0, knee: 1.5 }
+        : gait === "tired" ? { stride: 1.15, sw: 0.32, arm: 0.3, bob: 0.025, lean: 0.14, slump: 0.18, knee: 0.6 }
+        : { stride: 1.45, sw: 0.5, arm: 0.6, bob: 0.04, lean: 0.05, slump: 0, knee: 0.85 };
       const sitting = pose === "sit";
       // knocked down: flat on the floor; hurt: a flinch back
       const tipTo = pose === "down" ? -Math.PI / 2 : 0;
@@ -1561,7 +1564,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const want = Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
         let dr = want - r.group.rotation.y;
         dr = Math.atan2(Math.sin(dr), Math.cos(dr));
-        r.group.rotation.y += dr * Math.min(1, dt * 12);
+        // turn smoothly into a new heading, and not at all on the last sliver of a tile (that made bodies twitch)
+        if (dist > 0.12) r.group.rotation.y += dr * Math.min(1, dt * 7.5);
         // the legs turn over with the distance actually covered this frame (no gliding)
         r.phase += (step / G.stride) * Math.PI * 2;
       } else {
@@ -1667,8 +1671,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       r.legR.rotation.x = -k * sw;
       const crouch = sneak ? 0.8 : 0;
       // the knee folds only while that leg swings through, then straightens for the heel strike
-      r.kneeL.rotation.x = 0.04 + crouch + (moving ? (gait === "jog" ? 0.7 : 0.32) * Math.max(0, -c) * Math.max(0, -k + 0.3) : 0);
-      r.kneeR.rotation.x = 0.04 + crouch + (moving ? (gait === "jog" ? 0.7 : 0.32) * Math.max(0, c) * Math.max(0, k + 0.3) : 0);
+      // the knee folds while that leg swings forward (hip moving forward) and is nearly straight at the heel strike,
+      // with a small give as the weight lands: a real gait instead of scissor legs
+      r.kneeL.rotation.x = 0.06 + crouch + (moving ? G.knee * Math.max(0, c) * Math.max(0, 0.35 - k) + 0.12 * Math.max(0, k) : 0);
+      r.kneeR.rotation.x = 0.06 + crouch + (moving ? G.knee * Math.max(0, -c) * Math.max(0, 0.35 + k) + 0.12 * Math.max(0, -k) : 0);
       const lag = Math.sin(r.phase - 0.45);
       r.armL.rotation.x = -k * sw * G.arm + (moving ? 0 : 0.02 * shift) - (gait === "jog" && moving ? 0.2 : 0);
       r.armR.rotation.x = k * sw * G.arm * carry - (moving ? 0 : 0.02 * shift) - (gait === "jog" && moving ? 0.2 : 0);
@@ -1676,8 +1682,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const jogBend = gait === "jog" && moving ? 1.0 : 0;
       r.elbowL.rotation.x = -(0.14 + jogBend + (moving ? 0.22 * Math.max(0, lag) : 0));
       r.elbowR.rotation.x = -(0.14 + jogBend + (moving ? 0.22 * Math.max(0, -lag) : 0)) - (carry < 1 ? 0.3 : 0);
-      r.torso.rotation.y = moving ? -k * 0.06 : 0;
-      r.torso.rotation.z = moving ? k * 0.015 : 0.01 + shift * 0.015;
+      r.torso.rotation.y = moving ? -k * 0.14 : 0;
+      r.torso.rotation.z = moving ? k * 0.03 : 0.01 + shift * 0.015;
       r.torso.rotation.x = sneak ? 0.55 : moving ? G.lean + G.slump : G.slump * 0.7;
       r.torso.scale.y = 1 + Math.sin(t * 1.6 + r.phase) * 0.006;
       // the head stays level and forward while walking (eyes on the destination); idle, a slow look around
@@ -1693,7 +1699,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         p.y = a * 0.7;
         return;
       }
-      p.y = sneak ? -0.3 : moving ? Math.abs(Math.sin(r.phase)) * G.bob - G.slump * 0.15 : -G.slump * 0.1;
+      // two bobs a cycle, lowest as each foot lands: the body rides up and down over the planted leg
+      p.y = sneak ? -0.3 + Math.abs(Math.cos(r.phase)) * G.bob : moving ? Math.abs(Math.cos(r.phase)) * G.bob - G.slump * 0.15 : -G.slump * 0.1;
       if (dance && !moving) {
         const td = performance.now() / 1000;
         const beat = dance === "sway" ? 1.1 : dance === "twist" ? 3.0 : 2.2;
@@ -1876,14 +1883,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const fx = Math.round((pp.x - 5) / 10) * 10 + 5, fz = Math.round((pp.z - 5) / 10) * 10 + 5;
         // low enough that shadows stretch across the floor (user, Dec 17: light should shape the ASCII, shadows on people
         // and the floor as they walk by); eased so the shadows swing round as you pass under a fixture instead of snapping
-        const kw = Math.min(1, dt * 3);
-        keyLight.position.x += (fx - keyLight.position.x) * kw;
-        keyLight.position.z += (fz - 4 - keyLight.position.z) * kw;
-        keyLight.position.y = 7.5;
+        // the key light's direction is fixed for the whole floor (one slant from the ceiling, like the room's light), so
+        // nobody walks around in their own spotlight; only its shadow window travels with the player
+        void fx; void fz;
+        keyLight.position.set(pp.x - 5, 11, pp.z - 7);
         keyLight.target.position.set(pp.x, 0, pp.z);
-        // the next fixture over, on the other side of the player, gives the second shadow
-        const ox = pp.x >= fx ? fx + 10 : fx - 10, oz = pp.z >= fz ? fz + 10 : fz - 10;
-        fillLight.position.set(ox, 14, oz);
+        fillLight.position.set(pp.x + 7, 14, pp.z + 4);
         fillLight.target.position.set(pp.x, 0, pp.z);
       }
       if (towerLights.cool.length) {

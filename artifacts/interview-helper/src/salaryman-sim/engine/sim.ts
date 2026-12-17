@@ -4,13 +4,13 @@ import type { Entity, Facing, Intent, Seat, SimEvent, SimProp, World } from "./t
 /** Fixed simulation rate. Movement and timers advance in these steps only. */
 export const STEP_SECONDS = 1 / 60;
 /** Delay before a held direction starts repeating, then the repeat interval. */
-export const MOVE_FIRST_REPEAT = 0.18;
+export const MOVE_FIRST_REPEAT = 0.12;
 /** Walking is a stroll (user, Dec 16): unhurried unless a perk (soda, beer) speeds you up. */
-export const MOVE_REPEAT = 0.34;
+export const MOVE_REPEAT = 0.24; // (user, Dec 17: walking felt sluggish; was 0.34)
 /** Shift is a jog, not a sprint: about a third faster than the stroll. */
-export const MOVE_REPEAT_RUN = 0.24;
+export const MOVE_REPEAT_RUN = 0.16;
 /** Sneaking is slow and quiet. */
-export const MOVE_REPEAT_SNEAK = 0.5;
+export const MOVE_REPEAT_SNEAK = 0.38;
 /** A hop lasts half a second. */
 export const JUMP_TICKS = 30;
 /** A knock is three raps. */
