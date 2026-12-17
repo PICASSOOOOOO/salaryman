@@ -4137,5 +4137,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v52.7",
+    "date": "2026-12-17",
+    "commitHash": "c7d92bbb0e946bbfec02065e2266f83bc7d604a1",
+    "changes": [
+      "SALARYMAN: floors 5% smaller again (206 x 206), saves migrate from 218"
+    ]
   }
 ]

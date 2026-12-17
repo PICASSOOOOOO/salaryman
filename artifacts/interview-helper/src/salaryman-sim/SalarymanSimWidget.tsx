@@ -114,7 +114,7 @@ import { holdSuite, othersHeld, refreshSuites, releaseSuite } from "./data/share
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
 import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
-import { generateLogo, okImage, type DrawnLogo } from "./data/player-brand";
+import { brandFits, generateLogo, loadBrandLogo, okImage, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
@@ -377,10 +377,12 @@ function SalarymanSimWorld() {
   statsRef.current = playerStats;
   const [employment, setEmployment] = useState<Employment | null>(saved?.employment ?? null);
   const [employments, setEmployments] = useState<Employment[]>([]);
+  const [brandLogo, setBrandLogo] = useState<{ company: string; image: string } | null>(null);
   useEffect(() => {
     // the player's real orgs and titles, read from their account
     const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
     void loadEmployments((path) => fetch(`${base}${path}`, { credentials: "include" })).then(setEmployments);
+    void loadBrandLogo((path) => fetch(`${base}${path}`, { credentials: "include" })).then(setBrandLogo);
   }, []);
   const [access, setAccess] = useState<Access>({ staff: false, plan: false });
   useEffect(() => {
@@ -818,6 +820,8 @@ function SalarymanSimWorld() {
     if (!doors.length) return null;
     return { x: Math.round(doors.reduce((a, d) => a + d.x, 0) / doors.length), y: Math.round(doors.reduce((a, d) => a + d.y, 0) / doors.length) };
   }, [floorId, floor]);
+  // a suite with no logo of its own takes the business's uploaded logo from the app
+  useEffect(() => { if (brandLogo && lease && !lease.logoImage && !lease.logo && brandFits(brandLogo.company, lease.name ?? employment?.orgName)) setLease((l) => (l ? { ...l, logoImage: brandLogo.image } : l)); }, [brandLogo, lease?.slotId]); // eslint-disable-line react-hooks/exhaustive-deps
   const ownSignAt = useMemo(() => {
     if (!lease || lease.slotId.slice(0, 2) !== floorId || !floor) return null;
     const doors = floor.props.filter((p) => p.id.startsWith(`slide-${lease.slotId}-`));
@@ -2575,6 +2579,8 @@ function SalarymanSimWorld() {
       });
       return;
     }
+    // PIGMENT designs logos for suites (user, Dec 17: "a shop ... should be able to make logos for fiat"): no suite, no sale
+    if (it.use === "logo" && !leaseRef.current) { sfx.deny(); flash("A LOGO NEEDS A SUITE · SHADOW SPACE HAS LISTINGS"); return; }
     if (!spend(Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName))))) return;
     sfx.coin();
     if (it.service) {
@@ -2582,6 +2588,7 @@ function SalarymanSimWorld() {
       const [kind, arg] = (it.use ?? "").split(":");
       if (kind === "night") { voucherRef.current = (voucherRef.current ?? 0) + Number(arg); setVoucherDays(voucherRef.current); flash(`${it.name} · ${voucherRef.current} NIGHTS · SLEEP IN ANY FREE BUNK`); }
       else if (kind === "xp") { setXp((x) => x + Number(arg)); flash(`${it.name} · +${arg} XP`); }
+      else if (kind === "logo") { setLease((l) => (l ? { ...l, logo: generateLogo(l.name ?? "SUITE", 1 + Math.floor(Math.random() * 99999)), logoImage: undefined } : l)); flash("PIGMENT DESIGNED A NEW LOGO · IT IS UP OVER YOUR DOOR"); }
       else if (kind === "focus") { buffRef.current.focus = Math.max(Date.now(), buffRef.current.focus ?? 0) + Number(arg) * 60_000; flash(`${it.name} · FOCUS`); }
       else flash(`${it.name} · ${it.note}`);
       return;
@@ -3231,9 +3238,8 @@ function SalarymanSimWorld() {
         ownSuiteName={lease?.name}
         ownLogo={lease ? (lease.logo ?? generateLogo(lease.name ?? "SUITE")) : undefined}
         ownLogoImage={lease?.logoImage}
-        onRerollLogo={() => setLease((l) => (l ? { ...l, logo: generateLogo(l.name ?? "SUITE", 1 + Math.floor(Math.random() * 9999)), logoImage: undefined } : l))}
         onUploadLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
-        onNameSuite={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }) } : l)); sfx.click(); flash(n ? `SUITE NAMED · ${n}` : "NAME CLEARED"); }}
+        onNameSuite={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }), ...(!l.logoImage && !l.logo && brandLogo && brandFits(brandLogo.company, n) ? { logoImage: brandLogo.image } : {}) } : l)); sfx.click(); flash(n ? `SUITE NAMED · ${n}` : "NAME CLEARED"); }}
         rentable={lease ? [] : rentableSlots(null, othersHeld).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
         onBuySuite={buySuiteNow}
         onTourSuite={tourSuite}

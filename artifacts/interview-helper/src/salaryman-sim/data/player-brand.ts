@@ -24,3 +24,30 @@ export function parseLogo(l: unknown): DrawnLogo | undefined {
   if (!o || !SHAPES.includes(o.shape as LogoShape) || typeof o.fg !== "string" || typeof o.bg !== "string" || typeof o.glyph !== "string") return undefined;
   return { shape: o.shape as LogoShape, fg: o.fg.slice(0, 9), bg: o.bg.slice(0, 9), glyph: o.glyph.slice(0, 2) };
 }
+
+/**
+ * The logo the player uploaded for their business in the app (the brand kit, `GET /api/workspace/brand-kit`), shrunk
+ * to a 64 px data URL so it can hang over a suite door (user, Dec 17: "use the org's uploaded logo"). Null when there
+ * is none or it cannot be read.
+ */
+export async function loadBrandLogo(fetcher: (path: string) => Promise<Response>): Promise<{ company: string; image: string } | null> {
+  try {
+    const r = await fetcher("api/workspace/brand-kit");
+    if (!r.ok) return null;
+    const kit = (await r.json()) as { companyName?: unknown; logoUrl?: unknown };
+    const url = typeof kit.logoUrl === "string" ? kit.logoUrl.trim() : "";
+    if (!url) return null;
+    const blob = await (await fetch(url, { credentials: "include" })).blob();
+    const bmp = await createImageBitmap(blob);
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d"); if (!g) return null;
+    const s = Math.min(bmp.width, bmp.height);
+    g.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 64, 64);
+    const image = c.toDataURL("image/webp", 0.85);
+    return okImage(image) ? { company: typeof kit.companyName === "string" ? kit.companyName.trim() : "", image } : null;
+  } catch {
+    return null;
+  }
+}
+/** The brand kit's logo belongs on a suite named after its company (or on any suite, if the kit names none). */
+export const brandFits = (company: string, suiteName: string | undefined) => !company || !suiteName || company.toUpperCase() === suiteName.toUpperCase();
