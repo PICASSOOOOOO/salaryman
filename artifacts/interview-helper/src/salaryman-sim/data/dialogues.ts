@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -160,6 +160,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [
           { label: "What can you do for me?", next: "offer" },
           { label: "Show me the bank's plans.", next: null, action: "plan" },
+          { label: "I'll work it off.", next: "labor", action: "labor" },
           { label: "I can talk my way out of this.", next: "talk", need: { stat: "brains", min: 4 } },
           { label: "Not now.", next: "later" },
         ],
@@ -191,10 +192,12 @@ export const DIALOGUES: Record<string, Dialogue> = {
         text: ["That was a reminder, not a punishment. The punishment is the interest. Now: are we organizing this debt or not?", "Paper cuts heal. Credit scores do not. Let's talk numbers.", "Next time I bring the ledger. It is heavier. What can you pay?"],
         replies: [
           { label: "Okay, okay. What can you do for me?", next: "offer" },
+          { label: "I'll work it off.", next: "labor", action: "labor" },
           { label: "Show me the bank's plans.", next: null, action: "plan" },
           { label: "Not now.", next: "later" },
         ],
       },
+      labor: { mood: "professional", text: "The Shadow Tower crews, then. Cleaning detail: every piece of trash you bin takes ƒ{rate} off what you owe. Bins are by the lounges. Stop working for an hour and I come back.", replies: [{ label: "Understood.", next: null, action: "dismiss" }] },
       talk: { mood: "nervous", text: "...Fine. A week's grace. After that it is collections, then the Shadow Tower crews.", replies: [{ label: "Deal.", next: null, action: "dismiss" }] },
       later: { mood: "mad", text: ["Every hour costs you points on your credit. I will find you again.", "Your credit score drops while you stand there. I can wait. Can you?"], replies: [{ label: "Understood.", next: null, action: "dismiss" }, { label: "Wait. What can you do for me?", next: "offer" }] },
     },

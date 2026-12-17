@@ -88,6 +88,7 @@ import { householdOf } from "./data/households";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
+import { CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
@@ -472,10 +473,15 @@ export default function SalarymanSimWidget() {
       sendCollectorAway(worldRef.current);
       panelRef.current = null; setPanel(null); return;
     }
+    if (reply.action === "labor") {
+      saveDetail({ since: Date.now(), lastWork: Date.now(), paid: 0 });
+      openDialogue(current.key, { ...current.vars, rate: String(CREW_RATE) }, "labor");
+      return;
+    }
     if (current.key === "collector" && next === "later") collectorAnger.current += 1;
     if (reply.action === "plan" || reply.action === "dismiss") {
       // the agent walks off either way; back in an hour if you are still in debt with no plan (a week after talking your way out)
-      collectorBackAt.current = Date.now() + (reply.action === "dismiss" && current.node === "talk" ? 7 * 864e5 : 3600e3);
+      collectorBackAt.current = Date.now() + (reply.action === "dismiss" && current.node === "talk" ? 7 * 864e5 : returnAfterMs(3600e3, loadRecord().offenses));
       sendCollectorAway(worldRef.current);
       if (reply.action === "plan") { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); return; }
     }
@@ -1066,7 +1072,17 @@ export default function SalarymanSimWidget() {
               else {
                 setPocketItems({ ...pk, [k2]: null });
                 sfx.click();
-                if (item === TRASH_ITEM) { setCashFiat((c) => c + CLEANUP_FIAT); setXp((x) => x + CLEANUP_XP); flash(`BINNED · +ƒ${CLEANUP_FIAT} · +${CLEANUP_XP} XP · THANKS FOR KEEPING IT CLEAN`); }
+                if (item === TRASH_ITEM) {
+                  const d = loadDetail();
+                  if (onDetail(d, Date.now()) && d && moneyRef.current.debt > 0) {
+                    // on the crew: the piece goes against the debt at the crew rate
+                    const off = Math.min(CREW_RATE, moneyRef.current.debt);
+                    setDebtFiat(moneyRef.current.debt - off); setXp((x) => x + CLEANUP_XP);
+                    const left = Math.max(0, moneyRef.current.debt - off);
+                    saveDetail(left > 0 ? { ...d, lastWork: Date.now(), paid: d.paid + off } : null);
+                    flash(left > 0 ? `CREW · −ƒ${off} DEBT · ƒ${Math.ceil(left)} TO GO` : "CREW · DEBT CLEARED · YOU'RE OFF THE DETAIL");
+                  } else { setCashFiat((c) => c + CLEANUP_FIAT); setXp((x) => x + CLEANUP_XP); flash(`BINNED · +ƒ${CLEANUP_FIAT} · +${CLEANUP_XP} XP · THANKS FOR KEEPING IT CLEAN`); }
+                }
                 else flash(`${item} · THROWN AWAY`);
               }
             } else if (target?.interaction === "pickup") {
@@ -1613,6 +1629,21 @@ export default function SalarymanSimWidget() {
     }, LITTER_EVERY_MS);
     return () => window.clearInterval(t);
   }, [floorData]);
+  // on the cleaning detail the floor gets dirty faster, so there is always a piece to bin
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current;
+      if (!w || !onDetail(loadDetail(), Date.now())) return;
+      const seats = floorData.restSeats ?? [];
+      if (!seats.length || [...w.props.values()].filter((p) => p.sprite === "litter").length >= LITTER_CAP) return;
+      const s = seats[Math.floor(Math.random() * seats.length)];
+      const x = s.x + (Math.random() < 0.5 ? -3 : 3), y = s.y + (Math.random() < 0.5 ? -2 : 2);
+      if (!isWorldWalkable(w, x, y)) return;
+      const id = litterId(TRASH_ITEM);
+      w.props.set(id, { id, kind: "item", sprite: "litter", x, y, solid: false, interaction: "pickup" });
+    }, DETAIL_LITTER_MS);
+    return () => window.clearInterval(t);
+  }, [floorData]);
   // speed perks: the player's walk speeds up for a while (soda, coffee, espresso, beer)
   const rushUntil = useRef(0);
   const applyRush = useCallback((name: string) => {
@@ -1836,7 +1867,7 @@ export default function SalarymanSimWidget() {
       const w = worldRef.current;
       const me = w?.entities.get(PLAYER_ID);
       if (!w || !me) return;
-      const owing = moneyRef.current.debt > 0 && !planRef.current && Date.now() >= collectorBackAt.current && !rideRef.current;
+      const owing = moneyRef.current.debt > 0 && !planRef.current && Date.now() >= collectorBackAt.current && !rideRef.current && !onDetail(loadDetail(), Date.now());
       let agent = w.entities.get(COLLECTOR_ID);
       // walking off: back to the elevators, then gone
       if (agent?.leaving) {
@@ -1854,7 +1885,7 @@ export default function SalarymanSimWidget() {
         if (!panelRef.current && Date.now() - lastPitch.current > 60000) {
           lastPitch.current = Date.now();
           // sometimes he opens with the notepad: likelier if you brushed him off before, or your credit is poor
-          const odds = Math.min(0.85, 0.12 + collectorAnger.current * 0.3 + (creditRef.current < 600 ? 0.2 : 0));
+          const odds = Math.min(0.85, 0.12 + collectorAnger.current * 0.3 + (creditRef.current < 600 ? 0.2 : 0) + swingBonus(loadRecord().offenses));
           if (Math.random() < odds) {
             agent.fightTicks = 120; agent.punchTicks = 36; agent.pauseTicks = 150;
             agent.facing = me.x > agent.x ? "e" : me.x < agent.x ? "w" : me.y > agent.y ? "s" : "n";
