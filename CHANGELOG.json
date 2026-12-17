@@ -4040,5 +4040,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v51.5",
+    "date": "2026-12-17",
+    "commitHash": "e1a1372059b127f58e5a1a80a29bbab8a3dcfe2c",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

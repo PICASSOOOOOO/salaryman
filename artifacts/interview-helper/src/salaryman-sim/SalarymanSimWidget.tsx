@@ -35,6 +35,7 @@ import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, floorLabel, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
 import { influenceOf } from "./data/influence";
+import { ambience } from "./audio/ambience";
 import { allRapport } from "./data/rapport";
 import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
@@ -980,6 +981,68 @@ function SalarymanSimWorld() {
   }, []);
   const lastRestTick = useRef(0);
   const lastStepSoundTick = useRef(0);
+  // the tower's ambience (user, Dec 17: "the world is quiet; everything makes noise: workers, air con"): room tone,
+  // the murmur of people nearby, machine hum, fire crackle, idling trucks, worn vents; and the life of the place in
+  // one-shots (registers, typing, desk phones, elevator dings, coughs, a truck backing up, other people's footsteps)
+  const careRefA = useRef(care);
+  careRefA.current = care;
+  const soundSpots = useMemo(() => {
+    const ps = floorData?.props ?? [];
+    const pick = (re: RegExp) => ps.filter((p) => re.test(p.sprite)).map((p) => ({ x: p.x, y: p.y }));
+    return {
+      machine: pick(/^(vending|atm|payphone|cooler|crt-tv)/),
+      fire: pick(/^barrel-fire/),
+      register: pick(/^countertop/),
+      desk: pick(/^(reception-desk|desk)/),
+      ding: ps.filter((p) => p.kind === "elevator" || /^elevator/.test(p.sprite)).map((p) => ({ x: p.x, y: p.y })),
+    };
+  }, [floorData]);
+  useEffect(() => {
+    if (simSettings.muted) { ambience.silence(); return; }
+    const near = (spots: Array<{ x: number; y: number }>, x: number, y: number, r: number) => {
+      let best = 0;
+      for (const s of spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < r) best = Math.max(best, 1 - d / r); }
+      return best;
+    };
+    const t = window.setInterval(() => {
+      const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+      if (!w || !me) return;
+      if (waitingRef.current) { ambience.update({ crowd: 0, machine: 0, fire: 0, engine: 0, hvac: 0.6, wear: 0 }); return; }
+      let crowd = 0;
+      const movers: Array<{ x: number; y: number }> = [];
+      for (const e of w.entities.values()) {
+        if (e.id === PLAYER_ID) continue;
+        const d = Math.hypot(e.x - me.x, e.y - me.y);
+        if (d < 16) crowd += 1 - d / 16;
+        if (d < 6 && e.npcPath && e.npcPath.length > 0) movers.push(e);
+      }
+      const dock = floorId === "B1";
+      const yard = dock && me.y >= 80;
+      const trucks = dock ? [...w.props.values()].filter((p) => p.sprite === "truck").map((p) => ({ x: p.x, y: p.y })) : [];
+      const engine = near(trucks, me.x, me.y, 34);
+      ambience.update({
+        hvac: yard ? 0.25 : 1,
+        crowd: Math.min(1, crowd / 5),
+        machine: near(soundSpots.machine, me.x, me.y, 7),
+        fire: near(soundSpots.fire, me.x, me.y, 11),
+        engine,
+        wear: Math.max(0, Math.min(1, (0.95 - careRefA.current) / 0.5)),
+      });
+      // one-shots, by what is near you
+      const r = Math.random;
+      const reg = near(soundSpots.register, me.x, me.y, 14);
+      if (reg > 0 && r() < 0.012) ambience.oneShot("register", reg);
+      const desk = near(soundSpots.desk, me.x, me.y, 10);
+      if (desk > 0 && r() < 0.03) ambience.oneShot("typing", desk);
+      const ding = near(soundSpots.ding, me.x, me.y, 24);
+      if (ding > 0 && r() < 0.012) ambience.oneShot("ding", ding);
+      if (!yard && r() < 0.0025) ambience.oneShot("phone", 0.35 + r() * 0.4);
+      if (crowd > 1 && r() < 0.006) ambience.oneShot("cough", Math.min(1, crowd / 6));
+      if (engine > 0 && r() < 0.006) ambience.oneShot("beep", engine);
+      if (movers.length && r() < 0.45) sfx.step(surfaceAt(w.floor, Math.round(movers[0].x), Math.round(movers[0].y)));
+    }, 250);
+    return () => { window.clearInterval(t); ambience.silence(); };
+  }, [simSettings.muted, floorId, soundSpots]);
 
   useEffect(() => {
     panelRef.current = panel;
