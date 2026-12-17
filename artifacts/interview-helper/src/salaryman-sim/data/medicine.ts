@@ -18,18 +18,19 @@ export type Medicine = {
 };
 
 export const MEDICINE: readonly Medicine[] = [
-  { id: "electrolytes", name: "ELECTROLYTES", price: 12, quarters: 4, note: "+1 HEART · QUENCHES THIRST" },
-  { id: "stamina-tabs", name: "STAMINA TABS", price: 25, quarters: 8, note: "+2 HEARTS" },
-  { id: "steady", name: "STEADY", price: 40, buff: { kind: "steady", minutes: 30 }, note: "WORK TIRES YOU HALF AS FAST · 30 MIN" },
-  { id: "focus", name: "FOCUS", price: 60, buff: { kind: "focus", minutes: 30 }, note: "+25% XP · 30 MIN" },
-  { id: "iron", name: "IRON SKIN", price: 80, buff: { kind: "iron", minutes: 20 }, note: "TAKE HALF DAMAGE · 20 MIN" },
-  { id: "bandage", name: "BANDAGE", price: 15, stopsBleeding: true, note: "STOPS BLEEDING" },
+  { id: "electrolytes", name: "ELECTROLYTES", price: 120, quarters: 4, note: "+1 HEART · QUENCHES THIRST" },
+  { id: "stamina-tabs", name: "STAMINA TABS", price: 250, quarters: 8, note: "+2 HEARTS" },
+  { id: "steady", name: "STEADY", price: 400, buff: { kind: "steady", minutes: 30 }, note: "WORK TIRES YOU HALF AS FAST · 30 MIN" },
+  { id: "focus", name: "FOCUS", price: 600, buff: { kind: "focus", minutes: 30 }, note: "+25% XP · 30 MIN" },
+  { id: "iron", name: "IRON SKIN", price: 800, buff: { kind: "iron", minutes: 20 }, note: "TAKE HALF DAMAGE · 20 MIN" },
+  { id: "bandage", name: "BANDAGE", price: 150, stopsBleeding: true, note: "STOPS BLEEDING" },
 ];
 
 export const medicineByName = (name: string) => MEDICINE.find((m) => m.name === name);
 
 /** The IV drip: a doctor puts you on fluids in a ward bed. Full hearts after the drip runs (real time). */
-export const IV_FIAT = 150;
+/** Health care costs ten times what it did (user, Dec 17: "health care is too cheap"). */
+export const IV_FIAT = 1500;
 export const IV_SECONDS = 90;
 
 export const BUFF_LABEL: Record<Buff, string> = { steady: "STEADY", focus: "FOCUS", iron: "IRON SKIN" };

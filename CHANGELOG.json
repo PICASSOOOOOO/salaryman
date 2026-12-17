@@ -4016,5 +4016,13 @@
     "changes": [
       "SALARYMAN: soft warm shadows, more fill light, no black pits"
     ]
+  },
+  {
+    "version": "v51.2",
+    "date": "2026-12-17",
+    "commitHash": "77e0646dc67e4517b7dfe1e5a4b93ed9f8b2ce86",
+    "changes": [
+      "SALARYMAN: influence (YOUR HOUSE score and tier from everything you do)"
+    ]
   }
 ]

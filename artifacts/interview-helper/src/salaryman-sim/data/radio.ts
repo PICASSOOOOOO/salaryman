@@ -36,7 +36,7 @@ export const STATION = "SHADOW TOWER RADIO";
 export const LINE_MS = 12000;
 
 const ADS: string[] = [
-  "Lumen Care Clinic, Mezzanine. We catch you when you fall. ƒ500, billed to your account.",
+  "Lumen Care Clinic, in the lobby. We catch you when you fall. ƒ5,000, billed to your account.",
   "Third Shift Pharmacy never closes. Neither do you.",
   "Banco Ombra. Your credit is our favorite hobby.",
   "Common Table 67. One long table. Everyone eats.",

@@ -25,7 +25,7 @@ export const fmtFiat = (value: number) => floorCents(value).toLocaleString(undef
 export const PASS_OUT_LOCK_MS = 15 * 60 * 1000;
 export const lockRemainingMs = (lockUntil: number | null | undefined, now: number) => Math.max(0, (lockUntil ?? 0) - now);
 /** Price of a Lumen Care Clinic stay. */
-export const CLINIC_FEE_FIAT = 500;
+export const CLINIC_FEE_FIAT = 5000; // was ƒ500 (user, Dec 17: "health care is too cheap")
 /** New players start at an average credit score until the credit system is wired in. */
 export const DEFAULT_CREDIT_SCORE = 680;
 export const HOURS_PER_YEAR = 365 * 24;

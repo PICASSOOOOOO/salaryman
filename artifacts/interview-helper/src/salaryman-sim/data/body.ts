@@ -166,6 +166,6 @@ export const damageKindFor = (weaponId: string): DamageKind => (weaponId === "kn
  */
 export const deathDropShare = (priorDeaths: number) => Math.min(1, 0.1 + 0.01 * Math.max(0, priorDeaths));
 /** The hospital bill for bringing you back. */
-export const REVIVE_FEE_FIAT = 2000;
+export const REVIVE_FEE_FIAT = 20000;
 /** Time in the ICU before you can play again. */
 export const REVIVE_LOCK_MS = 30 * 60 * 1000;
