@@ -10,6 +10,7 @@ import './AppHeader.css';
 
 export function MobileModuleNav() {
   const [location, navigate] = useLocation();
+
   const pathname = location.split('?')[0];
   return (
     <>
@@ -19,7 +20,7 @@ export function MobileModuleNav() {
           paddingTop: 'env(safe-area-inset-top, 0px)',
           paddingLeft: 'calc(0.75rem + env(safe-area-inset-left, 0px))',
           paddingRight: 'calc(0.75rem + env(safe-area-inset-right, 0px))',
-          minHeight: 'calc(3.5rem + env(safe-area-inset-top, 0px))',
+          minHeight: 'calc(var(--mobile-nav-h, 3.5rem) + env(safe-area-inset-top, 0px))',
         }}
       >
         <AppBrand />
@@ -30,7 +31,7 @@ export function MobileModuleNav() {
           className="pablo-control-rail fixed left-0 right-0 z-[55] flex items-center justify-end border-b border-[#D8D1C3] bg-[#FAF7EF]"
           aria-label="Pablo controls"
           style={{
-            top: 'calc(3.5rem + env(safe-area-inset-top, 0px))',
+            top: 'calc(var(--mobile-nav-h, 3.5rem) + env(safe-area-inset-top, 0px))',
             minHeight: '3rem',
             backgroundColor: '#FAF7EF',
             paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
@@ -66,7 +67,7 @@ export function MobileSubNav() {
   return (
     <div
       className="mobile-app-subnav fixed left-0 right-0 h-10 border-b border-[#E5E5E5] z-40 overflow-x-auto hide-scrollbar flex items-center px-2"
-      style={{ top: 'calc(3.5rem + env(safe-area-inset-top, 0px))' }}
+      style={{ top: 'calc(var(--mobile-nav-h, 3.5rem) + env(safe-area-inset-top, 0px))' }}
     >
       <div className="flex items-center gap-1">
         {currentModule.subs.map(sub => {

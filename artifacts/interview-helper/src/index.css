@@ -1493,7 +1493,7 @@ body.workspace-light #root {
   -webkit-backdrop-filter: none !important;
 }
 body.workspace-light #root {
-  padding-top: calc(56px + env(safe-area-inset-top, 0px));
+  padding-top: calc(var(--mobile-nav-h, 56px) + env(safe-area-inset-top, 0px));
   padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
 }
 body.workspace-light.has-subnav #root {
@@ -1559,7 +1559,7 @@ body.workspace-light.has-subnav #root {
   }
 }
 .mobile-active-call-bar {
-  margin-top: calc(3.5rem + env(safe-area-inset-top, 0px));
+  margin-top: calc(var(--mobile-nav-h, 3.5rem) + env(safe-area-inset-top, 0px));
 }
 
 .hide-scrollbar::-webkit-scrollbar {
@@ -2520,7 +2520,7 @@ html.low-gfx canvas[data-gfx="heavy"] {
 
   .mobile-app-nav-top {
     display: flex !important;
-    min-height: calc(3.5rem + env(safe-area-inset-top, 0px));
+    min-height: calc(var(--mobile-nav-h, 3.5rem) + env(safe-area-inset-top, 0px));
   }
 
   :root {
@@ -2845,4 +2845,47 @@ body.workspace-light .salaryman-sim button {
 
 .autopilot-page .animate-pulse {
   animation-duration: 2.5s;
+}
+
+/* One shape for every header control on phones: same small square, border, corners, icon size. */
+@media (max-width: 767px) {
+  .mobile-app-nav-top .start-work-control {
+    gap: 0.3rem;
+  }
+
+  .mobile-app-nav-top .start-work-control > button,
+  .mobile-app-nav-top .start-work-control > a {
+    position: relative;
+    display: inline-flex !important;
+    width: 1.9rem !important;
+    min-width: 1.9rem !important;
+    height: 1.9rem !important;
+    min-height: 1.9rem !important;
+    flex: 0 0 1.9rem !important;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+    border: 1px solid rgb(0 0 0 / 22%) !important;
+    border-radius: 0.4rem !important;
+    background: #fffaf0 !important;
+    color: #111 !important;
+  }
+
+  .mobile-app-nav-top .start-work-control > button svg {
+    width: 1rem !important;
+    height: 1rem !important;
+  }
+
+  .mobile-app-nav-top .start-work-fiat-mark {
+    font-size: 1.1rem;
+    font-weight: 600;
+    font-style: italic;
+  }
+
+  /* The unread count sits on the bell's corner instead of widening it. */
+  .mobile-app-nav-top .start-work-control > button span.tabular-nums {
+    position: absolute;
+    top: -0.3rem;
+    right: -0.3rem;
+  }
 }
