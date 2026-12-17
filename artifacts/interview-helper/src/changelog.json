@@ -4145,5 +4145,13 @@
     "changes": [
       "SALARYMAN: floors 5% smaller again (206 x 206), saves migrate from 218"
     ]
+  },
+  {
+    "version": "v52.8",
+    "date": "2026-12-17",
+    "commitHash": "76e1abab90a5dfe45340eb74d90257611040ba95",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
