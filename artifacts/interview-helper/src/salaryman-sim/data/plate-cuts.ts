@@ -6,10 +6,20 @@
  */
 export const OLD_SIZE = 229;
 // west outer suites (3), west inner suites (2), the elevator aisle (1), and the east side mirrored
-export const CUT_X = [5, 12, 25, 60, 70, 114, 158, 168, 203, 216, 223] as const;
+/** The second 5% cut is ready but off until every hard-placed coordinate is moved onto it. */
+const SECOND_CUT = false;
+const CUT_X1 = [5, 12, 25, 60, 70, 114, 158, 168, 203, 216, 223] as const;
+// second pass (user, Dec 17: "reduce the floors size all floors by 5%" again): twelve more columns, in mirror pairs,
+// all inside rooms on every floor. The same numbers on the 218 plate (for moving saves) are CUT2_X218.
+const CUT_X2 = [31, 40, 50, 61, 66, 79, 149, 162, 167, 178, 188, 197] as const;
+const CUT2_X218 = [28, 37, 47, 57, 62, 74, 143, 155, 160, 170, 180, 189] as const;
+export const CUT_X = [...CUT_X1, ...(SECOND_CUT ? CUT_X2 : [])].sort((a, b) => a - b);
 // back rooms, the first suite row, one in each of the other suite rows, and two in the south row
-export const CUT_Y = [10, 30, 57, 79, 101, 128, 149, 170, 190, 214, 218] as const;
-export const SIZE = OLD_SIZE - CUT_X.length; // 218
+const CUT_Y1 = [10, 30, 57, 79, 101, 128, 149, 170, 190, 214, 218] as const;
+const CUT_Y2 = [5, 15, 28, 42, 63, 85, 135, 156, 177, 205, 220] as const;
+const CUT2_Y218 = [5, 14, 27, 40, 60, 81, 129, 149, 169, 196, 209] as const;
+export const CUT_Y = [...CUT_Y1, ...(SECOND_CUT ? CUT_Y2 : [])].sort((a, b) => a - b);
+export const SIZE = OLD_SIZE - CUT_X.length; // 218 now, 206 once SECOND_CUT is on
 const shift = (cuts: readonly number[], v: number) => { let n = 0; for (const c of cuts) if (c < v) n++; return v - n; };
 /** An old x (0-228) on the new plate (0-217). */
 export const X = (v: number) => shift(CUT_X, v);
@@ -17,7 +27,7 @@ export const X = (v: number) => shift(CUT_X, v);
 export const Y = (v: number) => shift(CUT_Y, v);
 /** Positions saved before the cut (beds, built pieces, places) are moved with this, once (PLATE_MARK). */
 export const PLATE_MARK = "salaryman.sim.plate";
-export const PLATE_VERSION = "218";
+export const PLATE_VERSION = SECOND_CUT ? "206" : "218";
 
 /**
  * Moves everything this device saved in old coordinates onto the new plate, once: your bed, the pieces built in your
@@ -25,8 +35,13 @@ export const PLATE_VERSION = "218";
  */
 export function migratePlate(): void {
   try {
-    if (localStorage.getItem(PLATE_MARK) === PLATE_VERSION) return;
-    const xy = <T extends { x?: unknown; y?: unknown }>(o: T): T => (typeof o?.x === "number" && typeof o?.y === "number" ? { ...o, x: X(o.x as number), y: Y(o.y as number) } : o);
+    const mark = localStorage.getItem(PLATE_MARK);
+    if (mark === PLATE_VERSION) return;
+    // saves made on the 218 plate move by the second cut only; older ones (229) by both
+    const from218 = SECOND_CUT && mark === "218";
+    const X2 = (v: number) => shift(CUT2_X218, v), Y2 = (v: number) => shift(CUT2_Y218, v);
+    const mx = from218 ? X2 : X, my = from218 ? Y2 : Y;
+    const xy = <T extends { x?: unknown; y?: unknown }>(o: T): T => (typeof o?.x === "number" && typeof o?.y === "number" ? { ...o, x: mx(o.x as number), y: my(o.y as number) } : o);
     const edit = (key: string, f: (v: unknown) => unknown, store: Storage = localStorage) => {
       const raw = store.getItem(key);
       if (!raw) return;

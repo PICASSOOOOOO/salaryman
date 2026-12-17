@@ -91,6 +91,8 @@ type LobbyHudProps = {
   onCollectJob?: () => void;
   canBuild?: boolean;
   onPlace?: (type: string) => void;
+  /** The player's registered businesses (their orgs): the only names a suite sign may carry. */
+  businesses?: string[];
   onRemove?: () => void;
   radioOn?: boolean;
   onToggleRadio?: () => void;
@@ -422,6 +424,7 @@ export function LobbyHud({
   onCollectJob,
   canBuild = false,
   onPlace,
+  businesses,
   onRemove,
   radioOn = false,
   onToggleRadio,
@@ -604,7 +607,7 @@ export function LobbyHud({
             </div>
           )}
           {panel.type === "jobs" && <JobsPanel active={activeJob} onTake={onTakeJob} onCollect={onCollectJob} openings={crewOpenings} post={crewPost} dayNow={dayNow} onSignOn={onSignOn} onLeavePost={onLeavePost} />}
-          {panel.type === "directory" && <DirectoryPanel here={currentFloorId} onGo={onGoTo} own={ownSlotId ? { floorId: ownSlotId.slice(0, 2), name: ownSuiteName ?? "YOUR SUITE" } : undefined} />}
+          {panel.type === "directory" && <DirectoryPanel here={currentFloorId} onGo={onGoTo} own={ownSlotId ? { floorId: ownSlotId.slice(0, 2), name: ownSuiteName ?? "" } : undefined} />}
           {panel.type === "radio" && <RadioPanel on={radioOn} onToggle={onToggleRadio} />}
           {panel.type === "realestate" && (
             <div className="space-y-2" data-testid="panel-realestate">
@@ -637,11 +640,13 @@ export function LobbyHud({
             return (
               <div className="space-y-2" data-testid="panel-forrent">
                 {!s && panel.slotId === ownSlotId ? (
-                  <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); const v = (new FormData(e.currentTarget).get("suite-name") as string) ?? ""; onNameSuite?.(v); }}>
+                  <div className="space-y-2">
                     <p className="text-xs">{suiteLabel}</p>
-                    <label className="block text-[11px] text-[#e8cfa0]" htmlFor="suite-name">NAME OVER THE DOOR</label>
-                    <input id="suite-name" name="suite-name" defaultValue={ownSuiteName ?? ""} maxLength={24} placeholder="E.G. PICASSO AI" data-testid="input-suite-name" className="w-full border border-[#ffb347] px-2 py-1 font-mono text-xs uppercase text-[#ffb347] outline-none" style={{ background: "#000" }} />
-                    <InlineAction testId="button-name-suite" onClick={() => { const el = document.getElementById("suite-name") as HTMLInputElement | null; onNameSuite?.(el?.value ?? ""); }}>SAVE NAME</InlineAction>
+                    {/* the sign carries a registered business only (user, Dec 17: "a business name that I choose that is registered only") */}
+                    <div className="block text-[11px] text-[#e8cfa0]">BUSINESS OVER THE DOOR</div>
+                    {(businesses ?? []).length ? (businesses ?? []).map((b) => (
+                      <InlineAction key={b} testId={`button-name-suite-${b}`} onClick={() => onNameSuite?.(b)}>{(ownSuiteName ?? "").toUpperCase() === b.toUpperCase() ? "● " : ""}{b.toUpperCase()}</InlineAction>
+                    )) : <p className="text-[11px] text-[#a8864f]">NO REGISTERED BUSINESS YET. REGISTER ONE AS AN ORG IN THE OFFICE.</p>}
                     <div className="flex items-center gap-2 pt-1 text-[11px] text-[#e8cfa0]">
                       <span>LOGO</span>
                       {ownLogoImage ? <img src={ownLogoImage} alt="" className="h-8 w-8 object-cover" /> : ownLogo && (
@@ -664,7 +669,7 @@ export function LobbyHud({
                         img.src = url;
                       }} />
                     </label>
-                  </form>
+                  </div>
                 ) : !s ? <p className="text-xs">{suiteLabel ? `YOU ALREADY HOLD ${suiteLabel}` : "THIS SUITE IS TAKEN"}</p> : (
                   <>
                     <div className="space-y-1 text-[11px] leading-4" data-testid="text-listing">

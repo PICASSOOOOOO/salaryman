@@ -62,7 +62,10 @@ const quarters = (x0: number, back: boolean) => [0, 1, 2, 3].map((k) => hs(X(x0 
 const BACK_CORNERS: HSuite[] = [...quarters(1, true), hs(X(29), X(41), true), hs(X(43), X(56), true), hs(X(172), X(184), true), hs(X(186), X(199), true), ...quarters(200, true)];
 const SOUTH_SIDES: HSuite[] = [...quarters(1, false), hs(X(29), X(41), false), hs(X(43), X(55), false), hs(X(57), X(84), false), hs(X(144), X(171), false), hs(X(173), X(185), false), hs(X(187), X(199), false), ...quarters(200, false)];
 const SOUTH_MIDDLE: HSuite[] = [hs(X(86), X(113), false), hs(X(115), X(142), false)];
-const hSuites = (edges: readonly number[]) => [...BACK_CORNERS, ...SOUTH_SIDES, ...(edges === LOBBY_EDGES ? [] : SOUTH_MIDDLE)];
+// in the lobby the two south units nearest the street doors run out toward them, so the doors are not flanked by
+// big empty passages (user, Dec 17: "corner lobby offices should extend more out toward the front doors")
+const LOBBY_SOUTH_SIDES: HSuite[] = SOUTH_SIDES.map((h) => (h.x0 === X(57) ? hs(X(57), X(98), false) : h.x0 === X(144) ? hs(X(130), X(171), false) : h));
+const hSuites = (edges: readonly number[]) => [...BACK_CORNERS, ...(edges === LOBBY_EDGES ? LOBBY_SOUTH_SIDES : SOUTH_SIDES), ...(edges === LOBBY_EDGES ? [] : SOUTH_MIDDLE)];
 /** The suites on an east-west wall, for the room map. */
 export const hSuiteRects = (lobby: boolean) => hSuites(lobby ? LOBBY_EDGES : UPPER_EDGES);
 export const suitesFor = (edges: readonly number[]) => 4 * rowsOf(edges).length + SPLIT_ROWS.length * 4 + hSuites(edges).length;

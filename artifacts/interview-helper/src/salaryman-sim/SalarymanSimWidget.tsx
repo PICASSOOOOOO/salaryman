@@ -93,6 +93,7 @@ import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse }
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
+import { CustomizeBar } from "./ui/CustomizeBar";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -224,7 +225,7 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
       const business = lobbyShop ?? (m ? SHADOW_TOWER.businesses.find((b) => b.slotId === m[1]) : undefined);
       const signSlot = m ? m[1] : lm ? `01-${String(Number(lm[1]) + 1).padStart(2, "0")}` : null;
       const other = signSlot ? othersHeld.get(signSlot) : undefined;
-      label = business ? business.name.toUpperCase() : ownSuite && signSlot === ownSuite.slotId ? (ownSuite.name ?? "YOUR SUITE") : other ? (other.name ?? "TAKEN") : "VACANT";
+      label = business ? business.name.toUpperCase() : ownSuite && signSlot === ownSuite.slotId ? (ownSuite.name ?? "") : other ? (other.name ?? "TAKEN") : "VACANT";
       reach = 4;
     }
     if (!label) continue;
@@ -821,9 +822,10 @@ function SalarymanSimWorld() {
     if (!lease || lease.slotId.slice(0, 2) !== floorId || !floor) return null;
     const doors = floor.props.filter((p) => p.id.startsWith(`slide-${lease.slotId}-`));
     if (!doors.length) return null;
-    const name = lease.name ?? "YOUR SUITE";
+    const name = lease.name ?? employment?.orgName?.toUpperCase() ?? "";
+    if (!name) return null;
     return { x: Math.round(doors.reduce((a, d) => a + d.x, 0) / doors.length), y: Math.round(doors.reduce((a, d) => a + d.y, 0) / doors.length), name, logo: lease.logo ?? generateLogo(name), image: lease.logoImage };
-  }, [lease, floorId, floor]);
+  }, [lease, floorId, floor, employment]);
   const [job, setJob] = useState<ActiveJob | null>(saved?.job ?? null);
   const jobRef = useRef<ActiveJob | null>(null);
   jobRef.current = job;
@@ -2432,7 +2434,7 @@ function SalarymanSimWorld() {
     // only give a suite back when the player actually lost it here, never just because this device opened without one
     if (!l) { if (hadSuite.current) void releaseSuite(); hadSuite.current = false; return; }
     hadSuite.current = true;
-    void holdSuite(l.slotId, l.name, l.logo ?? generateLogo(l.name ?? "YOUR SUITE"), l.logoImage, builtRef.current).then((ok) => {
+    void holdSuite(l.slotId, l.name, l.logo ?? generateLogo(l.name ?? "SUITE"), l.logoImage, builtRef.current).then((ok) => {
       if (ok === false) { sfx.deny(); flash(`ANOTHER PLAYER ALREADY HOLDS SUITE ${l.slotId} IN THIS CITY · SEE SHADOW SPACE`); }
     });
   }, [heldKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2834,14 +2836,12 @@ function SalarymanSimWorld() {
   }, []);
 
   /** Your own pieces that belong on this floor: only the floor of the suite you hold. */
-  const placeFacing = useCallback((type: string) => {
+  const placeAt = useCallback((type: string, x: number, y: number) => {
     const l = leaseRef.current;
     const world = worldRef.current;
     const me = world?.entities.get(PLAYER_ID);
     if (!l || !world || !me) return;
     if (!floorId || floorId !== l.slotId.slice(0, 2)) { sfx.deny(); flash("BUILD IN THE SUITE YOU HOLD"); return; }
-    const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[me.facing];
-    const x = me.x + d[0], y = me.y + d[1];
     const blocked = !isWorldWalkable(world, x, y) || [...world.entities.values()].some((e) => e.x === x && e.y === y);
     const m = moneyRef.current;
     const inStore = stored(warehouseRef.current, type as PieceType);
@@ -2856,19 +2856,26 @@ function SalarymanSimWorld() {
     sfx.coin();
     flash(inStore > 0 ? `${type.toUpperCase()} UP FROM THE WAREHOUSE · PLACED` : `${type.toUpperCase()} BOUGHT AND PLACED`);
   }, [floorId, flash]);
-  const removeFacing = useCallback(() => {
+  const facingTile = () => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return null; const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[me.facing]; return { x: me.x + d[0], y: me.y + d[1] }; };
+  const placeFacing = useCallback((type: string) => { const t = facingTile(); if (t) placeAt(type, t.x, t.y); }, [placeAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const removeAt = useCallback((x: number, y: number) => {
     const world = worldRef.current;
-    const me = world?.entities.get(PLAYER_ID);
-    if (!world || !me) return;
-    const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[me.facing];
-    const piece = builtRef.current.find((p) => p.x === me.x + d[0] && p.y === me.y + d[1]);
-    if (!piece) { sfx.deny(); flash("NOTHING OF YOURS IN FRONT"); return; }
+    if (!world) return;
+    const piece = builtRef.current.find((p) => p.x === x && p.y === y);
+    if (!piece) { sfx.deny(); flash("NOTHING OF YOURS THERE"); return; }
     world.props.delete(piece.id);
     setBuilt((v) => v.filter((p) => p.id !== piece.id));
     setWarehouse((w) => shipIn(w, piece.type));
     sfx.click();
     flash(`${piece.type.toUpperCase()} BACK TO THE CITY WAREHOUSE · B1`);
   }, [flash]);
+  const removeFacing = useCallback(() => { const t = facingTile(); if (t) removeAt(t.x, t.y); }, [removeAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  // CUSTOMIZE mode (user, Dec 17: "inside the suite I should be able to customize it with walls and furniture"): pick a
+  // piece, then tap or click any tile of your suite to put it there; TAKE BACK mode returns what you tap to the warehouse
+  const [customize, setCustomize] = useState<{ tool: string | null } | null>(null);
+  const customizeRef = useRef(customize);
+  customizeRef.current = customize;
+  useEffect(() => { setCustomize(null); }, [floorId]);
 
   // a crew post (user, Dec 17): labor is finite, the crews are always hiring, and players can sign on
   const [crewPost, setCrewPost] = useState<CrewPost | null>(() => loadPost());
@@ -3107,7 +3114,11 @@ function SalarymanSimWorld() {
     flash(item ? `${item} · IN HAND` : `SLOT ${n} IS EMPTY`);
   }, [flash]);
 
-  const handleTapToWalk = useCallback((destination: LobbyPoint) => tapToWalk(destination), [tapToWalk]);
+  const handleTapToWalk = useCallback((destination: LobbyPoint) => {
+    const c = customizeRef.current;
+    if (c?.tool) { if (c.tool === "remove") removeAt(destination.x, destination.y); else placeAt(c.tool, destination.x, destination.y); return; }
+    tapToWalk(destination);
+  }, [tapToWalk, placeAt, removeAt]);
   const player = snapshot?.player;
   // stepping into an elevator cabin: you see just the elevator, nothing around it
   const cabin = player && /^\d/.test(floorId)
@@ -3218,9 +3229,9 @@ function SalarymanSimWorld() {
         suiteLabel={lease ? `SUITE ${lease.slotId}${lease.name ? ` · ${lease.name}` : ""} · ${lease.owned ? (plan?.mortgageSlot === lease.slotId ? "MORTGAGED" : "OWNED") : `ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY`}${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         ownSlotId={lease?.slotId}
         ownSuiteName={lease?.name}
-        ownLogo={lease ? (lease.logo ?? generateLogo(lease.name ?? "YOUR SUITE")) : undefined}
+        ownLogo={lease ? (lease.logo ?? generateLogo(lease.name ?? "SUITE")) : undefined}
         ownLogoImage={lease?.logoImage}
-        onRerollLogo={() => setLease((l) => (l ? { ...l, logo: generateLogo(l.name ?? "YOUR SUITE", 1 + Math.floor(Math.random() * 9999)), logoImage: undefined } : l))}
+        onRerollLogo={() => setLease((l) => (l ? { ...l, logo: generateLogo(l.name ?? "SUITE", 1 + Math.floor(Math.random() * 9999)), logoImage: undefined } : l))}
         onUploadLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
         onNameSuite={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }) } : l)); sfx.click(); flash(n ? `SUITE NAMED · ${n}` : "NAME CLEARED"); }}
         rentable={lease ? [] : rentableSlots(null, othersHeld).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
@@ -3239,6 +3250,7 @@ function SalarymanSimWorld() {
         onCollectJob={collectJob}
         canBuild={Boolean(lease) && Boolean(floorId) && floorId === lease?.slotId.slice(0, 2)}
         onPlace={placeFacing}
+        businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))]}
         onRemove={removeFacing}
         radioOn={radioOn}
         onToggleRadio={() => setRadioOn((v) => !v)}
@@ -3343,6 +3355,14 @@ function SalarymanSimWorld() {
           <style>{"@keyframes sm-bars{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes sm-card{0%{opacity:0;letter-spacing:0.6em}15%{opacity:1}80%{opacity:1}100%{opacity:0}}"}</style>
         </div>
       )}
+      {(() => {
+        const sl = lease ? slotById(lease.slotId) : undefined;
+        if (!sl || sl.floorId !== floorId || !player) return null;
+        const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
+        const inside = player.x >= u.x0 - 1 && player.x <= u.x1 + 1 && player.y >= u.y0 - 1 && player.y <= u.y1 + 1;
+        if (!inside && !customize) return null;
+        return <CustomizeBar open={!!customize} tool={customize?.tool ?? null} warehouse={warehouse} onOpen={() => { setCustomize({ tool: null }); sfx.click(); }} onTool={(t) => setCustomize({ tool: t })} onClose={() => setCustomize(null)} />;
+      })()}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
       {menuOpen && <SimMenu influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
