@@ -4000,5 +4000,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v51.0",
+    "date": "2026-12-17",
+    "commitHash": "d4c02c5a73dcb44153cfd43de1ef6dbd4e2a4e35",
+    "changes": [
+      "SALARYMAN: ground uses low round marks on a lighter surface (less Matrix)"
+    ]
   }
 ]

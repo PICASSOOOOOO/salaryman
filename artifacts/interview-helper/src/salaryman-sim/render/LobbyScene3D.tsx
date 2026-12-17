@@ -123,7 +123,7 @@ export const asciiShader = {
         }
         float joint = 1.0 - smoothstep(0.04, 0.16, f2 - f1);
         float stone = 0.2 + sid * 0.45 + n * 0.35;
-        gi = t < 0.02 ? 0.0 : clamp(floor((0.12 + t * 0.45 + stone * 0.35 + grain * 0.45 + rel * 0.3) * 6.0 * (1.0 - joint * 0.8)), 1.0, 6.0);
+        gi = t < 0.005 ? 0.0 : clamp(floor((0.12 + t * 0.45 + stone * 0.35 + grain * 0.45 + rel * 0.3) * 6.0 * (1.0 - joint * 0.8)), 1.0, 6.0);
         // less Matrix (user, Dec 17: "looks dope but too matrix"): the ground never uses the tall, thin strokes
         // (: ; i ! 1) that line up into falling-code columns; only low, round and flat marks: . , - ~ = +
         gi = gi < 1.5 ? 1.0 : gi < 2.5 ? 2.0 : gi < 3.5 ? 5.0 : gi < 4.5 ? 6.0 : gi < 5.5 ? 8.0 : 7.0;
@@ -154,7 +154,7 @@ export const asciiShader = {
         occ += clamp((d - ld(cuv - vec2(o.x * 2.0, 0.0))) * 0.35, 0.0, 1.0);
         occ += clamp((d - ld(cuv + vec2(0.0, o.y * 2.0))) * 0.35, 0.0, 1.0);
         occ += clamp((d - ld(cuv - vec2(0.0, o.y * 2.0))) * 0.35, 0.0, 1.0);
-        ao = 1.0 - min(occ * 0.22, 0.55) * detail;
+        ao = 1.0 - min(occ * 0.14, 0.3) * detail;
       }
       // 3) glints: the brightest points (chrome, glass, lamps) catch the light now and then with a star
       float hb = hsh(id + floor(time * 2.5));
@@ -1043,7 +1043,7 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const lR = mkLeg(1);
   if (look.skirt) mk(new THREE.CylinderGeometry(0.22, 0.3, 0.38, 12), suit, 0, 0.92, 0, g).scale.z = 0.78;
 
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6 }));
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), new THREE.MeshBasicMaterial({ color: 0x1a0e08, transparent: true, opacity: 0.28 })); // soft warm contact shadow, not a black hole
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.01;
   g.add(shadow);
@@ -1214,7 +1214,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     keyLight.shadow.camera.top = 16; keyLight.shadow.camera.bottom = -16;
     keyLight.shadow.camera.near = 1; keyLight.shadow.camera.far = 40;
     keyLight.shadow.bias = -0.0008;
-    keyLight.shadow.radius = 4;
+    keyLight.shadow.radius = 9; // soft-edged shadows (user, Dec 17: "our issue is shadows")
     scene.add(keyLight, keyLight.target);
     // a second fixture throws a second, fainter shadow in another direction, like a real room with several lights
     // (phones keep one shadow-casting light for speed)
@@ -1976,8 +1976,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const care = propsRef.current.care ?? 1;
         const dim = 0.55 + 0.45 * Math.max(0, Math.min(1, care));
         // low fill: the lighting objects light the space, with shadow and darkness between them (user, Dec 17)
-        ambient.intensity = 0.7 * lift * dim;
-        hemi.intensity = 0.45 * lift * dim;
+        // shadows read as soft, warm shade with the ground still visible in them, never black pits
+        // (user, Dec 17: "I think our issue is shadows")
+        ambient.intensity = 1.1 * lift * dim;
+        hemi.intensity = 0.85 * lift * dim;
         const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
         const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
         neonA.intensity = 90 * neon * flick;
