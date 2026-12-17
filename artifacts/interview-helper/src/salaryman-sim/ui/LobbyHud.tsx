@@ -1,3 +1,4 @@
+import { artHouseImage, logoSeed } from "../data/art-house";
 import { atMarket } from "../data/pablo-corp";
 import { jobById, jobTakenBy, jobsOnBoard, msLeft, type ActiveJob } from "../data/jobs";
 import { CATALOG } from "../data/build";
@@ -649,11 +650,9 @@ export function LobbyHud({
                     )) : <p className="text-[11px] text-[#a8864f]">NO REGISTERED BUSINESS YET. REGISTER ONE AS AN ORG IN THE OFFICE.</p>}
                     <div className="flex items-center gap-2 pt-1 text-[11px] text-[#e8cfa0]">
                       <span>LOGO</span>
-                      {ownLogoImage ? <img src={ownLogoImage} alt="" className="h-8 w-8 object-cover" /> : ownLogo && (
-                        <span className="inline-flex h-8 w-8 items-center justify-center text-sm" style={{ background: ownLogo.bg, border: `2px solid ${ownLogo.fg}`, color: ownLogo.fg, borderRadius: ownLogo.shape === "circle" || ownLogo.shape === "ring" ? "50%" : 2 }}>{ownLogo.glyph}</span>
-                      )}
+                      {ownLogoImage ? <img src={ownLogoImage} alt="" className="h-8 w-8 object-cover" /> : ownLogo && <img src={artHouseImage(ownSuiteName ?? "SUITE", logoSeed(ownLogo), 64)} alt="" className="h-8 w-8" />}
                     </div>
-                    {onRerollLogo ? <InlineAction testId="button-logo-generate" onClick={() => onRerollLogo?.()}>GENERATE A NEW LOGO</InlineAction> : <p className="text-[11px] text-[#a8864f]">NEW LOGOS ARE DESIGNED AT ART HOUSE IN THE LOBBY · OR UPLOAD YOUR OWN</p>}
+                    {onRerollLogo ? <InlineAction testId="button-logo-generate" onClick={() => onRerollLogo?.()}>GENERATE A NEW LOGO</InlineAction> : <p className="text-[11px] text-[#a8864f]">NEW LOGOS ARE DESIGNED AT PIGMENT IN THE LOBBY · OR UPLOAD YOUR OWN</p>}
                     <label className="block cursor-pointer px-2 py-1 text-center text-[11px] tracking-[0.12em]" style={{ background: "#000", border: "1px solid #ffb347", color: "#ffb347" }} data-testid="button-logo-upload">
                       UPLOAD YOUR OWN LOGO
                       <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => {

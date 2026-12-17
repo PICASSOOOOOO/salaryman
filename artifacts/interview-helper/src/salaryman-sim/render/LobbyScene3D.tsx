@@ -10,6 +10,7 @@ import { brandOf } from "../data/brands";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { paintFloor } from "../data/floor-styles";
+import { artHouseImage, logoSeed, paintArtHouse } from "../data/art-house";
 import { QUALITY, getLook, getPaintMix, getQuality, perf } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
@@ -421,20 +422,8 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
       c2.strokeStyle = hex; c2.lineWidth = 5; c2.strokeRect(4, 4, 504, 88);
       c2.fillStyle = hex; c2.textAlign = "center"; c2.textBaseline = "middle";
       // the logo mark on the left, the brand name beside it
-      const L = brand.logo, lx = 50, ly = 48, lr = 34;
-      c2.save();
-      c2.fillStyle = L.bg; c2.strokeStyle = L.fg; c2.lineWidth = 4;
-      c2.beginPath();
-      if (L.shape === "circle" || L.shape === "ring") c2.arc(lx, ly, lr, 0, Math.PI * 2);
-      else if (L.shape === "diamond") { c2.moveTo(lx, ly - lr); c2.lineTo(lx + lr, ly); c2.lineTo(lx, ly + lr); c2.lineTo(lx - lr, ly); c2.closePath(); }
-      else if (L.shape === "hex") { for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + Math.PI / 6; c2.lineTo(lx + Math.cos(a) * lr, ly + Math.sin(a) * lr); } c2.closePath(); }
-      else if (L.shape === "triangle") { c2.moveTo(lx, ly - lr); c2.lineTo(lx + lr, ly + lr * 0.8); c2.lineTo(lx - lr, ly + lr * 0.8); c2.closePath(); }
-      else c2.rect(lx - lr, ly - lr, lr * 2, lr * 2);
-      c2.fill(); c2.stroke();
-      if (L.shape === "ring") { c2.beginPath(); c2.arc(lx, ly, lr - 9, 0, Math.PI * 2); c2.stroke(); }
-      c2.fillStyle = L.fg; c2.font = `bold ${L.glyph.length > 1 ? 26 : 34}px monospace`; c2.textAlign = "center"; c2.textBaseline = "middle";
-      c2.fillText(L.glyph, lx, ly + 2);
-      c2.restore();
+      // the logo mark on the left, in the art-house style every generated logo shares (user, Dec 17)
+      paintArtHouse(c2, 16, 14, 68, name, 0);
       let size = 50; c2.font = `bold ${size}px monospace`;
       while (c2.measureText(name).width > 400 && size > 18) { size -= 3; c2.font = `bold ${size}px monospace`; }
       c2.shadowColor = hex; c2.shadowBlur = 12; c2.textAlign = "center"; c2.fillText(name, 300, 50);
@@ -1127,7 +1116,6 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const ownSignEl = document.createElement("div");
     ownSignEl.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;gap:6px;padding:3px 8px 3px 4px;background:#05060a;border:1.5px solid #ffb347;border-radius:3px;font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:#ffb347;box-shadow:0 0 12px #ffb34766;will-change:transform";
     host.appendChild(ownSignEl);
-    const SHAPE_CSS: Record<string, string> = { circle: "border-radius:50%", ring: "border-radius:50%;background:transparent!important", diamond: "transform:rotate(45deg) scale(.8)", hex: "clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)", square: "border-radius:2px", triangle: "clip-path:polygon(50% 0,100% 100%,0 100%)" };
     const signTag = (id: string, key: string) => {
       let el = signTags.get(id);
       if (el) return el;
@@ -1136,10 +1124,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const lg = brand.logo;
       el = document.createElement("div");
       el.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;gap:6px;padding:3px 8px 3px 4px;background:#05060a;border:1.5px solid ${lg.fg};border-radius:3px;font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:${lg.fg};box-shadow:0 0 10px ${lg.fg}55;will-change:transform`;
-      const mark = document.createElement("span");
-      mark.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:${lg.bg};border:1.5px solid ${lg.fg};color:${lg.fg};font-size:10px;${SHAPE_CSS[lg.shape] ?? ""}`;
-      const g = document.createElement("span"); g.textContent = lg.glyph; if (lg.shape === "diamond") g.style.transform = "rotate(-45deg)";
-      mark.appendChild(g);
+      const mark = document.createElement("img"); mark.src = artHouseImage(brand.name, 0, 36); mark.alt = ""; mark.style.cssText = "width:18px;height:18px;border-radius:2px";
       const nm = document.createElement("span"); nm.textContent = brand.name;
       el.append(mark, nm);
       host.appendChild(el);
@@ -1951,10 +1936,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
                 const im = document.createElement("img"); im.src = os.image; im.alt = ""; im.style.cssText = "width:18px;height:18px;object-fit:cover;border-radius:2px";
                 el.appendChild(im);
               } else {
-                const mark = document.createElement("span");
-                mark.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:${lg.bg};border:1.5px solid ${lg.fg};color:${lg.fg};font-size:10px;${SHAPE_CSS[lg.shape] ?? ""}`;
-                const g = document.createElement("span"); g.textContent = lg.glyph; if (lg.shape === "diamond") g.style.transform = "rotate(-45deg)";
-                mark.appendChild(g); el.appendChild(mark);
+                const mark = document.createElement("img"); mark.src = artHouseImage(os.name, logoSeed(lg), 36); mark.alt = ""; mark.style.cssText = "width:18px;height:18px;border-radius:2px";
+                el.appendChild(mark);
               }
               const nm = document.createElement("span"); nm.textContent = os.name; el.appendChild(nm);
             }

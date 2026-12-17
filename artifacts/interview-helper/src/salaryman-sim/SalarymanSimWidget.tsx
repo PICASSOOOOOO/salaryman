@@ -2579,7 +2579,7 @@ function SalarymanSimWorld() {
       });
       return;
     }
-    // ART HOUSE designs logos for suites (user, Dec 17: "a shop ... should be able to make logos for fiat"): no suite, no sale
+    // PIGMENT designs logos for suites (user, Dec 17: "a shop ... should be able to make logos for fiat"): no suite, no sale
     if (it.use === "logo" && !leaseRef.current) { sfx.deny(); flash("A LOGO NEEDS A SUITE · SHADOW SPACE HAS LISTINGS"); return; }
     if (!spend(Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName))))) return;
     sfx.coin();
@@ -2588,7 +2588,7 @@ function SalarymanSimWorld() {
       const [kind, arg] = (it.use ?? "").split(":");
       if (kind === "night") { voucherRef.current = (voucherRef.current ?? 0) + Number(arg); setVoucherDays(voucherRef.current); flash(`${it.name} · ${voucherRef.current} NIGHTS · SLEEP IN ANY FREE BUNK`); }
       else if (kind === "xp") { setXp((x) => x + Number(arg)); flash(`${it.name} · +${arg} XP`); }
-      else if (kind === "logo") { setLease((l) => (l ? { ...l, logo: generateLogo(l.name ?? "SUITE", 1 + Math.floor(Math.random() * 99999)), logoImage: undefined } : l)); flash("ART HOUSE DESIGNED A NEW LOGO · IT IS UP OVER YOUR DOOR"); }
+      else if (kind === "logo") { setLease((l) => (l ? { ...l, logo: generateLogo(l.name ?? "SUITE", 1 + Math.floor(Math.random() * 99999)), logoImage: undefined } : l)); flash("PIGMENT DESIGNED A NEW ART-HOUSE LOGO · IT IS UP OVER YOUR DOOR"); }
       else if (kind === "focus") { buffRef.current.focus = Math.max(Date.now(), buffRef.current.focus ?? 0) + Number(arg) * 60_000; flash(`${it.name} · FOCUS`); }
       else flash(`${it.name} · ${it.note}`);
       return;
