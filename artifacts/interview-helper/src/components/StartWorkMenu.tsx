@@ -102,7 +102,6 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
         id: feature.id,
         path: feature.path,
         label: feature.label,
-        hint: selectedWidgetGroup.label,
         icon: feature.icon,
       }))
     : [
