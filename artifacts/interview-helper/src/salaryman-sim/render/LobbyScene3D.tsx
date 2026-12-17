@@ -10,7 +10,7 @@ import { brandOf } from "../data/brands";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { paintFloor } from "../data/floor-styles";
-import { getPaintMix, perf } from "../settings";
+import { QUALITY, getPaintMix, getQuality, perf } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { PLATE, glassFrontAt } from "../data/tower-floors";
@@ -944,15 +944,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    // phones (touch, no hover) get a lighter build of the same look (user, Dec 17: "optimize mobile")
-    const phone = typeof matchMedia === "function" && matchMedia("(pointer: coarse) and (hover: none)").matches;
+    // the same look on every device; quality comes from SETTINGS > GRAPHICS (AUTO starts at HIGH and steps down if slow)
+    const qNow = () => QUALITY[getQuality().q === "auto" ? "high" : (getQuality().q as "high")];
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1 : 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qNow().pr));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.9;
     // shadows from the ceiling lights: one shadow-casting key light hangs at the fixture nearest the player
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = phone ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
     (window as unknown as { __simGl?: THREE.WebGLInfo }).__simGl = renderer.info; // draw-call counts for the perf check
     renderer.domElement.style.display = "block";
@@ -1087,7 +1087,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     scene.add(floor);
     const keyLight = new THREE.DirectionalLight(0xffe0bb, 1.1);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(phone ? 512 : 1024, phone ? 512 : 1024);
+    keyLight.shadow.mapSize.set(qNow().shadow, qNow().shadow);
     keyLight.shadow.camera.left = -16; keyLight.shadow.camera.right = 16;
     keyLight.shadow.camera.top = 16; keyLight.shadow.camera.bottom = -16;
     keyLight.shadow.camera.near = 1; keyLight.shadow.camera.far = 40;
@@ -1261,11 +1261,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     let lightsDirty = true;
     let lastLightAt = 0;
     const sourcePool: THREE.PointLight[] = [];
-    if (bigFloor) for (let i = 0; i < (phone ? 6 : 12); i++) { const l = new THREE.PointLight(0xffcf8a, 0, 12, 1.6); scene.add(l); sourcePool.push(l); }
+    let liveLights = qNow().lights;
+    if (bigFloor) for (let i = 0; i < 12; i++) { const l = new THREE.PointLight(0xffcf8a, 0, 12, 1.6); scene.add(l); sourcePool.push(l); }
     const placeSources = (px: number, pz: number, now: number) => {
       if (!lightsDirty && now - lastLightAt < 250) return;
       lightsDirty = false; lastLightAt = now;
-      const near = lightSources.map((s2) => ({ s2, d: (s2.x - px) ** 2 + (s2.z - pz) ** 2 })).sort((a, b) => a.d - b.d).slice(0, sourcePool.length);
+      const near = lightSources.map((s2) => ({ s2, d: (s2.x - px) ** 2 + (s2.z - pz) ** 2 })).sort((a, b) => a.d - b.d).slice(0, Math.min(sourcePool.length, liveLights));
       sourcePool.forEach((l, k) => {
         const n = near[k];
         if (!n) { l.intensity = 0; return; }
@@ -1591,8 +1592,17 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     el.addEventListener("pointerup", onUp);
     el.addEventListener("pointercancel", onUp);
 
-    // the lit scene's size: half on desktop, less on phones; it steps down further if the frame rate stays low
-    let qScale = phone ? 0.4 : 0.5;
+    // the lit scene's size comes from the quality setting; on AUTO it steps down further if the frame rate stays low
+    let qScale = qNow().scale;
+    let qSeen = getQuality().v;
+    // a change in SETTINGS > GRAPHICS applies at once: size, sharpness, lights and shadow detail
+    const applyQuality = () => {
+      const q = qNow();
+      qScale = q.scale; liveLights = q.lights; lightsDirty = true;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
+      if (keyLight.shadow.mapSize.x !== q.shadow) { keyLight.shadow.mapSize.set(q.shadow, q.shadow); keyLight.shadow.map?.dispose(); keyLight.shadow.map = null as unknown as THREE.WebGLRenderTarget; }
+      resize();
+    };
     let slowChecks = 0;
     const resize = () => {
       const w = host.clientWidth || 1;
@@ -1605,7 +1615,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       target.setSize(Math.max(2, Math.floor(w * qScale)), Math.max(2, Math.floor(h * qScale)));
       shader.uniforms.res.value.set(w * pr, h * pr);
       shader.uniforms.paint.value = getPaintMix();
-      shader.uniforms.cell.value = (w < 600 ? 6 : CELL) * pr;
+      shader.uniforms.cell.value = CELL * pr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
@@ -1625,7 +1635,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       if (now - fpsAt >= 500) {
         perf.fps = Math.round((fpsFrames * 1000) / (now - fpsAt)); fpsFrames = 0; fpsAt = now;
         // adaptive quality: four slow checks in a row (2 s under 30 fps, tab visible) drop the scene size a step, never back up mid-session
-        if (!document.hidden && perf.fps < 30) slowChecks++; else slowChecks = 0;
+        if (getQuality().v !== qSeen) { qSeen = getQuality().v; applyQuality(); }
+        if (!document.hidden && perf.fps < 30 && getQuality().q === "auto") slowChecks++; else slowChecks = 0;
         if (slowChecks >= 4 && qScale > 0.28) { qScale = Math.max(0.28, qScale - 0.06); slowChecks = 0; resize(); }
       }
       const dt = Math.min(0.05, (now - last) / 1000);

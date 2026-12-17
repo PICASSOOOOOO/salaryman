@@ -190,6 +190,12 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
                   <button key={label} type="button" data-testid={`button-menu-gfx-${label.toLowerCase()}`} className={btn} style={seg(settings.paint === i)} onClick={() => onChange({ ...settings, paint: i as PaintLevel })}>{label}</button>
                 ))}
               </div>
+              <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">QUALITY</div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(["auto", "high", "medium", "low"] as const).map((q) => (
+                  <button key={q} type="button" data-testid={`button-menu-quality-${q}`} className={btn} style={seg(settings.quality === q)} onClick={() => onChange({ ...settings, quality: q })}>{q.toUpperCase()}</button>
+                ))}
+              </div>
               <button type="button" data-testid="button-menu-fps" className={btn} style={seg(settings.fps)} onClick={() => onChange({ ...settings, fps: !settings.fps })}><span>FPS METER {settings.fps ? "ON" : "OFF"}</span></button>
             </div>
             <div className="space-y-1" data-testid="panel-menu-controls">

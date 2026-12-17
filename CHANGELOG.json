@@ -3920,5 +3920,13 @@
     "changes": [
       "SALARYMAN: deals between players (loans and investments on the city server)"
     ]
+  },
+  {
+    "version": "v50.0",
+    "date": "2026-12-17",
+    "commitHash": "1793dfc1fa5f4728f3f219e3763b314c98ae233e",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
