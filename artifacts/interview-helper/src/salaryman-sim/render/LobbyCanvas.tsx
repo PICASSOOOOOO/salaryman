@@ -67,6 +67,8 @@ export type LobbyCanvasProps = {
   watch?: { x: number; y: number } | null;
   /** The marked destination on this floor: a magenta beacon over it, pinned to the screen edge when it is off screen. */
   waypoint?: { x: number; y: number; label: string } | null;
+  /** the player's own suite: a lit sign with the name they gave it, over its door */
+  ownSign?: { x: number; y: number; name: string } | null;
   className?: string;
   ariaLabel?: string;
 };

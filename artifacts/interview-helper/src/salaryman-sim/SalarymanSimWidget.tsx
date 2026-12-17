@@ -597,6 +597,13 @@ export default function SalarymanSimWidget() {
   lockRef.current = lockUntil;
   const [lease, setLease] = useState<Lease | null>(saved?.lease ?? null);
   ownSuite = lease ? { slotId: lease.slotId, name: lease.name } : null;
+  // where your suite's door is on this floor (the middle of its sliding glass), for its lit sign
+  const ownSignAt = useMemo(() => {
+    if (!lease || lease.slotId.slice(0, 2) !== floorId || !floor) return null;
+    const doors = floor.props.filter((p) => p.id.startsWith(`slide-${lease.slotId}-`));
+    if (!doors.length) return null;
+    return { x: Math.round(doors.reduce((a, d) => a + d.x, 0) / doors.length), y: Math.round(doors.reduce((a, d) => a + d.y, 0) / doors.length), name: lease.name ?? "YOUR SUITE" };
+  }, [lease, floorId, floor]);
   const [job, setJob] = useState<ActiveJob | null>(saved?.job ?? null);
   const jobRef = useRef<ActiveJob | null>(null);
   jobRef.current = job;
@@ -2342,6 +2349,7 @@ export default function SalarymanSimWidget() {
           focusRect={cabin}
           watch={watch}
           waypoint={waypoint && waypoint.floorId === floorId ? { x: waypoint.x, y: waypoint.y, label: waypoint.shop } : null}
+          ownSign={ownSignAt}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={snapshot?.npcs ?? []}

@@ -819,6 +819,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     beaconArrow.style.cssText = "font-size:18px;line-height:18px";
     beacon.append(beaconText, beaconArrow);
     host.appendChild(beacon);
+    const ownSignEl = document.createElement("div");
+    ownSignEl.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;padding:3px 9px;background:#05060a;border:1.5px solid #ffb347;border-radius:3px;font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:#ffb347;box-shadow:0 0 12px #ffb34766;will-change:transform";
+    host.appendChild(ownSignEl);
     const SHAPE_CSS: Record<string, string> = { circle: "border-radius:50%", ring: "border-radius:50%;background:transparent!important", diamond: "transform:rotate(45deg) scale(.8)", hex: "clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)", square: "border-radius:2px", triangle: "clip-path:polygon(50% 0,100% 100%,0 100%)" };
     const signTag = (id: string, key: string) => {
       let el = signTags.get(id);
@@ -1469,6 +1472,17 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           if (on) el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-50%) scale(${sc})`;
         }
         for (const [id, el] of signTags) if (!propMeshes.has(id)) { el.remove(); signTags.delete(id); }
+        {
+          // your own suite: a gold sign with your name over the door (user, Dec 17: "can I name my business slot?")
+          const os = propsRef.current.ownSign;
+          if (os) {
+            tagV.set(os.x + 0.5, 3.9, os.y + 0.5).project(camera);
+            const on = tagV.z < 1 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1 && Math.hypot(os.x - camC.x, os.y - camC.z) < 70;
+            ownSignEl.textContent = `★ ${os.name}`;
+            ownSignEl.style.display = on ? "flex" : "none";
+            if (on) ownSignEl.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-50%) scale(${sc})`;
+          } else ownSignEl.style.display = "none";
+        }
         {
           const wp = propsRef.current.waypoint;
           if (wp) {
