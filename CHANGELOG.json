@@ -3648,5 +3648,13 @@
     "changes": [
       "SALARYMAN: B1 couriers restock the shelves of each shop they reach"
     ]
+  },
+  {
+    "version": "v46.6",
+    "date": "2026-12-17",
+    "commitHash": "d709a3a8536c12fe147b778b80b1e467ece4026a",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

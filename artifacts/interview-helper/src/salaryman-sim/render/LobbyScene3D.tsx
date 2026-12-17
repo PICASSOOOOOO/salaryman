@@ -95,10 +95,15 @@ export const asciiShader = {
         float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
         float lN = dot(texture2D(tScene, cuv + vec2(o.x, 0.0)).rgb + texture2D(tScene, cuv + vec2(0.0, o.y)).rgb, vec3(0.1495, 0.2935, 0.057));
         float detail = abs(l - lN);
-        float tt = t > 0.0 ? t * 0.5 + (h - 0.5) * 0.16 + detail * 2.4 : 0.0;
+        // light drives the letters: lit floor stays in the quiet middle of the ramp, shadow thins it right down, so a
+        // person's shadow on the floor (and the shaded side of a body) reads as sparser, darker type
+        // things standing up (a depth step to a neighbour) get the bright, dense letters; a shadow on flat floor does not,
+        // it just thins and darkens the type
+        float obj = clamp(edge * 25.0, 0.0, 1.0);
+        float tt = t > 0.0 ? pow(t, 1.5) * 0.62 + (h - 0.5) * 0.14 + detail * 2.2 * max(obj, 0.12) : 0.0;
         gi = floor(clamp(tt, 0.0, 0.999) * nRamp);
         // flat surfaces get quiet letters close to their own colour; people and objects (detail) get the bright ones
-        col = mix(c * 1.35, c * 2.3 + 0.02, clamp(detail * 10.0 + (1.0 - t) * 0.6, 0.0, 1.0));
+        col = mix(c * 1.6, c * 2.3 + 0.02, clamp(detail * 10.0 * obj + obj * 0.5, 0.0, 1.0));
       }
       vec2 f = fract(px / cell);
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
@@ -776,7 +781,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     renderer.toneMappingExposure = 1.9;
     // shadows from the ceiling lights: one shadow-casting key light hangs at the fixture nearest the player
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
     (window as unknown as { __simGl?: THREE.WebGLInfo }).__simGl = renderer.info; // draw-call counts for the perf check
     renderer.domElement.style.display = "block";
@@ -864,9 +869,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     floor.position.set(W / 2, 0, H / 2);
     floor.receiveShadow = true;
     scene.add(floor);
-    const keyLight = new THREE.DirectionalLight(0xfff2dd, 1.6);
+    const keyLight = new THREE.DirectionalLight(0xfff2dd, 2.9);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(512, 512);
+    keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.left = -16; keyLight.shadow.camera.right = 16;
     keyLight.shadow.camera.top = 16; keyLight.shadow.camera.bottom = -16;
     keyLight.shadow.camera.near = 1; keyLight.shadow.camera.far = 40;
@@ -985,8 +990,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     }
 
     const lift = propsRef.current.bright ? 3.4 : 1.6;
-    const ambient = new THREE.AmbientLight(0x6a7088, 2.4 * lift);
-    const hemi = new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.4 * lift);
+    const ambient = new THREE.AmbientLight(0x6a7088, 1.25 * lift); // low fill so the key light casts real shadows (user, Dec 17)
+    const hemi = new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.0 * lift);
     scene.add(ambient, hemi);
     // neon that rings out when the building is neglected: magenta and cyan lights that follow the player and flicker
     const neonA = new THREE.PointLight(0xff2fd0, 0, 40, 1.2);
@@ -1410,7 +1415,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       {
         // the key light sits at the ceiling fixture nearest the player (fixtures every 10 tiles), so shadows fall away from it
         const fx = Math.round((pp.x - 5) / 10) * 10 + 5, fz = Math.round((pp.z - 5) / 10) * 10 + 5;
-        keyLight.position.set(fx, 16, fz - 4);
+        // low enough that shadows stretch across the floor (user, Dec 17: light should shape the ASCII, shadows on people
+        // and the floor as they walk by); eased so the shadows swing round as you pass under a fixture instead of snapping
+        const kw = Math.min(1, dt * 3);
+        keyLight.position.x += (fx - keyLight.position.x) * kw;
+        keyLight.position.z += (fz - 4 - keyLight.position.z) * kw;
+        keyLight.position.y = 7.5;
         keyLight.target.position.set(pp.x, 0, pp.z);
         // the next fixture over, on the other side of the player, gives the second shadow
         const ox = pp.x >= fx ? fx + 10 : fx - 10, oz = pp.z >= fz ? fz + 10 : fz - 10;
