@@ -67,7 +67,7 @@ describe("minimal global navigation", () => {
     expect(container.querySelector(".app-brand-name")?.textContent).toBe("SALARYMAN");
     expect(container.querySelector('[data-testid="app-brand-home"]')?.getAttribute("href")).toBe("/workspace");
     expect(container.querySelector('[data-testid="app-version-badge"]')?.textContent).toBe("ALPHA v24.7");
-    expect(container.querySelector('[data-testid="start-work-menu-trigger"]')?.textContent).toContain("START WORK");
+    expect(container.querySelector('[data-testid="start-work-menu-trigger"]')?.textContent).toContain("THE OFFICE");
     expect(container.querySelector('button[title="Notifications"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="workspace-navigation-menu"]')).toBeNull();
   });
@@ -132,7 +132,7 @@ describe("minimal global navigation", () => {
     expect(menu?.querySelector('.workspace-menu-link[href="/1999"]')?.textContent).toContain("1999");
     expect(menu?.querySelector('.workspace-menu-link[href="/business/autopilot"]')?.textContent).toContain("PABLO PRIME");
     expect(menu?.querySelector('.workspace-menu-link[href="/business/crm"]')?.textContent).toContain("CRM");
-    expect(menu?.querySelector('.workspace-menu-link[href="/platform"]')?.textContent).toContain("DEVELOPER SETTINGS");
+    expect(menu?.querySelector('.workspace-menu-link[href="/platform"]')).toBeNull();
     expect(menu?.querySelector('.workspace-menu-link[href="/pledge"]')).toBeNull();
     expect(menu?.querySelector('.workspace-menu-link[href="/business/marketplace"]')).toBeNull();
     expect(menu?.querySelector('.workspace-menu-link[href="/armory"]')).toBeNull();
