@@ -3,6 +3,7 @@ const path = require("path");
 
 const VERSION_FILE = path.resolve(__dirname, "VERSION");
 const RELEASE_STAGE_FILE = path.resolve(__dirname, "RELEASE_STAGE");
+const BETA_FROM_MAJOR = 100;
 const CHANGELOG_FILE = path.resolve(__dirname, "CHANGELOG.json");
 const CHANGELOG_MIRROR = path.resolve(__dirname, "artifacts/interview-helper/src/changelog.json");
 
@@ -42,6 +43,11 @@ function readReleaseStage() {
   if (!["ALPHA", "BETA"].includes(stage)) {
     throw new Error(`Invalid release stage "${stage}". Use ALPHA or BETA.`);
   }
+  // BETA begins at v100 (user, Dec 17, 2026: "mark beta at 100v"); until then the badge stays ALPHA
+  try {
+    const major = parseInt(String(readFileSync(path.resolve(__dirname, "VERSION"), "utf-8")).trim().split(".")[0], 10);
+    if (stage === "ALPHA" && major >= BETA_FROM_MAJOR) return "BETA";
+  } catch { /* no VERSION file: keep the stage as written */ }
   return stage;
 }
 
