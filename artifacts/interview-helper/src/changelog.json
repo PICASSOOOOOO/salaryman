@@ -3744,5 +3744,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v47.8",
+    "date": "2026-12-17",
+    "commitHash": "53223d988ff2a2ead5d7b305df59249414832927",
+    "changes": [
+      "SALARYMAN: deep shelves for food and drink, JUICE, soda and juice in VEND KING"
+    ]
   }
 ]

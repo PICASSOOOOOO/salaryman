@@ -45,11 +45,11 @@ export type LobbyPanel =
   | { type: "payphone"; title: string };
 
 const VENDING_ITEMS = [
-  { id: "water", label: "Water", price: 2 },
-  { id: "tea", label: "Tea", price: 3 },
-  { id: "snack", label: "Snack", price: 4 },
-  { id: "juice", label: "Juice", price: 4 },
-  { id: "soda", label: "Soda", price: 3 },
+  { id: "water", label: "Water", price: 20 },
+  { id: "tea", label: "Tea", price: 30 },
+  { id: "snack", label: "Snack", price: 40 },
+  { id: "juice", label: "Juice", price: 40 },
+  { id: "soda", label: "Soda", price: 30 },
 ] as const;
 
 type LobbyHudProps = {
