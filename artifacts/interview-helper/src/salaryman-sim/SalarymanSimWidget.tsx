@@ -88,7 +88,7 @@ import { householdOf } from "./data/households";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
-import { addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
+import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
@@ -497,6 +497,15 @@ export default function SalarymanSimWidget() {
       } else {
         const offense = rec.offenses + 1, fine = fineFor(offense);
         saveRecord({ ...rec, offenses: offense });
+        if (offense >= SENTENCE_FROM_OFFENSE) {
+          // no more fines: the stolen ƒ goes back, the fine is served on the crews
+          setCashFiat((c) => Math.max(0, c - amount));
+          const d = loadDetail();
+          saveDetail({ since: d?.since ?? Date.now(), lastWork: Date.now(), paid: d?.paid ?? 0, sentence: sentenceLeft(d) + fine });
+          sfx.deny();
+          openDialogue(current.key, { ...current.vars, verdict: `Offense number ${offense}. We're done taking your money. ƒ${amount} goes back, and you work off ƒ${fine} on the building crews: bins, dead lamps. I keep your elevator pass until it's done. Stairs are open.` }, "verdict");
+          return;
+        }
         const m = moneyRef.current;
         const bill = splitCharge(fine + amount, m.cash, m.bank);
         setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
@@ -1046,13 +1055,9 @@ export default function SalarymanSimWidget() {
               const day = dayOf(Date.now());
               setCare(careAt(day, addHours(day, BULB_HOURS)));
               setXp((x) => x + BULB_XP); sfx.click();
-              const d = loadDetail();
-              if (onDetail(d, Date.now()) && d && moneyRef.current.debt > 0) {
-                const off = Math.min(BULB_DEBT, moneyRef.current.debt), left = Math.max(0, moneyRef.current.debt - off);
-                setDebtFiat(left);
-                saveDetail(left > 0 ? { ...d, lastWork: Date.now(), paid: d.paid + off } : null);
-                flash(left > 0 ? `BULB IN · −ƒ${off} DEBT · ƒ${Math.ceil(left)} TO GO` : "BULB IN · DEBT CLEARED · YOU'RE OFF THE DETAIL");
-              } else { setCashFiat((c) => c + BULB_TIP); flash(`BULB IN · +ƒ${BULB_TIP} · +${BULB_XP} XP · THE HALL IS BRIGHTER`); }
+              const note = creditWorkRef.current?.(BULB_DEBT, "BULB IN");
+              if (note) flash(note);
+              else { setCashFiat((c) => c + BULB_TIP); flash(`BULB IN · +ƒ${BULB_TIP} · +${BULB_XP} XP · THE HALL IS BRIGHTER`); }
             } else if (target?.interaction === "cooler") {
               // free water: refill an empty bottle, or take a sip
               const pk = pocketRef.current;
@@ -1086,15 +1091,9 @@ export default function SalarymanSimWidget() {
                 setPocketItems({ ...pk, [k2]: null });
                 sfx.click();
                 if (item === TRASH_ITEM) {
-                  const d = loadDetail();
-                  if (onDetail(d, Date.now()) && d && moneyRef.current.debt > 0) {
-                    // on the crew: the piece goes against the debt at the crew rate
-                    const off = Math.min(CREW_RATE, moneyRef.current.debt);
-                    setDebtFiat(moneyRef.current.debt - off); setXp((x) => x + CLEANUP_XP);
-                    const left = Math.max(0, moneyRef.current.debt - off);
-                    saveDetail(left > 0 ? { ...d, lastWork: Date.now(), paid: d.paid + off } : null);
-                    flash(left > 0 ? `CREW · −ƒ${off} DEBT · ƒ${Math.ceil(left)} TO GO` : "CREW · DEBT CLEARED · YOU'RE OFF THE DETAIL");
-                  } else { setCashFiat((c) => c + CLEANUP_FIAT); setXp((x) => x + CLEANUP_XP); flash(`BINNED · +ƒ${CLEANUP_FIAT} · +${CLEANUP_XP} XP · THANKS FOR KEEPING IT CLEAN`); }
+                  const note = creditWorkRef.current?.(CREW_RATE, "CREW");
+                  if (note) { setXp((x) => x + CLEANUP_XP); flash(note); }
+                  else { setCashFiat((c) => c + CLEANUP_FIAT); setXp((x) => x + CLEANUP_XP); flash(`BINNED · +ƒ${CLEANUP_FIAT} · +${CLEANUP_XP} XP · THANKS FOR KEEPING IT CLEAN`); }
                 }
                 else flash(`${item} · THROWN AWAY`);
               }
@@ -1414,6 +1413,7 @@ export default function SalarymanSimWidget() {
     if (rideRef.current) return;
     const from = floorIdRef.current;
     if (to === from) return;
+    if (!stairs && sentenceLeft(loadDetail()) > 0) { sfx.deny(); flash(`SECURITY HAS YOUR ELEVATOR PASS · ƒ${Math.ceil(sentenceLeft(loadDetail()))} OF CREW WORK LEFT · BINS AND DEAD LAMPS`); return; }
     if (!stairs && (!elevatorsRun(powerRef.current, from) || !elevatorsRun(powerRef.current, to))) { sfx.deny(); flash("ELEVATORS DOWN · NO POWER · TAKE THE STAIRS"); return; }
     if (to.startsWith("B")) {
       flash(`${to} · UNDER CONSTRUCTION`);
@@ -1546,6 +1546,26 @@ export default function SalarymanSimWidget() {
     }, 15000);
     return () => window.clearInterval(t);
   }, []);
+  /** Crew work pays off a sentence first, then Banco Ombra debt on the detail; returns the notice, or null when off duty. */
+  const creditWork = useCallback((amount: number, what: string): string | null => {
+    const d = loadDetail();
+    if (!d || !onDetail(d, Date.now())) return null;
+    const owed = sentenceLeft(d);
+    if (owed > 0) {
+      const left = Math.max(0, owed - amount);
+      const next = { ...d, lastWork: Date.now(), paid: d.paid + Math.min(amount, owed), sentence: left };
+      saveDetail(left > 0 || moneyRef.current.debt > 0 ? next : null);
+      return left > 0 ? `${what} · SENTENCE −ƒ${Math.min(amount, owed)} · ƒ${Math.ceil(left)} TO SERVE` : `${what} · SENTENCE SERVED · SECURITY HANDS BACK YOUR ELEVATOR PASS`;
+    }
+    if (moneyRef.current.debt <= 0) { saveDetail(null); return null; }
+    const off = Math.min(amount, moneyRef.current.debt), left = Math.max(0, moneyRef.current.debt - off);
+    setDebtFiat(left);
+    saveDetail(left > 0 ? { ...d, lastWork: Date.now(), paid: d.paid + off } : null);
+    return left > 0 ? `${what} · −ƒ${off} DEBT · ƒ${Math.ceil(left)} TO GO` : `${what} · DEBT CLEARED · YOU'RE OFF THE DETAIL`;
+  }, []);
+
+  const creditWorkRef = useRef<typeof creditWork | null>(null);
+  creditWorkRef.current = creditWork;
   // picking pockets: sneak up and press F on anyone who is not behind a counter or in uniform
   const reportRef = useRef<Report | null>(null);
   const pickedRef = useRef<Set<string>>(new Set());

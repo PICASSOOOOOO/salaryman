@@ -18,4 +18,7 @@ describe("debt servitude", () => {
     expect(deadLamps(0.5, false)).toBe(6);
     expect(deadLamps(1, true)).toBe(4);
   });
+  it("a sentence never lapses", () => {
+    expect(onDetail({ since: 0, lastWork: 0, paid: 0, sentence: 100 }, DETAIL_LAPSE_MS * 5)).toBe(true);
+  });
 });

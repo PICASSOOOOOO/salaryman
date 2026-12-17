@@ -6,13 +6,17 @@ export const CREW_RATE = 15;               // ƒ off the debt per piece binned o
 export const DETAIL_LITTER_MS = 45_000;    // on detail the floors get dirty faster (there is always work)
 export const DETAIL_LAPSE_MS = 3_600_000;  // an hour without binning anything and the detail lapses (the agent returns)
 export const LABOR_KEY = "salaryman.sim.labor";
-export type Detail = { since: number; lastWork: number; paid: number };
+export type Detail = { since: number; lastWork: number; paid: number; /** ƒ of work still owed to society: a sentence, not a choice */ sentence?: number };
+// from the third theft offense security stops taking cash: the fine becomes a sentence served on the crews, and
+// security holds your elevator pass until it is worked off (the stairs stay open: it is not a cell)
+export const SENTENCE_FROM_OFFENSE = 3;
 
 export function loadDetail(): Detail | null {
   try { const d = JSON.parse(localStorage.getItem(LABOR_KEY) ?? "null"); return d && typeof d.since === "number" ? d : null; } catch { return null; }
 }
 export function saveDetail(d: Detail | null) { try { if (d) localStorage.setItem(LABOR_KEY, JSON.stringify(d)); else localStorage.removeItem(LABOR_KEY); } catch { /* private mode */ } }
-export const onDetail = (d: Detail | null, now: number) => !!d && now - d.lastWork < DETAIL_LAPSE_MS;
+export const onDetail = (d: Detail | null, now: number) => !!d && ((d.sentence ?? 0) > 0 || now - d.lastWork < DETAIL_LAPSE_MS);
+export const sentenceLeft = (d: Detail | null) => Math.max(0, d?.sentence ?? 0);
 
 // a record draws the collectors: they come back sooner and swing more readily with every offense on file
 export const returnAfterMs = (baseMs: number, offenses: number) => Math.round(baseMs / (1 + Math.max(0, offenses)));
