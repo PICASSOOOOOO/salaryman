@@ -155,24 +155,68 @@ function rugTexture(color: string): THREE.Texture {
   const hit = rugCache.get(color);
   if (hit) return hit;
   const [field, trim, dark] = RUG_COLORS[color] ?? RUG_COLORS.garnet;
-  const cv = document.createElement("canvas"); cv.width = 128; cv.height = 96;
+  // a Persian rug (user, Dec 17): fringe, layered borders with a running vine, a lobed central medallion, corner
+  // spandrels, scattered boteh (paisley) and palmettes, and abrash, the hand-dyed banding of real wool
+  const W2 = 256, H2 = 192;
+  const cv = document.createElement("canvas"); cv.width = W2; cv.height = H2;
   const c = cv.getContext("2d")!;
-  c.fillStyle = trim; c.fillRect(0, 0, 128, 96);
-  c.fillStyle = dark; c.fillRect(5, 5, 118, 86);
-  c.fillStyle = field; c.fillRect(9, 9, 110, 78);
-  c.fillStyle = trim;
-  // organic motifs (user, Dec 17: "no geometric patterns"): curling tendrils and seed-like cells, never a grid
-  let seed = 0; for (const ch of color) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  let seed = 7; for (const ch of color) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  c.strokeStyle = trim; c.lineWidth = 2; c.lineCap = "round";
-  for (let i = 0; i < 7; i++) {
-    let x = 14 + rnd() * 100, y = 14 + rnd() * 68, a = rnd() * Math.PI * 2;
-    c.beginPath(); c.moveTo(x, y);
-    for (let s = 0; s < 22; s++) { a += (rnd() - 0.5) * 0.9 + 0.12; x = Math.max(11, Math.min(117, x + Math.cos(a) * 4)); y = Math.max(11, Math.min(85, y + Math.sin(a) * 4)); c.lineTo(x, y); }
-    c.stroke();
+  const ivory = "#e9dcc0";
+  // fringe at the short ends
+  c.fillStyle = "#d8cdb4"; c.fillRect(0, 0, W2, H2);
+  c.strokeStyle = "#bfb294"; c.lineWidth = 1;
+  for (let y = 2; y < H2; y += 3) { c.beginPath(); c.moveTo(0, y); c.lineTo(8, y + (rnd() - 0.5) * 2); c.moveTo(W2, y); c.lineTo(W2 - 8, y + (rnd() - 0.5) * 2); c.stroke(); }
+  const x0 = 8, x1 = W2 - 8;
+  // borders: outer guard, main border, inner guard
+  c.fillStyle = dark; c.fillRect(x0, 0, x1 - x0, H2);
+  c.fillStyle = trim; c.fillRect(x0 + 4, 4, x1 - x0 - 8, H2 - 8);
+  c.fillStyle = dark; c.fillRect(x0 + 18, 18, x1 - x0 - 36, H2 - 36);
+  c.fillStyle = field; c.fillRect(x0 + 21, 21, x1 - x0 - 42, H2 - 42);
+  // running vine with rosettes in the main border
+  c.strokeStyle = dark; c.lineWidth = 1.5;
+  const vine = (ax: number, ay: number, bx: number, by: number) => {
+    const n = Math.round(Math.hypot(bx - ax, by - ay) / 14);
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n, t1 = (i + 1) / n;
+      const px = ax + (bx - ax) * t0, py = ay + (by - ay) * t0, qx = ax + (bx - ax) * t1, qy = ay + (by - ay) * t1;
+      const nx = -(by - ay), ny = bx - ax, nl = Math.hypot(nx, ny) || 1, sgn = i % 2 ? 1 : -1;
+      c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo((px + qx) / 2 + (nx / nl) * 4 * sgn, (py + qy) / 2 + (ny / nl) * 4 * sgn, qx, qy); c.stroke();
+      c.fillStyle = i % 2 ? ivory : dark; c.beginPath(); c.arc(px, py, 2.2, 0, Math.PI * 2); c.fill();
+    }
+  };
+  vine(x0 + 11, 11, x1 - 11, 11); vine(x0 + 11, H2 - 11, x1 - 11, H2 - 11); vine(x0 + 11, 11, x0 + 11, H2 - 11); vine(x1 - 11, 11, x1 - 11, H2 - 11);
+  const cx = W2 / 2, cy = H2 / 2;
+  // boteh (paisley) and small palmettes scattered over the field
+  const boteh = (x: number, y: number, r: number, rot: number, fill: string) => {
+    c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = fill;
+    c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.moveTo(r, 0); c.quadraticCurveTo(r * 1.2, -r * 2.2, -r * 0.2, -r * 2.6); c.quadraticCurveTo(r * 0.2, -r * 1.2, -r, 0); c.fill();
+    c.fillStyle = dark; c.beginPath(); c.arc(0, 0, r * 0.4, 0, Math.PI * 2); c.fill(); c.restore();
+  };
+  for (let i = 0; i < 26; i++) {
+    const x = x0 + 30 + rnd() * (x1 - x0 - 60), y = 30 + rnd() * (H2 - 60);
+    if (Math.hypot((x - cx) / 62, (y - cy) / 44) < 1.05) continue;
+    if (rnd() < 0.55) boteh(x, y, 3 + rnd() * 2, rnd() * Math.PI * 2, rnd() < 0.5 ? trim : ivory);
+    else { c.fillStyle = trim; for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; c.beginPath(); c.ellipse(x + Math.cos(a) * 3, y + Math.sin(a) * 3, 2.6, 1.3, a, 0, Math.PI * 2); c.fill(); } c.fillStyle = dark; c.beginPath(); c.arc(x, y, 1.4, 0, Math.PI * 2); c.fill(); }
   }
-  c.fillStyle = trim;
-  for (let i = 0; i < 14; i++) { c.beginPath(); c.ellipse(14 + rnd() * 100, 14 + rnd() * 68, 2 + rnd() * 4, 1.5 + rnd() * 2.5, rnd() * Math.PI, 0, Math.PI * 2); c.fill(); }
+  // corner spandrels: quarter medallions
+  for (const [qx, qy] of [[x0 + 21, 21], [x1 - 21, 21], [x0 + 21, H2 - 21], [x1 - 21, H2 - 21]]) {
+    c.fillStyle = dark; c.beginPath(); c.ellipse(qx, qy, 30, 22, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = trim; c.beginPath(); c.ellipse(qx, qy, 24, 17, 0, 0, Math.PI * 2); c.fill();
+  }
+  c.fillStyle = field; c.fillRect(0, 0, 0, 0);
+  // central medallion: lobed rings with pendants top and bottom
+  const lobed = (rx: number, ry: number, lobes: number, depth: number, fill: string) => {
+    c.fillStyle = fill; c.beginPath();
+    for (let i = 0; i <= 120; i++) { const a = (i / 120) * Math.PI * 2; const k = 1 + depth * Math.cos(a * lobes); const x = cx + Math.cos(a) * rx * k, y = cy + Math.sin(a) * ry * k; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+    c.fill();
+  };
+  c.fillStyle = dark; for (const dy of [-1, 1]) { c.beginPath(); c.ellipse(cx, cy + dy * 46, 10, 7, 0, 0, Math.PI * 2); c.fill(); }
+  lobed(58, 40, 12, 0.08, dark); lobed(52, 35, 12, 0.08, trim); lobed(40, 27, 8, 0.1, ivory); lobed(30, 20, 8, 0.12, field); lobed(16, 11, 6, 0.15, trim);
+  c.fillStyle = dark; c.beginPath(); c.arc(cx, cy, 4, 0, Math.PI * 2); c.fill();
+  // abrash: soft horizontal bands where each batch of wool took the dye a little differently, plus wear
+  for (let y = 0; y < H2; y += 6 + Math.floor(rnd() * 10)) { c.fillStyle = `rgba(${rnd() < 0.5 ? "0,0,0" : "255,240,220"},${0.03 + rnd() * 0.05})`; c.fillRect(8, y, W2 - 16, 4 + rnd() * 10); }
+  for (let i = 0; i < 18; i++) { const x = 20 + rnd() * (W2 - 40), y = 20 + rnd() * (H2 - 40), r = 6 + rnd() * 18; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, "rgba(255,245,225,0.10)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
   const t = new THREE.CanvasTexture(cv);
   rugCache.set(color, t);
   return t;
@@ -899,26 +943,43 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke();
         }
       }
-      // organic wear over any pattern (user, Dec 17: "more biometric"): soft mottling and faint branching veins
+      // a real, imperfect floor (user, Dec 17): uneven tone, scuffs where people walk, stains, chips, dust and dirty grout
       {
         let sd = 12345;
         const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
-        for (let i = 0; i < 60; i++) {
-          const x = rnd() * 512, y = rnd() * 512, r = 20 + rnd() * 70;
+        // uneven tone: big soft blotches, lighter and darker
+        for (let i = 0; i < 70; i++) {
+          const x = rnd() * 512, y = rnd() * 512, r = 30 + rnd() * 90;
           const gr = g.createRadialGradient(x, y, 0, x, y, r);
-          const dark = rnd() < 0.5;
-          gr.addColorStop(0, dark ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.07)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+          gr.addColorStop(0, rnd() < 0.55 ? `rgba(40,30,20,${0.05 + rnd() * 0.07})` : `rgba(255,250,240,${0.04 + rnd() * 0.05})`); gr.addColorStop(1, "rgba(0,0,0,0)");
           g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
         }
-        g.strokeStyle = "rgba(0,0,0,0.12)"; g.lineCap = "round";
-        const branch = (x: number, y: number, a: number, len: number, w: number) => {
-          if (len < 6 || w < 0.4) return;
-          g.lineWidth = w; g.beginPath(); g.moveTo(x, y);
-          for (let s = 0; s < len; s += 4) { a += (rnd() - 0.5) * 0.5; x += Math.cos(a) * 4; y += Math.sin(a) * 4; g.lineTo(x, y); }
+        // scuffs: short dark arcs from shoes and dragged chairs
+        g.lineCap = "round";
+        for (let i = 0; i < 90; i++) {
+          const x = rnd() * 512, y = rnd() * 512, a = rnd() * Math.PI * 2, len = 6 + rnd() * 26;
+          g.strokeStyle = `rgba(20,18,16,${0.08 + rnd() * 0.14})`; g.lineWidth = 0.6 + rnd() * 1.6;
+          g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.4) * len * 0.5, y + Math.sin(a + 0.4) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+        }
+        // stains: irregular rings, like a coffee cup or a mopped spill that dried
+        for (let i = 0; i < 9; i++) {
+          const x = rnd() * 512, y = rnd() * 512, r = 6 + rnd() * 20;
+          g.strokeStyle = `rgba(70,45,20,${0.10 + rnd() * 0.12})`; g.lineWidth = 1 + rnd() * 1.5;
+          g.beginPath();
+          for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 2; const rr = r * (0.85 + rnd() * 0.3); if (k) g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
           g.stroke();
-          branch(x, y, a + 0.6, len * 0.6, w * 0.7); branch(x, y, a - 0.5, len * 0.55, w * 0.7);
-        };
-        for (let i = 0; i < 5; i++) branch(rnd() * 512, rnd() * 512, rnd() * Math.PI * 2, 60 + rnd() * 80, 2);
+          g.fillStyle = `rgba(70,45,20,${0.03 + rnd() * 0.04})`; g.fill();
+        }
+        // chips and hairline cracks: short jagged lines
+        for (let i = 0; i < 14; i++) {
+          let x = rnd() * 512, y = rnd() * 512, a = rnd() * Math.PI * 2;
+          g.strokeStyle = `rgba(10,10,10,${0.18 + rnd() * 0.15})`; g.lineWidth = 0.7;
+          g.beginPath(); g.moveTo(x, y);
+          for (let k = 0; k < 3 + rnd() * 6; k++) { a += (rnd() - 0.5) * 1.4; x += Math.cos(a) * (3 + rnd() * 6); y += Math.sin(a) * (3 + rnd() * 6); g.lineTo(x, y); }
+          g.stroke();
+        }
+        // dust and grit
+        for (let i = 0; i < 1400; i++) { g.fillStyle = rnd() < 0.7 ? `rgba(0,0,0,${0.05 + rnd() * 0.12})` : `rgba(255,255,255,${0.05 + rnd() * 0.1})`; g.fillRect(rnd() * 512, rnd() * 512, 1, 1); }
       }
       const t = new THREE.CanvasTexture(c);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
