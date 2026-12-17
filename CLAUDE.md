@@ -10,7 +10,7 @@ salaryman.io, by Picasso AI LLC. Read this before every task.
   **Never show the letters "PU" or "PTU" anywhere on the site.**
 - Keep the version number in sync with deployments. Bump it with every update.
 - **Hold on PTU (user, Dec 16):** the illustrated/interactive ASCII-style functionality inside the other widgets is untested. It stays on PTU for testing and is not promoted to live yet. Everything else goes to live after PTU testing.
-- **We are in ALPHA** (user, Dec 17, 2026: "no, we are in alpha"): the badge stays ALPHA; **BETA starts at v100** (user: "mark beta at 100v"; automatic in `version-utils.cjs`, `BETA_FROM_MAJOR`). (Replaces "ALPHA runs through v50, v51 is BETA 1".) Push stable releases to live early enough to test with real people.
+- **We are in ALPHA** (user, Dec 17, 2026: "no, we are in alpha"): the badge stays ALPHA; **BETA starts at v100, on live (PU) only; the PTU build always reads ALPHA** (user: "mark beta at 100v", "only beta when it's on the PU, not the PTU"; automatic in `version-utils.cjs`, `BETA_FROM_MAJOR`). (Replaces "ALPHA runs through v50, v51 is BETA 1".) Push stable releases to live early enough to test with real people.
 
 ## Priorities
 1. The post-quantum cryptography security upgrade comes before all other work.

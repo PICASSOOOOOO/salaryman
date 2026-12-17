@@ -38,12 +38,14 @@ function getFormattedVersion() {
   return parsed ? formatVersion(parsed) : `v${raw}`;
 }
 
-function readReleaseStage() {
+function readReleaseStage(channel) {
   const stage = readFileSync(RELEASE_STAGE_FILE, "utf-8").trim().toUpperCase();
   if (!["ALPHA", "BETA"].includes(stage)) {
     throw new Error(`Invalid release stage "${stage}". Use ALPHA or BETA.`);
   }
-  // BETA begins at v100 (user, Dec 17, 2026: "mark beta at 100v"); until then the badge stays ALPHA
+  // BETA begins at v100, and only on the live site (user, Dec 17, 2026: "mark beta at 100v"; "it's only beta when
+  // it's on the live site, not the test site"); the test build always reads ALPHA
+  if (channel !== "PU") return "ALPHA";
   try {
     const major = parseInt(String(readFileSync(path.resolve(__dirname, "VERSION"), "utf-8")).trim().split(".")[0], 10);
     if (stage === "ALPHA" && major >= BETA_FROM_MAJOR) return "BETA";
@@ -112,7 +114,7 @@ function getBuildIdentity(options = {}) {
   const dirty = Object.prototype.hasOwnProperty.call(options, "dirty")
     ? options.dirty
     : isWorkingTreeDirty(options);
-  const stage = readReleaseStage();
+  const stage = readReleaseStage(channel);
   const version = getFormattedVersion();
   const revision = `${commitHash ? String(commitHash).slice(0, 8) : "local"}${dirty ? "-dirty" : ""}`;
   return {
