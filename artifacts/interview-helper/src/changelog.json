@@ -3976,5 +3976,13 @@
     "changes": [
       "docs: record the truth of the world (replicants, parts trade, Pablo)"
     ]
+  },
+  {
+    "version": "v50.7",
+    "date": "2026-12-17",
+    "commitHash": "ab3e3208655430d77c9fb5e4f568a23bce1b3515",
+    "changes": [
+      "docs: replicants as the Fremen (user direction)"
+    ]
   }
 ]

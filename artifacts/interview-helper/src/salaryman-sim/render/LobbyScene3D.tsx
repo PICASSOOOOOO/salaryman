@@ -170,6 +170,18 @@ export const asciiShader = {
       vec2 vq = vUv - 0.5; float vig = 1.0 - dot(vq, vq) * 0.55;
       // the backing light under the letters is smooth per pixel too, so floors read as light, not as blocks
       if (detail > 0.01) wash = mix(wash, isFloor > 0.5 ? cp * vec3(0.5, 0.42, 0.33) : cp * (paint + 0.22), detail);
+      // 8) glitter (user, Dec 17: "each letter should glitter with magnificence with multi colour hue"): every letter
+      //    carries its own iridescent sheen that rolls through the spectrum over time and across the screen, keeping
+      //    its brightness, and now and then a letter flashes with a bright, coloured sparkle. Cheap: no extra taps.
+      //    It runs on every quality level (lighter on LOW); the floor shimmers less so people still stand out.
+      float gl = max(detail, 0.5);
+      float ph = hsh(id) * 6.2832 + time * 0.9 + dot(id, vec2(0.045, 0.031));
+      vec3 iri = 0.5 + 0.5 * cos(ph + vec3(0.0, 2.094, 4.189));
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col, iri * (lum * 1.4 + 0.05), (isFloor > 0.5 ? 0.24 : 0.45) * gl);
+      float tw = hsh(id * 1.7 + floor(time * 6.0 + hsh(id + 3.1) * 6.0));
+      float spark = smoothstep(0.962, 1.0, tw) * (isFloor > 0.5 ? 0.45 : 1.0);
+      col += (iri * 0.7 + 0.55) * spark * gl;
       vec3 outc = mix(wash * (1.0 - ms * 0.55 * detail), col, m) * ao + glow;
       if (mote > 0.0) outc += vec3(1.0, 0.85, 0.6) * m * 0.5;
       // 7) film grade: deep plum-indigo in the shadows, warm amber in the light, a gentle S-curve for punch
