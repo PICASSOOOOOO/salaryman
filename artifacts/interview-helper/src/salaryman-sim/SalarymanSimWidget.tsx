@@ -76,7 +76,7 @@ import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
-import { OFFERS, dealStep, listDeals, offerDeal, type Deal } from "./data/deals";
+import { OFFERS, dealStep, late, listDeals, offerDeal, type Deal } from "./data/deals";
 import { FAMILY_BUSINESS, FAMILY_FLOOR, FAMILY_LOAN, FAMILY_MEMBERS, FAMILY_TABLE, GUARD_LINES, loadFamilyLoan, overdue, saveFamilyLoan } from "./data/family";
 import { STAKE_CAP, addStake, loadStakes, saveStakes, stakeStanding, stakesPerHour, type Stakes } from "./data/stakes";
 import { BLACKMAIL_PAY, PARTNER_INCOME, STANDING_FACTIONS, STANDING_EVENTS, YAKUZA_JOB_PAY, atWar, aprFactor, securityTrust, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
@@ -353,41 +353,6 @@ function SalarymanSimWorld() {
   const [stakes, setStakes] = useState<Stakes>(() => loadStakes());
   const stakesRef = useRef(stakes);
   const refugeeWorked = useRef(new Map<string, number>());
-  // deals with other players: loans and investments, kept on the city's server
-  const [deals, setDeals] = useState<Deal[]>([]);
-  const seenOffers = useRef(new Set<number>());
-  const refreshDealsRef = useRef<(() => void) | null>(null);
-  const refreshDeals = useCallback(() => {
-    void listDeals().then((list) => {
-      if (!list) return;
-      for (const d of list) if (!d.mine && d.status === "offered" && !seenOffers.current.has(d.id)) { seenOffers.current.add(d.id); flash(`${d.from} OFFERS YOU A ${d.kind === "loan" ? "LOAN" : "INVESTMENT"} · ƒ${d.amount.toLocaleString()} · TERMINAL LINK › DEALS`); }
-      setDeals(list);
-    });
-  }, [flash]);
-  refreshDealsRef.current = refreshDeals;
-  useEffect(() => { refreshDeals(); const t = window.setInterval(refreshDeals, 60_000); return () => window.clearInterval(t); }, [refreshDeals]);
-  const makeOffer = useCallback(async (to: string, which: number) => {
-    const o = OFFERS[which];
-    if (!o) return;
-    if (moneyRef.current.cash < o.amount) { sfx.deny(); flash(`ƒ${o.amount.toLocaleString()} IN CASH · WITHDRAW AT AN ATM FIRST`); return; }
-    const r = await offerDeal(to, o);
-    if (!r.ok) { sfx.deny(); flash(r.error ?? "COULD NOT MAKE THE OFFER"); return; }
-    setCashFiat((v) => v - o.amount);
-    sfx.pay(); flash(`OFFER MADE · ƒ${o.amount.toLocaleString()} HELD UNTIL THEY ANSWER`);
-    refreshDeals();
-  }, [flash, refreshDeals]);
-  const stepDeal = useCallback(async (d: Deal, step: "accept" | "decline" | "cancel" | "repay" | "claim") => {
-    const repay = step === "repay" ? d.owe - d.repaid : 0;
-    if (repay && moneyRef.current.cash < repay) { sfx.deny(); flash(`ƒ${repay.toLocaleString()} IN CASH TO PAY IT OFF`); return; }
-    const r = await dealStep(d.id, step, repay || undefined);
-    if (!r.ok) { sfx.deny(); flash(r.error ?? "THAT DEAL HAS MOVED ON"); refreshDeals(); return; }
-    const pay = r.pay ?? 0;
-    if (pay) setCashFiat((v) => v + pay);
-    if (step === "cancel") { const c = await dealStep(d.id, "claim"); if (c.ok && c.pay) setCashFiat((v) => v + c.pay!); }
-    sfx.coin();
-    flash(step === "accept" ? `DEAL · +ƒ${pay.toLocaleString()} FROM ${d.from} · ƒ${d.owe.toLocaleString()} BACK BY ${new Date(d.due).toLocaleDateString()}` : step === "repay" ? `PAID ${d.from} BACK IN FULL` : step === "claim" ? `COLLECTED ƒ${pay.toLocaleString()}` : step === "decline" ? "OFFER DECLINED" : "OFFER CANCELLED · YOUR CASH IS BACK");
-    refreshDeals();
-  }, [flash, refreshDeals]);
   // the owner's money report (only the owner's account gets one back from the server)
   const [report, setReport] = useState<MoneyReport | null>(null);
   useEffect(() => { stakesRef.current = stakes; saveStakes(stakes); }, [stakes]);
@@ -1578,6 +1543,55 @@ function SalarymanSimWorld() {
     window.clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setNotice(""), Math.max(2400, text.split(/\s+/).length * 300));
   }, []);
+  // deals with other players: loans and investments, kept on the city's server
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const seenOffers = useRef(new Set<number>());
+  const refreshDealsRef = useRef<(() => void) | null>(null);
+  const refreshDeals = useCallback(() => {
+    void listDeals().then((list) => {
+      if (!list) return;
+      for (const d of list) if (!d.mine && d.status === "offered" && !seenOffers.current.has(d.id)) { seenOffers.current.add(d.id); flash(`${d.from} OFFERS YOU A ${d.kind === "loan" ? "LOAN" : "INVESTMENT"} · ƒ${d.amount.toLocaleString()} · TERMINAL LINK › DEALS`); }
+      // late on a deal with another player: a credit mark and the citizens hear of it, once a day per deal (user, Dec 17)
+      const now = Date.now();
+      let marks: Record<string, number> = {};
+      try { marks = JSON.parse(localStorage.getItem("salaryman.sim.dealLate") || "{}"); } catch { /* fresh */ }
+      for (const d of list) {
+        if (d.mine || !late(d, now)) continue;
+        const k = String(d.id);
+        if (now - (marks[k] ?? 0) < 864e5) continue;
+        marks[k] = now;
+        setCreditScore((c) => Math.max(300, c - 15));
+        moveStanding({ citizens: -5 });
+        flash(`LATE ON A DEAL WITH ${d.from} · ƒ${(d.owe - d.repaid).toLocaleString()} OWED · CREDIT −15`);
+      }
+      try { localStorage.setItem("salaryman.sim.dealLate", JSON.stringify(marks)); } catch { /* full */ }
+      setDeals(list);
+    });
+  }, [flash, moveStanding]);
+  refreshDealsRef.current = refreshDeals;
+  useEffect(() => { refreshDeals(); const t = window.setInterval(refreshDeals, 60_000); return () => window.clearInterval(t); }, [refreshDeals]);
+  const makeOffer = useCallback(async (to: string, which: number) => {
+    const o = OFFERS[which];
+    if (!o) return;
+    if (moneyRef.current.cash < o.amount) { sfx.deny(); flash(`ƒ${o.amount.toLocaleString()} IN CASH · WITHDRAW AT AN ATM FIRST`); return; }
+    const r = await offerDeal(to, o);
+    if (!r.ok) { sfx.deny(); flash(r.error ?? "COULD NOT MAKE THE OFFER"); return; }
+    setCashFiat((v) => v - o.amount);
+    sfx.pay(); flash(`OFFER MADE · ƒ${o.amount.toLocaleString()} HELD UNTIL THEY ANSWER`);
+    refreshDeals();
+  }, [flash, refreshDeals]);
+  const stepDeal = useCallback(async (d: Deal, step: "accept" | "decline" | "cancel" | "repay" | "claim") => {
+    const repay = step === "repay" ? d.owe - d.repaid : 0;
+    if (repay && moneyRef.current.cash < repay) { sfx.deny(); flash(`ƒ${repay.toLocaleString()} IN CASH TO PAY IT OFF`); return; }
+    const r = await dealStep(d.id, step, repay || undefined);
+    if (!r.ok) { sfx.deny(); flash(r.error ?? "THAT DEAL HAS MOVED ON"); refreshDeals(); return; }
+    const pay = r.pay ?? 0;
+    if (pay) setCashFiat((v) => v + pay);
+    if (step === "cancel") { const c = await dealStep(d.id, "claim"); if (c.ok && c.pay) setCashFiat((v) => v + c.pay!); }
+    sfx.coin();
+    flash(step === "accept" ? `DEAL · +ƒ${pay.toLocaleString()} FROM ${d.from} · ƒ${d.owe.toLocaleString()} BACK BY ${new Date(d.due).toLocaleDateString()}` : step === "repay" ? `PAID ${d.from} BACK IN FULL` : step === "claim" ? `COLLECTED ƒ${pay.toLocaleString()}` : step === "decline" ? "OFFER DECLINED" : "OFFER CANCELLED · YOUR CASH IS BACK");
+    refreshDeals();
+  }, [flash, refreshDeals]);
   // the bell: poll the app's notifications; each one becomes work a shop did for you
   useEffect(() => {
     const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";

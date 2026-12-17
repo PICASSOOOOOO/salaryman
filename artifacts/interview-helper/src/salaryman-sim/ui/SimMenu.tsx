@@ -70,10 +70,10 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
                   <div className="flex justify-between"><span>{d.kind === "loan" ? "LOAN" : "INVESTMENT"} {who}</span><span style={{ color: state === "LATE" ? "#ff5a5a" : "#ffb347" }}>{state}</span></div>
                   <div className="text-[10px] text-[#a8864f]">ƒ{d.amount.toLocaleString()} · ƒ{d.owe.toLocaleString()} BACK BY {new Date(d.due).toLocaleDateString()} · PAID ƒ{d.repaid.toLocaleString()}</div>
                   <div className="mt-1 flex gap-1">
-                    {!d.mine && d.status === "offered" && <><button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "accept")}>ACCEPT</button><button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "decline")}>DECLINE</button></>}
-                    {d.mine && d.status === "offered" && <button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "cancel")}>CANCEL</button>}
-                    {!d.mine && d.status === "accepted" && <button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "repay")}>PAY BACK ƒ{(d.owe - d.repaid).toLocaleString()}</button>}
-                    {d.mine && d.claimable > 0 && <button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "claim")}>COLLECT ƒ{d.claimable.toLocaleString()}</button>}
+                    {!d.mine && d.status === "offered" && <><button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "accept")}>ACCEPT</button><button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "decline")}>DECLINE</button></>}
+                    {d.mine && d.status === "offered" && <button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "cancel")}>CANCEL</button>}
+                    {!d.mine && d.status === "accepted" && <button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "repay")}>PAY BACK ƒ{(d.owe - d.repaid).toLocaleString()}</button>}
+                    {d.mine && d.claimable > 0 && <button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "claim")}>COLLECT ƒ{d.claimable.toLocaleString()}</button>}
                   </div>
                 </div>
               );

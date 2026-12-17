@@ -3912,5 +3912,13 @@
     "changes": [
       "SALARYMAN: camps spread up the floors, the family's floor with back-room deals"
     ]
+  },
+  {
+    "version": "v49.9",
+    "date": "2026-12-17",
+    "commitHash": "b1e807a0a7fcd5021da0e0ea30896bf1b08550b2",
+    "changes": [
+      "SALARYMAN: deals between players (loans and investments on the city server)"
+    ]
   }
 ]
