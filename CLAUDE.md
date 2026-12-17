@@ -10,7 +10,7 @@ salaryman.io, by Picasso AI LLC. Read this before every task.
   **Never show the letters "PU" or "PTU" anywhere on the site.**
 - Keep the version number in sync with deployments. Bump it with every update.
 - **Hold on PTU (user, Dec 16):** the illustrated/interactive ASCII-style functionality inside the other widgets is untested. It stays on PTU for testing and is not promoted to live yet. Everything else goes to live after PTU testing.
-- Goal: ALPHA runs through v50. v51 is BETA 1. (Decided Dec 16, 2026; replaces the earlier "BETA by v30, otherwise v40".) Push stable releases to live early enough to test with real people before v51.
+- **We are in ALPHA** (user, Dec 17, 2026: "no, we are in alpha"): the badge stays ALPHA past v51; BETA comes only when the user says so. (Replaces "ALPHA runs through v50, v51 is BETA 1".) Push stable releases to live early enough to test with real people.
 
 ## Priorities
 1. The post-quantum cryptography security upgrade comes before all other work.
