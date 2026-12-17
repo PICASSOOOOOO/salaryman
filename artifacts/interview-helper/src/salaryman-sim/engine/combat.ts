@@ -41,12 +41,12 @@ export function hpOf(e: Entity): number {
 }
 
 /** Who a swing from `a` would land on: the nearest standing person in reach, the one in front preferred. */
-export function targetInReach(world: World, a: Entity, reach: number): Entity | null {
+export function targetInReach(world: World, a: Entity, reach: number, only?: (e: Entity) => boolean): Entity | null {
   const [fx, fy] = FACING[a.facing];
   let best: Entity | null = null;
   let bestScore = Infinity;
   for (const e of world.entities.values()) {
-    if (e.id === a.id || (e.downTicks ?? 0) > 0) continue;
+    if (e.id === a.id || (e.downTicks ?? 0) > 0 || (only && !only(e))) continue;
     const dx = e.x - a.x, dy = e.y - a.y;
     const d = Math.max(Math.abs(dx), Math.abs(dy));
     if (d === 0 || d > reach) continue;
@@ -72,7 +72,7 @@ export const DOWN_HITS_TO_KILL = 3;
  * Damage = weapon + power/3 − toughness/4, at least 1 (a quarter heart); a guard cuts it to a quarter.
  * The victim turns hostile toward the attacker (or backs off if they are not the fighting kind).
  */
-export function strike(world: World, a: Entity, weapon: Weapon, power = 0, toughness = 0): StrikeResult {
+export function strike(world: World, a: Entity, weapon: Weapon, power = 0, toughness = 0, only?: (e: Entity) => boolean): StrikeResult {
   if ((a.attackCooldown ?? 0) > 0 || (a.downTicks ?? 0) > 0 || (a.staggerTicks ?? 0) > 0 || a.dead) return null;
   // a chain: quick follow-ups build a combo, the third lands hardest and staggers
   const chained = a.lastStrikeTick !== undefined && world.tick - a.lastStrikeTick <= COMBO_WINDOW + weapon.cooldown;
@@ -81,7 +81,7 @@ export function strike(world: World, a: Entity, weapon: Weapon, power = 0, tough
   a.attackCooldown = weapon.cooldown;
   a.fightTicks = Math.max(a.fightTicks ?? 0, 240);
   a.punchTicks = 36;
-  const t = targetInReach(world, a, weapon.reach);
+  const t = targetInReach(world, a, weapon.reach, only);
   if (!t) { a.comboStep = 0; return null; }
   a.facing = Math.abs(t.x - a.x) >= Math.abs(t.y - a.y) ? (t.x > a.x ? "e" : "w") : t.y > a.y ? "s" : "n";
   // a sidestep in progress: the blow cuts air
@@ -112,7 +112,7 @@ export function strike(world: World, a: Entity, weapon: Weapon, power = 0, tough
       // a knife or a crushing finisher can kill outright
       if (weapon.id === "knife" && Math.random() < 0.35) { t.dead = true; t.downTicks = Number.MAX_SAFE_INTEGER; killed = true; }
     }
-    else if (FIGHTS_BACK.has(t.npcRole ?? "")) t.hostileTo = a.id;
+    else if (FIGHTS_BACK.has(t.npcRole ?? "")) { t.hostileTo = a.id; t.standoffDone = true; }
     else fleeFrom(world, t, a);
   }
   return { targetId: t.id, damage, blocked, knockedDown, combo: step, staggered, killed };

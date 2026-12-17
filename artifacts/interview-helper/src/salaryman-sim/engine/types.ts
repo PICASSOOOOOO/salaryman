@@ -141,6 +141,9 @@ export type Entity = {
   downTicks?: number;
   /** Who this NPC is fighting. */
   hostileTo?: string;
+  /** Fights are staged encounters (user, Dec 17): the first time someone turns on the player they square up and talk first. */
+  standoffDone?: boolean;
+  pendingStandoff?: boolean;
   /** Walking away to leave the floor (then removed). */
   leaving?: boolean;
   character?: PlayerCharacter;

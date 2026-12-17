@@ -6,11 +6,28 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork" | "famloan" | "fampay"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork" | "famloan" | "fampay" | "talkdown" | "backoff" | "engage"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
 export const DIALOGUES: Record<string, Dialogue> = {
+  // fights are staged encounters (user, Dec 17): nobody swings first without words. Talk them down (BRAINS helps),
+  // walk away, or face them; only then does the encounter open
+  standoff: {
+    title: "STANDOFF",
+    portrait: "Yakuza",
+    nodes: {
+      start: {
+        mood: "mad",
+        text: ["{name} squares up to you. {why}", "{name} blocks your way. {why}", "{name} steps in close. {why}"],
+        replies: [
+          { label: "Let's talk about this.", next: null, action: "talkdown" },
+          { label: "I don't want trouble. I'm leaving.", next: null, action: "backoff" },
+          { label: "Then let's settle it.", next: null, action: "engage" },
+        ],
+      },
+    },
+  },
   dancer: {
     title: "TORU UTSUMI",
     portrait: "Dancer",

@@ -506,7 +506,7 @@ function SalarymanSimWorld() {
   const skipLineRef = useRef<() => void>(() => {});
   const openDialogue = useCallback((key: string, vars: Record<string, string> = {}, node = "start") => {
     const d = dialogueNode(key, node, vars);
-    setPanel({ type: "dialogue", key, node, vars, ...d, title: vars.employer ? `${d.title} · ${vars.employer.toUpperCase()}` : d.title });
+    setPanel({ type: "dialogue", key, node, vars, ...d, ...(vars.portrait ? { portrait: vars.portrait } : {}), title: vars.employer ? `${d.title} · ${vars.employer.toUpperCase()}` : d.title });
   }, []);
   const replyDialogue = useCallback((index: number) => {
     const current = panelRef.current;
@@ -575,7 +575,7 @@ function SalarymanSimWorld() {
       } else {
         moveStanding(STANDING_EVENTS.refusedYakuza);
         // muscle: he answers with his fists
-        if (e) { e.hostileTo = PLAYER_ID; e.fightTicks = 200; }
+        if (e) { e.hostileTo = PLAYER_ID; e.fightTicks = 200; e.standoffDone = true; }
         sfx.deny(); flash("WRONG ANSWER");
         yakuzaNextAt.current = Date.now() + enforcerEveryMs(shiftStanding(standingRef.current, STANDING_EVENTS.refusedYakuza));
         panelRef.current = null; setPanel(null); return;
@@ -607,6 +607,23 @@ function SalarymanSimWorld() {
         }
       }
       panelRef.current = null; setPanel(null); return;
+    }
+    if (reply.action === "talkdown" || reply.action === "backoff" || reply.action === "engage") {
+      const w2 = worldRef.current, foe = w2?.entities.get(current.vars.fid ?? "");
+      standoffRef.current = null;
+      panelRef.current = null; setPanel(null);
+      if (!foe) return;
+      foe.pauseTicks = 0;
+      let fight = reply.action === "engage";
+      if (reply.action === "talkdown") {
+        // BRAINS and the media folder (public speaking) talk people down; the suits' trust helps with their own people
+        const chance = Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0));
+        if (Math.random() < chance) { sfx.coin(); flash(`${foe.displayName.toUpperCase()} BACKS OFF · TALKED DOWN`); if (foe.id === YAKUZA_ID) yakuzaNextAt.current = Date.now() + 3600e3; }
+        else { fight = true; flash("THE TALK GOES NOWHERE"); }
+      }
+      if (reply.action === "backoff") { sfx.click(); flash("YOU WALK AWAY · THIS TIME"); if (foe.id === YAKUZA_ID) yakuzaNextAt.current = Date.now() + 1800e3; foe.leaving = foe.id === YAKUZA_ID ? true : foe.leaving; }
+      if (fight) { foe.hostileTo = PLAYER_ID; foe.fightTicks = 240; }
+      return;
     }
     if (reply.action === "refwork") {
       // a refugee works an hour on the building with your crew: an hour off the backlog, once a day each
@@ -1169,6 +1186,19 @@ function SalarymanSimWorld() {
         }
         intents.push(...npcMovementIntents(current));
         const events = step(current, intents);
+        // staged encounters (user, Dec 17): whoever turns on you first stops and squares up; the standoff talk opens
+        let foes = 0, foeName = "";
+        for (const e of current.entities.values()) {
+          if ((e.downTicks ?? 0) > 0 || e.dead) continue;
+          if (e.hostileTo === PLAYER_ID && !e.standoffDone) { e.standoffDone = true; e.hostileTo = undefined; e.pendingStandoff = true; e.pauseTicks = 60 * 60; }
+          if (e.pendingStandoff && !panelRef.current && !standoffRef.current) { e.pendingStandoff = false; standoffRef.current = e.id; openStandoffRef.current(e); }
+          if (e.hostileTo === PLAYER_ID) { foes++; foeName = e.displayName; }
+        }
+        if ((foes > 0) !== encounterRef.current) {
+          encounterRef.current = foes > 0;
+          if (foes > 0) { setEncounter({ at: Date.now(), foe: foeName }); sfx.hit(); }
+          else { setEncounter(null); flash("ENCOUNTER OVER"); }
+        }
         // fights: hostile people close in and swing; blows on the player come off their hearts
         for (const b of combatTick(current, PLAYER_ID, guardRef.current)) {
           if (b.dodged) { sfx.click(); flash("SLIPPED IT"); continue; }
@@ -1543,6 +1573,17 @@ function SalarymanSimWorld() {
     window.clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setNotice(""), Math.max(2400, text.split(/\s+/).length * 300));
   }, []);
+  // staged encounters (user, Dec 17): inside the tower nobody fights without words first, and players cannot start
+  // fights; anyone who wants to brawl takes it outside (the street, not built yet: the city is on lockdown)
+  const standoffRef = useRef<string | null>(null);
+  const encounterRef = useRef(false);
+  const [encounter, setEncounter] = useState<{ at: number; foe: string } | null>(null);
+  const openStandoffRef = useRef<(e: { id: string; displayName: string; npcRole?: string }) => void>(() => {});
+  openStandoffRef.current = (e) => {
+    const why = e.id.startsWith("yakuza") ? "The family does not like how this is going." : e.npcRole === "collector" ? "Banco Ombra is done waiting." : e.npcRole === "security" ? "Security wants a word, and not a polite one." : "Something about you has set them off.";
+    sfx.deny();
+    openDialogue("standoff", { name: e.displayName, why, fid: e.id, ...(e.id.startsWith("yakuza") ? {} : { portrait: "Security" }) });
+  };
   // deals with other players: loans and investments, kept on the city's server
   const [deals, setDeals] = useState<Deal[]>([]);
   const seenOffers = useRef(new Set<number>());
@@ -2456,13 +2497,17 @@ function SalarymanSimWorld() {
   const playerStrike = useCallback(() => {
     const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
     if (!w || !me || panelRef.current || (lockRef.current ?? 0) > Date.now()) return;
+    // no free-roam violence (user, Dec 17: "players would be killing everyone"): you can only strike someone in an
+    // encounter with you, opened by a standoff that talk could not settle
+    const inFight = (e: { hostileTo?: string; downTicks?: number }) => e.hostileTo === PLAYER_ID && (e.downTicks ?? 0) === 0;
+    if (![...w.entities.values()].some(inFight)) { sfx.deny(); flash("NO FIGHTING IN THE TOWER · TAKE IT OUTSIDE"); return; }
     const pk = pocketRef.current;
     const weapon = weaponFor(heldSlotRef.current === 0 ? pk.primary : pk.secondary);
     const before = new Map([...w.entities.values()].map((e) => [e.id, e.hostileTo]));
     // every swing costs breath: about 20 heart points (more with a heavy weapon)
     const swingCost = weapon.id === "bat" || weapon.id === "pipe" ? 0.12 : 0.08;
     if ((me.attackCooldown ?? 0) === 0) { staminaRef.current = Math.max(0, staminaRef.current - swingCost); setStamina(staminaRef.current); }
-    const r = strike(w, me, { ...weapon, damage: Math.max(1, Math.round(weapon.damage * strikeFactor(bodyRef.current))) }, statsRef.current.attack ?? 0, 0);
+    const r = strike(w, me, { ...weapon, damage: Math.max(1, Math.round(weapon.damage * strikeFactor(bodyRef.current))) }, statsRef.current.attack ?? 0, 0, inFight);
     if (!r) return;
     const t = w.entities.get(r.targetId);
     if (r.dodged) { sfx.click(); flash(`${(t?.displayName ?? "THEY").toUpperCase()} SLIPPED IT`); return; }
@@ -3030,6 +3075,22 @@ function SalarymanSimWorld() {
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} onClose={() => setSuitcaseOpen(false)} />}
       <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.06); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
+      {encounter && (
+        // an encounter plays like a scene: cinema bars close in, a title card, then the fight (user, Dec 17: "more dramatic")
+        <div className="pointer-events-none absolute inset-0 z-30" data-testid="encounter">
+          <div className="absolute inset-x-0 top-0 h-[11vh] bg-black" style={{ borderBottom: "1px solid #ff3b3b55", animation: "sm-bars 0.45s ease-out" }} />
+          <div className="absolute inset-x-0 bottom-0 h-[11vh] bg-black" style={{ borderTop: "1px solid #ff3b3b55", animation: "sm-bars 0.45s ease-out" }} />
+          <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 160px 40px #3a000099" }} />
+          {Date.now() - encounter.at < 2200 && (
+            <div className="absolute inset-x-0 top-[38%] text-center font-mono" style={{ animation: "sm-card 2.2s ease-out forwards" }}>
+              <div className="text-[11px] tracking-[0.6em] text-[#ff6a6a]">ENCOUNTER</div>
+              <div className="mt-2 text-2xl tracking-[0.25em] text-[#ffe2b8] sm:text-3xl">{encounter.foe.toUpperCase()}</div>
+              <div className="mx-auto mt-2 h-px w-48" style={{ background: "linear-gradient(90deg,transparent,#ff3b3b,transparent)" }} />
+            </div>
+          )}
+          <style>{"@keyframes sm-bars{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes sm-card{0%{opacity:0;letter-spacing:0.6em}15%{opacity:1}80%{opacity:1}100%{opacity:0}}"}</style>
+        </div>
+      )}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
       {menuOpen && <SimMenu deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
