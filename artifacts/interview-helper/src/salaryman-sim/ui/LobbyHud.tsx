@@ -83,6 +83,8 @@ type LobbyHudProps = {
   dayNow?: number;
   onSignOn?: (o: Opening) => void;
   onLeavePost?: () => void;
+  /** shop prices move with your standing among the citizens */
+  priceFactor?: number;
   onCollectJob?: () => void;
   canBuild?: boolean;
   onPlace?: (type: string) => void;
@@ -395,6 +397,7 @@ export function LobbyHud({
   dayNow,
   onSignOn,
   onLeavePost,
+  priceFactor,
   onCollectJob,
   canBuild = false,
   onPlace,
@@ -701,11 +704,12 @@ export function LobbyHud({
           {panel.type === "shop" && (
             <div className="space-y-2 text-xs" data-testid="panel-shop">
               <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
+              {priceFactor !== undefined && priceFactor !== 1 && <div className="text-[10px] tracking-[0.2em]" style={{ color: priceFactor < 1 ? "#82db93" : "#ff9a5a" }}>{priceFactor < 1 ? `CITIZENS LIKE YOU · ${Math.round((1 - priceFactor) * 100)}% OFF` : `CITIZENS DO NOT TRUST YOU · +${Math.round((priceFactor - 1) * 100)}%`}</div>}
               {tradeFor(panel.shop).stock.map((it) => {
                 const left = it.service ? null : shelfCount?.(panel.shop, it.name, it.price) ?? null;
                 return (
                   <InlineAction key={it.name} testId={`button-buy-${it.name.toLowerCase().replace(/\W+/g, "-")}`} onClick={() => onBuyShopItem?.(panel.shop, it.name)} disabled={left === 0}>
-                    {it.name} · ƒ{it.price.toLocaleString()} · {it.note}{left === null ? "" : left === 0 ? " · SOLD OUT" : ` · ${left} LEFT`}
+                    {it.name} · ƒ{Math.max(1, Math.round(it.price * (priceFactor ?? 1))).toLocaleString()} · {it.note}{left === null ? "" : left === 0 ? " · SOLD OUT" : ` · ${left} LEFT`}
                   </InlineAction>
                 );
               })}

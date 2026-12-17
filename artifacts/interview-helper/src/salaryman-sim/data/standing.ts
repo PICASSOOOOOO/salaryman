@@ -61,3 +61,10 @@ export const enforcerEveryMs = (s: Standing) => (labelOf(s.yakuza) === "ENEMY" ?
 export const protectionFee = (cash: number, bank: number) => Math.max(100, Math.round((cash + bank) * 0.05));
 /** A collections run for the family pays this, once an hour. */
 export const YAKUZA_JOB_PAY = 300;
+
+/** Shops are citizens: friends pay less, the people they distrust pay more (user, Dec 17: standing works both ways). */
+export function priceFactor(citizens: number): number {
+  const l = labelOf(citizens);
+  return l === "ALLY" ? 0.8 : l === "FRIENDLY" ? 0.9 : l === "WARY" ? 1.15 : l === "ENEMY" ? 1.4 : 1;
+}
+export const shopPrice = (price: number, citizens: number) => Math.max(1, Math.round(price * priceFactor(citizens)));

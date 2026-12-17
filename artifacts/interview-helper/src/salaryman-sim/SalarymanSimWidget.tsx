@@ -76,7 +76,7 @@ import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
-import { STANDING_EVENTS, YAKUZA_JOB_PAY, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
+import { STANDING_EVENTS, YAKUZA_JOB_PAY, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
 import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
@@ -2118,17 +2118,18 @@ function SalarymanSimWorld() {
       if (!takeOne(shelvesRef.current, shopName, it.name, it.price, isConsumable(it))) { soldOut(); return; }
       // can you pay at all (cash, or room on the card)? Ask before taking it off the city's shelf
       const card0 = bankRef.current.card;
-      if (moneyRef.current.cash < it.price && !(card0 && cardRoom(card0) >= it.price)) { spend(it.price); return; }
+      const cost = shopPrice(it.price, standingRef.current.citizens);
+      if (moneyRef.current.cash < cost && !(card0 && cardRoom(card0) >= cost)) { spend(cost); return; }
       void buyFromShelf(shopName, it.name, capFor(it.price, isConsumable(it))).then((r) => {
         if (r && !r.ok) { setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [shelfKey]: 0 } })); soldOut(r.next ? Math.max(1, Math.ceil((r.next - Date.now()) / 60_000)) : undefined); return; }
-        if (!spend(it.price)) return;
+        if (!spend(cost)) return;
         setShelves((sh) => (r ? { ...sh, counts: { ...sh.counts, [shelfKey]: r.left } } : (takeOne(sh, shopName, it.name, it.price, isConsumable(it)) ?? sh)));
         sfx.coin();
         handOver();
       });
       return;
     }
-    if (!spend(it.price)) return;
+    if (!spend(shopPrice(it.price, standingRef.current.citizens))) return;
     sfx.coin();
     if (it.service) {
       // done on the spot: a night's bunk, a haircut, a class, a desk hour
@@ -2751,6 +2752,7 @@ function SalarymanSimWorld() {
         dayNow={dayOf(Date.now())}
         onSignOn={signOn}
         onLeavePost={leavePost}
+        priceFactor={priceFactor(standing.citizens)}
         onCollectJob={collectJob}
         canBuild={Boolean(lease) && Boolean(floorId) && floorId === lease?.slotId.slice(0, 2)}
         onPlace={placeFacing}
