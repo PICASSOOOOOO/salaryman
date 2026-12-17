@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SimSettings, PaintLevel } from "../settings";
 import { Icon, type Status } from "./TerminalLink";
 import { BusinessPanel } from "./BusinessPanel";
@@ -25,11 +25,13 @@ type Props = {
 };
 
 const amber = "#ffb347";
-type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing";
+type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes }: Props & { standing?: Record<string, number>; stakes?: Record<string, number>; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, report, onReport }: Props & { standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
   const [view, setView] = useState<View>("main");
+  // asks the server once; only the owner's account gets a report back, so only the owner sees MONEY REPORT
+  useEffect(() => { onReport?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const org = (status.org ?? "").trim();
   const hasPablo = /picasso|pablo/i.test(org);
   const btn = "flex min-h-10 items-center justify-start gap-2 border border-[#6b5433] px-3 font-mono text-xs tracking-[0.18em]";
@@ -45,6 +47,20 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
           {view !== "main" && <button type="button" data-testid="button-menu-back" aria-label="Back" className="h-9 w-9 border border-[#6b5433] text-lg" style={dark} onClick={() => setView("main")}>←</button>}
         </div>
 
+        {view === "report" && report && (
+          <div className="space-y-1 font-mono text-xs" data-testid="panel-report">
+            <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">MONEY REPORT · OURS AND REAL MONEY</div>
+            <div className="text-[#00e5ff] tracking-[0.2em]">REAL MONEY IN (DEV TOKENS)</div>
+            <div className="flex justify-between"><span>BOUGHT</span><span>${report.realMoney.usd.toFixed(2)} · ƒ{report.realMoney.fiat.toLocaleString()}</span></div>
+            <div className="flex justify-between"><span>BUYERS</span><span>{report.realMoney.buyers}</span></div>
+            <div className="flex justify-between"><span>BROUGHT INTO THE TOWER</span><span>ƒ{report.devTokensInTower.toLocaleString()}</span></div>
+            <div className="pt-1 text-[#00e5ff] tracking-[0.2em]">WHAT PLAYERS TOOK IN · {report.players} SAVES</div>
+            <div className="flex justify-between"><span>EARNED IN THE TOWER</span><span>ƒ{Math.round(report.took.earned).toLocaleString()}</span></div>
+            <div className="flex justify-between"><span>HOUSE (OURS)</span><span>ƒ{Math.round(report.took.house).toLocaleString()}</span></div>
+            <div className="flex justify-between"><span>DEV TOKENS (REAL)</span><span>ƒ{Math.round(report.took.devTokens).toLocaleString()}</span></div>
+            <button type="button" className={btn} style={dark} onClick={() => setView("main")}>BACK</button>
+          </div>
+        )}
         {view === "standing" && standing && (
           <div className="space-y-2 font-mono text-xs" data-testid="panel-standing">
             <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">STANDING · PARTNERS AND COMPETITORS</div>
@@ -82,6 +98,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
               <button type="button" data-testid="button-menu-skills" className={btn} style={dark} onClick={() => setView("skills")}>{Icon.org}<span>SKILL CABINET</span></button>
               <button type="button" data-testid="button-menu-wardrobe" className={btn} style={dark} onClick={() => setView("wardrobe")}>{Icon.tag}<span>WARDROBE</span></button>
               <button type="button" data-testid="button-menu-places" className={btn} style={dark} onClick={() => setView("places")}>{Icon.tag}<span>ADDRESS BOOK</span></button>
+              {report && <button type="button" data-testid="button-menu-report" className={btn} style={dark} onClick={() => setView("report")}>{Icon.org}<span>MONEY REPORT</span></button>}
               {standing && <button type="button" data-testid="button-menu-standing" className={btn} style={dark} onClick={() => setView("standing")}>{Icon.org}<span>STANDING</span></button>}
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>

@@ -165,11 +165,21 @@ export const DIALOGUES: Record<string, Dialogue> = {
           { label: "Get lost.", next: null, action: "refuse" },
         ],
       },
+      blackmail: {
+        mood: "nervous",
+        text: "Blackmail, then. A manager upstairs keeps a second set of books. You carry the envelope and tell him what is in it. ƒ{blackpay}. Citizens will hate you if it gets out. It usually gets out.",
+        replies: [
+          { label: "Give me the envelope.", next: null, action: "yakjob", term: 2 },
+          { label: "Collections is enough.", next: null, action: "yakjob" },
+          { label: "No.", next: null, action: "refuse" },
+        ],
+      },
       work: {
         mood: "happy",
         text: "Collections. Someone owes the family; you go and stand close to them until they remember. ƒ{jobpay} a run. The suits will not like you for it. The family will.",
         replies: [
           { label: "I'm in.", next: null, action: "yakjob" },
+          { label: "Something with more money in it.", next: "blackmail" },
           { label: "Then I'll pay instead. ƒ{fee}.", next: null, action: "protect" },
           { label: "No. Get lost.", next: null, action: "refuse" },
         ],

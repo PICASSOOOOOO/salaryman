@@ -67,6 +67,7 @@ export const STANDING_EVENTS = {
   artificialHeart: { replicants: 15 } as Partial<Standing>,
   paidProtection: { yakuza: 10, suits: -3 } as Partial<Standing>,
   yakuzaJob: { yakuza: 15, citizens: -6, suits: -4 } as Partial<Standing>,
+  blackmailJob: { yakuza: 18, citizens: -10, suits: -6 } as Partial<Standing>,
   refusedYakuza: { yakuza: -20, citizens: 3 } as Partial<Standing>,
   beatEnforcer: { yakuza: -25, citizens: 5 } as Partial<Standing>,
 };
@@ -80,6 +81,8 @@ export const enforcerEveryMs = (s: Standing) => tier(s.yakuza, [30, 60, 90, 120,
 export const protectionFee = (cash: number, bank: number) => Math.max(100, Math.round((cash + bank) * 0.05));
 /** A collections run for the family pays this, once an hour. */
 export const YAKUZA_JOB_PAY = 300;
+/** A blackmail run pays more, and costs more standing with the citizens and the suits. */
+export const BLACKMAIL_PAY = 600;
 
 /** Shops are citizens: friends pay less, the people they distrust pay more (user, Dec 17: standing works both ways). */
 export function priceFactor(citizens: number): number {

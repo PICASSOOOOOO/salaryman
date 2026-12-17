@@ -36,3 +36,9 @@ export async function bringDevTokens(amount: number): Promise<{ ok: boolean; mov
     return (await r.json()) as { ok: boolean; moved?: number; available?: number; error?: string };
   } catch { return { ok: false, error: "NETWORK" }; }
 }
+
+/** The owner's money report: real money in, what crossed into the tower, and what players took in by source. */
+export type MoneyReport = { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: FiatLedger };
+export async function moneyReport(): Promise<MoneyReport | null> {
+  try { const r = await fetch(`${base()}api/sim/world/money-report`, { credentials: "include" }); return r.ok ? ((await r.json()) as MoneyReport) : null; } catch { return null; }
+}

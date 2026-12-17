@@ -3888,5 +3888,13 @@
     "changes": [
       "SALARYMAN: stakes in NPC businesses, war with suits and replicants"
     ]
+  },
+  {
+    "version": "v49.6",
+    "date": "2026-12-17",
+    "commitHash": "b450ecd4f4733bca462eb7b0185f89b396446f2b",
+    "changes": [
+      "SALARYMAN: help refugees with money or crew work"
+    ]
   }
 ]

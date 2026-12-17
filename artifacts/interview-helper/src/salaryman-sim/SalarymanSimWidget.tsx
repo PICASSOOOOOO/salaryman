@@ -49,7 +49,7 @@ import { dialogueNode } from "./data/dialogues";
 import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
 import { careAt, crewOpenings } from "./data/upkeep";
-import { bringDevTokens, devTokens, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
+import { bringDevTokens, devTokens, moneyReport, type MoneyReport, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
 import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
 import { dayOf, pabloBooks } from "./data/pablo-corp";
 import { gossipRound, seedMinds, somethingHeard, tell } from "./data/social";
@@ -77,7 +77,7 @@ import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/buil
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
 import { STAKE_CAP, addStake, loadStakes, saveStakes, stakeStanding, stakesPerHour, type Stakes } from "./data/stakes";
-import { PARTNER_INCOME, STANDING_FACTIONS, STANDING_EVENTS, YAKUZA_JOB_PAY, atWar, aprFactor, securityTrust, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
+import { BLACKMAIL_PAY, PARTNER_INCOME, STANDING_FACTIONS, STANDING_EVENTS, YAKUZA_JOB_PAY, atWar, aprFactor, securityTrust, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
 import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
@@ -351,6 +351,8 @@ function SalarymanSimWorld() {
   const [stakes, setStakes] = useState<Stakes>(() => loadStakes());
   const stakesRef = useRef(stakes);
   const refugeeWorked = useRef(new Map<string, number>());
+  // the owner's money report (only the owner's account gets one back from the server)
+  const [report, setReport] = useState<MoneyReport | null>(null);
   useEffect(() => { stakesRef.current = stakes; saveStakes(stakes); }, [stakes]);
   const moveStanding = useCallback((d: Partial<Standing>) => setStanding((s) => shiftStanding(s, d)), []);
   // the bank is the suits: the rate you are offered follows your standing with them
@@ -562,9 +564,11 @@ function SalarymanSimWorld() {
           yakuzaNextAt.current = Date.now() + 24 * 3600e3;
         }
       } else if (reply.action === "yakjob") {
-        setCashFiat((v) => v + YAKUZA_JOB_PAY); tagFiat("earned", YAKUZA_JOB_PAY);
-        moveStanding(STANDING_EVENTS.yakuzaJob); sfx.coin();
-        flash(`A COLLECTIONS RUN FOR THE FAMILY · +ƒ${YAKUZA_JOB_PAY} · THE SUITS NOTICE`);
+        const black = reply.term === 2;
+        const pay = black ? BLACKMAIL_PAY : YAKUZA_JOB_PAY;
+        setCashFiat((v) => v + pay); tagFiat("earned", pay);
+        moveStanding(black ? STANDING_EVENTS.blackmailJob : STANDING_EVENTS.yakuzaJob); sfx.coin();
+        flash(black ? `THE ENVELOPE IS DELIVERED · +ƒ${pay} · THE CITIZENS WILL HEAR` : `A COLLECTIONS RUN FOR THE FAMILY · +ƒ${pay} · THE SUITS NOTICE`);
         yakuzaNextAt.current = Date.now() + 3600e3;
       } else {
         moveStanding(STANDING_EVENTS.refusedYakuza);
@@ -1980,7 +1984,7 @@ function SalarymanSimWorld() {
       if (Math.abs(e.x - me.x) + Math.abs(e.y - me.y) <= 2 && !panelRef.current) {
         const m = moneyRef.current;
         const why = loadRecord().offenses > 0 ? "you have a record with security, and that makes you ours to look after" : "you work a building crew, and connected people get noticed";
-        openDialogue("yakuza", { why, fee: String(protectionFee(m.cash, m.bank)), jobpay: String(YAKUZA_JOB_PAY) });
+        openDialogue("yakuza", { why, fee: String(protectionFee(m.cash, m.bank)), jobpay: String(YAKUZA_JOB_PAY), blackpay: String(BLACKMAIL_PAY) });
         yakuzaNextAt.current = Date.now() + 10 * 60_000; // if you walk off, he tries again later
       }
     }, 1500);
@@ -2906,7 +2910,7 @@ function SalarymanSimWorld() {
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
-      {menuOpen && <SimMenu standing={standing} stakes={stakes} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
+      {menuOpen && <SimMenu standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
         onGoPlace={(p) => { setWaypoint({ floorId: p.floorId, x: p.x, y: p.y, shop: p.name.toUpperCase() }); toggleMenu(false); flash(p.floorId === floorId ? `WAYPOINT · ${p.name.toUpperCase()}` : `WAYPOINT · ${p.name.toUpperCase()} · FLOOR ${p.floorId} (TAKE THE ELEVATOR)`); }}
         onDeletePlace={(id) => setPlaces((ps) => ps.filter((p) => p.id !== id))}

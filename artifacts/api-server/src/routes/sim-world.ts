@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { db, fiatTopupsTable, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
+import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 
 /**
  * SALARYMAN's shared floors (user, Dec 17): everything lying on a floor is one world for everyone on this server.
@@ -128,6 +129,30 @@ router.post("/sim/world/dev-tokens/bring", async (req, res) => {
     });
     res.json(out);
   } catch (err) { console.error("[sim-world] bring dev tokens", err); res.status(500).json({ ok: false, error: "Could not move dev tokens" }); }
+});
+
+// The owner's money report (user, Dec 17: "keep track of which fiat is ours and which is real money"): real money
+// that came in as dev tokens, what of it crossed into the tower, and the ƒ players took in by source (earned, house,
+// dev tokens) from their synced saves. Picasso admins and the Picasso org owner only.
+router.get("/sim/world/money-report", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const ok = isPlatformAdminEmail(req.user?.email) || (await isPicassoOrgOwner(req.user.id));
+  if (!ok) { res.status(403).json({ error: "Owner only" }); return; }
+  try {
+    const [bought] = await db.select({ fiat: sql<number>`coalesce(sum(${fiatTopupsTable.fiatAmount}), 0)::bigint`, cents: sql<number>`coalesce(sum(${fiatTopupsTable.amountCents}), 0)::bigint`, buyers: sql<number>`count(distinct ${fiatTopupsTable.userId})::int` }).from(fiatTopupsTable).where(eq(fiatTopupsTable.status, "completed"));
+    const rows = await db.select({ gs: usersTable.gameSettings }).from(usersTable).where(sql`${usersTable.gameSettings} is not null`).limit(20000);
+    let moved = 0, players = 0;
+    const took = { earned: 0, house: 0, devTokens: 0 };
+    for (const r of rows) {
+      const gs = (r.gs ?? {}) as Record<string, unknown>;
+      moved += Number(gs.simDevTokensMoved ?? 0) || 0;
+      const keys = ((gs.simSave as { keys?: Record<string, string> } | undefined)?.keys) ?? {};
+      const raw = keys["salaryman.sim.fiatLedger"];
+      if (!raw) continue;
+      try { const l = JSON.parse(raw) as Partial<typeof took>; players++; took.earned += Number(l.earned) || 0; took.house += Number(l.house) || 0; took.devTokens += Number(l.devTokens) || 0; } catch { /* skip a bad save */ }
+    }
+    res.json({ realMoney: { fiat: Number(bought?.fiat ?? 0), usd: Number(bought?.cents ?? 0) / 100, buyers: Number(bought?.buyers ?? 0) }, devTokensInTower: moved, players, took });
+  } catch (err) { console.error("[sim-world] money report", err); res.status(500).json({ error: "Could not build the report" }); }
 });
 
 router.get("/sim/world/:floor/items", async (req, res) => {
