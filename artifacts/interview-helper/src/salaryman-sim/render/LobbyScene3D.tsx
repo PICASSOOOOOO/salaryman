@@ -123,9 +123,12 @@ export const asciiShader = {
         }
         float joint = 1.0 - smoothstep(0.04, 0.16, f2 - f1);
         float stone = 0.2 + sid * 0.45 + n * 0.35;
-        gi = t < 0.02 ? 0.0 : clamp(floor((0.12 + t * 0.45 + stone * 0.35 + grain * 0.45 + rel * 0.3) * 11.0 * (1.0 - joint * 0.8)), 1.0, 11.0);
+        gi = t < 0.02 ? 0.0 : clamp(floor((0.12 + t * 0.45 + stone * 0.35 + grain * 0.45 + rel * 0.3) * 6.0 * (1.0 - joint * 0.8)), 1.0, 6.0);
+        // less Matrix (user, Dec 17: "looks dope but too matrix"): the ground never uses the tall, thin strokes
+        // (: ; i ! 1) that line up into falling-code columns; only low, round and flat marks: . , - ~ = +
+        gi = gi < 1.5 ? 1.0 : gi < 2.5 ? 2.0 : gi < 3.5 ? 5.0 : gi < 4.5 ? 6.0 : gi < 5.5 ? 8.0 : 7.0;
         c *= 1.0 - joint * 0.5 + (sid - 0.5) * 0.3;
-        col = c * vec3(1.06, 0.95, 0.8) + vec3(0.025, 0.018, 0.012); // warm (user, Dec 17: "the floor feels cold")
+        col = c * vec3(1.25, 1.12, 0.95) + vec3(0.03, 0.022, 0.015); // marks a shade lighter than the ground, not neon on black // warm (user, Dec 17: "the floor feels cold")
       } else {
         // everything standing up (people, walls, counters, machines, plants): dense letters by brightness, no random
         // jitter, so a body or a counter reads as one solid shape
@@ -169,7 +172,7 @@ export const asciiShader = {
       // 5) letters cast a small shadow down and to the right, so they read as raised type, not a flat print
       float ms = detail > 0.01 ? texture2D(tGlyph, vec2((gi + clamp(f.x - 0.11, 0.0, 1.0)) / nGlyph, clamp(f.y + 0.11, 0.0, 1.0))).r : 0.0;
       // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
-      vec3 wash = isFloor > 0.5 ? c * vec3(0.5, 0.42, 0.33) : c * (paint + 0.22); // the floor sits back, things standing up come forward
+      vec3 wash = isFloor > 0.5 ? c * vec3(0.8, 0.72, 0.6) : c * (paint + 0.22); // the floor sits back, things standing up come forward
       // glow: bright things (neon, screens, lamps, lit glyphs) spill soft light onto the cells around them
       // only things standing up glow (the floor's own brightness never blooms)
       vec3 g = vec3(0.0);
@@ -187,7 +190,7 @@ export const asciiShader = {
       // a soft vignette pulls the eye to the middle, where you are
       vec2 vq = vUv - 0.5; float vig = 1.0 - dot(vq, vq) * 0.55;
       // the backing light under the letters is smooth per pixel too, so floors read as light, not as blocks
-      if (detail > 0.01) wash = mix(wash, isFloor > 0.5 ? cp * vec3(0.5, 0.42, 0.33) : cp * (paint + 0.22), detail);
+      if (detail > 0.01) wash = mix(wash, isFloor > 0.5 ? cp * vec3(0.8, 0.72, 0.6) : cp * (paint + 0.22), detail);
       // 8) glitter, toned down (user, Dec 17: "looks crazy, Matrix; less Matrix, more like the videos I sent"):
       //    letters keep the scene's own colour, as in the @ansenjeo game. Only the bright highlights on things
       //    standing up get a faint pearly shimmer, and now and then one catches the light in its own colour.
