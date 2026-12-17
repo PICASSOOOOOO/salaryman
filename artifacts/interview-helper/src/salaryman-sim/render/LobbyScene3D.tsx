@@ -66,11 +66,13 @@ export const asciiShader = {
     far: { value: 200 },
     paint: { value: 0.3 },
     bgBlank: { value: 0 },
+    time: { value: 0 },
+    detail: { value: 1 }, // 1 HIGH, 0.6 MEDIUM, 0 LOW: how much of the extra shading runs
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tScene; uniform sampler2D tGlyph; uniform sampler2D tDepth;
-    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank;
+    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank; uniform float time; uniform float detail;
     varying vec2 vUv;
     float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vnoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -98,14 +100,14 @@ export const asciiShader = {
       if (isFloor > 0.5) {
         // the floor (user, Dec 17: "hard to see, hard to navigate"): a calm, regular field of small marks in the
         // floor's own colour, so people, walls and things stand out against it. Shadow darkens it and thins the marks.
-        float t = smoothstep(0.02, 0.5, l);
+        float t = smoothstep(0.004, 0.42, l);
         // organic, not geometric (user, Dec 17: "no geometric patterns, more biometric"): marks drift in soft
         // cell-like clusters and veins, like moss or skin under a lens, never a grid
         float n = fbm(id * 0.11) * 0.65 + fbm(id * 0.37 + 7.3) * 0.35;
         float vein = 1.0 - abs(fbm(id * 0.06 + 3.1) - 0.5) * 2.0;
         float k = n + smoothstep(0.82, 0.97, vein) * 0.35;
-        gi = t < 0.12 ? 0.0 : clamp(floor(k * 5.0 * (0.55 + t)), 0.0, 5.0);
-        col = c * vec3(1.18, 1.0, 0.78); // warm (user, Dec 17: "the floor feels cold")
+        gi = t < 0.03 ? 0.0 : clamp(floor(k * 4.2 * (0.3 + t)) - 1.0, 0.0, 4.0); // sparser: colour carries the floor, letters are texture
+        col = c * vec3(1.06, 0.95, 0.8) + vec3(0.025, 0.018, 0.012); // warm (user, Dec 17: "the floor feels cold")
       } else {
         // everything standing up (people, walls, counters, machines, plants): dense letters by brightness, no random
         // jitter, so a body or a counter reads as one solid shape
@@ -118,9 +120,38 @@ export const asciiShader = {
         col = c * (2.1 + rim * 0.9) + 0.03;
       }
       vec2 f = fract(px / cell);
+      // ---- detail pass (user, Dec 17: "shaders expanded 10x with more detail", "visually stunning", FPS kept high) ----
+      // 1) every pixel of a letter takes the colour of the scene right under it, not one flat colour per cell, so light,
+      //    shadow and texture run smoothly across and inside the letters
+      vec3 cp = texture2D(tScene, vUv).rgb;
+      if (detail > 0.01) col = mix(col, col * (cp + 0.02) / (c + 0.02), 0.55 * detail);
+      // 2) contact shadow (screen-space AO): cells sunk behind something nearer get darker, so objects sit on the floor
+      float ao = 1.0;
+      if (detail > 0.3) {
+        float occ = 0.0;
+        occ += clamp((d - ld(cuv + vec2(o.x * 2.0, 0.0))) * 0.35, 0.0, 1.0);
+        occ += clamp((d - ld(cuv - vec2(o.x * 2.0, 0.0))) * 0.35, 0.0, 1.0);
+        occ += clamp((d - ld(cuv + vec2(0.0, o.y * 2.0))) * 0.35, 0.0, 1.0);
+        occ += clamp((d - ld(cuv - vec2(0.0, o.y * 2.0))) * 0.35, 0.0, 1.0);
+        ao = 1.0 - min(occ * 0.22, 0.55) * detail;
+      }
+      // 3) glints: the brightest points (chrome, glass, lamps) catch the light now and then with a star
+      float hb = hsh(id + floor(time * 2.5));
+      bool glint = detail > 0.5 && isFloor < 0.5 && l > 0.55 && hb > 0.985;
+      if (glint) { gi = nRamp - 1.0; col = mix(col, vec3(1.0, 0.96, 0.85), 0.6); }
+      // 4) dust in the light: a few slow motes drift through bright pools on the floor
+      float mote = 0.0;
+      if (detail > 0.5 && isFloor > 0.5) {
+        vec2 drift = id + vec2(time * 0.7, -time * 0.45);
+        float hm = hsh(floor(drift));
+        mote = step(0.992, hm) * smoothstep(0.25, 0.6, l);
+        if (mote > 0.0) gi = 2.0;
+      }
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
+      // 5) letters cast a small shadow down and to the right, so they read as raised type, not a flat print
+      float ms = detail > 0.01 ? texture2D(tGlyph, vec2((gi + clamp(f.x - 0.11, 0.0, 1.0)) / nGlyph, clamp(f.y + 0.11, 0.0, 1.0))).r : 0.0;
       // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
-      vec3 wash = isFloor > 0.5 ? c * vec3(0.38, 0.3, 0.22) : c * (paint + 0.22); // the floor sits back, things standing up come forward
+      vec3 wash = isFloor > 0.5 ? c * vec3(0.5, 0.42, 0.33) : c * (paint + 0.22); // the floor sits back, things standing up come forward
       // glow: bright things (neon, screens, lamps, lit glyphs) spill soft light onto the cells around them
       // only things standing up glow (the floor's own brightness never blooms)
       vec3 g = vec3(0.0);
@@ -129,9 +160,23 @@ export const asciiShader = {
       for (int i = 0; i < 8; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g += s4.rgb * (1.0 - fl); }
       g /= 8.0;
       vec3 glow = max(g - 0.35, 0.0) * 0.8;
+      // 6) a wider, softer halo round strong lights (neon, signs, lamps) on HIGH and MEDIUM
+      if (detail > 0.5) {
+        vec3 g2 = vec3(0.0);
+        for (int i = 0; i < 8; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o * 2.3); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g2 += s4.rgb * (1.0 - fl); }
+        glow += max(g2 / 8.0 - 0.45, 0.0) * 0.55 * detail;
+      }
       // a soft vignette pulls the eye to the middle, where you are
       vec2 vq = vUv - 0.5; float vig = 1.0 - dot(vq, vq) * 0.55;
-      gl_FragColor = vec4((mix(wash, col, m) + glow) * vig, 1.0);
+      // the backing light under the letters is smooth per pixel too, so floors read as light, not as blocks
+      if (detail > 0.01) wash = mix(wash, isFloor > 0.5 ? cp * vec3(0.5, 0.42, 0.33) : cp * (paint + 0.22), detail);
+      vec3 outc = mix(wash * (1.0 - ms * 0.55 * detail), col, m) * ao + glow;
+      if (mote > 0.0) outc += vec3(1.0, 0.85, 0.6) * m * 0.5;
+      // 7) film grade: deep plum-indigo in the shadows, warm amber in the light, a gentle S-curve for punch
+      float lo = dot(outc, vec3(0.299, 0.587, 0.114));
+      vec3 graded = outc + mix(vec3(0.018, 0.0, 0.035), vec3(0.02, 0.008, -0.02), smoothstep(0.05, 0.6, lo)) * detail;
+      graded = mix(graded, graded * graded * (3.0 - 2.0 * graded), 0.25 * detail);
+      gl_FragColor = vec4(clamp(graded, 0.0, 1.0) * vig, 1.0);
     }`,
 };
 
@@ -949,7 +994,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qNow().pr));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.9;
+    renderer.toneMappingExposure = 1.6;
     // shadows from the ceiling lights: one shadow-casting key light hangs at the fixture nearest the player
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1127,7 +1172,37 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
       }
     }
-    const wallM = mat(propsRef.current.floorStyle?.wall ?? 0x3c4150);
+    // walls carry a faint glow of their own colour and a lit cap along the top, so they always read as clean shapes
+    // like a top-down video game, never as black holes between the lamps (user, Dec 17: "look like a video game")
+    const wallC = propsRef.current.floorStyle?.wall ?? 0x3c4150;
+    const cutU = { uP: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() } };
+    const wallM = mat(wallC, new THREE.Color(wallC).lerp(new THREE.Color(0xd8b89a), 0.4).getHex(), 0.75);
+    // walls between the camera and you open up in a soft, dithered window, so you are never lost behind one (like any
+    // good top-down game); the cut follows you and turns with the camera
+    const cutWall = (m: THREE.Material) => {
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uP = cutU.uP; sh.uniforms.uC = cutU.uC;
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCutW;")
+          .replace("#include <project_vertex>", "#include <project_vertex>\n  vec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n  cw = instanceMatrix * cw;\n#endif\n  vCutW = (modelMatrix * cw).xyz;");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vCutW; uniform vec3 uP; uniform vec3 uC;")
+          .replace("void main() {", `void main() {
+  {
+    vec2 toCam = normalize(uC.xz - uP.xz);
+    vec2 dv = vCutW.xz - uP.xz;
+    float along = dot(dv, toCam);
+    float perp = length(dv - toCam * along);
+    float r = 2.2 + along * 0.22;
+    if (along > 0.3 && along < 9.0 && vCutW.y > 0.35 && perp < r) {
+      float fade = smoothstep(r, r - 1.2, perp);
+      vec2 q = floor(gl_FragCoord.xy * 0.5);
+      if (fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) < fade * 0.92) discard;
+    }
+  }`);
+      };
+    };
+    cutWall(wallM);
+    const capM = mat(0x000000, new THREE.Color(wallC).lerp(new THREE.Color(0xffe2b8), 0.55).getHex(), 0.9);
+    cutWall(capM);
     const glassM = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x0b3a48, emissiveIntensity: 0.6, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false });
     const windowM = new THREE.MeshStandardMaterial({ color: 0x1a2a38, emissive: 0x6fb8ff, emissiveIntensity: 0.55, roughness: 0.1 });
     // Every wall, counter, window and trim tile is one instance of a shared mesh: a floor has thousands of them, and
@@ -1163,6 +1238,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (window_) { put("window", 1, WALL_H, 1, windowM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
         const h = south ? 0.4 : low ? 1.5 : WALL_H;
         put(`wall-${h}`, 1, h, 1, wallM, x + 0.5, h / 2, y + 0.5);
+        if (h === WALL_H) put("wall-cap", 1, 0.06, 1, capM, x + 0.5, WALL_H + 0.03, y + 0.5);
         if (low) put("trim", 0.22, 0.06, 0.22, trimM, x + 0.5, h + 0.02, y + 0.5);
       }
     });
@@ -1187,7 +1263,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const rects = plateRooms(edges);
       for (const r of rects) {
         // a haze, not a wall of black: you still make out shapes in the rooms around you, fainter the farther they are
-        const mat = new THREE.MeshBasicMaterial({ color: 0x0b0f18, transparent: true, opacity: 0.5, depthWrite: false });
+        const mat = new THREE.MeshBasicMaterial({ color: 0x140d0a, transparent: true, opacity: 0.35, depthWrite: false });
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0 + 1, r.y1 - r.y0 + 1), mat);
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set((r.x0 + r.x1 + 1) / 2, WALL_H + 0.06, (r.y0 + r.y1 + 1) / 2);
@@ -1615,6 +1691,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       target.setSize(Math.max(2, Math.floor(w * qScale)), Math.max(2, Math.floor(h * qScale)));
       shader.uniforms.res.value.set(w * pr, h * pr);
       shader.uniforms.paint.value = getPaintMix();
+      // AUTO trims the extra detail as it steps the scene down, so action stays smooth on any device
+      shader.uniforms.detail.value = getQuality().q === "low" ? 0 : getQuality().q === "medium" ? 0.6 : getQuality().q === "high" ? 1 : qScale >= 0.44 ? 1 : qScale >= 0.34 ? 0.6 : 0;
       shader.uniforms.cell.value = CELL * pr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -1855,7 +1933,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           // through glass and nearby: a light haze; far rooms: thicker; your own room: clear. Changes slowly, like eyes adjusting.
           const cx = Math.max(rf.r.x0, Math.min(rf.r.x1, pl.x)), cy = Math.max(rf.r.y0, Math.min(rf.r.y1, pl.y));
           const dist = Math.hypot(cx - pl.x, cy - pl.y);
-          const want = inside ? 0 : Math.min(0.72, 0.28 + dist / 90);
+          const want = inside ? 0 : Math.min(0.5, 0.16 + dist / 110);
           rf.mat.opacity += (want - rf.mat.opacity) * Math.min(1, dt * 0.6);
           rf.mesh.visible = rf.mat.opacity > 0.02;
         }
@@ -1864,6 +1942,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       renderer.render(scene, camera);
       renderer.clippingPlanes = [];
       renderer.setRenderTarget(null);
+      shader.uniforms.time.value = now / 1000;
+      cutU.uP.value.set(pp.x, 0, pp.z); cutU.uC.value.copy(camera.position);
       renderer.render(post, postCam);
       raf = requestAnimationFrame(loop);
     };
