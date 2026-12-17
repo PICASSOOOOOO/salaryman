@@ -76,6 +76,7 @@ import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
+import { checkOdds, rapportOf, updateRapport } from "./data/rapport";
 import { OFFERS, dealStep, late, listDeals, offerDeal, type Deal } from "./data/deals";
 import { FAMILY_BUSINESS, FAMILY_FLOOR, FAMILY_LOAN, FAMILY_MEMBERS, FAMILY_TABLE, GUARD_LINES, loadFamilyLoan, overdue, saveFamilyLoan } from "./data/family";
 import { STAKE_CAP, addStake, loadStakes, saveStakes, stakeStanding, stakesPerHour, type Stakes } from "./data/stakes";
@@ -505,14 +506,46 @@ function SalarymanSimWorld() {
   const [typedText, setTypedText] = useState("");
   const skipLineRef = useRef<() => void>(() => {});
   const openDialogue = useCallback((key: string, vars: Record<string, string> = {}, node = "start") => {
-    const d = dialogueNode(key, node, vars);
+    // depth (user, Dec 17): who you are talking to remembers you; their story is there to ask about
+    const pid = vars.pid ?? vars.fid ?? (vars.portrait && ROSTER.some((n) => n.id === vars.portrait) ? vars.portrait : `${key}:${vars.who ?? vars.shop ?? ""}`);
+    const person = ROSTER.find((n) => n.id === (vars.portrait ?? ""));
+    if (person && !vars.bio) vars = { ...vars, bio: `${person.backstory} They call me ${person.personality.traits.slice(0, 2).join(" and ")}. I'm ${person.title.toLowerCase()} with ${person.unitName}.` };
+    vars = { ...vars, pid };
+    const today = dayOf(Date.now());
+    if (node === "start") {
+      // a new day clears the day's once-only answers (haggling)
+      updateRapport(pid, (r) => ({ ...r, flags: dayOf(r.last || 0) === today ? r.flags : r.flags.filter((f) => !f.endsWith("-today")) }));
+    }
+    const d = dialogueNode(key, node, vars, { rapport: rapportOf(pid), stats: statsRef.current });
+    if (node === "start") updateRapport(pid, (r) => ({ ...r, met: r.met + 1, last: Date.now() }));
     setPanel({ type: "dialogue", key, node, vars, ...d, ...(vars.portrait ? { portrait: vars.portrait } : {}), title: vars.employer ? `${d.title} · ${vars.employer.toUpperCase()}` : d.title });
   }, []);
   const replyDialogue = useCallback((index: number) => {
     const current = panelRef.current;
     if (!current || current.type !== "dialogue") return;
-    const reply = current.replies[index];
+    let reply = current.replies[index];
     if (!reply || !meets(statsRef.current, reply.need)) return;
+    // depth: what you say moves how they feel; once-only answers are spent; speech checks roll with the odds shown
+    const pid = current.vars.pid ?? current.key;
+    if (reply.disp || reply.once) updateRapport(pid, (r) => ({ ...r, disp: r.disp + (reply.disp && !(reply.once && r.flags.includes(reply.once)) ? reply.disp : 0), flags: reply.once ? [...r.flags, reply.once] : r.flags }));
+    if (reply.next === "__about") updateRapport(pid, (r) => (r.flags.includes("about") ? r : { ...r, disp: r.disp + 2, flags: [...r.flags, "about"] }));
+    if (reply.check) {
+      const c = reply.check;
+      const odds = checkOdds(c.kind, statsRef.current, rapportOf(pid).disp, c.base);
+      const passed = Math.random() < odds;
+      updateRapport(pid, (r) => ({ ...r, disp: r.disp + (passed ? c.passDisp ?? 1 : c.failDisp ?? -3) }));
+      if (passed) sfx.coin(); else sfx.deny();
+      const action = passed ? c.onPass : c.onFail;
+      current.vars = { ...current.vars, checkText: `[${c.kind.toUpperCase()} · ${passed ? "SUCCESS" : "FAILED"}] ${passed ? c.pass : c.fail}`, checkMood: passed ? "happy" : "mad" };
+      if (action === "engage" || action === "backoff") {
+        // standoff checks show their outcome as a notice and then play out
+        flash(`${c.kind.toUpperCase()} ${passed ? "SUCCESS" : "FAILED"} · ${(passed ? c.pass : c.fail).toUpperCase()}`);
+        reply = { ...reply, action, next: null };
+      } else {
+        reply = { ...reply, action, next: "__check" };
+      }
+    }
+    if (reply.action === "haggle") { haggledRef.current.set(current.vars.shopName ?? "", dayOf(Date.now())); reply = { ...reply, action: undefined }; }
     let next = reply.next;
     if (reply.action === "tip") {
       // Toru works for tips: ƒ20 from cash
@@ -1576,6 +1609,9 @@ function SalarymanSimWorld() {
   // staged encounters (user, Dec 17): inside the tower nobody fights without words first, and players cannot start
   // fights; anyone who wants to brawl takes it outside (the street, not built yet: the city is on lockdown)
   const standoffRef = useRef<string | null>(null);
+  // a haggle that worked: 10% off at that shop for the rest of the day
+  const haggledRef = useRef(new Map<string, number>());
+  const haggle = (shopName: string) => (haggledRef.current.get(shopName) === dayOf(Date.now()) ? 0.9 : 1);
   const encounterRef = useRef(false);
   const [encounter, setEncounter] = useState<{ at: number; foe: string } | null>(null);
   const openStandoffRef = useRef<(e: { id: string; displayName: string; npcRole?: string }) => void>(() => {});
@@ -2345,7 +2381,7 @@ function SalarymanSimWorld() {
       if (!takeOne(shelvesRef.current, shopName, it.name, it.price, isConsumable(it))) { soldOut(); return; }
       // can you pay at all (cash, or room on the card)? Ask before taking it off the city's shelf
       const card0 = bankRef.current.card;
-      const cost = shopPrice(it.price, standingRef.current.citizens);
+      const cost = Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName)));
       if (moneyRef.current.cash < cost && !(card0 && cardRoom(card0) >= cost)) { spend(cost); return; }
       void buyFromShelf(shopName, it.name, capFor(it.price, isConsumable(it))).then((r) => {
         if (r && !r.ok) { setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [shelfKey]: 0 } })); soldOut(r.next ? Math.max(1, Math.ceil((r.next - Date.now()) / 60_000)) : undefined); return; }
@@ -2356,7 +2392,7 @@ function SalarymanSimWorld() {
       });
       return;
     }
-    if (!spend(shopPrice(it.price, standingRef.current.citizens))) return;
+    if (!spend(Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName))))) return;
     sfx.coin();
     if (it.service) {
       // done on the spot: a night's bunk, a haircut, a class, a desk hour
@@ -2983,7 +3019,7 @@ function SalarymanSimWorld() {
         dayNow={dayOf(Date.now())}
         onSignOn={signOn}
         onLeavePost={leavePost}
-        priceFactor={priceFactor(standing.citizens)}
+        priceFactor={priceFactor(standing.citizens) * (panel?.type === "shop" ? haggle(panel.shop) : 1)}
         onCollectJob={collectJob}
         canBuild={Boolean(lease) && Boolean(floorId) && floorId === lease?.slotId.slice(0, 2)}
         onPlace={placeFacing}

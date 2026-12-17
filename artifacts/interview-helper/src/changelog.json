@@ -3944,5 +3944,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v50.3",
+    "date": "2026-12-17",
+    "commitHash": "ab9fff8998ddbdce6a8becc893fcf732bfc2b739",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

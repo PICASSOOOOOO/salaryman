@@ -28,7 +28,7 @@ import { CITY_KEY, cityName, lockdownLines } from "../data/city";
 import type { TowerBasement, TowerFloor } from "../engine/types";
 
 export type LobbyPanel =
-  | { type: "dialogue"; title: string; script: string; portrait: string; mood: Expression; replies: { label: string; next: string | null; need?: { stat: StatKey; min: number } }[]; key: string; node: string; vars: Record<string, string> }
+  | { type: "dialogue"; title: string; script: string; portrait: string; mood: Expression; replies: { label: string; next: string | null; need?: { stat: StatKey; min: number }; tag?: string }[]; key: string; node: string; vars: Record<string, string> }
   | { type: "lift"; title: string }
   | { type: "stairs"; title: string }
   | { type: "realestate"; title: string }

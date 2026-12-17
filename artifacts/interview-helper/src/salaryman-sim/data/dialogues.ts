@@ -6,7 +6,10 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork" | "famloan" | "fampay" | "talkdown" | "backoff" | "engage"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork" | "famloan" | "fampay" | "talkdown" | "backoff" | "engage" | "haggle"; term?: number; /** a speech check: the odds show on the answer, pass and fail each say something and can act */ check?: { kind: CheckKind; base?: number; pass: string; fail: string; onPass?: DialogueReply["action"]; onFail?: DialogueReply["action"]; passDisp?: number; failDisp?: number }; /** only shows when their memory of you allows */ when?: When; /** how this answer moves their feelings (once per flag if `once`) */ disp?: number; once?: string; /** shown before the label, e.g. PERSUADE 62% */ tag?: string; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+import type { CheckKind, Rapport, When } from "./rapport";
+import { allowed, CHECK_LABEL, checkOdds, memoLine, tierOf } from "./rapport";
+import type { Stats } from "./stats";
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -22,6 +25,9 @@ export const DIALOGUES: Record<string, Dialogue> = {
         text: ["{name} squares up to you. {why}", "{name} blocks your way. {why}", "{name} steps in close. {why}"],
         replies: [
           { label: "Let's talk about this.", next: null, action: "talkdown" },
+          { label: "You really want to do this? Look at me.", next: null, check: { kind: "intimidate", base: 0.25, pass: "They size you up, and something in them gives. They step back.", fail: "They laugh. That was the wrong thing to say.", onPass: "backoff", onFail: "engage", failDisp: -5 } },
+          { label: "Security is right behind me. Your call.", next: null, check: { kind: "lie", base: 0.3, pass: "Their eyes flick past you. Long enough. They walk.", fail: "They glance back. Nobody's there. Now they're angry.", onPass: "backoff", onFail: "engage", failDisp: -8 } },
+          { label: "We've always been good, you and me.", next: null, when: { minDisp: 25 }, check: { kind: "charm", base: 0.45, pass: "They breathe out. \"Yeah. Yeah, we have.\" They let it go.", fail: "\"Not today we haven't.\"", onPass: "backoff", onFail: "engage" } },
           { label: "I don't want trouble. I'm leaving.", next: null, action: "backoff" },
           { label: "Then let's settle it.", next: null, action: "engage" },
         ],
@@ -407,7 +413,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
           "{manner} {hello} I am {who}.",
           "{manner} {who} here. {hello}",
         ],
-        replies: [{ label: "{ask}", next: null, action: "shop" }, { label: "Heard anything lately?", next: "gossip" }, { label: "I'd like to invest in the business.", next: "invest" }, { label: "Just browsing.", next: null }],
+        replies: [{ label: "{ask}", next: null, action: "shop" }, { label: "Can you do any better on your prices?", next: "__check", once: "haggled-today", check: { kind: "persuade", base: 0.25, pass: "They glance at the back office, then lean in. \"For you. Ten percent off, today only.\"", fail: "\"The price is the price. Rent doesn't pay itself.\"", onPass: "haggle", passDisp: 2, failDisp: -2 } }, { label: "Heard anything lately?", next: "gossip" }, { label: "I'd like to invest in the business.", next: "invest" }, { label: "Just browsing.", next: null }],
       },
       // stakes in NPC businesses (data/stakes.ts): a share of the takings every hour
       invest: {
@@ -452,18 +458,25 @@ const FAREWELL: DialogueNode = {
 /** Coming back to the top of a conversation: no second introduction. */
 const AGAIN = ["Anything else?", "What else can I do for you?", "Something else on your mind?", "Go on."];
 
-export function dialogueNode(key: string, node: string, vars: Record<string, string> = {}) {
+export type TalkCtx = { rapport: Rapport; stats?: Partial<Stats> };
+export function dialogueNode(key: string, node: string, vars: Record<string, string> = {}, ctx?: TalkCtx) {
   const dialogue = DIALOGUES[key] ?? DIALOGUES.visitor;
   if (node === "__bye") {
     const fillBye = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
     return { title: fillBye(dialogue.title), portrait: vars.portrait || dialogue.portrait, script: pickLine(FAREWELL.text, `${key}:bye:${vars.who ?? ""}`), mood: FAREWELL.mood, replies: FAREWELL.replies };
   }
   const again = node === "__again";
-  const n = node === "__errand" && vars.errand ? ERRAND : node === "__where" && vars.where ? WHERE : again ? dialogue.nodes.start : dialogue.nodes[node] ?? dialogue.nodes.start;
+  const n = node === "__about" && vars.bio ? ABOUT : node === "__check" ? { text: vars.checkText ?? "...", mood: (vars.checkMood as DialogueNode["mood"]) ?? "professional", replies: [] } : node === "__errand" && vars.errand ? ERRAND : node === "__where" && vars.where ? WHERE : again ? dialogue.nodes.start : dialogue.nodes[node] ?? dialogue.nodes.start;
   const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
   const isStart = n === dialogue.nodes.start;
   // a closing answer on a later node says goodbye; "Back." style links to the top skip the introduction
   let replies: DialogueReply[] = n.replies.map((r) => (!isStart && r.next === null && !r.action && !BYE.test(r.label) ? { ...r, next: "__bye" } : r.next === "start" ? { ...r, next: "__again" } : r));
+  // depth: replies their memory of you does not allow are hidden, once-only answers vanish after use, checks show odds
+  if (ctx) {
+    replies = replies.filter((r) => allowed(r.when, ctx.rapport) && !(r.once && ctx.rapport.flags.includes(r.once)))
+      .map((r) => (r.check ? { ...r, tag: `${CHECK_LABEL[r.check.kind]} ${Math.round(checkOdds(r.check.kind, ctx.stats, ctx.rapport.disp, r.check.base) * 100)}%` } : r));
+  }
+  if (isStart && vars.bio && !replies.some((r) => r.next === "__about")) replies = [{ label: ctx && ctx.rapport.flags.includes("about") ? "How have you been?" : "Tell me about yourself.", next: "__about" }, ...replies];
   if (isStart) {
     if (vars.errand) replies = [{ label: "About the job you did for me.", next: "__errand" }, ...replies];
     if (vars.where) replies = [...replies.filter((r) => !BYE.test(r.label) && r.next !== null || r.action), { label: "Where are you headed?", next: "__where" }, ...replies.filter((r) => r.next === null && !r.action)];
@@ -476,8 +489,19 @@ export function dialogueNode(key: string, node: string, vars: Record<string, str
   return {
     title: fill(dialogue.title),
     portrait: vars.portrait || dialogue.portrait,
-    script: again ? pickLine(AGAIN, `${key}:again:${vars.who ?? ""}:${Date.now() >> 14}`) : fill(pickLine(n.text, `${key}:${node}:${vars.who ?? ""}:${vars.shop ?? ""}`)),
-    mood: n.mood,
+    script: again ? pickLine(AGAIN, `${key}:again:${vars.who ?? ""}:${Date.now() >> 14}`) : (isStart && ctx ? (memoLine(ctx.rapport) ? memoLine(ctx.rapport) + " " : "") : "") + fill(pickLine(n.text, `${key}:${node}:${vars.who ?? ""}:${vars.shop ?? ""}`)),
+    mood: ctx && tierOf(ctx.rapport.disp) === "hostile" ? "mad" : ctx && tierOf(ctx.rapport.disp) === "close" && n.mood === "professional" ? "happy" : n.mood,
     replies,
   };
 }
+
+/** Getting to know someone: their own story, and how you take it moves how they feel about you. */
+const ABOUT: DialogueNode = {
+  mood: "professional",
+  text: "{bio}",
+  replies: [
+    { label: "That sounds hard. You deserve better than this place.", next: "__again", disp: 6, once: "kind" },
+    { label: "Thanks for telling me.", next: "__again", disp: 2, once: "thanks" },
+    { label: "Everybody here has a sob story.", next: "__again", disp: -7, once: "cold" },
+  ],
+};

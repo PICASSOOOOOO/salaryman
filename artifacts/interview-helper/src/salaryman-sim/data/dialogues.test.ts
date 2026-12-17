@@ -10,7 +10,7 @@ describe("dialogues", () => {
       let canEnd = false;
       for (const n of Object.values(d.nodes)) {
         expect(n.replies.length, key).toBeGreaterThan(0);
-        for (const r of n.replies) { if (r.next === null) canEnd = true; else expect(d.nodes[r.next], `${key}:${r.next}`).toBeDefined(); }
+        for (const r of n.replies) { if (r.next === null) canEnd = true; else if (!r.next.startsWith("__")) expect(d.nodes[r.next], `${key}:${r.next}`).toBeDefined(); }
       }
       expect(canEnd, key).toBe(true);
     }

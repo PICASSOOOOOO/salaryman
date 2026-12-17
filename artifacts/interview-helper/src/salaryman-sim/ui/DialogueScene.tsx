@@ -11,7 +11,7 @@ type Props = {
   portrait: string;
   mood: Expression;
   typedText: string;
-  replies: { label: string; next: string | null; need?: { stat: StatKey; min: number } }[];
+  replies: { label: string; next: string | null; need?: { stat: StatKey; min: number }; tag?: string }[];
   stats: Stats;
   onReply: (index: number) => void;
   onClose: () => void;
@@ -178,6 +178,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
                   onClick={() => { sfx.click(); onReply(i); }}
                   style={{ textAlign: "left", minHeight: "clamp(34px, 6.5vh, 46px)", padding: big ? "8px 16px" : "6px 14px", fontSize: big ? 17 : 15, background: i === sel ? "#2a1d0a" : "#0b0a10", border: "none", outline: i === sel ? "1px solid #ffb347" : "none", color: ok ? "#ffd8a0" : "#7a5a5a" }}
                 >
+                  {r.tag && <span style={{ color: "#16e6ff" }}>[{r.tag}] </span>}
                   {r.need && <span style={{ color: ok ? "#9be38d" : "#ff6b5a" }}>[{STAT_LABEL[r.need.stat]} {r.need.min}{ok ? "" : ` · YOU HAVE ${stats?.[r.need.stat] ?? 0}`}] </span>}
                   {ok ? (i === sel ? "▶" : "▸") : "🔒"} <span style={ok ? undefined : { textDecoration: "line-through", opacity: 0.6 }}>{r.label}</span>
                 </button>
