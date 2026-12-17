@@ -46,7 +46,7 @@ describe("shared plate", () => {
       const { floor } = loadTowerFloor(id);
       expect([floor.width, floor.height]).toEqual([PLATE.width, PLATE.height]);
     }
-    expect((PLATE.width * PLATE.height) / (148 * 88)).toBeGreaterThan(3.5); // 218 x 218 since Dec 17
+    expect((PLATE.width * PLATE.height) / (148 * 88)).toBeGreaterThan(3.2); // 218 x 218 since Dec 17, 206 x 206 with the second cut
   });
 });
 

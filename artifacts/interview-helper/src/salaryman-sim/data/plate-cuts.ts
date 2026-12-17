@@ -7,7 +7,7 @@
 export const OLD_SIZE = 229;
 // west outer suites (3), west inner suites (2), the elevator aisle (1), and the east side mirrored
 /** The second 5% cut is ready but off until every hard-placed coordinate is moved onto it. */
-const SECOND_CUT = false;
+const SECOND_CUT = true;
 const CUT_X1 = [5, 12, 25, 60, 70, 114, 158, 168, 203, 216, 223] as const;
 // second pass (user, Dec 17: "reduce the floors size all floors by 5%" again): twelve more columns, in mirror pairs,
 // all inside rooms on every floor. The same numbers on the 218 plate (for moving saves) are CUT2_X218.
@@ -16,8 +16,8 @@ const CUT2_X218 = [28, 37, 47, 57, 62, 74, 143, 155, 160, 170, 180, 189] as cons
 export const CUT_X = [...CUT_X1, ...(SECOND_CUT ? CUT_X2 : [])].sort((a, b) => a - b);
 // back rooms, the first suite row, one in each of the other suite rows, and two in the south row
 const CUT_Y1 = [10, 30, 57, 79, 101, 128, 149, 170, 190, 214, 218] as const;
-const CUT_Y2 = [5, 15, 28, 42, 63, 85, 135, 156, 177, 205, 220] as const;
-const CUT2_Y218 = [5, 14, 27, 40, 60, 81, 129, 149, 169, 196, 209] as const;
+const CUT_Y2 = [5, 15, 28, 42, 63, 85, 108, 135, 156, 177, 205, 220] as const;
+const CUT2_Y218 = [5, 14, 27, 40, 60, 81, 103, 129, 149, 169, 196, 209] as const;
 export const CUT_Y = [...CUT_Y1, ...(SECOND_CUT ? CUT_Y2 : [])].sort((a, b) => a - b);
 export const SIZE = OLD_SIZE - CUT_X.length; // 218 now, 206 once SECOND_CUT is on
 const shift = (cuts: readonly number[], v: number) => { let n = 0; for (const c of cuts) if (c < v) n++; return v - n; };
@@ -25,6 +25,9 @@ const shift = (cuts: readonly number[], v: number) => { let n = 0; for (const c 
 export const X = (v: number) => shift(CUT_X, v);
 /** An old y (0-228) on the new plate (0-217). */
 export const Y = (v: number) => shift(CUT_Y, v);
+/** A position on the 218 plate, on today's plate (tests and anything written for 218 use these). */
+export const X218 = (v: number) => (SECOND_CUT ? shift(CUT2_X218, v) : v);
+export const Y218 = (v: number) => (SECOND_CUT ? shift(CUT2_Y218, v) : v);
 /** Positions saved before the cut (beds, built pieces, places) are moved with this, once (PLATE_MARK). */
 export const PLATE_MARK = "salaryman.sim.plate";
 export const PLATE_VERSION = SECOND_CUT ? "206" : "218";

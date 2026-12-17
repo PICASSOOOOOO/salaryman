@@ -542,7 +542,9 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
         props.push({ id: `home-seat-${u.slotId}`, kind: "seating", sprite: "bench-west", x: at(4).x, y: at(4).y, solid: true });
         const n = h.adults.length, step = Math.max(3, Math.floor((length - 4) / Math.max(1, Math.ceil(n / 2))));
         for (let k = 0; k < Math.ceil(n / 2); k += 1) for (const d of [depth - 3, depth - 7]) {
-          const b = at(Math.max(6, d), -Math.floor(length / 2) + 3 + k * step);
+          const lat = -Math.floor(length / 2) + 3 + k * step;
+          if (lat > Math.floor(length / 2) - 2) continue; // a smaller room fits fewer bunks
+          const b = at(Math.max(6, d), lat);
           props.push({ id: `home-bunk-${u.slotId}-${k}-${d}`, kind: "bed", sprite: "bed-hostel", x: b.x, y: b.y, solid: true });
         }
         homes.push({ householdId: h.id, slotId: u.slotId, rect, spots: [ix ? at(4, 1) : at(3, 0), at(Math.min(depth - 2, 8), -3), at(Math.min(depth - 2, 8), 3)] });

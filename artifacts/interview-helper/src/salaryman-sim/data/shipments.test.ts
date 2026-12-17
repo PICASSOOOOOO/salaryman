@@ -1,3 +1,4 @@
+import { SIZE as PLATE_SIZE } from "./plate-cuts";
 import { describe, expect, it } from "vitest";
 import { buildDockFloor, BAYS, DOCK_GATE, SERVICE_EXIT } from "./dock";
 import { dockBoard, outsidersAt, taleOf, trucksAt, trucksForHour, visitorsForHour } from "./shipments";
@@ -11,12 +12,12 @@ describe("B1, the dock", () => {
   it("loads as a floor with the service elevators, a gate and walkable exits", () => {
     const { data } = buildDockFloor();
     const floor = loadFloor(data, tiles as TileSet);
-    expect(floor.width).toBe(218);
+    expect(floor.width).toBe(PLATE_SIZE);
     expect(data.props!.some((p) => p.kind === "service_elevator")).toBe(true);
     expect(data.props!.filter((p) => p.sprite === "dock-gate").length).toBeGreaterThan(0);
     expect(data.rows[SERVICE_EXIT.y][SERVICE_EXIT.x]).not.toBe("#");
     for (const b of BAYS) expect(data.rows[b.y][b.x]).toBe(".");
-    expect(DOCK_GATE.y).toBe(217);
+    expect(DOCK_GATE.y).toBe(PLATE_SIZE - 1);
   });
 });
 
