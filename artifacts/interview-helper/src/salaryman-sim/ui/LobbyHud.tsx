@@ -121,6 +121,10 @@ type LobbyHudProps = {
   onDeposit: (amount?: number) => void;
   onWithdraw: (amount?: number) => void;
   onBuyVendingItem: (itemId: string, price: number) => void;
+  /** what waits for you in the CITY WAREHOUSE on B1, by piece type */
+  warehouse?: Partial<Record<string, number>>;
+  /** VEND KING also opens the SHADOW SPACE listings */
+  onOpenListings?: () => void;
   onBuyMedicine?: (id: string) => void;
   onBuyShopItem?: (shop: string, item: string) => void;
   onGoTo?: (tradeName: string) => void;
@@ -405,6 +409,8 @@ export function LobbyHud({
   onDeposit,
   onWithdraw,
   onBuyVendingItem,
+  warehouse,
+  onOpenListings,
   onBuyMedicine,
   onBuyShopItem,
   onGoTo,
@@ -482,7 +488,7 @@ export function LobbyHud({
                 <div className="flex flex-wrap gap-1">
                   {CATALOG.map((c) => (
                     <button key={c.type} type="button" data-testid={`button-build-${c.type}`} onClick={() => onPlace?.(c.type)} className="min-h-9 border border-[#ffb347] bg-black px-2 text-[11px] text-[#ffb347]">
-                      {c.label} ƒ{c.priceFiat}
+                      {c.label} {(warehouse?.[c.type] ?? 0) > 0 ? `· ${warehouse?.[c.type]} IN WAREHOUSE` : `ƒ${c.priceFiat}`}
                     </button>
                   ))}
                   <button type="button" data-testid="button-build-remove" onClick={() => onRemove?.()} className="min-h-9 border border-[#a8864f] bg-black px-2 text-[11px] text-[#a8864f]">TAKE BACK</button>
@@ -643,6 +649,8 @@ export function LobbyHud({
                   {item.label.toUpperCase()} · ƒ{item.price}
                 </InlineAction>
               ))}
+              <InlineAction testId="button-vend-listings" onClick={() => onOpenListings?.()}>SHADOW SPACE · SUITES FOR RENT AND SALE</InlineAction>
+              <div className="text-[10px] text-[#a8864f]">FURNITURE AND RADIOS SHIP TO THE CITY WAREHOUSE · B1</div>
             </div>
           )}
           {panel.type === "medicine" && (

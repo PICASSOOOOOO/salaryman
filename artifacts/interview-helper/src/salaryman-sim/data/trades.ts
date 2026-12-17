@@ -18,15 +18,17 @@ export type Trade = { hello: string[]; ask: string; opens?: TradeOpens; stock: T
 
 const food = (name: string, price: number, key: string, note: string): TradeItem => ({ name, price, note, use: `regen:${key}` });
 const keep = (name: string, price: number, note: string): TradeItem => ({ name, price, note, use: "carry" });
+/** Shipped to the CITY WAREHOUSE on B1, placed from BUILD in your own suite. */
+const ship = (name: string, price: number, piece: string): TradeItem => ({ name, price, note: "SHIPS TO THE CITY WAREHOUSE · B1", use: `ship:${piece}` });
 const svc = (name: string, price: number, note: string, use?: string): TradeItem => ({ name, price, note, service: true, use });
 
 export const TRADES: Record<string, Trade> = {
   "Shadow Space": { hello: ["Every square meter in this tower passes through this desk.", "Looking to rent, buy, or just dreaming?"], ask: "Show me the listings.", opens: "realestate", stock: [] },
   "Banco Ombra": { hello: ["Banco Ombra. Pablo Corp's bank, and so yours.", "Deposits, withdrawals, debts. We keep it all."], ask: "I need the teller.", opens: "bank", stock: [] },
-  Electronics: { hello: ["If it plugs in, we stock it.", "New stock off the dock this morning."], ask: "What's new?", stock: [keep("EARBUDS", 60, "BLOCK THE MURMUR"), keep("POWER BANK", 45, "KEEPS A PHONE ALIVE"), keep("FLASHLIGHT", 25, "FOR BLACKOUTS"), keep("USB KEY", 15, "CARRY FILES")] },
+  Electronics: { hello: ["If it plugs in, we stock it.", "New stock off the dock this morning."], ask: "What's new?", stock: [keep("EARBUDS", 60, "BLOCK THE MURMUR"), keep("POWER BANK", 45, "KEEPS A PHONE ALIVE"), keep("FLASHLIGHT", 25, "FOR BLACKOUTS"), keep("USB KEY", 15, "CARRY FILES"), ship("RADIO", 150, "radio")] },
   "Corner Store": { hello: ["Corner Store. Open all hours, for the families upstairs.", "Milk, bread, water, the things you run out of at midnight."], ask: "What have you got?", stock: [food("CLEARLINE WATER", 20, "WATER BOTTLE", "+12 PTS/S · 30S"), food("KRAKK RICE CRACKERS", 30, "SNACK", "+10 PTS/S · 45S"), food("VOLT COLA", 30, "SODA", "+8 PTS/S · 20S · FASTER"), food("SUNPRESS MANGO JUICE", 40, "JUICE", "+14 PTS/S · 35S"), food("MIDNIGHT RAMEN CUP", 40, "MEAL", "+20 PTS/S · 60S"), food("KICKSTART CAN COFFEE", 40, "COFFEE", "+6 PTS/S · 30S · FASTER")] },
   "Common Table 67": { hello: ["Sit anywhere. The soup is hot.", "Long table, short menu, honest food."], ask: "What's cooking?", stock: [food("67 BONE BROTH", 90, "SOUP", "+15 PTS/S · 40S"), food("67 PORK RICE BOWL", 120, "MEAL", "+20 PTS/S · 60S"), food("VOLT COLA", 30, "SODA", "+8 PTS/S · 20S · FASTER"), food("SUNPRESS MANGO JUICE", 40, "JUICE", "+14 PTS/S · 35S"), food("CLEARLINE WATER", 20, "WATER BOTTLE", "+12 PTS/S · 30S")] },
-  Furniture: { hello: ["An office is only as good as its chair.", "Desks, sofas, coolers. Delivered to your suite."], ask: "Show me the floor models.", stock: [keep("WATER COOLER", 3000, "FOR YOUR OFFICE"), keep("DESK", 900, "FOR YOUR OFFICE"), keep("OFFICE CHAIR", 400, "FOR YOUR OFFICE"), keep("SOFA", 1200, "FOR YOUR OFFICE"), keep("FLOOR LAMP", 220, "FOR YOUR OFFICE")] },
+  Furniture: { hello: ["An office is only as good as its chair.", "Desks, sofas, coolers. Delivered to your suite."], ask: "Show me the floor models.", stock: [ship("DESK", 900, "desk"), ship("OFFICE CHAIR", 400, "chair"), ship("SOFA", 1200, "sofa"), ship("COFFEE TABLE", 300, "table"), ship("FLOOR LAMP", 220, "lamp"), ship("WATER COOLER", 3000, "cooler"), ship("PLANT", 25, "plant")] },
   "Lumen Care Clinic": { hello: ["Lumen Care. Sit, breathe. A doctor will see you.", "You look pale. Let's get you on a drip."], ask: "I need a doctor.", opens: "medicine", stock: [] },
   "Third Shift Pharmacy": { hello: ["Third Shift. We never close.", "Prescription or over the counter?"], ask: "What do you have?", opens: "medicine", stock: [] },
   Fish: { hello: ["Caught last night, iced this morning.", "Smell that? That's fresh."], ask: "What's fresh?", stock: [food("TIDEWATER GRILLED MACKEREL", 140, "MEAL", "+20 PTS/S · 60S"), food("TIDEWATER FISH BALLS", 60, "SNACK", "+10 PTS/S · 45S")] },
@@ -72,8 +74,16 @@ export const VEND_KING_STOCK: TradeItem[] = [
   food("SUNPRESS MANGO JUICE", 40, "JUICE", "+14 PTS/S · 35S"),
   food("KING'S ICED TEA", 30, "TEA", "+8 PTS/S · 40S"),
   food("KRAKK RICE CRACKERS", 40, "SNACK", "+10 PTS/S · 45S"),
+  // a little of the lobby showrooms in every machine (user, Dec 17)
+  keep("EARBUDS", 60, "BLOCK THE MURMUR"),
+  keep("POWER BANK", 45, "KEEPS A PHONE ALIVE"),
+  keep("FLASHLIGHT", 25, "FOR BLACKOUTS"),
+  ship("RADIO", 150, "radio"),
+  ship("OFFICE CHAIR", 400, "chair"),
+  ship("FLOOR LAMP", 220, "lamp"),
+  ship("PLANT", 25, "plant"),
 ];
 export function tradeItem(name: string): TradeItem | undefined {
   for (const t of Object.values(TRADES)) { const i = t.stock.find((s) => s.name === name && !s.service); if (i) return i; }
-  return VEND_KING_STOCK.find((s) => s.name === name);
+  return VEND_KING_STOCK.find((s) => s.name === name && s.use !== undefined && !s.use.startsWith("ship:")) ?? VEND_KING_STOCK.find((s) => s.name === name);
 }

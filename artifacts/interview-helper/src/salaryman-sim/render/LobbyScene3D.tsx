@@ -72,6 +72,10 @@ export const asciiShader = {
     uniform sampler2D tScene; uniform sampler2D tGlyph; uniform sampler2D tDepth;
     uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank;
     varying vec2 vUv;
+    float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vnoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hsh(i), hsh(i + vec2(1.0, 0.0)), f.x), mix(hsh(i + vec2(0.0, 1.0)), hsh(i + vec2(1.0, 1.0)), f.x), f.y); }
+    float fbm(vec2 p){ return vnoise(p) * 0.55 + vnoise(p * 2.03 + 1.7) * 0.3 + vnoise(p * 4.01 + 3.3) * 0.15; }
     float ld(vec2 uv){ float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
     void main(){
       vec2 px = vUv * res;
@@ -95,8 +99,12 @@ export const asciiShader = {
         // the floor (user, Dec 17: "hard to see, hard to navigate"): a calm, regular field of small marks in the
         // floor's own colour, so people, walls and things stand out against it. Shadow darkens it and thins the marks.
         float t = smoothstep(0.02, 0.5, l);
-        float chk = mod(id.x + id.y, 2.0);
-        gi = t < 0.12 ? 0.0 : (chk < 1.0 ? 1.0 : (t > 0.45 ? 4.0 : 3.0));
+        // organic, not geometric (user, Dec 17: "no geometric patterns, more biometric"): marks drift in soft
+        // cell-like clusters and veins, like moss or skin under a lens, never a grid
+        float n = fbm(id * 0.11) * 0.65 + fbm(id * 0.37 + 7.3) * 0.35;
+        float vein = 1.0 - abs(fbm(id * 0.06 + 3.1) - 0.5) * 2.0;
+        float k = n + smoothstep(0.82, 0.97, vein) * 0.35;
+        gi = t < 0.12 ? 0.0 : clamp(floor(k * 5.0 * (0.55 + t)), 0.0, 5.0);
         col = c * 1.0;
       } else {
         // everything standing up (people, walls, counters, machines, plants): dense letters by brightness, no random
@@ -153,7 +161,18 @@ function rugTexture(color: string): THREE.Texture {
   c.fillStyle = dark; c.fillRect(5, 5, 118, 86);
   c.fillStyle = field; c.fillRect(9, 9, 110, 78);
   c.fillStyle = trim;
-  for (let x = 20; x < 120; x += 22) for (let y = 22; y < 90; y += 26) { c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 8, y); c.lineTo(x, y + 8); c.lineTo(x - 8, y); c.fill(); }
+  // organic motifs (user, Dec 17: "no geometric patterns"): curling tendrils and seed-like cells, never a grid
+  let seed = 0; for (const ch of color) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  c.strokeStyle = trim; c.lineWidth = 2; c.lineCap = "round";
+  for (let i = 0; i < 7; i++) {
+    let x = 14 + rnd() * 100, y = 14 + rnd() * 68, a = rnd() * Math.PI * 2;
+    c.beginPath(); c.moveTo(x, y);
+    for (let s = 0; s < 22; s++) { a += (rnd() - 0.5) * 0.9 + 0.12; x = Math.max(11, Math.min(117, x + Math.cos(a) * 4)); y = Math.max(11, Math.min(85, y + Math.sin(a) * 4)); c.lineTo(x, y); }
+    c.stroke();
+  }
+  c.fillStyle = trim;
+  for (let i = 0; i < 14; i++) { c.beginPath(); c.ellipse(14 + rnd() * 100, 14 + rnd() * 68, 2 + rnd() * 4, 1.5 + rnd() * 2.5, rnd() * Math.PI, 0, Math.PI * 2); c.fill(); }
   const t = new THREE.CanvasTexture(cv);
   rugCache.set(color, t);
   return t;
@@ -879,6 +898,27 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
           g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke();
         }
+      }
+      // organic wear over any pattern (user, Dec 17: "more biometric"): soft mottling and faint branching veins
+      {
+        let sd = 12345;
+        const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
+        for (let i = 0; i < 60; i++) {
+          const x = rnd() * 512, y = rnd() * 512, r = 20 + rnd() * 70;
+          const gr = g.createRadialGradient(x, y, 0, x, y, r);
+          const dark = rnd() < 0.5;
+          gr.addColorStop(0, dark ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.07)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        g.strokeStyle = "rgba(0,0,0,0.12)"; g.lineCap = "round";
+        const branch = (x: number, y: number, a: number, len: number, w: number) => {
+          if (len < 6 || w < 0.4) return;
+          g.lineWidth = w; g.beginPath(); g.moveTo(x, y);
+          for (let s = 0; s < len; s += 4) { a += (rnd() - 0.5) * 0.5; x += Math.cos(a) * 4; y += Math.sin(a) * 4; g.lineTo(x, y); }
+          g.stroke();
+          branch(x, y, a + 0.6, len * 0.6, w * 0.7); branch(x, y, a - 0.5, len * 0.55, w * 0.7);
+        };
+        for (let i = 0; i < 5; i++) branch(rnd() * 512, rnd() * 512, rnd() * Math.PI * 2, 60 + rnd() * 80, 2);
       }
       const t = new THREE.CanvasTexture(c);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;

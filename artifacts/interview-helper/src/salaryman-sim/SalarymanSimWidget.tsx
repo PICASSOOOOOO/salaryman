@@ -71,7 +71,8 @@ import { angleDelta, twistStep } from "./engine/gesture";
 import { hush, moodFor, murmur, voiceFor } from "./audio/murmur";
 import { STATION, radioLoudness, radioMuffle } from "./data/radio";
 import type { PhoneLine } from "./data/phonebook";
-import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
+import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
+import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
@@ -651,6 +652,10 @@ function SalarymanSimWorld() {
   const jobRef = useRef<ActiveJob | null>(null);
   jobRef.current = job;
   const [built, setBuilt] = useState<Piece[]>(saved?.built ?? []);
+  // the CITY WAREHOUSE on B1: furniture and electronics bought in the tower wait here to be placed in your suite
+  const [warehouse, setWarehouse] = useState<Warehouse>(() => loadWarehouse());
+  const warehouseRef = useRef(warehouse);
+  useEffect(() => { warehouseRef.current = warehouse; saveWarehouse(warehouse); }, [warehouse]);
   const shareNowRef = useRef<((floor: string) => void) | null>(null);
   const builtRef = useRef<Piece[]>([]);
   builtRef.current = built;
@@ -1995,6 +2000,7 @@ function SalarymanSimWorld() {
     }
     function handOver() {
       if (!it) return;
+      if (it.use?.startsWith("ship:")) { setWarehouse((w) => shipIn(w, it.use!.slice(5) as PieceType)); flash(`${it.name} · SHIPPED TO THE CITY WAREHOUSE · B1 · PLACE IT FROM BUILD IN YOUR SUITE`); return; }
       const pk = pocketRef.current;
       if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: it.name } : { ...pk, secondary: it.name }); flash(`${it.name} · IN HAND · TAP IT TO USE`); return; }
       setBag((b) => [...b, it.name]);
@@ -2243,15 +2249,17 @@ function SalarymanSimWorld() {
     const x = me.x + d[0], y = me.y + d[1];
     const blocked = !isWorldWalkable(world, x, y) || [...world.entities.values()].some((e) => e.x === x && e.y === y);
     const m = moneyRef.current;
-    const res = placePiece(l.slotId, type, x, y, builtRef.current, blocked, m.cash, m.bank);
+    const inStore = stored(warehouseRef.current, type as PieceType);
+    const res = placePiece(l.slotId, type, x, y, builtRef.current, blocked, m.cash, m.bank, inStore);
     if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH ƒ" : res.reason === "outside" ? "ONLY INSIDE YOUR SUITE" : "SOMETHING IS IN THE WAY"); return; }
     const prop = pieceToProp(res.piece);
     if (prop) world.props.set(prop.id, prop);
     setCashFiat((v) => v - res.fromCash);
     setBankFiat((v) => v - res.fromBank);
     setBuilt((v) => [...v, res.piece]);
+    if (inStore > 0) setWarehouse((w) => takeOut(w, type as PieceType) ?? w);
     sfx.coin();
-    flash(`${type.toUpperCase()} PLACED`);
+    flash(inStore > 0 ? `${type.toUpperCase()} UP FROM THE WAREHOUSE · PLACED` : `${type.toUpperCase()} BOUGHT AND PLACED`);
   }, [floorId, flash]);
   const removeFacing = useCallback(() => {
     const world = worldRef.current;
@@ -2262,9 +2270,9 @@ function SalarymanSimWorld() {
     if (!piece) { sfx.deny(); flash("NOTHING OF YOURS IN FRONT"); return; }
     world.props.delete(piece.id);
     setBuilt((v) => v.filter((p) => p.id !== piece.id));
-    setCashFiat((v) => v + refundFiat(piece.type));
+    setWarehouse((w) => shipIn(w, piece.type));
     sfx.click();
-    flash(`${piece.type.toUpperCase()} TAKEN BACK`);
+    flash(`${piece.type.toUpperCase()} BACK TO THE CITY WAREHOUSE · B1`);
   }, [flash]);
 
   const takeJob = useCallback((id: string) => {
@@ -2420,7 +2428,9 @@ function SalarymanSimWorld() {
     if (moneyRef.current.cash < price) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
     sfx.coin();
     setCashFiat((balance) => balance - price);
-    const name = VEND_KING_STOCK.find((v) => v.name === itemId)?.name ?? itemId;
+    const v = VEND_KING_STOCK.find((x) => x.name === itemId);
+    const name = v?.name ?? itemId;
+    if (v?.use?.startsWith("ship:")) { setWarehouse((w) => shipIn(w, v.use!.slice(5) as PieceType)); flash(`${name} · SHIPPED TO THE CITY WAREHOUSE · B1 · PLACE IT FROM BUILD IN YOUR SUITE`); return; }
     // straight into an empty hand if there is one (tap it to use it), otherwise into the SUITCASE
     const pk = pocketRef.current;
     if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: name } : { ...pk, secondary: name }); flash(`${name} · IN HAND · TAP IT TO USE`); return; }
@@ -2617,6 +2627,8 @@ function SalarymanSimWorld() {
         onDeposit={deposit}
         onWithdraw={withdraw}
         onBuyVendingItem={buyVendingItem}
+        warehouse={warehouse}
+        onOpenListings={() => setPanel({ type: "realestate", title: "SHADOW SPACE" })}
         onBuyMedicine={buyMedicine}
         onBuyShopItem={buyShopItem}
         shelfCount={(shop, item, price) => onShelf(shelves, shop, item, price, isConsumable(tradeFor(shop).stock.find((x) => x.name === item) ?? {}))}

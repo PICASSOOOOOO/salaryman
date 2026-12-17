@@ -231,7 +231,7 @@ router.post("/sim/world/suites/hold", async (req, res) => {
   const logo = okLogo(b.logo) ? (b.logo as string) : null;
   const image = okImage(b.image) ? (b.image as string) : null;
   // the pieces built inside: up to 200, each { id, type, x, y } with a known type
-  const TYPES = new Set(["wall", "door", "desk", "chair", "plant"]);
+  const TYPES = new Set(["wall", "door", "desk", "chair", "plant", "sofa", "lamp", "cooler", "table", "radio"]);
   const pieces = Array.isArray(b.layout) ? (b.layout as Array<{ id?: unknown; type?: unknown; x?: unknown; y?: unknown }>).filter((p) => typeof p?.id === "string" && (p.id as string).length <= 64 && TYPES.has(p.type as string) && Number.isInteger(p.x) && Number.isInteger(p.y)).slice(0, 200).map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y })) : [];
   const layout = JSON.stringify(pieces);
   try {

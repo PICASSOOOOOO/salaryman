@@ -5,15 +5,21 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio";
 export type Piece = { id: string; type: PieceType; x: number; y: number };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
 
 export const CATALOG: readonly CatalogItem[] = [
   { type: "wall", label: "WALL", priceFiat: 40, kind: "glass-panel", sprite: "glass-panel-west", solid: true },
   { type: "door", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "glass-door-left", solid: true, interaction: "door", open: false },
-  { type: "desk", label: "DESK", priceFiat: 120, kind: "desk", sprite: "reception-desk", solid: true },
-  { type: "chair", label: "CHAIR", priceFiat: 45, kind: "seating", sprite: "chair-south", solid: true },
+  // furniture and electronics at the shops' own prices (HAUS NOIR, VOLTAGE ALLEY): no cheaper way round the shops
+  { type: "desk", label: "DESK", priceFiat: 900, kind: "desk", sprite: "reception-desk", solid: true },
+  { type: "chair", label: "OFFICE CHAIR", priceFiat: 400, kind: "seating", sprite: "chair-south", solid: true },
+  { type: "sofa", label: "SOFA", priceFiat: 1200, kind: "seating", sprite: "sofa-south", solid: true },
+  { type: "table", label: "COFFEE TABLE", priceFiat: 300, kind: "table", sprite: "table", solid: true },
+  { type: "lamp", label: "FLOOR LAMP", priceFiat: 220, kind: "lamp", sprite: "floorlamp", solid: true },
+  { type: "cooler", label: "WATER COOLER", priceFiat: 3000, kind: "cooler", sprite: "cooler", solid: true, interaction: "cooler" },
+  { type: "radio", label: "RADIO", priceFiat: 150, kind: "radio", sprite: "radio", solid: true },
   { type: "plant", label: "PLANT", priceFiat: 25, kind: "plant", sprite: "plant-west", solid: true },
 ];
 export const catalogItem = (type: string) => CATALOG.find((c) => c.type === type);
@@ -36,16 +42,18 @@ export const insideRect = (r: Rect, x: number, y: number) => x >= r.x0 && x <= r
 export type PlaceResult = { ok: false; reason: "outside" | "taken" | "short" | "unknown" } | { ok: true; piece: Piece; fromCash: number; fromBank: number };
 
 /** `blocked` is true when something already stands on the tile (a prop, a person or a wall). Paid from cash then bank, never into debt. */
-export function placePiece(slotId: string, type: string, x: number, y: number, existing: readonly Piece[], blocked: boolean, cash: number, bank: number): PlaceResult {
+export function placePiece(slotId: string, type: string, x: number, y: number, existing: readonly Piece[], blocked: boolean, cash: number, bank: number, inWarehouse = 0): PlaceResult {
   const item = catalogItem(type);
   const rect = suiteRect(slotId);
   if (!item || !rect) return { ok: false, reason: "unknown" };
   if (!insideRect(rect, x, y)) return { ok: false, reason: "outside" };
   if (blocked || existing.some((p) => p.x === x && p.y === y)) return { ok: false, reason: "taken" };
-  if (cash + bank < item.priceFiat) return { ok: false, reason: "short" };
-  const fromCash = Math.min(cash, item.priceFiat);
+  // already bought and waiting in the city warehouse: it comes up free
+  const price = inWarehouse > 0 ? 0 : item.priceFiat;
+  if (cash + bank < price) return { ok: false, reason: "short" };
+  const fromCash = Math.min(cash, price);
   const nextId = existing.reduce((m, p) => Math.max(m, Number(p.id.replace("built-", "")) || 0), 0) + 1;
-  return { ok: true, piece: { id: `built-${nextId}`, type: item.type, x, y }, fromCash, fromBank: item.priceFiat - fromCash };
+  return { ok: true, piece: { id: `built-${nextId}`, type: item.type, x, y }, fromCash, fromBank: price - fromCash };
 }
 
 export function pieceToProp(p: Piece): SimProp | null {

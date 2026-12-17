@@ -3768,5 +3768,13 @@
     "changes": [
       "SALARYMAN: branded food and drink products in every shop and VEND KING"
     ]
+  },
+  {
+    "version": "v48.1",
+    "date": "2026-12-17",
+    "commitHash": "43c1f94b18bbb8b2a9b0ea779ff3d9292fc83fbe",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
