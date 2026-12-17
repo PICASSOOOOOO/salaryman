@@ -101,13 +101,14 @@ async function verifyAstra(): Promise<boolean> {
       const result = await Promise.race([
         openai.chat.completions.create({
           model: OPENAI_ASTRA_MODEL,
-          max_completion_tokens: 8,
+          // Room for a short reply: newer models can spend a few tokens before text.
+          max_completion_tokens: 64,
           messages: [
             { role: "system", content: "Provider readiness probe. Reply with OK only." },
             { role: "user", content: "ping" },
           ],
         }),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Astra readiness timeout")), 5_000)),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Astra readiness timeout")), 15_000)),
       ]);
       const content = result.choices[0]?.message?.content?.trim();
       if (!content) throw new Error("Astra readiness returned no content");
