@@ -50,7 +50,7 @@ import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
 import { careAt } from "./data/upkeep";
 import { dayOf, pabloBooks } from "./data/pablo-corp";
-import { gossipRound, seedMinds, somethingHeard } from "./data/social";
+import { gossipRound, seedMinds, somethingHeard, tell } from "./data/social";
 import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
 import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, startStats, type Origin } from "./data/origins";
@@ -87,6 +87,7 @@ import type { HomeSuite } from "./data/tower-floors";
 import { householdOf } from "./data/households";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
+import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
@@ -479,6 +480,26 @@ export default function SalarymanSimWidget() {
       if (reply.action === "plan") { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); return; }
     }
     if (next === null || next === undefined) { panelRef.current = null; setPanel(null); return; }
+    if (reply.action === "talkout" || reply.action === "payfine") {
+      const rec = loadRecord();
+      const st = statsRef.current;
+      const amount = Number(current.vars.pick ?? 0);
+      let verdict: string;
+      if (reply.action === "talkout" && Math.random() < talkOdds(st.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0)) {
+        saveRecord({ ...rec, talkedOut: rec.talkedOut + 1 });
+        verdict = "Hm. Crowded lobby, people bump. Fine. But I know your face now.";
+      } else {
+        const offense = rec.offenses + 1, fine = fineFor(offense);
+        saveRecord({ ...rec, offenses: offense });
+        const m = moneyRef.current;
+        const bill = splitCharge(fine + amount, m.cash, m.bank);
+        setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
+        sfx.deny();
+        verdict = `${reply.action === "talkout" ? "Nice story. " : ""}ƒ${amount} goes back to its owner, plus a ƒ${fine} fine${offense > 1 ? `: offense number ${offense}` : ""}. It's on your record.${bill.toDebt > 0 ? " What you can't cover goes to Banco Ombra." : ""}`;
+      }
+      openDialogue(current.key, { ...current.vars, verdict }, "verdict");
+      return;
+    }
     if (reply.action === "report") {
       // telling security about a lifted wallet: if the thief is still on this floor they find him and hand it back
       const t = loadTheft();
@@ -930,6 +951,8 @@ export default function SalarymanSimWidget() {
           pathRef.current = [];
           if (interaction.targetKind === "npc") {
             const target = current.entities.get(interaction.targetId);
+            const me0 = current.entities.get(PLAYER_ID);
+            if (target && me0?.sneaking && target.npcRole !== "security" && !floorNpcs.some((n) => n.id === target.id)) { pickPocket(target.id); return; }
             if (target) {
               const shop = floorNpcs.find((n) => n.id === target.id);
               if (shop?.businessId.endsWith("pablo-corp-real-estate")) setPanel({ type: "realestate", title: "SHADOW SPACE" });
@@ -1494,6 +1517,59 @@ export default function SalarymanSimWidget() {
     }, 15000);
     return () => window.clearInterval(t);
   }, []);
+  // picking pockets: sneak up and press F on anyone who is not behind a counter or in uniform
+  const reportRef = useRef<Report | null>(null);
+  const pickedRef = useRef<Set<string>>(new Set());
+  const pickPocket = useCallback((targetId: string) => {
+    const w = worldRef.current, me = w?.entities.get(PLAYER_ID), t = w?.entities.get(targetId);
+    if (!w || !me || !t) return;
+    if (Math.hypot(t.x - me.x, t.y - me.y) > PICK_REACH) { flash("GET CLOSER"); return; }
+    if (pickedRef.current.has(targetId)) { flash("NOTHING LEFT IN THAT POCKET"); return; }
+    pickedRef.current.add(targetId);
+    const st = statsRef.current;
+    const amount = takeOf(carried(targetId), st.hands ?? 0);
+    setCashFiat((v) => v + amount);
+    const victimName = ROSTER.find((n) => lifeId(n.id) === targetId)?.name ?? t.displayName ?? "someone";
+    if (Math.random() >= noticeOdds(st.stealth ?? 0, st.hands ?? 0)) { sfx.click(); flash(`ƒ${amount} · CLEAN`); return; }
+    // felt it: they turn round; anyone who saw may go and find security
+    t.pauseTicks = 60 * 4; t.hostileTo = undefined;
+    sfx.deny(); flash(`ƒ${amount} · ${victimName.split(" ")[0].toUpperCase()} FELT THAT`);
+    tell(mindsRef.current, targetId.replace(/^life:/, ""), { id: `pick-${Date.now()}`, about: "player", text: "Someone went through my pockets in the lobby. New face. Watch yours.", kind: "scandal", negative: true });
+    if (reportRef.current) return;
+    const seen = [...w.entities.values()].find((e) => e.id !== targetId && e.id !== PLAYER_ID && e.npcRole !== "security" && (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) <= WITNESS_SIGHT && Math.random() < SEE_ODDS);
+    if (!seen) return;
+    const witnessName = ROSTER.find((n) => lifeId(n.id) === seen.id)?.name ?? seen.displayName ?? "A witness";
+    reportRef.current = { witnessId: seen.id, witnessName, victimName, amount, floor: w.floor.id, at: Date.now(), stage: "walking" };
+  }, [flash]);
+
+  // the witness walks to the nearest guard; the guard then walks to you
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const r = reportRef.current, w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+      if (!r || !w || !me) return;
+      // left the floor, or ten minutes went by: nobody follows it up
+      if (w.floor.id !== r.floor || Date.now() - r.at > 10 * 60_000) { reportRef.current = null; return; }
+      const guards = [...w.entities.values()].filter((e) => e.npcRole === "security" && (e.downTicks ?? 0) === 0);
+      if (!guards.length) { reportRef.current = null; return; }
+      if (r.stage === "walking") {
+        const wit = w.entities.get(r.witnessId);
+        if (!wit) { reportRef.current = null; return; }
+        const g = guards.reduce((a, b) => (Math.hypot(a.x - wit.x, a.y - wit.y) <= Math.hypot(b.x - wit.x, b.y - wit.y) ? a : b));
+        if (Math.hypot(g.x - wit.x, g.y - wit.y) <= REPORT_REACH) { r.stage = "coming"; flash(`${r.witnessName.split(" ")[0].toUpperCase()} IS TALKING TO SECURITY`); return; }
+        wit.npcWaypoints = [{ x: Math.round(g.x), y: Math.round(g.y) }]; wit.npcWaypointIndex = 0; wit.pauseTicks = 0;
+        return;
+      }
+      const g = guards.reduce((a, b) => (Math.hypot(a.x - me.x, a.y - me.y) <= Math.hypot(b.x - me.x, b.y - me.y) ? a : b));
+      if (Math.hypot(g.x - me.x, g.y - me.y) <= 2.5) {
+        reportRef.current = null; g.pauseTicks = 60 * 30;
+        openDialogue("security", { witness: r.witnessName.split(" ")[0], victim: r.victimName.split(" ")[0], amount: String(r.amount), pick: String(r.amount) }, "accused");
+        return;
+      }
+      g.npcWaypoints = [{ x: Math.round(me.x), y: Math.round(me.y) }]; g.npcWaypointIndex = 0; g.pauseTicks = 0;
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [flash, openDialogue]);
+
   // the wallet lifter: brushing past him costs a little cash, at most once an hour; security in sight stops it on the spot
   useEffect(() => {
     const t = window.setInterval(() => {
