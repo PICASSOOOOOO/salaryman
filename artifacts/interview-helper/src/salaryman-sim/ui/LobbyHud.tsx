@@ -17,7 +17,8 @@ import { useCoarsePointer } from "./SimControls";
 import { DirectoryPanel } from "./Directory";
 import { CORE, CORE_Y1 } from "../data/core";
 import { isOpenTowerFloor } from "../data/tower-floors";
-import { CARS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
+import { dockBoard, trucksToday } from "../data/shipments";
+import { CARS, OPEN_BASEMENTS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Expression } from "../data/portraits";
 import type { StatKey, Stats } from "../data/stats";
@@ -42,7 +43,8 @@ export type LobbyPanel =
   | { type: "shop"; title: string; shop: string }
   | { type: "bank"; title: string }
   | { type: "street"; title: string }
-  | { type: "payphone"; title: string };
+  | { type: "payphone"; title: string }
+  | { type: "dockboard"; title: string };
 
 const VENDING_ITEMS = VEND_KING_STOCK.map((v) => ({ id: v.name, label: v.name, price: v.price }));
 
@@ -260,6 +262,24 @@ function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { curre
           {floor.id} · SERVICE ELEVATOR
         </InlineAction>
       ))}
+    </div>
+  );
+}
+
+/** The service elevator (user, Dec 17): the lobby and the basements. B1, the dock, is open; the rest are closed for now. */
+function ServicePanel({ currentFloorId, basements, onSelectFloor }: { currentFloorId: string; basements: readonly TowerBasement[]; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
+  const stops = [{ id: "01", label: "LOBBY" }, ...basements.map((b) => ({ id: b.id, label: b.id === "B1" ? "THE DOCK" : b.departments[0]?.toUpperCase() ?? "" }))];
+  return (
+    <div className="space-y-1" data-testid="panel-service">
+      {stops.map((f) => {
+        const here = f.id === currentFloorId;
+        const open = f.id === "01" || OPEN_BASEMENTS.includes(f.id);
+        return (
+          <InlineAction key={f.id} testId={`button-service-${f.id}`} onClick={() => onSelectFloor(f.id)} disabled={here || !open}>
+            {f.id} · {f.label}{here ? " · YOU ARE HERE" : open ? "" : " · CLOSED"}
+          </InlineAction>
+        );
+      })}
     </div>
   );
 }
@@ -664,7 +684,8 @@ export function LobbyHud({
             );
           })()}
           {panel.type === "stairs" && <StairsPanel currentFloorId={currentFloorId} floors={floors} stamina={stamina} onSelectFloor={onSelectFloor} />}
-          {panel.type === "lift" && <LiftPanel currentFloorId={currentFloorId} floors={floors} basements={basements} onSelectFloor={onSelectFloor} />}
+          {panel.type === "lift" && panel.title === "SERVICE ELEVATOR" && <ServicePanel currentFloorId={currentFloorId} basements={basements} onSelectFloor={onSelectFloor} />}
+          {panel.type === "lift" && panel.title !== "SERVICE ELEVATOR" && <LiftPanel currentFloorId={currentFloorId} floors={floors} basements={basements} onSelectFloor={onSelectFloor} />}
           {panel.type === "atm" && (
             <AtmPanel cash={cashFiat} bank={bankFiat} debt={debtFiat} plan={plan} planQuotes={planQuotes}
               onDeposit={onDeposit} onWithdraw={onWithdraw} onPayDebt={onPayDebt} onEnrollPlan={onEnrollPlan} onPayInstallment={onPayInstallment} />
@@ -701,6 +722,7 @@ export function LobbyHud({
           )}
           {panel.type === "bank" && bankPanel}
           {panel.type === "street" && <StreetPanel />}
+          {panel.type === "dockboard" && <DockBoardPanel />}
           {panel.type === "shop" && (
             <div className="space-y-2 text-xs" data-testid="panel-shop">
               <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
@@ -800,6 +822,26 @@ function PhoneDialer({ phonePlan, canPay, onDial }: { phonePlan: boolean; canPay
 }
 
 /** The street doors: the city outside is on lockdown (shelter in place). The player can name their own city. */
+/** The dock board on B1 (user, Dec 17): the trucks that came in, the ones at the dock and the ones due. */
+function DockBoardPanel() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 5000); return () => window.clearInterval(t); }, []);
+  const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const color = { GONE: "#7a6a50", "AT THE DOCK": "#52ff8a", DUE: "#ffb347" } as const;
+  return (
+    <div className="space-y-1 font-mono text-[11px]" data-testid="panel-dockboard">
+      <div className="tracking-[0.2em] text-[#e8cfa0]">{trucksToday(now)} IN TODAY · ENTRY BY PERMIT ONLY</div>
+      {dockBoard(now).map((r, i) => (
+        <div key={i} className="flex justify-between gap-2" style={{ color: color[r.status] }}>
+          <span className="w-16 shrink-0">{hm(r.time)}</span>
+          <span className="min-w-0 flex-1 truncate">{r.carrier} · {r.cargo} · {r.from}</span>
+          <span className="shrink-0">BAY {r.bay} · {r.status}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function StreetPanel() {
   const [city, setCity] = useState(cityName());
   const [draft, setDraft] = useState("");

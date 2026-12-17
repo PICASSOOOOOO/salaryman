@@ -3968,5 +3968,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v50.6",
+    "date": "2026-12-17",
+    "commitHash": "905eb21575955f29f09f3e5b89b507a247d9c397",
+    "changes": [
+      "docs: record the truth of the world (replicants, parts trade, Pablo)"
+    ]
   }
 ]

@@ -24,6 +24,8 @@ export function lookFor(id: string, role: string | undefined, unitOf: (id: strin
   if (id.startsWith("refugee-")) return "refugee";
   if (id.startsWith("thief-")) return "thief";
   if (id.startsWith("yakuza-")) return "yakuza";
+  if (id.startsWith("outsider-t-")) return "outsiderTail";
+  if (id.startsWith("outsider-")) return "outsider";
   const unit = unitOf(id);
   if (unit) return lookForUnit(unit);
   return role ?? "visitor";

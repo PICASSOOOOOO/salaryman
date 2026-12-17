@@ -477,7 +477,7 @@ export type HomeSuite = { householdId: string; slotId: string; rect: { x0: numbe
 
 const LIVING_LABELS: Record<string, string> = { "11": "Apartments", "12": "Apartments", "13": "Hotel", "14": "Hostel" };
 /** A floor's name: from the tower data, or what the residential floors are used for. */
-export const floorLabel = (floorId: string) => SHADOW_TOWER.floors.find((f) => f.id === floorId)?.label ?? LIVING_LABELS[floorId] ?? `Floor ${Number(floorId)}`;
+export const floorLabel = (floorId: string) => floorId === "B1" ? "The Dock" : SHADOW_TOWER.floors.find((f) => f.id === floorId)?.label ?? LIVING_LABELS[floorId] ?? `Floor ${Number(floorId)}`;
 
 export function buildTowerFloor(floorId: string): { data: FloorData; npcs: TowerFloorNpc[]; homes: HomeSuite[] } {
   if (!isOpenTowerFloor(floorId)) throw new Error(`Floor ${floorId} is not open`);

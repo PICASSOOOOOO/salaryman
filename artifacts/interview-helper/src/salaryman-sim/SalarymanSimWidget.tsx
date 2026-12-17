@@ -34,7 +34,9 @@ import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, floorLabel, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
-import { ARRIVAL, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
+import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
+import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
+import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt, trucksToday, type Outsider } from "./data/shipments";
 import { ridersFor, type Rider } from "./data/elevator-riders";
 import { sfx } from "./audio/sfx";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
@@ -1302,6 +1304,19 @@ function SalarymanSimWorld() {
                 target.pauseTicks = 60 * 10;
                 openDialogue("towerlife", { who: "A FAMILY MAN", job: "THE FAMILY", line: GUARD_LINES[Number(target.id.slice(-1)) % GUARD_LINES.length], gossip: "Ask the Lieutenant. Not me.", portrait: "Yakuza" });
               }
+              else if (target.id.startsWith("outsider-")) {
+                target.pauseTicks = 60 * 20;
+                const o = outsidersAt(Date.now()).find((p) => p.id === target.id);
+                if (o) {
+                  const truck = trucksAt(Date.now()).find((t) => t.driver.id === o.id);
+                  openDialogue("outsider", { who: o.name.toUpperCase(), role: o.role, from: o.from.toUpperCase(), greet: greetOf(o, truck) + (truck ? ` ${truck.carrier.what[0].toUpperCase()}${truck.carrier.what.slice(1)}.` : ""), tale: taleOf(o), rumor: rumorOf(o), tailq: o.tail ? "About the tail..." : "Where are you headed after this?", tailline: o.tail ? tailLineOf(o) : "Back out the gate and down the road. Same as always. The road's the only place nobody owns yet.", pid: o.id });
+                }
+              }
+              else if (target.id === "dock-officer") {
+                target.pauseTicks = 60 * 10;
+                const n = trucksToday(Date.now());
+                openDialogue("towerlife", { who: "DOCK OFFICER", job: "B1 · PERMITS", line: `Nobody comes in without a permit, lockdown or not. ${n} truck${n === 1 ? "" : "s"} unloaded today. Everything upstairs came through this gate first.`, gossip: "The drivers talk. I just stamp the papers. Don't believe half of what they tell you. Maybe a quarter.", portrait: "Security" });
+              }
               else if (target.id.startsWith("refugee-") || target.id.startsWith("thief-")) {
                 target.pauseTicks = 60 * 20;
                 const thief = target.id.startsWith("thief-");
@@ -1466,8 +1481,12 @@ function SalarymanSimWorld() {
               setPanel({ type: "radio", title: STATION });
             } else if (target?.interaction === "stairs") {
               setPanel({ type: "stairs", title: "STAIRWELL" });
+            } else if (target?.interaction === "lift" && target.kind === "service_elevator") {
+              setPanel({ type: "lift", title: "SERVICE ELEVATOR" });
             } else if (target?.interaction === "lift") {
               // the elevator board shows by itself at the top of the screen when you are by the banks; nothing to open
+            } else if (target?.interaction === "dockboard") {
+              setPanel({ type: "dockboard", title: "DOCK BOARD · B1" });
             } else if (target?.interaction === "atm") {
               setPanel({ type: "atm", title: "BANCO OMBRA" });
             } else if (target?.interaction === "vending") {
@@ -1830,15 +1849,24 @@ function SalarymanSimWorld() {
     if (to === from) return;
     if (!stairs && sentenceLeft(loadDetail()) > 0) { sfx.deny(); flash(`SECURITY HAS YOUR ELEVATOR PASS · ƒ${Math.ceil(sentenceLeft(loadDetail()))} OF CREW WORK LEFT · BINS AND DEAD LAMPS`); return; }
     if (!stairs && (!elevatorsRun(powerRef.current, from) || !elevatorsRun(powerRef.current, to))) { sfx.deny(); flash("ELEVATORS DOWN · NO POWER · TAKE THE STAIRS"); return; }
-    if (to.startsWith("B")) {
-      flash(`${to} · UNDER CONSTRUCTION`);
-      return;
+    // the basements: the service elevator only, between the lobby and the open basements (B1, the dock)
+    const service = to.startsWith("B") || from.startsWith("B");
+    if (service) {
+      const base = to.startsWith("B") ? to : from;
+      if (!OPEN_BASEMENTS.includes(base)) { flash(`${base} · CLOSED`); return; }
+      if (stairs) { sfx.deny(); flash("THE STAIRS TO THE BASEMENTS ARE LOCKED · TAKE THE SERVICE ELEVATOR"); return; }
+      if (to !== "01" && !OPEN_BASEMENTS.includes(to)) { sfx.deny(); flash("THE SERVICE ELEVATOR STOPS AT THE LOBBY · CHANGE THERE"); return; }
     }
-    if (!SERVED_FLOORS.includes(to)) { flash(`${to} · UNDER CONSTRUCTION`); return; }
+    if (!service && !SERVED_FLOORS.includes(to)) { flash(`${to} · UNDER CONSTRUCTION`); return; }
     let seconds: number;
     let label: string;
     let exit: { x: number; y: number } = ARRIVAL.stairs;
-    if (stairs) {
+    if (service) {
+      seconds = 7;
+      label = `SERVICE · ${from} → ${to}`;
+      exit = SERVICE_EXIT;
+      sfx.lift();
+    } else if (stairs) {
       const plan = stairsPlan(from, to, staminaRef.current);
       if (!plan.ok) { sfx.deny(); flash(plan.reason); return; }
       staminaRef.current = Math.max(0, staminaRef.current - plan.quarters);
@@ -2117,6 +2145,45 @@ function SalarymanSimWorld() {
       w.entities.set(id, e);
     }
   }, [floorData, care, floorId]);
+  // B1, the dock (user, Dec 17): trucks back into the bays on the real clock and leave again; their drivers stand by
+  // them, permitted visitors come in at the gate, show their permit at the booth and walk the yard and the hall.
+  // The same trucks and faces for everyone (data/shipments.ts). When a truck pulls in, the shops' stock follows.
+  const dockTrucksSeen = useRef(new Set<string>());
+  useEffect(() => {
+    if (floorId !== DOCK_FLOOR) return;
+    const sync = () => {
+      const w = worldRef.current;
+      if (!w) return;
+      const now = Date.now();
+      const trucks = trucksAt(now);
+      const live = new Set(trucks.map((t) => `truck-bay-${t.bay}`));
+      const before = [...w.props.keys()].filter((id) => id.startsWith("truck-bay-")).sort().join();
+      for (const id of [...w.props.keys()]) if (id.startsWith("truck-bay-") && !live.has(id)) w.props.delete(id);
+      for (const t of trucks) {
+        const id = `truck-bay-${t.bay}`, b = BAYS[t.bay];
+        if (!w.props.has(id)) w.props.set(id, { id, kind: "truck", sprite: "truck", x: b.x, y: b.y, solid: true });
+        if (!dockTrucksSeen.current.has(t.id)) { dockTrucksSeen.current.add(t.id); if (dockTrucksSeen.current.size > 1) { sfx.lift(); flash(`BAY ${t.bay + 1} · ${t.carrier.name} IN FROM ${t.from.toUpperCase()}`); } }
+      }
+      if ([...w.props.keys()].filter((id) => id.startsWith("truck-bay-")).sort().join() !== before) invalidateCollision(w);
+      if (!w.entities.has("dock-officer")) w.entities.set("dock-officer", createNpc("dock-officer", "Dock Officer", "security", PERMIT_BOOTH.x, PERMIT_BOOTH.y - 2, [{ x: PERMIT_BOOTH.x, y: PERMIT_BOOTH.y - 2 }]));
+      const here = outsidersAt(now);
+      const ids = new Set(here.map((o) => o.id));
+      for (const id of [...w.entities.keys()]) if (id.startsWith("outsider-") && !ids.has(id)) w.entities.delete(id);
+      here.forEach((o: Outsider, k) => {
+        if (w.entities.has(o.id)) return;
+        const route: Array<{ x: number; y: number }> = [];
+        if (o.role === "DRIVER" && o.bay !== undefined) { const b = BAYS[o.bay]; route.push({ x: b.x + 3, y: b.y - 4 }, { x: b.x + 3, y: b.y - 1 }); }
+        else route.push({ x: PERMIT_BOOTH.x + 2, y: PERMIT_BOOTH.y - 2 }, { x: 108 + ((k * 23) % 60) - 30, y: 130 + ((k * 17) % 40) }, { x: 108 + ((k * 31) % 140) - 70, y: 21 }, { x: 108, y: 100 });
+        const start = isWorldWalkable(w, GATE_IN.x, GATE_IN.y) ? GATE_IN : route[0];
+        const e = createNpc(o.id, o.name, "visitor", start.x + (k % 3) - 1, start.y, route.filter((p) => isWorldWalkable(w, p.x, p.y)));
+        e.lifeSig = "dock:outsider";
+        w.entities.set(o.id, e);
+      });
+    };
+    sync();
+    const t = window.setInterval(sync, 5000);
+    return () => window.clearInterval(t);
+  }, [floorData, floorId, flash]);
   // the family's table on floor 09: the lieutenant and two of his men; at war, the men come for you
   useEffect(() => {
     const w = worldRef.current;

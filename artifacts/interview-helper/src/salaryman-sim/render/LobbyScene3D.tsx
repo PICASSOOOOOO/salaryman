@@ -550,6 +550,30 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     // every rug sits at its own height so overlapping rugs never fight for the same depth (striped glitches)
     plane.position.y = 0.02 + ((rugLayer++ % 40) * 0.0015);
     g.add(plane);
+  } else if (k === "truck") {
+    // a box truck backed into a bay (user, Dec 17: the dock): cab to the north, the cargo box against the dock
+    const body = box(3.0, 3.0, 7.0, mat(0xd8d0c0)); body.position.set(0, 1.9, 1.2); g.add(body);
+    const stripe = box(3.05, 0.35, 7.05, mat(0x000000, NEON.amber, 1.2)); stripe.position.set(0, 2.2, 1.2); g.add(stripe);
+    const cab = box(2.8, 2.2, 2.4, mat(0x2a5a7a)); cab.position.set(0, 1.5, -3.6); g.add(cab);
+    const glass = box(2.4, 0.8, 0.05, mat(0x111a22, 0x4a8acc, 0.8)); glass.position.set(0, 2.1, -4.82); g.add(glass);
+    for (const z of [-3.6, 2.6]) for (const x of [-1.45, 1.45]) { const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 12), mat(0x151515)); wheel.rotation.z = Math.PI / 2; wheel.position.set(x, 0.5, z); g.add(wheel); }
+    for (const x of [-1.1, 1.1]) { const lamp = box(0.35, 0.2, 0.05, mat(0x000000, 0xff3a2a, 2.5)); lamp.position.set(x, 0.9, 4.72); g.add(lamp); }
+    for (const x of [-1.0, 1.0]) { const head = box(0.4, 0.25, 0.05, mat(0x000000, 0xfff0c0, 2.5)); head.position.set(x, 1.0, -4.82); g.add(head); }
+  } else if (k === "crate") {
+    const c = box(1.2, 1.0, 1.2, mat(0x8a6a42)); c.position.y = 0.5; g.add(c);
+    for (const y of [0.15, 0.85]) { const band = box(1.22, 0.08, 1.22, mat(0x5a4228)); band.position.y = y; g.add(band); }
+  } else if (k === "pallet") {
+    const base = box(1.3, 0.18, 1.3, mat(0x7a5a38)); base.position.y = 0.09; g.add(base);
+    const load = box(1.15, 0.8, 1.15, mat(0x3a6a8a)); load.position.y = 0.6; g.add(load);
+    const wrap = box(1.17, 0.82, 1.17, mat(0xc8d8e8, 0x000000, 0)); wrap.position.y = 0.6; (wrap.material as THREE.MeshStandardMaterial).transparent = true; (wrap.material as THREE.MeshStandardMaterial).opacity = 0.25; g.add(wrap);
+  } else if (k === "dock-gate") {
+    // the DOCK GATE: heavy yellow-and-black barrier panels, the only way in while the city is on lockdown
+    const panel = box(3.0, 2.6, 0.3, mat(0x2a2a2a)); panel.position.y = 1.3; g.add(panel);
+    for (let i = 0; i < 4; i++) { const st = box(0.35, 2.6, 0.32, mat(0xf0b020, 0x000000, 0)); st.position.set(-1.2 + i * 0.8, 1.3, 0); g.add(st); }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), mat(0xff3a2a, 0xff3a2a, 3)); lamp.position.set(0, 2.8, 0); g.add(lamp);
+  } else if (k === "bay-mark") {
+    // painted bay lines on the yard floor
+    for (const x of [-1.9, 1.9]) { const line = box(0.12, 0.02, 7.5, mat(0xe8d040, 0xe8d040, 0.6)); line.position.set(x, 0.02, -3); g.add(line); }
   } else if (k === "barrel-fire") {
     // a refugee camp's fire barrel: a rusted oil drum with flames licking out of the top (they flicker, see the loop)
     const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.0, 14), mat(0x5a3220)); drum.position.y = 0.5; g.add(drum);
@@ -737,7 +761,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
 export type Rig = { group: THREE.Group; torso: THREE.Object3D; head: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D; kneeL: THREE.Object3D; kneeR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; elbowL: THREE.Object3D; elbowR: THREE.Object3D; target: THREE.Vector3; phase: number; glb?: { mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; cur: string; armL?: THREE.Object3D; armR?: THREE.Object3D } };
 
 type Hair = "slick" | "bob" | "long" | "crop";
-export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: boolean; suit: number; shirt: number; hair: number; skin: number; tie?: number; stripe?: number; hairStyle: Hair; cap?: number; skirt?: boolean; briefcase?: boolean; purse?: boolean; umbrella?: boolean; pocket?: number; wide?: number };
+export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: boolean; suit: number; shirt: number; hair: number; skin: number; tie?: number; stripe?: number; hairStyle: Hair; cap?: number; skirt?: boolean; briefcase?: boolean; purse?: boolean; umbrella?: boolean; pocket?: number; wide?: number; /** born outside near the reclamation works: a tail, in this color */ tail?: number };
 
 // 1983 Tokyo office swag: big boxy double-breasted suits in olive, tan and gray, pale shirts, striped ties with a pin
 let rugLayer = 0;
@@ -766,6 +790,9 @@ export const LOOKS: Record<string, Look> = {
   refugee: { suit: 0x6a5a40, shirt: 0x7a6a4a, hair: 0x2a2016, skin: 0xb8876a, noJacket: true, noTie: true, pants: 0x4a4030, shoe: 0x3a3028, cap: 0x5a4a3a, hairStyle: "long" },
   thief: { suit: 0x18181c, shirt: 0x1e1e24, hair: 0x0c0c0c, skin: 0xc79a76, noJacket: true, noTie: true, pants: 0x16161a, shoe: 0x101012, cap: 0x101014, hairStyle: "crop" },
   // the yakuza in the tower, run by Pablo's half brother: black suits, white open shirts, a red pocket square
+  // outsiders at the B1 dock (user, Dec 17): road-worn work jackets and boots; some came out with a tail
+  outsider: { suit: 0x5a4e3c, shirt: 0xb8a888, hair: 0x2a2018, skin: 0xc89a78, noTie: true, pants: 0x3a3a34, shoe: 0x2a2420, hairStyle: "crop" },
+  outsiderTail: { suit: 0x4a5a48, shirt: 0xc8b898, hair: 0x3a2a1c, skin: 0xc0906e, noTie: true, pants: 0x3a3a34, shoe: 0x2a2420, hairStyle: "long", tail: 0x6a4a30 },
   yakuza: { suit: 0x0a0a0c, shirt: 0xf4f4f4, hair: 0x0a0a0a, skin: 0xd5a585, noTie: true, pocket: 0xc0101a, hairStyle: "slick" },
 };
 const VISITOR_HAIR: Hair[] = ["slick", "crop", "bob", "slick", "long"];
@@ -922,6 +949,22 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const aR = mkArm(1);
   aL.shoulder.rotation.z = 0.05; // arms hang close to the body, not out like a scarecrow
   aR.shoulder.rotation.z = -0.05;
+  if (look.tail !== undefined) {
+    // a tail from the base of the spine: tapering segments curving down and back, with a lift at the tip; it sways
+    const tail = new THREE.Group();
+    tail.position.set(0, 0.92, -0.14);
+    g.add(tail);
+    let parent: THREE.Object3D = tail;
+    for (let i = 0; i < 6; i++) {
+      const seg = new THREE.Group();
+      seg.position.set(0, i ? -0.13 : 0, 0);
+      seg.rotation.x = i === 0 ? 1.2 : i < 4 ? -0.2 : 0.45;
+      parent.add(seg);
+      mk(new THREE.CylinderGeometry(0.045 - i * 0.006, 0.05 - i * 0.006, 0.14, 8), mat(look.tail), 0, -0.065, 0, seg);
+      parent = seg;
+    }
+    g.userData.tail = tail;
+  }
   if (look.briefcase) {
     const bag = new THREE.Group();
     bag.position.set(0, -0.36, 0);
@@ -1441,6 +1484,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     };
 
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk") => {
+      const tl = r.group.userData.tail as THREE.Object3D | undefined;
+      if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;
       // each gait has its own stride (tiles per full two-step cycle) and swing: the legs move with the ground covered,
       // so feet never skate. A walk is short and even, a jog longer and bouncier, a tired shuffle short and slumped.
       const G = sneak ? { stride: 1.4, sw: 0.26, arm: 0.5, bob: 0.006, lean: 0.55, slump: 0 }

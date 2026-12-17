@@ -339,6 +339,20 @@ export const DIALOGUES: Record<string, Dialogue> = {
       nocash: { mood: "nervous", text: "You are as broke as we are. Keep it.", replies: [{ label: "Sorry.", next: null }] },
     },
   },
+  outsider: {
+    title: "{who} · {role} · FROM {from}",
+    portrait: "Visitor",
+    nodes: {
+      start: {
+        mood: "professional",
+        text: "{greet}",
+        replies: [{ label: "What's it like out there?", next: "tale" }, { label: "Why the lockdown?", next: "rumor" }, { label: "{tailq}", next: "tail" }, { label: "Safe travels.", next: null }],
+      },
+      tale: { mood: "nervous", text: "{tale}", replies: [{ label: "Why the lockdown?", next: "rumor" }, { label: "Thanks for telling me.", next: null }] },
+      rumor: { mood: "nervous", text: "{rumor}", replies: [{ label: "What's it like out there?", next: "tale" }, { label: "Keep your voice down.", next: null }] },
+      tail: { mood: "happy", text: "{tailline}", replies: [{ label: "Fair enough.", next: null }] },
+    },
+  },
   towerlife: {
     title: "{who} · {job}",
     portrait: "Visitor",

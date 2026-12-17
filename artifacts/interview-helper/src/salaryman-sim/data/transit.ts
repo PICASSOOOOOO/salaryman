@@ -98,7 +98,8 @@ export function stairsPlan(from: string, to: string, staminaQuarters: number): S
   return { ok: true, flights, quarters, seconds: Math.round(flights * STAIRS_SECONDS_PER_FLIGHT * 10) / 10 };
 }
 
-/** The service elevator: anyone may ride it. It reaches the basements, which are not open to play yet. */
+/** The service elevator: anyone may ride it. It reaches the basements; B1 (the dock) is open to play. */
+export const OPEN_BASEMENTS: readonly string[] = ["B1"];
 export const SERVICE_FLOORS: readonly string[] = ["B6", "B5", "B4", "B3", "B2", "B1", "01"];
 export const mayRideService = (_keys?: ReadonlySet<string> | readonly string[]) => true;
 
