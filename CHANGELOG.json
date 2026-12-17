@@ -4161,5 +4161,13 @@
     "changes": [
       "SALARYMAN: the logo shop is ART HOUSE (was PIGMENT)"
     ]
+  },
+  {
+    "version": "v53.0",
+    "date": "2026-12-17",
+    "commitHash": "1f4bc7271efeed4fed582226e346dcef2a5fe1e5",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

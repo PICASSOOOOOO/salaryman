@@ -10,7 +10,7 @@ import { brandOf } from "../data/brands";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { paintFloor } from "../data/floor-styles";
-import { artHouseImage, logoSeed, paintArtHouse } from "../data/art-house";
+import { storeLogoImage, logoSeed, paintStoreLogo } from "../data/store-logo";
 import { QUALITY, getLook, getPaintMix, getQuality, perf } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
@@ -422,8 +422,8 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
       c2.strokeStyle = hex; c2.lineWidth = 5; c2.strokeRect(4, 4, 504, 88);
       c2.fillStyle = hex; c2.textAlign = "center"; c2.textBaseline = "middle";
       // the logo mark on the left, the brand name beside it
-      // the logo mark on the left, in the art-house style every generated logo shares (user, Dec 17)
-      paintArtHouse(c2, 16, 14, 68, name, 0);
+      // the logo mark on the left, a generated store logo (user, Dec 18)
+      paintStoreLogo(c2, 16, 14, 68, name, 0);
       let size = 50; c2.font = `bold ${size}px monospace`;
       while (c2.measureText(name).width > 400 && size > 18) { size -= 3; c2.font = `bold ${size}px monospace`; }
       c2.shadowColor = hex; c2.shadowBlur = 12; c2.textAlign = "center"; c2.fillText(name, 300, 50);
@@ -1124,7 +1124,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const lg = brand.logo;
       el = document.createElement("div");
       el.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;gap:6px;padding:3px 8px 3px 4px;background:#05060a;border:1.5px solid ${lg.fg};border-radius:3px;font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:${lg.fg};box-shadow:0 0 10px ${lg.fg}55;will-change:transform`;
-      const mark = document.createElement("img"); mark.src = artHouseImage(brand.name, 0, 36); mark.alt = ""; mark.style.cssText = "width:18px;height:18px;border-radius:2px";
+      const mark = document.createElement("img"); mark.src = storeLogoImage(brand.name, 0, 36); mark.alt = ""; mark.style.cssText = "width:18px;height:18px;border-radius:2px";
       const nm = document.createElement("span"); nm.textContent = brand.name;
       el.append(mark, nm);
       host.appendChild(el);
@@ -1936,7 +1936,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
                 const im = document.createElement("img"); im.src = os.image; im.alt = ""; im.style.cssText = "width:18px;height:18px;object-fit:cover;border-radius:2px";
                 el.appendChild(im);
               } else {
-                const mark = document.createElement("img"); mark.src = artHouseImage(os.name, logoSeed(lg), 36); mark.alt = ""; mark.style.cssText = "width:18px;height:18px;border-radius:2px";
+                const mark = document.createElement("img"); mark.src = storeLogoImage(os.name, logoSeed(lg), 36); mark.alt = ""; mark.style.cssText = "width:18px;height:18px;border-radius:2px";
                 el.appendChild(mark);
               }
               const nm = document.createElement("span"); nm.textContent = os.name; el.appendChild(nm);
