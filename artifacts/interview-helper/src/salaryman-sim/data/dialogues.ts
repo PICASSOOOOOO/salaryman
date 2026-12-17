@@ -44,8 +44,8 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [
           { label: "Dance with him.", next: "dancing", action: "dance" },
           { label: "Leave a tip. (ƒ20)", next: "tipped", action: "tip" },
-          { label: "Why did you quit?", next: "quit" },
-          { label: "Does Pablo mind?", next: "pablo" },
+          { label: "You used to work here, right?", next: "quit" },
+          { label: "Nobody stops you?", next: "pablo" },
           { label: "Never mind.", next: null },
         ],
       },
@@ -69,18 +69,18 @@ export const DIALOGUES: Record<string, Dialogue> = {
           "You look like you walked here. Most people do, the first time. What do you need?",
         ],
         replies: [
-          { label: "What is this building, really?", next: "tower" },
-          { label: "I need somewhere to sleep.", next: "bed" },
-          { label: "Where is everything?", next: "where2" },
-          { label: "Where do the elevators go?", next: "elevators" },
-          { label: "Who is in charge here?", next: "who" },
+          { label: "So what is this place?", next: "tower" },
+          { label: "Any chance of a bed tonight?", next: "bed" },
+          { label: "I'm a bit lost, honestly.", next: "where2" },
+          { label: "How do the elevators work here?", next: "elevators" },
+          { label: "Who runs things around here?", next: "who" },
           { label: "Never mind.", next: null },
         ],
       },
       bed: {
         mood: "happy",
         text: "Of course. Every new arrival gets a hostel voucher: seven free nights. Bunk 69, the hostel, is right here in the lobby. Sleep well; your hearts come back faster in a bed.",
-        replies: [{ label: "Show me the way.", next: null, action: "waypoint", target: "Hostel" }, { label: "Thank you.", next: null }, { label: "What else is there?", next: "start" }],
+        replies: [{ label: "Mind pointing me there?", next: null, action: "waypoint", target: "Hostel" }, { label: "Thank you.", next: null }, { label: "What else is around?", next: "start" }],
       },
       where2: {
         mood: "happy",
@@ -97,17 +97,17 @@ export const DIALOGUES: Record<string, Dialogue> = {
       elevators: {
         mood: "professional",
         text: "The elevators reach every floor that is open. The clinic is here in the lobby, if you ever run out of strength.",
-        replies: [{ label: "What does the clinic cost?", next: "clinic" }, { label: "Understood.", next: "start" }],
+        replies: [{ label: "Is the clinic expensive?", next: "clinic" }, { label: "Understood.", next: "start" }],
       },
       clinic: {
         mood: "nervous",
         text: "They will patch you up, but they will bill you. If you cannot pay, it becomes a debt at Banco Ombra, with interest. I would rather you slept at the hostel.",
-        replies: [{ label: "Mark the clinic for me.", next: null, action: "waypoint", target: "Lumen Care Clinic" }, { label: "Noted.", next: "start" }, { label: "Goodbye.", next: null }],
+        replies: [{ label: "Could you point me to the clinic?", next: null, action: "waypoint", target: "Lumen Care Clinic" }, { label: "Noted.", next: "start" }, { label: "Goodbye.", next: null }],
       },
       tower: {
         mood: "professional",
         text: ["Sixty-nine floors, most of them dark. Pablo Corp lights a floor when the one below it is full. Shops below, offices above, the penthouse on top. Nobody I know has been up there.", "A company that became a building. Everything here is for rent or for sale, including, some days, the people."],
-        replies: [{ label: "Who lives here?", next: "lives" }],
+        replies: [{ label: "Nice floor. Lots of families?", next: "lives" }],
       },
       lives: { mood: "nervous", text: "The poor in the hostels, the middle in the hotel, the paid in the apartments. Rent stays under forty percent of pay, that is the rule. Not everyone keeps it.", replies: [{ label: "And you?", next: "mara" }] },
       mara: { mood: "happy", text: "{deskHome}", replies: [{ label: "Sounds nice.", next: "start" }] },
@@ -131,12 +131,12 @@ export const DIALOGUES: Record<string, Dialogue> = {
           "Pablo Corp pays me to watch faces. Yours is new. Who are you here to see?",
         ],
         replies: [
-          { label: "Someone lifted my wallet.", next: "report", action: "report" },
-          { label: "What do you see on a shift like this?", next: "shift" },
-          { label: "Is it safe here?", next: "safe" },
-          { label: "Where is the clinic?", next: "clinic" },
+          { label: "I think someone just took my wallet.", next: "report", action: "report" },
+          { label: "Long shift?", next: "shift" },
+          { label: "Pretty quiet tonight?", next: "safe" },
+          { label: "Which way's the clinic?", next: "clinic" },
           { label: "I could cover the east door.", next: "cover", need: { stat: "defense", min: 3 } },
-          { label: "Just looking around.", next: null },
+          { label: "Just having a look around.", next: null },
         ],
       },
       safe: {
@@ -162,7 +162,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
           "Last week a man tried to sleep in elevator four. Rode it up and down for six hours. The collectors found him before I did.",
           "The neon outside flickers when maintenance falls behind. When it goes dark on a floor, I send someone up. Usually it is just a bulb. Usually.",
         ],
-        replies: [{ label: "Who causes the most trouble?", next: "trouble" }],
+        replies: [{ label: "Anyone giving you trouble lately?", next: "trouble" }],
       },
       trouble: { mood: "mad", text: ["The ones who owe Banco Ombra and think nobody noticed. Everybody noticed.", "Replicants, people say. I say the ones in suits. Replicants at least say what they want."], replies: [{ label: "Noted.", next: "start" }] },
       calm: { mood: "happy", text: "Good. Keep it that way. Rest if you get tired; the hostel is cheaper than the clinic.", replies: [{ label: "Thanks.", next: null }] },
@@ -218,10 +218,10 @@ export const DIALOGUES: Record<string, Dialogue> = {
         mood: "professional",
         text: "{greet}",
         replies: [
-          { label: "I need money. No questions.", next: "loan" },
-          { label: "I want a piece of the business.", next: "buyin" },
+          { label: "I could use some cash. Quietly.", next: "loan" },
+          { label: "Any room for me in the business?", next: "buyin" },
           { label: "{payline}", next: null, action: "fampay" },
-          { label: "Just passing.", next: null },
+          { label: "Just passing through.", next: null },
         ],
       },
       loan: {
@@ -252,8 +252,8 @@ export const DIALOGUES: Record<string, Dialogue> = {
           "Relax. I am not security. I am the person who decides how hard your next month is. Talk to me.",
         ],
         replies: [
-          { label: "What can you do for me?", next: "offer" },
-          { label: "Show me the bank's plans.", next: null, action: "plan" },
+          { label: "What've you got for me?", next: "offer" },
+          { label: "What are my options?", next: null, action: "plan" },
           { label: "I'll work it off.", next: "labor", action: "labor" },
           { label: "I can talk my way out of this.", next: "talk", need: { stat: "brains", min: 4 } },
           { label: "Not now.", next: "later" },
@@ -285,15 +285,15 @@ export const DIALOGUES: Record<string, Dialogue> = {
         mood: "mad",
         text: ["That was a reminder, not a punishment. The punishment is the interest. Now: are we organizing this debt or not?", "Paper cuts heal. Credit scores do not. Let's talk numbers.", "Next time I bring the ledger. It is heavier. What can you pay?"],
         replies: [
-          { label: "Okay, okay. What can you do for me?", next: "offer" },
+          { label: "Okay, okay. What've you got?", next: "offer" },
           { label: "I'll work it off.", next: "labor", action: "labor" },
-          { label: "Show me the bank's plans.", next: null, action: "plan" },
+          { label: "What are my options?", next: null, action: "plan" },
           { label: "Not now.", next: "later" },
         ],
       },
       labor: { mood: "professional", text: "The Shadow Tower crews, then. Cleaning detail: every piece of trash you bin takes ƒ{rate} off what you owe. Bins are by the lounges. Stop working for an hour and I come back.", replies: [{ label: "Understood.", next: null, action: "dismiss" }] },
       talk: { mood: "nervous", text: "...Fine. A week's grace. After that it is collections, then the Shadow Tower crews.", replies: [{ label: "Deal.", next: null, action: "dismiss" }] },
-      later: { mood: "mad", text: ["Every hour costs you points on your credit. I will find you again.", "Your credit score drops while you stand there. I can wait. Can you?"], replies: [{ label: "Understood.", next: null, action: "dismiss" }, { label: "Wait. What can you do for me?", next: "offer" }] },
+      later: { mood: "mad", text: ["Every hour costs you points on your credit. I will find you again.", "Your credit score drops while you stand there. I can wait. Can you?"], replies: [{ label: "Understood.", next: null, action: "dismiss" }, { label: "Hang on. What've you got for me?", next: "offer" }] },
     },
   },
   // the deus ex machina at level 7: a replicant mechanic offers one artificial heart free, to show off the trade
@@ -346,10 +346,10 @@ export const DIALOGUES: Record<string, Dialogue> = {
       start: {
         mood: "professional",
         text: "{greet}",
-        replies: [{ label: "What's it like out there?", next: "tale" }, { label: "Why the lockdown?", next: "rumor" }, { label: "{tailq}", next: "tail" }, { label: "Safe travels.", next: null }],
+        replies: [{ label: "How's it out there?", next: "tale" }, { label: "Any idea why we're locked in?", next: "rumor" }, { label: "{tailq}", next: "tail" }, { label: "Safe travels.", next: null }],
       },
-      tale: { mood: "nervous", text: "{tale}", replies: [{ label: "Why the lockdown?", next: "rumor" }, { label: "Thanks for telling me.", next: null }] },
-      rumor: { mood: "nervous", text: "{rumor}", replies: [{ label: "What's it like out there?", next: "tale" }, { label: "Keep your voice down.", next: null }] },
+      tale: { mood: "nervous", text: "{tale}", replies: [{ label: "Any idea why we're locked in?", next: "rumor" }, { label: "Thanks for telling me.", next: null }] },
+      rumor: { mood: "nervous", text: "{rumor}", replies: [{ label: "How's it out there?", next: "tale" }, { label: "Keep your voice down.", next: null }] },
       tail: { mood: "happy", text: "{tailline}", replies: [{ label: "Fair enough.", next: null }] },
     },
   },
@@ -360,7 +360,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
       start: {
         mood: "professional",
         text: "{line}",
-        replies: [{ label: "Heard anything lately?", next: "gossip" }, { label: "Carry on.", next: null }],
+        replies: [{ label: "Anything going on today?", next: "gossip" }, { label: "Carry on.", next: null }],
       },
       gossip: { mood: "nervous", text: "{gossip}", replies: [{ label: "Thanks.", next: null }] },
     },
@@ -385,7 +385,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         mood: "professional",
         text: "Mind the cables. We are bolting the elevator doors flush into the wall. The Mezzanine is open; the rest of the Tower comes floor by floor.",
         replies: [
-          { label: "How long until the upper floors?", next: "when" },
+          { label: "Upper floors coming along?", next: "when" },
           { label: "Can I help?", next: "help" },
           { label: "I can hold that bolt steady.", next: "steady", need: { stat: "hands", min: 3 } },
           { label: "Carry on.", next: null },
@@ -404,9 +404,9 @@ export const DIALOGUES: Record<string, Dialogue> = {
         mood: "professional",
         text: "We are wiring the Tower's terminals. Every shop, every phone, one network. What do you need?",
         replies: [
-          { label: "What are you building?", next: "build" },
-          { label: "Is the pay real?", next: "pay" },
-          { label: "Mind if I look at that terminal?", next: "hack", need: { stat: "tech", min: 3 } },
+          { label: "What are you working on?", next: "build" },
+          { label: "Does that actually pay?", next: "pay" },
+          { label: "What's on the terminal?", next: "hack", need: { stat: "tech", min: 3 } },
           { label: "Nothing, thanks.", next: null },
         ],
       },
@@ -427,7 +427,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
           "{manner} {hello} I am {who}.",
           "{manner} {who} here. {hello}",
         ],
-        replies: [{ label: "{ask}", next: null, action: "shop" }, { label: "Can you do any better on your prices?", next: "__check", once: "haggled-today", check: { kind: "persuade", base: 0.25, pass: "They glance at the back office, then lean in. \"For you. Ten percent off, today only.\"", fail: "\"The price is the price. Rent doesn't pay itself.\"", onPass: "haggle", passDisp: 2, failDisp: -2 } }, { label: "Heard anything lately?", next: "gossip" }, { label: "I'd like to invest in the business.", next: "invest" }, { label: "Just browsing.", next: null }],
+        replies: [{ label: "{ask}", next: null, action: "shop" }, { label: "Any chance of a better price?", next: "__check", once: "haggled-today", check: { kind: "persuade", base: 0.25, pass: "They glance at the back office, then lean in. \"For you. Ten percent off, today only.\"", fail: "\"The price is the price. Rent doesn't pay itself.\"", onPass: "haggle", passDisp: 2, failDisp: -2 } }, { label: "Anything going on today?", next: "gossip" }, { label: "Ever think about taking on a partner?", next: "invest" }, { label: "Just browsing.", next: null }],
       },
       // stakes in NPC businesses (data/stakes.ts): a share of the takings every hour
       invest: {
@@ -490,10 +490,10 @@ export function dialogueNode(key: string, node: string, vars: Record<string, str
     replies = replies.filter((r) => allowed(r.when, ctx.rapport) && !(r.once && ctx.rapport.flags.includes(r.once)))
       .map((r) => (r.check ? { ...r, tag: `${CHECK_LABEL[r.check.kind]} ${Math.round(checkOdds(r.check.kind, ctx.stats, ctx.rapport.disp, r.check.base) * 100)}%` } : r));
   }
-  if (isStart && vars.bio && !replies.some((r) => r.next === "__about")) replies = [{ label: ctx && ctx.rapport.flags.includes("about") ? "How have you been?" : "Tell me about yourself.", next: "__about" }, ...replies];
+  if (isStart && vars.bio && !replies.some((r) => r.next === "__about")) replies = [{ label: ctx && ctx.rapport.flags.includes("about") ? "Good to see you again." : "How's your day going?", next: "__about" }, ...replies];
   if (isStart) {
     if (vars.errand) replies = [{ label: "About the job you did for me.", next: "__errand" }, ...replies];
-    if (vars.where) replies = [...replies.filter((r) => !BYE.test(r.label) && r.next !== null || r.action), { label: "Where are you headed?", next: "__where" }, ...replies.filter((r) => r.next === null && !r.action)];
+    if (vars.where) replies = [...replies.filter((r) => !BYE.test(r.label) && r.next !== null || r.action), { label: "Off somewhere?", next: "__where" }, ...replies.filter((r) => r.next === null && !r.action)];
   } else if (!replies.some((r) => r.next === "__again")) {
     replies = [{ label: "Ask something else.", next: "__again" }, ...replies];
   }

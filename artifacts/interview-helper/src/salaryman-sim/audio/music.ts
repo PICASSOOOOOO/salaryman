@@ -71,6 +71,8 @@ function tick() {
 }
 
 export const music = {
+  /** True once the score is playing. */
+  get playing() { return on; },
   /** Start the score (needs the audio context unlocked by a tap or key). */
   async start() {
     if (on || starting) return;

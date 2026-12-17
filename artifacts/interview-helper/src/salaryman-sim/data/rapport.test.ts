@@ -23,7 +23,7 @@ import { dialogueNode } from "./dialogues";
 describe("deep conversations", () => {
   it("remembers you, shows odds, offers their story, hides what feelings do not allow", () => {
     const fresh = dialogueNode("shopkeeper", "start", { ask: "Buy", bio: "I came up from the docks." }, { rapport: { met: 0, disp: 0, flags: [], last: 0 }, stats: { brains: 3 } });
-    expect(fresh.replies[0].label).toBe("Tell me about yourself.");
+    expect(fresh.replies[0].label).toBe("How's your day going?");
     expect(fresh.replies.find((r) => r.tag?.startsWith("PERSUADE"))?.tag).toMatch(/PERSUADE \d+%/);
     const back = dialogueNode("shopkeeper", "start", { ask: "Buy" }, { rapport: { met: 3, disp: 70, flags: ["haggled-today"], last: Date.now() - 4 * 864e5 }, stats: {} });
     expect(back.script.startsWith("There you are")).toBe(true);

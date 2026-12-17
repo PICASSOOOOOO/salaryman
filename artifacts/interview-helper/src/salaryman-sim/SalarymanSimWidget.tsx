@@ -959,6 +959,8 @@ function SalarymanSimWorld() {
       const sources = w ? [...w.props.values()].filter((p) => p.interaction === "radio" || /^radio|^crt-tv/.test(p.sprite)).map((p) => ({ x: p.x, y: p.y, range: p.sprite === "crt-tv" ? 45 : 60 })) : [];
       // waiting has music (user, Dec 17: "wait time should have music"): the elevator ride, a stall break, the IV
       // drip and the clinic lock all play the station clearly, like elevator music
+      // the score can only start after the first tap, so keep trying until it plays (user, Dec 17: "yet no music")
+      if (!music.playing) void music.start().catch(() => undefined);
       if (waitingRef.current) { music.setLevel(0.55); music.setMuffle(0); return; }
       music.setLevel(me ? radioLoudness(floorId, me.x, me.y, sources) : 0);
       if (me) music.setMuffle(radioMuffle(me.x, me.y, sources));

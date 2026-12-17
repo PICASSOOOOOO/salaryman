@@ -1536,10 +1536,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // so feet never skate. A walk is short and even, a jog longer and bouncier, a tired shuffle short and slumped.
       // (user, Dec 17: "walking is stupid": stiff, skating, sluggish, odd turns; the @ansenjeo game as the target)
       // strides match a real step (a full two-step cycle is two of the body's own steps) so the feet plant, not skate
-      const G = sneak ? { stride: 1.0, sw: 0.34, arm: 0.45, bob: 0.02, lean: 0.55, slump: 0, knee: 0.9 }
-        : gait === "jog" ? { stride: 2.1, sw: 0.7, arm: 1.0, bob: 0.07, lean: 0.14, slump: 0, knee: 1.5 }
-        : gait === "tired" ? { stride: 1.15, sw: 0.32, arm: 0.3, bob: 0.025, lean: 0.14, slump: 0.18, knee: 0.6 }
-        : { stride: 1.45, sw: 0.5, arm: 0.6, bob: 0.04, lean: 0.05, slump: 0, knee: 0.85 };
+      // cadence first (user, Dec 17: "walking is ridiculous"): about two steps a second walking, under four jogging;
+      // short strides at this pace made the legs scissor five or six times a second
+      const G = sneak ? { stride: 1.8, sw: 0.3, arm: 0.35, bob: 0.015, lean: 0.5, slump: 0, knee: 0.7 }
+        : gait === "jog" ? { stride: 3.4, sw: 0.6, arm: 0.85, bob: 0.05, lean: 0.12, slump: 0, knee: 1.2 }
+        : gait === "tired" ? { stride: 2.0, sw: 0.28, arm: 0.22, bob: 0.015, lean: 0.12, slump: 0.18, knee: 0.45 }
+        : { stride: 2.7, sw: 0.4, arm: 0.45, bob: 0.025, lean: 0.04, slump: 0, knee: 0.55 };
       const sitting = pose === "sit";
       // knocked down: flat on the floor; hurt: a flinch back
       const tipTo = pose === "down" ? -Math.PI / 2 : 0;
@@ -1683,8 +1685,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const jogBend = gait === "jog" && moving ? 1.0 : 0;
       r.elbowL.rotation.x = -(0.14 + jogBend + (moving ? 0.22 * Math.max(0, lag) : 0));
       r.elbowR.rotation.x = -(0.14 + jogBend + (moving ? 0.22 * Math.max(0, -lag) : 0)) - (carry < 1 ? 0.3 : 0);
-      r.torso.rotation.y = moving ? -k * 0.14 : 0;
-      r.torso.rotation.z = moving ? k * 0.03 : 0.01 + shift * 0.015;
+      r.torso.rotation.y = moving ? -k * 0.07 : 0;
+      r.torso.rotation.z = moving ? k * 0.012 : 0.01 + shift * 0.015;
       r.torso.rotation.x = sneak ? 0.55 : moving ? G.lean + G.slump : G.slump * 0.7;
       r.torso.scale.y = 1 + Math.sin(t * 1.6 + r.phase) * 0.006;
       // the head stays level and forward while walking (eyes on the destination); idle, a slow look around
