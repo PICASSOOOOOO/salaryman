@@ -3688,5 +3688,13 @@
     "changes": [
       "SALARYMAN: empty suites read VACANT again; your own suite reads its name"
     ]
+  },
+  {
+    "version": "v47.1",
+    "date": "2026-12-17",
+    "commitHash": "6470564c31d4fec88002b91110a92baa3528e4b9",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

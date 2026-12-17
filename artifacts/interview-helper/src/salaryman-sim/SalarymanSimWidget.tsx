@@ -351,7 +351,8 @@ function SalarymanSimWorld() {
   const employmentRef = useRef<Employment | null>(null);
   employmentRef.current = employment;
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
-  const [zoom, setZoom] = useState(Math.min(1.4, Math.max(0.6, liveView.current?.zoom ?? 1)));
+  // phones start a little wider so you can see where you are (user, Dec 17)
+  const [zoom, setZoom] = useState(Math.min(1.4, Math.max(0.6, liveView.current?.zoom ?? (typeof window !== "undefined" && window.matchMedia?.("(hover: none) and (pointer: coarse)").matches ? 0.75 : 1))));
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
   const rootRef = useRef<HTMLElement | null>(null);
@@ -431,16 +432,26 @@ function SalarymanSimWorld() {
     let twist = 0;
     const ang = () => { const [a, b] = [...pts.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    const down = (e: PointerEvent) => { if (inPanel(e.target)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = pts.size === 2 ? dist() : 0; if (pts.size === 2) { lastAngle = ang(); twist = 0; } };
+    // a finger on the walk stick, the wheel or any button is not half of a pinch (user, Dec 17: tapping to walk while
+    // steering kept zooming in and out)
+    const onControl = (t: EventTarget | null) => t instanceof Element && !!t.closest("button, input, [data-testid='sim-joystick'], [data-testid='panel-pockets'], [data-testid='panel-radar']");
+    let pinchFrom = 0, zoomFrom = 1, pinching = false;
+    const down = (e: PointerEvent) => { if (inPanel(e.target) || onControl(e.target)) return; if (pts.size === 2) { pinchFrom = 0; } pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = pts.size === 2 ? dist() : 0; if (pts.size === 2) { lastAngle = ang(); twist = 0; } };
     const move = (e: PointerEvent) => {
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2) { const d = dist(); if (last) setZoom(clamp(zoomRef.current * (d / last))); last = d;
+      if (pts.size === 2) {
+        const d = dist();
+        if (!pinchFrom) { pinchFrom = d; zoomFrom = zoomRef.current; pinching = false; }
+        // only a real pinch zooms: the fingers have to spread or close by 12% first
+        if (!pinching && Math.abs(d / pinchFrom - 1) > 0.12) { pinching = true; pinchFrom = d; zoomFrom = zoomRef.current; }
+        if (pinching) setZoom(clamp(zoomFrom * (d / pinchFrom)));
+        last = d;
         // twisting the two fingers turns the view, like Q and E on a keyboard
         if (USE_3D) { const a = ang(); const t = twistStep(twist, angleDelta(lastAngle, a)); twist = t.acc; lastAngle = a; if (t.turn) inputRef.current.pressTurn(t.turn); }
       }
     };
-    const up = (e: PointerEvent) => { pts.delete(e.pointerId); last = 0; };
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); last = 0; pinchFrom = 0; pinching = false; };
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("pointerdown", down, true);
     el.addEventListener("pointermove", move, true);
