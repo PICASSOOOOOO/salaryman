@@ -106,7 +106,25 @@ export const asciiShader = {
         float n = fbm(id * 0.11) * 0.65 + fbm(id * 0.37 + 7.3) * 0.35;
         float vein = 1.0 - abs(fbm(id * 0.06 + 3.1) - 0.5) * 2.0;
         float k = n + smoothstep(0.82, 0.97, vein) * 0.35;
-        gi = t < 0.03 ? 0.0 : clamp(floor(k * 4.2 * (0.3 + t)) - 1.0, 0.0, 4.0); // sparser: colour carries the floor, letters are texture
+        // background texture (user, Dec 17: "we lack background texture", the @ansenjeo videos): the floor is a full
+        // field of letters again, and their weight follows the floor's own pattern (flagstone joints, terrazzo chips,
+        // tile grout, wear) read from the lit scene, so the ground reads as a textured surface made of type
+        float lF = dot(texture2D(tScene, cuv + vec2(o.x, 0.0)).rgb + texture2D(tScene, cuv + vec2(0.0, o.y)).rgb, vec3(0.1495, 0.2935, 0.057));
+        float grain = clamp(abs(l - lF) * 9.0, 0.0, 1.0);
+        float rel = clamp(l / max(lF, 0.02) - 0.85, 0.0, 0.6);
+        // worn stones under the type: a soft cellular pattern (Voronoi, in letter cells) gives every patch of ground
+        // its own weight of letters, with darker, thinner joints between, like the @ansenjeo ground
+        vec2 sp = id * 0.16; vec2 sc = floor(sp); float f1 = 9.0, f2 = 9.0; float sid = 0.0;
+        for (int yy = -1; yy <= 1; yy++) for (int xx = -1; xx <= 1; xx++) {
+          vec2 cc = sc + vec2(float(xx), float(yy));
+          vec2 pt = cc + vec2(hsh(cc), hsh(cc + 17.0)) * 0.8 + 0.1;
+          float dd = length(sp - pt);
+          if (dd < f1) { f2 = f1; f1 = dd; sid = hsh(cc + 5.0); } else if (dd < f2) f2 = dd;
+        }
+        float joint = 1.0 - smoothstep(0.04, 0.16, f2 - f1);
+        float stone = 0.2 + sid * 0.45 + n * 0.35;
+        gi = t < 0.02 ? 0.0 : clamp(floor((0.12 + t * 0.45 + stone * 0.35 + grain * 0.45 + rel * 0.3) * 11.0 * (1.0 - joint * 0.8)), 1.0, 11.0);
+        c *= 1.0 - joint * 0.5 + (sid - 0.5) * 0.3;
         col = c * vec3(1.06, 0.95, 0.8) + vec3(0.025, 0.018, 0.012); // warm (user, Dec 17: "the floor feels cold")
       } else {
         // everything standing up (people, walls, counters, machines, plants): dense letters by brightness, no random
@@ -170,18 +188,19 @@ export const asciiShader = {
       vec2 vq = vUv - 0.5; float vig = 1.0 - dot(vq, vq) * 0.55;
       // the backing light under the letters is smooth per pixel too, so floors read as light, not as blocks
       if (detail > 0.01) wash = mix(wash, isFloor > 0.5 ? cp * vec3(0.5, 0.42, 0.33) : cp * (paint + 0.22), detail);
-      // 8) glitter (user, Dec 17: "each letter should glitter with magnificence with multi colour hue"): every letter
-      //    carries its own iridescent sheen that rolls through the spectrum over time and across the screen, keeping
-      //    its brightness, and now and then a letter flashes with a bright, coloured sparkle. Cheap: no extra taps.
-      //    It runs on every quality level (lighter on LOW); the floor shimmers less so people still stand out.
-      float gl = max(detail, 0.5);
-      float ph = hsh(id) * 6.2832 + time * 0.9 + dot(id, vec2(0.045, 0.031));
-      vec3 iri = 0.5 + 0.5 * cos(ph + vec3(0.0, 2.094, 4.189));
-      float lum = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(col, iri * (lum * 1.4 + 0.05), (isFloor > 0.5 ? 0.24 : 0.45) * gl);
-      float tw = hsh(id * 1.7 + floor(time * 6.0 + hsh(id + 3.1) * 6.0));
-      float spark = smoothstep(0.962, 1.0, tw) * (isFloor > 0.5 ? 0.45 : 1.0);
-      col += (iri * 0.7 + 0.55) * spark * gl;
+      // 8) glitter, toned down (user, Dec 17: "looks crazy, Matrix; less Matrix, more like the videos I sent"):
+      //    letters keep the scene's own colour, as in the @ansenjeo game. Only the bright highlights on things
+      //    standing up get a faint pearly shimmer, and now and then one catches the light in its own colour.
+      //    The floor gets none.
+      if (isFloor < 0.5) {
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        float hi = smoothstep(0.55, 1.0, lum);
+        float ph = hsh(id) * 6.2832 + time * 0.6;
+        vec3 iri = 0.5 + 0.5 * cos(ph + vec3(0.0, 2.094, 4.189));
+        col = mix(col, col * (0.85 + iri * 0.3), 0.35 * hi);
+        float tw = hsh(id * 1.7 + floor(time * 3.0 + hsh(id + 3.1) * 3.0));
+        col += col * smoothstep(0.994, 1.0, tw) * hi * 0.9;
+      }
       vec3 outc = mix(wash * (1.0 - ms * 0.55 * detail), col, m) * ao + glow;
       if (mote > 0.0) outc += vec3(1.0, 0.85, 0.6) * m * 0.5;
       // 7) film grade: deep plum-indigo in the shadows, warm amber in the light, a gentle S-curve for punch

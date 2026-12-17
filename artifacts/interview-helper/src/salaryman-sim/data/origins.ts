@@ -13,7 +13,8 @@ export type Origin = { body: Body; faction: Faction };
 export const BODIES: Record<Body, { name: string; identity: "boy" | "girl"; look: string; line: string; plus: Partial<Stats>; minus: Partial<Stats>; note?: string }> = {
   man: { name: "SALARYMAN", identity: "boy", look: "boy", line: "Suit, trousers, tie.", plus: {}, minus: {} },
   woman: { name: "SALARYWOMAN", identity: "girl", look: "girl", line: "Suit, skirt, purse.", plus: {}, minus: {} },
-  replicant: { name: "REPLICANT", identity: "boy", look: "replicant", line: "Made, not born.", plus: { defense: 1, tech: 1 }, minus: {}, note: "PEOPLE KEEP THEIR DISTANCE" },
+  // more human than human (user, Dec 17): the strongest body in the tower, and it shows
+  replicant: { name: "REPLICANT", identity: "boy", look: "replicant", line: "Made, not born.", plus: { defense: 2, tech: 1, energy: 2, attack: 1 }, minus: {}, note: "PEOPLE KEEP THEIR DISTANCE" },
 };
 
 export const FACTIONS: Record<Faction, { name: string; backstory: string; plus: Partial<Stats>; minus: Partial<Stats>; advantage: string; disadvantage: string }> = {
@@ -36,6 +37,15 @@ export const FACTIONS: Record<Faction, { name: string; backstory: string; plus: 
     advantage: "NEIGHBOURS TALK AND TIPS COME EASY", disadvantage: "YOUR FACE IS KNOWN, SO IS YOUR DEBT",
   },
 };
+
+/**
+ * How fast the body tires (user, Dec 17: "suits lose stamina easiest, citizens next, outlanders second last, then
+ * replicants"): a multiplier on every stamina cost (walking and work, stairs, swings, guarding, dodging).
+ * A replicant body tires least whatever its faction.
+ */
+export const STAMINA_COST: Record<Faction, number> = { suit: 1.3, citizen: 1.0, outlander: 0.8 };
+export const REPLICANT_STAMINA_COST = 0.55;
+export const staminaCost = (o: Origin) => (o.body === "replicant" ? REPLICANT_STAMINA_COST : STAMINA_COST[o.faction]);
 
 export const DEFAULT_ORIGIN: Origin = { body: "man", faction: "citizen" };
 

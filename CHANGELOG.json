@@ -3984,5 +3984,13 @@
     "changes": [
       "docs: replicants as the Fremen (user direction)"
     ]
+  },
+  {
+    "version": "v50.8",
+    "date": "2026-12-17",
+    "commitHash": "c246bc7efe72f841809550559fc3290ea478800a",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

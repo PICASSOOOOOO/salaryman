@@ -57,7 +57,7 @@ import { dayOf, pabloBooks } from "./data/pablo-corp";
 import { gossipRound, seedMinds, somethingHeard, tell } from "./data/social";
 import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
-import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, startStats, type Origin } from "./data/origins";
+import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, staminaCost, startStats, type Origin } from "./data/origins";
 import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
 import { CONSUMABLE_REGEN, RUSH, regenQuarters, type Regen } from "./data/effects";
 import { tradeFor, tradeItem, VEND_KING_STOCK } from "./data/trades";
@@ -1244,7 +1244,7 @@ function SalarymanSimWorld() {
           else { setEncounter(null); ambushRef.current.clear(); flash("ENCOUNTER OVER"); }
         }
         // holding a guard is work too: it drains breath while a fight is on
-        if (foes > 0 && guardRef.current) { staminaRef.current = Math.max(0, staminaRef.current - 0.0008); if (current.tick % 30 === 0) setStamina(staminaRef.current); }
+        if (foes > 0 && guardRef.current) { staminaRef.current = Math.max(0, staminaRef.current - 0.0008 * staminaCost(originRef.current)); if (current.tick % 30 === 0) setStamina(staminaRef.current); }
         // fights: hostile people close in and swing; blows on the player come off their hearts
         for (const b of combatTick(current, PLAYER_ID, guardRef.current)) {
           if (b.dodged) { sfx.click(); flash("SLIPPED IT"); continue; }
@@ -1518,7 +1518,7 @@ function SalarymanSimWorld() {
           if (current.tick - lastStepSoundTick.current >= 14 && !current.entities.get(PLAYER_ID)?.sneaking) { lastStepSoundTick.current = current.tick; const me = current.entities.get(PLAYER_ID); sfx.step(me ? surfaceAt(current.floor, Math.round(me.x), Math.round(me.y)) : "tile"); }
         }
         if (moved || idleDrain) {
-          if (current.tick - lastStaminaChangeTick.current >= (current.entities.get(PLAYER_ID)?.running && moved ? TICKS_PER_QUARTER_SPENT / 2 : TICKS_PER_QUARTER_SPENT) * (buffOn("steady") ? 2 : 1)) {
+          if (current.tick - lastStaminaChangeTick.current >= (current.entities.get(PLAYER_ID)?.running && moved ? TICKS_PER_QUARTER_SPENT / 2 : TICKS_PER_QUARTER_SPENT) * (buffOn("steady") ? 2 : 1) / staminaCost(originRef.current)) {
             staminaRef.current = Math.max(0, staminaRef.current - 1);
             lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);
@@ -1869,7 +1869,7 @@ function SalarymanSimWorld() {
     } else if (stairs) {
       const plan = stairsPlan(from, to, staminaRef.current);
       if (!plan.ok) { sfx.deny(); flash(plan.reason); return; }
-      staminaRef.current = Math.max(0, staminaRef.current - plan.quarters);
+      staminaRef.current = Math.max(0, staminaRef.current - plan.quarters * staminaCost(originRef.current));
       setStamina(staminaRef.current);
       seconds = plan.seconds;
       label = `STAIRS · ${from} → ${to}`;
@@ -2625,7 +2625,7 @@ function SalarymanSimWorld() {
     if ((me.attackCooldown ?? 0) > 0) return;
     if (staminaRef.current < swingCost) { sfx.deny(); flash("TOO WINDED TO SWING · GUARD OR BACK OFF"); return; }
     const winded = staminaRef.current < 1;
-    staminaRef.current = Math.max(0, staminaRef.current - swingCost); setStamina(staminaRef.current);
+    staminaRef.current = Math.max(0, staminaRef.current - swingCost * staminaCost(originRef.current)); setStamina(staminaRef.current);
     if (winded && Math.random() < 0.3) flash("WINDED");
     const r = strike(w, me, { ...weapon, cooldown: winded ? Math.round(weapon.cooldown * 1.5) : weapon.cooldown, damage: Math.max(1, Math.round(weapon.damage * strikeFactor(bodyRef.current) * (winded ? 0.7 : 1))) }, statsRef.current.attack ?? 0, 0, inFight);
     if (!r) return;
@@ -2656,7 +2656,7 @@ function SalarymanSimWorld() {
       // V: sidestep (blows miss for a moment); costs a little breath
       if (e.code === "KeyV" && !e.repeat) {
         const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
-        if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08); setStamina(staminaRef.current); }
+        if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); }
       }
       if (e.code === "KeyB") guardRef.current = true;
     };
@@ -3193,7 +3193,7 @@ function SalarymanSimWorld() {
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} onClose={() => setSuitcaseOpen(false)} />}
-      <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08); setStamina(staminaRef.current); } }} />
+      <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {encounter && (
         // an encounter plays like a scene: cinema bars close in, a title card, then the fight (user, Dec 17: "more dramatic")
