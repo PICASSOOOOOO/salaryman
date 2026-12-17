@@ -64,3 +64,4 @@ export function allowed(w: When | undefined, r: Rapport): boolean {
   if (w.metMin !== undefined && r.met < w.metMin) return false;
   return true;
 }
+export const allRapport = (): Readonly<Record<string, Rapport>> => all();

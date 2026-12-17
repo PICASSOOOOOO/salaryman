@@ -29,7 +29,7 @@ const amber = "#ffb347";
 type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, report, onReport, deals, dealPeople, dealOffers, onOffer, onDeal }: Props & { deals?: Deal[]; dealPeople?: Array<{ id: string; name: string }>; dealOffers?: string[]; onOffer?: (to: string, which: number) => void; onDeal?: (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim") => void; standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, influence, report, onReport, deals, dealPeople, dealOffers, onOffer, onDeal }: Props & { influence?: { score: number; tier: string; next: number | null; parts: Array<{ label: string; points: number }> }; deals?: Deal[]; dealPeople?: Array<{ id: string; name: string }>; dealOffers?: string[]; onOffer?: (to: string, which: number) => void; onDeal?: (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim") => void; standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
   const [view, setView] = useState<View>("main");
   // asks the server once; only the owner's account gets a report back, so only the owner sees MONEY REPORT
   useEffect(() => { onReport?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -97,6 +97,12 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
         )}
         {view === "standing" && standing && (
           <div className="space-y-2 font-mono text-xs" data-testid="panel-standing">
+            {influence && (
+              <div className="border border-[#2a2218] px-2 py-1" style={{ background: "#05060a" }} data-testid="panel-influence">
+                <div className="flex justify-between text-[11px] tracking-[0.2em] text-[#e8cfa0]"><span>YOUR HOUSE · {influence.tier}</span><span>{influence.score}{influence.next ? ` / ${influence.next}` : ""}</span></div>
+                <div className="mt-0.5 flex flex-wrap gap-x-3 text-[10px] tracking-[0.15em] text-[#a8864f]">{influence.parts.map((p) => <span key={p.label} style={{ color: p.points < 0 ? "#ff6a5a" : undefined }}>{p.label} {p.points > 0 ? "+" : ""}{p.points}</span>)}</div>
+              </div>
+            )}
             <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">STANDING · PARTNERS AND COMPETITORS</div>
             {STANDING_FACTIONS.map((f) => {
               const n = standing[f.id] ?? 0;

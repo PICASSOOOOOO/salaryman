@@ -4008,5 +4008,13 @@
     "changes": [
       "SALARYMAN: ground uses low round marks on a lighter surface (less Matrix)"
     ]
+  },
+  {
+    "version": "v51.1",
+    "date": "2026-12-17",
+    "commitHash": "b4ee2330701d3c96b75e46e9f053831c4c93b573",
+    "changes": [
+      "SALARYMAN: soft warm shadows, more fill light, no black pits"
+    ]
   }
 ]
