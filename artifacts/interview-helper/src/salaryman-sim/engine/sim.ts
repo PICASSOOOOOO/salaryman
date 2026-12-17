@@ -174,14 +174,27 @@ const DOOR_OPEN_RANGE = 2;
 const DOOR_CLOSE_RANGE = 3;
 /** Automatic doors open for anyone allowed who comes near and close once nobody is close. Locked doors stay shut and say so. */
 function autoDoors(world: World, events: SimEvent[]): void {
+  // people bucketed into 8-tile squares once a tick, so each door only looks at who is actually nearby
+  const B = 8, buckets = new Map<number, Entity[]>();
+  for (const e of world.entities.values()) {
+    const k = Math.floor(e.x / B) * 4096 + Math.floor(e.y / B);
+    const list = buckets.get(k); if (list) list.push(e); else buckets.set(k, [e]);
+  }
+  const R = Math.max(DOOR_OPEN_RANGE, DOOR_CLOSE_RANGE);
   for (const prop of world.props.values()) {
     if (!prop.auto || prop.interaction !== "door") continue;
-    let allowed = false, denied: Entity | null = null;
-    for (const e of world.entities.values()) {
-      const d = Math.abs(e.x - prop.x) + Math.abs(e.y - prop.y);
-      if (d <= DOOR_OPEN_RANGE) { if (mayPass(prop, e)) allowed = true; else if (e.kind === "player" && d <= 1) denied = e; }
+    let allowed = false, near = false, denied: Entity | null = null;
+    const bx0 = Math.floor((prop.x - R) / B), bx1 = Math.floor((prop.x + R) / B), by0 = Math.floor((prop.y - R) / B), by1 = Math.floor((prop.y + R) / B);
+    for (let bx = bx0; bx <= bx1; bx++) for (let by = by0; by <= by1; by++) {
+      const list = buckets.get(bx * 4096 + by); if (!list) continue;
+      for (const e of list) {
+        const d = Math.abs(e.x - prop.x) + Math.abs(e.y - prop.y);
+        if (d > R) continue;
+        const ok = mayPass(prop, e);
+        if (d <= DOOR_OPEN_RANGE) { if (ok) allowed = true; else if (e.kind === "player" && d <= 1) denied = e; }
+        if (d <= DOOR_CLOSE_RANGE && ok) near = true;
+      }
     }
-    const near = [...world.entities.values()].some((e) => Math.abs(e.x - prop.x) + Math.abs(e.y - prop.y) <= DOOR_CLOSE_RANGE && mayPass(prop, e));
     if (allowed && !prop.open) { prop.open = true; prop.solid = false; invalidateCollision(world); events.push({ type: "door-toggled", propId: prop.id, open: true }); }
     else if (!near && prop.open) { prop.open = false; prop.solid = true; invalidateCollision(world); events.push({ type: "door-toggled", propId: prop.id, open: false }); }
     if (denied && !prop.open && world.tick % 40 === 0 && prop.lock) events.push({ type: "door-denied", propId: prop.id, entityId: denied.id, method: prop.lock.method });

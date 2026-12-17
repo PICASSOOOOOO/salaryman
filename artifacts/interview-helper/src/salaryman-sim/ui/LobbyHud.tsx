@@ -88,6 +88,10 @@ type LobbyHudProps = {
   radioOn?: boolean;
   onToggleRadio?: () => void;
   suiteLabel?: string;
+  /** the suite the player holds, and its name, so its own sign panel lets them name it */
+  ownSlotId?: string;
+  ownSuiteName?: string;
+  onNameSuite?: (name: string) => void;
   rentable?: Array<{ id: string; floorId: string; sizeSqM: number; rentFiatPerDay: number; buyPriceFiat: number }>;
   onBuySuite?: (slotId: string) => void;
   /** A SHADOW SPACE agent meets you at the suite and lets you look around for ten minutes. */
@@ -364,6 +368,9 @@ export function LobbyHud({
   radioOn = false,
   onToggleRadio,
   suiteLabel,
+  ownSlotId,
+  ownSuiteName,
+  onNameSuite,
   rentable = [],
   onBuySuite,
   onTourSuite,
@@ -556,7 +563,14 @@ export function LobbyHud({
             const s = rentable.find((r) => r.id === panel.slotId);
             return (
               <div className="space-y-2" data-testid="panel-forrent">
-                {!s ? <p className="text-xs">{suiteLabel ? `YOU ALREADY HOLD ${suiteLabel}` : "THIS SUITE IS TAKEN"}</p> : (
+                {!s && panel.slotId === ownSlotId ? (
+                  <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); const v = (new FormData(e.currentTarget).get("suite-name") as string) ?? ""; onNameSuite?.(v); }}>
+                    <p className="text-xs">{suiteLabel}</p>
+                    <label className="block text-[11px] text-[#e8cfa0]" htmlFor="suite-name">NAME OVER THE DOOR</label>
+                    <input id="suite-name" name="suite-name" defaultValue={ownSuiteName ?? ""} maxLength={24} placeholder="E.G. PICASSO AI" data-testid="input-suite-name" className="w-full border border-[#ffb347] px-2 py-1 font-mono text-xs uppercase text-[#ffb347] outline-none" style={{ background: "#000" }} />
+                    <InlineAction testId="button-name-suite" onClick={() => { const el = document.getElementById("suite-name") as HTMLInputElement | null; onNameSuite?.(el?.value ?? ""); }}>SAVE NAME</InlineAction>
+                  </form>
+                ) : !s ? <p className="text-xs">{suiteLabel ? `YOU ALREADY HOLD ${suiteLabel}` : "THIS SUITE IS TAKEN"}</p> : (
                   <>
                     <div className="space-y-1 text-[11px] leading-4" data-testid="text-listing">
                       {(() => { const sl = slotById(s.id); return sl ? listingFor(sl, aprBps).map((line, i) => <p key={i} className={i === 0 ? "tracking-[0.12em]" : "text-[#e8cfa0]"}>{line}</p>) : null; })()}

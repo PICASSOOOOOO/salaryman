@@ -23,7 +23,7 @@ import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
 const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
 const GLYPHS = RAMP + EDGES;
-export const CELL = 4; // css px per ASCII cell: dense, fine letters like the @ansenjeo reference
+export const CELL = 7; // css px per ASCII cell: big enough that every cell reads as a letter (4 px read as a dot screen, user Dec 17)
 // a deeper ceiling (user, Dec 16): room for proper store signs over the doors
 const WALL_H = 4;
 
@@ -90,13 +90,20 @@ export const asciiShader = {
         // contrast curve: dark areas fall away to blank, lit subjects get dense glyphs
         float t = smoothstep(0.015, 0.6, l);
         if (bgBlank > 0.5 && d > far * 0.97) t = 0.0;
-        gi = floor(clamp(t, 0.0, 0.999) * nRamp);
-        col = c * 2.3 + 0.02;
+        // flat lit floors must not all get the same dense glyph (that reads as a dot screen, not text): bright areas
+        // top out in the letters, each cell is nudged by its own hash so neighbours differ, and local detail pushes denser
+        float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+        float lN = dot(texture2D(tScene, cuv + vec2(o.x, 0.0)).rgb + texture2D(tScene, cuv + vec2(0.0, o.y)).rgb, vec3(0.1495, 0.2935, 0.057));
+        float detail = abs(l - lN);
+        float tt = t > 0.0 ? t * 0.5 + (h - 0.5) * 0.16 + detail * 2.4 : 0.0;
+        gi = floor(clamp(tt, 0.0, 0.999) * nRamp);
+        // flat surfaces get quiet letters close to their own colour; people and objects (detail) get the bright ones
+        col = mix(c * 1.35, c * 2.3 + 0.02, clamp(detail * 10.0 + (1.0 - t) * 0.6, 0.0, 1.0));
       }
       vec2 f = fract(px / cell);
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
       // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
-      vec3 wash = c * paint;
+      vec3 wash = c * (paint + 0.22); // light floors stay light under their letters
       gl_FragColor = vec4(mix(wash, col, m), 1.0);
     }`,
 };
@@ -771,6 +778,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
+    (window as unknown as { __simGl?: THREE.WebGLInfo }).__simGl = renderer.info; // draw-call counts for the perf check
     renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
 
@@ -1123,14 +1131,17 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       if (pose === "hurt") { r.torso.rotation.x = -0.45; r.head.rotation.x = -0.3; }
       const kneeling = pose === "kneel";
       const p = r.group.position;
-      const d = r.target.clone().sub(p);
-      const dist = d.length();
+      // distance on the floor only: a tired slump or a sneak crouch lowers the body, and counting that height kept
+      // people "arriving" forever, legs walking in place while they stood still
+      const d = r.target.clone().sub(p); d.y = 0;
+      let dist = d.length();
+      if (dist <= 0.05) { p.x = r.target.x; p.z = r.target.z; dist = 0; } // close enough: stand on the spot
       if (dist > 0.01) {
         // glide, don't hop: follow the sim at about its own pace so the body keeps moving between tiles (no stop-start),
         // and turn smoothly toward where it is heading
         // move at the pace the sim is stepping (tiles per second, measured between target changes), so the body
         // travels at an even speed instead of lunging to each tile and stopping; catch up only if it falls behind
-        const pace = (r.group.userData.pace as number) ?? 3;
+        const pace = Math.max(1.2, (r.group.userData.pace as number) ?? 3); // never a slow creep that reads as walking in place
         const speed = dist > 1.6 ? Math.min(12, pace * 2) : dist > 1.05 ? pace * 1.25 : pace;
         const step = Math.min(dist, dt * speed);
         p.add(d.multiplyScalar(step / dist));
@@ -1330,7 +1341,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       target.setSize(Math.max(2, Math.floor(w * 0.5)), Math.max(2, Math.floor(h * 0.5)));
       shader.uniforms.res.value.set(w * pr, h * pr);
       shader.uniforms.paint.value = getPaintMix();
-      shader.uniforms.cell.value = (w < 600 ? 3.5 : CELL) * pr;
+      shader.uniforms.cell.value = (w < 600 ? 6 : CELL) * pr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };

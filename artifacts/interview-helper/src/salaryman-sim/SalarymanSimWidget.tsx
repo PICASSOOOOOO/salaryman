@@ -76,7 +76,7 @@ import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
-import { buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
+import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
@@ -170,6 +170,8 @@ function realTime(): string {
 const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "VEND KING", payphone: "PAYPHONE", lift: "ELEVATORS" };
 
 /** A label shows only when the player walks up to the thing it names. */
+/** The player's own suite (set every render), so its sign reads their name instead of VACANT. */
+let ownSuite: { slotId: string; name?: string } | null = null;
 function nearbyLabel(world: World, px: number, py: number): { label: string; x: number; y: number } {
   let best = "";
   let at = { x: 0, y: 0 };
@@ -186,7 +188,8 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
       // lobby suites hold the moved-down businesses (their old upstairs slot ids no longer match)
       const lobbyShop = lm ? LOBBY_SHOPS.find((l) => l.index === Number(lm[1])) : undefined;
       const business = lobbyShop ?? (m ? SHADOW_TOWER.businesses.find((b) => b.slotId === m[1]) : undefined);
-      label = business ? business.name.toUpperCase() : "VACANT";
+      const signSlot = m ? m[1] : lm ? `01-${String(Number(lm[1]) + 1).padStart(2, "0")}` : null;
+      label = business ? business.name.toUpperCase() : ownSuite && signSlot === ownSuite.slotId ? (ownSuite.name ?? "YOUR SUITE") : "VACANT";
       reach = 4;
     }
     if (!label) continue;
@@ -583,6 +586,7 @@ export default function SalarymanSimWidget() {
   const lockRef = useRef<number | null>(null);
   lockRef.current = lockUntil;
   const [lease, setLease] = useState<Lease | null>(saved?.lease ?? null);
+  ownSuite = lease ? { slotId: lease.slotId, name: lease.name } : null;
   const [job, setJob] = useState<ActiveJob | null>(saved?.job ?? null);
   const jobRef = useRef<ActiveJob | null>(null);
   jobRef.current = job;
@@ -1117,7 +1121,7 @@ export default function SalarymanSimWidget() {
               const m = /^sign-(\d{2}-\d{2})-/.exec(target.id);
               const lm = /^lobby-sign-(\d+)-/.exec(target.id);
               const slotId = m ? m[1] : lm ? `01-${String(Number(lm[1]) + 1).padStart(2, "0")}` : null;
-              if (slotId) setPanel({ type: "forrent", title: `FOR RENT · SUITE ${slotId}`, slotId });
+              if (slotId) setPanel({ type: "forrent", title: leaseRef.current?.slotId === slotId ? `YOUR SUITE · ${slotId}` : `FOR RENT · SUITE ${slotId}`, slotId });
               else flash("ASK AT SHADOW SPACE");
             } else if (target?.interaction === "directory") {
               setPanel({ type: "directory", title: "SHADOW TOWER DIRECTORY" });
@@ -2297,7 +2301,10 @@ export default function SalarymanSimWidget() {
         radarPois={radarPois}
         radarPeople={(snapshot?.npcs ?? []).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
         identity={{ creditScore, goldOz: goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
-        suiteLabel={lease ? `SUITE ${lease.slotId} · ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
+        suiteLabel={lease ? `SUITE ${lease.slotId}${lease.name ? ` · ${lease.name}` : ""} · ${lease.owned ? (plan?.mortgageSlot === lease.slotId ? "MORTGAGED" : "OWNED") : `ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY`}${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
+        ownSlotId={lease?.slotId}
+        ownSuiteName={lease?.name}
+        onNameSuite={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }) } : l)); sfx.click(); flash(n ? `SUITE NAMED · ${n}` : "NAME CLEARED"); }}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
         onBuySuite={buySuiteNow}
         onTourSuite={tourSuite}

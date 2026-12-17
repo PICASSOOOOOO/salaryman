@@ -22,7 +22,7 @@ const LOBBY_SLOTS: TowerUnitSlot[] = Array.from({ length: suitesFor(PLATE.lobbyE
 export const EVICT_AFTER_DAYS = 3;
 const HOUR_MS = 3600 * 1000;
 
-export type Lease = { slotId: string; startedAt: number; paidThrough: number; arrears: number; /** Bought outright: no rent. */ owned?: boolean };
+export type Lease = { slotId: string; startedAt: number; paidThrough: number; arrears: number; /** Bought outright: no rent. */ owned?: boolean; /** what the holder named it: shown over the door */ name?: string };
 
 export function slotById(slotId: string): TowerUnitSlot | undefined {
   return SHADOW_TOWER.slots.find((s) => s.id === slotId) ?? LOBBY_SLOTS.find((s) => s.id === slotId);
@@ -87,7 +87,7 @@ export function parseLease(raw: unknown): Lease | null {
   const l = raw as Partial<Lease> | null;
   if (!l || typeof l.slotId !== "string" || !slotById(l.slotId)) return null;
   const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
-  return { slotId: l.slotId, startedAt: n(l.startedAt, Date.now()), paidThrough: n(l.paidThrough, Date.now()), arrears: Math.max(0, n(l.arrears, 0)), ...(l.owned === true ? { owned: true } : {}) };
+  return { slotId: l.slotId, startedAt: n(l.startedAt, Date.now()), paidThrough: n(l.paidThrough, Date.now()), arrears: Math.max(0, n(l.arrears, 0)), ...(l.owned === true ? { owned: true } : {}), ...(typeof l.name === "string" && l.name.trim() ? { name: suiteName(l.name) } : {}) };
 }
 
 /** Buy a vacant suite outright: the full price from cash then bank, never into debt. No rent after that. */
@@ -110,3 +110,6 @@ export const mortgageDown = (slot: { buyPriceFiat: number }) => Math.round(slot.
 /** Suites come bare. A furnishing package (desk, chairs, lights, a cooler) costs about this much per square meter. */
 export const FURNISH_PER_SQM = 45;
 export const furnishPrice = (slot: { sizeSqM: number }) => Math.round(slot.sizeSqM * FURNISH_PER_SQM);
+
+/** A suite name as typed: trimmed, upper case, at most 24 characters. */
+export const suiteName = (raw: string) => raw.replace(/\s+/g, " ").trim().toUpperCase().slice(0, 24);
