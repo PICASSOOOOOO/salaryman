@@ -90,6 +90,7 @@ import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_S
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
+import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
 import { generateLogo, okImage, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
@@ -961,6 +962,27 @@ function SalarymanSimWorld() {
     worldRef.current = world;
     setSnapshot(sceneSnapshot(world));
     const keepTimer = window.setInterval(() => saveItems(world.floor.id, world.props.values()), 5000);
+    // the shared floor: everyone in this city sees the same litter, drops, cash and lamps
+    const known: Known = new Map();
+    let since = 0, syncing = false, alive = true;
+    const shareTick = async () => {
+      if (syncing || !alive) return;
+      syncing = true;
+      try {
+        const got = await fetchItems(world.floor.id, since);
+        if (!got || !alive) return;
+        if (since === 0) {
+          // first contact: the server's floor replaces the device copy (except what only this device has, sent below)
+          for (const [id, p] of [...world.props]) if (/^(litter-|lamp-|cash-)/.test(id) && !got.items.some((i) => i.id === id) && p.sprite !== "lamp-dead") world.props.delete(id);
+        }
+        applyServer(world.props, known, got.items);
+        since = got.now;
+        const c = localChanges(world.props, known);
+        if (await sendChanges(world.floor.id, c.put, c.remove)) { for (const p of c.put) known.set(p.id, p.sprite); for (const id of c.remove) known.delete(id); }
+      } finally { syncing = false; }
+    };
+    void shareTick();
+    const shareTimer = window.setInterval(() => { void shareTick(); }, 3000);
 
     const loop = createLoop({
       stepMs: STEP_SECONDS * 1000,
@@ -1134,11 +1156,16 @@ function SalarymanSimWorld() {
               else if (Date.now() - lastSipAt < 600000) flash("YOU ARE NOT THIRSTY");
               else { lastSipAt = Date.now(); bodyRef.current.lastDrinkAt = Date.now(); startRegen(CONSUMABLE_REGEN.SIP); sfx.rest(); flash("A SIP OF WATER · +6 PTS/S · 20S"); }
             } else if (target?.interaction === "pickup" && target.fiat) {
-              const found = target.fiat;
-              current.props.delete(target.id);
-              setCashFiat((c) => c + found);
-              sfx.coin();
-              flash(`YOU PICK UP ƒ${found}`);
+              // dropped cash is shared: only the first hand on it gets it (offline, the device copy decides)
+              const found = target.fiat, floorNow = current.floor.id, pid = target.id;
+              current.props.delete(pid);
+              void claimCash(floorNow, pid).then((got) => {
+                if (got === 0) { sfx.deny(); flash("SOMEONE GOT THERE FIRST"); return; }
+                const amt = got ?? found;
+                setCashFiat((c) => c + amt);
+                sfx.coin();
+                flash(`YOU PICK UP ƒ${amt}`);
+              });
             } else if (target?.interaction === "pickup" && target.id.startsWith("litter-")) {
               // litter or something someone dropped: into an empty hand, else the SUITCASE
               const name = litterItem(target.id) ?? TRASH_ITEM;
@@ -1282,6 +1309,7 @@ function SalarymanSimWorld() {
     return () => {
       loop.stop();
       window.clearInterval(keepTimer); saveItems(world.floor.id, world.props.values());
+      alive = false; window.clearInterval(shareTimer);
       worldRef.current = null;
       inputRef.current.clear();
       pathRef.current = [];
