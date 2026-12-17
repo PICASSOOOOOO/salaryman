@@ -17,3 +17,21 @@ export const onDetail = (d: Detail | null, now: number) => !!d && now - d.lastWo
 // a record draws the collectors: they come back sooner and swing more readily with every offense on file
 export const returnAfterMs = (baseMs: number, offenses: number) => Math.round(baseMs / (1 + Math.max(0, offenses)));
 export const swingBonus = (offenses: number) => Math.min(0.3, 0.1 * Math.max(0, offenses));
+
+// Light bulb crew (second detail): dead lamps turn up on a floor in proportion to how neglected the building is.
+// Fixing one counts as work against the building's backlog (the lights come back up), and pays: ƒ40 off the debt on
+// the detail, or a ƒ10 tip and XP for anyone else who bothers.
+export const BULB_DEBT = 40;
+export const BULB_TIP = 10;
+export const BULB_XP = 10;
+export const BULB_HOURS = 0.5;              // each fix is half an hour of work against the backlog
+export const deadLamps = (care: number, detail: boolean) => Math.max(0, Math.round((1 - care) * 12)) + (detail ? 4 : 0);
+export const WORK_KEY = "salaryman.sim.workhours";
+export function hoursToday(day: number): number {
+  try { const r = JSON.parse(localStorage.getItem(WORK_KEY) ?? "null"); return r && r.day === day ? Number(r.hours) || 0 : 0; } catch { return 0; }
+}
+export function addHours(day: number, h: number): number {
+  const total = hoursToday(day) + h;
+  try { localStorage.setItem(WORK_KEY, JSON.stringify({ day, hours: total })); } catch { /* private mode */ }
+  return total;
+}

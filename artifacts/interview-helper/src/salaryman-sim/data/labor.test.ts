@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DETAIL_LAPSE_MS, onDetail, returnAfterMs, swingBonus } from "./labor";
+import { deadLamps, DETAIL_LAPSE_MS, onDetail, returnAfterMs, swingBonus } from "./labor";
 describe("debt servitude", () => {
   it("lapses after an hour without work", () => {
     const d = { since: 0, lastWork: 0, paid: 0 };
@@ -12,5 +12,10 @@ describe("debt servitude", () => {
     expect(returnAfterMs(3600, 2)).toBe(1200);
     expect(swingBonus(1)).toBeCloseTo(0.1);
     expect(swingBonus(9)).toBe(0.3);
+  });
+  it("dead lamps follow neglect, more on detail", () => {
+    expect(deadLamps(1, false)).toBe(0);
+    expect(deadLamps(0.5, false)).toBe(6);
+    expect(deadLamps(1, true)).toBe(4);
   });
 });

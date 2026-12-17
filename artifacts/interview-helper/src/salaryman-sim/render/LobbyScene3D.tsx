@@ -434,6 +434,12 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.7, 12), mat(0x5a6270)));
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.035, 6, 16), mat(0x0a2a12, 0x35ff6a, 1.4));
     rim.rotation.x = Math.PI / 2; rim.position.y = 0.71; g.add(rim);
+  } else if (k === "lamp-dead" || k === "lamp-lit") {
+    // a hall lamp: dark and cold when it needs a bulb, warm amber once fixed
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.6, 8), mat(0x3a3f4a)); pole.position.y = 0.8; g.add(pole);
+    const lit = k === "lamp-lit";
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), lit ? mat(0x553311, 0xffb347, 2.2) : mat(0x2a2a2e));
+    bulb.position.y = 1.7; g.add(bulb);
   } else if (k === "litter") {
     // a crumpled paper cup and a wrapper on the floor
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.22, 8), mat(0xe8e2d0));

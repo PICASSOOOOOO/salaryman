@@ -88,7 +88,7 @@ import { householdOf } from "./data/households";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
-import { CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
+import { addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
@@ -210,13 +210,13 @@ export default function SalarymanSimWidget() {
   const liveView = useRef(readLiveView());
   const [floorId, setFloorId] = useState(saved?.lockUntil && saved.lockUntil > Date.now() ? CLINIC_FLOOR_ID : (liveView.current?.floorId ?? saved?.bed?.floorId ?? "01"));
   // how well the tower is kept today: the crews clear work orders, and the look follows
-  const [care, setCare] = useState(() => careAt(dayOf(Date.now())));
+  const [care, setCare] = useState(() => careAt(dayOf(Date.now()), hoursToday(dayOf(Date.now()))));
   // the tower's power: checked every 20 s; a dark floor dims to emergency lighting and its elevators stop
   const [power, setPower] = useState(() => powerAt(Date.now(), POWER_FLOORS));
   const powerRef = useRef(power);
   powerRef.current = power;
   useEffect(() => {
-    const t = window.setInterval(() => setCare(careAt(dayOf(Date.now()))), 600000);
+    const t = window.setInterval(() => setCare(careAt(dayOf(Date.now()), hoursToday(dayOf(Date.now())))), 600000);
     return () => window.clearInterval(t);
   }, []);
   const mindsRef = useRef(seedMinds());
@@ -1040,6 +1040,19 @@ export default function SalarymanSimWidget() {
                 flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
                 saveNow();
               }
+            } else if (target?.interaction === "repair") {
+              // a dead hall lamp: a new bulb in, the light comes back, the building's backlog shrinks
+              target.sprite = "lamp-lit"; target.interaction = undefined;
+              const day = dayOf(Date.now());
+              setCare(careAt(day, addHours(day, BULB_HOURS)));
+              setXp((x) => x + BULB_XP); sfx.click();
+              const d = loadDetail();
+              if (onDetail(d, Date.now()) && d && moneyRef.current.debt > 0) {
+                const off = Math.min(BULB_DEBT, moneyRef.current.debt), left = Math.max(0, moneyRef.current.debt - off);
+                setDebtFiat(left);
+                saveDetail(left > 0 ? { ...d, lastWork: Date.now(), paid: d.paid + off } : null);
+                flash(left > 0 ? `BULB IN · −ƒ${off} DEBT · ƒ${Math.ceil(left)} TO GO` : "BULB IN · DEBT CLEARED · YOU'RE OFF THE DETAIL");
+              } else { setCashFiat((c) => c + BULB_TIP); flash(`BULB IN · +ƒ${BULB_TIP} · +${BULB_XP} XP · THE HALL IS BRIGHTER`); }
             } else if (target?.interaction === "cooler") {
               // free water: refill an empty bottle, or take a sip
               const pk = pocketRef.current;
@@ -1629,6 +1642,23 @@ export default function SalarymanSimWidget() {
     }, LITTER_EVERY_MS);
     return () => window.clearInterval(t);
   }, [floorData]);
+  // dead hall lamps: as many as the building's neglect calls for (more while you are on a detail)
+  useEffect(() => {
+    const w = worldRef.current;
+    const seats = floorData.restSeats ?? [];
+    if (!w || !seats.length) return;
+    const n = deadLamps(care, onDetail(loadDetail(), Date.now()));
+    let made = [...w.props.values()].filter((p) => p.sprite === "lamp-dead").length;
+    for (let i = 0; made < n && i < n * 6; i++) {
+      const s = seats[(i * 7 + 3) % seats.length];
+      const x = s.x + ((i % 2) ? 3 : -3), y = s.y + ((i % 3) - 1) * 2;
+      if (!isWorldWalkable(w, x, y)) continue;
+      const id = `lamp-${w.floor.id}-${x}-${y}`;
+      if (w.props.has(id)) continue;
+      w.props.set(id, { id, kind: "item", sprite: "lamp-dead", x, y, solid: false, interaction: "repair" });
+      made++;
+    }
+  }, [floorData, care]);
   // on the cleaning detail the floor gets dirty faster, so there is always a piece to bin
   useEffect(() => {
     const t = window.setInterval(() => {
