@@ -28,7 +28,7 @@ const amber = "#ffb347";
 type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing }: Props & { standing?: Record<string, number>; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes }: Props & { standing?: Record<string, number>; stakes?: Record<string, number>; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
   const [view, setView] = useState<View>("main");
   const org = (status.org ?? "").trim();
   const hasPablo = /picasso|pablo/i.test(org);
@@ -61,6 +61,14 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
                 </div>
               );
             })}
+            {stakes && Object.keys(stakes).length > 0 && (
+              <div className="border border-[#2a2218] px-2 py-1" style={{ background: "#05060a" }} data-testid="panel-stakes">
+                <div className="text-[10px] tracking-[0.3em] text-[#00e5ff]">YOUR STAKES · PAID HOURLY</div>
+                {Object.entries(stakes).map(([shop, v]) => (
+                  <div key={shop} className="flex justify-between"><span>{shop.toUpperCase()}</span><span>ƒ{v.toLocaleString()} · +ƒ{Math.round(v * 0.002)}/H</span></div>
+                ))}
+              </div>
+            )}
             <button type="button" className={btn} style={dark} onClick={() => setView("main")}>BACK</button>
           </div>
         )}

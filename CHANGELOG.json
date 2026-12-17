@@ -3872,5 +3872,13 @@
     "changes": [
       "SALARYMAN: suits set bank rates and security's patience"
     ]
+  },
+  {
+    "version": "v49.4",
+    "date": "2026-12-17",
+    "commitHash": "dc1aa66a1c85bf8eeb385bc2ee890bad59afaeaa",
+    "changes": [
+      "SALARYMAN: relationships as competitors and partners, war, partner income"
+    ]
   }
 ]

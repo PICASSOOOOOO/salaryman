@@ -76,6 +76,7 @@ import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
+import { STAKE_CAP, addStake, loadStakes, saveStakes, stakeStanding, stakesPerHour, type Stakes } from "./data/stakes";
 import { PARTNER_INCOME, STANDING_FACTIONS, STANDING_EVENTS, YAKUZA_JOB_PAY, atWar, aprFactor, securityTrust, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
 import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
@@ -346,6 +347,10 @@ function SalarymanSimWorld() {
   const [standing, setStanding] = useState<Standing>(() => loadStanding(saved?.origin ?? DEFAULT_ORIGIN));
   const standingRef = useRef(standing);
   useEffect(() => { standingRef.current = standing; saveStanding(standing); }, [standing]);
+  // stakes in NPC businesses: a share of each shop's takings, every hour
+  const [stakes, setStakes] = useState<Stakes>(() => loadStakes());
+  const stakesRef = useRef(stakes);
+  useEffect(() => { stakesRef.current = stakes; saveStakes(stakes); }, [stakes]);
   const moveStanding = useCallback((d: Partial<Standing>) => setStanding((s) => shiftStanding(s, d)), []);
   // the bank is the suits: the rate you are offered follows your standing with them
   const aprNow = (score: number) => Math.round(aprBpsFromScore(score) * aprFactor(standingRef.current.suits));
@@ -569,6 +574,20 @@ function SalarymanSimWorld() {
         panelRef.current = null; setPanel(null); return;
       }
       if (e && w) { e.leaving = true; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 30; }
+      panelRef.current = null; setPanel(null); return;
+    }
+    if (reply.action === "stake" && reply.term) {
+      const shop = current.vars.shopName ?? "";
+      const amount = Math.min(reply.term, STAKE_CAP - (stakesRef.current[shop] ?? 0));
+      const m = moneyRef.current;
+      if (!shop || amount <= 0) { sfx.deny(); flash("YOU HOLD AS BIG A STAKE AS WE SELL"); panelRef.current = null; setPanel(null); return; }
+      if (m.cash + m.bank < amount) { sfx.deny(); flash(`ƒ${amount.toLocaleString()} · NOT ENOUGH`); panelRef.current = null; setPanel(null); return; }
+      const fromBank = Math.min(m.bank, amount);
+      setBankFiat(m.bank - fromBank); setCashFiat(m.cash - (amount - fromBank));
+      setStakes((st) => addStake(st, shop, amount));
+      moveStanding({ citizens: stakeStanding(amount) });
+      sfx.pay();
+      flash(`STAKE BOUGHT · ƒ${amount.toLocaleString()} IN ${(current.vars.shop ?? shop).toUpperCase()} · YOUR SHARE IS PAID HOURLY`);
       panelRef.current = null; setPanel(null); return;
     }
     if (reply.action === "labor") {
@@ -908,6 +927,9 @@ function SalarymanSimWorld() {
       lastPaidHour = hour;
       setBankFiat((value) => value + hourlyPay(DAILY_WAGE_FIAT));
       tagFiat("earned", hourlyPay(DAILY_WAGE_FIAT));
+      // stakes in NPC businesses pay their share of the takings
+      const share = stakesPerHour(stakesRef.current);
+      if (share > 0) { setBankFiat((value) => value + share); tagFiat("earned", share); window.setTimeout(() => flash(`YOUR STAKES · +ƒ${share} FROM THE SHOPS' TAKINGS`), 5000); }
       // partners in a faction's NPC businesses draw a share of the income every hour
       for (const f of STANDING_FACTIONS) {
         if (labelOf(standingRef.current[f.id]) !== "PARTNERS") continue;
@@ -1146,7 +1168,7 @@ function SalarymanSimWorld() {
                 const who = shop.businessId === CORNER_STORE.id ? cornerKeeper(new Date().getHours()) : counterPerson(shop.businessId, new Date().getHours());
                 if (who) registerPortrait(who.id, who.face);
                 const job = errands.find((e) => e.shop === shop.name);
-                openDialogue("shopkeeper", { ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeFor(shop.name).hello[new Date().getHours() % tradeFor(shop.name).hello.length], ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+                openDialogue("shopkeeper", { stakeline: stakesRef.current[shop.name] ? `You already hold ƒ${stakesRef.current[shop.name].toLocaleString()} of us.` : "Nobody has asked us that in years.", ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeFor(shop.name).hello[new Date().getHours() % tradeFor(shop.name).hello.length], ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
               else if (target.id.startsWith("refugee-") || target.id.startsWith("thief-")) {
                 target.pauseTicks = 60 * 20;
@@ -1558,6 +1580,7 @@ function SalarymanSimWorld() {
   }, [lvl.level, flash, openDialogue]);
   /** The replicant mechanic packs ten hearts into one blue one: ƒ100,000 from cash, then bank (never into debt). */
   const buyArtificialHeart = useCallback(() => {
+    if (atWar(standingRef.current.replicants)) { sfx.deny(); flash("THE MECHANIC WILL NOT TOUCH YOU · VIOLENT COMPETITORS"); return; }
     const m = moneyRef.current;
     if (!canConvert(levelFromXp(xpRef.current).level, artificialRef.current)) { sfx.deny(); flash("YOU NEED TEN HEARTS TO PACK"); return; }
     if (m.cash + m.bank < ARTIFICIAL_HEART_FIAT) { sfx.deny(); flash(`ƒ${ARTIFICIAL_HEART_FIAT.toLocaleString()} · NOT ENOUGH`); return; }
@@ -1677,6 +1700,7 @@ function SalarymanSimWorld() {
     return false;
   }, [flash]);
   const takeLoan = useCallback((amount: number, term: number, items: string[]) => {
+    if (atWar(standingRef.current.suits)) { sfx.deny(); flash("BANCO OMBRA DOES NOT LEND TO VIOLENT COMPETITORS"); return; }
     if (planRef.current) { sfx.deny(); flash("ONE LOAN OR PLAN AT A TIME"); return; }
     const have = [...bagRef.current];
     const pledge: string[] = [];
@@ -1693,6 +1717,7 @@ function SalarymanSimWorld() {
     flash(`LOAN · +ƒ${amount.toLocaleString()} · ${term} HOURLY PAYMENTS${pledge.length ? " · SECURED" : ""}`);
   }, [flash]);
   const applyCard = useCallback(() => {
+    if (atWar(standingRef.current.suits)) { sfx.deny(); flash("BANCO OMBRA DOES NOT ISSUE CARDS TO VIOLENT COMPETITORS"); return; }
     const lim = cardOffer(creditRef.current);
     if (!lim || bankRef.current.card) { sfx.deny(); return; }
     setBank((b) => ({ ...b, card: { limit: lim, balance: 0, secured: false, deposit: 0, lastPaidAt: Date.now() } }));
@@ -2864,7 +2889,7 @@ function SalarymanSimWorld() {
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
-      {menuOpen && <SimMenu standing={standing} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
+      {menuOpen && <SimMenu standing={standing} stakes={stakes} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
         onGoPlace={(p) => { setWaypoint({ floorId: p.floorId, x: p.x, y: p.y, shop: p.name.toUpperCase() }); toggleMenu(false); flash(p.floorId === floorId ? `WAYPOINT · ${p.name.toUpperCase()}` : `WAYPOINT · ${p.name.toUpperCase()} · FLOOR ${p.floorId} (TAKE THE ELEVATOR)`); }}
         onDeletePlace={(id) => setPlaces((ps) => ps.filter((p) => p.id !== id))}

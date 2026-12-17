@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -330,7 +330,17 @@ export const DIALOGUES: Record<string, Dialogue> = {
           "{manner} {hello} I am {who}.",
           "{manner} {who} here. {hello}",
         ],
-        replies: [{ label: "{ask}", next: null, action: "shop" }, { label: "Heard anything lately?", next: "gossip" }, { label: "Just browsing.", next: null }],
+        replies: [{ label: "{ask}", next: null, action: "shop" }, { label: "Heard anything lately?", next: "gossip" }, { label: "I'd like to invest in the business.", next: "invest" }, { label: "Just browsing.", next: null }],
+      },
+      // stakes in NPC businesses (data/stakes.ts): a share of the takings every hour
+      invest: {
+        mood: "surprised",
+        text: "Invest? In us? {stakeline} A stake pays you a share of what we take, every hour, for as long as the doors are open.",
+        replies: [
+          { label: "A ƒ2,000 stake.", next: null, action: "stake", term: 2000 },
+          { label: "A ƒ10,000 stake.", next: null, action: "stake", term: 10000 },
+          { label: "Let me think about it.", next: "start" },
+        ],
       },
       gossip: { mood: "nervous", text: "{gossip}", replies: [{ label: "Thanks.", next: null }, { label: "Back.", next: "start" }] },
       stock: { mood: "nervous", text: "The shelves are still being stocked. Come back soon, I promise it will be worth it.", replies: [{ label: "I will.", next: null }, { label: "Back.", next: "start" }] },
