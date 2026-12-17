@@ -4024,5 +4024,13 @@
     "changes": [
       "SALARYMAN: influence (YOUR HOUSE score and tier from everything you do)"
     ]
+  },
+  {
+    "version": "v51.3",
+    "date": "2026-12-17",
+    "commitHash": "9e850055c9931e4b17a1375531d70ced337be925",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

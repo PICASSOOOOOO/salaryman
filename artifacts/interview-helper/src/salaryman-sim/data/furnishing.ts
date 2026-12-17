@@ -28,7 +28,15 @@ export function floorFurnishing(floorId: string): SimProp[] {
   out.push(p("directory", "directory", "directory-board", X(96), BACK.wall2 + 7, true, "directory"));
   out.push(p("table-n", "table", "table-low", X(132), BACK.wall2 + 7));
   // the floor's radio sits on the west lounge; walk up and press F to switch it off or on
-  if (floorHasRadio(floorId)) out.push(p("radio", "radio", "radio-lobby", RADIO_SPOT.x, RADIO_SPOT.y, true, "radio"));
+  if (floorHasRadio(floorId)) {
+    out.push(p("radio", "radio", "radio-lobby", RADIO_SPOT.x, RADIO_SPOT.y, true, "radio"));
+    // the 80s tower (user, Dec 17): radios and CRT TVs everywhere, all playing the station
+    out.push(p("radio-e", "radio", "radio-lobby", X(131), Y(128), true, "radio"));
+    out.push(p("radio-back", "radio", "radio-lobby", X(132), BACK.wall2 + 6, true, "radio"));
+    out.push(p("tv-lounge-n", "tv", "crt-tv", X(114), Y(64), true, "radio"));
+    out.push(p("tv-lounge-s", "tv", "crt-tv", X(114), Y(164), true, "radio"));
+    if (floorId === "01") for (const x of [100, 128]) out.push(p(`tv-guest-${x}`, "tv", "crt-tv", X(x), Y(181), true, "radio"));
+  }
   // the lobby gets proper guest seating: two lounges of facing sofas around a low table, near the street doors
   if (floorId === "01") {
     for (const x of [100, 128]) {

@@ -17,18 +17,31 @@ export { RADIO_SPOT, floorHasRadio };
 export const RADIO_TILE = { floorId: "01", ...RADIO_SPOT } as const;
 export const RADIO_RANGE = 70;
 
-/** 0 to 1: how loud the floor's radio sounds to a listener. Silent past its range and on floors without one. */
-export function radioLoudness(floorId: string, x: number, y: number): number {
-  if (!floorHasRadio(floorId)) return 0;
-  const d = Math.hypot(x - RADIO_SPOT.x, y - RADIO_SPOT.y);
-  if (d >= RADIO_RANGE) return 0;
-  const k = 1 - d / RADIO_RANGE;
+/** A radio or CRT TV playing the station (user, Dec 17: "people should be listening to radios all the time, same
+ * as old CRT TVs; in this universe it's like the 80s"). Every one on the floor plays the same broadcast. */
+export type Source = { x: number; y: number; range?: number };
+const near = (x: number, y: number, s: Source) => {
+  const r = s.range ?? RADIO_RANGE;
+  const d = Math.hypot(x - s.x, y - s.y);
+  if (d >= r) return 0;
+  const k = 1 - d / r;
   // like Metal Gear Solid: through a wall you still hear it, just quieter and muffled (see radioMuffle)
-  return sameRoom({ x, y }, RADIO_SPOT) ? k * k : k * k * 0.35;
+  return sameRoom({ x, y }, s) ? k * k : k * k * 0.35;
+};
+const loudest = (x: number, y: number, sources: readonly Source[]) => {
+  let best = 0, at: Source | null = null;
+  for (const s of sources) { const v = near(x, y, s); if (v > best) { best = v; at = s; } }
+  return { best, at };
+};
+
+/** 0 to 1: how loud the radios and TVs around you sound. Silent past their range and on floors without any. */
+export function radioLoudness(floorId: string, x: number, y: number, sources: readonly Source[] = [RADIO_SPOT]): number {
+  if (!floorHasRadio(floorId)) return 0;
+  return loudest(x, y, sources).best;
 }
 
-/** 0 in the radio's own room, 0.8 through a wall: how muffled it sounds. */
-export const radioMuffle = (x: number, y: number) => (sameRoom({ x, y }, RADIO_SPOT) ? 0 : 0.8);
+/** 0 in the loudest set's own room, 0.8 through a wall: how muffled it sounds. */
+export const radioMuffle = (x: number, y: number, sources: readonly Source[] = [RADIO_SPOT]) => { const { at } = loudest(x, y, sources); return at && sameRoom({ x, y }, at) ? 0 : 0.8; };
 
 export type Broadcast = { kind: "ad" | "news"; line: string };
 

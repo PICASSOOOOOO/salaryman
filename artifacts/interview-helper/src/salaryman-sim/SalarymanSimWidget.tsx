@@ -942,14 +942,21 @@ function SalarymanSimWorld() {
     }, 500);
     return () => window.clearInterval(timer);
   }, []);
+  const waitingRef = useRef(false);
+  waitingRef.current = !!ride || !!breakTime || (lockUntil !== null && lockUntil > Date.now());
   useEffect(() => {
     if (!radioOn || simSettings.muted) { music.stop(); return; }
     sfx.unlock();
     void music.start().catch(() => undefined);
     const timer = window.setInterval(() => {
-      const me = worldRef.current?.entities.get(PLAYER_ID);
-      music.setLevel(me ? radioLoudness(floorId, me.x, me.y) : 0);
-      if (me) music.setMuffle(radioMuffle(me.x, me.y));
+      const w = worldRef.current;
+      const me = w?.entities.get(PLAYER_ID);
+      const sources = w ? [...w.props.values()].filter((p) => p.interaction === "radio" || /^radio|^crt-tv/.test(p.sprite)).map((p) => ({ x: p.x, y: p.y, range: p.sprite === "crt-tv" ? 45 : 60 })) : [];
+      // waiting has music (user, Dec 17: "wait time should have music"): the elevator ride, a stall break, the IV
+      // drip and the clinic lock all play the station clearly, like elevator music
+      if (waitingRef.current) { music.setLevel(0.55); music.setMuffle(0); return; }
+      music.setLevel(me ? radioLoudness(floorId, me.x, me.y, sources) : 0);
+      if (me) music.setMuffle(radioMuffle(me.x, me.y, sources));
     }, 250);
     return () => window.clearInterval(timer);
   }, [radioOn, simSettings.muted, floorId]);

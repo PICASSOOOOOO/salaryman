@@ -584,6 +584,15 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     // every rug sits at its own height so overlapping rugs never fight for the same depth (striped glitches)
     plane.position.y = 0.02 + ((rugLayer++ % 40) * 0.0015);
     g.add(plane);
+  } else if (k === "crt-tv") {
+    // an 80s CRT set on a low stand (user, Dec 17: "like old CRT TVs"): wood-grain cabinet, curved glowing screen
+    const stand = box(1.4, 0.5, 0.9, mat(0x3a2a1c)); stand.position.y = 0.25; g.add(stand);
+    const cab = box(1.3, 1.0, 1.0, mat(0x5a3e24)); cab.position.y = 1.0; g.add(cab);
+    const bezel = box(1.1, 0.82, 0.05, mat(0x1a1a1a)); bezel.position.set(0, 1.02, 0.5); g.add(bezel);
+    const screen = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 10, 0, Math.PI * 2, 0, 0.55), mat(0x0a1a2a, 0x6ab8ff, 1.6));
+    screen.rotation.x = Math.PI / 2; screen.scale.set(1.25, 1, 0.25); screen.position.set(0, 1.02, 0.44); g.add(screen);
+    for (const x of [-0.3, 0.3]) { const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.8, 4), mat(0xaaaaaa)); ant.position.set(x, 1.8, -0.1); ant.rotation.z = x * 1.4; g.add(ant); }
+    g.userData.tvScreen = screen;
   } else if (k === "truck") {
     // a box truck backed into a bay (user, Dec 17: the dock): cab to the north, the cargo box against the dock
     const body = box(3.0, 3.0, 7.0, mat(0xd8d0c0)); body.position.set(0, 1.9, 1.2); g.add(body);
@@ -626,7 +635,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   } else if (k === "pendant") {
     // a ceiling pendant: a cord from the ceiling and a warm glowing shade, the light you walk under
     const cord = box(0.03, 0.9, 0.03, mat(0x1a1a1a)); cord.position.y = WALL_H - 0.45; g.add(cord);
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.4, 14, 1, true), mat(0x3a2a1a, 0x000000, 0)); shade.position.y = WALL_H - 1.05; g.add(shade);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.4, 14, 1, true), mat(0xb8863a, 0x6a4214, 0.6)); // brass, so from above it reads as a lamp, not a black hole shade.position.y = WALL_H - 1.05; g.add(shade);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(0xfff0d0, 0xffc870, 3)); bulb.position.y = WALL_H - 1.2; g.add(bulb);
   } else if (k === "floorlamp") {
     // a tall floor lamp: thin pole, warm glowing shade
@@ -1455,6 +1464,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (sk === "pendant") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: WALL_H - 1.3, c: 0xffcf8a, i: 70, d: 14 });
         else if (sk === "floorlamp" || sk === "lamp-lit") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 2.0, c: 0xffc070, i: 34, d: 9 });
         else if (sk === "barrel-fire") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.4, c: 0xff7a2a, i: 26, d: 9, fire: true });
+        else if (sk === "crt-tv") lightSources.push({ x: o.x + 0.5, z: o.y + 1.0, y: 1.0, c: 0x6ab8ff, i: 10, d: 6, fire: true });
         else if (/^(vending|atm|payphone)/.test(sk)) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.6, c: /^vending/.test(sk) ? 0xff5ad8 : /^atm/.test(sk) ? 0x5ae8ff : 0xffb347, i: 14, d: 6 });
         else if (sk.startsWith("namesign-") || sk.startsWith("shopsign")) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 3.2, c: 0xffd7a0, i: 22, d: 8 });
       }
@@ -1978,8 +1988,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // low fill: the lighting objects light the space, with shadow and darkness between them (user, Dec 17)
         // shadows read as soft, warm shade with the ground still visible in them, never black pits
         // (user, Dec 17: "I think our issue is shadows")
-        ambient.intensity = 1.1 * lift * dim;
-        hemi.intensity = 0.85 * lift * dim;
+        ambient.intensity = 1.0 * lift * dim;
+        hemi.intensity = 0.72 * lift * dim;
         const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
         const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
         neonA.intensity = 90 * neon * flick;
