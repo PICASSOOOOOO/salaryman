@@ -819,6 +819,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     beaconArrow.style.cssText = "font-size:18px;line-height:18px";
     beacon.append(beaconText, beaconArrow);
     host.appendChild(beacon);
+    const playerTags = new Map<string, HTMLDivElement>();
     const ownSignEl = document.createElement("div");
     ownSignEl.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;gap:6px;padding:3px 8px 3px 4px;background:#05060a;border:1.5px solid #ffb347;border-radius:3px;font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:#ffb347;box-shadow:0 0 12px #ffb34766;will-change:transform";
     host.appendChild(ownSignEl);
@@ -1420,10 +1421,24 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);
+        if (n.tag) {
+          // name tags only over real players (CLAUDE.md: NPCs are known by their looks)
+          let el = playerTags.get(n.id ?? "");
+          if (!el) {
+            el = document.createElement("div");
+            el.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font:700 11px ui-monospace,monospace;letter-spacing:.18em;color:#16e6ff;text-shadow:0 0 6px #000,0 0 3px #000;will-change:transform";
+            host.appendChild(el); playerTags.set(n.id ?? "", el);
+          }
+          el.textContent = n.tag;
+          tagV.set(r.group.position.x, 2.6, r.group.position.z).project(camera);
+          el.style.display = tagV.z < 1 ? "block" : "none";
+          el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
+        }
         // Toru dances at every stop, and copies the player's dance when they dance too
         animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : undefined, n.gait);
       }
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
+      for (const [id, el] of playerTags) if (!seen.has(id)) { el.remove(); playerTags.delete(id); }
       const pp = rigs.get("__player")!.group.position;
       playerLight.position.set(pp.x - Math.sin(yaw) * 1.1, 1.5, pp.z + Math.cos(yaw) * 1.1);
       neonA.position.set(pp.x - 6, 5, pp.z + 4);

@@ -24,6 +24,8 @@ export type LobbyActorPosition = LobbyPoint & {
   punch?: number;
   /** Dance id while the player is dancing (data/toru.ts). */
   dance?: string;
+  /** A real player's name: drawn as a tag over them (NPCs never get one). */
+  tag?: string;
 };
 
 export type LobbyCanvasObject = LobbyPoint & {

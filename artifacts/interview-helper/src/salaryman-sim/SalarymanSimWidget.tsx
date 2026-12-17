@@ -90,6 +90,7 @@ import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_S
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
+import { sendPresence, type RemotePlayer } from "./data/presence";
 import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
 import { generateLogo, okImage, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
@@ -1796,6 +1797,18 @@ function SalarymanSimWorld() {
     window.visualViewport?.addEventListener("resize", pin);
     return () => { document.body.style.overflow = prev; window.removeEventListener("scroll", pin); window.removeEventListener("orientationchange", pin); window.visualViewport?.removeEventListener("resize", pin); };
   }, []);
+  // everyone else on this floor of this city: send where you stand each second, draw who else is here
+  const [remotes, setRemotes] = useState<RemotePlayer[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const floorNow = floorId;
+    const t = window.setInterval(() => {
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      if (!me || rideRef.current) return;
+      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy").then((ps) => { if (alive && ps) setRemotes(ps); });
+    }, 1000);
+    return () => { alive = false; window.clearInterval(t); setRemotes([]); void sendPresence(floorNow, 0, 0, "boy", true); };
+  }, [floorId, identity]);
   // B1 couriers restock each shop they reach (once per shop per run)
   useEffect(() => {
     const done = new Set<string>();
@@ -2422,7 +2435,7 @@ function SalarymanSimWorld() {
           ownSign={ownSignAt}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
-          npcs={snapshot?.npcs ?? []}
+          npcs={remotes.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name }))] : (snapshot?.npcs ?? [])}
           props={propFixtures}
           onZoomChange={setZoom}
           onTapToWalk={handleTapToWalk}

@@ -108,4 +108,53 @@ router.post("/sim/world/:floor/claim", async (req, res) => {
   }
 });
 
+// ── Who else is on the floor ────────────────────────────────────────────────
+// Players in the same city and on the same floor see each other (user, Dec 17: one world). Positions live in memory
+// only (they are gone a few seconds after someone stops sending), keyed by city and floor; the name shown is the
+// player's username, never their real name.
+type Presence = { id: string; name: string; x: number; y: number; look: string; at: number };
+const PRESENCE = new Map<string, Map<string, Presence>>();
+const NAME_CACHE = new Map<string, { name: string; city: string; at: number }>();
+const STALE_MS = 6000;
+async function whoAmI(userId: string): Promise<{ name: string; city: string }> {
+  const hit = NAME_CACHE.get(userId);
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit;
+  const [row] = await db.select({ username: usersTable.username }).from(usersTable).where(eq(usersTable.id, userId));
+  const city = await cityOf(userId, null);
+  const v = { name: (row?.username ?? "").toUpperCase().slice(0, 20) || "PLAYER", city, at: Date.now() };
+  NAME_CACHE.set(userId, v);
+  return v;
+}
+router.post("/sim/world/:floor/presence", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const floor = String(req.params.floor);
+  const b = req.body as { x?: unknown; y?: unknown; look?: unknown; leave?: unknown };
+  if (!FLOOR.test(floor)) { res.status(400).json({ error: "bad floor" }); return; }
+  try {
+    const me = await whoAmI(req.user.id);
+    const now = Date.now();
+    // a player is on one floor at a time
+    for (const [k, m] of PRESENCE) if (!k.endsWith(`:${floor}`) || !k.startsWith(`${me.city}:`)) m.delete(req.user.id);
+    const key = `${me.city}:${floor}`;
+    let room = PRESENCE.get(key);
+    if (!room) { room = new Map(); PRESENCE.set(key, room); }
+    const x = Number(b.x), y = Number(b.y);
+    if (b.leave === true) room.delete(req.user.id);
+    else if (Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < 400 && y < 400) {
+      room.set(req.user.id, { id: req.user.id, name: me.name, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, look: b.look === "girl" ? "girl" : "boy", at: now });
+    }
+    const players: Array<Omit<Presence, "at">> = [];
+    for (const [id, p] of room) {
+      if (now - p.at > STALE_MS) { room.delete(id); continue; }
+      if (id !== req.user.id) players.push({ id: `p${hashId(id)}`, name: p.name, x: p.x, y: p.y, look: p.look });
+    }
+    res.json({ players: players.slice(0, 60) });
+  } catch (err) {
+    console.error("[sim-world] presence", err);
+    res.status(500).json({ error: "Failed" });
+  }
+});
+/** Other players get an opaque id, never the account id. */
+function hashId(s: string): string { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); }
+
 export default router;
