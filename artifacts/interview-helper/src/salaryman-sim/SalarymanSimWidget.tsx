@@ -126,7 +126,7 @@ import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
 
-type ActorSnapshot = { id: string; x: number; y: number; kind?: string; fight?: number; punch?: number; gait?: "walk" | "jog" | "tired" };
+type ActorSnapshot = { id: string; x: number; y: number; kind?: string; fight?: number; punch?: number; gait?: "walk" | "jog" | "tired"; dance?: string };
 type PropSnapshot = { id: string; x: number; y: number; spriteKey: string };
 type SceneSnapshot = {
   player: Entity;
@@ -159,7 +159,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.25 ? "tired" as const : "walk" as const })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.25 ? "tired" as const : "walk" as const, dance: entity.groove })),
     props: [...world.props.values()].map((prop) => ({
       id: prop.id,
       x: prop.x,
@@ -932,6 +932,9 @@ function SalarymanSimWorld() {
   useEffect(() => { sfx.setMuted(simSettings.muted); if (simSettings.muted) music.stop(); }, [simSettings.muted]);
   // Music comes only from the radio device: it plays while the radio is on and you are near it.
   const [radioOn, setRadioOn] = useState(true);
+  const radioOnRef = useRef(true);
+  radioOnRef.current = radioOn;
+  const radioOffAt = useRef(0);
   // The building strip shows who is really on this floor right now.
   const [people, setPeople] = useState<{ x: number; y: number; you: boolean }[]>([]);
   useEffect(() => {
@@ -1003,6 +1006,7 @@ function SalarymanSimWorld() {
       register: pick(/^countertop/),
       desk: pick(/^(reception-desk|desk)/),
       ding: ps.filter((p) => p.kind === "elevator" || /^elevator/.test(p.sprite)).map((p) => ({ x: p.x, y: p.y })),
+      radio: ps.filter((p) => p.interaction === "radio").map((p) => ({ x: p.x, y: p.y })),
     };
   }, [floorData]);
   useEffect(() => {
@@ -1039,15 +1043,32 @@ function SalarymanSimWorld() {
       // one-shots, by what is near you
       const r = Math.random;
       const reg = near(soundSpots.register, me.x, me.y, 14);
-      if (reg > 0 && r() < 0.012) ambience.oneShot("register", reg);
+      if (reg > 0 && r() < 0.025) ambience.oneShot("register", reg);
       const desk = near(soundSpots.desk, me.x, me.y, 10);
-      if (desk > 0 && r() < 0.03) ambience.oneShot("typing", desk);
+      if (desk > 0 && r() < 0.06) ambience.oneShot("typing", desk);
       const ding = near(soundSpots.ding, me.x, me.y, 24);
-      if (ding > 0 && r() < 0.012) ambience.oneShot("ding", ding);
-      if (!yard && r() < 0.0025) ambience.oneShot("phone", 0.35 + r() * 0.4);
-      if (crowd > 1 && r() < 0.006) ambience.oneShot("cough", Math.min(1, crowd / 6));
+      if (ding > 0 && r() < 0.025) ambience.oneShot("ding", ding);
+      if (!yard && r() < 0.005) ambience.oneShot("phone", 0.35 + r() * 0.4);
+      if (crowd > 1 && r() < 0.012) ambience.oneShot("cough", Math.min(1, crowd / 6));
       if (engine > 0 && r() < 0.006) ambience.oneShot("beep", engine);
-      if (movers.length && r() < 0.45) sfx.step(surfaceAt(w.floor, Math.round(movers[0].x), Math.round(movers[0].y)));
+      for (const mv of movers.slice(0, 2)) if (r() < 0.5) sfx.step(surfaceAt(w.floor, Math.round(mv.x), Math.round(mv.y)));
+      // people like music too: anyone standing idle near a playing radio dances to it, each in their own way
+      const playing = radioOnRef.current ? soundSpots.radio : [];
+      for (const e of w.entities.values()) {
+        if (e.id === PLAYER_ID || e.npcRole === "dancer" || e.npcRole === "security" || e.yields) continue;
+        const idle = !(e.npcPath && e.npcPath.length) && !e.hostileTo && !(e.fightTicks ?? 0) && e.pose !== "sit" && e.pose !== "sleep";
+        let h = 0; for (let i = 0; i < e.id.length; i++) h = (h * 31 + e.id.charCodeAt(i)) >>> 0;
+        const likes = h % 10 < 6;
+        const near = idle && likes && playing.some((s) => Math.abs(s.x - e.x) + Math.abs(s.y - e.y) <= 7);
+        e.groove = near ? (["sway", "shuffle", "twist"] as const)[h % 3] : undefined;
+        if (near && r() < 0.004 && Math.hypot(e.x - me.x, e.y - me.y) < 8) ambience.oneShot("hum", 0.6);
+      }
+      // someone who was enjoying it switches the radio back on after a while
+      if (!radioOnRef.current && radioOffAt.current && Date.now() - radioOffAt.current > 25_000) {
+        radioOffAt.current = 0;
+        setRadioOn(true);
+        flash("SOMEONE SWITCHED THE RADIO BACK ON");
+      }
     }, 250);
     return () => { window.clearInterval(t); ambience.silence(); };
   }, [simSettings.muted, floorId, soundSpots]);
@@ -1557,6 +1578,11 @@ function SalarymanSimWorld() {
             } else if (target?.interaction === "jobs") {
               setPanel({ type: "jobs", title: "CLASSIFIEDS" });
             } else if (target?.interaction === "radio") {
+              // people dancing nearby mind (user, Dec 17: "NPCs need more agency, they like music too")
+              if (radioOnRef.current) {
+                const fan = [...current.entities.values()].find((e) => e.groove && Math.hypot(e.x - target.x, e.y - target.y) < 10);
+                if (fan) { flash(`${(fan.displayName ?? "SOMEONE").split(" ")[0].toUpperCase()}: "HEY, I WAS LISTENING TO THAT."`); radioOffAt.current = Date.now(); }
+              }
               setRadioOn((v) => !v);
               setPanel({ type: "radio", title: STATION });
             } else if (target?.interaction === "stairs") {

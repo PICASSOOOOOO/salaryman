@@ -171,6 +171,8 @@ export type Entity = {
   pathFails?: number;
   /** A keeper at a counter gap: tower crew may pass through them. */
   yields?: boolean;
+  /** Dancing to a nearby radio (user, Dec 17: "NPCs like music too"): a dance id, or none. */
+  groove?: string;
   /** A resident's spot beside their bed (where they go to sleep). */
   bedSide?: { x: number; y: number };
   npcWaypoints?: Array<{ x: number; y: number }>;

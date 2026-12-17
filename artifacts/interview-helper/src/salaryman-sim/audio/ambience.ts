@@ -41,7 +41,7 @@ function loopNoise(c: AudioContext, color: "white" | "brown"): AudioBufferSource
 
 function build(c: AudioContext) {
   out = c.createGain();
-  out.gain.value = 0.9;
+  out.gain.value = 1.3;
   out.connect(c.destination);
   const bed = (): Bed => { const g = c.createGain(); g.gain.value = 0; g.connect(out!); return { gain: g, level: 0 }; };
   const b = { hvac: bed(), crowd: bed(), machine: bed(), fire: bed(), engine: bed(), wear: bed() };
@@ -72,7 +72,7 @@ function build(c: AudioContext) {
 }
 
 /** Peak loudness of each bed (they all stay under the radio). */
-const MAX: Record<keyof AmbienceLevels, number> = { hvac: 0.05, crowd: 0.06, machine: 0.025, fire: 0.05, engine: 0.07, wear: 0.03 };
+const MAX: Record<keyof AmbienceLevels, number> = { hvac: 0.09, crowd: 0.11, machine: 0.05, fire: 0.09, engine: 0.12, wear: 0.05 };
 
 export const ambience = {
   /** Set how loud each bed should be; they glide there so nothing pops. */
@@ -91,7 +91,7 @@ export const ambience = {
   /** Fade everything out (muted, menus, leaving the sim). */
   silence() { const c = simAudio(); if (!c || !beds) return; for (const b of Object.values(beds)) { b.level = 0; b.gain.gain.setTargetAtTime(0, c.currentTime, 0.2); } },
   /** One-shots for the life of the tower; vol 0 to 1 by distance. */
-  oneShot(kind: "register" | "typing" | "phone" | "ding" | "cough" | "beep" | "cooler", vol = 1) {
+  oneShot(kind: "register" | "typing" | "phone" | "ding" | "cough" | "beep" | "cooler" | "hum", vol = 1) {
     const c = simAudio();
     if (!c || vol <= 0.02) return;
     if (!beds) build(c);
@@ -114,6 +114,7 @@ export const ambience = {
       case "ding": tone(1319, 0.6, "sine", 0.03); tone(1047, 0.9, "sine", 0.03, 0.25); break; // an elevator car arriving
       case "cough": { tick(0, 500, 0.08); tick(0.12, 420, 0.06); break; }
       case "beep": for (let i = 0; i < 3; i++) tone(1150, 0.18, "square", 0.02, i * 0.5); break; // a truck backing up
+      case "hum": { const base = 196 + Math.floor(Math.random() * 4) * 22; [0, 4, 7, 4].forEach((st, i) => tone(base * Math.pow(2, st / 12), 0.35, "sine", 0.018, i * 0.3)); break; } // someone humming along
       case "cooler": tone(180, 0.35, "sine", 0.02, 0, 90); tick(0.05, 900, 0.04); tick(0.2, 700, 0.03); break; // a glug
     }
   },
