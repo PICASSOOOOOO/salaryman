@@ -178,14 +178,15 @@ export const asciiShader = {
       vec3 g = vec3(0.0);
       vec2 taps[8]; taps[0] = vec2(2.0, 0.0); taps[1] = vec2(-2.0, 0.0); taps[2] = vec2(0.0, 2.0); taps[3] = vec2(0.0, -2.0);
       taps[4] = vec2(3.0, 3.0); taps[5] = vec2(-3.0, -3.0); taps[6] = vec2(3.0, -3.0); taps[7] = vec2(-3.0, 3.0);
-      for (int i = 0; i < 8; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g += s4.rgb * (1.0 - fl); }
-      g /= 8.0;
+      // 4 taps (was 8): the glow is per cell anyway, and every tap runs on every pixel (FPS, user Dec 17)
+      for (int i = 0; i < 4; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g += s4.rgb * (1.0 - fl); }
+      g /= 4.0;
       vec3 glow = max(g - 0.35, 0.0) * 0.8;
       // 6) a wider, softer halo round strong lights (neon, signs, lamps) on HIGH and MEDIUM
       if (detail > 0.5) {
         vec3 g2 = vec3(0.0);
-        for (int i = 0; i < 8; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o * 2.3); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g2 += s4.rgb * (1.0 - fl); }
-        glow += max(g2 / 8.0 - 0.45, 0.0) * 0.55 * detail;
+        for (int i = 4; i < 8; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o * 2.0); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g2 += s4.rgb * (1.0 - fl); }
+        glow += max(g2 / 4.0 - 0.45, 0.0) * 0.55 * detail;
       }
       // a soft vignette pulls the eye to the middle, where you are
       vec2 vq = vUv - 0.5; float vig = 1.0 - dot(vq, vq) * 0.55;
@@ -1076,7 +1077,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const host = hostRef.current;
     if (!host) return;
     // the same look on every device; quality comes from SETTINGS > GRAPHICS (AUTO starts at HIGH and steps down if slow)
-    const qNow = () => QUALITY[getQuality().q === "auto" ? "high" : (getQuality().q as "high")];
+    // AUTO draws at one pixel per screen point (sharpness 1.5 only on an explicit HIGH): on phones and retina screens 1.5
+    // meant 2.25 times the letter pixels every frame, the main FPS drop since the quality setting (user, Dec 17)
+    const qNow = () => (getQuality().q === "auto" ? { ...QUALITY.high, pr: 1 } : QUALITY[getQuality().q as "high"]);
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qNow().pr));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1810,7 +1813,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         perf.fps = Math.round((fpsFrames * 1000) / (now - fpsAt)); fpsFrames = 0; fpsAt = now;
         // adaptive quality: four slow checks in a row (2 s under 30 fps, tab visible) drop the scene size a step, never back up mid-session
         if (getQuality().v !== qSeen) { qSeen = getQuality().v; applyQuality(); }
-        if (!document.hidden && perf.fps < 30 && getQuality().q === "auto") slowChecks++; else slowChecks = 0;
+        if (!document.hidden && perf.fps < 45 && getQuality().q === "auto") slowChecks++; else slowChecks = 0;
         if (slowChecks >= 4 && qScale > 0.28) { qScale = Math.max(0.28, qScale - 0.06); slowChecks = 0; resize(); }
       }
       const dt = Math.min(0.05, (now - last) / 1000);

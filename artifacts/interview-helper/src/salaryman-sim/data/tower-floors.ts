@@ -274,7 +274,7 @@ export function officeRoom(u: UnitGeom): OfficeRoom {
  * the keeper serves, and stools for the trades where you sit (food and drink).
  */
 const SEATED_TRADES = /restaurant|cafe|tea|common table|liquor|fish|bar/i;
-export type ShopFit = { wall: Array<[number, number]>; door: [number, number]; counter: Array<[number, number]>; stools: Array<[number, number]>; keeper: [number, number] };
+export type ShopFit = { wall: Array<[number, number]>; door: [number, number]; doors: Array<[number, number]>; counter: Array<[number, number]>; stools: Array<[number, number]>; keeper: [number, number] };
 /** Lumen Care Clinic is deeper: a waiting room and the medicine counter up front, the ward (curtained beds) behind. */
 export const CLINIC_NAME = "Lumen Care Clinic";
 const CLINIC_COUNTER_DEPTH = 18;
@@ -285,14 +285,21 @@ export function shopFit(u: UnitGeom, name = ""): ShopFit {
   const at = (along: number, depth: number): [number, number] => (hz ? [along, u.doorY + iy * depth] : [u.doorX + ix * depth, along]);
   const lo = hz ? u.x0 : u.y0, hi = hz ? u.x1 : u.y1, mid = hz ? u.doorX : u.doorY;
   const wall: Array<[number, number]> = [], counter: Array<[number, number]> = [], stools: Array<[number, number]> = [];
+  // the clinic's ward opening is three tiles wide and its counter gap five, with the keeper standing behind the counter
+  // beside it, so patients walk out of the ward without anyone in the way (user, Dec 17: "exits and entrances need to
+  // be larger and realistic"); shops keep a one-tile STAFF ONLY door and a three-tile gap
+  const clinic = name === CLINIC_NAME;
+  const doorHalf = clinic ? 1 : 0, gapHalf = clinic ? 2 : 1;
   for (let a = lo; a <= hi; a++) {
-    if (a !== mid) wall.push(at(a, COUNTER_DEPTH));
-    if (a > lo && a < hi && Math.abs(a - mid) > 1) {
+    if (Math.abs(a - mid) > doorHalf) wall.push(at(a, COUNTER_DEPTH));
+    if (a > lo && a < hi && Math.abs(a - mid) > gapHalf) {
       counter.push(at(a, COUNTER_DEPTH - 2));
       if (SEATED_TRADES.test(name) && (a - lo) % 2 === 0) stools.push(at(a, COUNTER_DEPTH - 3));
     }
   }
-  return { wall, door: at(mid, COUNTER_DEPTH), counter, stools, keeper: at(mid, COUNTER_DEPTH - 1) };
+  const doors: Array<[number, number]> = [];
+  for (let a = mid - doorHalf; a <= mid + doorHalf; a++) doors.push(at(a, COUNTER_DEPTH));
+  return { wall, door: at(mid, COUNTER_DEPTH), doors, counter, stools, keeper: clinic ? at(mid - gapHalf - 1, COUNTER_DEPTH - 1) : at(mid, COUNTER_DEPTH - 1) };
 }
 /** A clinic position: `along` the suite's door wall, `depth` tiles in from the door. */
 function clinicAt(u: UnitGeom, along: number, depth: number): [number, number] {
@@ -332,7 +339,7 @@ export function clinicProps(u: UnitGeom, id: string): SimProp[] {
   const f = shopFit(u, CLINIC_NAME);
   f.counter.forEach(([x, y], k) => props.push({ id: `countertop-${id}-${k}`, kind: "counter", sprite: "countertop", x, y, solid: true, interaction: "medicine" }));
   // the ward door: patients and staff, never locked (you have to be able to walk out after you wake up)
-  props.push({ id: `warddoor-${id}`, kind: "glass-door", sprite: hz ? "staff-door-h" : "staff-door-v", x: f.door[0], y: f.door[1], solid: true, interaction: "door", open: false, auto: true });
+  f.doors.forEach(([x, y], k) => props.push({ id: k === 1 ? `warddoor-${id}` : `warddoor-${id}-${k}`, kind: "glass-door", sprite: hz ? "staff-door-h" : "staff-door-v", x, y, solid: true, interaction: "door", open: false, auto: true }));
   // the ward: beds along both walls, curtains between them, the doctors' desk at the far end
   clinicBeds(u).forEach(([x, y], k) => props.push({ id: k === 0 ? "bed-clinic-lobby" : `bed-clinic-${id}-${k}`, kind: "bed", sprite: "bed-hostel", x, y, solid: k !== 0, ...(k === 0 ? {} : { interaction: "iv" as const }) }));
   const curtain = hz ? "curtain-v" : "curtain-h";
@@ -414,7 +421,7 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
       if (lobby ? !LOBBY_SHOPS.some((l) => l.index === i) : !occupied.has(i)) continue;
       const f = shopFit(unitGeom(i, edges), lobby ? LOBBY_SHOPS.find((l) => l.index === i)?.name : "");
       for (const [x, y] of f.wall) set(x, y, "#");
-      set(f.door[0], f.door[1], "+");
+      for (const [x, y] of f.doors) set(x, y, "+");
     }
   }
   return rows.map((row) => row.join(""));

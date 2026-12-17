@@ -126,8 +126,12 @@ export function solidGrid(world: World): Uint8Array {
 export function isWorldWalkable(world: World, x: number, y: number, entityId?: string): boolean {
   if (!isWalkable(world.floor, x, y)) return false;
   if (solidGrid(world)[y * world.floor.width + x]) return false;
+  const mover = entityId ? world.entities.get(entityId) : undefined;
   for (const entity of world.entities.values()) {
     if (entity.id !== entityId && entity.x === x && entity.y === y) {
+      // people make way for you (user, Dec 17: "I can't leave the clinic because someone is blocking"): the player
+      // squeezes past anyone who is not squaring up to them, so nobody can wall a doorway shut
+      if (mover?.kind === "player" && entity.kind === "npc" && entity.hostileTo !== entityId) continue;
       // tower crew squeeze past the keeper at the counter gap (their only way in and out from behind the counter)
       if (entity.yields && entityId?.startsWith("life:")) continue;
       return false;
