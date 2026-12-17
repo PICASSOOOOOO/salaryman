@@ -41,7 +41,7 @@ function loopNoise(c: AudioContext, color: "white" | "brown"): AudioBufferSource
 
 function build(c: AudioContext) {
   out = c.createGain();
-  out.gain.value = 1.3;
+  out.gain.value = 0.8;
   out.connect(c.destination);
   const bed = (): Bed => { const g = c.createGain(); g.gain.value = 0; g.connect(out!); return { gain: g, level: 0 }; };
   const b = { hvac: bed(), crowd: bed(), machine: bed(), fire: bed(), engine: bed(), wear: bed() };
@@ -72,7 +72,8 @@ function build(c: AudioContext) {
 }
 
 /** Peak loudness of each bed (they all stay under the radio). */
-const MAX: Record<keyof AmbienceLevels, number> = { hvac: 0.09, crowd: 0.11, machine: 0.05, fire: 0.09, engine: 0.12, wear: 0.05 };
+// mixed gently (user, Dec 17): a soft bed under the radio, nothing that pokes out
+const MAX: Record<keyof AmbienceLevels, number> = { hvac: 0.035, crowd: 0.045, machine: 0.018, fire: 0.035, engine: 0.05, wear: 0.018 };
 
 export const ambience = {
   /** Set how loud each bed should be; they glide there so nothing pops. */
@@ -85,7 +86,7 @@ export const ambience = {
       const want = Math.max(0, Math.min(1, v)) * MAX[k];
       if (Math.abs(want - bed.level) < 0.0005) continue;
       bed.level = want;
-      bed.gain.gain.setTargetAtTime(want, c.currentTime, 0.4);
+      bed.gain.gain.setTargetAtTime(want, c.currentTime, 1.2); // slow glides, no jumps
     }
   },
   /** Fade everything out (muted, menus, leaving the sim). */
@@ -94,6 +95,7 @@ export const ambience = {
   oneShot(kind: "register" | "typing" | "phone" | "ding" | "cough" | "beep" | "cooler" | "hum", vol = 1) {
     const c = simAudio();
     if (!c || vol <= 0.02) return;
+    vol *= 0.55; // one-shots sit back in the mix
     if (!beds) build(c);
     const t0 = c.currentTime;
     const tone = (f: number, d: number, type: OscillatorType, v: number, at = 0, to?: number) => {

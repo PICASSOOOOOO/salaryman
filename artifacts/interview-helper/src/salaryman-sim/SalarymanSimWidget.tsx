@@ -1043,15 +1043,15 @@ function SalarymanSimWorld() {
       // one-shots, by what is near you
       const r = Math.random;
       const reg = near(soundSpots.register, me.x, me.y, 14);
-      if (reg > 0 && r() < 0.025) ambience.oneShot("register", reg);
+      if (reg > 0 && r() < 0.01) ambience.oneShot("register", reg);
       const desk = near(soundSpots.desk, me.x, me.y, 10);
-      if (desk > 0 && r() < 0.06) ambience.oneShot("typing", desk);
+      if (desk > 0 && r() < 0.025) ambience.oneShot("typing", desk);
       const ding = near(soundSpots.ding, me.x, me.y, 24);
-      if (ding > 0 && r() < 0.025) ambience.oneShot("ding", ding);
-      if (!yard && r() < 0.005) ambience.oneShot("phone", 0.35 + r() * 0.4);
-      if (crowd > 1 && r() < 0.012) ambience.oneShot("cough", Math.min(1, crowd / 6));
-      if (engine > 0 && r() < 0.006) ambience.oneShot("beep", engine);
-      for (const mv of movers.slice(0, 2)) if (r() < 0.5) sfx.step(surfaceAt(w.floor, Math.round(mv.x), Math.round(mv.y)));
+      if (ding > 0 && r() < 0.01) ambience.oneShot("ding", ding);
+      if (!yard && r() < 0.002) ambience.oneShot("phone", 0.35 + r() * 0.4);
+      if (crowd > 1 && r() < 0.004) ambience.oneShot("cough", Math.min(1, crowd / 6));
+      if (engine > 0 && r() < 0.004) ambience.oneShot("beep", engine);
+      for (const mv of movers.slice(0, 1)) if (r() < 0.2) sfx.step(surfaceAt(w.floor, Math.round(mv.x), Math.round(mv.y)));
       // people like music too: anyone standing idle near a playing radio dances to it, each in their own way
       const playing = radioOnRef.current ? soundSpots.radio : [];
       for (const e of w.entities.values()) {
