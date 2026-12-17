@@ -711,6 +711,17 @@ export const LOOKS: Record<string, Look> = {
   // rumpled gray suit, loosened magenta tie: the man who quit and kept the suit
   dancer: { suit: 0x5a5d63, shirt: 0xe6e0d0, hair: 0x14110f, skin: 0xd9a882, tie: 0xc24a8a, hairStyle: "slick" },
   visitor: { suit: 0x6e6858, shirt: 0xc9d2b8, hair: 0x2b2018, skin: 0xd5a585, tie: 0x6a3a3a, stripe: 0xd8d0a0, hairStyle: "slick" },
+  // who is who (user, Dec 17; data/role-looks.ts): each role its own uniform and silhouette
+  banker: { suit: 0x14203a, shirt: 0xf2f2ee, hair: 0x15110e, skin: 0xd5a585, tie: 0xc9a24a, hairStyle: "slick", briefcase: true },
+  realtor: { suit: 0x2a2a30, shirt: 0xf0d6dc, hair: 0x1a1210, skin: 0xdcae8c, tie: 0xd02a8a, hairStyle: "bob" },
+  medic: { suit: 0xf2f2f0, shirt: 0x8ac8d0, hair: 0x221a14, skin: 0xd9a882, noTie: true, pants: 0x8ac8d0, shoe: 0xeeeeee, hairStyle: "crop" },
+  crew: { suit: 0x2f6f73, shirt: 0xd8e04a, hair: 0x1a1410, skin: 0xc79a76, noTie: true, pants: 0x2f6f73, cap: 0xf2f2f2, hairStyle: "crop" },
+  shopkeeper: { suit: 0x6a4a32, shirt: 0xe6d6b0, hair: 0x2a1c14, skin: 0xd5a585, noJacket: true, noTie: true, pants: 0x3a2a20, hairStyle: "bob" },
+  officeBoss: { suit: 0x3a3e46, shirt: 0xe8e8f0, hair: 0x9a9a9a, skin: 0xd9a882, tie: 0x2a4a8a, stripe: 0xc9a24a, hairStyle: "slick", briefcase: true },
+  refugee: { suit: 0x6a5a40, shirt: 0x7a6a4a, hair: 0x2a2016, skin: 0xb8876a, noJacket: true, noTie: true, pants: 0x4a4030, shoe: 0x3a3028, cap: 0x5a4a3a, hairStyle: "long" },
+  thief: { suit: 0x18181c, shirt: 0x1e1e24, hair: 0x0c0c0c, skin: 0xc79a76, noJacket: true, noTie: true, pants: 0x16161a, shoe: 0x101012, cap: 0x101014, hairStyle: "crop" },
+  // the yakuza in the tower, run by Pablo's half brother: black suits, white open shirts, a red pocket square
+  yakuza: { suit: 0x0a0a0c, shirt: 0xf4f4f4, hair: 0x0a0a0a, skin: 0xd5a585, noTie: true, pocket: 0xc0101a, hairStyle: "slick" },
 };
 const VISITOR_HAIR: Hair[] = ["slick", "crop", "bob", "slick", "long"];
 

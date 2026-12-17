@@ -399,6 +399,21 @@ export default function GameBank() {
             {error}
           </div>
         )}
+        {/* DEV TOKENS (user, Dec 17): real money turned into ƒ, for the dev tools and for SALARYMAN */}
+        {topupPacks.length > 0 && (
+          <section id="dev-tokens" className="mb-4 rounded border border-amber-500/30 bg-black/40 px-4 py-3 font-mono">
+            <div className="text-[11px] tracking-[0.3em] text-amber-300">DEV TOKENS</div>
+            <p className="mt-1 text-[10px] leading-4 tracking-widest text-zinc-400">REAL MONEY IN, ƒ OUT, AT ƒ1,000 FOR $1. USE THEM FOR THE DEV TOOLS, OR BRING THEM INTO SALARYMAN AT THE BANCO OMBRA TELLER.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {topupPacks.map((p) => (
+                <button key={p.id} type="button" data-testid={`button-dev-tokens-${p.id}`} disabled={topupBusy !== null} onClick={() => void startTopup(p.id)} className="rounded border border-amber-500/40 px-3 py-2 text-[11px] tracking-widest text-amber-200 hover:bg-amber-500/10 disabled:opacity-40">
+                  ƒ{p.fiat.toLocaleString()} · ${(p.usdCents / 100).toFixed(2)}
+                </button>
+              ))}
+            </div>
+            {topups.length > 0 && <p className="mt-2 text-[10px] tracking-widest text-zinc-500">BOUGHT SO FAR: ƒ{topups.filter((t) => t.status === "completed").reduce((n, t) => n + t.fiatAmount, 0).toLocaleString()}</p>}
+          </section>
+        )}
         {topupNotice && (
           <div className="mb-4 rounded border border-amber-600/40 bg-amber-950/20 text-amber-200 px-4 py-2 text-[11px] font-mono tracking-widest">
             {topupNotice}

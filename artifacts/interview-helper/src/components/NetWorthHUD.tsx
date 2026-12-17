@@ -230,6 +230,15 @@ export function NetWorthHUD({
           )}
           <div style={{ height: 1, background: 'rgba(255,215,0,.15)', margin: '1px 0' }} />
           <PopRow label="TOTAL" value={`ƒ${fmtF(totalF)}`} color={barColor} bold />
+          {/* DEV TOKENS (user, Dec 17): real money into ƒ, from the fiat menu */}
+          <a
+            href={`${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}game/bank#dev-tokens`.replace(/\/\/game/, "/game")}
+            onClick={(e) => e.stopPropagation()}
+            data-testid="link-add-dev-tokens"
+            style={{ marginTop: 3, fontSize: '.5rem', letterSpacing: '.14em', color: '#FFD700', textDecoration: 'none', border: '1px solid rgba(255,215,0,.3)', borderRadius: 3, padding: '3px 6px', textAlign: 'center' }}
+          >
+            + ADD DEV TOKENS
+          </a>
         </div>
       )}
 

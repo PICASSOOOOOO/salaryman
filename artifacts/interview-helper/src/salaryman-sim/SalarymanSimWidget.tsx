@@ -49,6 +49,7 @@ import { dialogueNode } from "./data/dialogues";
 import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
 import { careAt, crewOpenings } from "./data/upkeep";
+import { bringDevTokens, devTokens, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
 import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
 import { dayOf, pabloBooks } from "./data/pablo-corp";
 import { gossipRound, seedMinds, somethingHeard, tell } from "./data/social";
@@ -74,6 +75,7 @@ import { STATION, radioLoudness, radioMuffle } from "./data/radio";
 import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
+import { lookFor } from "./data/role-looks";
 import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
@@ -134,6 +136,10 @@ function spriteForProp(prop: SimProp): string {
   return prop.sprite;
 }
 
+// who works where, by world id, so each person wears their role's look (data/role-looks.ts)
+let unitIndex: Map<string, string> | null = null;
+const unitOfId = (id: string) => { unitIndex ??= new Map(ROSTER.map((n) => [lifeId(n.id), n.unitId])); return unitIndex.get(id); };
+
 function sceneSnapshot(world: World): SceneSnapshot {
   const player = world.entities.get(PLAYER_ID);
   if (!player) throw new Error("The local player entity is missing from the lobby world");
@@ -141,7 +147,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole, pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.25 ? "tired" as const : "walk" as const })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.25 ? "tired" as const : "walk" as const })),
     props: [...world.props.values()].map((prop) => ({
       id: prop.id,
       x: prop.x,
@@ -609,6 +615,10 @@ function SalarymanSimWorld() {
   const [stamina, setStamina] = useState(saved?.stamina ?? MAX_STAMINA);
   const [cashFiat, setCashRaw] = useState(floorCents(saved?.cash ?? 0));
   const [bankFiat, setBankRaw] = useState(floorCents(saved?.bank ?? 0));
+  // where every ƒ came from: earned, house ("ours") or dev tokens (real money)
+  const [fiatLedger, setFiatLedger] = useState<FiatLedger>(() => loadLedger());
+  useEffect(() => { saveLedger(fiatLedger); }, [fiatLedger]);
+  const tagFiat = useCallback((source: FiatSource, amount: number) => setFiatLedger((l) => recordFiat(l, source, amount)), []);
   // money is held to the cent: fractions of a cent round down and go to the bank (Pablo Corp owns Banco Ombra)
   const bankSkimRef = useRef(0);
   const centsSetter = (raw: typeof setCashRaw, round: (v: number) => number) => (v: number | ((prev: number) => number)) =>
@@ -858,11 +868,12 @@ function SalarymanSimWorld() {
       if (hour === lastPaidHour) return;
       lastPaidHour = hour;
       setBankFiat((value) => value + hourlyPay(DAILY_WAGE_FIAT));
+      tagFiat("earned", hourlyPay(DAILY_WAGE_FIAT));
       // the owner of Pablo Corp books the tower's net profit: rents, shop sales and real estate deals, an hour at a time
       const e = employmentRef.current;
       if (e && /picasso|pablo/i.test(e.orgName) && /owner/i.test(e.title)) {
         const cut = Math.max(0, Math.round(pabloBooks(dayOf(Date.now())).netProfit / 24));
-        if (cut > 0) { setBankFiat((value) => value + cut); window.setTimeout(() => flash(`PABLO CORP PROFIT · +ƒ${cut}`), 2500); }
+        if (cut > 0) { setBankFiat((value) => value + cut); tagFiat("house", cut); window.setTimeout(() => flash(`PABLO CORP PROFIT · +ƒ${cut}`), 2500); }
       }
       setDebtFiat((value) => accrueInterest(value, aprBpsFromScore(creditRef.current)));
       // in debt the credit score slips a few points every hour; clear of debt it slowly recovers
@@ -1529,6 +1540,7 @@ function SalarymanSimWorld() {
     grantedRef.current = true;
     grantFiatRef.current = STAFF_GRANT_FIAT;
     setCashFiat((v) => v + owed);
+    tagFiat("house", owed);
     flash(`STAFF GRANT · ƒ${owed.toLocaleString()} CASH`);
     window.setTimeout(() => saveNow(), 400);
   }, [access.staff, identity, flash, saveNow]);
@@ -2342,6 +2354,19 @@ function SalarymanSimWorld() {
   const openings = useMemo(() => crewOpenings(dayOf(Date.now())), [care]);
   const signOn = useCallback((o: CrewPost) => { setCrewPost(o); sfx.coin(); flash(`SIGNED ON · ${o.title.toUpperCase()} · ${o.unitName.toUpperCase()}`); }, [flash]);
   const leavePost = useCallback(() => { setCrewPost(null); sfx.click(); flash("YOU LEFT THE POST"); }, [flash]);
+  // dev tokens: real money bought in the app's fiat menu, brought into the tower at the teller
+  const [devAvail, setDevAvail] = useState<number | null>(null);
+  const refreshDev = useCallback(() => { void devTokens().then((d) => setDevAvail(d ? d.available : null)); }, []);
+  const bringDev = useCallback(async (amount: number) => {
+    const r = await bringDevTokens(amount);
+    if (!r.ok || !r.moved) { sfx.deny(); flash(r.error ?? "COULD NOT BRING THEM IN"); refreshDev(); return; }
+    setBankFiat((v) => v + r.moved!);
+    tagFiat("devTokens", r.moved);
+    setDevAvail(r.available ?? 0);
+    sfx.coin();
+    flash(`DEV TOKENS · ƒ${r.moved.toLocaleString()} INTO YOUR BANCO OMBRA ACCOUNT`);
+    window.setTimeout(() => saveNow(), 400);
+  }, [flash, refreshDev, saveNow, tagFiat]);
   const takeJob = useCallback((id: string) => {
     if (jobRef.current || !jobById(id)) return;
     setJob({ id, startedAt: Date.now() });
@@ -2361,6 +2386,7 @@ function SalarymanSimWorld() {
       return;
     }
     setCashFiat((v) => v + due);
+    tagFiat("earned", due);
     setXp((x) => x + Math.round(due * (buffOn("focus") ? 1.25 : 1)));
     setJob(null);
     sfx.coin();
@@ -2371,6 +2397,7 @@ function SalarymanSimWorld() {
     if (!ch) return;
     const pay = ch.wage + (solved ? challengeBonus(ch.wage) : 0);
     setCashFiat((v) => v + pay);
+    tagFiat("earned", pay);
     setXp((x) => x + Math.round(pay * (buffOn("focus") ? 1.25 : 1)));
     setJob(null);
     setChallenge(null);
@@ -2740,7 +2767,7 @@ function SalarymanSimWorld() {
           flash(sl.floorId === floorId ? `WAYPOINT · SUITE ${id}` : `WAYPOINT · SUITE ${id} · FLOOR ${sl.floorId} (TAKE THE ELEVATOR)`);
         }}
         onOpenListing={(id) => { panelRef.current = { type: "forrent", title: `FOR RENT · SUITE ${id}`, slotId: id }; setPanel(panelRef.current); }}
-        bankPanel={<BankPanel credit={creditScore} aprBps={aprBpsFromScore(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
+        bankPanel={<BankPanel credit={creditScore} aprBps={aprBpsFromScore(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} ledger={fiatLedger} devTokens={devAvail} onDevTokensOpen={refreshDev} onBringDevTokens={bringDev} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} onClose={() => setSuitcaseOpen(false)} />}

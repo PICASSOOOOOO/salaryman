@@ -3,11 +3,13 @@ import { cardOffer, cardRoom, COLLATERAL_VALUE, loanLimit, SECURED_DEPOSITS, sec
 import { PLAN_TERMS, quotePlan, type Plan } from "../data/debt";
 
 /** Banco Ombra's teller: loans with or without collateral, credit cards, and the cash machine for everyday banking. */
-export function BankPanel({ credit, aprBps, cash, bag, pledged, plan, card, onLoan, onApplyCard, onSecuredCard, onPayCard, onTeller }: {
+export function BankPanel({ credit, aprBps, cash, bag, pledged, plan, card, onLoan, onApplyCard, onSecuredCard, onPayCard, onTeller, ledger, devTokens, onDevTokensOpen, onBringDevTokens }: {
   credit: number; aprBps: number; cash: number; bag: readonly string[]; pledged: readonly string[]; plan: Plan | null; card: Card | null;
   onLoan: (amount: number, term: number, items: string[]) => void; onApplyCard: () => void; onSecuredCard: (deposit: number) => void; onPayCard: () => void; onTeller: () => void;
+  /** where the player's ƒ came from, and the dev tokens (real money) waiting in the app */
+  ledger?: { earned: number; house: number; devTokens: number }; devTokens?: number | null; onDevTokensOpen?: () => void; onBringDevTokens?: (amount: number) => void;
 }) {
-  const [view, setView] = useState<"home" | "loan" | "card">("home");
+  const [view, setView] = useState<"home" | "loan" | "card" | "tokens">("home");
   const [pick, setPick] = useState<string[]>([]);
   const [term, setTerm] = useState<number>(PLAN_TERMS[1]);
   const valuables = bag.filter((b) => COLLATERAL_VALUE[b]);
@@ -21,10 +23,30 @@ export function BankPanel({ credit, aprBps, cash, bag, pledged, plan, card, onLo
     <div className="space-y-2 font-mono text-xs" data-testid="panel-bank">
       <div className={row}><span>CREDIT SCORE</span><span style={{ color: credit >= 680 ? "#82db93" : credit >= 600 ? "#ffb347" : "#ff6b5a" }}>{Math.round(credit)}</span></div>
       <div className={row}><span>APR AT YOUR SCORE</span><span>{(aprBps / 100).toFixed(1)}%</span></div>
+      {view === "tokens" && (
+        <>
+          <div className="leading-4 text-[#a8864f]">DEV TOKENS ARE ƒ BOUGHT WITH REAL MONEY FROM THE ƒ MENU IN THE APP. BRING THEM IN AND THEY LAND IN YOUR BANCO OMBRA ACCOUNT.</div>
+          <div className={row}><span>WAITING IN THE APP</span><span>{devTokens == null ? "…" : `ƒ${devTokens.toLocaleString()}`}</span></div>
+          {[500, 5000].map((a) => (
+            <button key={a} type="button" className={btn} style={st(!!devTokens && devTokens >= a)} disabled={!devTokens || devTokens < a} onClick={() => onBringDevTokens?.(a)} data-testid={`button-tokens-${a}`}>BRING IN ƒ{a.toLocaleString()}</button>
+          ))}
+          <button type="button" className={btn} style={st(!!devTokens)} disabled={!devTokens} onClick={() => devTokens && onBringDevTokens?.(devTokens)} data-testid="button-tokens-all">BRING IN ALL</button>
+          {ledger && (
+            <div className="space-y-1 border-t border-[#2a2218] pt-2">
+              <div className="text-[#00e5ff] tracking-[0.2em]">WHERE YOUR ƒ CAME FROM</div>
+              <div className={row}><span>EARNED IN THE TOWER</span><span>ƒ{Math.round(ledger.earned).toLocaleString()}</span></div>
+              <div className={row}><span>DEV TOKENS (REAL MONEY)</span><span>ƒ{Math.round(ledger.devTokens).toLocaleString()}</span></div>
+              <div className={row}><span>HOUSE (GRANTS, PABLO CORP)</span><span>ƒ{Math.round(ledger.house).toLocaleString()}</span></div>
+            </div>
+          )}
+          <button type="button" className={btn} style={st()} onClick={() => setView("home")}>BACK</button>
+        </>
+      )}
       {view === "home" && (
         <>
           <button type="button" className={btn} style={st()} onClick={onTeller} data-testid="button-bank-teller">DEPOSIT · WITHDRAW · PAY DEBT</button>
           <button type="button" className={btn} style={st()} onClick={() => setView("loan")} data-testid="button-bank-loan">A LOAN {plan ? "· YOU HAVE ONE OPEN" : ""}</button>
+          <button type="button" className={btn} style={st()} onClick={() => { setView("tokens"); onDevTokensOpen?.(); }} data-testid="button-bank-tokens">DEV TOKENS · BRING THEM IN</button>
           <button type="button" className={btn} style={st()} onClick={() => setView("card")} data-testid="button-bank-card">BANCO OMBRA CARD {card ? `· ƒ${card.balance.toFixed(2)} OF ƒ${card.limit}` : ""}</button>
           <div className="leading-4 text-[#a8864f]">PAY ON TIME AND YOUR SCORE CLIMBS: +3 EVERY LOAN PAYMENT, +25 WHEN IT IS PAID OFF, +5 EACH TIME YOU CLEAR THE CARD.</div>
         </>

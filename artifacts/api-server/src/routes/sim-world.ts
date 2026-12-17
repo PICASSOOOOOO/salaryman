@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { db, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
+import { db, fiatTopupsTable, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
+import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 
 /**
  * SALARYMAN's shared floors (user, Dec 17): everything lying on a floor is one world for everyone on this server.
@@ -90,6 +91,43 @@ router.get("/sim/world/load", async (req, res) => {
   const m = process.memoryUsage();
   const up = (Date.now() - STATS.started) / 1000;
   res.json({ players: onFloors, streams: [...STREAMS.values()].reduce((a, s) => a + s.size, 0), cities, memoryMB: Math.round(m.rss / 1048576), heapMB: Math.round(m.heapUsed / 1048576), uptimeMin: Math.round(up / 60), requestsPerSec: Math.round((STATS.requests / Math.max(1, up)) * 10) / 10, eventsSent: STATS.events });
+});
+
+// ── Dev tokens: real money into the tower ───────────────────────────────────
+// (user, Dec 17) ƒ bought with real money in the app's fiat menu (Stripe top-ups, sold as dev tokens) can be brought
+// into SALARYMAN. Only real-money ƒ can cross, never the app's starter or earned ƒ, so the sim's ledger can always
+// tell real money from house money. What has crossed is kept on the account (simDevTokensMoved).
+async function devTokensAvailable(userId: string, tx: typeof db = db): Promise<{ bought: number; moved: number; available: number }> {
+  const [sum] = await tx.select({ n: sql<number>`coalesce(sum(${fiatTopupsTable.fiatAmount}), 0)::int` }).from(fiatTopupsTable).where(and(eq(fiatTopupsTable.userId, userId), eq(fiatTopupsTable.status, "completed")));
+  const [row] = await tx.select({ gameSettings: usersTable.gameSettings }).from(usersTable).where(eq(usersTable.id, userId));
+  const moved = Number(((row?.gameSettings ?? {}) as Record<string, unknown>).simDevTokensMoved ?? 0) || 0;
+  const bought = Number(sum?.n ?? 0);
+  const wallet = await getSpendableFiat(userId);
+  return { bought, moved, available: Math.max(0, Math.min(bought - moved, wallet.spendable)) };
+}
+router.get("/sim/world/dev-tokens", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try { const d = await devTokensAvailable(req.user.id); res.json({ available: d.available, bought: d.bought, moved: d.moved }); }
+  catch (err) { console.error("[sim-world] dev tokens", err); res.status(500).json({ error: "Could not read dev tokens" }); }
+});
+router.post("/sim/world/dev-tokens/bring", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const amount = Number(req.body?.amount);
+  const requestId = String(req.body?.requestId ?? "").slice(0, 80);
+  if (!Number.isInteger(amount) || amount <= 0 || amount > 10_000_000 || !requestId) { res.status(400).json({ ok: false, error: "Bad amount" }); return; }
+  try {
+    const out = await db.transaction(async (tx) => {
+      const [u] = await tx.select({ gameSettings: usersTable.gameSettings }).from(usersTable).where(eq(usersTable.id, req.user.id)).for("update");
+      const gs = (u?.gameSettings ?? {}) as Record<string, unknown>;
+      const d = await devTokensAvailable(req.user.id, tx as unknown as typeof db);
+      if (amount > d.available) return { ok: false as const, error: "NOT ENOUGH DEV TOKENS", available: d.available };
+      const spent = await spendFiat(tx, { userId: req.user.id, amountFiat: amount, description: "Dev tokens into SALARYMAN", kind: "sim_transfer", idempotencyKey: `sim-dev-tokens:${req.user.id}:${requestId}` });
+      if (!spent.ok) return { ok: false as const, error: spent.error, available: d.available };
+      if (!spent.duplicate) await tx.update(usersTable).set({ gameSettings: { ...gs, simDevTokensMoved: d.moved + amount } }).where(eq(usersTable.id, req.user.id));
+      return { ok: true as const, moved: amount, available: d.available - amount, duplicate: !!spent.duplicate };
+    });
+    res.json(out);
+  } catch (err) { console.error("[sim-world] bring dev tokens", err); res.status(500).json({ ok: false, error: "Could not move dev tokens" }); }
 });
 
 router.get("/sim/world/:floor/items", async (req, res) => {
