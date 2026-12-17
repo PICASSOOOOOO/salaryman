@@ -3904,5 +3904,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v49.8",
+    "date": "2026-12-17",
+    "commitHash": "076b0ed213b9c1a9d8b8483af9dfe525d5a83702",
+    "changes": [
+      "SALARYMAN: camps spread up the floors, the family's floor with back-room deals"
+    ]
   }
 ]

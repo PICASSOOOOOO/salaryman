@@ -76,6 +76,7 @@ import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
+import { OFFERS, dealStep, listDeals, offerDeal, type Deal } from "./data/deals";
 import { FAMILY_BUSINESS, FAMILY_FLOOR, FAMILY_LOAN, FAMILY_MEMBERS, FAMILY_TABLE, GUARD_LINES, loadFamilyLoan, overdue, saveFamilyLoan } from "./data/family";
 import { STAKE_CAP, addStake, loadStakes, saveStakes, stakeStanding, stakesPerHour, type Stakes } from "./data/stakes";
 import { BLACKMAIL_PAY, PARTNER_INCOME, STANDING_FACTIONS, STANDING_EVENTS, YAKUZA_JOB_PAY, atWar, aprFactor, securityTrust, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
@@ -352,6 +353,41 @@ function SalarymanSimWorld() {
   const [stakes, setStakes] = useState<Stakes>(() => loadStakes());
   const stakesRef = useRef(stakes);
   const refugeeWorked = useRef(new Map<string, number>());
+  // deals with other players: loans and investments, kept on the city's server
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const seenOffers = useRef(new Set<number>());
+  const refreshDealsRef = useRef<(() => void) | null>(null);
+  const refreshDeals = useCallback(() => {
+    void listDeals().then((list) => {
+      if (!list) return;
+      for (const d of list) if (!d.mine && d.status === "offered" && !seenOffers.current.has(d.id)) { seenOffers.current.add(d.id); flash(`${d.from} OFFERS YOU A ${d.kind === "loan" ? "LOAN" : "INVESTMENT"} · ƒ${d.amount.toLocaleString()} · TERMINAL LINK › DEALS`); }
+      setDeals(list);
+    });
+  }, [flash]);
+  refreshDealsRef.current = refreshDeals;
+  useEffect(() => { refreshDeals(); const t = window.setInterval(refreshDeals, 60_000); return () => window.clearInterval(t); }, [refreshDeals]);
+  const makeOffer = useCallback(async (to: string, which: number) => {
+    const o = OFFERS[which];
+    if (!o) return;
+    if (moneyRef.current.cash < o.amount) { sfx.deny(); flash(`ƒ${o.amount.toLocaleString()} IN CASH · WITHDRAW AT AN ATM FIRST`); return; }
+    const r = await offerDeal(to, o);
+    if (!r.ok) { sfx.deny(); flash(r.error ?? "COULD NOT MAKE THE OFFER"); return; }
+    setCashFiat((v) => v - o.amount);
+    sfx.pay(); flash(`OFFER MADE · ƒ${o.amount.toLocaleString()} HELD UNTIL THEY ANSWER`);
+    refreshDeals();
+  }, [flash, refreshDeals]);
+  const stepDeal = useCallback(async (d: Deal, step: "accept" | "decline" | "cancel" | "repay" | "claim") => {
+    const repay = step === "repay" ? d.owe - d.repaid : 0;
+    if (repay && moneyRef.current.cash < repay) { sfx.deny(); flash(`ƒ${repay.toLocaleString()} IN CASH TO PAY IT OFF`); return; }
+    const r = await dealStep(d.id, step, repay || undefined);
+    if (!r.ok) { sfx.deny(); flash(r.error ?? "THAT DEAL HAS MOVED ON"); refreshDeals(); return; }
+    const pay = r.pay ?? 0;
+    if (pay) setCashFiat((v) => v + pay);
+    if (step === "cancel") { const c = await dealStep(d.id, "claim"); if (c.ok && c.pay) setCashFiat((v) => v + c.pay!); }
+    sfx.coin();
+    flash(step === "accept" ? `DEAL · +ƒ${pay.toLocaleString()} FROM ${d.from} · ƒ${d.owe.toLocaleString()} BACK BY ${new Date(d.due).toLocaleDateString()}` : step === "repay" ? `PAID ${d.from} BACK IN FULL` : step === "claim" ? `COLLECTED ƒ${pay.toLocaleString()}` : step === "decline" ? "OFFER DECLINED" : "OFFER CANCELLED · YOUR CASH IS BACK");
+    refreshDeals();
+  }, [flash, refreshDeals]);
   // the owner's money report (only the owner's account gets one back from the server)
   const [report, setReport] = useState<MoneyReport | null>(null);
   useEffect(() => { stakesRef.current = stakes; saveStakes(stakes); }, [stakes]);
@@ -2098,6 +2134,7 @@ function SalarymanSimWorld() {
     else if (e.type === "restock") void fetchShelves().then((rows) => { if (rows) setShelves((sh) => { const counts = { ...sh.counts }; for (const r of rows) counts[`${r.shop}::${r.item}`] = r.count; return { ...sh, counts }; }); });
     else if (e.type === "items") shareNowRef.current?.(e.floor);
     else if (e.type === "suites") void refreshSuites().then(() => setSuitesTick((n) => n + 1));
+    else if (e.type === "deals") refreshDealsRef.current?.();
   }), []);
   useEffect(() => {
     let alive = true;
@@ -2981,7 +3018,7 @@ function SalarymanSimWorld() {
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
-      {menuOpen && <SimMenu standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
+      {menuOpen && <SimMenu deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
         onGoPlace={(p) => { setWaypoint({ floorId: p.floorId, x: p.x, y: p.y, shop: p.name.toUpperCase() }); toggleMenu(false); flash(p.floorId === floorId ? `WAYPOINT · ${p.name.toUpperCase()}` : `WAYPOINT · ${p.name.toUpperCase()} · FLOOR ${p.floorId} (TAKE THE ELEVATOR)`); }}
         onDeletePlace={(id) => setPlaces((ps) => ps.filter((p) => p.id !== id))}

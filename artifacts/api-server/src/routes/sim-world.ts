@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { db, fiatTopupsTable, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
+import { db, fiatTopupsTable, simDealsTable, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 
@@ -271,6 +271,81 @@ router.post("/sim/world/:floor/presence", async (req, res) => {
     res.status(500).json({ error: "Failed" });
   }
 });
+// ── Deals between players ───────────────────────────────────────────────────
+// (user, Dec 17) Lend to or invest in another player standing on the same floor. The client takes or gives the cash on
+// its side once the server says yes; every money step here is a guarded status change, so it can only happen once.
+function playerByOpaque(city: string, opaque: string): { id: string; name: string } | null {
+  for (const [k, room] of PRESENCE) {
+    if (!k.startsWith(`${city}:`)) continue;
+    for (const [id, p] of room) if (`p${hashId(id)}` === opaque) return { id, name: p.name };
+  }
+  return null;
+}
+const dealView = (d: typeof simDealsTable.$inferSelect, me: string) => ({
+  id: d.id, kind: d.kind, mine: d.fromUserId === me, from: d.fromName, to: d.toName, amount: d.amount, owe: d.owe,
+  due: d.due.getTime(), status: d.status, repaid: d.repaid,
+  claimable: d.fromUserId === me ? Math.max(0, d.repaid - d.lenderClaimed) + (["declined", "cancelled"].includes(d.status) && !d.refunded ? d.amount : 0) : 0,
+});
+router.get("/sim/world/deals", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const me = req.user.id;
+    const rows = await db.select().from(simDealsTable).where(sql`(${simDealsTable.fromUserId} = ${me} or ${simDealsTable.toUserId} = ${me}) and ${simDealsTable.createdAt} > now() - interval '60 days'`).limit(100);
+    res.json({ deals: rows.map((d) => dealView(d, me)) });
+  } catch (err) { console.error("[sim-world] deals", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/deals", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const b = req.body as { to?: unknown; kind?: unknown; amount?: unknown; returnPct?: unknown; days?: unknown };
+  const kind = b.kind === "invest" ? "invest" : "loan";
+  const amount = Number(b.amount), pct = Number(b.returnPct), days = Number(b.days);
+  if (!Number.isInteger(amount) || amount < 100 || amount > 1_000_000 || !Number.isFinite(pct) || pct < 0 || pct > 100 || !Number.isInteger(days) || days < 1 || days > 30) { res.status(400).json({ error: "Bad terms" }); return; }
+  try {
+    const me = await whoAmI(req.user.id);
+    const other = playerByOpaque(me.city, String(b.to ?? ""));
+    if (!other || other.id === req.user.id) { res.status(404).json({ error: "THEY ARE NOT HERE" }); return; }
+    const open = await db.select({ n: sql<number>`count(*)::int` }).from(simDealsTable).where(and(eq(simDealsTable.fromUserId, req.user.id), eq(simDealsTable.status, "offered")));
+    if ((open[0]?.n ?? 0) >= 5) { res.status(429).json({ error: "TOO MANY OPEN OFFERS" }); return; }
+    const [d] = await db.insert(simDealsTable).values({ city: me.city, kind, fromUserId: req.user.id, fromName: me.name, toUserId: other.id, toName: other.name, amount, owe: Math.round(amount * (1 + pct / 100)), due: new Date(Date.now() + days * 864e5) }).returning();
+    broadcast(me.city, { type: "deals" });
+    res.json({ ok: true, deal: dealView(d, req.user.id) });
+  } catch (err) { console.error("[sim-world] offer", err); res.status(500).json({ error: "Failed" }); }
+});
+// accept (the borrower receives the amount), decline, cancel (the lender's offer, before it is accepted)
+router.post("/sim/world/deals/:id/:step", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const id = Number(req.params.id), step = String(req.params.step), me = req.user.id;
+  if (!Number.isInteger(id)) { res.status(400).json({ error: "Bad deal" }); return; }
+  try {
+    let row: typeof simDealsTable.$inferSelect | undefined;
+    let pay = 0;
+    if (step === "accept") {
+      [row] = await db.update(simDealsTable).set({ status: "accepted" }).where(and(eq(simDealsTable.id, id), eq(simDealsTable.toUserId, me), eq(simDealsTable.status, "offered"))).returning();
+      pay = row?.amount ?? 0;
+    } else if (step === "decline") {
+      [row] = await db.update(simDealsTable).set({ status: "declined" }).where(and(eq(simDealsTable.id, id), eq(simDealsTable.toUserId, me), eq(simDealsTable.status, "offered"))).returning();
+    } else if (step === "cancel") {
+      [row] = await db.update(simDealsTable).set({ status: "cancelled" }).where(and(eq(simDealsTable.id, id), eq(simDealsTable.fromUserId, me), eq(simDealsTable.status, "offered"))).returning();
+    } else if (step === "repay") {
+      const amount = Number((req.body as { amount?: unknown })?.amount);
+      if (!Number.isInteger(amount) || amount <= 0) { res.status(400).json({ error: "Bad amount" }); return; }
+      [row] = await db.update(simDealsTable).set({ repaid: sql`least(${simDealsTable.owe}, ${simDealsTable.repaid} + ${amount})`, status: sql`case when ${simDealsTable.repaid} + ${amount} >= ${simDealsTable.owe} then 'repaid' else ${simDealsTable.status} end` }).where(and(eq(simDealsTable.id, id), eq(simDealsTable.toUserId, me), eq(simDealsTable.status, "accepted"), sql`${simDealsTable.repaid} + ${amount} <= ${simDealsTable.owe}`)).returning();
+      pay = row ? -amount : 0;
+    } else if (step === "claim") {
+      // the lender collects repayments not yet collected, and the stake back from an offer that went nowhere
+      const [d] = await db.select().from(simDealsTable).where(and(eq(simDealsTable.id, id), eq(simDealsTable.fromUserId, me)));
+      if (!d) { res.status(404).json({ error: "No such deal" }); return; }
+      const owed = d.repaid - d.lenderClaimed;
+      const refund = ["declined", "cancelled"].includes(d.status) && !d.refunded ? d.amount : 0;
+      [row] = await db.update(simDealsTable).set({ lenderClaimed: d.repaid, refunded: refund ? 1 : d.refunded }).where(and(eq(simDealsTable.id, id), eq(simDealsTable.lenderClaimed, d.lenderClaimed), eq(simDealsTable.refunded, d.refunded))).returning();
+      pay = row ? owed + refund : 0;
+    } else { res.status(400).json({ error: "Bad step" }); return; }
+    if (!row) { res.status(409).json({ ok: false, error: "THAT DEAL HAS MOVED ON" }); return; }
+    broadcast(row.city, { type: "deals" });
+    res.json({ ok: true, pay, deal: dealView(row, me) });
+  } catch (err) { console.error("[sim-world] deal step", err); res.status(500).json({ error: "Failed" }); }
+});
+
 // ── Who holds which suite ───────────────────────────────────────────────────
 // One holder per suite per city. The game charges the player on their own side; this table is who the city sees
 // behind each door (the sign, the directory) and stops two players taking the same suite.

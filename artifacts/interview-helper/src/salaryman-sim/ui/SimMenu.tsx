@@ -7,6 +7,7 @@ import { STAT_LABEL, type StatKey } from "../data/stats";
 import type { Place } from "../data/places";
 import { BUSINESS_INDUSTRY_GROUPS } from "../../lib/business-industries";
 import { PARTNER_INCOME, STANDING_FACTIONS, labelOf } from "../data/standing";
+import { late, type Deal } from "../data/deals";
 
 type Props = {
   status: Status;
@@ -25,10 +26,10 @@ type Props = {
 };
 
 const amber = "#ffb347";
-type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report";
+type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, report, onReport }: Props & { standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, report, onReport, deals, dealPeople, dealOffers, onOffer, onDeal }: Props & { deals?: Deal[]; dealPeople?: Array<{ id: string; name: string }>; dealOffers?: string[]; onOffer?: (to: string, which: number) => void; onDeal?: (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim") => void; standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
   const [view, setView] = useState<View>("main");
   // asks the server once; only the owner's account gets a report back, so only the owner sees MONEY REPORT
   useEffect(() => { onReport?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -47,6 +48,39 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
           {view !== "main" && <button type="button" data-testid="button-menu-back" aria-label="Back" className="h-9 w-9 border border-[#6b5433] text-lg" style={dark} onClick={() => setView("main")}>←</button>}
         </div>
 
+        {view === "deals" && deals && (
+          <div className="space-y-2 font-mono text-xs" data-testid="panel-deals">
+            <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">DEALS · LEND TO OR INVEST IN PLAYERS ON THIS FLOOR</div>
+            {(dealPeople ?? []).length === 0 && <div className="text-[#a8864f]">NOBODY ELSE IS ON THIS FLOOR RIGHT NOW.</div>}
+            {(dealPeople ?? []).slice(0, 6).map((p) => (
+              <div key={p.id} className="border border-[#2a2218] px-2 py-1" style={{ background: "#05060a" }}>
+                <div className="text-[#00e5ff]">{p.name}</div>
+                {(dealOffers ?? []).map((label, i) => (
+                  <button key={i} type="button" className="mt-1 block w-full px-2 py-1 text-left" style={dark} onClick={() => onOffer?.(p.id, i)}>{label}</button>
+                ))}
+              </div>
+            ))}
+            {deals.length > 0 && <div className="pt-1 text-[10px] tracking-[0.3em] text-[#00e5ff]">YOUR DEALS</div>}
+            {deals.map((d) => {
+              const now = Date.now();
+              const who = d.mine ? `TO ${d.to}` : `FROM ${d.from}`;
+              const state = late(d, now) ? "LATE" : d.status.toUpperCase();
+              return (
+                <div key={d.id} className="border border-[#2a2218] px-2 py-1" style={{ background: "#05060a" }}>
+                  <div className="flex justify-between"><span>{d.kind === "loan" ? "LOAN" : "INVESTMENT"} {who}</span><span style={{ color: state === "LATE" ? "#ff5a5a" : "#ffb347" }}>{state}</span></div>
+                  <div className="text-[10px] text-[#a8864f]">ƒ{d.amount.toLocaleString()} · ƒ{d.owe.toLocaleString()} BACK BY {new Date(d.due).toLocaleDateString()} · PAID ƒ{d.repaid.toLocaleString()}</div>
+                  <div className="mt-1 flex gap-1">
+                    {!d.mine && d.status === "offered" && <><button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "accept")}>ACCEPT</button><button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "decline")}>DECLINE</button></>}
+                    {d.mine && d.status === "offered" && <button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "cancel")}>CANCEL</button>}
+                    {!d.mine && d.status === "accepted" && <button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "repay")}>PAY BACK ƒ{(d.owe - d.repaid).toLocaleString()}</button>}
+                    {d.mine && d.claimable > 0 && <button type="button" className="flex-1 px-2 py-1" style={dark} onClick={() => onDeal?.(d.id, "claim")}>COLLECT ƒ{d.claimable.toLocaleString()}</button>}
+                  </div>
+                </div>
+              );
+            })}
+            <button type="button" className={btn} style={dark} onClick={() => setView("main")}>BACK</button>
+          </div>
+        )}
         {view === "report" && report && (
           <div className="space-y-1 font-mono text-xs" data-testid="panel-report">
             <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">MONEY REPORT · OURS AND REAL MONEY</div>
@@ -99,6 +133,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
               <button type="button" data-testid="button-menu-wardrobe" className={btn} style={dark} onClick={() => setView("wardrobe")}>{Icon.tag}<span>WARDROBE</span></button>
               <button type="button" data-testid="button-menu-places" className={btn} style={dark} onClick={() => setView("places")}>{Icon.tag}<span>ADDRESS BOOK</span></button>
               {report && <button type="button" data-testid="button-menu-report" className={btn} style={dark} onClick={() => setView("report")}>{Icon.org}<span>MONEY REPORT</span></button>}
+              {deals && <button type="button" data-testid="button-menu-deals" className={btn} style={dark} onClick={() => setView("deals")}>{Icon.org}<span>DEALS{deals.some((d) => !d.mine && d.status === "offered") ? " · NEW OFFER" : ""}</span></button>}
               {standing && <button type="button" data-testid="button-menu-standing" className={btn} style={dark} onClick={() => setView("standing")}>{Icon.org}<span>STANDING</span></button>}
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
