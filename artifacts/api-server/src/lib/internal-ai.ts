@@ -133,7 +133,7 @@ export async function getInternalOpenAiModel(): Promise<string> {
 
 export async function completeInternalText(
   messages: InternalMessage[],
-  options: { maxTokens?: number; json?: boolean; prefer?: InternalAiProvider; fallback?: boolean } = {},
+  options: { maxTokens?: number; json?: boolean; prefer?: InternalAiProvider; fallback?: boolean; claudeModel?: string } = {},
 ): Promise<{ content: string; provider: InternalAiProvider; usage?: { prompt_tokens: number; completion_tokens: number } }> {
   const maxTokens = options.maxTokens ?? 600;
   const preferred = options.prefer ?? "gpt";
@@ -181,7 +181,7 @@ export async function completeInternalText(
       const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
       const turns = toAnthropicTurns(messages);
       const result = await anthropic.messages.create({
-        model: getPabloClaudeModel(),
+        model: options.claudeModel ?? getPabloClaudeModel(),
         max_tokens: maxTokens,
         system: options.json
           ? `${system}\n\nReturn one valid JSON object only, with no markdown fence or surrounding prose.`
@@ -256,7 +256,9 @@ export async function probeInternalProvider(provider: InternalAiProvider): Promi
       { role: "system", content: "Health check. Reply with OK only." },
       { role: "user", content: "ping" },
     ],
-    { maxTokens: provider === "gpt" ? 256 : 10, prefer: provider, fallback: false },
+    // The probe checks the connection, not the big model: a fast, small model
+    // with room for a short reply keeps it from flapping on slow answers.
+    { maxTokens: provider === "gpt" ? 256 : 32, prefer: provider, fallback: false, claudeModel: "claude-haiku-5-5" },
   ).then((result) => {
     if (result.provider !== provider) throw new Error(`${provider} probe returned the wrong provider`);
   });
