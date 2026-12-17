@@ -4097,5 +4097,13 @@
       "Badge turns BETA automatically at v100; ALPHA until then",
       "docs: stay in ALPHA until the user calls BETA"
     ]
+  },
+  {
+    "version": "v52.2",
+    "date": "2026-12-17",
+    "commitHash": "9fe5300d71daca99abb627e522c94a9b1dbe8b30",
+    "changes": [
+      "Badge: BETA only on the live build from v100; test build stays ALPHA"
+    ]
   }
 ]

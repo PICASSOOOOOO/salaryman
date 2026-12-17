@@ -1,3 +1,4 @@
+import { atMarket } from "../data/pablo-corp";
 import { jobById, jobTakenBy, jobsOnBoard, msLeft, type ActiveJob } from "../data/jobs";
 import { CATALOG } from "../data/build";
 import { broadcastAt } from "../data/radio";
@@ -169,7 +170,7 @@ function JobsPanel({ active, onTake, onCollect, openings, post, dayNow = 0, onSi
         <p className="text-[11px] text-[#a8864f]">{mine.duty.toUpperCase()}</p>
         {left > 0 ? <p data-testid="text-job-timer" className="text-lg tracking-widest">{mm}:{ss}</p> : null}
         <button type="button" data-testid="button-job-collect" onClick={onCollect} disabled={left > 0} className="min-h-11 w-full border border-[#ffb347] bg-black px-3 font-mono text-sm tracking-[0.2em] text-[#ffb347] disabled:opacity-40">
-          {left > 0 ? "WORKING" : `COLLECT ƒ${mine.wageFiat}`}
+          {left > 0 ? "WORKING" : `COLLECT ƒ${atMarket(mine.wageFiat)}`}
         </button>
       </div>
     );
@@ -197,7 +198,7 @@ function JobsPanel({ active, onTake, onCollect, openings, post, dayNow = 0, onSi
       <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">PABLO CORP · THIS HOUR</p>
       {jobsOnBoard(now).map((j, i) => (
         <button key={j.id} type="button" disabled={!!jobTakenBy(i)} data-testid={`button-job-${j.id}`} onClick={() => onTake?.(j.id)} className="block min-h-11 w-full border border-[#6b5433] bg-black px-3 py-1 text-left font-mono text-xs text-[#ffb347]">
-          <span className="block">{j.title.toUpperCase()} · ƒ{j.wageFiat}</span>
+          <span className="block">{j.title.toUpperCase()} · ƒ{atMarket(j.wageFiat)}</span>
           <span className="block text-[10px] text-[#a8864f]">{jobTakenBy(i) ? `TAKEN · ${jobTakenBy(i)!.toUpperCase()} IS ON IT` : `${j.duty.toUpperCase()} · ${j.minutes} MIN`}</span>
         </button>
       ))}
@@ -711,11 +712,11 @@ export function LobbyHud({
             <div className="space-y-2 text-xs" data-testid="panel-medicine">
               <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
               <InlineAction testId="button-iv" onClick={() => onStartIv?.()} disabled={cashFiat < IV_FIAT}>
-                IV DRIP · ƒ{IV_FIAT} · HEARTS FULL IN {IV_SECONDS}S
+                IV DRIP · ƒ{atMarket(IV_FIAT)} · HEARTS FULL IN {IV_SECONDS}S
               </InlineAction>
               {MEDICINE.map((m) => (
-                <InlineAction key={m.id} testId={`button-med-${m.id}`} onClick={() => onBuyMedicine?.(m.id)} disabled={cashFiat < m.price}>
-                  {m.name} · ƒ{m.price} · {m.note}
+                <InlineAction key={m.id} testId={`button-med-${m.id}`} onClick={() => onBuyMedicine?.(m.id)} disabled={cashFiat < atMarket(m.price)}>
+                  {m.name} · ƒ{atMarket(m.price)} · {m.note}
                 </InlineAction>
               ))}
             </div>

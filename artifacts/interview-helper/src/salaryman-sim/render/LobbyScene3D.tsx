@@ -1902,7 +1902,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       }
       // ease toward the requested quarter turn (Q/E, LB/RB, touch turn buttons)
       const targetYaw = (p.viewQuarter ?? 0) * (Math.PI / 2);
-      yaw += (targetYaw - yaw) * Math.min(1, dt * 10);
+      yaw += (targetYaw - yaw) * Math.min(1, dt * 6); // a softer glide for small turns
       // portrait phones get a farther camera so the room around the player stays readable
       const portrait = Math.max(1, host.clientHeight / Math.max(1, host.clientWidth));
       const dist = (10.5 * Math.pow(portrait, 0.85)) / Math.max(0.5, p.zoom);

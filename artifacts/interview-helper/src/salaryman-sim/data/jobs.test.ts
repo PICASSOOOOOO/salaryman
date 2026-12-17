@@ -1,3 +1,4 @@
+import { atMarket } from "./pablo-corp";
 import { describe, expect, it } from "vitest";
 import { BOARD_SIZE, JOBS, jobsOnBoard, msLeft, parseActiveJob, wageDue } from "./jobs";
 
@@ -13,7 +14,7 @@ describe("work loop", () => {
     const a = { id: j.id, startedAt: 1_000_000 };
     expect(wageDue(a, a.startedAt + 60_000)).toBe(0);
     expect(msLeft(a, a.startedAt)).toBe(j.minutes * 60_000);
-    expect(wageDue(a, a.startedAt + j.minutes * 60_000)).toBe(j.wageFiat);
+    expect(wageDue(a, a.startedAt + j.minutes * 60_000)).toBe(atMarket(j.wageFiat));
     expect(wageDue(null, 1)).toBe(0);
   });
   it("parses saves defensively", () => {

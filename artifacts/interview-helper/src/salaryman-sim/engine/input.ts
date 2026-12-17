@@ -16,6 +16,9 @@ const RIGHT = new Set(["KeyD", "ArrowRight"]);
 const INTERACT = new Set(["KeyF", "Enter"]);
 const TURN_LEFT = new Set(["KeyQ"]);
 const TURN_RIGHT = new Set(["KeyE"]);
+/** A tap turns the view a quarter of a quarter turn (22.5 degrees); each key repeat while held adds a little more. */
+export const TURN_TAP = 0.25;
+export const TURN_HOLD = 0.06;
 const JUMP = new Set(["Space"]);
 const RUN = new Set(["ShiftLeft", "ShiftRight"]);
 const SNEAK = new Set(["KeyC"]);
@@ -31,7 +34,8 @@ export function isSimKey(code: string): boolean {
 
 /** Rotate a screen-space step into world space for the current view (quarter turns, clockwise). */
 export function rotateStep(dx: number, dy: number, quarter: number): { dx: number; dy: number } {
-  const q = ((quarter % 4) + 4) % 4;
+  // the view can sit between quarter turns now; steps follow the nearest one so the arrows stay screen-relative
+  const q = ((Math.round(quarter) % 4) + 4) % 4;
   if (q === 1) return { dx: -dy, dy: dx };
   if (q === 2) return { dx: -dx, dy: -dy };
   if (q === 3) return { dx: dy, dy: -dx };
@@ -61,7 +65,9 @@ export class InputState {
       return;
     }
     if (TURN_LEFT.has(code) || TURN_RIGHT.has(code)) {
-      if (!repeat) this.turnQueued += TURN_LEFT.has(code) ? -1 : 1;
+      // partial turns (user, Dec 17: "camera turning should not be full swings, just partial, lightly, based on
+      // pressing"): a tap turns 22.5 degrees, and holding the key keeps easing round a little at a time
+      this.turnQueued += (TURN_LEFT.has(code) ? -1 : 1) * (repeat ? TURN_HOLD : TURN_TAP);
       return;
     }
     if (RUN.has(code)) { this.runHeld = true; return; }
@@ -106,7 +112,7 @@ export class InputState {
   }
 
   pressTurn(direction: -1 | 1): void {
-    this.turnQueued += direction;
+    this.turnQueued += direction * TURN_TAP;
   }
 
   /** Quarter turns requested since the last call (negative = left). */

@@ -36,7 +36,7 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, floorLabel, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
 import { influenceOf } from "./data/influence";
 import { ambience } from "./audio/ambience";
-import { refreshLiveBtc } from "./data/pablo-corp";
+import { atMarket, refreshLiveBtc } from "./data/pablo-corp";
 import { allRapport } from "./data/rapport";
 import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
@@ -1126,8 +1126,8 @@ function SalarymanSimWorld() {
       const hour = new Date().getHours();
       if (hour === lastPaidHour) return;
       lastPaidHour = hour;
-      setBankFiat((value) => value + hourlyPay(DAILY_WAGE_FIAT));
-      tagFiat("earned", hourlyPay(DAILY_WAGE_FIAT));
+      setBankFiat((value) => value + hourlyPay(atMarket(DAILY_WAGE_FIAT)));
+      tagFiat("earned", hourlyPay(atMarket(DAILY_WAGE_FIAT)));
       // stakes in NPC businesses pay their share of the takings
       const share = stakesPerHour(stakesRef.current);
       if (share > 0) { setBankFiat((value) => value + share); tagFiat("earned", share); window.setTimeout(() => flash(`YOUR STAKES · +ƒ${share} FROM THE SHOPS' TAKINGS`), 5000); }
@@ -1638,7 +1638,7 @@ function SalarymanSimWorld() {
               setStamina(maxRef.current);
               pathRef.current = [];
               const m = moneyRef.current;
-              const bill = splitCharge(CLINIC_FEE_FIAT, m.cash, m.bank);
+              const bill = splitCharge(atMarket(CLINIC_FEE_FIAT), m.cash, m.bank);
               setCashFiat(m.cash - bill.fromCash);
               setBankFiat(m.bank - bill.fromBank);
               setDebtFiat(m.debt + bill.toDebt);
@@ -2613,7 +2613,7 @@ function SalarymanSimWorld() {
   const buyMedicine = useCallback((id: string) => {
     const m = MEDICINE.find((x) => x.id === id);
     if (!m) return;
-    if (!spend(m.price)) return;
+    if (!spend(atMarket(m.price))) return;
     sfx.coin();
     const pk = pocketRef.current;
     if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: m.name } : { ...pk, secondary: m.name }); flash(`${m.name} · IN HAND · TAP IT TO USE`); return; }
@@ -2622,7 +2622,7 @@ function SalarymanSimWorld() {
   }, [flash]);
   // the IV drip: a doctor walks you to a ward bed and puts you on fluids; full hearts when the bag runs out
   const startIv = useCallback(() => {
-    if (!spend(IV_FIAT)) return;
+    if (!spend(atMarket(IV_FIAT))) return;
     const me = worldRef.current?.entities.get(PLAYER_ID);
     if (me && floorIdRef.current === CLINIC_FLOOR_ID) { me.x = CLINIC_SPAWN.x; me.y = CLINIC_SPAWN.y; }
     setPanel(null);
@@ -2678,7 +2678,7 @@ function SalarymanSimWorld() {
       w.props.set(id, { id, kind: "item", sprite: "cash-drop", x: Math.round(me.x), y: Math.round(me.y), solid: false, interaction: "pickup", fiat: dropped });
     }
     deathsRef.current += 1;
-    const bill = splitCharge(REVIVE_FEE_FIAT, m.cash - dropped, m.bank);
+    const bill = splitCharge(atMarket(REVIVE_FEE_FIAT), m.cash - dropped, m.bank);
     setCashFiat(m.cash - dropped - bill.fromCash);
     setBankFiat(m.bank - bill.fromBank);
     setDebtFiat(m.debt + bill.toDebt);
@@ -3186,7 +3186,13 @@ function SalarymanSimWorld() {
         onPlaceCall={placeCall}
         towerMap={towerMap}
         onToggleMap={() => setTowerMap((v) => !v)}
-        radarPois={radarPois}
+        radarPois={(() => {
+          // the suite you hold, always on the radar on its floor (user, Dec 17: "my real estate should be waypoints regardless")
+          const sl = lease ? slotById(lease.slotId) : undefined;
+          if (!sl || sl.floorId !== floorId) return radarPois;
+          const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
+          return [...radarPois, { x: u.doorX, y: u.doorY, kind: "suite" as const }];
+        })()}
         radarPeople={(snapshot?.npcs ?? []).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
         identity={{ creditScore, goldOz: goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId}${lease.name ? ` · ${lease.name}` : ""} · ${lease.owned ? (plan?.mortgageSlot === lease.slotId ? "MORTGAGED" : "OWNED") : `ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY`}${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}

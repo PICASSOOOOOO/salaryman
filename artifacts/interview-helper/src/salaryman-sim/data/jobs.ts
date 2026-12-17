@@ -1,3 +1,4 @@
+import { atMarket } from "./pablo-corp";
 /**
  * The work loop, basics only: Pablo Corp posts building jobs, the player takes one, it runs in real time,
  * and the wage is paid in fiat when it is done. NPCs and other employers build on this later.
@@ -31,7 +32,7 @@ export const jobById = (id: string) => JOBS.find((j) => j.id === id);
 export const readyAt = (a: ActiveJob) => a.startedAt + (jobById(a.id)?.minutes ?? 0) * 60_000;
 export const msLeft = (a: ActiveJob, now: number) => Math.max(0, readyAt(a) - now);
 /** Pay is only due once the time is up. */
-export const wageDue = (a: ActiveJob | null, now: number): number => (a && jobById(a.id) && now >= readyAt(a) ? jobById(a.id)!.wageFiat : 0);
+export const wageDue = (a: ActiveJob | null, now: number): number => (a && jobById(a.id) && now >= readyAt(a) ? atMarket(jobById(a.id)!.wageFiat) : 0);
 
 export function parseActiveJob(raw: unknown): ActiveJob | null {
   if (!raw || typeof raw !== "object") return null;
