@@ -105,7 +105,7 @@ export const asciiShader = {
         float vein = 1.0 - abs(fbm(id * 0.06 + 3.1) - 0.5) * 2.0;
         float k = n + smoothstep(0.82, 0.97, vein) * 0.35;
         gi = t < 0.12 ? 0.0 : clamp(floor(k * 5.0 * (0.55 + t)), 0.0, 5.0);
-        col = c * 1.0;
+        col = c * vec3(1.18, 1.0, 0.78); // warm (user, Dec 17: "the floor feels cold")
       } else {
         // everything standing up (people, walls, counters, machines, plants): dense letters by brightness, no random
         // jitter, so a body or a counter reads as one solid shape
@@ -120,7 +120,7 @@ export const asciiShader = {
       vec2 f = fract(px / cell);
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
       // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
-      vec3 wash = c * (isFloor > 0.5 ? 0.3 : paint + 0.22); // the floor sits back, things standing up come forward
+      vec3 wash = isFloor > 0.5 ? c * vec3(0.38, 0.3, 0.22) : c * (paint + 0.22); // the floor sits back, things standing up come forward
       // glow: bright things (neon, screens, lamps, lit glyphs) spill soft light onto the cells around them
       // only things standing up glow (the floor's own brightness never blooms)
       vec3 g = vec3(0.0);
@@ -147,15 +147,16 @@ function box(w: number, h: number, d: number, m: THREE.Material) {
 
 /** One unique model per object kind, built from simple shapes. */
 const RUG_COLORS: Record<string, [string, string, string]> = {
-  garnet: ["#6e1a26", "#c9963a", "#3a0d14"], teal: ["#0f5a5a", "#d6c38a", "#063232"], plum: ["#4a1d4f", "#e2a6d8", "#260c29"],
-  amber: ["#8a5412", "#f2d38a", "#4a2c08"], indigo: ["#1d2460", "#9ad8ff", "#0d1133"],
+  garnet: ["#6e1a26", "#c9963a", "#3a0d14"], teal: ["#7e1d1f", "#d9a95a", "#2e0a0b"], plum: ["#8c2f2a", "#f0d8a8", "#3a1210"],
+  amber: ["#8a5412", "#f2d38a", "#4a2c08"], indigo: ["#9a2a1c", "#e8c27a", "#3e0f0a"],
 };
 const rugCache = new Map<string, THREE.Texture>();
 function rugTexture(color: string): THREE.Texture {
   const hit = rugCache.get(color);
   if (hit) return hit;
   const [field, trim, dark] = RUG_COLORS[color] ?? RUG_COLORS.garnet;
-  // a Persian rug (user, Dec 17): fringe, layered borders with a running vine, a lobed central medallion, corner
+  // a Persian rug, always in reds (user, Dec 17: "red colors not blue"; old palette names kept so saves still match)
+  // (user, Dec 17): fringe, layered borders with a running vine, a lobed central medallion, corner
   // spandrels, scattered boteh (paisley) and palmettes, and abrash, the hand-dyed banding of real wool
   const W2 = 256, H2 = 192;
   const cv = document.createElement("canvas"); cv.width = W2; cv.height = H2;
@@ -934,9 +935,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const style = propsRef.current.floorStyle;
       if (style) paintFloor(g, style, W + H);
       else {
-        g.fillStyle = "#8d94a3";
+        g.fillStyle = "#b09a82";
         g.fillRect(0, 0, 512, 512);
-        g.strokeStyle = "#868d9c";
+        g.strokeStyle = "#a28c74";
         g.lineWidth = 2;
         for (let i = 0; i <= 512; i += 128) {
           g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
@@ -993,7 +994,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     floor.position.set(W / 2, 0, H / 2);
     floor.receiveShadow = true;
     scene.add(floor);
-    const keyLight = new THREE.DirectionalLight(0xfff2dd, 2.9);
+    const keyLight = new THREE.DirectionalLight(0xffe0bb, 2.9);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.left = -16; keyLight.shadow.camera.right = 16;
@@ -1114,8 +1115,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     }
 
     const lift = propsRef.current.bright ? 3.4 : 1.6;
-    const ambient = new THREE.AmbientLight(0x6a7088, 1.25 * lift); // low fill so the key light casts real shadows (user, Dec 17)
-    const hemi = new THREE.HemisphereLight(0x9ab0dd, 0x1a1a24, 1.0 * lift);
+    const ambient = new THREE.AmbientLight(0x8a7462, 1.25 * lift); // low fill so the key light casts real shadows (user, Dec 17)
+    const hemi = new THREE.HemisphereLight(0xffd9b0, 0x2a1a14, 1.0 * lift);
     scene.add(ambient, hemi);
     // neon that rings out when the building is neglected: magenta and cyan lights that follow the player and flicker
     const neonA = new THREE.PointLight(0xff2fd0, 0, 40, 1.2);

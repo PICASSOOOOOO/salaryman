@@ -3784,5 +3784,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v48.3",
+    "date": "2026-12-17",
+    "commitHash": "4ff511049f9f6873376d7fc4e22f03c379163517",
+    "changes": [
+      "SALARYMAN: Persian rugs, real imperfect floors"
+    ]
   }
 ]

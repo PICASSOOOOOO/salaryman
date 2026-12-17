@@ -17,17 +17,17 @@ export type FloorStyle = {
 const S = (name: string, pattern: FloorPattern, base: string, detail: string, wall: number, trim: number): FloorStyle => ({ name, pattern, base, detail, wall, trim });
 
 export const FLOOR_STYLES: Record<string, FloorStyle> = {
-  "01": S("Lobby marble", "marble", "#a7acb6", "#c9ccd4", 0x3c4150, 0x22e0ff),
+  "01": S("Lobby marble", "marble", "#b8a48c", "#d8c6ac", 0x4a3a32, 0x22e0ff),
   "02": S("Mezzanine terrazzo", "terrazzo", "#a39684", "#7a6c5a", 0x4a3f36, 0xffb347),
-  "03": S("Slate tile", "tile", "#7f8ea3", "#6e7c90", 0x323a48, 0x22e0ff),
-  "04": S("Sage carpet", "carpet", "#7d927c", "#6e836d", 0x34413a, 0x7dffb0),
+  "03": S("Terracotta tile", "tile", "#a8684a", "#8f5740", 0x323a48, 0x22e0ff),
+  "04": S("Olive carpet", "carpet", "#8f8a5c", "#7d784e", 0x34413a, 0x7dffb0),
   "05": S("Sandstone tile", "tile", "#b2a48a", "#9d9076", 0x4a4234, 0xffb347),
-  "06": S("Blue concrete", "concrete", "#7d8790", "#69737c", 0x2e2e34, 0xff4fd8),
-  "07": S("Teal tile", "tile", "#6f9a9a", "#5f8888", 0x2c3e40, 0x22e0ff),
+  "06": S("Warm concrete", "concrete", "#958675", "#807262", 0x2e2e34, 0xff4fd8),
+  "07": S("Ochre tile", "tile", "#b08a4e", "#987540", 0x2c3e40, 0x22e0ff),
   "11": S("Staff quarters, walnut", "planks", "#9a7a5a", "#86694c", 0x3e342b, 0xffb347),
   "12": S("Family homes, oak", "planks", "#b9a07a", "#a68d68", 0x3f4a3a, 0x7dffb0),
   "13": S("Hotel carpet", "carpet", "#8a4a52", "#743c44", 0x3a2a2e, 0xffcf6b),
-  "14": S("Hostel concrete", "concrete", "#82807a", "#6c6a64", 0x30302e, 0xff4fd8),
+  "14": S("Hostel concrete", "concrete", "#8e7f6e", "#77695a", 0x30302e, 0xff4fd8),
 };
 
 /** Floors without their own entry yet get an office style picked by floor number, so no two neighbors match. */
