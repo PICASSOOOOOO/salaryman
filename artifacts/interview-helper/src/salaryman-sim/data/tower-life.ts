@@ -137,6 +137,7 @@ export function lifeLine(sig: string, unitName: string, tired: boolean): string 
   if (kind === "jobless") return `Out of work since ${unitName} closed. I check CLASSIFIEDS every hour. Nothing yet.`;
   if (kind === "visiting") return `Just visiting the ${sig.split(":")[1] ?? "neighbors"} family. They make better coffee than I do.`;
   if (kind === "home") return tired ? "Home. Off the clock, finally. Knock next time." : "This is my home. Off the clock, so keep it short.";
+  if (kind === "sweeper") return "B1 Trash. I come up when the floor gets messy. Bin it yourself next time and I sleep more.";
   if (kind === "courier") return "Stock up from the B1 dock. Hourly run, three shops. Mind the trolley.";
   if (kind === "arriving") return `Shift starts now. Nobody is late at ${unitName}.`;
   if (kind === "leaving") return "Done for today. My bed is calling my name.";

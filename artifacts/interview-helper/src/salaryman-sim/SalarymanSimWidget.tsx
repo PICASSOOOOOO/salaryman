@@ -63,7 +63,7 @@ import { BankPanel } from "./ui/BankPanel";
 import { cityName } from "./data/city";
 import { loadPlaces, savePlaces, type Place } from "./data/places";
 import { capFor, deliver, loadShelves, minutesToDelivery, onShelf, SUPPLY_KEY, takeOne, type Shelves } from "./data/supply";
-import { CLEANUP_FIAT, CLEANUP_XP, LITTER_CAP, LITTER_EVERY_MS, litterId, litterItem, TRASH_ITEM } from "./data/trash";
+import { SWEEP_AT, SWEEP_CHECK_MS, sweepRoute, CLEANUP_FIAT, CLEANUP_XP, LITTER_CAP, LITTER_EVERY_MS, litterId, litterItem, TRASH_ITEM } from "./data/trash";
 import { loadFile, pointsAvailable, SKILL_KEY, spendFolder, spendStat, withFile, type SkillFile } from "./data/skills";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
@@ -89,6 +89,7 @@ import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
+import { loadItems, saveItems } from "./data/world-items";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
@@ -168,6 +169,8 @@ function realTime(): string {
 }
 
 const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "VEND KING", payphone: "PAYPHONE", lift: "ELEVATORS" };
+// everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
+const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP" };
 
 /** A label shows only when the player walks up to the thing it names. */
 /** The player's own suite (set every render), so its sign reads their name instead of VACANT. */
@@ -182,6 +185,8 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
     if (prop.id === "reception") label = "RECEPTION";
     else if (prop.interaction === "street") { label = `EXIT TO ${cityName()}`; reach = 5; }
     else if (prop.interaction && FIXTURE_LABELS[prop.interaction]) label = FIXTURE_LABELS[prop.interaction];
+    else if (prop.interaction && USABLE_LABELS[prop.interaction]) { label = `▾ ${USABLE_LABELS[prop.interaction]}`; reach = 2.5; }
+    else if (prop.interaction === "pickup") { label = `▾ ${prop.fiat ? `ƒ${prop.fiat}` : prop.id.startsWith("litter-") ? (litterItem(prop.id) ?? TRASH_ITEM) : "PICK UP"}`; reach = 2; }
     else if (prop.kind === "shopsign") {
       const m = /^sign-(\d\d-\d\d)-/.exec(prop.id);
       const lm = /^lobby-sign-(\d+)-/.exec(prop.id);
@@ -195,6 +200,12 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
     if (!label) continue;
     const d = Math.hypot(prop.x - px, prop.y - py);
     if (d <= reach && d < bestDist) { best = label; bestDist = d; at = { x: prop.x, y: prop.y }; }
+  }
+  // people you can talk to: a marker only, no name (name tags are for real players)
+  if (!best) for (const e of world.entities.values()) {
+    if (e.id === PLAYER_ID || e.kind === "player" || (e.downTicks ?? 0) > 0) continue;
+    const d = Math.hypot(e.x - px, e.y - py);
+    if (d <= 2 && d < bestDist) { best = "▾"; bestDist = d; at = { x: e.x, y: e.y }; }
   }
   return { label: best, ...at };
 }
@@ -895,8 +906,11 @@ export default function SalarymanSimWidget() {
         if (prop) world.props.set(prop.id, prop);
       }
     }
+    // what was left lying on this floor (litter, drops, cash, lamps) is still there
+    for (const it of loadItems(floorId)) world.props.set(it.id, { ...it });
     worldRef.current = world;
     setSnapshot(sceneSnapshot(world));
+    const keepTimer = window.setInterval(() => saveItems(world.floor.id, world.props.values()), 5000);
 
     const loop = createLoop({
       stepMs: STEP_SECONDS * 1000,
@@ -1209,6 +1223,7 @@ export default function SalarymanSimWidget() {
     });
     return () => {
       loop.stop();
+      window.clearInterval(keepTimer); saveItems(world.floor.id, world.props.values());
       worldRef.current = null;
       inputRef.current.clear();
       pathRef.current = [];
@@ -1683,6 +1698,34 @@ export default function SalarymanSimWidget() {
       made++;
     }
   }, [floorData, care]);
+  // the B1 trash crew comes up the service elevator when a floor gets messy, bins the litter and goes back down
+  useEffect(() => {
+    const send = window.setInterval(() => {
+      const w = worldRef.current;
+      if (!w || [...w.entities.values()].some((e) => e.lifeSig === "sweeper")) return;
+      const litter = [...w.props.values()].filter((p) => p.sprite === "litter" && (litterItem(p.id) ?? TRASH_ITEM) === TRASH_ITEM);
+      if (litter.length < SWEEP_AT) return;
+      const crew = ROSTER.filter((n) => n.unitId === "B1-trash");
+      if (!crew.length) return;
+      const who = crew[new Date().getHours() % crew.length];
+      if (w.entities.has(lifeId(who.id))) return;
+      const start = lifeSpotsRef.current?.service ?? carExit("E1");
+      const route = sweepRoute(start, litter);
+      const e = createNpc(lifeId(who.id), who.name, "builder", start.x, start.y, [...route, start]);
+      e.lifeSig = "sweeper"; e.leaveAtEnd = true; e.yields = true;
+      w.entities.set(e.id, e);
+    }, SWEEP_CHECK_MS);
+    // the sweeper picks up whatever piece they are standing by
+    const pick = window.setInterval(() => {
+      const w = worldRef.current;
+      if (!w) return;
+      for (const e of w.entities.values()) {
+        if (e.lifeSig !== "sweeper") continue;
+        for (const p of w.props.values()) if (p.sprite === "litter" && (litterItem(p.id) ?? TRASH_ITEM) === TRASH_ITEM && Math.abs(p.x - e.x) + Math.abs(p.y - e.y) <= 1) w.props.delete(p.id);
+      }
+    }, 500);
+    return () => { window.clearInterval(send); window.clearInterval(pick); };
+  }, []);
   // on the cleaning detail the floor gets dirty faster, so there is always a piece to bin
   useEffect(() => {
     const t = window.setInterval(() => {
