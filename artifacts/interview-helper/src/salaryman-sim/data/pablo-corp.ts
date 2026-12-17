@@ -61,7 +61,7 @@ export const macro = (now: number) => { const day = dayOf(now); return { day, bt
 
 // ---------- the company's books ----------
 /** What the outside city pays Pablo Corp each day (shipping, ads, collections, bank spread, visitors). Tune against the real economy. */
-export const OUTSIDE_TRADE_FIAT = 17_500;
+export const OUTSIDE_TRADE_FIAT = 35_000; // raised from 17,500 (user, Dec 17: the owner "should be making bank")
 /** Non-wage running costs per day: power, water, supplies and repairs. */
 export const OPERATING_COSTS_FIAT = 4_200;
 /** Pablo Corp's share of resident spending: the services it owns (clinic, bank, school, radio...). */

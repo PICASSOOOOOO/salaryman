@@ -5,7 +5,7 @@
  */
 import { vaEngine } from "../../pages/1999/engines/va";
 import type { EngineRuntime } from "../../pages/1999/engines/types";
-import { simAudio } from "./sfx";
+import { mix, simAudio } from "./sfx";
 
 const MINOR = [0, 2, 3, 5, 7, 8, 10];
 const PENTA = [0, 3, 5, 7, 10];
@@ -95,7 +95,7 @@ export const music = {
   /** 0 to 1, how loud the radio is for the listener right now. */
   setLevel(level: number) {
     const ctx = simAudio();
-    if (bus && ctx) bus.gain.setTargetAtTime(0.32 * Math.max(0, Math.min(1, level)), ctx.currentTime, 0.25);
+    if (bus && ctx) bus.gain.setTargetAtTime(0.32 * mix.music * Math.max(0, Math.min(1, level)), ctx.currentTime, 0.25);
   },
   stop() {
     on = false;

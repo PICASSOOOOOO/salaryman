@@ -6,18 +6,43 @@ let ctx: AudioContext | null = null;
 let muted = false;
 let master: GainNode | null = null;
 
-function audio(): AudioContext | null {
+/** The sound mixer (SETTINGS > SOUND): every channel 0 to 1. Each audio module reads its own channel. */
+export const mix = { master: 0.8, music: 0.8, ambience: 0.8, voices: 0.9, effects: 0.8 };
+export function setMix(next: Partial<typeof mix>) {
+  Object.assign(mix, next);
+  if (ctx && master) master.gain.setTargetAtTime(0.6 * mix.master, ctx.currentTime, 0.05);
+}
+
+/**
+ * Phones (Safari above all) only let sound start inside a tap or key press. Every tap resumes the context and plays one
+ * silent sample, so the sound that the game schedules later from timers is heard (user, Dec 17: "no sound at all").
+ */
+function unlock() {
+  if (muted) return;
+  const c = audio(true);
+  if (!c) return;
+  if (c.state !== "running") void c.resume();
+  try { const b = c.createBuffer(1, 1, 22050); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch { /* ignore */ }
+}
+if (typeof window !== "undefined") {
+  // play through the phone's silent switch, like a game, not a ringtone
+  try { const as = (navigator as Navigator & { audioSession?: { type: string } }).audioSession; if (as) as.type = "playback"; } catch { /* ignore */ }
+  for (const ev of ["pointerdown", "touchend", "keydown", "click"]) window.addEventListener(ev, unlock, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && ctx && !muted) void ctx.resume(); });
+}
+
+function audio(gesture = false): AudioContext | null {
   if (muted || typeof window === "undefined") return null;
   const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
   // browsers refuse to start sound before the player has clicked, tapped or pressed a key: wait for that instead of
   // creating a context that only logs a warning
   const act = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
-  if (!ctx && act && !act.hasBeenActive) return null;
+  if (!ctx && !gesture && act && !act.hasBeenActive) return null;
   if (!ctx) {
     ctx = new Ctor();
     master = ctx.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = 0.6 * mix.master;
     master.connect(ctx.destination);
   }
   if (ctx.state === "suspended") void ctx.resume();
@@ -34,7 +59,7 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, slid
   o.frequency.setValueAtTime(freq, t);
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * mix.effects), t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(master);
   o.start(t);
@@ -54,7 +79,7 @@ function noise(dur: number, vol: number, lowpass: number) {
   f.type = "lowpass";
   f.frequency.value = lowpass;
   const g = c.createGain();
-  g.gain.value = vol;
+  g.gain.value = vol * mix.effects;
   src.connect(f).connect(g).connect(master);
   src.start();
 }

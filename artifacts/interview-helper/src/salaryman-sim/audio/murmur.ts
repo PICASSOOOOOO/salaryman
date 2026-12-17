@@ -3,7 +3,7 @@
  * Each letter becomes a short vowel-shaped syllable: pitch, speed, timbre and mood make a voice.
  * Generated live, zero asset cost.
  */
-import { simAudio } from "./sfx";
+import { mix, simAudio } from "./sfx";
 
 export type Mood = "neutral" | "happy" | "stressed" | "tired" | "angry";
 export type Voice = { pitch: number; speed: number; wave: OscillatorType; mood: Mood };
@@ -74,7 +74,7 @@ function syllable(ctx: AudioContext, out: AudioNode, t: number, ch: string, v: V
   lp.frequency.value = mood === "angry" ? 4200 : 2600;
   osc.connect(lp);
   lp.connect(g);
-  const a = 0.22 * m.amp * gain;
+  const a = 0.22 * m.amp * gain * mix.voices;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(a, t + 0.008);
   g.gain.setTargetAtTime(a * 0.6, t + 0.02, dur * 0.3);

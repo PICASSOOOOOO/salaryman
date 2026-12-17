@@ -10,7 +10,7 @@ import { brandOf } from "../data/brands";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { paintFloor } from "../data/floor-styles";
-import { QUALITY, getPaintMix, getQuality, perf } from "../settings";
+import { QUALITY, getLook, getPaintMix, getQuality, perf } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { PLATE, glassFrontAt } from "../data/tower-floors";
@@ -254,19 +254,17 @@ function pavingTexture(kind: string): THREE.Texture {
       c.stroke();
     }
   } else {
-    // irregular warm flagstone: stones of different sizes and tones, dark mortar, worn soft in the middle
-    c.fillStyle = "#3a2a22"; c.fillRect(0, 0, S2, S2);
-    const tones = ["#a07a5a", "#8e6a4c", "#b08c68", "#97705a", "#7f5e46", "#a8845e"];
-    const cell = 32;
-    for (let gy = -1; gy < S2 / cell + 1; gy++) for (let gx = -1; gx < S2 / cell + 1; gx++) {
-      const ox = gx * cell + (gy % 2 ? cell / 2 : 0), oy = gy * cell;
-      const pts: Array<[number, number]> = [];
-      const n = 6 + Math.floor(rnd() * 3);
-      for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + rnd() * 0.3; const r = cell * (0.42 + rnd() * 0.14); pts.push([ox + cell / 2 + Math.cos(a) * r, oy + cell / 2 + Math.sin(a) * r * 0.95]); }
+    // plain stone slabs laid in a running bond, thin grout only a shade darker, tones close together, so the
+    // walkway reads as a real paved floor and not as a field of blobs (user, Dec 17: "what is this, make it make sense")
+    c.fillStyle = "#7d634e"; c.fillRect(0, 0, S2, S2);
+    const tones = ["#9c8064", "#a3876a", "#977b60", "#a0846a", "#99805f"];
+    const sw = 64, sh = 32;
+    for (let row = 0; row < S2 / sh; row++) for (let col = -1; col < S2 / sw + 1; col++) {
+      const x = col * sw + (row % 2 ? sw / 2 : 0), y = row * sh;
       c.fillStyle = tones[Math.floor(rnd() * tones.length)];
-      for (const dx of [-S2, 0, S2]) for (const dy of [-S2, 0, S2]) { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x + dx, y + dy) : c.moveTo(x + dx, y + dy))); c.closePath(); c.fill(); }
+      c.fillRect(x + 1, y + 1, sw - 2, sh - 2);
     }
-    for (let i = 0; i < 900; i++) { c.fillStyle = rnd() < 0.6 ? "rgba(0,0,0,0.12)" : "rgba(255,240,220,0.10)"; c.fillRect(rnd() * S2, rnd() * S2, 1 + rnd() * 2, 1); }
+    for (let i = 0; i < 1400; i++) { c.fillStyle = rnd() < 0.6 ? "rgba(0,0,0,0.06)" : "rgba(255,240,220,0.06)"; c.fillRect(rnd() * S2, rnd() * S2, 1 + rnd() * 2, 1); }
   }
   const t = new THREE.CanvasTexture(cv);
   pavingCache.set(kind, t);
@@ -2038,6 +2036,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         void roomPlanes;
       } else renderer.clippingPlanes = [];
+      { const lk = getLook(); renderer.toneMappingExposure = 1.6 * lk.brightness; if (keyLight.castShadow !== lk.shadows) keyLight.castShadow = lk.shadows; }
       renderer.render(scene, camera);
       renderer.clippingPlanes = [];
       renderer.setRenderTarget(null);

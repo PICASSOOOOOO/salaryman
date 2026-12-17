@@ -4105,5 +4105,13 @@
     "changes": [
       "Badge: BETA only on the live build from v100; test build stays ALPHA"
     ]
+  },
+  {
+    "version": "v52.3",
+    "date": "2026-12-17",
+    "commitHash": "02e737b94199be5ebbef3ceca562fe08a08d84ec",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

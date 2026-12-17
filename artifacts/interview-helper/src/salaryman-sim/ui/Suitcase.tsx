@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { conditions, ORGAN_LABEL, type Body, type OrganId, type PartId } from "../data/body";
 import { AsciiFrame } from "./AsciiFrame";
-import { pocketIcon } from "./TerminalLink";
+import { CASE_SLOTS, KIND_COLOR, consumable, itemKind, stacksOf, type ItemKind } from "../data/item-kinds";
 
 type Pockets = { primary: string | null; secondary: string | null };
 
@@ -9,7 +9,7 @@ type Pockets = { primary: string | null; secondary: string | null };
  * SUITCASE: everything you own that isn't in your hands. Pick an item and send it to POCKETS (the two quick slots);
  * whatever was in that slot goes back into the case. Opens from the case button by the POCKETS, or the I key.
  */
-export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, body, bodyTick, stamina, maxStamina, bag, pockets, extra, briefcase, onEquip, onStow, onDrop, onClose }: { onDrop?: (where: "hand" | "case", index: number) => void; initialTab?: "case" | "body"; onUse?: (index: number) => void; hearts?: { blue: number; red: number }; xp?: { level: number; into: number; need: number }; onBuyHeart?: () => void; body: Body; bodyTick: number; stamina: number; maxStamina: number; bag: readonly string[]; pockets: Pockets; extra: readonly (string | null)[]; briefcase: boolean; onEquip: (index: number, slot: number) => void; onStow: (slot: number) => void; onClose: () => void }) {
+export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, body, bodyTick, stamina, maxStamina, bag, pockets, extra, briefcase, onEquip, onStow, onDrop, onClose, warehouse = 0 }: { warehouse?: number; onDrop?: (where: "hand" | "case", index: number) => void; initialTab?: "case" | "body"; onUse?: (index: number) => void; hearts?: { blue: number; red: number }; xp?: { level: number; into: number; need: number }; onBuyHeart?: () => void; body: Body; bodyTick: number; stamina: number; maxStamina: number; bag: readonly string[]; pockets: Pockets; extra: readonly (string | null)[]; briefcase: boolean; onEquip: (index: number, slot: number) => void; onStow: (slot: number) => void; onClose: () => void }) {
   const amber = "#ffb347";
   const btn = { background: "#05060a", color: amber, border: "1px solid #6b5433" } as const;
   // slots 1 and 2 are the POCKETS you see; a briefcase adds 3 to 6, hidden from the HUD and reached by number keys
@@ -39,27 +39,7 @@ export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, b
           )}
           <BodyStatus key={bodyTick} body={body} stamina={stamina} maxStamina={maxStamina} />
         </> : <>
-        <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">IN YOUR HANDS</div>
-        {slots.map((item, n) => (
-          <div key={n} className="flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "#000", border: `1px solid ${n < 2 ? amber : "#6b5433"}`, color: amber }}>{pocketIcon(item)}</span>
-            <span className="flex-1 tracking-[0.15em]">{n + 1} · {item ?? "EMPTY"}</span>
-            {item && <button type="button" data-testid={`button-stow-${n}`} className="px-2 py-1 tracking-[0.15em]" style={btn} onClick={() => onStow(n)}>PUT AWAY</button>}
-            {item && onDrop && <button type="button" data-testid={`button-drop-hand-${n}`} className="px-2 py-1 tracking-[0.15em]" style={{ ...btn, color: "#ff6b5a" }} onClick={() => onDrop("hand", n)}>DROP</button>}
-          </div>
-        ))}
-        {!briefcase && <div className="text-[#a8864f]">CARRY A BRIEFCASE FOR FOUR MORE SLOTS (KEYS 3-6).</div>}
-        <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">IN THE CASE · ✕ DROPS IT · A BIN TAKES WHAT YOU HOLD</div>
-        {bag.length === 0 && <div className="text-[#a8864f]">EMPTY. BUY THINGS FROM VEND KING AND THE SHOPS.</div>}
-        {bag.map((item, i) => (
-          <div key={`${item}-${i}`} className="flex items-center gap-2" data-testid={`suitcase-item-${i}`}>
-            <span className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "#000", border: "1px solid #6b5433", color: amber }}>{pocketIcon(item)}</span>
-            <span className="flex-1 tracking-[0.15em]">{item}</span>
-            {/^(WATER BOTTLE|TEA|SNACK)$/.test(item) && onUse && <button type="button" data-testid={`button-use-${i}`} className="px-2 py-1 tracking-[0.15em]" style={btn} onClick={() => onUse(i)}>USE</button>}
-            {slots.map((_, n) => <button key={n} type="button" className="px-2 py-1" style={btn} onClick={() => onEquip(i, n)}>{n + 1}</button>)}
-            {onDrop && <button type="button" data-testid={`button-drop-case-${i}`} className="px-2 py-1" style={{ ...btn, color: "#ff6b5a" }} onClick={() => onDrop("case", i)} aria-label={`Drop ${item}`}>✕</button>}
-          </div>
-        ))}
+        <CaseGrid bag={bag} slots={slots} warehouse={warehouse} onUse={onUse} onEquip={onEquip} onStow={onStow} onDrop={onDrop} briefcase={briefcase} />
         </>}
       </div>
     </AsciiFrame>
@@ -92,6 +72,80 @@ function BodyStatus({ body, stamina, maxStamina }: { body: Body; stamina: number
       <div className="space-y-0.5">
         {list.length === 0 ? <div style={{ color: "#6fdc8c" }}>FEELING FINE</div> : list.map((t) => <div key={t} style={{ color: /FAILING|HEAVILY|BADLY|BROKEN|STARVING|PARCHED|LOST/.test(t) ? "#ff3b6b" : "#ffb347" }}>· {t}</div>)}
       </div>
+    </div>
+  );
+}
+
+const S = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+/** A small picture of the item, by kind (user, Dec 17: "a visualization of the item placed in those slots"). */
+function ItemGlyph({ name, size = 26 }: { name: string; size?: number }) {
+  const k: ItemKind = itemKind(name);
+  const n = name.toLowerCase();
+  const art: Record<ItemKind, JSX.Element> = {
+    drink: /coffee|espresso|drip|tea|matcha|chamomile|jasmine/.test(n)
+      ? <><path d="M6 9h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4z" /><path d="M16 11h2a2 2 0 0 1 0 4h-2M9 4c0 1.500 1 1.500 1 3M12 4c0 1.500 1 1.500 1 3" /></>
+      : /cola|soda|lager|beer|juice|iced/.test(n)
+        ? <><rect x="8" y="4" width="8" height="16" rx="2" /><path d="M8 8h8M8 16h8" /></>
+        : <path d="M10 3h4v3l1.500 2.500V20a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V8.500L10 6zM8.500 13h7" />,
+    food: /cracker|croissant|pastry|snack/.test(n)
+      ? <><path d="M4 15c2-6 14-6 16 0-3 3-13 3-16 0z" /><path d="M9 13l1 2M13 12l1 2" /></>
+      : <><path d="M3 11h18a9 9 0 0 1-18 0z" /><path d="M8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4" /></>,
+    medicine: <><rect x="4" y="9" width="16" height="7" rx="3.500" /><path d="M12 9v7" /></>,
+    tool: /bat|pipe|crowbar/.test(n) ? <path d="M5 19l11-11M14 5l3-1 3 3-1 3-2-1" /> : <><path d="M14 4l6 6-9 9-6-6z" /><path d="M5 19l2-2" /></>,
+    tech: /flashlight/.test(n) ? <><path d="M8 3h8l-1 6H9z" /><rect x="9.500" y="9" width="5" height="12" rx="1" /></> : /radio/.test(n)
+      ? <><rect x="3" y="8" width="18" height="11" rx="2" /><circle cx="8.500" cy="13.500" r="2.500" /><path d="M14 12h4M14 15h4M7 8l9-4" /></>
+      : <><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M11 18h2" /></>,
+    book: <><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11" /></>,
+    bag: <><rect x="3" y="8" width="18" height="12" rx="1.500" /><path d="M9 8V5h6v3" /></>,
+    valuable: <><path d="M6 9l3-4h6l3 4-6 11z" /><path d="M6 9h12" /></>,
+    trash: <><path d="M5 7h14l-1 13H6z" /><path d="M9 7V4h6v3" /></>,
+    other: <><rect x="4" y="6" width="16" height="12" rx="2" /><path d="M4 10h16" /></>,
+  };
+  return <svg viewBox="0 0 24 24" width={size} height={size} {...S} style={{ color: KIND_COLOR[k] }}>{art[k]}</svg>;
+}
+
+/**
+ * The case as a survival-game grid (user, Dec 17: "an inventory grid like in survival games, maybe 24 slots"): your
+ * hands on top, then 24 slots with a picture of each item; identical items stack. Tap a slot, then USE, HAND 1-2 or DROP.
+ */
+function CaseGrid({ bag, slots, warehouse, onUse, onEquip, onStow, onDrop, briefcase }: { bag: readonly string[]; slots: (string | null)[]; warehouse: number; onUse?: (index: number) => void; onEquip: (index: number, slot: number) => void; onStow: (slot: number) => void; onDrop?: (where: "hand" | "case", index: number) => void; briefcase: boolean }) {
+  const amber = "#ffb347";
+  const btn = { background: "#05060a", color: amber, border: "1px solid #6b5433" } as const;
+  const [pick, setPick] = useState<{ where: "hand" | "case"; i: number } | null>(null);
+  const stacks = stacksOf(bag).slice(0, CASE_SLOTS);
+  const cell = (name: string | null, selected: boolean, onClick: () => void, key: string, count = 1, hand?: number) => (
+    <button key={key} type="button" data-testid={`slot-${key}`} onClick={onClick} className="relative grid aspect-square place-items-center" style={{ background: "#05060a", border: `1px solid ${selected ? amber : name ? "#6b5433" : "#2a2014"}` }} aria-label={name ?? "empty slot"}>
+      {name ? <ItemGlyph name={name} /> : null}
+      {hand !== undefined && <span className="absolute left-0.5 top-0 text-[9px]" style={{ color: hand < 2 ? amber : "#8a6c3e" }}>{hand + 1}</span>}
+      {count > 1 && <span className="absolute bottom-0 right-0.5 text-[9px]" style={{ color: amber }}>×{count}</span>}
+    </button>
+  );
+  const sel = pick?.where === "hand" ? slots[pick.i] : pick ? stacks[pick.i]?.name : null;
+  const selIndex = pick?.where === "case" ? stacks[pick.i]?.first ?? -1 : -1;
+  return (
+    <div className="space-y-2">
+      <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">IN YOUR HANDS</div>
+      <div className="grid grid-cols-6 gap-1">
+        {slots.map((item, n) => cell(item, pick?.where === "hand" && pick.i === n, () => setPick(item ? { where: "hand", i: n } : null), `hand-${n}`, 1, n))}
+      </div>
+      {!briefcase && <div className="text-[10px] text-[#a8864f]">CARRY A BRIEFCASE FOR FOUR MORE (KEYS 3-6).</div>}
+      <div className="flex justify-between text-[10px] tracking-[0.3em] text-[#a8864f]"><span>CASE</span><span>{stacks.length}/{CASE_SLOTS}</span></div>
+      <div className="grid grid-cols-6 gap-1" data-testid="case-grid">
+        {Array.from({ length: CASE_SLOTS }, (_, i) => { const st = stacks[i]; return cell(st?.name ?? null, pick?.where === "case" && pick.i === i, () => setPick(st ? { where: "case", i } : null), `case-${i}`, st?.count ?? 1); })}
+      </div>
+      {sel && (
+        <div className="space-y-1 border p-2" style={{ borderColor: "#6b5433" }} data-testid="slot-actions">
+          <div className="flex items-center gap-2"><ItemGlyph name={sel} size={20} /><span className="tracking-[0.12em]">{sel}</span></div>
+          <div className="flex flex-wrap gap-1">
+            {pick?.where === "case" && consumable(sel) && onUse && <button type="button" data-testid="button-use" className="px-2 py-1" style={btn} onClick={() => { onUse(selIndex); setPick(null); }}>USE</button>}
+            {pick?.where === "case" && slots.map((_, n) => <button key={n} type="button" className="px-2 py-1" style={btn} onClick={() => { onEquip(selIndex, n); setPick(null); }}>HAND {n + 1}</button>)}
+            {pick?.where === "hand" && <button type="button" className="px-2 py-1" style={btn} onClick={() => { onStow(pick.i); setPick(null); }}>PUT AWAY</button>}
+            {onDrop && <button type="button" data-testid="button-drop" className="px-2 py-1" style={{ ...btn, color: "#ff6b5a" }} onClick={() => { onDrop(pick!.where, pick!.where === "hand" ? pick!.i : selIndex); setPick(null); }}>DROP</button>}
+          </div>
+        </div>
+      )}
+      {bag.length === 0 && <div className="text-[#a8864f]">EMPTY. BUY THINGS FROM VEND KING AND THE SHOPS.</div>}
+      {warehouse > 0 && <div className="text-[10px] tracking-[0.15em] text-[#a8864f]">+ {warehouse} PIECE{warehouse === 1 ? "" : "S"} OF FURNITURE AND RADIOS AT THE CITY WAREHOUSE (B1). PLACE THEM WITH BUILD IN YOUR SUITE.</div>}
     </div>
   );
 }

@@ -13,7 +13,15 @@ let currentQuality: Quality = "auto";
 let qualityVersion = 0;
 export const setQuality = (q: Quality) => { if (q !== currentQuality) { currentQuality = q; qualityVersion++; } };
 export const getQuality = () => ({ q: currentQuality, v: qualityVersion });
-export type SimSettings = { muted: boolean; paint: PaintLevel; fps: boolean; quality: Quality };
+export type Volumes = { master: number; music: number; ambience: number; voices: number; effects: number };
+export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.8, ambience: 0.8, voices: 0.9, effects: 0.8 };
+/** SETTINGS > SOUND has a mixer and SETTINGS > GRAPHICS has brightness and shadows (user, Dec 17). */
+export type SimSettings = { muted: boolean; paint: PaintLevel; fps: boolean; quality: Quality; volume: Volumes; brightness: number; shadows: boolean };
+
+/** The renderer reads brightness and shadows each frame, so a change shows at once. */
+const look = { brightness: 1, shadows: true };
+export const setLook = (l: Partial<typeof look>) => { Object.assign(look, l); };
+export const getLook = () => look;
 
 /** Frames per second as the renderer measures it (the FPS meter reads this). */
 export const perf = { fps: 0 };
@@ -24,16 +32,19 @@ export const setPaintLevel = (l: PaintLevel) => { currentPaint = l; };
 export const getPaintMix = () => PAINT_MIX[currentPaint];
 
 export const SIM_SETTINGS_KEY = "salaryman.sim.settings";
-export const DEFAULT_SIM_SETTINGS: SimSettings = { muted: false, paint: 1, fps: false, quality: "auto" };
+export const DEFAULT_SIM_SETTINGS: SimSettings = { muted: false, paint: 1, fps: false, quality: "auto", volume: { ...DEFAULT_VOLUMES }, brightness: 1, shadows: true };
 
 export function loadSimSettings(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): SimSettings {
   try {
     const raw = storage?.getItem(SIM_SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SIM_SETTINGS };
+    if (!raw) return { ...DEFAULT_SIM_SETTINGS, volume: { ...DEFAULT_VOLUMES } };
     const parsed = JSON.parse(raw) as Partial<SimSettings>;
-    return { muted: parsed.muted === true, paint: parsed.paint === 0 || parsed.paint === 2 ? parsed.paint : 1, fps: parsed.fps === true, quality: (["auto", "high", "medium", "low"] as const).includes(parsed.quality as Quality) ? (parsed.quality as Quality) : "auto" };
+    return { muted: parsed.muted === true, paint: parsed.paint === 0 || parsed.paint === 2 ? parsed.paint : 1, fps: parsed.fps === true, quality: (["auto", "high", "medium", "low"] as const).includes(parsed.quality as Quality) ? (parsed.quality as Quality) : "auto",
+      volume: { ...DEFAULT_VOLUMES, ...Object.fromEntries(Object.entries(parsed.volume ?? {}).filter(([, v]) => typeof v === "number" && v >= 0 && v <= 1)) },
+      brightness: typeof parsed.brightness === "number" && parsed.brightness >= 0.6 && parsed.brightness <= 1.4 ? parsed.brightness : 1,
+      shadows: parsed.shadows !== false };
   } catch {
-    return { ...DEFAULT_SIM_SETTINGS };
+    return { ...DEFAULT_SIM_SETTINGS, volume: { ...DEFAULT_VOLUMES } };
   }
 }
 

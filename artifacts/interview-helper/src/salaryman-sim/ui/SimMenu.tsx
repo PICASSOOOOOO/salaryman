@@ -188,6 +188,9 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
                 <button type="button" data-testid="button-menu-sound-on" className={btn} style={seg(!settings.muted)} onClick={() => onChange({ ...settings, muted: false })}>{Icon.sound}<span>ON</span></button>
                 <button type="button" data-testid="button-menu-sound-off" className={btn} style={seg(settings.muted)} onClick={() => onChange({ ...settings, muted: true })}>{Icon.mute}<span>OFF</span></button>
               </div>
+              {!settings.muted && (["master", "music", "ambience", "voices", "effects"] as const).map((k) => (
+                <Slider key={k} label={k === "ambience" ? "TOWER SOUNDS" : k === "effects" ? "EFFECTS" : k.toUpperCase()} value={settings.volume[k]} onChange={(v) => onChange({ ...settings, volume: { ...settings.volume, [k]: v } })} testId={`slider-volume-${k}`} />
+              ))}
             </div>
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-[10px] tracking-[0.3em] text-[#a8864f]">{Icon.paint}<span>GRAPHICS</span></div>
@@ -202,6 +205,8 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
                   <button key={q} type="button" data-testid={`button-menu-quality-${q}`} className={btn} style={seg(settings.quality === q)} onClick={() => onChange({ ...settings, quality: q })}>{q.toUpperCase()}</button>
                 ))}
               </div>
+              <Slider label="BRIGHTNESS" value={(settings.brightness - 0.6) / 0.8} onChange={(v) => onChange({ ...settings, brightness: Math.round((0.6 + v * 0.8) * 100) / 100 })} testId="slider-brightness" />
+              <button type="button" data-testid="button-menu-shadows" className={btn} style={seg(settings.shadows)} onClick={() => onChange({ ...settings, shadows: !settings.shadows })}><span>SHADOWS {settings.shadows ? "ON" : "OFF"}</span></button>
               <button type="button" data-testid="button-menu-fps" className={btn} style={seg(settings.fps)} onClick={() => onChange({ ...settings, fps: !settings.fps })}><span>FPS METER {settings.fps ? "ON" : "OFF"}</span></button>
             </div>
             <div className="space-y-1" data-testid="panel-menu-controls">
@@ -270,5 +275,17 @@ function PlacesView({ places, here, onSave, onGo, onDelete }: { places: Place[];
         </div>
       ))}
     </div>
+  );
+}
+
+/** A dark ASCII-style slider: label, bar and percent. Dragging or tapping the bar sets it (0 to 1). */
+function Slider({ label, value, onChange, testId }: { label: string; value: number; onChange: (v: number) => void; testId: string }) {
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  return (
+    <label className="flex items-center gap-2 font-mono text-[10px] tracking-[0.15em] text-[#ffb347]">
+      <span className="w-24 shrink-0 text-[#a8864f]">{label}</span>
+      <input type="range" min={0} max={100} step={5} value={pct} data-testid={testId} onChange={(e) => onChange(Number(e.target.value) / 100)} className="h-6 flex-1" style={{ accentColor: "#ffb347", background: "transparent" }} />
+      <span className="w-9 text-right">{pct}%</span>
+    </label>
   );
 }

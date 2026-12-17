@@ -4,7 +4,7 @@
  * second by the widget), plus one-shots for the life of the place. Everything is quiet on purpose: it sits under the
  * radio and the footsteps, never over them.
  */
-import { simAudio } from "./sfx";
+import { mix, simAudio } from "./sfx";
 
 export type AmbienceLevels = {
   /** The building's air handling: always on indoors, rattlier when the building is neglected. */
@@ -83,7 +83,7 @@ export const ambience = {
     if (!beds) build(c);
     for (const [k, v] of Object.entries(levels) as Array<[keyof AmbienceLevels, number]>) {
       const bed = beds![k];
-      const want = Math.max(0, Math.min(1, v)) * MAX[k];
+      const want = Math.max(0, Math.min(1, v)) * MAX[k] * mix.ambience;
       if (Math.abs(want - bed.level) < 0.0005) continue;
       bed.level = want;
       bed.gain.gain.setTargetAtTime(want, c.currentTime, 1.2); // slow glides, no jumps
@@ -100,13 +100,13 @@ export const ambience = {
     const t0 = c.currentTime;
     const tone = (f: number, d: number, type: OscillatorType, v: number, at = 0, to?: number) => {
       const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0 + at); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + at + d);
-      g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v * vol, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d);
+      g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v * vol * mix.effects), t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d);
       o.connect(g).connect(out!); o.start(t0 + at); o.stop(t0 + at + d + 0.03);
     };
     const tick = (at: number, f: number, v: number) => {
       const len = Math.floor(c.sampleRate * 0.02); const buf = c.createBuffer(1, len, c.sampleRate); const d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      const s = c.createBufferSource(); s.buffer = buf; const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; const g = c.createGain(); g.gain.value = v * vol;
+      const s = c.createBufferSource(); s.buffer = buf; const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; const g = c.createGain(); g.gain.value = v * vol * mix.effects;
       s.connect(bp).connect(g).connect(out!); s.start(t0 + at);
     };
     switch (kind) {

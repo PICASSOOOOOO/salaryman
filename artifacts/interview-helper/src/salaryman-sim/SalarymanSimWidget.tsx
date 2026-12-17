@@ -29,7 +29,7 @@ import type { RadarPoi } from "./ui/Radar";
 import { CORE, CORE_BLOCKS, CORE_Y1, LIFT_LOBBY, carExit } from "./data/core";
 import { SimControls } from "./ui/SimControls";
 import { SimMenu } from "./ui/SimMenu";
-import { loadSimSettings, saveSimSettings, setPaintLevel, setQuality } from "./settings";
+import { loadSimSettings, saveSimSettings, setLook, setPaintLevel, setQuality } from "./settings";
 import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
 import { loadLobbyFloor, loadTowerFloor } from "./content";
@@ -42,7 +42,7 @@ import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPla
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
 import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt, trucksToday, type Outsider } from "./data/shipments";
 import { ridersFor, type Rider } from "./data/elevator-riders";
-import { sfx } from "./audio/sfx";
+import { setMix, sfx } from "./audio/sfx";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
 import { roomAt } from "./data/rooms";
@@ -920,7 +920,7 @@ function SalarymanSimWorld() {
   const [towerMap, setTowerMap] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenRef = useRef(false);
-  const [simSettings, setSimSettings] = useState<SimSettings>(() => { const l = loadSimSettings(); setPaintLevel(l.paint); setQuality(l.quality); return l; });
+  const [simSettings, setSimSettings] = useState<SimSettings>(() => { const l = loadSimSettings(); setPaintLevel(l.paint); setQuality(l.quality); setLook({ brightness: l.brightness, shadows: l.shadows }); setMix(l.volume); return l; });
   const toggleMenu = useCallback((open?: boolean) => {
     const next = open ?? !menuOpenRef.current;
     menuOpenRef.current = next;
@@ -928,7 +928,7 @@ function SalarymanSimWorld() {
     inputRef.current.clear();
     pathRef.current = [];
   }, []);
-  const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); setPaintLevel(next.paint); setQuality(next.quality); if (!next.muted) sfx.click(); }, []);
+  const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); setMix(next.volume); setLook({ brightness: next.brightness, shadows: next.shadows }); setPaintLevel(next.paint); setQuality(next.quality); if (!next.muted) sfx.click(); }, []);
   useEffect(() => { sfx.setMuted(simSettings.muted); if (simSettings.muted) music.stop(); }, [simSettings.muted]);
   // Music comes only from the radio device: it plays while the radio is on and you are near it.
   const [radioOn, setRadioOn] = useState(true);
@@ -1137,12 +1137,6 @@ function SalarymanSimWorld() {
         const p = PARTNER_INCOME[f.id];
         setBankFiat((value) => value + p.perHour); tagFiat("earned", p.perHour);
         window.setTimeout(() => flash(`PARTNERS · ${f.name} · +ƒ${p.perHour} · ${p.from}`), 3500);
-      }
-      // the owner of Pablo Corp books the tower's net profit: rents, shop sales and real estate deals, an hour at a time
-      const e = employmentRef.current;
-      if (e && /picasso|pablo/i.test(e.orgName) && /owner/i.test(e.title)) {
-        const cut = Math.max(0, Math.round(pabloBooks(dayOf(Date.now())).netProfit / 24));
-        if (cut > 0) { setBankFiat((value) => value + cut); tagFiat("house", cut); window.setTimeout(() => flash(`PABLO CORP PROFIT · +ƒ${cut}`), 2500); }
       }
       setDebtFiat((value) => accrueInterest(value, aprNow(creditRef.current)));
       // in debt the credit score slips a few points every hour; clear of debt it slowly recovers
@@ -3119,6 +3113,30 @@ function SalarymanSimWorld() {
     : null;
   const propFixtures = snapshot?.props ?? [];
 
+  // the owner of Pablo Corp books the tower's net profit every hour, also for the hours spent away (up to a day back).
+  // The owner is the Picasso/Pablo org's OWNER, or the account the server lets read the MONEY REPORT (user, Dec 17:
+  // "I'm not making income from Pablo Corp").
+  useEffect(() => {
+    let owner = false;
+    void moneyReport().then((r) => { owner = !!r; });
+    const KEYP = "salaryman.sim.ownerPaidAt";
+    const pay = () => {
+      const e = employmentRef.current;
+      if (!owner && !(e && /picasso|pablo/i.test(e.orgName) && /owner/i.test(e.title))) return;
+      const now = Date.now();
+      let last = 0; try { last = Number(localStorage.getItem(KEYP)) || 0; } catch { /* ignore */ }
+      if (!last) { try { localStorage.setItem(KEYP, String(now - 3_600_000)); } catch { /* ignore */ } last = now - 3_600_000; }
+      const hours = Math.min(24, Math.floor((now - last) / 3_600_000));
+      if (hours < 1) return;
+      const cut = Math.max(0, Math.round(pabloBooks(dayOf(now)).netProfit / 24)) * hours;
+      try { localStorage.setItem(KEYP, String(last + hours * 3_600_000 > now - 86_400_000 ? last + hours * 3_600_000 : now)); } catch { /* ignore */ }
+      if (cut > 0) { setBankFiat((v) => v + cut); tagFiat("house", cut); flash(`PABLO CORP PROFIT · +ƒ${cut.toLocaleString()}${hours > 1 ? ` · ${hours} HOURS` : ""}`); }
+    };
+    const first = window.setTimeout(pay, 6000);
+    const t = window.setInterval(pay, 60_000);
+    return () => { window.clearTimeout(first); window.clearInterval(t); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
 
   return (
@@ -3304,7 +3322,7 @@ function SalarymanSimWorld() {
         bankPanel={<BankPanel credit={creditScore} aprBps={aprNow(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} ledger={fiatLedger} devTokens={devAvail} onDevTokensOpen={refreshDev} onBringDevTokens={bringDev} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
         onStartIv={startIv}
       />
-      {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} onClose={() => setSuitcaseOpen(false)} />}
+      {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
       <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {encounter && (
