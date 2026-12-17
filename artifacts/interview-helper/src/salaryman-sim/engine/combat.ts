@@ -6,16 +6,16 @@ import { isWorldWalkable } from "./world";
  * Ticks are sim ticks (60 a second).
  */
 export type WeaponId = "fists" | "notepad" | "bat" | "knife" | "pipe" | "pistol";
-export type Weapon = { id: WeaponId; label: string; damage: number; reach: number; cooldown: number; ranged?: boolean; /** Pockets item names that count as this weapon. */ items: string[] };
+export type Weapon = { id: WeaponId; label: string; damage: number; reach: number; cooldown: number; /** hearts of breath one swing costs, hit or miss (user, Dec 17: "fighting is physical") */ swingCost: number; ranged?: boolean; /** Pockets item names that count as this weapon. */ items: string[] };
 
 export const WEAPONS: Record<WeaponId, Weapon> = {
-  fists: { id: "fists", label: "FISTS", damage: 1, reach: 1, cooldown: 36, items: [] },
-  notepad: { id: "notepad", label: "NOTEPAD", damage: 1, reach: 1, cooldown: 40, items: ["NOTEPAD"] },
-  knife: { id: "knife", label: "KNIFE", damage: 2, reach: 1, cooldown: 30, items: ["KNIFE"] },
-  bat: { id: "bat", label: "BAT", damage: 3, reach: 2, cooldown: 60, items: ["BAT", "BASEBALL BAT"] },
-  pipe: { id: "pipe", label: "PIPE", damage: 3, reach: 2, cooldown: 66, items: ["PIPE", "LEAD PIPE"] },
+  fists: { id: "fists", label: "FISTS", damage: 1, reach: 1, cooldown: 36, swingCost: 0.1, items: [] },
+  notepad: { id: "notepad", label: "NOTEPAD", damage: 1, reach: 1, cooldown: 40, swingCost: 0.08, items: ["NOTEPAD"] },
+  knife: { id: "knife", label: "KNIFE", damage: 2, reach: 1, cooldown: 30, swingCost: 0.08, items: ["KNIFE"] },
+  bat: { id: "bat", label: "BAT", damage: 3, reach: 2, cooldown: 60, swingCost: 0.2, items: ["BAT", "BASEBALL BAT"] },
+  pipe: { id: "pipe", label: "PIPE", damage: 3, reach: 2, cooldown: 66, swingCost: 0.22, items: ["PIPE", "LEAD PIPE"] },
   // guns come after melee: the stats are here so the table is complete, the shooting is not built yet
-  pistol: { id: "pistol", label: "PISTOL", damage: 4, reach: 10, cooldown: 70, ranged: true, items: ["PISTOL"] },
+  pistol: { id: "pistol", label: "PISTOL", damage: 4, reach: 10, cooldown: 70, swingCost: 0.03, ranged: true, items: ["PISTOL"] },
 };
 
 export const weaponFor = (item: string | null | undefined): Weapon => {
@@ -155,6 +155,8 @@ export function combatTick(world: World, playerId: string, playerGuard: boolean)
       if (e.downTicks === 0) { e.hp = Math.ceil((HP_BY_ROLE[e.npcRole ?? "visitor"] ?? 10) / 2); e.downHits = 0; }
       continue;
     }
+    if (e.wind) e.wind = Math.max(0, e.wind - ((e.breatherTicks ?? 0) > 0 ? 0.004 : 0.0012));
+    if ((e.breatherTicks ?? 0) > 0) e.breatherTicks! -= 1;
     if (e.kind !== "npc" || !e.hostileTo) continue;
     const foe = world.entities.get(e.hostileTo);
     if (!foe || (foe.downTicks ?? 0) > 0) { e.hostileTo = undefined; continue; }
@@ -168,11 +170,18 @@ export function combatTick(world: World, playerId: string, playerGuard: boolean)
         e.windupTicks! -= 1;
         e.punchTicks = 36;
         if (e.windupTicks === 0 && (e.staggerTicks ?? 0) === 0) {
-          const r = strike(world, e, weapon, e.npcRole === "security" ? 6 : 3, 0);
+          // every swing spends their breath too; a spent fighter hits softer and slower
+          const spent = e.wind ?? 0;
+          const r = strike(world, e, weapon, Math.max(0, (e.npcRole === "security" ? 6 : 3) * (1 - spent * 0.6)), 0);
+          e.wind = Math.min(1, spent + (e.npcRole === "security" ? 0.09 : 0.13));
+          if (spent > 0.6 && e.attackCooldown) e.attackCooldown = Math.round(e.attackCooldown * 1.6);
           if (r && r.targetId === playerId) blows.push({ from: e.id, damage: r.damage, blocked: r.blocked, dodged: r.dodged });
         }
-      } else if ((e.attackCooldown ?? 0) === 0 && (e.staggerTicks ?? 0) === 0 && Math.random() < 0.04) {
-        e.windupTicks = WINDUP_TICKS;
+      } else if ((e.wind ?? 0) >= 1) {
+        // out of breath: they back off a step and pant before they can go again
+        e.pauseTicks = 150; e.wind = 0.75; e.breatherTicks = 150;
+      } else if ((e.attackCooldown ?? 0) === 0 && (e.staggerTicks ?? 0) === 0 && Math.random() < 0.04 * (1 - (e.wind ?? 0) * 0.6)) {
+        e.windupTicks = WINDUP_TICKS + Math.round((e.wind ?? 0) * 14);
       }
     } else if ((world.tick % 30) === 0) {
       e.npcWaypoints = [{ x: foe.x, y: foe.y }]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 0;

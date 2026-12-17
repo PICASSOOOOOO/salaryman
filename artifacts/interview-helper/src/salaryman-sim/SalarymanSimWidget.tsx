@@ -1241,6 +1241,8 @@ function SalarymanSimWorld() {
           if (foes > 0) { const amb = [...current.entities.values()].some((x) => x.hostileTo === PLAYER_ID && ambushRef.current.has(x.id)); setEncounter({ at: Date.now(), foe: foeName, ambush: amb }); sfx.hit(); if (amb) setHitAt(Date.now()); }
           else { setEncounter(null); ambushRef.current.clear(); flash("ENCOUNTER OVER"); }
         }
+        // holding a guard is work too: it drains breath while a fight is on
+        if (foes > 0 && guardRef.current) { staminaRef.current = Math.max(0, staminaRef.current - 0.0008); if (current.tick % 30 === 0) setStamina(staminaRef.current); }
         // fights: hostile people close in and swing; blows on the player come off their hearts
         for (const b of combatTick(current, PLAYER_ID, guardRef.current)) {
           if (b.dodged) { sfx.click(); flash("SLIPPED IT"); continue; }
@@ -2550,10 +2552,15 @@ function SalarymanSimWorld() {
     const pk = pocketRef.current;
     const weapon = weaponFor(heldSlotRef.current === 0 ? pk.primary : pk.secondary);
     const before = new Map([...w.entities.values()].map((e) => [e.id, e.hostileTo]));
-    // every swing costs breath: about 20 heart points (more with a heavy weapon)
-    const swingCost = weapon.id === "bat" || weapon.id === "pipe" ? 0.12 : 0.08;
-    if ((me.attackCooldown ?? 0) === 0) { staminaRef.current = Math.max(0, staminaRef.current - swingCost); setStamina(staminaRef.current); }
-    const r = strike(w, me, { ...weapon, damage: Math.max(1, Math.round(weapon.damage * strikeFactor(bodyRef.current))) }, statsRef.current.attack ?? 0, 0, inFight);
+    // fighting is physical (user, Dec 17): every swing, hit or miss, costs breath; heavy weapons cost more, ENERGY makes
+    // it cheaper; under a heart you are winded (softer, slower), and with nothing left you cannot swing at all
+    const swingCost = weapon.swingCost * Math.max(0.6, 1 - (statsRef.current.energy ?? 0) * 0.04);
+    if ((me.attackCooldown ?? 0) > 0) return;
+    if (staminaRef.current < swingCost) { sfx.deny(); flash("TOO WINDED TO SWING · GUARD OR BACK OFF"); return; }
+    const winded = staminaRef.current < 1;
+    staminaRef.current = Math.max(0, staminaRef.current - swingCost); setStamina(staminaRef.current);
+    if (winded && Math.random() < 0.3) flash("WINDED");
+    const r = strike(w, me, { ...weapon, cooldown: winded ? Math.round(weapon.cooldown * 1.5) : weapon.cooldown, damage: Math.max(1, Math.round(weapon.damage * strikeFactor(bodyRef.current) * (winded ? 0.7 : 1))) }, statsRef.current.attack ?? 0, 0, inFight);
     if (!r) return;
     const t = w.entities.get(r.targetId);
     if (r.dodged) { sfx.click(); flash(`${(t?.displayName ?? "THEY").toUpperCase()} SLIPPED IT`); return; }
@@ -2582,7 +2589,7 @@ function SalarymanSimWorld() {
       // V: sidestep (blows miss for a moment); costs a little breath
       if (e.code === "KeyV" && !e.repeat) {
         const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
-        if (w && me && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.06); setStamina(staminaRef.current); }
+        if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08); setStamina(staminaRef.current); }
       }
       if (e.code === "KeyB") guardRef.current = true;
     };
@@ -3119,7 +3126,7 @@ function SalarymanSimWorld() {
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} onClose={() => setSuitcaseOpen(false)} />}
-      <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.06); setStamina(staminaRef.current); } }} />
+      <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {encounter && (
         // an encounter plays like a scene: cinema bars close in, a title card, then the fight (user, Dec 17: "more dramatic")

@@ -143,6 +143,9 @@ export type Entity = {
   hostileTo?: string;
   /** Fights are staged encounters (user, Dec 17): the first time someone turns on the player they square up and talk first. */
   standoffDone?: boolean;
+  /** Breath spent fighting, 0 fresh to 1 spent (NPCs; the player spends hearts). */
+  wind?: number;
+  breatherTicks?: number;
   pendingStandoff?: boolean;
   /** Walking away to leave the floor (then removed). */
   leaving?: boolean;
