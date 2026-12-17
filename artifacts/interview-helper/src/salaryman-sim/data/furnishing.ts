@@ -1,5 +1,5 @@
 import type { SimProp } from "../engine/types";
-import { BACK, coreBlock } from "./core";
+import { BACK, CORE, CORE_Y1, coreBlock } from "./core";
 import { floorHasRadio, RADIO_SPOT } from "./radio-spot";
 
 /**
@@ -36,29 +36,30 @@ export function floorFurnishing(floorId: string): SimProp[] {
       out.push(p(`guest-sofa-b-${x}`, "seating", "sofa-north", x, 192));
       out.push(p(`guest-chair-${x}`, "seating", "chair-south", x + (x < 114 ? 6 : -6), 188));
     }
-    rug("rug-guest-w", "teal", 102, 188, 12, 14);
-    rug("rug-guest-e", "garnet", 126, 188, 12, 14);
+    rug("rug-guest-w", "teal", 102, 188, 6, 5);
+    rug("rug-guest-e", "garnet", 126, 188, 6, 5);
   }
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));
   // decor to break up the white floor: patterned rugs under the lounges and around the elevators, planters of greenery,
   // runners down the walkway and darker runners down the service walkways behind the shops
-  rug("rug-lounge-n", "garnet", 114, 69, 24, 10);
-  rug("rug-lounge-s", "plum", 114, 159, 24, 10);
-  rug("rug-core-n", "indigo", 114, 97, 32, 8);
-  rug("rug-core-s", "indigo", 114, 133, 32, 8);
-  rug("rug-service-w", "indigo", 40, 112, 5, 176);
-  rug("rug-service-e", "indigo", 188, 112, 5, 176);
-  rug("rug-south-hall", "indigo", 114, 205, 200, 4);
+  // the walkways and the ground round the elevators get their own paving (user, Dec 17): warm flagstone down the
+  // walkways and halls, a brass-edged terrazzo with an inlaid vine round the elevators
+  const pave = (id: string, kind: string, x: number, y: number, w: number, h: number) => out.push(p(id, "paving", `paving-${kind}-${w}x${h}`, x, y, false));
+  pave("pave-core", "core", Math.round((CORE.west.back + CORE.east.back) / 2), Math.round((CORE.y0 + CORE_Y1) / 2), CORE.east.back - CORE.west.back + 10, CORE_Y1 - CORE.y0 + 12);
+  pave("pave-walk-w", "walk", CORE.west.back - 4, 112, 6, 178);
+  pave("pave-walk-e", "walk", CORE.east.back + 4, 112, 6, 178);
+  pave("pave-service-w", "walk", 40, 112, 7, 178); // the service walkway between OUTER_X0 and BACK_X0 (tower-floors.ts)
+  pave("pave-service-e", "walk", 188, 112, 7, 178);
+  // rugs sit only under seating, at real area-rug sizes (user, Dec 17: "rugs are usually not that big")
+  rug("rug-lounge-n", "garnet", 114, 69, 9, 6);
+  rug("rug-lounge-s", "plum", 114, 159, 9, 6);
   for (const y of [52, 84, 120, 180, 196]) {
     out.push(p(`planter-w-${y}`, "planter", "planter-long", 99, y));
     out.push(p(`planter-e-${y}`, "planter", "planter-long", 129, y));
   }
-  rug("rug-runner-w", "garnet", 98, 112, 3, 170);
-  rug("rug-runner-e", "garnet", 130, 112, 3, 170);
-  rug("rug-corridor", "teal", 114, BACK.wall2 + 3, 30, 4);
-  rug("rug-lounge-mid-w", "amber", 95, 132, 8, 10);
-  rug("rug-lounge-mid-e", "plum", 133, 132, 8, 10);
+  rug("rug-lounge-mid-w", "amber", 95, 132, 5, 4);
+  rug("rug-lounge-mid-e", "plum", 133, 132, 5, 4);
   // floor lamps by the lounges and framed art along the north wall
   for (const [x, y] of [[100, 67], [128, 67], [100, 161], [128, 161]]) out.push(p(`lamp-${x}-${y}`, "lamp", "floorlamp", x, y));
   for (const [k, x] of [20, 60, 168, 208].entries()) out.push(p(`art-${x}`, "art", `wallart-${k % 4}`, x, BACK.wall2 + 1, false));

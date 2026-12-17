@@ -3792,5 +3792,13 @@
     "changes": [
       "SALARYMAN: Persian rugs, real imperfect floors"
     ]
+  },
+  {
+    "version": "v48.4",
+    "date": "2026-12-17",
+    "commitHash": "a61a567cea063e341179c1178fedcd488d858b55",
+    "changes": [
+      "SALARYMAN: red rugs, warm floors and light"
+    ]
   }
 ]

@@ -151,6 +151,48 @@ const RUG_COLORS: Record<string, [string, string, string]> = {
   amber: ["#8a5412", "#f2d38a", "#4a2c08"], indigo: ["#9a2a1c", "#e8c27a", "#3e0f0a"],
 };
 const rugCache = new Map<string, THREE.Texture>();
+const pavingCache = new Map<string, THREE.Texture>();
+/** Walkway flagstone (irregular warm stones, worn) and the terrazzo round the elevators (brass border, inlaid vine). */
+function pavingTexture(kind: string): THREE.Texture {
+  const hit = pavingCache.get(kind);
+  if (hit) return hit;
+  const S2 = 256;
+  const cv = document.createElement("canvas"); cv.width = S2; cv.height = S2;
+  const c = cv.getContext("2d")!;
+  let seed = kind === "core" ? 99 : 41;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  if (kind === "core") {
+    // warm oxblood terrazzo with brass chips, a brass border and a flowing vine inlay
+    c.fillStyle = "#6a2e24"; c.fillRect(0, 0, S2, S2);
+    for (let i = 0; i < 2600; i++) { const r = rnd(); c.fillStyle = r < 0.45 ? "#8a4a38" : r < 0.75 ? "#4a1d16" : r < 0.9 ? "#c9a25a" : "#e8d8b8"; c.fillRect(rnd() * S2, rnd() * S2, 1 + rnd() * 2, 1 + rnd() * 2); }
+    c.strokeStyle = "#c9a25a"; c.lineWidth = 3; c.strokeRect(5, 5, S2 - 10, S2 - 10); c.lineWidth = 1; c.strokeRect(11, 11, S2 - 22, S2 - 22);
+    c.strokeStyle = "#d8b56a"; c.lineWidth = 2; c.lineCap = "round";
+    for (let v = 0; v < 6; v++) {
+      let x = 30 + rnd() * 196, y = 30 + rnd() * 196, a = rnd() * Math.PI * 2;
+      c.beginPath(); c.moveTo(x, y);
+      for (let k = 0; k < 40; k++) { a += Math.sin(k * 0.35 + v) * 0.25; x = Math.max(18, Math.min(238, x + Math.cos(a) * 4)); y = Math.max(18, Math.min(238, y + Math.sin(a) * 4)); c.lineTo(x, y); if (k % 8 === 4) { c.stroke(); c.fillStyle = "#d8b56a"; c.beginPath(); c.ellipse(x, y, 4, 2, a + 1.2, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(x, y); } }
+      c.stroke();
+    }
+  } else {
+    // irregular warm flagstone: stones of different sizes and tones, dark mortar, worn soft in the middle
+    c.fillStyle = "#3a2a22"; c.fillRect(0, 0, S2, S2);
+    const tones = ["#a07a5a", "#8e6a4c", "#b08c68", "#97705a", "#7f5e46", "#a8845e"];
+    const cell = 32;
+    for (let gy = -1; gy < S2 / cell + 1; gy++) for (let gx = -1; gx < S2 / cell + 1; gx++) {
+      const ox = gx * cell + (gy % 2 ? cell / 2 : 0), oy = gy * cell;
+      const pts: Array<[number, number]> = [];
+      const n = 6 + Math.floor(rnd() * 3);
+      for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + rnd() * 0.3; const r = cell * (0.42 + rnd() * 0.14); pts.push([ox + cell / 2 + Math.cos(a) * r, oy + cell / 2 + Math.sin(a) * r * 0.95]); }
+      c.fillStyle = tones[Math.floor(rnd() * tones.length)];
+      for (const dx of [-S2, 0, S2]) for (const dy of [-S2, 0, S2]) { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x + dx, y + dy) : c.moveTo(x + dx, y + dy))); c.closePath(); c.fill(); }
+    }
+    for (let i = 0; i < 900; i++) { c.fillStyle = rnd() < 0.6 ? "rgba(0,0,0,0.12)" : "rgba(255,240,220,0.10)"; c.fillRect(rnd() * S2, rnd() * S2, 1 + rnd() * 2, 1); }
+  }
+  const t = new THREE.CanvasTexture(cv);
+  pavingCache.set(kind, t);
+  return t;
+}
+
 function rugTexture(color: string): THREE.Texture {
   const hit = rugCache.get(color);
   if (hit) return hit;
@@ -483,6 +525,22 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
       leaf.position.set(i * 0.95, 1.0 + (i & 1) * 0.2, 0);
       g.add(leaf);
     }
+  } else if (k.startsWith("paving-")) {
+    // paving (user, Dec 17): its own floor for the walkways and for the ground round the elevators
+    const m = /^paving-(\w+)-(\d+)x(\d+)$/.exec(k);
+    const kind = m?.[1] ?? "walk";
+    const [w, h] = m ? [Number(m[2]), Number(m[3])] : [6, 6];
+    const tex = pavingTexture(kind).clone();
+    tex.needsUpdate = true;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(kind === "core" ? 1 : w / 6, kind === "core" ? 1 : h / 6);
+    const pm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+    markFloor(pm);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pm);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = kind === "core" ? 0.014 : 0.01; // under the rugs, the core paving over the walkways
+    plane.receiveShadow = true;
+    g.add(plane);
   } else if (k.startsWith("inlay-")) {
     // a neon line set into the floor along the shop fronts
     const strip = box(0.25, 0.034, 200, mat(0x000000, k.endsWith("magenta") ? NEON.magenta : NEON.cyan, 1.3));
