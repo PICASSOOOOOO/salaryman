@@ -3664,5 +3664,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v46.8",
+    "date": "2026-12-17",
+    "commitHash": "f439f3ab6efc3a3ec40af72c61335a48ea74eba3",
+    "changes": [
+      "SALARYMAN: your suite gets a lit sign with the name you gave it"
+    ]
   }
 ]

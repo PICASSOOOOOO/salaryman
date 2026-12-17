@@ -92,6 +92,10 @@ type LobbyHudProps = {
   ownSlotId?: string;
   ownSuiteName?: string;
   onNameSuite?: (name: string) => void;
+  ownLogo?: { shape: string; fg: string; bg: string; glyph: string };
+  ownLogoImage?: string;
+  onRerollLogo?: () => void;
+  onUploadLogo?: (dataUrl: string) => void;
   rentable?: Array<{ id: string; floorId: string; sizeSqM: number; rentFiatPerDay: number; buyPriceFiat: number }>;
   onBuySuite?: (slotId: string) => void;
   /** A SHADOW SPACE agent meets you at the suite and lets you look around for ten minutes. */
@@ -371,6 +375,10 @@ export function LobbyHud({
   ownSlotId,
   ownSuiteName,
   onNameSuite,
+  ownLogo,
+  ownLogoImage,
+  onRerollLogo,
+  onUploadLogo,
   rentable = [],
   onBuySuite,
   onTourSuite,
@@ -531,7 +539,7 @@ export function LobbyHud({
             </div>
           )}
           {panel.type === "jobs" && <JobsPanel active={activeJob} onTake={onTakeJob} onCollect={onCollectJob} />}
-          {panel.type === "directory" && <DirectoryPanel here={currentFloorId} onGo={onGoTo} />}
+          {panel.type === "directory" && <DirectoryPanel here={currentFloorId} onGo={onGoTo} own={ownSlotId ? { floorId: ownSlotId.slice(0, 2), name: ownSuiteName ?? "YOUR SUITE" } : undefined} />}
           {panel.type === "radio" && <RadioPanel on={radioOn} onToggle={onToggleRadio} />}
           {panel.type === "realestate" && (
             <div className="space-y-2" data-testid="panel-realestate">
@@ -569,6 +577,28 @@ export function LobbyHud({
                     <label className="block text-[11px] text-[#e8cfa0]" htmlFor="suite-name">NAME OVER THE DOOR</label>
                     <input id="suite-name" name="suite-name" defaultValue={ownSuiteName ?? ""} maxLength={24} placeholder="E.G. PICASSO AI" data-testid="input-suite-name" className="w-full border border-[#ffb347] px-2 py-1 font-mono text-xs uppercase text-[#ffb347] outline-none" style={{ background: "#000" }} />
                     <InlineAction testId="button-name-suite" onClick={() => { const el = document.getElementById("suite-name") as HTMLInputElement | null; onNameSuite?.(el?.value ?? ""); }}>SAVE NAME</InlineAction>
+                    <div className="flex items-center gap-2 pt-1 text-[11px] text-[#e8cfa0]">
+                      <span>LOGO</span>
+                      {ownLogoImage ? <img src={ownLogoImage} alt="" className="h-8 w-8 object-cover" /> : ownLogo && (
+                        <span className="inline-flex h-8 w-8 items-center justify-center text-sm" style={{ background: ownLogo.bg, border: `2px solid ${ownLogo.fg}`, color: ownLogo.fg, borderRadius: ownLogo.shape === "circle" || ownLogo.shape === "ring" ? "50%" : 2 }}>{ownLogo.glyph}</span>
+                      )}
+                    </div>
+                    <InlineAction testId="button-logo-generate" onClick={() => onRerollLogo?.()}>GENERATE A NEW LOGO</InlineAction>
+                    <label className="block cursor-pointer px-2 py-1 text-center text-[11px] tracking-[0.12em]" style={{ background: "#000", border: "1px solid #ffb347", color: "#ffb347" }} data-testid="button-logo-upload">
+                      UPLOAD YOUR OWN LOGO
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => {
+                        const f = e.currentTarget.files?.[0]; if (!f) return;
+                        const img = new Image(); const url = URL.createObjectURL(f);
+                        img.onload = () => {
+                          // shrink to 64 px so it fits with the save
+                          const c = document.createElement("canvas"); c.width = c.height = 64;
+                          const g = c.getContext("2d")!; const s0 = Math.min(img.width, img.height);
+                          g.drawImage(img, (img.width - s0) / 2, (img.height - s0) / 2, s0, s0, 0, 0, 64, 64);
+                          URL.revokeObjectURL(url); onUploadLogo?.(c.toDataURL("image/webp", 0.85));
+                        };
+                        img.src = url;
+                      }} />
+                    </label>
                   </form>
                 ) : !s ? <p className="text-xs">{suiteLabel ? `YOU ALREADY HOLD ${suiteLabel}` : "THIS SUITE IS TAKEN"}</p> : (
                   <>

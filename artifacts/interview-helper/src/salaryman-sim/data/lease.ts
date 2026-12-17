@@ -1,3 +1,4 @@
+import { okImage, parseLogo, type DrawnLogo } from "./player-brand";
 /**
  * Renting a suite from Pablo Corp Real Estate. Rules, from the tower notes:
  * every floor has eight suites; only vacant ones can be rented; rent is charged in FIAT,
@@ -22,7 +23,7 @@ const LOBBY_SLOTS: TowerUnitSlot[] = Array.from({ length: suitesFor(PLATE.lobbyE
 export const EVICT_AFTER_DAYS = 3;
 const HOUR_MS = 3600 * 1000;
 
-export type Lease = { slotId: string; startedAt: number; paidThrough: number; arrears: number; /** Bought outright: no rent. */ owned?: boolean; /** what the holder named it: shown over the door */ name?: string };
+export type Lease = { slotId: string; startedAt: number; paidThrough: number; arrears: number; /** Bought outright: no rent. */ owned?: boolean; /** what the holder named it: shown over the door */ name?: string; /** its logo: drawn in code, or an uploaded image */ logo?: DrawnLogo; logoImage?: string };
 
 export function slotById(slotId: string): TowerUnitSlot | undefined {
   return SHADOW_TOWER.slots.find((s) => s.id === slotId) ?? LOBBY_SLOTS.find((s) => s.id === slotId);
@@ -87,7 +88,7 @@ export function parseLease(raw: unknown): Lease | null {
   const l = raw as Partial<Lease> | null;
   if (!l || typeof l.slotId !== "string" || !slotById(l.slotId)) return null;
   const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
-  return { slotId: l.slotId, startedAt: n(l.startedAt, Date.now()), paidThrough: n(l.paidThrough, Date.now()), arrears: Math.max(0, n(l.arrears, 0)), ...(l.owned === true ? { owned: true } : {}), ...(typeof l.name === "string" && l.name.trim() ? { name: suiteName(l.name) } : {}) };
+  return { slotId: l.slotId, startedAt: n(l.startedAt, Date.now()), paidThrough: n(l.paidThrough, Date.now()), arrears: Math.max(0, n(l.arrears, 0)), ...(l.owned === true ? { owned: true } : {}), ...(typeof l.name === "string" && l.name.trim() ? { name: suiteName(l.name) } : {}), ...(parseLogo(l.logo) ? { logo: parseLogo(l.logo) } : {}), ...(okImage(l.logoImage) ? { logoImage: l.logoImage } : {}) };
 }
 
 /** Buy a vacant suite outright: the full price from cash then bank, never into debt. No rent after that. */

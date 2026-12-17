@@ -820,7 +820,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     beacon.append(beaconText, beaconArrow);
     host.appendChild(beacon);
     const ownSignEl = document.createElement("div");
-    ownSignEl.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;padding:3px 9px;background:#05060a;border:1.5px solid #ffb347;border-radius:3px;font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:#ffb347;box-shadow:0 0 12px #ffb34766;will-change:transform";
+    ownSignEl.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;gap:6px;padding:3px 8px 3px 4px;background:#05060a;border:1.5px solid #ffb347;border-radius:3px;font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:#ffb347;box-shadow:0 0 12px #ffb34766;will-change:transform";
     host.appendChild(ownSignEl);
     const SHAPE_CSS: Record<string, string> = { circle: "border-radius:50%", ring: "border-radius:50%;background:transparent!important", diamond: "transform:rotate(45deg) scale(.8)", hex: "clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)", square: "border-radius:2px", triangle: "clip-path:polygon(50% 0,100% 100%,0 100%)" };
     const signTag = (id: string, key: string) => {
@@ -1478,7 +1478,24 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           if (os) {
             tagV.set(os.x + 0.5, 3.9, os.y + 0.5).project(camera);
             const on = tagV.z < 1 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1 && Math.hypot(os.x - camC.x, os.y - camC.z) < 70;
-            ownSignEl.textContent = `★ ${os.name}`;
+            const key = `${os.name}|${os.image ? os.image.length : ""}|${os.logo.shape}${os.logo.fg}${os.logo.bg}${os.logo.glyph}`;
+            if (ownSignEl.dataset.key !== key) {
+              // same build as the shops' signs: the logo mark, then the name, in the logo's colour
+              ownSignEl.dataset.key = key;
+              ownSignEl.replaceChildren();
+              const lg = os.logo;
+              ownSignEl.style.borderColor = lg.fg; ownSignEl.style.color = lg.fg; ownSignEl.style.boxShadow = `0 0 10px ${lg.fg}55`;
+              if (os.image) {
+                const im = document.createElement("img"); im.src = os.image; im.alt = ""; im.style.cssText = "width:18px;height:18px;object-fit:cover;border-radius:2px";
+                ownSignEl.appendChild(im);
+              } else {
+                const mark = document.createElement("span");
+                mark.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:${lg.bg};border:1.5px solid ${lg.fg};color:${lg.fg};font-size:10px;${SHAPE_CSS[lg.shape] ?? ""}`;
+                const g = document.createElement("span"); g.textContent = lg.glyph; if (lg.shape === "diamond") g.style.transform = "rotate(-45deg)";
+                mark.appendChild(g); ownSignEl.appendChild(mark);
+              }
+              const nm = document.createElement("span"); nm.textContent = os.name; ownSignEl.appendChild(nm);
+            }
             ownSignEl.style.display = on ? "flex" : "none";
             if (on) ownSignEl.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-50%) scale(${sc})`;
           } else ownSignEl.style.display = "none";

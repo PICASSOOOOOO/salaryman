@@ -75,7 +75,7 @@ import { pieceToProp, placePiece, refundFiat, type Piece } from "./data/build";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
-import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
+import { monthlyRent, suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
@@ -89,6 +89,7 @@ import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
+import { generateLogo, okImage, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
 import { brandOf } from "./data/brands";
@@ -193,7 +194,8 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
       const lobbyShop = lm ? LOBBY_SHOPS.find((l) => l.index === Number(lm[1])) : undefined;
       const business = lobbyShop ?? (m ? SHADOW_TOWER.businesses.find((b) => b.slotId === m[1]) : undefined);
       const signSlot = m ? m[1] : lm ? `01-${String(Number(lm[1]) + 1).padStart(2, "0")}` : null;
-      label = business ? business.name.toUpperCase() : ownSuite && signSlot === ownSuite.slotId ? (ownSuite.name ?? "YOUR SUITE") : "VACANT";
+      const vacantSlot = signSlot ? slotById(signSlot) : undefined;
+      label = business ? business.name.toUpperCase() : ownSuite && signSlot === ownSuite.slotId ? (ownSuite.name ?? "YOUR SUITE") : vacantSlot ? `FOR RENT · ƒ${monthlyRent(vacantSlot).toLocaleString()}/MONTH` : "FOR RENT";
       reach = 4;
     }
     if (!label) continue;
@@ -602,7 +604,8 @@ export default function SalarymanSimWidget() {
     if (!lease || lease.slotId.slice(0, 2) !== floorId || !floor) return null;
     const doors = floor.props.filter((p) => p.id.startsWith(`slide-${lease.slotId}-`));
     if (!doors.length) return null;
-    return { x: Math.round(doors.reduce((a, d) => a + d.x, 0) / doors.length), y: Math.round(doors.reduce((a, d) => a + d.y, 0) / doors.length), name: lease.name ?? "YOUR SUITE" };
+    const name = lease.name ?? "YOUR SUITE";
+    return { x: Math.round(doors.reduce((a, d) => a + d.x, 0) / doors.length), y: Math.round(doors.reduce((a, d) => a + d.y, 0) / doors.length), name, logo: lease.logo ?? generateLogo(name), image: lease.logoImage };
   }, [lease, floorId, floor]);
   const [job, setJob] = useState<ActiveJob | null>(saved?.job ?? null);
   const jobRef = useRef<ActiveJob | null>(null);
@@ -2400,6 +2403,10 @@ export default function SalarymanSimWidget() {
         suiteLabel={lease ? `SUITE ${lease.slotId}${lease.name ? ` · ${lease.name}` : ""} · ${lease.owned ? (plan?.mortgageSlot === lease.slotId ? "MORTGAGED" : "OWNED") : `ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY`}${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         ownSlotId={lease?.slotId}
         ownSuiteName={lease?.name}
+        ownLogo={lease ? (lease.logo ?? generateLogo(lease.name ?? "YOUR SUITE")) : undefined}
+        ownLogoImage={lease?.logoImage}
+        onRerollLogo={() => setLease((l) => (l ? { ...l, logo: generateLogo(l.name ?? "YOUR SUITE", 1 + Math.floor(Math.random() * 9999)), logoImage: undefined } : l))}
+        onUploadLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
         onNameSuite={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }) } : l)); sfx.click(); flash(n ? `SUITE NAMED · ${n}` : "NAME CLEARED"); }}
         rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
         onBuySuite={buySuiteNow}
