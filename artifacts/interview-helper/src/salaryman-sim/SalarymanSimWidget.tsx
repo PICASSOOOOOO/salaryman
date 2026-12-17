@@ -72,6 +72,7 @@ import { hush, moodFor, murmur, voiceFor } from "./audio/murmur";
 import { STATION, radioLoudness, radioMuffle } from "./data/radio";
 import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
+import { migratePlate } from "./data/plate-cuts";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
@@ -240,6 +241,7 @@ export default function SalarymanSimWidget() {
 function SalarymanSimWorld() {
   // a saved game resumes where the money, debt, plan and stamina left off (plan misses are charged for the time away)
   const [saved] = useState(() => {
+    migratePlate(); // floors 5% smaller (Dec 17): move saved spots onto the new plate, once
     const g = loadSave();
     if (!g) return null;
     const ticked = tickPlan(g.plan, Date.now());

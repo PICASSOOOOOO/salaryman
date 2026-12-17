@@ -3800,5 +3800,13 @@
     "changes": [
       "SALARYMAN: red rugs, warm floors and light"
     ]
+  },
+  {
+    "version": "v48.5",
+    "date": "2026-12-17",
+    "commitHash": "e2a147f9b4015ce135ea49da1676716b3b5d6b39",
+    "changes": [
+      "SALARYMAN: real-size rugs, flagstone walkways, terrazzo round the elevators"
+    ]
   }
 ]

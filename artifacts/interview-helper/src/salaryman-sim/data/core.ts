@@ -1,3 +1,4 @@
+import { X, Y } from "./plate-cuts";
 /**
  * The building core: real rooms taking real floor tiles, stacked at the same spot on every floor.
  * Nothing is drawn that does not fit. The shafts, stairwells, restrooms, storage and the two
@@ -10,10 +11,10 @@
  * back. Blocks share their walls; a block's "front" wall is the one on the aisle.
  */
 export const CORE = {
-  y0: 105,
+  y0: Y(105),
   pitch: 6,
-  west: { back: 102, front: 107 },
-  east: { front: 122, back: 127 },
+  west: { back: X(102), front: X(107) },
+  east: { front: X(122), back: X(127) },
 } as const;
 export const CORE_Y1 = CORE.y0 + 3 * CORE.pitch;
 
@@ -32,19 +33,19 @@ export type CoreBlock = {
 
 /** The back strip: rooms against the north wall, doors opening south onto the back corridor. */
 // half the size it was (user, Dec 16): shallow rooms, a short narrow corridor, centered; the back corners are suites
-export const BACK = { wall1: 11, wall2: 18, corridorY0: 12, corridorY1: 17, openX0: 108, openX1: 120, x0: 57, x1: 171 } as const;
+export const BACK = { wall1: Y(11), wall2: Y(18), corridorY0: Y(12), corridorY1: Y(17), openX0: X(108), openX1: X(120), x0: X(57), x1: X(171) } as const;
 // left to right, as on the approved plan: STAIRS · SERVICE ELEV 1 · HOMMES · FEMMES · SERVICE ELEV 2 · STAIRS
 // (the risers and a storeroom fill the gaps between them, behind keycard doors)
 const BACK_ROOMS: Array<[string, CoreKind, "n" | "s", number, number, boolean]> = [
-  ["stairwell-1", "stairwell", "n", 57, 73, false],
-  ["power-riser", "power_riser", "n", 73, 77, true],
-  ["service-elevator", "service_elevator", "n", 77, 95, true],
-  ["restroom-n", "restroom", "n", 95, 112, false],
-  ["storage-n", "storage", "n", 112, 119, true],
-  ["restroom-s", "restroom", "s", 119, 136, false],
-  ["service-elevator-2", "service_elevator", "s", 136, 154, true],
-  ["water-riser", "water_riser", "s", 154, 157, true],
-  ["stairwell-2", "stairwell", "s", 157, 171, false],
+  ["stairwell-1", "stairwell", "n", X(57), X(73), false],
+  ["power-riser", "power_riser", "n", X(73), X(77), true],
+  ["service-elevator", "service_elevator", "n", X(77), X(95), true],
+  ["restroom-n", "restroom", "n", X(95), X(112), false],
+  ["storage-n", "storage", "n", X(112), X(119), true],
+  ["restroom-s", "restroom", "s", X(119), X(136), false],
+  ["service-elevator-2", "service_elevator", "s", X(136), X(154), true],
+  ["water-riser", "water_riser", "s", X(154), X(157), true],
+  ["stairwell-2", "stairwell", "s", X(157), X(171), false],
 ];
 
 /** Elevator banks: side "n" is the west bank (doors face east), side "s" the east bank (doors face west). */

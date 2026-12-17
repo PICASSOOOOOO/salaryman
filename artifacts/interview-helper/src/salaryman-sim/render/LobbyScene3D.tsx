@@ -634,7 +634,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   // walkway-wall machines face into the room; machines on the elevator banks face out to the ring walkway
   if (/^(atm|vending|payphone)/.test(k)) {
     const coreSide = o.x > 81 && o.x < 149;
-    g.rotation.y = coreSide ? (o.x < 114 ? -Math.PI / 2 : Math.PI / 2) : o.x < 114 ? Math.PI / 2 : -Math.PI / 2;
+    g.rotation.y = coreSide ? (o.x < 109 ? -Math.PI / 2 : Math.PI / 2) : o.x < 109 ? Math.PI / 2 : -Math.PI / 2;
     // an explicit facing in the sprite name wins (machines placed inside a room, e.g. the clinic waiting room)
     const f = /-(n|s|e|w)$/.exec(k)?.[1];
     if (f) g.rotation.y = f === "s" ? 0 : f === "n" ? Math.PI : f === "e" ? Math.PI / 2 : -Math.PI / 2;

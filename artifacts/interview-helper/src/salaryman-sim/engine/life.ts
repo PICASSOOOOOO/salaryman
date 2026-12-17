@@ -1,3 +1,4 @@
+import { X, Y } from "../data/plate-cuts";
 /**
  * Puts tower life (data/tower-life.ts) into a live world: crew behind their counters, shift changes walking
  * to and from the elevators, tired crew sitting down on breaks, off-duty people resting in the lounges,
@@ -152,8 +153,8 @@ function sendHome(e: Entity, spots: LifeSpots): void {
 
 /** The fixed spots on the shared plate (lobby): elevator aisle, the service elevator, lounge seats. */
 export function lifeSpots(world: World, shops: Array<{ businessId: string; x: number; y: number }>): LifeSpots {
-  const elevators = nearestWalkable(world, 114, 114, 8) ?? { x: world.floor.spawn.x, y: world.floor.spawn.y };
-  const service = nearestWalkable(world, 86, 15, 8) ?? elevators;
+  const elevators = nearestWalkable(world, X(114), Y(114), 8) ?? { x: world.floor.spawn.x, y: world.floor.spawn.y };
+  const service = nearestWalkable(world, X(86), Y(15), 8) ?? elevators;
   const lounge: Array<{ x: number; y: number }> = [];
   for (const s of world.floor.seats.values()) {
     if (s.kind !== "rest") continue;
@@ -168,7 +169,7 @@ export function lifeSpots(world: World, shops: Array<{ businessId: string; x: nu
 /** People at home on a residential floor: whoever lives in each home and is awake and off work is inside it. */
 export function syncHomeLife(world: World, homes: readonly HomeSuite[], now: Date): number {
   const hour = now.getHours();
-  const elevators = nearestWalkable(world, 114, 114, 8) ?? { x: world.floor.spawn.x, y: world.floor.spawn.y };
+  const elevators = nearestWalkable(world, X(114), Y(114), 8) ?? { x: world.floor.spawn.x, y: world.floor.spawn.y };
   const wanted = new Set<string>();
   const homeSpots = new Map(homes.map((home) => [home.householdId, home.spots.map((p) => nearestWalkable(world, p.x, p.y, 3)).filter((p): p is { x: number; y: number } => !!p)]));
   const apartments = homes.filter((home) => HOUSEHOLDS.find((x) => x.id === home.householdId)?.kind !== "hotel" && HOUSEHOLDS.find((x) => x.id === home.householdId)?.kind !== "dorm");
