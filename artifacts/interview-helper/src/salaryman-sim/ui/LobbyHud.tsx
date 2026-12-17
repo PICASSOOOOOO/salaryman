@@ -23,7 +23,7 @@ import type { Expression } from "../data/portraits";
 import type { StatKey, Stats } from "../data/stats";
 import { DialogueScene } from "./DialogueScene";
 import { IV_FIAT, IV_SECONDS, MEDICINE } from "../data/medicine";
-import { tradeFor } from "../data/trades";
+import { tradeFor, VEND_KING_STOCK } from "../data/trades";
 import { CITY_KEY, cityName, lockdownLines } from "../data/city";
 import type { TowerBasement, TowerFloor } from "../engine/types";
 
@@ -44,13 +44,7 @@ export type LobbyPanel =
   | { type: "street"; title: string }
   | { type: "payphone"; title: string };
 
-const VENDING_ITEMS = [
-  { id: "water", label: "Water", price: 20 },
-  { id: "tea", label: "Tea", price: 30 },
-  { id: "snack", label: "Snack", price: 40 },
-  { id: "juice", label: "Juice", price: 40 },
-  { id: "soda", label: "Soda", price: 30 },
-] as const;
+const VENDING_ITEMS = VEND_KING_STOCK.map((v) => ({ id: v.name, label: v.name, price: v.price }));
 
 type LobbyHudProps = {
   radarPois?: readonly RadarPoi[];

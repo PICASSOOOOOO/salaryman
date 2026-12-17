@@ -56,7 +56,7 @@ import { meets } from "./data/stats";
 import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, startStats, type Origin } from "./data/origins";
 import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
 import { CONSUMABLE_REGEN, RUSH, regenQuarters, type Regen } from "./data/effects";
-import { tradeFor, tradeItem } from "./data/trades";
+import { tradeFor, tradeItem, VEND_KING_STOCK } from "./data/trades";
 import { deskFace, frontDesk } from "./data/front-desk";
 import { accrueCard, BANK_KEY, cardOffer, cardRoom, COLLATERAL_VALUE, loadBank, loanLimit, securedApr, type BankState } from "./data/banking";
 import { BankPanel } from "./ui/BankPanel";
@@ -174,6 +174,7 @@ function realTime(): string {
   return new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
+const DRINK_KEYS = new Set(["WATER BOTTLE", "SIP", "TEA", "CALM", "SODA", "JUICE", "BEER", "WHISKEY", "COFFEE", "ESPRESSO", "ELECTROLYTES"]);
 const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "VEND KING", payphone: "PAYPHONE", lift: "ELEVATORS" };
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
 const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP" };
@@ -1951,7 +1952,7 @@ function SalarymanSimWorld() {
     if (kind === "regen") {
       const r = CONSUMABLE_REGEN[arg];
       if (r) startRegen(r);
-      if (/WATER|TEA|SODA|JUICE|BEER|COFFEE|ESPRESSO|MATCHA|WHISKEY/.test(name)) bodyRef.current.lastDrinkAt = Date.now(); else bodyRef.current.lastMealAt = Date.now();
+      if (DRINK_KEYS.has(arg)) bodyRef.current.lastDrinkAt = Date.now(); else bodyRef.current.lastMealAt = Date.now();
       applyRush(arg);
       sfx.rest();
       flash(`${name} · ${it.note}`);
@@ -2419,7 +2420,7 @@ function SalarymanSimWorld() {
     if (moneyRef.current.cash < price) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
     sfx.coin();
     setCashFiat((balance) => balance - price);
-    const name = itemId === "water" ? "WATER BOTTLE" : itemId.toUpperCase();
+    const name = VEND_KING_STOCK.find((v) => v.name === itemId)?.name ?? itemId;
     // straight into an empty hand if there is one (tap it to use it), otherwise into the SUITCASE
     const pk = pocketRef.current;
     if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: name } : { ...pk, secondary: name }); flash(`${name} · IN HAND · TAP IT TO USE`); return; }

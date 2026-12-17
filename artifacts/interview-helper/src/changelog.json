@@ -3752,5 +3752,13 @@
     "changes": [
       "SALARYMAN: deep shelves for food and drink, JUICE, soda and juice in VEND KING"
     ]
+  },
+  {
+    "version": "v47.9",
+    "date": "2026-12-17",
+    "commitHash": "44259eba4142017f154fb4a0a6c3d928d0e01b04",
+    "changes": [
+      "SALARYMAN: food and drink prices x10"
+    ]
   }
 ]
