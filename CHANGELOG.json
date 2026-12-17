@@ -3856,5 +3856,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v49.2",
+    "date": "2026-12-17",
+    "commitHash": "825d023291c2b00a384ac0e6510e8fcb8f04ecde",
+    "changes": [
+      "SALARYMAN: shop prices follow standing with the citizens"
+    ]
   }
 ]

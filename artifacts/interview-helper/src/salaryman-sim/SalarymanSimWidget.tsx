@@ -76,7 +76,7 @@ import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
-import { STANDING_EVENTS, YAKUZA_JOB_PAY, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
+import { STANDING_EVENTS, YAKUZA_JOB_PAY, aprFactor, securityTrust, priceFactor, shopPrice, enforcerEveryMs, labelOf, loadStanding, protectionFee, saveStanding, shift as shiftStanding, yakuzaTarget, type Standing } from "./data/standing";
 import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
@@ -347,6 +347,8 @@ function SalarymanSimWorld() {
   const standingRef = useRef(standing);
   useEffect(() => { standingRef.current = standing; saveStanding(standing); }, [standing]);
   const moveStanding = useCallback((d: Partial<Standing>) => setStanding((s) => shiftStanding(s, d)), []);
+  // the bank is the suits: the rate you are offered follows your standing with them
+  const aprNow = (score: number) => Math.round(aprBpsFromScore(score) * aprFactor(standingRef.current.suits));
   originRef.current = origin;
   // skill points from levels go into the body (stats) or the file cabinet (industry folders); saved on this device
   const [skillFile, setSkillFile] = useState<SkillFile>(() => loadFile());
@@ -533,7 +535,7 @@ function SalarymanSimWorld() {
     if (reply.action === "deal" && reply.term) {
       // a collector's deal beats the ATM: 20% off the bank's rate, half off if you haggled
       const cut = current.node === "haggle" ? 0.5 : 0.8;
-      const next = enrollPlan(moneyRef.current.debt, Math.round(aprBpsFromScore(creditRef.current) * cut), reply.term, Date.now());
+      const next = enrollPlan(moneyRef.current.debt, Math.round(aprNow(creditRef.current) * cut), reply.term, Date.now());
       if (next) { setDebtFiat(0); setPlan(next); sfx.pay(); flash(`PLAN SET · ${reply.term} × ƒ${next.installment} · PAY AT ANY ATM`); }
       collectorBackAt.current = Date.now() + 3600e3;
       sendCollectorAway(worldRef.current);
@@ -587,7 +589,7 @@ function SalarymanSimWorld() {
       const st = statsRef.current;
       const amount = Number(current.vars.pick ?? 0);
       let verdict: string;
-      if (reply.action === "talkout" && Math.random() < talkOdds(st.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0)) {
+      if (reply.action === "talkout" && Math.random() < talkOdds(st.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0) * securityTrust(standingRef.current.suits)) {
         saveRecord({ ...rec, talkedOut: rec.talkedOut + 1 });
         verdict = "Hm. Crowded lobby, people bump. Fine. But I know your face now.";
       } else {
@@ -912,7 +914,7 @@ function SalarymanSimWorld() {
         const cut = Math.max(0, Math.round(pabloBooks(dayOf(Date.now())).netProfit / 24));
         if (cut > 0) { setBankFiat((value) => value + cut); tagFiat("house", cut); window.setTimeout(() => flash(`PABLO CORP PROFIT · +ƒ${cut}`), 2500); }
       }
-      setDebtFiat((value) => accrueInterest(value, aprBpsFromScore(creditRef.current)));
+      setDebtFiat((value) => accrueInterest(value, aprNow(creditRef.current)));
       // in debt the credit score slips a few points every hour; clear of debt it slowly recovers
       // credit, hour by hour: open debt with no plan sinks it fast; a plan being paid slows the fall to a trickle;
       // debt-free, it slowly recovers
@@ -1674,7 +1676,7 @@ function SalarymanSimWorld() {
     for (const it of items) { const i = have.indexOf(it); if (i >= 0) { pledge.push(it); have.splice(i, 1); } }
     const pv = pledge.reduce((s, n) => s + (COLLATERAL_VALUE[n] ?? 0), 0);
     if (amount > loanLimit(creditRef.current, pv)) { sfx.deny(); flash("OVER YOUR LIMIT"); return; }
-    const p = enrollPlan(amount, securedApr(aprBpsFromScore(creditRef.current), pv), term, Date.now());
+    const p = enrollPlan(amount, securedApr(aprNow(creditRef.current), pv), term, Date.now());
     if (!p) return;
     setPlan({ ...p, loan: true });
     setBag(have);
@@ -2213,7 +2215,7 @@ function SalarymanSimWorld() {
   }, [flash]);
   /** The collector's numbers: his street deal (20% off the bank's rate) and the haggled one (half). */
   const collectorVars = useCallback(() => {
-    const d = moneyRef.current.debt, apr = aprBpsFromScore(creditRef.current);
+    const d = moneyRef.current.debt, apr = aprNow(creditRef.current);
     const line = (t: number, cut: number) => { const q = quotePlan(d, Math.round(apr * cut), t); return `${t} × ƒ${q.installment} · TOTAL ƒ${q.total.toFixed(2)}`; };
     return { portrait: "Collector", debt: d.toFixed(2), d4: line(4, 0.8), d8: line(8, 0.8), d12: line(12, 0.8), h4: line(4, 0.5), h8: line(8, 0.5), h12: line(12, 0.5) };
   }, []);
@@ -2550,7 +2552,7 @@ function SalarymanSimWorld() {
 
   const enrollInPlan = useCallback((term: number) => {
     const m = moneyRef.current;
-    const next = enrollPlan(m.debt, aprBpsFromScore(creditRef.current), term, Date.now());
+    const next = enrollPlan(m.debt, aprNow(creditRef.current), term, Date.now());
     if (!next) return;
     setDebtFiat(0);
     setPlan(next);
@@ -2771,7 +2773,7 @@ function SalarymanSimWorld() {
         debtFiat={debtFiat}
         onPayDebt={payDebt}
         plan={plan}
-        planQuotes={PLAN_TERMS.map((t) => quotePlan(debtFiat, aprBpsFromScore(creditScore), t))}
+        planQuotes={PLAN_TERMS.map((t) => quotePlan(debtFiat, aprNow(creditScore), t))}
         onEnrollPlan={enrollInPlan}
         onPayInstallment={payInstallment}
         viewQuarter={viewQuarter}
@@ -2808,7 +2810,7 @@ function SalarymanSimWorld() {
         shelfCount={(shop, item, price) => onShelf(shelves, shop, item, price, isConsumable(tradeFor(shop).stock.find((x) => x.name === item) ?? {}))}
         nextDeliveryMin={minutesToDelivery(shelves, Date.now())}
         onGoTo={(n) => { goTo(n); closePanel(); }}
-        aprBps={aprBpsFromScore(creditScore)}
+        aprBps={aprNow(creditScore)}
         onMortgage={(id, term) => {
           // buy with a Banco Ombra mortgage: 20% down now, the rest monthly at your credit's APR
           if (!mayLease(id)) return;
@@ -2818,7 +2820,7 @@ function SalarymanSimWorld() {
           const down = mortgageDown(sl);
           const m = moneyRef.current;
           if (m.cash + m.bank < down) { sfx.deny(); flash(`THE DOWN PAYMENT IS ƒ${down.toLocaleString()}`); return; }
-          const p0 = enrollPlan(sl.buyPriceFiat - down, aprBpsFromScore(creditRef.current), term, Date.now());
+          const p0 = enrollPlan(sl.buyPriceFiat - down, aprNow(creditRef.current), term, Date.now());
           if (!p0) return;
           const split = splitCharge(down, m.cash, m.bank);
           setCashFiat(m.cash - split.fromCash); setBankFiat(m.bank - split.fromBank);
@@ -2838,7 +2840,7 @@ function SalarymanSimWorld() {
           flash(sl.floorId === floorId ? `WAYPOINT · SUITE ${id}` : `WAYPOINT · SUITE ${id} · FLOOR ${sl.floorId} (TAKE THE ELEVATOR)`);
         }}
         onOpenListing={(id) => { panelRef.current = { type: "forrent", title: `FOR RENT · SUITE ${id}`, slotId: id }; setPanel(panelRef.current); }}
-        bankPanel={<BankPanel credit={creditScore} aprBps={aprBpsFromScore(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} ledger={fiatLedger} devTokens={devAvail} onDevTokensOpen={refreshDev} onBringDevTokens={bringDev} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
+        bankPanel={<BankPanel credit={creditScore} aprBps={aprNow(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} ledger={fiatLedger} devTokens={devAvail} onDevTokensOpen={refreshDev} onBringDevTokens={bringDev} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} onClose={() => setSuitcaseOpen(false)} />}

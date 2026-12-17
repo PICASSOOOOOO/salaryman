@@ -68,3 +68,13 @@ export function priceFactor(citizens: number): number {
   return l === "ALLY" ? 0.8 : l === "FRIENDLY" ? 0.9 : l === "WARY" ? 1.15 : l === "ENEMY" ? 1.4 : 1;
 }
 export const shopPrice = (price: number, citizens: number) => Math.max(1, Math.round(price * priceFactor(citizens)));
+/** The bank is the suits: their standing moves the rate you are offered. */
+export function aprFactor(suits: number): number {
+  const l = labelOf(suits);
+  return l === "ALLY" ? 0.8 : l === "FRIENDLY" ? 0.9 : l === "WARY" ? 1.15 : l === "ENEMY" ? 1.35 : 1;
+}
+/** Security answers to the suits: the less the suits trust you, the harder it is to talk your way out. */
+export function securityTrust(suits: number): number {
+  const l = labelOf(suits);
+  return l === "ALLY" ? 1.2 : l === "FRIENDLY" ? 1.1 : l === "WARY" ? 0.8 : l === "ENEMY" ? 0.55 : 1;
+}
