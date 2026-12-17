@@ -4088,5 +4088,14 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v52.1",
+    "date": "2026-12-17",
+    "commitHash": "b4eea1bed6627628840bacba9602b0c39b7bc8a7",
+    "changes": [
+      "Badge turns BETA automatically at v100; ALPHA until then",
+      "docs: stay in ALPHA until the user calls BETA"
+    ]
   }
 ]

@@ -168,11 +168,22 @@
 
   .home-header-actions {
     flex: 0 0 auto;
-    gap: 0.3rem;
+    gap: 0.2rem;
+  }
+
+  .home-header > a:first-child,
+  .home-header .app-brand {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .home-header .app-powered-by {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .home-header .start-work-control {
-    gap: 0.3rem;
+    gap: 0.2rem;
   }
 
   .home-header .start-work-control > button,
@@ -180,11 +191,11 @@
   .home-header .start-work-login {
     position: relative;
     display: inline-flex;
-    width: 1.9rem;
-    min-width: 1.9rem;
-    height: 1.9rem;
-    min-height: 1.9rem;
-    flex: 0 0 1.9rem;
+    width: 1.75rem;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    min-height: 1.75rem;
+    flex: 0 0 1.75rem;
     align-items: center;
     justify-content: center;
     padding: 0;

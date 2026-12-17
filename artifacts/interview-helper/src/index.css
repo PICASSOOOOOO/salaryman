@@ -2848,18 +2848,18 @@ body.workspace-light .salaryman-sim {
 /* One shape for every header control on phones: same small square, border, corners, icon size. */
 @media (max-width: 767px) {
   .mobile-app-nav-top .start-work-control {
-    gap: 0.3rem;
+    gap: 0.2rem;
   }
 
   .mobile-app-nav-top .start-work-control > button,
   .mobile-app-nav-top .start-work-control > a {
     position: relative;
     display: inline-flex !important;
-    width: 1.9rem !important;
-    min-width: 1.9rem !important;
-    height: 1.9rem !important;
-    min-height: 1.9rem !important;
-    flex: 0 0 1.9rem !important;
+    width: 1.75rem !important;
+    min-width: 1.75rem !important;
+    height: 1.75rem !important;
+    min-height: 1.75rem !important;
+    flex: 0 0 1.75rem !important;
     align-items: center;
     justify-content: center;
     padding: 0 !important;
