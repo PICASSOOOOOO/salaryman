@@ -505,6 +505,21 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     // every rug sits at its own height so overlapping rugs never fight for the same depth (striped glitches)
     plane.position.y = 0.02 + ((rugLayer++ % 40) * 0.0015);
     g.add(plane);
+  } else if (k === "barrel-fire") {
+    // a refugee camp's fire barrel: a rusted oil drum with flames licking out of the top (they flicker, see the loop)
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.0, 14), mat(0x5a3220)); drum.position.y = 0.5; g.add(drum);
+    for (const y of [0.2, 0.8]) { const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.03, 6, 16), mat(0x2a1a10)); hoop.rotation.x = Math.PI / 2; hoop.position.y = y; g.add(hoop); }
+    const flames = new THREE.Group(); flames.position.y = 1.0; g.add(flames);
+    for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.12 + Math.random() * 0.1, 0.5 + Math.random() * 0.4, 7), mat(i % 2 ? 0xffb030 : 0xff5a1a, i % 2 ? 0xffb030 : 0xff5a1a, 3)); f.position.set((Math.random() - 0.5) * 0.4, 0.25, (Math.random() - 0.5) * 0.4); flames.add(f); }
+    g.userData.flames = flames;
+  } else if (k === "tent") {
+    // a tarp tent: a low ridge of patched cloth
+    const tarp = new THREE.Mesh(new THREE.ConeGeometry(1.2, 1.3, 4), mat(0x4a5a3a)); tarp.rotation.y = Math.PI / 4; tarp.position.y = 0.65; tarp.scale.set(1.3, 1, 0.9); g.add(tarp);
+    const patch = box(0.5, 0.4, 0.02, mat(0x7a3a2a)); patch.position.set(0.3, 0.6, 0.62); g.add(patch);
+  } else if (k === "bedroll") {
+    // a bedroll and a folded blanket on the floor
+    const roll = box(0.8, 0.12, 1.9, mat(0x6a4a3a)); roll.position.y = 0.06; g.add(roll);
+    const blanket = box(0.7, 0.08, 0.7, mat(0x8a2a24)); blanket.position.set(0, 0.15, 0.5); g.add(blanket);
   } else if (k === "pendant") {
     // a ceiling pendant: a cord from the ceiling and a warm glowing shade, the light you walk under
     const cord = box(0.03, 0.9, 0.03, mat(0x1a1a1a)); cord.position.y = WALL_H - 0.45; g.add(cord);
@@ -1126,9 +1141,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const shopFront = front === "v";
         if (front === "h") { put("glass-h", 1, WALL_H, 0.25, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
         const showroom = south && (x < PLATE.showX0 || x > PLATE.showX1) && x > 0 && x < row.length - 1;
-        const window_ = outer && !south && (y === 0 || x === 0 || x === row.length - 1) && ((y === 0 ? x : y) % 5 < 3) && (y === 0 || y > PLATE.backWall);
+        // windows run along every outer wall, so a corner lot has them on both of its outer sides (user, Dec 17); the
+        // south wall stays low for the camera, so its windows are a low strip of glass
+        const window_ = outer && ((y === 0 || y === H - 1) ? x : y) % 5 < 3 && x > 0 && x < row.length - 1 || (outer && (x === 0 || x === row.length - 1) && y % 5 < 3 && y > 0 && y < H - 1);
         if (shopFront) { put("glass-v", 0.25, WALL_H, 1, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
         if (showroom) { put("glass-h", 1, WALL_H, 0.25, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
+        if (window_ && south) { put("window-low", 1, 0.4, 1, windowM, x + 0.5, 0.2, y + 0.5); continue; }
         if (window_) { put("window", 1, WALL_H, 1, windowM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
         const h = south ? 0.4 : low ? 1.5 : WALL_H;
         put(`wall-${h}`, 1, h, 1, wallM, x + 0.5, h / 2, y + 0.5);
@@ -1225,7 +1243,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const bigFloor = W * H > 3000;
     // the nearest lighting objects to the player get a real light each (a pool, so big floors stay fast); between
     // them the floor falls into shadow and dark corners (user, Dec 17)
-    type LightSource = { x: number; z: number; y: number; c: number; i: number; d: number };
+    type LightSource = { x: number; z: number; y: number; c: number; i: number; d: number; fire?: boolean };
     const lightSources: LightSource[] = [];
     let lightsDirty = true;
     let lastLightAt = 0;
@@ -1239,6 +1257,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const n = near[k];
         if (!n) { l.intensity = 0; return; }
         l.position.set(n.s2.x, n.s2.y, n.s2.z); l.color.setHex(n.s2.c); l.intensity = n.s2.i * lift; l.distance = n.s2.d;
+        l.userData.base = n.s2.i * lift; l.userData.fire = !!n.s2.fire;
       });
     };
     if (bigFloor) {
@@ -1268,6 +1287,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const sk = o.spriteKey;
         if (sk === "pendant") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: WALL_H - 1.3, c: 0xffcf8a, i: 70, d: 14 });
         else if (sk === "floorlamp" || sk === "lamp-lit") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 2.0, c: 0xffc070, i: 34, d: 9 });
+        else if (sk === "barrel-fire") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.4, c: 0xff7a2a, i: 26, d: 9, fire: true });
         else if (/^(vending|atm|payphone)/.test(sk)) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.6, c: /^vending/.test(sk) ? 0xff5ad8 : /^atm/.test(sk) ? 0x5ae8ff : 0xffb347, i: 14, d: 6 });
         else if (sk.startsWith("namesign-") || sk.startsWith("shopsign")) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 3.2, c: 0xffd7a0, i: 22, d: 8 });
       }
@@ -1285,7 +1305,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (existing) scene.remove(existing);
         const m = buildProp(o);
         // only people and furniture-sized things cast; flat and wall-mounted things only receive
-        shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet|floorlamp)/.test(o.spriteKey));
+        shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet|floorlamp|barrel|tent)/.test(o.spriteKey));
         if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");
         propMeshes.set(key, m);
         scene.add(m);
@@ -1649,6 +1669,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       neonA.position.set(pp.x - 6, 5, pp.z + 4);
       neonB.position.set(pp.x + 6, 5, pp.z - 4);
       if (bigFloor) placeSources(pp.x, pp.z, now);
+      // fire barrels flicker: their lights breathe and the flames dance
+      for (const l of sourcePool) if (l.userData.fire) l.intensity = l.userData.base * (0.7 + 0.3 * Math.sin(now / 90 + l.position.x) * Math.sin(now / 230 + l.position.z));
+      for (const m of propMeshes.values()) { const fl = m.userData.flames as THREE.Group | undefined; if (fl) { fl.scale.y = 0.8 + 0.35 * Math.abs(Math.sin(now / 120 + m.position.x)); fl.rotation.y = now / 700; } }
       {
         // the key light sits at the ceiling fixture nearest the player (fixtures every 10 tiles), so shadows fall away from it
         const fx = Math.round((pp.x - 5) / 10) * 10 + 5, fz = Math.round((pp.z - 5) / 10) * 10 + 5;

@@ -73,6 +73,7 @@ import { STATION, radioLoudness, radioMuffle } from "./data/radio";
 import type { PhoneLine } from "./data/phonebook";
 import { pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
 import { migratePlate } from "./data/plate-cuts";
+import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, campPeople, guardOdds, neglectDays, pabloHold, thiefCount } from "./data/decay";
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
@@ -1089,6 +1090,13 @@ function SalarymanSimWorld() {
                 const job = errands.find((e) => e.shop === shop.name);
                 openDialogue("shopkeeper", { ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeFor(shop.name).hello[new Date().getHours() % tradeFor(shop.name).hello.length], ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
+              else if (target.id.startsWith("refugee-") || target.id.startsWith("thief-")) {
+                target.pauseTicks = 60 * 20;
+                const thief = target.id.startsWith("thief-");
+                const k = Number(target.id.split("-")[1]);
+                const r = thief ? undefined : campPeople(k).find((p) => p.id === target.id);
+                openDialogue("towerlife", { who: (target.displayName ?? "Someone").toUpperCase(), job: thief ? "WORKS THE CAMPS" : `REFUGEE · ${r?.from.toUpperCase() ?? "FROM OUTSIDE"}`, line: thief ? "Keep walking. Nice shoes, though." : REFUGEE_LINES[(k * 3 + Number(target.id.split("-")[2] ?? 0)) % REFUGEE_LINES.length], gossip: `Pablo's hold on this place: ${pabloHold(care).toLowerCase()}. ${thief ? "Guards can't be everywhere." : "Security walks past us now."}`, portrait: "Visitor" });
+              }
               else if (isLifeId(target.id)) {
                 // someone on shift, on a break, off duty or on the B1 run: they tell you what they are doing
                 const who = ROSTER.find((n) => lifeId(n.id) === target.id);
@@ -1752,13 +1760,14 @@ function SalarymanSimWorld() {
       const w = worldRef.current;
       const me = w?.entities.get(PLAYER_ID);
       if (!w || !me) return;
-      const thief = [...w.entities.values()].find((e) => e.lifeSig === "jobless:crook");
+      const thief = [...w.entities.values()].find((e) => (e.lifeSig === "jobless:crook" || e.lifeSig === "camp:thief") && Math.hypot(e.x - me.x, e.y - me.y) <= LIFT_REACH);
       if (!thief || Math.hypot(thief.x - me.x, thief.y - me.y) > LIFT_REACH) return;
       const now = Date.now();
       if (!canLift(loadTheft(), now) || moneyRef.current.cash < 20) return;
       const amount = liftAmount(moneyRef.current.cash);
-      const name = ROSTER.find((n) => lifeId(n.id) === thief.id)?.name ?? "Someone";
-      const guard = [...w.entities.values()].find((e) => e.npcRole === "security" && Math.hypot(e.x - thief.x, e.y - thief.y) <= SECURITY_SIGHT);
+      const name = ROSTER.find((n) => lifeId(n.id) === thief.id)?.name ?? thief.displayName ?? "Someone";
+      // not enough security to stop them all: with camps in the lobby, a guard in sight only sometimes steps in
+      const guard = Math.random() < guardOdds(campsRef.current) ? [...w.entities.values()].find((e) => e.npcRole === "security" && Math.hypot(e.x - thief.x, e.y - thief.y) <= SECURITY_SIGHT) : undefined;
       if (guard) {
         // seen: security steps in before the money leaves your pocket
         saveTheft({ at: now, amount: 0, thiefId: thief.id, thiefName: name, settled: true });
@@ -1789,6 +1798,54 @@ function SalarymanSimWorld() {
     }, LITTER_EVERY_MS);
     return () => window.clearInterval(t);
   }, [floorData]);
+  // camps (user, Dec 17): refugees from outside make camps round fire barrels when the building is neglected, and
+  // thieves work out of them. Same for everyone, from the care of the last seven days; gone when care comes back.
+  const campsRef = useRef(0);
+  useEffect(() => {
+    const w = worldRef.current;
+    if (!w) return;
+    const day = dayOf(Date.now());
+    const camps = floorId === "01" ? campCount(care, neglectDays(day)) : 0;
+    campsRef.current = camps;
+    for (const id of [...w.props.keys()]) if (id.startsWith("camp-")) { const k = Number(id.split("-")[1]); if (k >= camps) w.props.delete(id); }
+    for (const id of [...w.entities.keys()]) if (id.startsWith("refugee-") || id.startsWith("thief-")) { const k = Number(id.split("-")[1]); if (id.startsWith("refugee-") ? k >= camps : k >= thiefCount(camps)) w.entities.delete(id); }
+    for (let k = 0; k < camps; k++) {
+      const c = CAMP_SPOTS[k];
+      if (!isWorldWalkable(w, c.x, c.y)) continue;
+      const put = (id: string, sprite: string, x: number, y: number, solid: boolean) => { if (!w.props.has(id) && isWorldWalkable(w, x, y)) w.props.set(id, { id, kind: "camp", sprite, x, y, solid }); };
+      put(`camp-${k}-barrel`, "barrel-fire", c.x, c.y, true);
+      put(`camp-${k}-tent`, "tent", c.x + 3, c.y - 2, true);
+      put(`camp-${k}-bed-a`, "bedroll", c.x - 3, c.y + 1, false);
+      put(`camp-${k}-bed-b`, "bedroll", c.x + 2, c.y + 2, false);
+      for (const r of campPeople(k)) if (!w.entities.has(r.id) && isWorldWalkable(w, r.x, r.y)) { const e = createNpc(r.id, r.name, "visitor", r.x, r.y, [{ x: r.x, y: r.y }]); e.lifeSig = "camp:refugee"; w.entities.set(r.id, e); }
+    }
+    // thieves drift from camp to camp
+    for (let k = 0; k < thiefCount(camps); k++) {
+      const id = `thief-${k}`;
+      if (w.entities.has(id)) continue;
+      const route = CAMP_SPOTS.slice(0, camps).map((c) => ({ x: c.x + 1, y: c.y + 3 })).filter((p) => isWorldWalkable(w, p.x, p.y));
+      if (!route.length) continue;
+      const start = route[k % route.length];
+      const e = createNpc(id, ["Vex", "Moth", "Crane", "Silk"][k % 4], "visitor", start.x, start.y, [...route.slice(k % route.length), ...route.slice(0, k % route.length)]);
+      e.lifeSig = "camp:thief";
+      w.entities.set(id, e);
+    }
+  }, [floorData, care, floorId]);
+  // standing at a camp fire warms you: a little heart back every twenty seconds while you stay
+  useEffect(() => {
+    let lastWarm = 0;
+    const t = window.setInterval(() => {
+      const w = worldRef.current;
+      const me = w?.entities.get(PLAYER_ID);
+      if (!w || !me || !campsRef.current) return;
+      const near = [...w.props.values()].some((p) => p.sprite === "barrel-fire" && Math.hypot(p.x - me.x, p.y - me.y) <= FIRE_REACH);
+      if (!near || Date.now() - lastWarm < FIRE_WARMTH.seconds * 1000) return;
+      lastWarm = Date.now();
+      startRegen(FIRE_WARMTH);
+      flash(`THE FIRE'S WARMTH · +${FIRE_WARMTH.pointsPerSec} PTS/S`);
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [flash, startRegen]);
   // dead hall lamps: as many as the building's neglect calls for (more while you are on a detail)
   useEffect(() => {
     const w = worldRef.current;

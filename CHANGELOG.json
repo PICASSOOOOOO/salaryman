@@ -3816,5 +3816,13 @@
     "changes": [
       "SALARYMAN: floors 5% smaller on every floor (218x218), saved spots moved once"
     ]
+  },
+  {
+    "version": "v48.7",
+    "date": "2026-12-17",
+    "commitHash": "1f8e4da5b7d6a53a3e0340b64106ced6aae943e8",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
