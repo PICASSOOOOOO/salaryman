@@ -21,10 +21,11 @@ describe("tower floors 02-07", () => {
           queue.push([x + dx, y + dy]);
         }
       }
-      // every shopkeeper's front tile (toward the door) is reachable
+      // every shopkeeper can be served across the counter: a tile one or two steps from them is reachable
+      // (keepers stand behind the counter beside the gap now, Dec 17, so the front tile may be the counter itself)
       for (const npc of npcs) {
-        const west = npc.x < PLATE.width / 2;
-        expect(seen.has(`${npc.x + (west ? 1 : -1)},${npc.y}`), npc.id).toBe(true);
+        const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(`${npc.x + dx},${npc.y + dy}`) || seen.has(`${npc.x + 2 * dx},${npc.y + 2 * dy}`));
+        expect(near, npc.id).toBe(true);
       }
       // the first elevator's doors are reachable from the walkway, and so is the back corridor
       expect(seen.has(`${coreBlock("E1")!.doorX + 1},${coreBlock("E1")!.doorY}`)).toBe(true);

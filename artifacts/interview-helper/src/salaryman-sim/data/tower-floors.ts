@@ -288,8 +288,9 @@ export function shopFit(u: UnitGeom, name = ""): ShopFit {
   // the clinic's ward opening is three tiles wide and its counter gap five, with the keeper standing behind the counter
   // beside it, so patients walk out of the ward without anyone in the way (user, Dec 17: "exits and entrances need to
   // be larger and realistic"); shops keep a one-tile STAFF ONLY door and a three-tile gap
-  const clinic = name === CLINIC_NAME;
-  const doorHalf = clinic ? 1 : 0, gapHalf = clinic ? 2 : 1;
+  // every shop now (user, Dec 17: "staff should not block back rooms", "make entrances and exits larger"): a three-tile
+  // back door, a five-tile counter gap, and the keeper serving from behind the counter beside the gap, never in it
+  const doorHalf = 1, gapHalf = 2;
   for (let a = lo; a <= hi; a++) {
     if (Math.abs(a - mid) > doorHalf) wall.push(at(a, COUNTER_DEPTH));
     if (a > lo && a < hi && Math.abs(a - mid) > gapHalf) {
@@ -299,7 +300,7 @@ export function shopFit(u: UnitGeom, name = ""): ShopFit {
   }
   const doors: Array<[number, number]> = [];
   for (let a = mid - doorHalf; a <= mid + doorHalf; a++) doors.push(at(a, COUNTER_DEPTH));
-  return { wall, door: at(mid, COUNTER_DEPTH), doors, counter, stools, keeper: clinic ? at(mid - gapHalf - 1, COUNTER_DEPTH - 1) : at(mid, COUNTER_DEPTH - 1) };
+  return { wall, door: at(mid, COUNTER_DEPTH), doors, counter, stools, keeper: at(Math.max(lo + 1, mid - gapHalf - 1), COUNTER_DEPTH - 1) };
 }
 /** A clinic position: `along` the suite's door wall, `depth` tiles in from the door. */
 function clinicAt(u: UnitGeom, along: number, depth: number): [number, number] {
@@ -364,7 +365,7 @@ export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
   return [
     ...f.counter.map(([x, y], k): SimProp => ({ id: `countertop-${id}-${k}`, kind: "counter", sprite: "countertop", x, y, solid: true })),
     ...f.stools.map(([x, y], k): SimProp => ({ id: `stool-${id}-${k}`, kind: "seating", sprite: "stool", x, y, solid: true })),
-    { id: `staffdoor-${id}`, kind: "glass-door", sprite: horizontalDoor(u) ? "staff-door-h" : "staff-door-v", x: f.door[0], y: f.door[1], solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: `staff:${id}`, exitRect: backOfHouse(u, f.door) } },
+    ...f.doors.map(([x, y], k): SimProp => ({ id: k === 1 ? `staffdoor-${id}` : `staffdoor-${id}-${k}`, kind: "glass-door", sprite: horizontalDoor(u) ? "staff-door-h" : "staff-door-v", x, y, solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: `staff:${id}`, exitRect: backOfHouse(u, f.door) } })),
   ];
 }
 
