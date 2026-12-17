@@ -225,7 +225,7 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
             type="button"
             className={`start-work-button${open ? " is-open" : ""}`}
             onClick={openMainMenu}
-            aria-label="Open Start Work menu"
+            aria-label={isAuthenticated ? "Open THE OFFICE menu" : "Open Start Work menu"}
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-controls={menuId}
@@ -233,7 +233,7 @@ export function StartWorkMenu({ previewMode = false }: { previewMode?: boolean }
             data-testid="start-work-menu-trigger"
           >
             <Menu aria-hidden="true" />
-            <span>START WORK</span>
+            <span>{isAuthenticated ? "THE OFFICE" : "START WORK"}</span>
             <ChevronDown aria-hidden="true" />
           </button>
           {isAuthenticated && (
