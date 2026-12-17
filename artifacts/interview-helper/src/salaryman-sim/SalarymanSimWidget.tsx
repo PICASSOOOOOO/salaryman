@@ -93,6 +93,7 @@ import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
 import { holdSuite, othersHeld, refreshSuites, releaseSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
+import { openLiveStream } from "./data/live-stream";
 import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
 import { generateLogo, okImage, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
@@ -649,6 +650,7 @@ function SalarymanSimWorld() {
   const jobRef = useRef<ActiveJob | null>(null);
   jobRef.current = job;
   const [built, setBuilt] = useState<Piece[]>(saved?.built ?? []);
+  const shareNowRef = useRef<((floor: string) => void) | null>(null);
   const builtRef = useRef<Piece[]>([]);
   builtRef.current = built;
   const leaseRef = useRef<Lease | null>(null);
@@ -992,7 +994,9 @@ function SalarymanSimWorld() {
       } finally { syncing = false; }
     };
     void shareTick();
-    const shareTimer = window.setInterval(() => { void shareTick(); }, 3000);
+    shareNowRef.current = (floor: string) => { if (floor === world.floor.id) void shareTick(); };
+    // the live stream pokes this the moment someone changes the floor; the slow poll is the safety net
+    const shareTimer = window.setInterval(() => { void shareTick(); }, 8000);
 
     const loop = createLoop({
       stepMs: STEP_SECONDS * 1000,
@@ -1319,7 +1323,7 @@ function SalarymanSimWorld() {
     return () => {
       loop.stop();
       window.clearInterval(keepTimer); saveItems(world.floor.id, world.props.values());
-      alive = false; window.clearInterval(shareTimer);
+      alive = false; window.clearInterval(shareTimer); shareNowRef.current = null;
       worldRef.current = null;
       inputRef.current.clear();
       pathRef.current = [];
@@ -1808,6 +1812,13 @@ function SalarymanSimWorld() {
   }, []);
   // everyone else on this floor of this city: send where you stand each second, draw who else is here
   const [remotes, setRemotes] = useState<RemotePlayer[]>([]);
+  // the city's live stream: purchases, floor items and suites, the moment they change
+  useEffect(() => openLiveStream((e) => {
+    if (e.type === "shelf") setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [`${e.shop}::${e.item}`]: e.count } }));
+    else if (e.type === "restock") void fetchShelves().then((rows) => { if (rows) setShelves((sh) => { const counts = { ...sh.counts }; for (const r of rows) counts[`${r.shop}::${r.item}`] = r.count; return { ...sh, counts }; }); });
+    else if (e.type === "items") shareNowRef.current?.(e.floor);
+    else if (e.type === "suites") void refreshSuites().then(() => setSuitesTick((n) => n + 1));
+  }), []);
   useEffect(() => {
     let alive = true;
     const floorNow = floorId;
@@ -1822,7 +1833,7 @@ function SalarymanSimWorld() {
   const [suitesTick, setSuitesTick] = useState(0);
   useEffect(() => {
     void refreshSuites().then(() => setSuitesTick((n) => n + 1));
-    const t = window.setInterval(() => { void refreshSuites().then(() => setSuitesTick((n) => n + 1)); }, 20_000);
+    const t = window.setInterval(() => { void refreshSuites().then(() => setSuitesTick((n) => n + 1)); }, 60_000);
     return () => window.clearInterval(t);
   }, []);
   const heldKey = lease ? `${lease.slotId}|${lease.name ?? ""}|${JSON.stringify(lease.logo ?? null)}|${lease.logoImage?.length ?? 0}|${built.map((p) => `${p.type}${p.x},${p.y}`).join(";")}` : "";
@@ -1851,7 +1862,7 @@ function SalarymanSimWorld() {
   useEffect(() => {
     const pull = () => void fetchShelves().then((rows) => { if (rows) setShelves((sh) => { const counts = { ...sh.counts }; for (const r of rows) counts[`${r.shop}::${r.item}`] = r.count; return { ...sh, counts }; }); });
     pull();
-    const t = window.setInterval(pull, 30_000);
+    const t = window.setInterval(pull, 120_000);
     return () => window.clearInterval(t);
   }, []);
   // B1 couriers restock each shop they reach (once per shop per run)

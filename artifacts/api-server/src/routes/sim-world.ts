@@ -15,7 +15,15 @@ const router: IRouter = Router();
  * open the sim, from the UTC offset their device reports, then kept on the account. A VPN or a changed device clock
  * never moves anyone; going to another city will be an in-game journey (not built yet).
  */
+const CITY_CACHE = new Map<string, string>();
 async function cityOf(userId: string, offsetHint: unknown): Promise<string> {
+  const hit = CITY_CACHE.get(userId);
+  if (hit) return hit;
+  const city0 = await cityFromDb(userId, offsetHint);
+  CITY_CACHE.set(userId, city0);
+  return city0;
+}
+async function cityFromDb(userId: string, offsetHint: unknown): Promise<string> {
   const [row] = await db.select({ gameSettings: usersTable.gameSettings }).from(usersTable).where(eq(usersTable.id, userId));
   const gs = (row?.gameSettings ?? {}) as Record<string, unknown>;
   if (typeof gs.simCity === "string" && gs.simCity) return gs.simCity;
@@ -39,6 +47,50 @@ const okPut = (p: unknown): p is Put => {
     && (o.interaction == null || INTERACTIONS.has(o.interaction))
     && (o.fiat == null || (Number.isInteger(o.fiat) && o.fiat > 0 && o.fiat <= CASH_CAP));
 };
+
+// ── Live changes, pushed ────────────────────────────────────────────────────
+// One open stream per player (server-sent events). The moment something changes in a city (a purchase, an item
+// dropped or picked up, a suite taken), every player in that city hears it at once (user, Dec 17: "it should
+// disappear instantly"). Kept in this server's memory: one instance for now (see the load note in CLAUDE.md).
+type Stream = { write: (s: string) => void };
+const STREAMS = new Map<string, Set<Stream>>();
+const STATS = { started: Date.now(), events: 0, requests: 0 };
+function broadcast(city: string, event: Record<string, unknown>): void {
+  const set = STREAMS.get(city);
+  STATS.events++;
+  if (!set) return;
+  const line = `data: ${JSON.stringify(event)}\n\n`;
+  for (const s of set) { try { s.write(line); } catch { set.delete(s); } }
+}
+router.use("/sim/world", (_req, _res, next) => { STATS.requests++; next(); });
+router.get("/sim/world/stream", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const city = await cityOf(req.user.id, req.query.tz);
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+  const me: Stream = { write: (s) => { res.write(s); } };
+  let set = STREAMS.get(city);
+  if (!set) { set = new Set(); STREAMS.set(city, set); }
+  set.add(me);
+  res.write(`data: ${JSON.stringify({ type: "hello", city })}\n\n`);
+  // a comment every 25 s keeps proxies from closing a quiet stream
+  const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch { /* closed */ } }, 25_000);
+  req.on("close", () => { clearInterval(ping); set?.delete(me); });
+});
+// what the server is carrying (user, Dec 17: "monitor hosting workloads with so many guests")
+router.get("/sim/world/load", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const cities: Record<string, { streams: number; onFloors: number }> = {};
+  for (const [c, set] of STREAMS) cities[c] = { streams: set.size, onFloors: 0 };
+  let onFloors = 0;
+  for (const [k, room] of PRESENCE) { const c = k.split(":")[0]; onFloors += room.size; (cities[c] ??= { streams: 0, onFloors: 0 }).onFloors += room.size; }
+  const m = process.memoryUsage();
+  const up = (Date.now() - STATS.started) / 1000;
+  res.json({ players: onFloors, streams: [...STREAMS.values()].reduce((a, s) => a + s.size, 0), cities, memoryMB: Math.round(m.rss / 1048576), heapMB: Math.round(m.heapUsed / 1048576), uptimeMin: Math.round(up / 60), requestsPerSec: Math.round((STATS.requests / Math.max(1, up)) * 10) / 10, eventsSent: STATS.events });
+});
 
 router.get("/sim/world/:floor/items", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
@@ -83,6 +135,7 @@ router.post("/sim/world/:floor/items", async (req, res) => {
     for (const id of remove) {
       await db.update(simFloorItemsTable).set({ removed: true, updatedAt: new Date() }).where(and(eq(simFloorItemsTable.city, city), eq(simFloorItemsTable.floorId, floor), eq(simFloorItemsTable.itemId, id)));
     }
+    if (put.length || remove.length) broadcast(city, { type: "items", floor });
     res.json({ ok: true });
   } catch (err) {
     console.error("[sim-world] post", err);
@@ -101,6 +154,7 @@ router.post("/sim/world/:floor/claim", async (req, res) => {
     const rows = await db.update(simFloorItemsTable).set({ removed: true, updatedAt: new Date() })
       .where(and(eq(simFloorItemsTable.city, city), eq(simFloorItemsTable.floorId, floor), eq(simFloorItemsTable.itemId, id), eq(simFloorItemsTable.removed, false)))
       .returning({ fiat: simFloorItemsTable.fiat });
+    if (rows.length) broadcast(city, { type: "items", floor });
     res.json({ ok: rows.length > 0, fiat: rows[0]?.fiat ?? 0 });
   } catch (err) {
     console.error("[sim-world] claim", err);
@@ -188,6 +242,7 @@ router.post("/sim/world/suites/hold", async (req, res) => {
     await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id), sql`${simSuitesTable.slotId} <> ${slotId}`));
     if (held) await db.update(simSuitesTable).set({ name, logo, image, layout, updatedAt: new Date() }).where(eq(simSuitesTable.id, held.id));
     else await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name, logo, image, layout });
+    broadcast(city, { type: "suites" });
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] hold", err); res.status(409).json({ error: "held by someone else" }); }
 });
@@ -196,6 +251,7 @@ router.post("/sim/world/suites/release", async (req, res) => {
   try {
     const city = await cityOf(req.user.id, null);
     await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id)));
+    broadcast(city, { type: "suites" });
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] release", err); res.status(500).json({ error: "Failed" }); }
 });
@@ -235,6 +291,7 @@ router.post("/sim/world/shelves/buy", async (req, res) => {
       await tx.update(simShelvesTable).set({ count: s2.count - 1, stockedAt: s2.stockedAt }).where(eq(simShelvesTable.id, row.id));
       return { ok: true, left: s2.count - 1 };
     });
+    if (result.ok) broadcast(city, { type: "shelf", shop, item, count: result.left });
     res.json(result);
   } catch (err) { console.error("[sim-world] buy", err); res.status(500).json({ error: "Failed" }); }
 });
@@ -254,6 +311,7 @@ router.post("/sim/world/shelves/restock", async (req, res) => {
       await db.update(simShelvesTable).set({ count: Math.min(r.cap, s2.count + RESTOCK_PER), stockedAt: new Date(now) }).where(eq(simShelvesTable.id, r.id));
       done++;
     }
+    if (done) broadcast(city, { type: "restock", shop });
     res.json({ ok: true, restocked: done });
   } catch (err) { console.error("[sim-world] restock", err); res.status(500).json({ error: "Failed" }); }
 });
