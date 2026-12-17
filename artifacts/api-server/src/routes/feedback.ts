@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db, feedbackReportsTable, devTasksTable, notificationsTable, organizationsTable, alphaApplicationsTable, usersTable } from "@workspace/db";
 import { eq, sql, desc, and } from "drizzle-orm";
-import { isPlatformAdminEmail } from "../lib/plan";
+import { isPlatformAdminEmail, ownerEmails } from "../lib/plan";
+import { userEmailsLookupCondition } from "../lib/user-email-index";
 import { isApprovedAlpha } from "./alpha";
 import { computeErrorSignature } from "../lib/feedback-signature";
 import { sweepErrorReports } from "../lib/feedback-sweeper";
@@ -37,9 +38,18 @@ async function authorizedViewerRole(
 // landed" notification. Organization ownership is not platform moderation
 // access: founders and executives should receive notifications for their own
 // organization, not every user's platform error.
+// Admin user ids by their email's lookup index. Never decrypts other users'
+// emails, so one unreadable account can't stop every notification.
+async function getPlatformAdminUserIds(): Promise<string[]> {
+  const adminEmails = ownerEmails().filter(isPlatformAdminEmail);
+  if (!adminEmails.length) return [];
+  const rows = await db.select({ id: usersTable.id }).from(usersTable).where(userEmailsLookupCondition(adminEmails));
+  return rows.map(r => r.id);
+}
+
 async function getErrorNotifyUserIds(): Promise<string[]> {
-  const [admins, alphas] = await Promise.all([
-    db.select({ id: usersTable.id, email: usersTable.email }).from(usersTable),
+  const [adminIds, alphas] = await Promise.all([
+    getPlatformAdminUserIds(),
     db.select({ userId: alphaApplicationsTable.userId })
       .from(alphaApplicationsTable)
       .where(and(
@@ -48,7 +58,7 @@ async function getErrorNotifyUserIds(): Promise<string[]> {
       )),
   ]);
   const ids = new Set<string>();
-  for (const u of admins) if (isPlatformAdminEmail(u.email)) ids.add(u.id);
+  for (const id of adminIds) ids.add(id);
   for (const a of alphas) if (a.userId) ids.add(a.userId);
   return [...ids];
 }
@@ -64,8 +74,8 @@ function derivePriority(category: string): "low" | "medium" | "high" | "critical
 }
 
 async function getOwnerUserIds(): Promise<string[]> {
-  const [admins, devs] = await Promise.all([
-    db.select({ id: usersTable.id, email: usersTable.email }).from(usersTable),
+  const [adminIds, devs] = await Promise.all([
+    getPlatformAdminUserIds(),
     db.select({ userId: alphaApplicationsTable.userId })
       .from(alphaApplicationsTable)
       .where(and(
@@ -74,7 +84,7 @@ async function getOwnerUserIds(): Promise<string[]> {
       )),
   ]);
   return [...new Set([
-    ...admins.filter(u => isPlatformAdminEmail(u.email)).map(u => u.id),
+    ...adminIds,
     ...devs.map(d => d.userId),
   ])];
 }
