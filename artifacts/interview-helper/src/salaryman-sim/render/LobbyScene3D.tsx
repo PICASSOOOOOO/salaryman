@@ -820,6 +820,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     beacon.append(beaconText, beaconArrow);
     host.appendChild(beacon);
     const playerTags = new Map<string, HTMLDivElement>();
+    const otherSignEls = new Map<string, HTMLDivElement>();
     const ownSignEl = document.createElement("div");
     ownSignEl.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;gap:6px;padding:3px 8px 3px 4px;background:#05060a;border:1.5px solid #ffb347;border-radius:3px;font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:#ffb347;box-shadow:0 0 12px #ffb34766;will-change:transform";
     host.appendChild(ownSignEl);
@@ -1502,32 +1503,40 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         for (const [id, el] of signTags) if (!propMeshes.has(id)) { el.remove(); signTags.delete(id); }
         {
-          // your own suite: a gold sign with your name over the door (user, Dec 17: "can I name my business slot?")
-          const os = propsRef.current.ownSign;
-          if (os) {
+          // your own suite, and suites other players hold: a sign with the holder's logo and name over the door
+          const drawSign = (el: HTMLDivElement, os: { x: number; y: number; name: string; logo: { shape: string; fg: string; bg: string; glyph: string }; image?: string }) => {
             tagV.set(os.x + 0.5, 3.9, os.y + 0.5).project(camera);
             const on = tagV.z < 1 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1 && Math.hypot(os.x - camC.x, os.y - camC.z) < 70;
             const key = `${os.name}|${os.image ? os.image.length : ""}|${os.logo.shape}${os.logo.fg}${os.logo.bg}${os.logo.glyph}`;
-            if (ownSignEl.dataset.key !== key) {
-              // same build as the shops' signs: the logo mark, then the name, in the logo's colour
-              ownSignEl.dataset.key = key;
-              ownSignEl.replaceChildren();
+            if (el.dataset.key !== key) {
+              el.dataset.key = key;
+              el.replaceChildren();
               const lg = os.logo;
-              ownSignEl.style.borderColor = lg.fg; ownSignEl.style.color = lg.fg; ownSignEl.style.boxShadow = `0 0 10px ${lg.fg}55`;
+              el.style.borderColor = lg.fg; el.style.color = lg.fg; el.style.boxShadow = `0 0 10px ${lg.fg}55`;
               if (os.image) {
                 const im = document.createElement("img"); im.src = os.image; im.alt = ""; im.style.cssText = "width:18px;height:18px;object-fit:cover;border-radius:2px";
-                ownSignEl.appendChild(im);
+                el.appendChild(im);
               } else {
                 const mark = document.createElement("span");
                 mark.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:${lg.bg};border:1.5px solid ${lg.fg};color:${lg.fg};font-size:10px;${SHAPE_CSS[lg.shape] ?? ""}`;
                 const g = document.createElement("span"); g.textContent = lg.glyph; if (lg.shape === "diamond") g.style.transform = "rotate(-45deg)";
-                mark.appendChild(g); ownSignEl.appendChild(mark);
+                mark.appendChild(g); el.appendChild(mark);
               }
-              const nm = document.createElement("span"); nm.textContent = os.name; ownSignEl.appendChild(nm);
+              const nm = document.createElement("span"); nm.textContent = os.name; el.appendChild(nm);
             }
-            ownSignEl.style.display = on ? "flex" : "none";
-            if (on) ownSignEl.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-50%) scale(${sc})`;
-          } else ownSignEl.style.display = "none";
+            el.style.display = on ? "flex" : "none";
+            if (on) el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-50%) scale(${sc})`;
+          };
+          const os = propsRef.current.ownSign;
+          if (os) drawSign(ownSignEl, os); else ownSignEl.style.display = "none";
+          const seenSigns = new Set<string>();
+          for (const o of propsRef.current.otherSigns ?? []) {
+            seenSigns.add(o.key);
+            let el = otherSignEls.get(o.key);
+            if (!el) { el = ownSignEl.cloneNode(false) as HTMLDivElement; el.dataset.key = ""; host.appendChild(el); otherSignEls.set(o.key, el); }
+            drawSign(el, o);
+          }
+          for (const [k, el] of otherSignEls) if (!seenSigns.has(k)) { el.remove(); otherSignEls.delete(k); }
         }
         {
           const wp = propsRef.current.waypoint;

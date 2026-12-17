@@ -3712,5 +3712,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v47.4",
+    "date": "2026-12-17",
+    "commitHash": "d717df16a9993f6d4d3ce7115e23750600675736",
+    "changes": [
+      "SALARYMAN: see the other players on your floor, with name tags"
+    ]
   }
 ]

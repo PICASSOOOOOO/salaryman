@@ -91,6 +91,7 @@ import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, B
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
+import { holdSuite, othersHeld, refreshSuites, releaseSuite } from "./data/shared-suites";
 import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
 import { generateLogo, okImage, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
@@ -197,7 +198,8 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
       const lobbyShop = lm ? LOBBY_SHOPS.find((l) => l.index === Number(lm[1])) : undefined;
       const business = lobbyShop ?? (m ? SHADOW_TOWER.businesses.find((b) => b.slotId === m[1]) : undefined);
       const signSlot = m ? m[1] : lm ? `01-${String(Number(lm[1]) + 1).padStart(2, "0")}` : null;
-      label = business ? business.name.toUpperCase() : ownSuite && signSlot === ownSuite.slotId ? (ownSuite.name ?? "YOUR SUITE") : "VACANT";
+      const other = signSlot ? othersHeld.get(signSlot) : undefined;
+      label = business ? business.name.toUpperCase() : ownSuite && signSlot === ownSuite.slotId ? (ownSuite.name ?? "YOUR SUITE") : other ? (other.name ?? "TAKEN") : "VACANT";
       reach = 4;
     }
     if (!label) continue;
@@ -629,6 +631,12 @@ function SalarymanSimWorld() {
   const [lease, setLease] = useState<Lease | null>(saved?.lease ?? null);
   ownSuite = lease ? { slotId: lease.slotId, name: lease.name } : null;
   // where your suite's door is on this floor (the middle of its sliding glass), for its lit sign
+  const doorOf = useCallback((slotId: string) => {
+    if (slotId.slice(0, 2) !== floorId || !floor) return null;
+    const doors = floor.props.filter((p) => p.id.startsWith(`slide-${slotId}-`));
+    if (!doors.length) return null;
+    return { x: Math.round(doors.reduce((a, d) => a + d.x, 0) / doors.length), y: Math.round(doors.reduce((a, d) => a + d.y, 0) / doors.length) };
+  }, [floorId, floor]);
   const ownSignAt = useMemo(() => {
     if (!lease || lease.slotId.slice(0, 2) !== floorId || !floor) return null;
     const doors = floor.props.filter((p) => p.id.startsWith(`slide-${lease.slotId}-`));
@@ -1809,6 +1817,25 @@ function SalarymanSimWorld() {
     }, 1000);
     return () => { alive = false; window.clearInterval(t); setRemotes([]); void sendPresence(floorNow, 0, 0, "boy", true); };
   }, [floorId, identity]);
+  // the city's suites: who holds what (refreshed every 20 s), and this player's own suite told to the city
+  const [suitesTick, setSuitesTick] = useState(0);
+  useEffect(() => {
+    void refreshSuites().then(() => setSuitesTick((n) => n + 1));
+    const t = window.setInterval(() => { void refreshSuites().then(() => setSuitesTick((n) => n + 1)); }, 20_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const heldKey = lease ? `${lease.slotId}|${lease.name ?? ""}|${JSON.stringify(lease.logo ?? null)}|${lease.logoImage?.length ?? 0}` : "";
+  const hadSuite = useRef(false);
+  useEffect(() => {
+    const l = lease;
+    // only give a suite back when the player actually lost it here, never just because this device opened without one
+    if (!l) { if (hadSuite.current) void releaseSuite(); hadSuite.current = false; return; }
+    hadSuite.current = true;
+    void holdSuite(l.slotId, l.name, l.logo ?? generateLogo(l.name ?? "YOUR SUITE"), l.logoImage).then((ok) => {
+      if (ok === false) { sfx.deny(); flash(`ANOTHER PLAYER ALREADY HOLDS SUITE ${l.slotId} IN THIS CITY · SEE SHADOW SPACE`); }
+    });
+  }, [heldKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  void suitesTick;
   // B1 couriers restock each shop they reach (once per shop per run)
   useEffect(() => {
     const done = new Set<string>();
@@ -2229,6 +2256,7 @@ function SalarymanSimWorld() {
 
   /** SHADOW SPACE's terms: a credit score of 600 or more and a business (an org, real or fictitious). */
   const mayLease = useCallback((slotId?: string) => {
+    if (slotId && othersHeld.has(slotId)) { sfx.deny(); flash("ANOTHER PLAYER HOLDS THIS SUITE"); return false; }
     if (leaseRef.current) { sfx.deny(); flash(`YOU ALREADY HOLD SUITE ${leaseRef.current.slotId} · ONE SUITE AT A TIME FOR NOW`); return false; }
     // a home (floor 11 and up) needs no business, only the credit check
     const home = slotId ? Number(slotById(slotId)?.floorId ?? 0) >= 11 : false;
@@ -2433,6 +2461,7 @@ function SalarymanSimWorld() {
           watch={watch}
           waypoint={waypoint && waypoint.floorId === floorId ? { x: waypoint.x, y: waypoint.y, label: waypoint.shop } : null}
           ownSign={ownSignAt}
+          otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={remotes.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name }))] : (snapshot?.npcs ?? [])}
@@ -2488,7 +2517,7 @@ function SalarymanSimWorld() {
         onRerollLogo={() => setLease((l) => (l ? { ...l, logo: generateLogo(l.name ?? "YOUR SUITE", 1 + Math.floor(Math.random() * 9999)), logoImage: undefined } : l))}
         onUploadLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
         onNameSuite={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }) } : l)); sfx.click(); flash(n ? `SUITE NAMED · ${n}` : "NAME CLEARED"); }}
-        rentable={lease ? [] : rentableSlots(null).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
+        rentable={lease ? [] : rentableSlots(null, othersHeld).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
         onBuySuite={buySuiteNow}
         onTourSuite={tourSuite}
         onRentSuite={rentSuite}

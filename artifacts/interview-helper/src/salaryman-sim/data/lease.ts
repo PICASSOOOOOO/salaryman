@@ -30,10 +30,10 @@ export function slotById(slotId: string): TowerUnitSlot | undefined {
 }
 
 /** Suites nobody holds: vacant in the tower plan and not already leased by the player. */
-export function rentableSlots(leased: string | null): TowerUnitSlot[] {
+export function rentableSlots(leased: string | null, takenByOthers: ReadonlySet<string> | { has(id: string): boolean } = new Set()): TowerUnitSlot[] {
   // a suite whose business moved down to the lobby (or closed) stands empty, so it is for rent too
-  const upstairs = SHADOW_TOWER.slots.filter((s) => s.id !== leased && (s.owner.kind === "vacant" || !businessAt(s.floorId, s.unitNumber - 1)));
-  return [...LOBBY_SLOTS.filter((s) => s.id !== leased), ...upstairs];
+  const upstairs = SHADOW_TOWER.slots.filter((s) => s.id !== leased && !takenByOthers.has(s.id) && (s.owner.kind === "vacant" || !businessAt(s.floorId, s.unitNumber - 1)));
+  return [...LOBBY_SLOTS.filter((s) => s.id !== leased && !takenByOthers.has(s.id)), ...upstairs];
 }
 
 export const hourlyRent = (slot: TowerUnitSlot) => slot.rentFiatPerDay / 24;

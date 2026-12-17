@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { db, simFloorItemsTable, usersTable } from "@workspace/db";
+import { db, simFloorItemsTable, simSuitesTable, usersTable } from "@workspace/db";
 
 /**
  * SALARYMAN's shared floors (user, Dec 17): everything lying on a floor is one world for everyone on this server.
@@ -154,6 +154,48 @@ router.post("/sim/world/:floor/presence", async (req, res) => {
     res.status(500).json({ error: "Failed" });
   }
 });
+// ── Who holds which suite ───────────────────────────────────────────────────
+// One holder per suite per city. The game charges the player on their own side; this table is who the city sees
+// behind each door (the sign, the directory) and stops two players taking the same suite.
+const SLOT = /^\d{2}-\d{2}$/;
+const okLogo = (l: unknown) => typeof l === "string" && l.length <= 120;
+const okImage = (u: unknown) => typeof u === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(u) && u.length <= 24_000;
+router.get("/sim/world/suites", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const city = await cityOf(req.user.id, req.query.tz);
+    const rows = await db.select().from(simSuitesTable).where(eq(simSuitesTable.city, city));
+    res.json({ suites: rows.map((r) => ({ slotId: r.slotId, name: r.name, logo: r.logo, image: r.image, mine: r.ownerUserId === req.user.id })) });
+  } catch (err) { console.error("[sim-world] suites", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/suites/hold", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const b = req.body as { slotId?: unknown; name?: unknown; logo?: unknown; image?: unknown };
+  const slotId = String(b.slotId ?? "");
+  if (!SLOT.test(slotId)) { res.status(400).json({ error: "bad suite" }); return; }
+  const name = typeof b.name === "string" ? b.name.toUpperCase().slice(0, 24) : null;
+  const logo = okLogo(b.logo) ? (b.logo as string) : null;
+  const image = okImage(b.image) ? (b.image as string) : null;
+  try {
+    const city = await cityOf(req.user.id, null);
+    const [held] = await db.select().from(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.slotId, slotId)));
+    if (held && held.ownerUserId !== req.user.id) { res.status(409).json({ error: "held by someone else" }); return; }
+    // one suite per player for now: holding a new one lets go of the old one
+    await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id), sql`${simSuitesTable.slotId} <> ${slotId}`));
+    if (held) await db.update(simSuitesTable).set({ name, logo, image, updatedAt: new Date() }).where(eq(simSuitesTable.id, held.id));
+    else await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name, logo, image });
+    res.json({ ok: true });
+  } catch (err) { console.error("[sim-world] hold", err); res.status(409).json({ error: "held by someone else" }); }
+});
+router.post("/sim/world/suites/release", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const city = await cityOf(req.user.id, null);
+    await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id)));
+    res.json({ ok: true });
+  } catch (err) { console.error("[sim-world] release", err); res.status(500).json({ error: "Failed" }); }
+});
+
 /** Other players get an opaque id, never the account id. */
 function hashId(s: string): string { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); }
 

@@ -71,6 +71,8 @@ export type LobbyCanvasProps = {
   waypoint?: { x: number; y: number; label: string } | null;
   /** the player's own suite: a lit sign with the name they gave it, over its door */
   ownSign?: { x: number; y: number; name: string; logo: { shape: string; fg: string; bg: string; glyph: string }; image?: string } | null;
+  /** suites other players hold on this floor: their signs, built the same way */
+  otherSigns?: Array<{ key: string; x: number; y: number; name: string; logo: { shape: string; fg: string; bg: string; glyph: string }; image?: string }>;
   className?: string;
   ariaLabel?: string;
 };

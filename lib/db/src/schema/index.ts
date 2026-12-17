@@ -63,6 +63,7 @@ export * from "./org-custom-apps";
 export * from "./org-websites";
 export * from "./world-kv";
 export * from "./sim-floor-items";
+export * from "./sim-suites";
 export * from "./business-transactions";
 export * from "./game-business-orgs";
 export * from "./business-snapshots";
