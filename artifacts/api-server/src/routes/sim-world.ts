@@ -262,9 +262,11 @@ router.post("/sim/world/suites/release", async (req, res) => {
 // by the hour (+6 an item, to the cap), counted from when it was last stocked.
 const RESTOCK_MS = 3_600_000, RESTOCK_PER = 6;
 const NAME = /^[\w &'.-]{1,48}$/;
+// food and drink come in big cases (user, Dec 17: consumables rarely run out): a delivery refills half the cap
+const perDelivery = (cap: number) => Math.max(RESTOCK_PER, Math.ceil(cap / 2));
 const stocked = (r: { count: number; cap: number; stockedAt: Date }, now: number) => {
   const runs = Math.floor((now - r.stockedAt.getTime()) / RESTOCK_MS);
-  return runs > 0 ? { count: Math.min(r.cap, r.count + runs * RESTOCK_PER), stockedAt: new Date(r.stockedAt.getTime() + runs * RESTOCK_MS) } : { count: r.count, stockedAt: r.stockedAt };
+  return runs > 0 ? { count: Math.min(r.cap, r.count + runs * perDelivery(r.cap)), stockedAt: new Date(r.stockedAt.getTime() + runs * RESTOCK_MS) } : { count: r.count, stockedAt: r.stockedAt };
 };
 router.get("/sim/world/shelves", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
@@ -279,13 +281,14 @@ router.post("/sim/world/shelves/buy", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   const b = req.body as { shop?: unknown; item?: unknown; cap?: unknown };
   const shop = String(b.shop ?? ""), item = String(b.item ?? ""), cap = Number(b.cap);
-  if (!NAME.test(shop) || !NAME.test(item) || !Number.isInteger(cap) || cap < 1 || cap > 50) { res.status(400).json({ error: "bad item" }); return; }
+  if (!NAME.test(shop) || !NAME.test(item) || !Number.isInteger(cap) || cap < 1 || cap > 120) { res.status(400).json({ error: "bad item" }); return; }
   try {
     const city = await cityOf(req.user.id, null);
     const now = Date.now();
     const result = await db.transaction(async (tx) => {
       const [row] = await tx.select().from(simShelvesTable).where(and(eq(simShelvesTable.city, city), eq(simShelvesTable.shop, shop), eq(simShelvesTable.item, item))).for("update");
       if (!row) { await tx.insert(simShelvesTable).values({ city, shop, item, count: cap - 1, cap, stockedAt: new Date(now) }); return { ok: true, left: cap - 1 }; }
+      if (cap > row.cap) { row.cap = cap; await tx.update(simShelvesTable).set({ cap }).where(eq(simShelvesTable.id, row.id)); }
       const s2 = stocked(row, now);
       if (s2.count <= 0) return { ok: false, left: 0, next: s2.stockedAt.getTime() + RESTOCK_MS };
       await tx.update(simShelvesTable).set({ count: s2.count - 1, stockedAt: s2.stockedAt }).where(eq(simShelvesTable.id, row.id));
@@ -308,7 +311,7 @@ router.post("/sim/world/shelves/restock", async (req, res) => {
     for (const r of rows) {
       const s2 = stocked(r, now);
       if (now - s2.stockedAt.getTime() < 30 * 60_000) continue; // stocked within the half hour already
-      await db.update(simShelvesTable).set({ count: Math.min(r.cap, s2.count + RESTOCK_PER), stockedAt: new Date(now) }).where(eq(simShelvesTable.id, r.id));
+      await db.update(simShelvesTable).set({ count: Math.min(r.cap, s2.count + perDelivery(r.cap)), stockedAt: new Date(now) }).where(eq(simShelvesTable.id, r.id));
       done++;
     }
     if (done) broadcast(city, { type: "restock", shop });

@@ -15,6 +15,7 @@ export const CONSUMABLE_REGEN: Record<string, Regen> = {
   "STAMINA TABS": { label: "STAMINA TABS", pointsPerSec: 25, seconds: 80 },
   SOUP: { label: "SOUP", pointsPerSec: 15, seconds: 40 },
   MEAL: { label: "A MEAL", pointsPerSec: 20, seconds: 60 },
+  JUICE: { label: "JUICE", pointsPerSec: 14, seconds: 35 },
   SODA: { label: "SODA", pointsPerSec: 8, seconds: 20 },
   BEER: { label: "BEER", pointsPerSec: 10, seconds: 30 },
   WHISKEY: { label: "WHISKEY", pointsPerSec: 5, seconds: 60 },

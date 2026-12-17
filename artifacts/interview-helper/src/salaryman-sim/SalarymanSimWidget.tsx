@@ -62,7 +62,7 @@ import { accrueCard, BANK_KEY, cardOffer, cardRoom, COLLATERAL_VALUE, loadBank, 
 import { BankPanel } from "./ui/BankPanel";
 import { cityName } from "./data/city";
 import { loadPlaces, savePlaces, type Place } from "./data/places";
-import { restockShop, capFor, deliver, loadShelves, minutesToDelivery, onShelf, SUPPLY_KEY, takeOne, type Shelves } from "./data/supply";
+import { restockShop, capFor, isConsumable, deliver, loadShelves, minutesToDelivery, onShelf, SUPPLY_KEY, takeOne, type Shelves } from "./data/supply";
 import { SWEEP_AT, SWEEP_CHECK_MS, sweepRoute, CLEANUP_FIAT, CLEANUP_XP, LITTER_CAP, LITTER_EVERY_MS, litterId, litterItem, TRASH_ITEM } from "./data/trash";
 import { loadFile, pointsAvailable, SKILL_KEY, spendFolder, spendStat, withFile, type SkillFile } from "./data/skills";
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
@@ -293,7 +293,7 @@ function SalarymanSimWorld() {
   shelvesRef.current = shelves;
   useEffect(() => { try { localStorage.setItem(SUPPLY_KEY, JSON.stringify(shelves)); } catch { /* storage full */ } }, [shelves]);
   useEffect(() => {
-    const capOf = (k: string) => { const [shop, item] = k.split("::"); return capFor(tradeFor(shop).stock.find((s) => s.name === item)?.price ?? 0); };
+    const capOf = (k: string) => { const [shop, item] = k.split("::"); const it = tradeFor(shop).stock.find((s) => s.name === item); return capFor(it?.price ?? 0, it ? isConsumable(it) : false); };
     const run = () => setShelves((s) => deliver(s, Date.now(), capOf));
     run();
     const t = window.setInterval(run, 60_000);
@@ -1951,7 +1951,7 @@ function SalarymanSimWorld() {
     if (kind === "regen") {
       const r = CONSUMABLE_REGEN[arg];
       if (r) startRegen(r);
-      if (/WATER|TEA|SODA|BEER|COFFEE|ESPRESSO|MATCHA|WHISKEY/.test(name)) bodyRef.current.lastDrinkAt = Date.now(); else bodyRef.current.lastMealAt = Date.now();
+      if (/WATER|TEA|SODA|JUICE|BEER|COFFEE|ESPRESSO|MATCHA|WHISKEY/.test(name)) bodyRef.current.lastDrinkAt = Date.now(); else bodyRef.current.lastMealAt = Date.now();
       applyRush(arg);
       sfx.rest();
       flash(`${name} · ${it.note}`);
@@ -1968,14 +1968,14 @@ function SalarymanSimWorld() {
     const shelfKey = `${shopName}::${it.name}`;
     if (!it.service) {
       // the city's shelf first: the last one goes to one player only (offline, the device shelf decides)
-      if (!takeOne(shelvesRef.current, shopName, it.name, it.price)) { soldOut(); return; }
+      if (!takeOne(shelvesRef.current, shopName, it.name, it.price, isConsumable(it))) { soldOut(); return; }
       // can you pay at all (cash, or room on the card)? Ask before taking it off the city's shelf
       const card0 = bankRef.current.card;
       if (moneyRef.current.cash < it.price && !(card0 && cardRoom(card0) >= it.price)) { spend(it.price); return; }
-      void buyFromShelf(shopName, it.name, capFor(it.price)).then((r) => {
+      void buyFromShelf(shopName, it.name, capFor(it.price, isConsumable(it))).then((r) => {
         if (r && !r.ok) { setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [shelfKey]: 0 } })); soldOut(r.next ? Math.max(1, Math.ceil((r.next - Date.now()) / 60_000)) : undefined); return; }
         if (!spend(it.price)) return;
-        setShelves((sh) => (r ? { ...sh, counts: { ...sh.counts, [shelfKey]: r.left } } : (takeOne(sh, shopName, it.name, it.price) ?? sh)));
+        setShelves((sh) => (r ? { ...sh, counts: { ...sh.counts, [shelfKey]: r.left } } : (takeOne(sh, shopName, it.name, it.price, isConsumable(it)) ?? sh)));
         sfx.coin();
         handOver();
       });
@@ -2618,7 +2618,7 @@ function SalarymanSimWorld() {
         onBuyVendingItem={buyVendingItem}
         onBuyMedicine={buyMedicine}
         onBuyShopItem={buyShopItem}
-        shelfCount={(shop, item, price) => onShelf(shelves, shop, item, price)}
+        shelfCount={(shop, item, price) => onShelf(shelves, shop, item, price, isConsumable(tradeFor(shop).stock.find((x) => x.name === item) ?? {}))}
         nextDeliveryMin={minutesToDelivery(shelves, Date.now())}
         onGoTo={(n) => { goTo(n); closePanel(); }}
         aprBps={aprBpsFromScore(creditScore)}

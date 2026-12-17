@@ -48,6 +48,8 @@ const VENDING_ITEMS = [
   { id: "water", label: "Water", price: 2 },
   { id: "tea", label: "Tea", price: 3 },
   { id: "snack", label: "Snack", price: 4 },
+  { id: "juice", label: "Juice", price: 4 },
+  { id: "soda", label: "Soda", price: 3 },
 ] as const;
 
 type LobbyHudProps = {
