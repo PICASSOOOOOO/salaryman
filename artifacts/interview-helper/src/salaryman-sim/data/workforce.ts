@@ -32,17 +32,32 @@ export function startWorkforce(): Workforce {
   return { people: new Map(ROSTER.map((n) => [n.id, n])), log: [], away: new Map(), pending: [], hires: 0 };
 }
 /** Advance one day. Mutates and returns the new log entries. */
+/** The maintenance crews: the units whose work keeps the building cared for. */
+export const CREW_UNITS = ["disaster-response", "construction", "power", "power-station", "water", "water-pumping", "plumbing-department", "lift-crew", "systems"];
+export const crewSlug = (unitId: string) => unitId.replace(/^[0-9B]+[0-9]?-/, "");
+export const isCrewUnit = (unitId: string) => CREW_UNITS.includes(crewSlug(unitId));
+/**
+ * Labor is finite (user, Dec 17): from this day (Dec 17, 2026) the city outside sends the tower about four new hires
+ * in five days, while about one person a day leaves. Shops fill their posts first; the crews come last. So the tower
+ * is always looking to hire, open posts pile up slowly, and the crews have a harder and harder time keeping their
+ * quota. Those open posts are the openings players can sign on to.
+ */
+export const LABOR_LIMIT_FROM = 350;
+export const HIRES_PER_DAY = 0.8;
 export function stepDay(w: Workforce, day: number): LogEntry[] {
   const out: LogEntry[] = [];
-  // the sick come back, and open posts get filled
+  // the sick come back, and open posts get filled, as far as the labor pool allows
   for (const [id, back] of [...w.away]) if (back <= day) w.away.delete(id);
-  for (const p of w.pending.filter((x) => x.day <= day)) {
+  const due = w.pending.filter((x) => x.day <= day).sort((a, b) => Number(isCrewUnit(a.unitId)) - Number(isCrewUnit(b.unitId)) || a.day - b.day);
+  const canHire = day < LABOR_LIMIT_FROM ? due.length : unit(`labor:${day}`) < HIRES_PER_DAY ? 1 : 0;
+  const filled = due.slice(0, canHire);
+  for (const p of filled) {
     const npc = hire(p.unitId, p.rank, p.title, ++w.hires, p.reportsTo, p.unitName);
     w.people.set(npc.id, npc);
     const last = [...w.log].reverse().find((e) => e.unitId === p.unitId && e.replacementId === null && e.cause !== "sickness");
     if (last) last.replacementId = npc.id;
   }
-  w.pending = w.pending.filter((x) => x.day > day);
+  w.pending = w.pending.filter((x) => !filled.includes(x));
   for (const n of [...w.people.values()]) {
     if (n.rank === "director" || w.away.has(n.id)) continue;
     const r = unit(`${n.id}:${day}`);
@@ -68,4 +83,6 @@ export function stepDay(w: Workforce, day: number): LogEntry[] {
   return out;
 }
 export const headcount = (w: Workforce) => w.people.size;
+/** Posts open and waiting for someone: the crews' are the ones players can sign on to. */
+export const openPosts = (w: Workforce, day: number) => w.pending.filter((p) => p.day <= day);
 export const onDuty = (w: Workforce, id: string) => w.people.has(id) && !w.away.has(id);

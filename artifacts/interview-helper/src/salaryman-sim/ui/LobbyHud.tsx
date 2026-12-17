@@ -77,6 +77,12 @@ type LobbyHudProps = {
   people?: readonly TowerPerson[];
   activeJob?: ActiveJob | null;
   onTakeJob?: (id: string) => void;
+  /** the crews' open posts (NOW HIRING) and the one the player holds */
+  crewOpenings?: Opening[];
+  crewPost?: Opening | null;
+  dayNow?: number;
+  onSignOn?: (o: Opening) => void;
+  onLeavePost?: () => void;
   onCollectJob?: () => void;
   canBuild?: boolean;
   onPlace?: (type: string) => void;
@@ -141,7 +147,8 @@ type LobbyHudProps = {
   onStartIv?: () => void;
 };
 
-function JobsPanel({ active, onTake, onCollect }: { active: ActiveJob | null; onTake?: (id: string) => void; onCollect?: () => void }) {
+type Opening = { unitName: string; title: string; since: number };
+function JobsPanel({ active, onTake, onCollect, openings, post, dayNow = 0, onSignOn, onLeavePost }: { active: ActiveJob | null; onTake?: (id: string) => void; onCollect?: () => void; openings?: Opening[]; post?: Opening | null; dayNow?: number; onSignOn?: (o: Opening) => void; onLeavePost?: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -165,6 +172,24 @@ function JobsPanel({ active, onTake, onCollect }: { active: ActiveJob | null; on
   }
   return (
     <div className="space-y-2" data-testid="panel-jobs">
+      {post ? (
+        <div className="border border-[#6b5433] px-3 py-2" data-testid="panel-crew-post">
+          <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">YOUR POST</p>
+          <p className="text-xs text-[#ffb347]">{post.title.toUpperCase()} · {post.unitName.toUpperCase()}</p>
+          <p className="text-[10px] text-[#a8864f]">JOBS PAY 25% MORE AND COUNT TOWARD THE CREW'S QUOTA</p>
+          <button type="button" data-testid="button-post-leave" onClick={() => onLeavePost?.()} className="mt-1 min-h-9 w-full border border-[#6b5433] bg-black px-3 font-mono text-[10px] tracking-[0.2em] text-[#a8864f]">LEAVE THE POST</button>
+        </div>
+      ) : openings && openings.length > 0 ? (
+        <div className="space-y-1" data-testid="panel-openings">
+          <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">NOW HIRING · {openings.length} {openings.length === 1 ? "POST" : "POSTS"} ON THE CREWS</p>
+          {openings.slice(0, 4).map((o, i) => (
+            <button key={`${o.unitName}-${i}`} type="button" data-testid={`button-post-${i}`} onClick={() => onSignOn?.(o)} className="block min-h-10 w-full border border-[#6b5433] bg-black px-3 py-1 text-left font-mono text-xs text-[#ffb347]">
+              <span className="block">SIGN ON · {o.title.toUpperCase()}</span>
+              <span className="block text-[10px] text-[#a8864f]">{o.unitName.toUpperCase()} · OPEN {Math.max(0, dayNow - o.since)} DAYS</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">PABLO CORP · THIS HOUR</p>
       {jobsOnBoard(now).map((j, i) => (
         <button key={j.id} type="button" disabled={!!jobTakenBy(i)} data-testid={`button-job-${j.id}`} onClick={() => onTake?.(j.id)} className="block min-h-11 w-full border border-[#6b5433] bg-black px-3 py-1 text-left font-mono text-xs text-[#ffb347]">
@@ -365,6 +390,11 @@ export function LobbyHud({
   people,
   activeJob = null,
   onTakeJob,
+  crewOpenings,
+  crewPost,
+  dayNow,
+  onSignOn,
+  onLeavePost,
   onCollectJob,
   canBuild = false,
   onPlace,
@@ -549,7 +579,7 @@ export function LobbyHud({
               </p>
             </div>
           )}
-          {panel.type === "jobs" && <JobsPanel active={activeJob} onTake={onTakeJob} onCollect={onCollectJob} />}
+          {panel.type === "jobs" && <JobsPanel active={activeJob} onTake={onTakeJob} onCollect={onCollectJob} openings={crewOpenings} post={crewPost} dayNow={dayNow} onSignOn={onSignOn} onLeavePost={onLeavePost} />}
           {panel.type === "directory" && <DirectoryPanel here={currentFloorId} onGo={onGoTo} own={ownSlotId ? { floorId: ownSlotId.slice(0, 2), name: ownSuiteName ?? "YOUR SUITE" } : undefined} />}
           {panel.type === "radio" && <RadioPanel on={radioOn} onToggle={onToggleRadio} />}
           {panel.type === "realestate" && (

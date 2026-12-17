@@ -48,7 +48,8 @@ import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
 import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
-import { careAt } from "./data/upkeep";
+import { careAt, crewOpenings } from "./data/upkeep";
+import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
 import { dayOf, pabloBooks } from "./data/pablo-corp";
 import { gossipRound, seedMinds, somethingHeard, tell } from "./data/social";
 import { registerPortrait } from "./data/portraits";
@@ -1173,7 +1174,7 @@ function SalarymanSimWorld() {
               // a dead hall lamp: a new bulb in, the light comes back, the building's backlog shrinks
               target.sprite = "lamp-lit"; target.interaction = undefined;
               const day = dayOf(Date.now());
-              setCare(careAt(day, addHours(day, BULB_HOURS)));
+              setCare(careAt(day, addHours(day, BULB_HOURS * (crewPostRef.current ? 2 : 1))));
               setXp((x) => x + BULB_XP); sfx.click();
               const note = creditWorkRef.current?.(BULB_DEBT, "BULB IN");
               if (note) flash(note);
@@ -2334,6 +2335,13 @@ function SalarymanSimWorld() {
     flash(`${piece.type.toUpperCase()} BACK TO THE CITY WAREHOUSE · B1`);
   }, [flash]);
 
+  // a crew post (user, Dec 17): labor is finite, the crews are always hiring, and players can sign on
+  const [crewPost, setCrewPost] = useState<CrewPost | null>(() => loadPost());
+  const crewPostRef = useRef(crewPost);
+  useEffect(() => { crewPostRef.current = crewPost; savePost(crewPost); }, [crewPost]);
+  const openings = useMemo(() => crewOpenings(dayOf(Date.now())), [care]);
+  const signOn = useCallback((o: CrewPost) => { setCrewPost(o); sfx.coin(); flash(`SIGNED ON · ${o.title.toUpperCase()} · ${o.unitName.toUpperCase()}`); }, [flash]);
+  const leavePost = useCallback(() => { setCrewPost(null); sfx.click(); flash("YOU LEFT THE POST"); }, [flash]);
   const takeJob = useCallback((id: string) => {
     if (jobRef.current || !jobById(id)) return;
     setJob({ id, startedAt: Date.now() });
@@ -2341,8 +2349,12 @@ function SalarymanSimWorld() {
     flash("JOB TAKEN");
   }, [flash]);
   const collectJob = useCallback(() => {
-    const due = wageDue(jobRef.current, Date.now());
+    const onCrew = !!crewPostRef.current;
+    const due = crewWage(wageDue(jobRef.current, Date.now()), onCrew);
     if (due <= 0) { sfx.deny(); flash("NOT DONE YET"); return; }
+    // on a crew, the job's time counts against the building's backlog (filling a post the crews cannot)
+    const doneJob = jobRef.current ? jobById(jobRef.current.id) : undefined;
+    if (onCrew && doneJob) { const day = dayOf(Date.now()); setCare(careAt(day, addHours(day, crewHours(doneJob.minutes, true)))); }
     if (needsChallenge(due)) {
       // the hardest jobs ask for a code at a terminal first; solving it pays a bonus
       setChallenge({ c: challengeFor(jobRef.current?.startedAt ?? 1, difficultyFor(due)), wage: due });
@@ -2638,6 +2650,11 @@ function SalarymanSimWorld() {
         people={people}
         activeJob={job}
         onTakeJob={takeJob}
+        crewOpenings={openings}
+        crewPost={crewPost}
+        dayNow={dayOf(Date.now())}
+        onSignOn={signOn}
+        onLeavePost={leavePost}
         onCollectJob={collectJob}
         canBuild={Boolean(lease) && Boolean(floorId) && floorId === lease?.slotId.slice(0, 2)}
         onPlace={placeFacing}
