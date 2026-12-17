@@ -3720,5 +3720,13 @@
     "changes": [
       "SALARYMAN: see the other players on your floor, with name tags"
     ]
+  },
+  {
+    "version": "v47.5",
+    "date": "2026-12-17",
+    "commitHash": "1c64f4fa8268cdc4cfb1db3bfb664fd53dec6860",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

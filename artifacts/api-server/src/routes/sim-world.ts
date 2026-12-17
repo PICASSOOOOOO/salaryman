@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { db, simFloorItemsTable, simSuitesTable, usersTable } from "@workspace/db";
+import { db, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
 
 /**
  * SALARYMAN's shared floors (user, Dec 17): everything lying on a floor is one world for everyone on this server.
@@ -165,25 +165,29 @@ router.get("/sim/world/suites", async (req, res) => {
   try {
     const city = await cityOf(req.user.id, req.query.tz);
     const rows = await db.select().from(simSuitesTable).where(eq(simSuitesTable.city, city));
-    res.json({ suites: rows.map((r) => ({ slotId: r.slotId, name: r.name, logo: r.logo, image: r.image, mine: r.ownerUserId === req.user.id })) });
+    res.json({ suites: rows.map((r) => ({ slotId: r.slotId, name: r.name, logo: r.logo, image: r.image, layout: r.layout, mine: r.ownerUserId === req.user.id })) });
   } catch (err) { console.error("[sim-world] suites", err); res.status(500).json({ error: "Failed" }); }
 });
 router.post("/sim/world/suites/hold", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
-  const b = req.body as { slotId?: unknown; name?: unknown; logo?: unknown; image?: unknown };
+  const b = req.body as { slotId?: unknown; name?: unknown; logo?: unknown; image?: unknown; layout?: unknown };
   const slotId = String(b.slotId ?? "");
   if (!SLOT.test(slotId)) { res.status(400).json({ error: "bad suite" }); return; }
   const name = typeof b.name === "string" ? b.name.toUpperCase().slice(0, 24) : null;
   const logo = okLogo(b.logo) ? (b.logo as string) : null;
   const image = okImage(b.image) ? (b.image as string) : null;
+  // the pieces built inside: up to 200, each { id, type, x, y } with a known type
+  const TYPES = new Set(["wall", "door", "desk", "chair", "plant"]);
+  const pieces = Array.isArray(b.layout) ? (b.layout as Array<{ id?: unknown; type?: unknown; x?: unknown; y?: unknown }>).filter((p) => typeof p?.id === "string" && (p.id as string).length <= 64 && TYPES.has(p.type as string) && Number.isInteger(p.x) && Number.isInteger(p.y)).slice(0, 200).map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y })) : [];
+  const layout = JSON.stringify(pieces);
   try {
     const city = await cityOf(req.user.id, null);
     const [held] = await db.select().from(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.slotId, slotId)));
     if (held && held.ownerUserId !== req.user.id) { res.status(409).json({ error: "held by someone else" }); return; }
     // one suite per player for now: holding a new one lets go of the old one
     await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id), sql`${simSuitesTable.slotId} <> ${slotId}`));
-    if (held) await db.update(simSuitesTable).set({ name, logo, image, updatedAt: new Date() }).where(eq(simSuitesTable.id, held.id));
-    else await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name, logo, image });
+    if (held) await db.update(simSuitesTable).set({ name, logo, image, layout, updatedAt: new Date() }).where(eq(simSuitesTable.id, held.id));
+    else await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name, logo, image, layout });
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] hold", err); res.status(409).json({ error: "held by someone else" }); }
 });
@@ -194,6 +198,64 @@ router.post("/sim/world/suites/release", async (req, res) => {
     await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id)));
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] release", err); res.status(500).json({ error: "Failed" }); }
+});
+
+// ── Shop shelves ────────────────────────────────────────────────────────────
+// One stock per shop per city: what one player buys, nobody else can (user, Dec 17: "every purchase is unique").
+// A row appears the first time an item is bought; until then the shelf is full. Stock comes back from the B1 dock
+// by the hour (+6 an item, to the cap), counted from when it was last stocked.
+const RESTOCK_MS = 3_600_000, RESTOCK_PER = 6;
+const NAME = /^[\w &'.-]{1,48}$/;
+const stocked = (r: { count: number; cap: number; stockedAt: Date }, now: number) => {
+  const runs = Math.floor((now - r.stockedAt.getTime()) / RESTOCK_MS);
+  return runs > 0 ? { count: Math.min(r.cap, r.count + runs * RESTOCK_PER), stockedAt: new Date(r.stockedAt.getTime() + runs * RESTOCK_MS) } : { count: r.count, stockedAt: r.stockedAt };
+};
+router.get("/sim/world/shelves", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const city = await cityOf(req.user.id, req.query.tz);
+    const now = Date.now();
+    const rows = await db.select().from(simShelvesTable).where(eq(simShelvesTable.city, city));
+    res.json({ now, shelves: rows.map((r) => { const s2 = stocked(r, now); return { shop: r.shop, item: r.item, count: s2.count, next: s2.stockedAt.getTime() + RESTOCK_MS }; }) });
+  } catch (err) { console.error("[sim-world] shelves", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/shelves/buy", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const b = req.body as { shop?: unknown; item?: unknown; cap?: unknown };
+  const shop = String(b.shop ?? ""), item = String(b.item ?? ""), cap = Number(b.cap);
+  if (!NAME.test(shop) || !NAME.test(item) || !Number.isInteger(cap) || cap < 1 || cap > 50) { res.status(400).json({ error: "bad item" }); return; }
+  try {
+    const city = await cityOf(req.user.id, null);
+    const now = Date.now();
+    const result = await db.transaction(async (tx) => {
+      const [row] = await tx.select().from(simShelvesTable).where(and(eq(simShelvesTable.city, city), eq(simShelvesTable.shop, shop), eq(simShelvesTable.item, item))).for("update");
+      if (!row) { await tx.insert(simShelvesTable).values({ city, shop, item, count: cap - 1, cap, stockedAt: new Date(now) }); return { ok: true, left: cap - 1 }; }
+      const s2 = stocked(row, now);
+      if (s2.count <= 0) return { ok: false, left: 0, next: s2.stockedAt.getTime() + RESTOCK_MS };
+      await tx.update(simShelvesTable).set({ count: s2.count - 1, stockedAt: s2.stockedAt }).where(eq(simShelvesTable.id, row.id));
+      return { ok: true, left: s2.count - 1 };
+    });
+    res.json(result);
+  } catch (err) { console.error("[sim-world] buy", err); res.status(500).json({ error: "Failed" }); }
+});
+// a B1 courier reached the counter: one delivery for that shop, at most once every 30 minutes per shop
+router.post("/sim/world/shelves/restock", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const shop = String((req.body as { shop?: unknown }).shop ?? "");
+  if (!NAME.test(shop)) { res.status(400).json({ error: "bad shop" }); return; }
+  try {
+    const city = await cityOf(req.user.id, null);
+    const now = Date.now();
+    const rows = await db.select().from(simShelvesTable).where(and(eq(simShelvesTable.city, city), eq(simShelvesTable.shop, shop)));
+    let done = 0;
+    for (const r of rows) {
+      const s2 = stocked(r, now);
+      if (now - s2.stockedAt.getTime() < 30 * 60_000) continue; // stocked within the half hour already
+      await db.update(simShelvesTable).set({ count: Math.min(r.cap, s2.count + RESTOCK_PER), stockedAt: new Date(now) }).where(eq(simShelvesTable.id, r.id));
+      done++;
+    }
+    res.json({ ok: true, restocked: done });
+  } catch (err) { console.error("[sim-world] restock", err); res.status(500).json({ error: "Failed" }); }
 });
 
 /** Other players get an opaque id, never the account id. */

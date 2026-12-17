@@ -79,7 +79,7 @@ import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, s
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
-import { createNpc, createWorld, isWorldWalkable, surfaceAt } from "./engine/world";
+import { createNpc, createWorld, invalidateCollision, isWorldWalkable, surfaceAt } from "./engine/world";
 import { floorStyle } from "./data/floor-styles";
 import { lifeSpots, syncHomeLife, syncTowerLife, type LifeSpots } from "./engine/life";
 import type { HomeSuite } from "./data/tower-floors";
@@ -92,6 +92,7 @@ import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
 import { holdSuite, othersHeld, refreshSuites, releaseSuite } from "./data/shared-suites";
+import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
 import { generateLogo, okImage, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
@@ -1824,18 +1825,35 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => { void refreshSuites().then(() => setSuitesTick((n) => n + 1)); }, 20_000);
     return () => window.clearInterval(t);
   }, []);
-  const heldKey = lease ? `${lease.slotId}|${lease.name ?? ""}|${JSON.stringify(lease.logo ?? null)}|${lease.logoImage?.length ?? 0}` : "";
+  const heldKey = lease ? `${lease.slotId}|${lease.name ?? ""}|${JSON.stringify(lease.logo ?? null)}|${lease.logoImage?.length ?? 0}|${built.map((p) => `${p.type}${p.x},${p.y}`).join(";")}` : "";
   const hadSuite = useRef(false);
   useEffect(() => {
     const l = lease;
     // only give a suite back when the player actually lost it here, never just because this device opened without one
     if (!l) { if (hadSuite.current) void releaseSuite(); hadSuite.current = false; return; }
     hadSuite.current = true;
-    void holdSuite(l.slotId, l.name, l.logo ?? generateLogo(l.name ?? "YOUR SUITE"), l.logoImage).then((ok) => {
+    void holdSuite(l.slotId, l.name, l.logo ?? generateLogo(l.name ?? "YOUR SUITE"), l.logoImage, builtRef.current).then((ok) => {
       if (ok === false) { sfx.deny(); flash(`ANOTHER PLAYER ALREADY HOLDS SUITE ${l.slotId} IN THIS CITY · SEE SHADOW SPACE`); }
     });
   }, [heldKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  void suitesTick;
+  // what other players built inside their suites on this floor: every visitor sees the same layout
+  useEffect(() => {
+    const w = worldRef.current;
+    if (!w) return;
+    for (const id of [...w.props.keys()]) if (id.startsWith("held-")) w.props.delete(id);
+    for (const h of othersHeld.values()) {
+      if (h.slotId.slice(0, 2) !== w.floor.id) continue;
+      for (const piece of h.layout) { const prop = pieceToProp(piece); if (prop) w.props.set(`held-${h.slotId}-${prop.id}`, { ...prop, id: `held-${h.slotId}-${prop.id}` }); }
+    }
+    invalidateCollision(w);
+  }, [suitesTick, floorId]);
+  // the city's shelves, pulled every 30 s: what other players bought is gone here too
+  useEffect(() => {
+    const pull = () => void fetchShelves().then((rows) => { if (rows) setShelves((sh) => { const counts = { ...sh.counts }; for (const r of rows) counts[`${r.shop}::${r.item}`] = r.count; return { ...sh, counts }; }); });
+    pull();
+    const t = window.setInterval(pull, 30_000);
+    return () => window.clearInterval(t);
+  }, []);
   // B1 couriers restock each shop they reach (once per shop per run)
   useEffect(() => {
     const done = new Set<string>();
@@ -1852,6 +1870,7 @@ function SalarymanSimWorld() {
           const shop = LOBBY_SHOP_NPCS.find((n) => n.businessId === biz);
           if (!shop) continue;
           setShelves((s) => restockShop(s, shop.name, tradeFor(shop.name).stock));
+          void restockOnServer(shop.name);
           const me = w.entities.get(PLAYER_ID);
           if (me && Math.abs(me.x - e.x) + Math.abs(me.y - e.y) <= 10) flash(`B1 DELIVERY · ${brandOf(shop.name).name} RESTOCKED`);
         }
@@ -1934,13 +1953,24 @@ function SalarymanSimWorld() {
     const it = tradeFor(shopName).stock.find((s) => s.name === itemName);
     if (!it) return;
     // goods come off the shelf (services never run out)
-    let next: Shelves | null = shelvesRef.current;
+    const soldOut = (mins?: number) => { sfx.deny(); const onFloor = [...(worldRef.current?.entities.values() ?? [])].some((e) => e.lifeSig?.startsWith("courier")); flash(onFloor ? "SOLD OUT · A B1 COURIER IS ON THE FLOOR WITH STOCK" : `SOLD OUT · NEXT DELIVERY FROM THE B1 DOCK IN ${mins ?? minutesToDelivery(shelvesRef.current, Date.now())} MIN`); };
+    const shelfKey = `${shopName}::${it.name}`;
     if (!it.service) {
-      next = takeOne(shelvesRef.current, shopName, it.name, it.price);
-      if (!next) { sfx.deny(); const onFloor = [...(worldRef.current?.entities.values() ?? [])].some((e) => e.lifeSig?.startsWith("courier")); flash(onFloor ? "SOLD OUT · A B1 COURIER IS ON THE FLOOR WITH STOCK" : `SOLD OUT · NEXT DELIVERY FROM THE B1 DOCK IN ${minutesToDelivery(shelvesRef.current, Date.now())} MIN`); return; }
+      // the city's shelf first: the last one goes to one player only (offline, the device shelf decides)
+      if (!takeOne(shelvesRef.current, shopName, it.name, it.price)) { soldOut(); return; }
+      // can you pay at all (cash, or room on the card)? Ask before taking it off the city's shelf
+      const card0 = bankRef.current.card;
+      if (moneyRef.current.cash < it.price && !(card0 && cardRoom(card0) >= it.price)) { spend(it.price); return; }
+      void buyFromShelf(shopName, it.name, capFor(it.price)).then((r) => {
+        if (r && !r.ok) { setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [shelfKey]: 0 } })); soldOut(r.next ? Math.max(1, Math.ceil((r.next - Date.now()) / 60_000)) : undefined); return; }
+        if (!spend(it.price)) return;
+        setShelves((sh) => (r ? { ...sh, counts: { ...sh.counts, [shelfKey]: r.left } } : (takeOne(sh, shopName, it.name, it.price) ?? sh)));
+        sfx.coin();
+        handOver();
+      });
+      return;
     }
     if (!spend(it.price)) return;
-    if (next && next !== shelvesRef.current) setShelves(next);
     sfx.coin();
     if (it.service) {
       // done on the spot: a night's bunk, a haircut, a class, a desk hour
@@ -1951,10 +1981,13 @@ function SalarymanSimWorld() {
       else flash(`${it.name} · ${it.note}`);
       return;
     }
-    const pk = pocketRef.current;
-    if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: it.name } : { ...pk, secondary: it.name }); flash(`${it.name} · IN HAND · TAP IT TO USE`); return; }
-    setBag((b) => [...b, it.name]);
-    flash(`${it.name} · IN YOUR SUITCASE (I)`);
+    function handOver() {
+      if (!it) return;
+      const pk = pocketRef.current;
+      if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: it.name } : { ...pk, secondary: it.name }); flash(`${it.name} · IN HAND · TAP IT TO USE`); return; }
+      setBag((b) => [...b, it.name]);
+      flash(`${it.name} · IN YOUR SUITCASE (I)`);
+    }
   }, [flash]);
   // Lumen Care medicine: hearts back, a timed buff, or a bandage for bleeding
   const takeMedicine = useCallback((name: string) => {
