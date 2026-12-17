@@ -443,6 +443,13 @@ export function LobbyHud({
           aria-expanded={detailOpen}
           aria-label="Show character details"
         >
+          {/* phones: a row of hearts crowds the top bar, so it becomes one heart with the count (user, Dec 17) */}
+          {phone && hearts.red + hearts.blue * 10 > 5 ? (
+            <span data-testid="text-hearts-compact" className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span aria-hidden="true">♥</span>
+              <span>{(stamina / 4).toFixed(stamina % 4 ? 2 : 0).replace(/\.?0+$/, "")}/{hearts.red + hearts.blue * 10}</span>
+            </span>
+          ) : (<>
           {/* the row grows to the right with every level; blue artificial hearts (ten hearts each) come first and fill first */}
           {Array.from({ length: hearts.blue }, (_, index) => {
             const fill = Math.max(0, Math.min(40, stamina - index * 40)) * 2.5;
@@ -463,6 +470,7 @@ export function LobbyHud({
               </span>
             );
           })}
+          </>)}
         </button>
         {detailOpen && (
           <div data-testid="panel-character-details" className="mt-2 w-full space-y-1 bg-black/75 py-1 pr-4 font-mono text-xs text-[#ffb347]">
@@ -489,8 +497,8 @@ export function LobbyHud({
             <div>HOSTEL VOUCHER {voucherDays === null ? "—" : `${voucherDays} DAYS`}</div>
           </div>
         )}
-        <div data-testid="text-lobby-time" className={`font-mono tracking-widest ${phone ? "text-xs" : "mt-1 text-sm"}`}>{timeLabel}<span data-testid="text-level" className="ml-2 text-[10px] tracking-[0.2em] text-[#8a7350]">LV {identity.level}</span></div>
-        <button type="button" data-testid="button-fiat" onClick={() => setFiatOpen((v) => !v)} aria-expanded={fiatOpen} className={`pointer-events-auto flex items-center gap-2 pr-1 font-mono text-[#ffb347] ${phone ? "text-xs" : "mt-1 text-sm"}`} style={{ background: "transparent" }}>
+        <div data-testid="text-lobby-time" className={`font-mono tracking-widest ${phone ? "text-xs" : "mt-1 text-sm"}`} style={phone ? { paddingLeft: 8, borderLeft: "1px solid #59452d" } : undefined}>{timeLabel}<span data-testid="text-level" style={{ marginLeft: 8 }} className="text-[10px] tracking-[0.2em] text-[#8a7350]">LV {identity.level}</span></div>
+        <button type="button" data-testid="button-fiat" onClick={() => setFiatOpen((v) => !v)} aria-expanded={fiatOpen} className={`pointer-events-auto flex items-center gap-2 pr-1 font-mono text-[#ffb347] ${phone ? "text-xs" : "mt-1 text-sm"}`} style={{ background: "transparent", ...(phone ? { paddingLeft: 8, borderLeft: "1px solid #59452d" } : {}) }}>
           <span data-testid="text-player-cash">ƒ{fmtFiat(cashFiat)}</span>
           <span className={`h-[2px] bg-[#59452d] ${phone ? "hidden" : "w-20"}`} aria-hidden="true">
             <span className="block h-full bg-[#ffb347] transition-[width]" style={{ width: `${Math.max(0, Math.min(100, cashFiat))}%` }} />
@@ -507,8 +515,9 @@ export function LobbyHud({
       </div>
 
       {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
-      {!fiatOpen && !(panel && panel.type === "dialogue") && (!phone || towerMap || radarPois.some((p) => p.kind === "waypoint")) && (
-        <Radar rows={planRows} px={playerX} py={playerY} heading={playerHeading} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower onToggle={() => onToggleMap?.()}
+      {!fiatOpen && !(panel && panel.type === "dialogue") && (
+
+        <Radar rows={planRows} px={playerX} py={playerY} heading={playerHeading} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower={!phone || towerMap} onToggle={() => onToggleMap?.()}
           tower={<TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />} />
       )}
 

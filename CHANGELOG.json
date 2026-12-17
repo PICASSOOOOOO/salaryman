@@ -3680,5 +3680,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v47.0",
+    "date": "2026-12-17",
+    "commitHash": "724b46b3921477a85a0332cb41c6b89846abff06",
+    "changes": [
+      "SALARYMAN: empty suites read VACANT again; your own suite reads its name"
+    ]
   }
 ]

@@ -172,6 +172,7 @@ router.put("/account/settings", async (req, res) => {
       pabloVoiceEnabled?: boolean;
     };
     const next = {
+      ...(prev as Record<string, unknown>), // keep anything else stored here (the SALARYMAN sim save)
       settings: settings !== undefined ? settings : prev.settings ?? null,
       lowGfx: lowGfx !== undefined ? lowGfx : prev.lowGfx ?? false,
       pabloVoiceEnabled: pabloVoiceEnabled !== undefined
@@ -179,10 +180,47 @@ router.put("/account/settings", async (req, res) => {
         : prev.pabloVoiceEnabled ?? null,
     };
     await db.update(usersTable).set({ gameSettings: next }).where(eq(usersTable.id, req.user.id));
-    res.json({ ok: true, ...next });
+    res.json({ ok: true, settings: next.settings, lowGfx: next.lowGfx, pabloVoiceEnabled: next.pabloVoiceEnabled });
   } catch (err) {
     console.error("[account/settings] set error", err);
     res.status(500).json({ error: "Failed to save settings" });
+  }
+});
+
+// GET/PUT /account/sim-save — the SALARYMAN sim's own save (user, Dec 17: a suite bought on desktop must be there on
+// the phone). The client sends every salaryman.* key it keeps on the device as one bundle with the time it was
+// written; the newest bundle wins. Kept inside users.gameSettings (no new table), capped at 256 KB.
+const SIM_SAVE_MAX = 256 * 1024;
+router.get("/account/sim-save", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const [row] = await db.select({ gameSettings: usersTable.gameSettings }).from(usersTable).where(eq(usersTable.id, req.user.id));
+    const sim = ((row?.gameSettings ?? {}) as { simSave?: { at: number; keys: Record<string, string> } }).simSave ?? null;
+    res.json({ save: sim });
+  } catch (err) {
+    console.error("[account/sim-save] get error", err);
+    res.status(500).json({ error: "Failed to load the save" });
+  }
+});
+router.put("/account/sim-save", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const body = req.body as { at?: unknown; keys?: unknown };
+  const at = typeof body.at === "number" && Number.isFinite(body.at) ? body.at : NaN;
+  const keys = body.keys && typeof body.keys === "object" && !Array.isArray(body.keys) ? (body.keys as Record<string, unknown>) : null;
+  if (!keys || !Number.isFinite(at)) { res.status(400).json({ error: "at and keys are required" }); return; }
+  const clean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(keys)) if (/^salaryman\.[\w.:-]{1,64}$/.test(k) && typeof v === "string") clean[k] = v;
+  if (JSON.stringify(clean).length > SIM_SAVE_MAX) { res.status(413).json({ error: "save too large" }); return; }
+  try {
+    const [row] = await db.select({ gameSettings: usersTable.gameSettings }).from(usersTable).where(eq(usersTable.id, req.user.id));
+    const prev = (row?.gameSettings ?? {}) as Record<string, unknown> & { simSave?: { at: number } };
+    // an older bundle never overwrites a newer one
+    if (prev.simSave && prev.simSave.at > at) { res.status(409).json({ error: "a newer save exists", at: prev.simSave.at }); return; }
+    await db.update(usersTable).set({ gameSettings: { ...prev, simSave: { at, keys: clean } } }).where(eq(usersTable.id, req.user.id));
+    res.json({ ok: true, at });
+  } catch (err) {
+    console.error("[account/sim-save] set error", err);
+    res.status(500).json({ error: "Failed to save" });
   }
 });
 

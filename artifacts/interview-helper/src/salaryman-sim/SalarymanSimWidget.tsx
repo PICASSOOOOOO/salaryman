@@ -89,6 +89,7 @@ import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
+import { pullSave, pushSave } from "./data/cloud-save";
 import { generateLogo, okImage, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
@@ -212,7 +213,23 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
 
 const SceneRenderer = USE_3D ? LobbyScene3D : LobbyCanvas;
 
+/** Bring in the account's save first (another device may be ahead), then open the world; keep sending this one back. */
 export default function SalarymanSimWidget() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void pullSave().then(() => { if (live) setReady(true); window.setTimeout(() => { void pushSave(); }, 8000); });
+    const t = window.setInterval(() => { void pushSave(); }, 30_000);
+    const hide = () => { if (document.visibilityState === "hidden") void pushSave(); };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", hide);
+    return () => { live = false; window.clearInterval(t); document.removeEventListener("visibilitychange", hide); window.removeEventListener("pagehide", hide); };
+  }, []);
+  if (!ready) return <div className="salaryman-sim flex h-full w-full items-center justify-center bg-black font-mono text-xs tracking-[0.3em] text-[#ffb347]">LOADING YOUR SAVE…</div>;
+  return <SalarymanSimWorld />;
+}
+
+function SalarymanSimWorld() {
   // a saved game resumes where the money, debt, plan and stamina left off (plan misses are charged for the time away)
   const [saved] = useState(() => {
     const g = loadSave();
@@ -1728,6 +1745,18 @@ export default function SalarymanSimWidget() {
       made++;
     }
   }, [floorData, care]);
+  // phones: the game always fills what is visible (user, Dec 17: "can't scroll to center the game"): the page under it
+  // is pinned to the top and re-pinned when the toolbar slides, the phone turns or the keyboard closes
+  useEffect(() => {
+    const pin = () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); };
+    pin();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("scroll", pin, { passive: true });
+    window.addEventListener("orientationchange", pin);
+    window.visualViewport?.addEventListener("resize", pin);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("scroll", pin); window.removeEventListener("orientationchange", pin); window.visualViewport?.removeEventListener("resize", pin); };
+  }, []);
   // B1 couriers restock each shop they reach (once per shop per run)
   useEffect(() => {
     const done = new Set<string>();
@@ -2333,7 +2362,7 @@ export default function SalarymanSimWidget() {
   if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
 
   return (
-    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" style={{ touchAction: "none", overscrollBehavior: "none", outline: "none" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} onPointerLeave={() => { guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
+    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" style={{ touchAction: "none", overscrollBehavior: "none", outline: "none", height: "100dvh", width: "100dvw" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} onPointerLeave={() => { guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
       {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
       <style>{".salaryman-sim button:not([class*=\"bg-\"]):not([style*=\"background\"]){background-color:transparent;-webkit-appearance:none;appearance:none;color:inherit}"}</style>
       {player && (

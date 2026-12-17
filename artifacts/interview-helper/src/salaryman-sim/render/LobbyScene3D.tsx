@@ -1323,16 +1323,30 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const ray = new THREE.Raycaster();
     const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const pointers = new Map<number, { x: number; y: number }>();
+    // touch: walk on a clean tap (lifted quickly, barely moved), so swipes, holds and two-finger turns never send you off
+    let tapStart: { x: number; y: number; t: number } | null = null;
+    const walkTo = (cx: number, cy: number) => {
+      const r = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hit = new THREE.Vector3();
+      if (ray.ray.intersectPlane(ground, hit)) propsRef.current.onTapToWalk({ x: Math.floor(hit.x), y: Math.floor(hit.z) });
+    };
     const onDown = (e: PointerEvent) => {
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size !== 1) return;
+      if (pointers.size !== 1) { tapStart = null; return; }
+      if (e.pointerType !== "mouse") { tapStart = { x: e.clientX, y: e.clientY, t: Date.now() }; return; }
       const r = renderer.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
       const hit = new THREE.Vector3();
       if (ray.ray.intersectPlane(ground, hit)) propsRef.current.onTapToWalk({ x: Math.floor(hit.x), y: Math.floor(hit.z) });
     };
-    const onUp = (e: PointerEvent) => { pointers.delete(e.pointerId); };
+    const onUp = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (tapStart && e.pointerType !== "mouse" && Date.now() - tapStart.t < 300 && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 14) walkTo(e.clientX, e.clientY);
+      tapStart = null;
+    };
     const el = renderer.domElement;
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointerup", onUp);
