@@ -68,7 +68,6 @@ import { loadFile, pointsAvailable, SKILL_KEY, spendFolder, spendStat, withFile,
 import { MEDICINE, medicineByName, IV_FIAT, IV_SECONDS, BUFF_LABEL, type Buff } from "./data/medicine";
 import { accrueInterest, aprBpsFromScore, CLINIC_FEE_FIAT, DAILY_WAGE_FIAT, DEFAULT_CREDIT_SCORE, hourlyPay, splitCharge, MAX_STAMINA_QUARTERS as MAX_STAMINA, MS_PER_HEART_EARNED, QUARTERS_PER_HEART, TICKS_PER_QUARTER_RESTED, TICKS_PER_QUARTER_SPENT } from "./data/economy";
 import { angleDelta, twistStep } from "./engine/gesture";
-import { IDLE_GRACE_MS } from "./data/economy";
 import { hush, moodFor, murmur, voiceFor } from "./audio/murmur";
 import { STATION, radioLoudness, radioMuffle } from "./data/radio";
 import type { PhoneLine } from "./data/phonebook";
@@ -757,6 +756,20 @@ export default function SalarymanSimWidget() {
     }, MS_PER_HEART_EARNED);
     let lastPaidHour = new Date().getHours();
     const payTimer = window.setInterval(() => {
+      // autopay (user, Dec 17): when an installment falls due, Banco Ombra takes it from the bank, then cash; it never
+      // runs you into debt, so if you cannot cover it the payment is late as before
+      const due = planRef.current;
+      if (due && Date.now() >= due.nextDueAt) {
+        const amt = nextPayment(due), m = moneyRef.current;
+        if (m.bank + m.cash >= amt) {
+          const fromBank = Math.min(m.bank, amt), fromCash = amt - fromBank;
+          setBankFiat(m.bank - fromBank); setCashFiat(m.cash - fromCash);
+          const paid = payPlan(due, amt);
+          planRef.current = paid.plan; setPlan(paid.plan);
+          if (due.loan) setCreditScore((c) => Math.min(850, c + 3));
+          flash(`AUTOPAY · BANCO OMBRA · ƒ${amt}${due.mortgageSlot ? " MORTGAGE" : ""}${paid.plan ? "" : " · PAID OFF"}`);
+        }
+      }
       // missed installments cost late fees; three misses default the plan and the collectors take it back as debt
       const ticked = tickPlan(planRef.current, Date.now());
       if (ticked.plan !== planRef.current) {
@@ -1165,7 +1178,15 @@ export default function SalarymanSimWidget() {
         const moved = events.some((event) => event.type === "moved" && event.entityId === PLAYER_ID);
         // left alone in the browser, standing around: you slowly wear down and eventually pass out at the clinic.
         // Resting on a bench or in a bed, or logging off, does not.
-        const idleDrain = !moved && Date.now() - lastInputAt.current > IDLE_GRACE_MS && playerEntity.pose !== "sit";
+        // standing still now brings a little back instead (user, Dec 17: "if the player is still not doing anything
+        // hearts should regenerate a little naturally"); sitting still rests four times faster
+        const idleDrain = false;
+        if (!moved && playerEntity.pose !== "sit" && current.tick - lastPlayerMoveTick.current > 60 * 30
+          && staminaRef.current < maxRef.current && current.tick - lastRestTick.current >= TICKS_PER_QUARTER_RESTED * 4) {
+          lastRestTick.current = current.tick;
+          staminaRef.current += 1;
+          setStamina(staminaRef.current);
+        }
         if (moved) {
           lastPlayerMoveTick.current = current.tick;
           if (current.tick - lastStepSoundTick.current >= 14 && !current.entities.get(PLAYER_ID)?.sneaking) { lastStepSoundTick.current = current.tick; const me = current.entities.get(PLAYER_ID); sfx.step(me ? surfaceAt(current.floor, Math.round(me.x), Math.round(me.y)) : "tile"); }

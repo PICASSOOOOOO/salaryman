@@ -3640,5 +3640,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v46.5",
+    "date": "2026-12-17",
+    "commitHash": "5bfb563c1a698519671543050f6757c160bf99a8",
+    "changes": [
+      "SALARYMAN: B1 couriers restock the shelves of each shop they reach"
+    ]
   }
 ]
