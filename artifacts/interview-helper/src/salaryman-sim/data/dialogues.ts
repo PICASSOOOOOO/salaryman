@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork"; term?: number; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 export type DialogueNode = { text: string | string[]; mood: Expression; replies: DialogueReply[] };
 export type Dialogue = { title: string; portrait: string; nodes: Record<string, DialogueNode> };
 
@@ -254,6 +254,25 @@ export const DIALOGUES: Record<string, Dialogue> = {
       story: { mood: "sad", text: "{story}", replies: [{ label: "Here. (ƒ20)", next: "tipped", action: "tip" }, { label: "Good luck.", next: null }] },
       tipped: { mood: "happy", text: "Thank you. Really. I will remember your face.", replies: [{ label: "Take care.", next: null }] },
       nocash: { mood: "nervous", text: "You are as broke as me. Keep it.", replies: [{ label: "Sorry.", next: null }] },
+    },
+  },
+  // refugees at the camps (data/decay.ts): help with ƒ20, or put them to work on the building
+  refugee: {
+    title: "{who} · REFUGEE · {from}",
+    portrait: "Visitor",
+    nodes: {
+      start: {
+        mood: "sad",
+        text: "{line}",
+        replies: [{ label: "Here. (ƒ20)", next: "tipped", action: "tip" }, { label: "Want work?", next: "work" }, { label: "Stay warm.", next: null }],
+      },
+      work: {
+        mood: "surprised",
+        text: "{workline}",
+        replies: [{ label: "{workreply}", next: null, action: "refwork" }, { label: "Never mind.", next: null }],
+      },
+      tipped: { mood: "happy", text: "Bless you. The camp will hear you were kind.", replies: [{ label: "Take care.", next: null }] },
+      nocash: { mood: "nervous", text: "You are as broke as we are. Keep it.", replies: [{ label: "Sorry.", next: null }] },
     },
   },
   towerlife: {

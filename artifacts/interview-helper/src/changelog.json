@@ -3880,5 +3880,13 @@
     "changes": [
       "SALARYMAN: relationships as competitors and partners, war, partner income"
     ]
+  },
+  {
+    "version": "v49.5",
+    "date": "2026-12-17",
+    "commitHash": "21c0865a82c1b87cacb43bc8dc56edea87136061",
+    "changes": [
+      "SALARYMAN: stakes in NPC businesses, war with suits and replicants"
+    ]
   }
 ]

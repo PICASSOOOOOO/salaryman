@@ -350,6 +350,7 @@ function SalarymanSimWorld() {
   // stakes in NPC businesses: a share of each shop's takings, every hour
   const [stakes, setStakes] = useState<Stakes>(() => loadStakes());
   const stakesRef = useRef(stakes);
+  const refugeeWorked = useRef(new Map<string, number>());
   useEffect(() => { stakesRef.current = stakes; saveStakes(stakes); }, [stakes]);
   const moveStanding = useCallback((d: Partial<Standing>) => setStanding((s) => shiftStanding(s, d)), []);
   // the bank is the suits: the rate you are offered follows your standing with them
@@ -511,7 +512,7 @@ function SalarymanSimWorld() {
     let next = reply.next;
     if (reply.action === "tip") {
       // Toru works for tips: ƒ20 from cash
-      if (moneyRef.current.cash >= TIP_FIAT) { setCashFiat((v) => Math.max(0, v - TIP_FIAT)); } else next = "nocash";
+      if (moneyRef.current.cash >= TIP_FIAT) { setCashFiat((v) => Math.max(0, v - TIP_FIAT)); if (current.key === "refugee" || current.key === "beggar") moveStanding({ citizens: 2 }); } else next = "nocash";
     }
     if (reply.action === "waypoint" && reply.target) {
       goToRef.current?.(reply.target);
@@ -574,6 +575,21 @@ function SalarymanSimWorld() {
         panelRef.current = null; setPanel(null); return;
       }
       if (e && w) { e.leaving = true; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 30; }
+      panelRef.current = null; setPanel(null); return;
+    }
+    if (reply.action === "refwork") {
+      // a refugee works an hour on the building with your crew: an hour off the backlog, once a day each
+      const id = current.vars.rid ?? "";
+      const day = dayOf(Date.now());
+      if (!crewPostRef.current) { flash("YOU NEED A CREW POST TO TAKE ANYONE ON"); }
+      else if (refugeeWorked.current.get(id) === day) { flash("THEY ALREADY PUT IN TODAY"); }
+      else {
+        refugeeWorked.current.set(id, day);
+        setCare(careAt(day, addHours(day, 1)));
+        moveStanding({ citizens: 3 });
+        sfx.coin();
+        flash("THEY WORK AN HOUR WITH YOUR CREW · THE BUILDING IS BETTER FOR IT");
+      }
       panelRef.current = null; setPanel(null); return;
     }
     if (reply.action === "stake" && reply.term) {
@@ -1175,7 +1191,8 @@ function SalarymanSimWorld() {
                 const thief = target.id.startsWith("thief-");
                 const k = Number(target.id.split("-")[1]);
                 const r = thief ? undefined : campPeople(k).find((p) => p.id === target.id);
-                openDialogue("towerlife", { who: (target.displayName ?? "Someone").toUpperCase(), job: thief ? "WORKS THE CAMPS" : `REFUGEE · ${r?.from.toUpperCase() ?? "FROM OUTSIDE"}`, line: thief ? "Keep walking. Nice shoes, though." : REFUGEE_LINES[(k * 3 + Number(target.id.split("-")[2] ?? 0)) % REFUGEE_LINES.length], gossip: `Pablo's hold on this place: ${pabloHold(care).toLowerCase()}. ${thief ? "Guards can't be everywhere." : "Security walks past us now."}`, portrait: "Visitor" });
+                if (!thief) { openDialogue("refugee", { who: (target.displayName ?? "Someone").toUpperCase(), from: (r?.from ?? "from outside").toUpperCase(), rid: target.id, line: REFUGEE_LINES[(k * 3 + Number(target.id.split("-")[2] ?? 0)) % REFUGEE_LINES.length], workline: crewPostRef.current ? `Work? Yes. Anything. Put me with your crew for an hour and I will show you.` : "Work? Who would hire us? You would need a crew post to take anyone on.", workreply: crewPostRef.current ? "Come with me. An hour with my crew." : "I'll find a post and come back." }); }
+                else openDialogue("towerlife", { who: (target.displayName ?? "Someone").toUpperCase(), job: thief ? "WORKS THE CAMPS" : `REFUGEE · ${r?.from.toUpperCase() ?? "FROM OUTSIDE"}`, line: thief ? "Keep walking. Nice shoes, though." : REFUGEE_LINES[(k * 3 + Number(target.id.split("-")[2] ?? 0)) % REFUGEE_LINES.length], gossip: `Pablo's hold on this place: ${pabloHold(care).toLowerCase()}. ${thief ? "Guards can't be everywhere." : "Security walks past us now."}`, portrait: "Visitor" });
               }
               else if (isLifeId(target.id)) {
                 // someone on shift, on a break, off duty or on the B1 run: they tell you what they are doing
