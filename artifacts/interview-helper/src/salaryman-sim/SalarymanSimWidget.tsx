@@ -341,6 +341,8 @@ function SalarymanSimWorld() {
   }, []);
   const bedRef = useRef(saved?.bed ?? null);
   const wakeInBedRef = useRef(!!saved?.bed);
+  // your parked scooter is a shared floor item (park-<device id>), so other players on the floor see it too
+  const PARK_ID = useMemo(() => { try { let v = localStorage.getItem("salaryman.sim.parkId"); if (!v) { v = "park-" + Math.random().toString(36).slice(2, 12); localStorage.setItem("salaryman.sim.parkId", v); } return v; } catch { return "park-local"; } }, []);
   const { floor, floorData, floorNpcs, floorHomes } = useMemo(() => {
     if (floorId === "01") return { floor: loadLobbyFloor(), floorData: LOBBY_FLOOR_DATA, floorNpcs: LOBBY_SHOP_NPCS, floorHomes: [] as HomeSuite[] };
     const t = loadTowerFloor(floorId);
@@ -1989,6 +1991,8 @@ function SalarymanSimWorld() {
               setPanel({ type: "lift", title: "SERVICE ELEVATOR" });
             } else if (target?.interaction === "lift") {
               // the elevator board shows by itself at the top of the screen when you are by the banks; nothing to open
+            } else if (target?.interaction === "ride" && target.id !== PARK_ID) {
+              sfx.deny(); flash("SOMEONE ELSE'S SCOOTER");
             } else if (target?.interaction === "ride") {
               const pk = parkedRef.current;
               const pkt = pocketRef.current;
@@ -3372,15 +3376,15 @@ function SalarymanSimWorld() {
     if (!me) return;
     parkedRef.current = { item, use, look, floor: floorIdRef.current, x: Math.round(me.x), y: Math.round(me.y) };
     saveParked();
-    worldRef.current?.props.set("parked-scooter", { id: "parked-scooter", kind: "decor", sprite: `scooter-${look.replace(/\|/g, "_")}`, x: parkedRef.current.x, y: parkedRef.current.y, solid: false, interaction: "ride", plate: `${item} · PARKED` });
+    worldRef.current?.props.set(PARK_ID, { id: PARK_ID, kind: "decor", sprite: `scooter-${look.replace(/\|/g, "_")}`, x: parkedRef.current.x, y: parkedRef.current.y, solid: false, interaction: "ride", plate: `${item} · PARKED` });
   };
   useEffect(() => {
     const t = window.setInterval(() => {
       const w = worldRef.current, pk = parkedRef.current;
       if (!w) return;
-      const has = w.props.has("parked-scooter");
-      if (pk && pk.floor === floorIdRef.current && !ridingRef.current) { if (!has) w.props.set("parked-scooter", { id: "parked-scooter", kind: "decor", sprite: `scooter-${pk.look.replace(/\|/g, "_")}`, x: pk.x, y: pk.y, solid: false, interaction: "ride", plate: `${pk.item} · PARKED` }); }
-      else if (has) w.props.delete("parked-scooter");
+      const has = w.props.has(PARK_ID);
+      if (pk && pk.floor === floorIdRef.current && !ridingRef.current) { if (!has) w.props.set(PARK_ID, { id: PARK_ID, kind: "decor", sprite: `scooter-${pk.look.replace(/\|/g, "_")}`, x: pk.x, y: pk.y, solid: false, interaction: "ride", plate: `${pk.item} · PARKED` }); }
+      else if (has) w.props.delete(PARK_ID);
     }, 1000);
     return () => window.clearInterval(t);
   }, []);
@@ -3393,7 +3397,7 @@ function SalarymanSimWorld() {
     if (pk && pk.item === item) {
       if (pk.floor !== floorIdRef.current) { sfx.deny(); flash(`YOUR SCOOTER IS PARKED ON FLOOR ${pk.floor}`); return; }
       if (Math.hypot(me.x - pk.x, me.y - pk.y) > 2.5) { sfx.deny(); flash("WALK BACK TO YOUR SCOOTER · IT'S ON THE RADAR"); return; }
-      parkedRef.current = null; saveParked(); worldRef.current?.props.delete("parked-scooter");
+      parkedRef.current = null; saveParked(); worldRef.current?.props.delete(PARK_ID);
     }
     const sc = scooterFor(scootersRef.current, item, use);
     scootersRef.current[item] = sc; saveScooters(scootersRef.current);

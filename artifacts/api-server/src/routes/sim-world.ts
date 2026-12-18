@@ -36,16 +36,18 @@ async function cityFromDb(userId: string, offsetHint: unknown): Promise<string> 
   return city;
 }
 const FLOOR = /^(0[1-9]|[1-6][0-9]|B[1-4])$/;
-const ITEM = /^(litter-|lamp-|cash-)[\w%.:-]{1,90}$/;
+const ITEM = /^(litter-|lamp-|cash-|park-)[\w%.:-]{1,90}$/;
 const SPRITES = new Set(["litter", "lamp-dead", "lamp-lit", "cash-drop"]);
-const INTERACTIONS = new Set(["pickup", "repair"]);
+const INTERACTIONS = new Set(["pickup", "repair", "ride"]);
+// a parked scooter: paint, engine, add-ons (the same look the presence ping carries)
+const SCOOTER_SPRITE = /^scooter-[a-z]{2,10}_(electric|gas)_[a-z,]{0,40}$/;
 const LIVE_CAP = 400;
 const CASH_CAP = 10_000;
 
 type Put = { id: string; sprite: string; x: number; y: number; interaction?: string | null; fiat?: number | null };
 const okPut = (p: unknown): p is Put => {
   const o = p as Put;
-  return !!o && typeof o.id === "string" && ITEM.test(o.id) && SPRITES.has(o.sprite) && Number.isInteger(o.x) && Number.isInteger(o.y)
+  return !!o && typeof o.id === "string" && ITEM.test(o.id) && (SPRITES.has(o.sprite) || (o.id.startsWith("park-") && SCOOTER_SPRITE.test(o.sprite))) && Number.isInteger(o.x) && Number.isInteger(o.y)
     && o.x >= 0 && o.x < 400 && o.y >= 0 && o.y < 400
     && (o.interaction == null || INTERACTIONS.has(o.interaction))
     && (o.fiat == null || (Number.isInteger(o.fiat) && o.fiat > 0 && o.fiat <= CASH_CAP));
