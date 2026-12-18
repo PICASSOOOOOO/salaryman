@@ -4562,5 +4562,13 @@
     "changes": [
       "SALARYMAN: natural shop openers by hour, varied crew lines, builders talk"
     ]
+  },
+  {
+    "version": "v58.0",
+    "date": "2026-12-18",
+    "commitHash": "a5ede6e9e8d472daffbde9ff86b30f600b78047f",
+    "changes": [
+      "SALARYMAN: tap a person to walk over and talk"
+    ]
   }
 ]

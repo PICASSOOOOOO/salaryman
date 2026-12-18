@@ -446,6 +446,29 @@ export function freeInSuite(slotId: string, built: ReadonlyArray<{ x: number; y:
 }
 
 /** The receptionist's place in any layout: the desk nearest the door, and the seat behind it, away from the door. */
+/** A hired assistant's own desk (user, Dec 18: offices sized by title): an assistant is a manager, so the first ones
+ * take the desks in rooms plated OFFICE (one room wide), then bullpen desks; never the front desk or the owner's
+ * EXECUTIVE OFFICE. Returns the seat beside that desk (its chair if one stands there), facing the desk. */
+export function staffSeat(slotId: string, built: ReadonlyArray<{ type: string; x: number; y: number; plate?: string }>, nth: number) {
+  const f = suiteFrame(slotId);
+  if (!f) return null;
+  const front = receptionSpot(slotId, built);
+  const plates = built.filter((b) => b.plate);
+  const near = (d: { x: number; y: number }, kind: string) => plates.filter((p) => p.plate === kind).reduce((m, p) => Math.min(m, Math.abs(p.x - d.x) + Math.abs(p.y - d.y)), 99);
+  const desks = built.filter((b) => (b.type === "desk" || b.type === "deskterm") && !(front && b.x === front.desk.x && b.y === front.desk.y))
+    .filter((d) => near(d, "EXECUTIVE OFFICE") > Math.min(near(d, "OFFICE"), near(d, "BULLPEN"), near(d, "OPEN DESKS")))
+    .sort((a, b) => near(a, "OFFICE") - near(b, "OFFICE") || a.y - b.y || a.x - b.x);
+  const d = desks[nth];
+  if (!d) return null;
+  const solid = new Set(built.filter((b) => b.type !== "chair" && b.type !== "rug" && b.type !== "rugsm").map((b) => `${b.x},${b.y}`));
+  const chairs = new Set(built.filter((b) => b.type === "chair").map((b) => `${b.x},${b.y}`));
+  const options = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: d.x + dx, y: d.y + dy })).filter((p) => !solid.has(`${p.x},${p.y}`) && p.x >= f.rect.x0 && p.x <= f.rect.x1 && p.y >= f.rect.y0 && p.y <= f.rect.y1);
+  if (!options.length) return null;
+  const seat = options.find((p) => chairs.has(`${p.x},${p.y}`)) ?? options[0];
+  const facing = seat.y > d.y ? "n" : seat.y < d.y ? "s" : seat.x > d.x ? "w" : "e";
+  return { desk: d, chair: seat, facing: facing as "n" | "s" | "e" | "w" };
+}
+
 export function receptionSpot(slotId: string, built: ReadonlyArray<{ type: string; x: number; y: number }>) {
   const f = suiteFrame(slotId);
   if (!f) return null;

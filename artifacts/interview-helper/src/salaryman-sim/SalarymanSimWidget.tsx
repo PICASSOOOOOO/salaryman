@@ -103,7 +103,7 @@ import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
-import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -3258,13 +3258,16 @@ function SalarymanSimWorld() {
         const existing = w.entities.get(id);
         // the receptionist works the front desk like a real office: seated at her terminal, facing the door
         const atDesk = h.role === "RECEPTIONIST" && !!fd;
+        // assistants are managers: each takes a desk of their own, office rooms first (offices sized by title)
+        const own = h.role === "RECEPTIONIST" ? null : staffSeat(l.slotId, builtRef.current, keep.slice(0, i).filter((x) => x.role !== "RECEPTIONIST").length);
+        if (existing && own && existing.x === own.chair.x && existing.y === own.chair.y && !existing.path?.length) { existing.pose = "sit"; existing.activity = "working"; existing.facing = own.facing; }
         if (existing) {
           // at her desk: seated at her station, facing it (the desk is where the office's comms happen)
           if (atDesk) { if (existing.x !== fd!.chair.x || existing.y !== fd!.chair.y) { existing.x = fd!.chair.x; existing.y = fd!.chair.y; existing.path = []; } existing.pose = "sit"; existing.activity = "working"; existing.facing = fd!.facing; }
           return;
         }
-        const spot = atDesk ? fd!.chair : h.role === "RECEPTIONIST" ? f.at(f.aisle + 2 * side, 3) : f.at(f.aisle - (2 + i) * side, Math.min(f.D - 2, 5 + i));
-        const s0 = atDesk ? spot : nearestWalkable(w, spot.x, spot.y, 3) ?? spot;
+        const spot = atDesk ? fd!.chair : own ? own.chair : h.role === "RECEPTIONIST" ? f.at(f.aisle + 2 * side, 3) : f.at(f.aisle - (2 + i) * side, Math.min(f.D - 2, 5 + i));
+        const s0 = atDesk || own ? spot : nearestWalkable(w, spot.x, spot.y, 3) ?? spot;
         // staff use the office's machines (AUTOPILOT 3: furniture is where the office's comms happen): an assistant works at
         // their spot and now and then walks to the copy machine, the fax or the terminal station, stands at it a while, and
         // walks back; the nav lingers 8 to 40 seconds at each stop
@@ -3274,6 +3277,7 @@ function SalarymanSimWorld() {
         const p = createNpc(id, h.name, h.role === "RECEPTIONIST" ? "receptionist" : "visitor", s0.x, s0.y, route);
         p.lifeSig = `staff:${h.role}`;
         if (atDesk) { p.pose = "sit"; p.activity = "working"; p.facing = fd!.facing; }
+        else if (own) { p.pose = "sit"; p.activity = "working"; p.facing = own.facing; }
         w.entities.set(id, p);
       });
       // the front desk phone rings now and then while you are in the office, and she picks it up (keys clatter after)
