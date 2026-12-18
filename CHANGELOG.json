@@ -4666,5 +4666,13 @@
     "changes": [
       "SALARYMAN: friends who meet trade a couple of lines"
     ]
+  },
+  {
+    "version": "v59.3",
+    "date": "2026-12-18",
+    "commitHash": "2d9ca4686294bc0869cceec69668d29c75522db6",
+    "changes": [
+      "SALARYMAN: open mic voice nearby, auto-connect as players come close"
+    ]
   }
 ]

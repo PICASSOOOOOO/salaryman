@@ -43,3 +43,16 @@ describe("melee", () => {
     expect(weaponFor("WATER BOTTLE").id).toBe("fists");
   });
 });
+
+describe("NPC swings only land on their foe", () => {
+  it("a bodyguard fighting your attacker never hits you", () => {
+    const { world, p, c } = setup();
+    const g = createNpc("yakuza-bodyguard", "Your Family Man", "visitor", 142, 230, [{ x: 142, y: 230 }]);
+    g.hp = 24; g.facing = "w"; world.entities.set(g.id, g);
+    c.hostileTo = g.id; g.hostileTo = c.id; c.facing = "w"; // c faces the player, standing between them
+    let onPlayer = 0;
+    for (let i = 0; i < 3000; i++) { world.tick++; onPlayer += combatTick(world, p.id, false).length; }
+    expect(onPlayer).toBe(0);
+    expect((c.downTicks ?? 0) > 0 || (g.downTicks ?? 0) > 0 || (c.hp ?? 14) < 14).toBe(true);
+  });
+});

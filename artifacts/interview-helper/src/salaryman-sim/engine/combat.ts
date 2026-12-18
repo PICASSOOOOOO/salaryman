@@ -172,7 +172,7 @@ export function combatTick(world: World, playerId: string, playerGuard: boolean)
         if (e.windupTicks === 0 && (e.staggerTicks ?? 0) === 0) {
           // every swing spends their breath too; a spent fighter hits softer and slower
           const spent = e.wind ?? 0;
-          const r = strike(world, e, weapon, Math.max(0, (e.npcRole === "security" ? 6 : 3) * (1 - spent * 0.6)), 0);
+          const r = strike(world, e, weapon, Math.max(0, (e.npcRole === "security" || e.id === "yakuza-bodyguard" ? 6 : 3) * (1 - spent * 0.6)), 0, (t) => t.id === e.hostileTo);
           e.wind = Math.min(1, spent + (e.npcRole === "security" ? 0.09 : 0.13));
           if (spent > 0.6 && e.attackCooldown) e.attackCooldown = Math.round(e.attackCooldown * 1.6);
           if (r && r.targetId === playerId) blows.push({ from: e.id, damage: r.damage, blocked: r.blocked, dodged: r.dodged });

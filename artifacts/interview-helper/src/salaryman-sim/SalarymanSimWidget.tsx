@@ -133,6 +133,7 @@ import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Kno
 import { brandFits, generateLogo, isHouseBusiness, loadBrandLogo, okImage, SITE_LOGO_URL, squareLogo, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
+import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES } from "./data/family-muscle";
 import { brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
 import { errandFor, isPlayerNotice, type AppNotice, type Errand } from "./data/errands";
@@ -716,6 +717,26 @@ function SalarymanSimWorld() {
         setCashFiat((v) => v + FAMILY_LOAN.amount);
         sfx.coin();
         flash(`THE FAMILY LENDS YOU ƒ${FAMILY_LOAN.amount.toLocaleString()} · ƒ${FAMILY_LOAN.owe.toLocaleString()} BACK IN ${FAMILY_LOAN.days} DAYS`);
+      }
+      panelRef.current = null; setPanel(null); return;
+    }
+    if (reply.action === "muscle") {
+      const w = worldRef.current;
+      if (loadBodyguard()) {
+        saveBodyguard(null);
+        const g = w?.entities.get(BODYGUARD_ID);
+        if (g) { g.leaving = true; g.hostileTo = undefined; g.npcWaypoints = [carExit("E1")]; g.npcWaypointIndex = 0; g.npcPath = []; }
+        sfx.click(); flash("YOUR MAN GOES BACK TO THE TABLE");
+      } else if (canHireMuscle(standingRef.current.yakuza)) {
+        const m = moneyRef.current;
+        if (m.cash + m.bank < BODYGUARD_FEE) { sfx.deny(); flash(`ƒ${BODYGUARD_FEE.toLocaleString()} · NOT ENOUGH FOR THE FIRST DAY`); }
+        else {
+          const fromBank = Math.min(m.bank, BODYGUARD_FEE);
+          setBankFiat(m.bank - fromBank); setCashFiat(m.cash - (BODYGUARD_FEE - fromBank));
+          const now = Date.now();
+          saveBodyguard({ hiredAt: now, paidThrough: now + DAY_MS });
+          sfx.pay(); flash(`A FAMILY MAN WALKS WITH YOU · ƒ${BODYGUARD_FEE.toLocaleString()} A DAY`);
+        }
       }
       panelRef.current = null; setPanel(null); return;
     }
@@ -1572,12 +1593,16 @@ function SalarymanSimWorld() {
                 const job = errands.find((e) => e.shop === shop.name);
                 openDialogue("shopkeeper", { stakeline: stakesRef.current[shop.name] ? `You already hold ƒ${stakesRef.current[shop.name].toLocaleString()} of us.` : "Nobody has asked us that in years.", ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeHello(tradeFor(shop.name)), ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
+              else if (target.id === BODYGUARD_ID) {
+                target.facing = Math.abs(playerEntity.x - target.x) >= Math.abs(playerEntity.y - target.y) ? (playerEntity.x > target.x ? "e" : "w") : (playerEntity.y > target.y ? "s" : "n");
+                sayOver(BODYGUARD_ID, MUSCLE_LINES[Math.floor(Date.now() / 7000) % MUSCLE_LINES.length], 3000);
+              }
               else if (target.id === "yakuza-lieutenant") {
                 target.pauseTicks = 60 * 20;
                 const tag = labelOf(standingRef.current.yakuza);
                 const loan = loadFamilyLoan();
                 if (tag.includes("COMPETITORS")) openDialogue("towerlife", { who: "THE LIEUTENANT", job: "THE FAMILY", line: "You have a lot of nerve coming up here. Walk back to the elevator while you still can.", gossip: "The family remembers. So should you.", portrait: "Yakuza" });
-                else openDialogue("family", { greet: loan ? `You owe this table ƒ${loan.owed.toLocaleString()}. ${Date.now() > loan.due ? "You are late." : "The clock is running."}` : tag === "PARTNERS" ? "Partner. Sit. What do you need?" : "Sit down. People only come up here when they want something.", loan: FAMILY_LOAN.amount.toLocaleString(), owe: FAMILY_LOAN.owe.toLocaleString(), days: String(FAMILY_LOAN.days), payline: loan ? `Here is what I owe. ƒ${loan.owed.toLocaleString()}.` : "Nothing for now.", shopName: FAMILY_BUSINESS, shop: "THE FAMILY", faction: "yakuza" });
+                else openDialogue("family", { greet: loan ? `You owe this table ƒ${loan.owed.toLocaleString()}. ${Date.now() > loan.due ? "You are late." : "The clock is running."}` : tag === "PARTNERS" ? "Partner. Sit. What do you need?" : "Sit down. People only come up here when they want something.", loan: FAMILY_LOAN.amount.toLocaleString(), owe: FAMILY_LOAN.owe.toLocaleString(), days: String(FAMILY_LOAN.days), payline: loan ? `Here is what I owe. ƒ${loan.owed.toLocaleString()}.` : "Nothing for now.", ...(loadBodyguard() ? { musclelabel: "About the man you lent me.", muscletext: "He stays with you while you pay. Done with him? Say so and he comes back to the table.", muscleyes: "Send him back." } : canHireMuscle(standingRef.current.yakuza) ? { musclelabel: "I could use someone watching my back.", muscletext: `One of ours walks with you, every floor. Anyone turns on you, he answers. ƒ${BODYGUARD_FEE.toLocaleString()} a day, from your bank. Miss a day and he comes home.`, muscleyes: `Deal. ƒ${BODYGUARD_FEE.toLocaleString()} a day.` } : { musclelabel: "I could use someone watching my back.", muscletext: "The family lends its men to friends. You are not there yet. Do some work for us first.", muscleyes: "Understood." }), shopName: FAMILY_BUSINESS, shop: "THE FAMILY", faction: "yakuza" });
               }
               else if (target.id.startsWith("yakuza-guard-")) {
                 target.pauseTicks = 60 * 10;
@@ -2678,6 +2703,49 @@ function SalarymanSimWorld() {
     }, 1500);
     return () => window.clearInterval(t);
   }, [flash, moveStanding, openDialogue]);
+  // the family's man walks with you (user, Dec 18: "the family works for you"): he keeps a step behind you on every
+  // floor, steps in when anyone turns on you, and is paid by the day (bank, then cash; miss a day and he goes home)
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+      if (!w || !me || rideRef.current) return;
+      let g = w.entities.get(BODYGUARD_ID);
+      if (g?.leaving) { const exit = carExit("E1"); if (Math.abs(g.x - exit.x) + Math.abs(g.y - exit.y) <= 1) w.entities.delete(BODYGUARD_ID); return; }
+      const b = loadBodyguard();
+      if (!b) return;
+      const due = daysDue(b, Date.now());
+      if (due > 0) {
+        const m = moneyRef.current, fee = BODYGUARD_FEE * due;
+        if (m.cash + m.bank < fee) {
+          saveBodyguard(null);
+          if (g) { g.leaving = true; g.hostileTo = undefined; g.npcWaypoints = [carExit("E1")]; g.npcWaypointIndex = 0; g.npcPath = []; }
+          sfx.deny(); flash("YOU MISSED THE FAMILY'S FEE · YOUR MAN GOES HOME"); return;
+        }
+        const fromBank = Math.min(m.bank, fee);
+        setBankFiat(m.bank - fromBank); setCashFiat(m.cash - (fee - fromBank));
+        saveBodyguard({ ...b, paidThrough: b.paidThrough + DAY_MS * due });
+        flash(`THE FAMILY · ƒ${fee.toLocaleString()} FOR YOUR MAN`);
+      }
+      if (!g || g.dead) {
+        if (g?.dead) w.entities.delete(BODYGUARD_ID);
+        const s = heelSpot(me);
+        const x = isWorldWalkable(w, s.x, s.y) ? s.x : me.x, y = isWorldWalkable(w, s.x, s.y) ? s.y : me.y;
+        g = createNpc(BODYGUARD_ID, "Your Family Man", "visitor", x, y, [{ x, y }]);
+        g.hp = BODYGUARD_HP; g.standoffDone = true;
+        w.entities.set(BODYGUARD_ID, g);
+      }
+      if ((g.downTicks ?? 0) > 0) return;
+      // anyone squaring up to you: he takes them on
+      const foe = [...w.entities.values()].find((e) => e.hostileTo === PLAYER_ID && !e.dead && (e.downTicks ?? 0) === 0 && Math.abs(e.x - me.x) + Math.abs(e.y - me.y) <= 12);
+      if (foe) { if (g.hostileTo !== foe.id) { g.hostileTo = foe.id; g.fightTicks = 240; sayOver(BODYGUARD_ID, "Back off.", 2500); } return; }
+      if (g.hostileTo) { const f = w.entities.get(g.hostileTo); if (!f || (f.downTicks ?? 0) > 0 || f.dead || f.hostileTo !== g.id) g.hostileTo = undefined; else return; }
+      const s = heelSpot(me);
+      const far = Math.max(Math.abs(g.x - me.x), Math.abs(g.y - me.y));
+      if (far > 25) { const x = isWorldWalkable(w, s.x, s.y) ? s.x : me.x, y = isWorldWalkable(w, s.x, s.y) ? s.y : me.y; g.x = x; g.y = y; g.npcPath = []; return; }
+      if (far > 2) { g.npcWaypoints = [isWorldWalkable(w, s.x, s.y) ? s : { x: me.x, y: me.y }]; g.npcWaypointIndex = 0; g.npcPath = []; g.pauseTicks = 0; g.pace = 0.8; }
+    }, 600);
+    return () => window.clearInterval(t);
+  }, [flash, floorId]);
   // dead hall lamps: as many as the building's neglect calls for (more while you are on a detail)
   useEffect(() => {
     const w = worldRef.current;
