@@ -27,7 +27,7 @@ const TENANTS_BY_FLOOR: Record<string, string[]> = {
   ],
   "04": ["Music", "Mirror", "Lighting", "Cafe", "Antique", "Record", "Book"],
   "05": ["Restaurant", "Antique", "Phone", "TV", "Mattress", "Salon", "Barber"],
-  "06": ["Radio", "Music Studio", "School", "Art Supply", "Meeting Room", "Public Workspace", "Study Hall", "Flower Shop", "Rug"],
+  "06": ["Radio", "Music Studio", "School", "Art Supply", "Meeting Room", "Public Workspace", "Study Hall", "Flower Shop", "Rug", "Vehicles"],
   "07": [],
 };
 
@@ -46,8 +46,8 @@ describe("Shadow Tower simulation data", () => {
     }
 
     expect(SHADOW_TOWER.slots).toHaveLength(456);
-    expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "npc")).toHaveLength(41);
-    expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "vacant")).toHaveLength(415);
+    expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "npc")).toHaveLength(42);
+    expect(SHADOW_TOWER.slots.filter(({ owner }) => owner.kind === "vacant")).toHaveLength(414);
     expect(SHADOW_TOWER.slots.filter(({ floorId }) => floorId === "07").every(({ owner }) => owner.kind === "vacant")).toBe(true);
     expect(SHADOW_TOWER.businesses.some(({ name }) => ["Florist", "Gift Shop", "Laundry", "Rinse 67"].includes(name))).toBe(false);
     expect(new Set(SHADOW_TOWER.businesses.map(({ id }) => id)).size).toBe(SHADOW_TOWER.businesses.length);

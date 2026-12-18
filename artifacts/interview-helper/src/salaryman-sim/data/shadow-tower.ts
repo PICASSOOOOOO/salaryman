@@ -94,6 +94,8 @@ const FLOOR_SEEDS: FloorSeed[] = [
       { id: "flower-shop", name: "Flower Shop", type: "shop" },
       // a rug store (user, Dec 18: "rugs should be for sale; if there's not a rug store we need one")
       { id: "rug", name: "Rug", type: "shop" },
+      // a vehicle store (user, Dec 18: "the vehicle store offers electric classic scooters to get around faster")
+      { id: "vehicles", name: "Vehicles", type: "shop" },
     ],
   },
 ];

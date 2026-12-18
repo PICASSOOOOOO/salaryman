@@ -1748,7 +1748,23 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       return r;
     };
 
-    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0) => {
+    // an electric classic scooter (user, Dec 18): a rounded step-through shell, a front apron, a round headlight, a seat,
+    // two small wheels; built facing +z like the bodies, kept in the scene and carried under its rider each frame
+    const makeScooter = (color: string) => {
+      const body = color === "rosso" ? 0xc8322e : color === "nero" ? 0x1c1d20 : 0x8fd6c2;
+      const g = new THREE.Group();
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), mat(body)); shell.scale.set(0.75, 0.55, 1.25); shell.position.set(0, 0.42, -0.25); g.add(shell);
+      const board = box(0.4, 0.06, 0.7, mat(0x2a2a2a)); board.position.set(0, 0.22, 0.15); g.add(board);
+      const apron = box(0.42, 0.7, 0.1, mat(body)); apron.position.set(0, 0.5, 0.55); apron.rotation.x = -0.15; g.add(apron);
+      const seat = box(0.34, 0.1, 0.62, mat(0x4a3424)); seat.position.set(0, 0.72, -0.25); g.add(seat);
+      const stem = box(0.06, 0.5, 0.06, mat(0xb8b8b8)); stem.position.set(0, 0.95, 0.6); g.add(stem);
+      const bar = box(0.62, 0.05, 0.06, mat(0xb8b8b8)); bar.position.set(0, 1.18, 0.6); g.add(bar);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 12), mat(0xfff4c8, 0xfff4c8, 3)); lamp.rotation.x = Math.PI / 2; lamp.position.set(0, 1.08, 0.66); g.add(lamp);
+      for (const z of [0.62, -0.62]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 14), mat(0x161616)); w.rotation.z = Math.PI / 2; w.position.set(0, 0.17, z); g.add(w); }
+      g.userData.color = color;
+      return g;
+    };
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string) => {
       const tl = r.group.userData.tail as THREE.Object3D | undefined;
       if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;
       // each gait has its own stride (tiles per full two-step cycle) and swing: the legs move with the ground covered,
@@ -1805,7 +1821,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         dr = Math.atan2(Math.sin(dr), Math.cos(dr));
         // turn smoothly into a new heading, and not at all on the last sliver of a tile (that made bodies twitch)
         // people other than you turn a little slower and ease out of it, like someone deciding where to go (AUTOPILOT 5)
-        if (dist > 0.12) r.group.rotation.y += dr * Math.min(1, dt * (r.group.userData.npc ? 4.2 : 7.5));
+        if (dist > 0.12) r.group.rotation.y += dr * Math.min(1, dt * (r.group.userData.npc ? 4.2 : ride ? 5 : 7.5));
+        r.group.userData.turn = dr;
         // the legs turn over with the distance actually covered this frame (no gliding)
         r.phase += (step / G.stride) * Math.PI * 2;
       } else {
@@ -1813,6 +1830,26 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // legs back through every step it had taken, so people walked in place after they stopped.)
         const rest = Math.round(r.phase / Math.PI) * Math.PI;
         r.phase += (rest - r.phase) * Math.min(1, dt * 8);
+      }
+      // on a scooter: seated over it, the scooter carried along under you and banked into each turn
+      {
+        let sc = r.group.userData.scooter as THREE.Group | undefined;
+        if (ride && (!sc || sc.userData.color !== ride)) { if (sc) scene.remove(sc); sc = makeScooter(ride); scene.add(sc); r.group.userData.scooter = sc; }
+        const moving0 = dist > 0.01;
+        const bankTo = ride && moving0 ? Math.max(-0.32, Math.min(0.32, -((r.group.userData.turn as number) ?? 0) * 0.9)) : 0;
+        r.group.rotation.z += (bankTo - r.group.rotation.z) * Math.min(1, dt * 6);
+        if (sc) {
+          sc.visible = !!ride;
+          if (ride) { sc.position.set(p.x, 0, p.z); sc.rotation.set(0, r.group.rotation.y, r.group.rotation.z, "YXZ"); }
+        }
+        if (ride) {
+          if (r.glb) { r.glb.mixer.update(0); r.group.scale.y += (0.8 - r.group.scale.y) * Math.min(1, dt * 10); p.y = 0.42; return; }
+          r.legL.rotation.x = r.legR.rotation.x = -1.3; r.kneeL.rotation.x = r.kneeR.rotation.x = 1.2;
+          r.armL.rotation.set(-1.15, 0, -0.12); r.armR.rotation.set(-1.15, 0, 0.12); r.elbowL.rotation.x = r.elbowR.rotation.x = -0.25;
+          r.torso.rotation.set(0.12, 0, 0); r.head.rotation.x = 0.05;
+          p.y = 0.3;
+          return;
+        }
       }
       if (r.glb) {
         const g0 = r.glb;
@@ -2113,7 +2150,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       };
       seatTurn(rigFor(p.player, true), p.player);
       for (const n of p.npcs ?? []) seatTurn(rigFor(n, false), n);
-      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait, p.player.roll ?? 0);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait, p.player.roll ?? 0, p.player.ride);
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);

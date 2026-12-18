@@ -20,6 +20,8 @@ export type LobbyActorPosition = LobbyPoint & {
   hop?: number;
   /** 0 to 1 through a dodge roll (0 when not rolling). */
   roll?: number;
+  /** riding a scooter: its colour (mint, rosso, nero) */
+  ride?: string;
   /** Ticks left in a knock (0 = none). */
   knock?: number;
   fight?: number;

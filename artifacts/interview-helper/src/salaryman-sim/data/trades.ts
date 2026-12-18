@@ -59,6 +59,13 @@ export const TRADES: Record<string, Trade> = {
   Radio: { hello: ["Shadow Tower Radio. You're live. Kidding.", "Got a song request?"], ask: "Can I request a song?", stock: [svc("SONG REQUEST", 5, "ON THE RADIO NEXT")] },
   "Music Studio": { hello: ["Red Light Studio. When the light's on, hush.", "Booking by the hour."], ask: "Could I book an hour?", stock: [svc("STUDIO HOUR", 60, "+100 XP", "xp:100")] },
   School: { hello: ["Night School. Never too late.", "What do you want to be good at?"], ask: "What classes run tonight?", stock: [svc("CLASS", 40, "+150 XP", "xp:150"), svc("CERTIFICATE COURSE", 300, "+1,200 XP", "xp:1200")] },
+  // electric classic scooters (user, Dec 18; "Vespa" is a brand, so a working name): ride to get around faster
+  Vehicles: { hello: ["Riviera Volt. Classic lines, quiet motor.", "Take one round the lobby. Carefully."], ask: "Can I see the scooters?", stock: [
+    { name: "RIVIERA E-CLASSIC", price: 12000, note: "ELECTRIC CLASSIC SCOOTER · RIDE TWICE AS FAST · USE TO GET ON AND OFF", use: "ride:mint" },
+    { name: "RIVIERA E-CLASSIC ROSSO", price: 14500, note: "THE RED ONE · RIDE TWICE AS FAST", use: "ride:rosso" },
+    { name: "RIVIERA E-CLASSIC NERO", price: 16000, note: "MATTE BLACK · RIDE TWICE AS FAST", use: "ride:nero" },
+    keep("HELMET", 180, "FOR THE RIDE"),
+  ] },
   Rug: { hello: ["Weft & Warp. Every one knotted by hand.", "A floor without a rug is a hallway."], ask: "Can I see the rugs?", stock: [ship("PERSIAN RUG", 1800, "rug"), ship("SMALL RUG", 600, "rugsm")] },
   "Art Supply": { hello: ["Pigment. Every color Pablo ever used.", "Paint, ink, canvas."], ask: "What do you carry?", stock: [keep("SKETCHBOOK", 14, "DRAW (SOON)"), keep("PAINT SET", 55, "PAINT (SOON)"), keep("SPRAY CAN", 9, "TAG A WALL (SOON)")] },
   "Meeting Room": { hello: ["The Round Table. Book it, use it, leave it clean.", "Nobody leaves a meeting happy."], ask: "Is the room free?", stock: [svc("ROOM HOUR", 35, "FOCUS · 60 MIN", "focus:60")] },

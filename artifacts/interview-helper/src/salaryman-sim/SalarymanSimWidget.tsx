@@ -1757,8 +1757,8 @@ function SalarymanSimWorld() {
               else if (target.id.startsWith("dealer-")) {
                 target.pauseTicks = 60 * 15;
                 const y = standingRef.current.yakuza;
-                if (y < DEALER_MIN_YAKUZA) openDialogue("towerlife", { who: "A QUIET SELLER", job: "", line: "Don't know you. Keep walking.", gossip: "Do something for the family first.", portrait: "Yakuza" });
-                else { sfx.click(); flash(DEALER_LINES[Math.floor(Date.now() / 9000) % DEALER_LINES.length].toUpperCase()); setPanel({ type: "shop", title: "BLACK MARKET · CASH ONLY", shop: "Black Market" }); }
+                if (y < DEALER_MIN_YAKUZA) openDialogue("towerlife", { who: "THE PLUG", job: "", line: "Don't know you. Keep walking.", gossip: "Do something for the family first.", portrait: "Yakuza" });
+                else { sfx.click(); flash(DEALER_LINES[Math.floor(Date.now() / 9000) % DEALER_LINES.length].toUpperCase()); setPanel({ type: "shop", title: "THE PLUG · CASH ONLY", shop: "Black Market" }); }
               }
               else if (target.id.startsWith("yakuza-guard-")) {
                 target.pauseTicks = 60 * 10;
@@ -2829,7 +2829,7 @@ function SalarymanSimWorld() {
         let at: { x: number; y: number } | null = null;
         for (let r = 0; r <= 4 && !at; r++) for (let dx = -r; dx <= r && !at; dx++) for (let dy = -r; dy <= r && !at; dy++) if (isWorldWalkable(w, sp.x + dx, sp.y + dy)) at = { x: sp.x + dx, y: sp.y + dy };
         if (!at) continue;
-        w.entities.set(sp.id, createNpc(sp.id, "A Quiet Seller", "visitor", at.x, at.y, [at]));
+        w.entities.set(sp.id, createNpc(sp.id, "The Plug", "visitor", at.x, at.y, [at]));
       }
     };
     place();
@@ -3331,6 +3331,31 @@ function SalarymanSimWorld() {
       if (guard) window.setTimeout(() => { if (worldRef.current?.props.delete(id)) { sfx.deny(); flash("SECURITY PUT YOUR FIRE OUT · NO OPEN FIRES IN THE TOWER"); } }, 15_000);
     }, 3000);
   };
+  // riding (user, Dec 18, the @ansenjeo clip: a mount glides, leans into turns and carries its momentum): on a scooter
+  // you move at a bit over twice your walking speed; the scene draws the scooter under you, banked into each turn
+  const [riding, setRiding] = useState<{ item: string; color: string } | null>(null);
+  const ridingRef = useRef(riding); ridingRef.current = riding;
+  const RIDE_PACE = 0.45;
+  const toggleRideRef = useRef<((item: string, color: string) => void) | null>(null);
+  toggleRideRef.current = (item, color) => {
+    const me = worldRef.current?.entities.get(PLAYER_ID);
+    if (!me) return;
+    if (ridingRef.current) { setRiding(null); me.pace = 1; sfx.click(); flash("YOU STEP OFF THE SCOOTER"); return; }
+    if (me.sneaking || me.kneeling || (me.fightTicks ?? 0) > 0) { sfx.deny(); flash("NOT NOW"); return; }
+    setRiding({ item, color }); me.pace = RIDE_PACE; sfx.click(); flash(`${item} · ON · TWICE AS FAST · USE IT AGAIN TO GET OFF`);
+  };
+  // off the scooter if its keys leave your hands, or you sit, sneak, kneel or fight
+  useEffect(() => {
+    if (!riding) return;
+    const t = window.setInterval(() => {
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      const pk = pocketRef.current;
+      const held = pk.primary === riding.item || pk.secondary === riding.item;
+      if (!me || !held || me.sneaking || me.kneeling || me.pose === "sit" || (me.fightTicks ?? 0) > 0) { if (me) me.pace = 1; setRiding(null); flash("OFF THE SCOOTER"); return; }
+      if (me.pace !== RIDE_PACE) me.pace = RIDE_PACE;
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [riding, flash]);
   /** When you last bought at each shop: a customer drinks from that shop's cooler for free (data/water.ts). */
   const customerRef = useRef<Record<string, number>>({});
   /** Anything bought in a tower shop, used from a hand or the SUITCASE. Returns false if it is not a shop item with a use. */
@@ -3469,6 +3494,9 @@ function SalarymanSimWorld() {
   const useHeldItem = useCallback((slot: number) => {
     const key = slot === 0 ? "primary" : "secondary";
     const item = pocketRef.current[key];
+    // a scooter in hand (its keys): get on, or get off (user, Dec 18: electric classics to get around faster)
+    const rideUse = item ? tradeItem(item)?.use : undefined;
+    if (item && rideUse?.startsWith("ride:")) { toggleRideRef.current?.(item, rideUse.slice(5)); return; }
     if (item && medicineByName(item)) { takeMedicine(item); setPocketItems({ ...pocketRef.current, [key]: null }); return; }
     // a music player in hand, or a tape or CD: open the tuner (it plays from your hand)
     if (item && (CARRIED_DEVICE[item] || mediaOf(item))) { sfx.click(); setRadioOn(true); setPanel({ type: "radio", title: CARRIED_DEVICE[item] ? DEVICES[CARRIED_DEVICE[item]].name : "YOUR MUSIC" }); return; }
@@ -4406,7 +4434,7 @@ function SalarymanSimWorld() {
           ownSign={ownSignAt}
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: riding?.color, roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={remotes.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name }))] : (snapshot?.npcs ?? [])}
           props={propFixtures}
           onZoomChange={setZoom}
