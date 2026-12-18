@@ -123,6 +123,7 @@ import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
 import { SAY_RANGE, sayOver, sendSay, speechFor } from "./data/speech";
+import { friendChats } from "./data/friend-chat";
 import { ChatBox } from "./ui/ChatBox";
 import { TALKING, VoiceNearby } from "./data/voice";
 import { holdSuite, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
@@ -1008,6 +1009,7 @@ function SalarymanSimWorld() {
   const talkToRef = useRef<{ id: string; until: number } | null>(null);
   const glanceRef = useRef(new Map<string, number>());
   const greetedRef = useRef(new Set<string>());
+  const friendRef = useRef(new Map<string, number>());
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
   const quarterRef = useRef(liveView.current?.quarter ?? 0);
@@ -1901,6 +1903,17 @@ function SalarymanSimWorld() {
                 const h = new Date(nowG).getHours();
                 sayOver(en.id, r.disp >= 55 ? `There you are. Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}.` : "Oh, hey. Good to see you.");
               }
+            }
+            // friends who meet (AUTOPILOT 5): two friends idle within 2 tiles face each other and trade two lines
+            for (const c of friendChats(current.entities.values(), nowG, friendRef.current, new Date(nowG).getHours())) {
+              const face = (p: typeof c.a, q: typeof c.a) => { const dx = q.x - p.x, dy = q.y - p.y; return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "e" : "w") : (dy > 0 ? "s" : "n"); };
+              (c.a as any).facing = face(c.a, c.b); (c.b as any).facing = face(c.b, c.a);
+              (c.a as any).pauseTicks = Math.max((c.a as any).pauseTicks ?? 0, 160); (c.b as any).pauseTicks = Math.max((c.b as any).pauseTicks ?? 0, 160);
+              const near = (e: typeof c.a) => Math.abs(e.x - playerEntity.x) <= 10 && Math.abs(e.y - playerEntity.y) <= 10;
+              sayOver(c.a.id, c.first, 3500);
+              if (near(c.a)) murmur(c.first, voiceFor(c.a.id), moodFor("neutral"));
+              const b = c.b, second = c.second;
+              window.setTimeout(() => { sayOver(b.id, second, 3500); if (near(b)) murmur(second, voiceFor(b.id), moodFor("happy")); }, 3200);
             }
             // one-hand play (user, Dec 18: "automate most inherent actions"): on a phone, stop beside a free seat for three
             // seconds and you sit down; walk off and you stand. Once per stop, so standing up yourself is never undone.

@@ -4650,5 +4650,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v59.1",
+    "date": "2026-12-18",
+    "commitHash": "f06f30354616371b2dc59d0237f9ba6b27cf77f4",
+    "changes": [
+      "SALARYMAN: talking indicator over players' heads, murmured chat lines"
+    ]
   }
 ]
