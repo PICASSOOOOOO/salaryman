@@ -16,6 +16,11 @@ export const CONSUMABLE_REGEN: Record<string, Regen> = {
   SOUP: { label: "SOUP", pointsPerSec: 15, seconds: 40 },
   MEAL: { label: "A MEAL", pointsPerSec: 20, seconds: 60 },
   JUICE: { label: "JUICE", pointsPerSec: 14, seconds: 35 },
+  // water grades (data/water.ts)
+  SPRING: { label: "SPRING WATER", pointsPerSec: 16, seconds: 35 },
+  PURIFIED: { label: "PURIFIED WATER", pointsPerSec: 14, seconds: 30 },
+  DIRTY: { label: "DIRTY WATER", pointsPerSec: 8, seconds: 20 },
+  IRRADIATED: { label: "IRRADIATED WATER", pointsPerSec: 10, seconds: 20 },
   SODA: { label: "SODA", pointsPerSec: 8, seconds: 20 },
   BEER: { label: "BEER", pointsPerSec: 10, seconds: 30 },
   WHISKEY: { label: "WHISKEY", pointsPerSec: 5, seconds: 60 },

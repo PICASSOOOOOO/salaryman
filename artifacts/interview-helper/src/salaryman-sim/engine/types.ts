@@ -78,7 +78,7 @@ export type SimProp = {
   /** Opens by itself when someone allowed walks up, and closes behind them. */
   auto?: boolean;
   /** A locked door needs a passcode, a keycard or a fingerprint (you must be that person). */
-  lock?: { method: "passcode" | "keycard" | "fingerprint"; key: string; /** the room behind the door: anyone inside can always walk out (a lock keeps people out, never in) */ exitRect?: { x0: number; y0: number; x1: number; y1: number } };
+  lock?: { method: "passcode" | "keycard" | "fingerprint" | "face"; key: string; /** the room behind the door: anyone inside can always walk out (a lock keeps people out, never in) */ exitRect?: { x0: number; y0: number; x1: number; y1: number } };
   /** Cash lying on the floor (dropped by someone who was killed). */
   fiat?: number;
 };
@@ -211,7 +211,7 @@ export type SimEvent =
   | { type: "stood"; entityId: string }
   | { type: "interacted"; entityId: string; targetId: string; targetKind: "prop" | "npc" }
   | { type: "door-toggled"; propId: string; open: boolean }
-  | { type: "door-denied"; propId: string; entityId: string; method: "passcode" | "keycard" | "fingerprint" }
+  | { type: "door-denied"; propId: string; entityId: string; method: "passcode" | "keycard" | "fingerprint" | "face" }
   | { type: "knocked"; entityId: string; target: "door" | "npc" | "none"; targetId?: string }
   | { type: "braked"; entityId: string }
   | { type: "vaulted"; entityId: string }

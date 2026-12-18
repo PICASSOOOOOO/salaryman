@@ -758,6 +758,11 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     g.add(back);
   } else if (k.startsWith("cooler")) {
     g.add(box(0.5, 1.0, 0.5, mat(0x9fb6c4)));
+    if (k === "cooler-pay") {
+      // a public pay cooler: a coin box with a lit slot on the front
+      const coin = box(0.36, 0.3, 0.12, mat(0x3a3020)); coin.position.set(0, 0.7, 0.3); g.add(coin);
+      const slot = box(0.2, 0.04, 0.02, mat(0x000000, NEON.amber, 2.4)); slot.position.set(0, 0.78, 0.37); g.add(slot);
+    }
     const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10), mat(0x3aa8d8, 0x0a3a50, 0.6));
     jug.position.y = 1.25;
     g.add(jug);
@@ -1526,6 +1531,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
 
     // ---- props ----
     const propMeshes = new Map<string, THREE.Object3D>();
+    const lastPropsRef: { props?: unknown; fixtures?: unknown } = {};
     const syncProps = (list: LobbyCanvasObject[]) => {
       // the lighting objects are where the light comes from (user, Dec 17): pendants, floor lamps, lit lamps, machines
       lightSources.length = 0;
@@ -1662,7 +1668,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // move at the pace the sim is stepping (tiles per second, measured between target changes), so the body
         // travels at an even speed instead of lunging to each tile and stopping; catch up only if it falls behind
         const pace = Math.max(1.2, (r.group.userData.pace as number) ?? 3); // never a slow creep that reads as walking in place
-        const speed = dist > 1.6 ? Math.min(12, pace * 2) : dist > 1.05 ? pace * 1.25 : pace;
+        // speed follows the lag smoothly (user, Dec 18: "walking still stutters"): about half a tile behind it runs at
+        // the sim's own pace, a little faster when further behind, a little slower as it closes in. The old steps
+        // (1x, then 1.25x past a tile, then 2x) made the body surge and brake every tile.
+        const speed = Math.min(12, pace * Math.max(0.55, Math.min(2.5, 0.6 + 0.8 * dist)));
         const step = Math.min(dist, dt * speed);
         p.add(d.multiplyScalar(step / dist));
         const want = Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
@@ -1912,6 +1921,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const camC = new THREE.Vector3();
     let camReady = false;
     let fpsFrames = 0, fpsAt = performance.now(), liftAt = 0;
+    let zoomS = Math.max(0.3, propsRef.current.zoom ?? 1);
     const loop = (now: number) => {
       fpsFrames++;
       if (now - fpsAt >= 500) {
@@ -1941,7 +1951,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         });
       }
       const p = propsRef.current;
-      syncProps([...(p.fixtures ?? []), ...(p.props ?? [])]);
+      // only when the props actually changed (a new snapshot list): this used to run every frame over thousands of
+      // props, building strings and sets, which dropped frames on the smallest action (user, Dec 18: "fps drops")
+      if (p.props !== lastPropsRef.props || p.fixtures !== lastPropsRef.fixtures) {
+        lastPropsRef.props = p.props; lastPropsRef.fixtures = p.fixtures;
+        syncProps([...(p.fixtures ?? []), ...(p.props ?? [])]);
+      }
       const seen = new Set<string>(["__player"]);
       // seated people turn to face out of the seat (back to the backrest), so they sit on it, not inside it
       const seatTurn = (r: Rig, a: { x: number; y: number; pose?: string }) => {
@@ -2007,16 +2022,19 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       }
       // ease toward the requested quarter turn (Q/E, LB/RB, touch turn buttons)
       const targetYaw = (p.viewQuarter ?? 0) * (Math.PI / 2);
-      yaw += (targetYaw - yaw) * Math.min(1, dt * 6); // a softer glide for small turns
+      yaw += (targetYaw - yaw) * (1 - Math.exp(-dt * 6)); // a softer glide for small turns, the same at any frame rate
       // portrait phones get a farther camera so the room around the player stays readable
       const portrait = Math.max(1, host.clientHeight / Math.max(1, host.clientWidth));
-      const dist = (10.5 * Math.pow(portrait, 0.85)) / Math.max(0.3, p.zoom);
+      // zoom glides too (a pinch or the wheel used to jump the camera in one frame)
+      zoomS += (Math.max(0.3, p.zoom) - zoomS) * (1 - Math.exp(-dt * 8));
+      const dist = (10.5 * Math.pow(portrait, 0.85)) / zoomS;
       const back = dist * 0.5; // high 3/4 angle, Zelda-style
       {
         const w = propsRef.current.watch;
         const tx = w ? w.x + 0.5 : pp.x, tz = w ? w.y + 0.5 : pp.z;
         if (!camReady) { camC.set(tx, 0, tz); camReady = true; }
-        const k = Math.min(1, dt * (w ? 1.6 : 4));
+        // critically damped follow (exponential, frame-rate independent): no shudder when a frame runs long
+        const k = 1 - Math.exp(-dt * (w ? 1.6 : 5));
         camC.x += (tx - camC.x) * k; camC.z += (tz - camC.z) * k;
       }
       camera.position.set(camC.x - Math.sin(yaw) * back, dist * 1.0, camC.z + Math.cos(yaw) * back);

@@ -203,7 +203,7 @@ export function syncHomeLife(world: World, homes: readonly HomeSuite[], now: Dat
       const start = nearestWalkable(world, spots[0].x, spots[0].y, 4);
       if (!start) continue;
       const e = createNpc(id, person.name, "visitor", start.x, start.y, [...spots.slice(1), spots[0]]);
-      e.keys = [suiteKey(home.slotId), ...(visit ? [suiteKey(visit.slotId)] : [])];
+      e.keys = [`card:${suiteKey(home.slotId)}`, ...(visit ? [`card:${suiteKey(visit.slotId)}`] : [])];
       e.restsAtStops = true;
       e.lifeSig = visit ? `visiting:${HOUSEHOLDS.find((x) => x.id === visit.householdId)?.surname ?? ""}` : person.adult ? "home" : "child";
       e.bedSide = spots[1] ?? spots[0];

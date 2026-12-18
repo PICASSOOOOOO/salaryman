@@ -26,6 +26,9 @@ export function floorFurnishing(floorId: string): SimProp[] {
   // bins take whatever you hold; litter in a bin pays (data/trash.ts). More bins by the lounges and the back corridor.
   for (const [x, y] of [[100, 199], [128, 199], [102, 67], [126, 67], [102, 161], [126, 161], [104, 25], [124, 25]] as const) out.push(p(`bin-${x}-${y}`, "bin", "bin-hall", X(x), Y(y), true, "trash"));
   out.push(p("directory", "directory", "directory-board", X(96), BACK.wall2 + 7, true, "directory"));
+  // two public PAY COOLERS a floor, by the lounges (user, Dec 18: "carefully placed water coolers in the public should cost money")
+  out.push(p("paycooler-n", "cooler", "cooler-pay", X(128), Y(67), true, "cooler"));
+  out.push(p("paycooler-s", "cooler", "cooler-pay", X(100), Y(161), true, "cooler"));
   out.push(p("table-n", "table", "table-low", X(132), BACK.wall2 + 7));
   // the floor's radio sits on the west lounge; walk up and press F to switch it off or on
   if (floorHasRadio(floorId)) {

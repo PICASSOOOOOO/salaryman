@@ -58,6 +58,7 @@ import { careAt, crewOpenings } from "./data/upkeep";
 import { bringDevTokens, devTokens, moneyReport, type MoneyReport, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
 import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
 import { ATM_FEE, LOAN_FEE, dayOf, pabloBooks } from "./data/pablo-corp";
+import { COOLER_SHOP, CUSTOMER_MS, PAY_COOLER_FIAT, WATER, isPayCooler, type WaterGrade } from "./data/water";
 import { CARRIED_DEVICE, DEVICES, STYLES, albumById, canPlay, loadTuning, mediaOf, saveTuning, stationById, type Device, type Tuning } from "./data/stations";
 import { gossipRound, seedMinds, somethingHeard, tell } from "./data/social";
 import { registerPortrait } from "./data/portraits";
@@ -132,10 +133,12 @@ import { LEASE_CREDIT_MIN } from "./data/listing";
 import { errandFor, isPlayerNotice, type AppNotice, type Errand } from "./data/errands";
 import { SimBell } from "./ui/SimBell";
 import { ARTIFICIAL_HEART_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
-import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
+import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, poisonBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 
 const PLAYER_ID = "player-local";
+const OFFICE_LOCKS = ["none", "pin", "keycard", "fingerprint", "face"] as const;
+type OfficeLock = (typeof OFFICE_LOCKS)[number];
 
 type ActorSnapshot = { id: string; x: number; y: number; kind?: string; fight?: number; punch?: number; gait?: "walk" | "jog" | "tired"; dance?: string };
 type PropSnapshot = { id: string; x: number; y: number; spriteKey: string };
@@ -163,6 +166,30 @@ function spriteForProp(prop: SimProp): string {
 let unitIndex: Map<string, string> | null = null;
 const unitOfId = (id: string) => { unitIndex ??= new Map(ROSTER.map((n) => [lifeId(n.id), n.unitId])); return unitIndex.get(id); };
 
+// the props list is rebuilt only when props change (set, delete, a door opens or shuts) or every two seconds, so the
+// renderer is not handed a fresh list of thousands of props 15 times a second (user, Dec 18: "fps drops")
+const propsCache = new WeakMap<World, { v: number; tick: number; list: SceneSnapshot["props"] }>();
+const propsVersion = new WeakMap<World, number>();
+export function bumpProps(world: World) { propsVersion.set(world, (propsVersion.get(world) ?? 0) + 1); }
+function watchProps(world: World) {
+  const m = world.props as Map<string, SimProp> & { __watched?: boolean };
+  if (m.__watched) return;
+  m.__watched = true;
+  const set = m.set.bind(m), del = m.delete.bind(m), clear = m.clear.bind(m);
+  m.set = (k: string, v: SimProp) => { bumpProps(world); return set(k, v); };
+  m.delete = (k: string) => { bumpProps(world); return del(k); };
+  m.clear = () => { bumpProps(world); clear(); };
+}
+function snapshotProps(world: World): SceneSnapshot["props"] {
+  watchProps(world);
+  const v = propsVersion.get(world) ?? 0;
+  const c = propsCache.get(world);
+  if (c && c.v === v && world.tick - c.tick < 120) return c.list;
+  const list = [...world.props.values()].map((prop) => ({ id: prop.id, x: prop.x, y: prop.y, spriteKey: spriteForProp(prop) }));
+  propsCache.set(world, { v, tick: world.tick, list });
+  return list;
+}
+
 function sceneSnapshot(world: World): SceneSnapshot {
   const player = world.entities.get(PLAYER_ID);
   if (!player) throw new Error("The local player entity is missing from the lobby world");
@@ -171,12 +198,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
       .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: entity.groove })),
-    props: [...world.props.values()].map((prop) => ({
-      id: prop.id,
-      x: prop.x,
-      y: prop.y,
-      spriteKey: spriteForProp(prop),
-    })),
+    props: snapshotProps(world),
     tick: world.tick,
   };
 }
@@ -207,7 +229,7 @@ function realTime(): string {
   return new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
-const DRINK_KEYS = new Set(["WATER BOTTLE", "SIP", "TEA", "CALM", "SODA", "JUICE", "BEER", "WHISKEY", "COFFEE", "ESPRESSO", "ELECTROLYTES"]);
+const DRINK_KEYS = new Set(["WATER BOTTLE", "SIP", "SPRING", "PURIFIED", "DIRTY", "IRRADIATED", "TEA", "CALM", "SODA", "JUICE", "BEER", "WHISKEY", "COFFEE", "ESPRESSO", "ELECTROLYTES"]);
 const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "VEND KING", payphone: "PAYPHONE", lift: "ELEVATORS" };
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
 const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP" };
@@ -895,6 +917,14 @@ function SalarymanSimWorld() {
   const jobRef = useRef<ActiveJob | null>(null);
   jobRef.current = job;
   const [built, setBuilt] = useState<Piece[]>(saved?.built ?? []);
+  // how your office's inner doors are protected (user, Dec 18: "doors should be automatic, even locked ones, if you have
+  // the clearance; you choose how you protect your personal office: pin code, face scan, fingerprint"): every door
+  // inside your suite stays automatic; a lock only decides who it opens for. You always do; staff you hire carry the
+  // PIN and the keycard, never your face or your finger.
+  const [officeLock, setOfficeLockState] = useState<OfficeLock>(() => { try { const v = localStorage.getItem("salaryman.suite.lock"); return (OFFICE_LOCKS as readonly string[]).includes(v ?? "") ? (v as OfficeLock) : "none"; } catch { return "none"; } });
+  const officeLockRef = useRef(officeLock);
+  officeLockRef.current = officeLock;
+  const setOfficeLock = useCallback((v: OfficeLock) => { try { localStorage.setItem("salaryman.suite.lock", v); } catch { /* private mode */ } setOfficeLockState(v); }, []);
   // the CITY WAREHOUSE on B1: furniture and electronics bought in the tower wait here to be placed in your suite
   const [warehouse, setWarehouse] = useState<Warehouse>(() => loadWarehouse());
   const warehouseRef = useRef(warehouse);
@@ -1290,7 +1320,7 @@ function SalarymanSimWorld() {
     player.character = identity;
     // keycards: your own suite, and any suite you are touring
     player.keys = [
-      ...(leaseRef.current ? [`card:${suiteKey(leaseRef.current.slotId)}`] : []),
+      ...(leaseRef.current ? [`card:${suiteKey(leaseRef.current.slotId)}`, `card:office:${leaseRef.current.slotId}`, `pass:office:${leaseRef.current.slotId}`] : []),
       ...(tourRef.current && tourRef.current.until > Date.now() ? [`card:${suiteKey(tourRef.current.slotId)}`] : []),
     ];
     const wokeInClinic = wakeAtClinicRef.current && floorId === CLINIC_FLOOR_ID;
@@ -1448,9 +1478,9 @@ function SalarymanSimWorld() {
           } else { sfx.click(); flash("BLOCKED"); }
         }
         for (const ev of events) {
-          if (ev.type === "door-toggled" && ev.open) sfx.door();
+          if (ev.type === "door-toggled") { bumpProps(current); if (ev.open) sfx.door(); }
           if (ev.type === "vaulted" && ev.entityId === PLAYER_ID) sfx.click();
-          if (ev.type === "door-denied") { sfx.deny(); flash(ev.method === "keycard" ? "LOCKED · KEYCARD NEEDED" : ev.method === "fingerprint" ? "LOCKED · FINGERPRINT NOT RECOGNISED" : "LOCKED · PASSCODE NEEDED"); }
+          if (ev.type === "door-denied") { sfx.deny(); flash(ev.method === "keycard" ? "LOCKED · KEYCARD NEEDED" : ev.method === "fingerprint" ? "LOCKED · FINGERPRINT NOT RECOGNISED" : ev.method === "face" ? "LOCKED · FACE NOT RECOGNISED" : "LOCKED · PIN CODE NEEDED"); }
         }
         const knocked = events.find((event) => event.type === "knocked" && event.entityId === PLAYER_ID);
         if (knocked?.type === "knocked") {
@@ -1479,7 +1509,7 @@ function SalarymanSimWorld() {
                 flash(`KNOCK KNOCK · ${adult.name.toUpperCase()} · ${warm ? "OH, HELLO! COME IN." : adult.personality.temper === "anxious" ? "WHO IS IT? ... NOT TODAY." : "WHAT DO YOU WANT? ... FINE, HELLO."}`);
                 if (warm && home) {
                   const me = current.entities.get(PLAYER_ID);
-                  if (me) { const k = suiteKey(home.slotId); me.keys = [...(me.keys ?? []), k]; window.setTimeout(() => { me.keys = (me.keys ?? []).filter((x) => x !== k); }, 60000); }
+                  if (me) { const k = `card:${suiteKey(home.slotId)}`; me.keys = [...(me.keys ?? []), k]; window.setTimeout(() => { me.keys = (me.keys ?? []).filter((x) => x !== k); }, 60000); }
                 }
               }
             } else flash("KNOCK KNOCK · NO ANSWER");
@@ -1637,12 +1667,21 @@ function SalarymanSimWorld() {
               if (note) flash(note);
               else { setCashFiat((c) => c + BULB_TIP); flash(`BULB IN · +ƒ${BULB_TIP} · +${BULB_XP} XP · THE HALL IS BRIGHTER`); }
             } else if (target?.interaction === "cooler") {
-              // free water: refill an empty bottle, or take a sip
+              // water is free only in your own office, or to a shop's customers; public PAY COOLERS charge
+              // (user, Dec 18; data/water.ts)
+              const shopOf = COOLER_SHOP[target.id];
+              const mine = target.id.startsWith("built-") && insideOwnSuite();
+              const customer = shopOf ? Date.now() - (customerRef.current[shopOf] ?? 0) < CUSTOMER_MS : false;
+              const fee = mine || customer ? 0 : atMarket(PAY_COOLER_FIAT);
+              if (shopOf && !customer) { sfx.deny(); flash(`FOR ${brandOf(shopOf).name} CUSTOMERS · BUY SOMETHING FIRST`); return; }
+              if (!mine && !shopOf && !isPayCooler(target.id) && target.id.startsWith("built-")) { sfx.deny(); flash("SOMEONE ELSE'S COOLER"); return; }
+              if (fee > 0 && moneyRef.current.cash < fee) { sfx.deny(); flash(`PAY COOLER · ƒ${fee} · NOT ENOUGH CASH`); return; }
+              const charge = () => { if (fee > 0) { setCashFiat((c) => c - fee); } };
               const pk = pocketRef.current;
               const key = pk.primary === "EMPTY BOTTLE" ? "primary" : pk.secondary === "EMPTY BOTTLE" ? "secondary" : null;
-              if (key) { setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash("BOTTLE REFILLED"); }
+              if (key) { charge(); setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash(`BOTTLE REFILLED · CLEAN WATER${fee ? ` · ƒ${fee}` : ""}`); }
               else if (Date.now() - lastSipAt < 600000) flash("YOU ARE NOT THIRSTY");
-              else { lastSipAt = Date.now(); bodyRef.current.lastDrinkAt = Date.now(); startRegen(CONSUMABLE_REGEN.SIP); sfx.rest(); flash("A SIP OF WATER · +6 PTS/S · 20S"); }
+              else { charge(); lastSipAt = Date.now(); bodyRef.current.lastDrinkAt = Date.now(); startRegen(CONSUMABLE_REGEN.SIP); sfx.rest(); flash(`A SIP OF CLEAN WATER · +6 PTS/S · 20S${fee ? ` · ƒ${fee}` : ""}`); }
             } else if (target?.interaction === "pickup" && target.fiat) {
               // dropped cash is shared: only the first hand on it gets it (offline, the device copy decides)
               const found = target.fiat, floorNow = current.floor.id, pid = target.id;
@@ -2733,6 +2772,8 @@ function SalarymanSimWorld() {
     rushUntil.current = Date.now() + r.minutes * 60_000;
     window.setTimeout(() => { if (Date.now() >= rushUntil.current - 50) { const m2 = worldRef.current?.entities.get(PLAYER_ID); if (m2) m2.pace = 1; } }, r.minutes * 60_000);
   }, []);
+  /** When you last bought at each shop: a customer drinks from that shop's cooler for free (data/water.ts). */
+  const customerRef = useRef<Record<string, number>>({});
   /** Anything bought in a tower shop, used from a hand or the SUITCASE. Returns false if it is not a shop item with a use. */
   const useShopItem = useCallback((name: string): boolean => {
     const it = tradeItem(name);
@@ -2745,6 +2786,9 @@ function SalarymanSimWorld() {
       applyRush(arg);
       sfx.rest();
       flash(`${name} · ${it.note}`);
+      // dirty and irradiated water quench thirst but can poison you (data/water.ts)
+      const g = (Object.values(WATER) as Array<(typeof WATER)[WaterGrade]>).find((w) => w.regen === arg);
+      if (g && g.poison > 0 && Math.random() < g.poisonChance) { poisonBody(bodyRef.current, g.poison); window.setTimeout(() => flash(`YOUR STOMACH TURNS · ${g.label} · POISONED`), 2500); }
     } else if (kind === "xp") { setXp((x) => x + Number(arg)); sfx.coin(); flash(`${name} · +${arg} XP`); }
     else if (kind === "focus") { buffRef.current.focus = Math.max(Date.now(), buffRef.current.focus ?? 0) + Number(arg) * 60_000; flash(`${name} · FOCUS`); }
     else return false;
@@ -2777,6 +2821,7 @@ function SalarymanSimWorld() {
     // PIGMENT designs logos for suites (user, Dec 17: "a shop ... should be able to make logos for fiat"): no suite, no sale
     if (!spend(Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName))))) return;
     sfx.coin();
+    customerRef.current[shopName] = Date.now();
     if (it.service) {
       // done on the spot: a night's bunk, a haircut, a class, a desk hour
       const [kind, arg] = (it.use ?? "").split(":");
@@ -2788,6 +2833,7 @@ function SalarymanSimWorld() {
     }
     function handOver() {
       if (!it) return;
+      customerRef.current[shopName] = Date.now();
       if (it.use?.startsWith("ship:")) { setWarehouse((w) => shipIn(w, it.use!.slice(5) as PieceType)); flash(`${it.name} · SHIPPED TO THE B1 WAREHOUSE · PLACE IT FROM SUITE SETTINGS › YOUR GEAR`); return; }
       const pk = pocketRef.current;
       if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: it.name } : { ...pk, secondary: it.name }); flash(`${it.name} · IN HAND · TAP IT TO USE`); return; }
@@ -2813,6 +2859,7 @@ function SalarymanSimWorld() {
     if (!m) return;
     if (!spend(atMarket(m.price))) return;
     sfx.coin();
+    customerRef.current["Lumen Care Clinic"] = Date.now();
     const pk = pocketRef.current;
     if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: m.name } : { ...pk, secondary: m.name }); flash(`${m.name} · IN HAND · TAP IT TO USE`); return; }
     setBag((b) => [...b, m.name]);
@@ -3356,6 +3403,30 @@ function SalarymanSimWorld() {
     return () => window.clearInterval(t);
   }, [floorId, flash, crewUp, crewDone]);
 
+  // office door locks: every built door inside the suite you hold takes your chosen lock (staff carry PIN and keycard)
+  useEffect(() => {
+    const apply = () => {
+      const w = worldRef.current, l = leaseRef.current;
+      if (!w || !l) return;
+      const f = suiteFrame(l.slotId);
+      if (!f) return;
+      const m = officeLockRef.current;
+      let changed = false;
+      for (const p of w.props.values()) {
+        if (!p.id.startsWith("built-") || p.interaction !== "door") continue;
+        if (p.x < f.rect.x0 || p.x > f.rect.x1 || p.y < f.rect.y0 || p.y > f.rect.y1) continue;
+        p.auto = true;
+        const want = m === "none" ? undefined : { method: (m === "pin" ? "passcode" : m) as "passcode" | "keycard" | "fingerprint" | "face", key: m === "pin" || m === "keycard" ? `office:${l.slotId}` : PLAYER_ID };
+        if (JSON.stringify(p.lock ?? null) !== JSON.stringify(want ?? null)) { p.lock = want; changed = true; }
+      }
+      for (const e of w.entities.values()) if (e.lifeSig?.startsWith("staff:")) { const k = [`card:office:${l.slotId}`, `pass:office:${l.slotId}`]; if (!k.every((x) => e.keys?.includes(x))) e.keys = [...(e.keys ?? []), ...k]; }
+      if (changed) invalidateCollision(w);
+    };
+    apply();
+    const t = window.setInterval(apply, 2000);
+    return () => window.clearInterval(t);
+  }, [officeLock, floorId, built]);
+
   // a crew post (user, Dec 17): labor is finite, the crews are always hiring, and players can sign on
   const [crewPost, setCrewPost] = useState<CrewPost | null>(() => loadPost());
   const crewPostRef = useRef(crewPost);
@@ -3868,7 +3939,7 @@ function SalarymanSimWorld() {
       })()}
       {deskOpen && <SecretaryDesk who={(hires.find((h) => h.role === "RECEPTIONIST")?.name ?? "YOUR SECRETARY").toUpperCase()} prime={!!access.prime} tasks={deskTasks} suites={[...othersHeld.values()].map((h) => ({ slotId: h.slotId, name: (h.name ?? "A BUSINESS").toUpperCase() }))} onAdd={addDeskTask} onClose={() => setDeskOpen(false)} />}
       {doorSuite && <SuiteDoor suite={doorSuite} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
-      {suiteOpen && lease && <SuiteSettings slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
+      {suiteOpen && lease && <SuiteSettings officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
         card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} order={planOrder?.slotId === lease.slotId ? planOrder : null} onReturn={returnLayout} onBuild={startPlan}
         onPullTeam={async () => {
           // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")

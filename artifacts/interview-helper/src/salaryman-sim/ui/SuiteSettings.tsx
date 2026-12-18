@@ -9,11 +9,12 @@ import { catalogItem } from "../data/build";
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onHand, onClose }: {
+export function SuiteSettings({ officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onHand, onClose }: {
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
   card?: SuiteCard; onCard: (c: SuiteCard) => void;
   onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ type: string; x: number; y: number }>; onPlaceGear: (place?: Array<{ type: string; x: number; y: number }>) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
+  officeLock?: string; onOfficeLock?: (v: "none" | "pin" | "keycard" | "fingerprint" | "face") => void;
   onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onHand: () => void; onClose: () => void;
 }) {
   const [moves, setMoves] = useState<Record<number, { x: number; y: number }>>({});
@@ -75,6 +76,14 @@ export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, busines
               </div>
             );
           })()}
+
+          <div className={head}>OFFICE DOORS</div>
+          <p className="text-[10px] text-[#a8864f]">DOORS INSIDE YOUR SUITE OPEN BY THEMSELVES FOR ANYONE CLEARED. STAFF GET THE PIN AND THE KEYCARD, NEVER YOUR FACE OR FINGER.</p>
+          <div className="grid grid-cols-3 gap-1" data-testid="section-office-lock">
+            {([["none", "OPEN"], ["pin", "PIN CODE"], ["keycard", "KEYCARD"], ["fingerprint", "FINGERPRINT"], ["face", "FACE SCAN"]] as const).map(([v, label]) => (
+              <button key={v} type="button" className="px-1 py-1.5 text-[10px] tracking-[0.08em]" style={{ background: officeLock === v ? "#2a1d08" : "#05060a", color: amber, border: `1px solid ${officeLock === v ? amber : "#6b5433"}` }} data-testid={`button-lock-${v}`} onClick={() => onOfficeLock?.(v)}>{officeLock === v ? "● " : ""}{label}</button>
+            ))}
+          </div>
 
           <div className={head}>BUSINESS OVER THE DOOR</div>
           {businesses.length ? businesses.map((b) => (

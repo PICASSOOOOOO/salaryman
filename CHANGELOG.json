@@ -4377,5 +4377,13 @@
     "changes": [
       "SALARYMAN: a real forward roll; NPCs walk the same even stride"
     ]
+  },
+  {
+    "version": "v55.7",
+    "date": "2026-12-18",
+    "commitHash": "6e17bcdf75af48e1f0ed8c3a9792d823213c221f",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
