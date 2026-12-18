@@ -154,8 +154,10 @@ export const asciiShader = {
           float dd = length(sp - pt);
           if (dd < f1) { f2 = f1; f1 = dd; sid = hsh(cc + 5.0); } else if (dd < f2) f2 = dd;
         }
-        float joint = 1.0 - smoothstep(0.04, 0.16, f2 - f1);
-        float stone = 0.2 + sid * 0.45 + n * 0.35;
+        // an office, not a castle (user, Dec 18: "these floor tiles look medieval"): no stones under the type; the
+        // letters lie in an even field and the floor's own texture (carpet tiles, vinyl, polished concrete) gives the pattern
+        float joint = 0.0 * (f2 - f1); sid = 0.5;
+        float stone = 0.38 + n * 0.12;
         gi = t < 0.005 ? 0.0 : clamp(floor((0.12 + t * 0.45 + stone * 0.35 + grain * 0.45 + rel * 0.3) * 6.0 * (1.0 - joint * 0.8)), 1.0, 6.0);
         // less Matrix (user, Dec 17: "looks dope but too matrix"): the ground never uses the tall, thin strokes
         // (: ; i ! 1) that line up into falling-code columns; only low, round and flat marks: . , - ~ = +
@@ -167,7 +169,7 @@ export const asciiShader = {
         float dn = max(max(d - ld(cuv + vec2(o.x, 0.0)), d - ld(cuv - vec2(o.x, 0.0))), max(d - ld(cuv + vec2(0.0, o.y)), d - ld(cuv - vec2(0.0, o.y))));
         sil = smoothstep(0.035, 0.11, dn / max(d, 0.001)) * step(d, far * 0.97);
         if (sil > 0.5) gi = 1.0;
-        col = c * mix(vec3(1.17, 1.16, 1.13), vec3(1.25, 1.12, 0.95), warmth) + vec3(0.03, 0.022, 0.015) * warmth;
+        col = c * mix(vec3(1.15, 1.16, 1.17), vec3(1.2, 1.14, 1.04), warmth * 0.5) + vec3(0.015, 0.012, 0.008) * warmth; // stale office light with a little warmth left (user, Dec 18: "offices aren't warm, they're stale; I want a mix")
         col *= 1.0 - sil * 0.6; // marks a shade lighter than the ground, not neon on black // warm (user, Dec 17: "the floor feels cold")
       } else {
         // everything standing up (people, walls, counters, machines, plants): dense letters by brightness, no random
@@ -309,9 +311,9 @@ function pavingTexture(kind: string): THREE.Texture {
   let seed = kind === "core" ? 99 : 41;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   if (kind === "core") {
-    // warm oxblood terrazzo with brass chips, a brass border and a flowing vine inlay
-    c.fillStyle = "#6a2e24"; c.fillRect(0, 0, S2, S2);
-    for (let i = 0; i < 2600; i++) { const r = rnd(); c.fillStyle = r < 0.45 ? "#8a4a38" : r < 0.75 ? "#4a1d16" : r < 0.9 ? "#c9a25a" : "#e8d8b8"; c.fillRect(rnd() * S2, rnd() * S2, 1 + rnd() * 2, 1 + rnd() * 2); }
+    // charcoal office terrazzo with white and brass chips, the brass border and vine inlay kept as the warm accent
+    c.fillStyle = "#4a4a4c"; c.fillRect(0, 0, S2, S2);
+    for (let i = 0; i < 2600; i++) { const r = rnd(); c.fillStyle = r < 0.45 ? "#5e5d5c" : r < 0.75 ? "#3a3a3c" : r < 0.9 ? "#c9a25a" : "#e8d8b8"; c.fillRect(rnd() * S2, rnd() * S2, 1 + rnd() * 2, 1 + rnd() * 2); }
     c.strokeStyle = "#c9a25a"; c.lineWidth = 3; c.strokeRect(5, 5, S2 - 10, S2 - 10); c.lineWidth = 1; c.strokeRect(11, 11, S2 - 22, S2 - 22);
     c.strokeStyle = "#d8b56a"; c.lineWidth = 2; c.lineCap = "round";
     for (let v = 0; v < 6; v++) {
@@ -321,17 +323,16 @@ function pavingTexture(kind: string): THREE.Texture {
       c.stroke();
     }
   } else {
-    // plain stone slabs laid in a running bond, thin grout only a shade darker, tones close together, so the
-    // walkway reads as a real paved floor and not as a field of blobs (user, Dec 17: "what is this, make it make sense")
-    c.fillStyle = "#7d634e"; c.fillRect(0, 0, S2, S2);
-    const tones = ["#9c8064", "#a3876a", "#977b60", "#a0846a", "#99805f"];
-    const sw = 64, sh = 32;
-    for (let row = 0; row < S2 / sh; row++) for (let col = -1; col < S2 / sw + 1; col++) {
-      const x = col * sw + (row % 2 ? sw / 2 : 0), y = row * sh;
+    // large-format porcelain office tiles (user, Dec 18: "bring it back to an office setting"): 2-tile squares in a
+    // light warm gray, near-identical tones, hairline grout, a faint sheen of wear down the middle of the path
+    c.fillStyle = "#8f8c86"; c.fillRect(0, 0, S2, S2);
+    const tones = ["#b9b5ad", "#bcb8b0", "#b6b2aa", "#bab6ae"];
+    const sw = 64;
+    for (let row = 0; row < S2 / sw; row++) for (let col = 0; col < S2 / sw; col++) {
       c.fillStyle = tones[Math.floor(rnd() * tones.length)];
-      c.fillRect(x + 1, y + 1, sw - 2, sh - 2);
+      c.fillRect(col * sw + 1, row * sw + 1, sw - 2, sw - 2);
     }
-    for (let i = 0; i < 1400; i++) { c.fillStyle = rnd() < 0.6 ? "rgba(0,0,0,0.06)" : "rgba(255,240,220,0.06)"; c.fillRect(rnd() * S2, rnd() * S2, 1 + rnd() * 2, 1); }
+    for (let i = 0; i < 900; i++) { c.fillStyle = rnd() < 0.6 ? "rgba(0,0,0,0.035)" : "rgba(255,255,255,0.05)"; c.fillRect(rnd() * S2, rnd() * S2, 1 + rnd() * 2, 1); }
   }
   const t = new THREE.CanvasTexture(cv);
   pavingCache.set(kind, t);
@@ -1362,18 +1363,18 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         for (let i = 0; i < 70; i++) {
           const x = rnd() * 512, y = rnd() * 512, r = 30 + rnd() * 90;
           const gr = g.createRadialGradient(x, y, 0, x, y, r);
-          gr.addColorStop(0, rnd() < 0.55 ? `rgba(40,30,20,${0.05 + rnd() * 0.07})` : `rgba(255,250,240,${0.04 + rnd() * 0.05})`); gr.addColorStop(1, "rgba(0,0,0,0)");
+          gr.addColorStop(0, rnd() < 0.55 ? `rgba(30,30,32,${0.03 + rnd() * 0.04})` : `rgba(255,250,240,${0.04 + rnd() * 0.05})`); gr.addColorStop(1, "rgba(0,0,0,0)");
           g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
         }
         // scuffs: short dark arcs from shoes and dragged chairs
         g.lineCap = "round";
-        for (let i = 0; i < 90; i++) {
+        for (let i = 0; i < 35; i++) {
           const x = rnd() * 512, y = rnd() * 512, a = rnd() * Math.PI * 2, len = 6 + rnd() * 26;
           g.strokeStyle = `rgba(20,18,16,${0.08 + rnd() * 0.14})`; g.lineWidth = 0.6 + rnd() * 1.6;
           g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.4) * len * 0.5, y + Math.sin(a + 0.4) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
         }
         // stains: irregular rings, like a coffee cup or a mopped spill that dried
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < 2; i++) {
           const x = rnd() * 512, y = rnd() * 512, r = 6 + rnd() * 20;
           g.strokeStyle = `rgba(70,45,20,${0.10 + rnd() * 0.12})`; g.lineWidth = 1 + rnd() * 1.5;
           g.beginPath();
@@ -1381,8 +1382,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           g.stroke();
           g.fillStyle = `rgba(70,45,20,${0.03 + rnd() * 0.04})`; g.fill();
         }
-        // chips and hairline cracks: short jagged lines
-        for (let i = 0; i < 14; i++) {
+        // chips and hairline cracks: short jagged lines (a kept office: only a few)
+        for (let i = 0; i < 3; i++) {
           let x = rnd() * 512, y = rnd() * 512, a = rnd() * Math.PI * 2;
           g.strokeStyle = `rgba(10,10,10,${0.18 + rnd() * 0.15})`; g.lineWidth = 0.7;
           g.beginPath(); g.moveTo(x, y);
@@ -1405,9 +1406,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     floor.receiveShadow = true;
     scene.add(floor);
     const keyLight = new THREE.DirectionalLight(0xffe0bb, 1.1);
-    const AMB_WARM = new THREE.Color(0x8a7462), AMB_DAY = new THREE.Color(0xd6dde6), AMB_OFFICE = new THREE.Color(0xe4e6e8);
-    const SKY_WARM = new THREE.Color(0xffd9b0), SKY_DAY = new THREE.Color(0xeef5ff);
-    const KEY_WARM = new THREE.Color(0xffe0bb), KEY_DAY = new THREE.Color(0xfff9f0);
+    const AMB_WARM = new THREE.Color(0x868078), AMB_DAY = new THREE.Color(0xd6dde6), AMB_OFFICE = new THREE.Color(0xe4e6e8);
+    const SKY_WARM = new THREE.Color(0xf2e6d4), SKY_DAY = new THREE.Color(0xeef5ff);
+    const KEY_WARM = new THREE.Color(0xf6ecdc), KEY_DAY = new THREE.Color(0xfff9f0);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(qNow().shadow, qNow().shadow);
     keyLight.shadow.camera.left = -16; keyLight.shadow.camera.right = 16;

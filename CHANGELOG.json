@@ -4851,5 +4851,13 @@
     "changes": [
       "Sim: scooters renamed 150"
     ]
+  },
+  {
+    "version": "v61.6",
+    "date": "2026-12-18",
+    "commitHash": "66ebb75a91434eaabec14fa6b2e0ac0f4b2de14f",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

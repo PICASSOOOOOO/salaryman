@@ -16,14 +16,16 @@ export type FloorStyle = {
 
 const S = (name: string, pattern: FloorPattern, base: string, detail: string, wall: number, trim: number): FloorStyle => ({ name, pattern, base, detail, wall, trim });
 
+// office floors (user, Dec 18: "bring it back to an office setting; offices aren't warm, they're stale; I want a mix"):
+// cool, neutral carpet tile, vinyl and polished concrete for work floors; homes and the hotel keep some warmth
 export const FLOOR_STYLES: Record<string, FloorStyle> = {
-  "01": S("Lobby marble", "marble", "#b8a48c", "#d8c6ac", 0x4a3a32, 0x22e0ff),
-  "02": S("Mezzanine terrazzo", "terrazzo", "#a39684", "#7a6c5a", 0x4a3f36, 0xffb347),
-  "03": S("Terracotta tile", "tile", "#a8684a", "#8f5740", 0x323a48, 0x22e0ff),
-  "04": S("Olive carpet", "carpet", "#8f8a5c", "#7d784e", 0x34413a, 0x7dffb0),
-  "05": S("Sandstone tile", "tile", "#b2a48a", "#9d9076", 0x4a4234, 0xffb347),
-  "06": S("Warm concrete", "concrete", "#958675", "#807262", 0x2e2e34, 0xff4fd8),
-  "07": S("Ochre tile", "tile", "#b08a4e", "#987540", 0x2c3e40, 0x22e0ff),
+  "01": S("Lobby polished stone", "marble", "#bdb8b0", "#d6d2ca", 0x3e3e44, 0x22e0ff),
+  "02": S("Mezzanine terrazzo", "terrazzo", "#a8a6a2", "#85837f", 0x3c3e44, 0xffb347),
+  "03": S("Gray carpet tile", "carpet", "#7d8288", "#6c7177", 0x34383f, 0x22e0ff),
+  "04": S("Slate-blue carpet tile", "carpet", "#6f7a86", "#606a75", 0x323840, 0x7dffb0),
+  "05": S("Office vinyl", "tile", "#b4b3ae", "#a3a29d", 0x3a3c40, 0xffb347),
+  "06": S("Polished concrete", "concrete", "#9a9a98", "#878785", 0x2e2e34, 0xff4fd8),
+  "07": S("Charcoal carpet tile", "carpet", "#686b70", "#5a5d62", 0x2c3036, 0x22e0ff),
   "11": S("Staff quarters, walnut", "planks", "#9a7a5a", "#86694c", 0x3e342b, 0xffb347),
   "12": S("Family homes, oak", "planks", "#b9a07a", "#a68d68", 0x3f4a3a, 0x7dffb0),
   "13": S("Hotel carpet", "carpet", "#8a4a52", "#743c44", 0x3a2a2e, 0xffcf6b),
@@ -69,9 +71,13 @@ export function paintFloor(g: CanvasRenderingContext2D, s: FloorStyle, seed = 1)
     g.lineWidth = 3;
     for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
   } else if (s.pattern === "carpet") {
-    // a woven diamond repeat
-    g.lineWidth = 2; g.globalAlpha = 0.7;
-    for (let y = 0; y < 512; y += 32) for (let x = (y / 32) % 2 ? 16 : 0; x < 512; x += 32) { g.beginPath(); g.moveTo(x + 16, y); g.lineTo(x + 32, y + 16); g.lineTo(x + 16, y + 32); g.lineTo(x, y + 16); g.closePath(); g.stroke(); }
+    // office carpet tiles: 64 px squares laid quarter-turned, each with a fine directional pile, seams barely there
+    for (let ty = 0; ty < 512; ty += 64) for (let tx = 0; tx < 512; tx += 64) {
+      const turned = ((tx + ty) / 64) % 2 === 1;
+      g.globalAlpha = 0.28;
+      for (let k = 2; k < 64; k += 4) { g.beginPath(); if (turned) { g.moveTo(tx + k, ty); g.lineTo(tx + k, ty + 64); } else { g.moveTo(tx, ty + k); g.lineTo(tx + 64, ty + k); } g.lineWidth = 1; g.stroke(); }
+      g.globalAlpha = 0.15; g.fillRect(tx, ty, 64, 1); g.fillRect(tx, ty, 1, 64);
+    }
     g.globalAlpha = 1;
   } else if (s.pattern === "planks") {
     // long boards with staggered joints and a little grain
