@@ -1,7 +1,9 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { allowed, checkOdds, memoLine, rapportOf, resetRapport, tierOf, updateRapport } from "./rapport";
 describe("rapport", () => {
-  beforeEach(() => resetRapport());
+  // greetings follow the real clock (late at night they change), so the tests run at midday
+  beforeEach(() => { resetRapport(); vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 18, 12, 0, 0)); });
+  afterEach(() => vi.useRealTimers());
   it("remembers meetings and feelings", () => {
     expect(memoLine(rapportOf("a"))).toBe("");
     updateRapport("a", (r) => ({ ...r, met: r.met + 1, disp: r.disp + 60, last: Date.now() }));

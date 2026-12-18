@@ -1,3 +1,5 @@
+import { BULB_DEBT, CREW_RATE, SENTENCE_FROM_OFFENSE, loadDetail, onDetail, sentenceLeft } from "../data/labor";
+import { loadRecord } from "../data/pickpocket";
 import { keyFor, keyName } from "../data/keymap";
 import { useEffect, useState } from "react";
 import type { SimSettings, PaintLevel } from "../settings";
@@ -30,7 +32,7 @@ type Props = {
 };
 
 const amber = "#ffb347";
-type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals" | "money";
+type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals" | "money" | "record";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
 export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, influence, report, onReport, deals, dealPeople, dealOffers, onOffer, onDeal, initialView, moneyExtra, onChat, onMic, micOn }: Props & { onChat?: () => void; onMic?: () => void; micOn?: boolean; initialView?: View; moneyExtra?: import("react").ReactNode; influence?: { score: number; tier: string; next: number | null; parts: Array<{ label: string; points: number }> }; deals?: Deal[]; dealPeople?: Array<{ id: string; name: string }>; dealOffers?: string[]; onOffer?: (to: string, which: number) => void; onDeal?: (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim") => void; standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
@@ -132,6 +134,29 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
             <button type="button" className={btn} style={dark} onClick={() => setView("main")}>BACK</button>
           </div>
         )}
+        {view === "record" && (() => {
+          // your permanent record and any sentence on it (user, Dec 16: "jail is forced labor on the building, not a cell")
+          const d = loadDetail(), rec = loadRecord(), left = sentenceLeft(d), working = onDetail(d, Date.now());
+          const row = (a: string, b: string, c?: string) => <div className="flex justify-between font-mono text-xs tracking-[0.15em]"><span className="text-[#a8864f]">{a}</span><span style={c ? { color: c } : undefined}>{b}</span></div>;
+          return (
+            <div data-testid="panel-record" className="space-y-2">
+              {row("OFFENSES ON FILE", String(rec.offenses), rec.offenses > 0 ? "#ff8a6b" : undefined)}
+              {row("TALKED YOUR WAY OUT", String(rec.talkedOut))}
+              {row("SENTENCE LEFT", left > 0 ? `ƒ${left.toLocaleString()}` : "NONE", left > 0 ? "#ff8a6b" : "#82db93")}
+              {row("ON A WORK DETAIL", working ? "YES" : "NO")}
+              {d && row("WORKED OFF SO FAR", `ƒ${Math.round(d.paid).toLocaleString()}`)}
+              {left > 0 && row("ELEVATOR PASS", "HELD BY SECURITY · STAIRS OPEN", "#ff8a6b")}
+              <div className="pt-1 text-[10px] leading-relaxed tracking-[0.15em] text-[#a8864f]">
+                {left > 0 || working
+                  ? `WORK IT OFF ON THE CREWS: EVERY PIECE OF TRASH BINNED ƒ${CREW_RATE}, EVERY DEAD HALL LAMP FIXED ƒ${BULB_DEBT}. A SENTENCE IS PAID FIRST, THEN BANCO OMBRA DEBT.`
+                  : rec.offenses >= SENTENCE_FROM_OFFENSE - 1
+                    ? "ONE MORE OFFENSE AND SECURITY STOPS FINING: THE FINE BECOMES A SENTENCE ON THE CREWS."
+                    : "A CLEAN RECORD KEEPS THE COLLECTORS AND THE FAMILY AWAY."}
+              </div>
+              <button type="button" className={btn} style={dark} onClick={() => setView("main")}>BACK</button>
+            </div>
+          );
+        })()}
         {view === "money" && (
           <div data-testid="panel-money" className="space-y-2">
             <StatusBoard s={status} />
@@ -151,6 +176,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
               <button type="button" data-testid="button-menu-places" className={btn} style={dark} onClick={() => setView("places")}>{Icon.tag}<span>ADDRESS BOOK</span></button>
               {report && <button type="button" data-testid="button-menu-report" className={btn} style={dark} onClick={() => setView("report")}>{Icon.org}<span>MONEY REPORT</span></button>}
               {deals && <button type="button" data-testid="button-menu-deals" className={btn} style={dark} onClick={() => setView("deals")}>{Icon.org}<span>DEALS{deals.some((d) => !d.mine && d.status === "offered") ? " · NEW OFFER" : ""}</span></button>}
+              <button type="button" data-testid="button-menu-record" className={btn} style={dark} onClick={() => setView("record")}>{Icon.tag}<span>RECORD{sentenceLeft(loadDetail()) > 0 ? " · SENTENCE" : ""}</span></button>
               {standing && <button type="button" data-testid="button-menu-standing" className={btn} style={dark} onClick={() => setView("standing")}>{Icon.org}<span>STANDING</span></button>}
               {onSuite && <button type="button" data-testid="button-menu-suite" className={btn} style={dark} onClick={onSuite}><span>⚙</span><span>SUITE SETTINGS</span></button>}
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
