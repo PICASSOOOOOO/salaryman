@@ -4465,5 +4465,14 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v56.8",
+    "date": "2026-12-18",
+    "commitHash": "f651d65fce44708d1a085d0c8cb2e9e9fb7993be",
+    "changes": [
+      "New: CLASSIFIEDS. Find work, hire people, hand out jobs and get paid in FIAT",
+      "Safer payments: the same money can't be spent twice, and many payments at once no longer freeze the site"
+    ]
   }
 ]
