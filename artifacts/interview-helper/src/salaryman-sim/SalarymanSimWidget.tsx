@@ -978,7 +978,7 @@ function SalarymanSimWorld() {
   const collectorBackAt = useRef(0);
   const lastPitch = useRef(0);
   const collectorAnger = useRef(0);
-  const breakRef = useRef<{ startedAt: number; until: number; kind?: "toilet" | "iv" } | null>(null);
+  const breakRef = useRef<{ startedAt: number; until: number; kind?: "toilet" | "iv" | "held" } | null>(null);
   // medicine buffs from Lumen Care Clinic: each runs until its time (ms since epoch)
   const buffRef = useRef<Partial<Record<Buff, number>>>({});
   const buffOn = (b: Buff) => (buffRef.current[b] ?? 0) > Date.now();
@@ -989,7 +989,7 @@ function SalarymanSimWorld() {
     regenRef.current = [...regenRef.current, { ...r, until: Date.now() + r.seconds * 1000 }];
     setRegenCount(regenRef.current.length);
   }, []);
-  const [breakTime, setBreakTime] = useState<{ startedAt: number; until: number; kind?: "toilet" | "iv" } | null>(null);
+  const [breakTime, setBreakTime] = useState<{ startedAt: number; until: number; kind?: "toilet" | "iv" | "held" } | null>(null);
   const guardRef = useRef(false);
   const heldSlotRef = useRef(0);
   const hotwireAtRef = useRef(0);
@@ -2233,6 +2233,19 @@ function SalarymanSimWorld() {
             let talk = false;
             if (!nb.label) for (const en of current.entities.values()) { if (en.id !== PLAYER_ID && Math.abs(en.x - playerEntity.x) <= 1.5 && Math.abs(en.y - playerEntity.y) <= 1.5) { talk = true; break; } }
             setUseHint(nb.label || (talk ? "TALK" : ""));
+            // detained: the guard who saw an assault reaches you, the fight stops and you are held at the security desk
+            if (detainRef.current && !breakRef.current) {
+              const g = current.entities.get(detainRef.current);
+              if (!g || g.dead || (g.downTicks ?? 0) > 0) detainRef.current = null;
+              else if (Math.abs(g.x - playerEntity.x) <= 1.5 && Math.abs(g.y - playerEntity.y) <= 1.5) {
+                detainRef.current = null;
+                for (const o of current.entities.values()) if (o.hostileTo === PLAYER_ID) { o.hostileTo = undefined; o.npcPath = undefined; }
+                setPanel(null);
+                breakRef.current = { startedAt: Date.now(), until: Date.now() + DETAIN_MS, kind: "held" };
+                setBreakTime(breakRef.current);
+                sayOver(g.id, "Hands where I can see them. You're coming with me.", 2600);
+              }
+            }
             // people notice you (AUTOPILOT 5): someone standing within 3 tiles turns to look at you as you pass (once
             // every 20 seconds each), and a person who likes you says hello the first time you pass them each day
             const nowG = Date.now(), dayG = new Date(nowG).toDateString();
@@ -4089,6 +4102,7 @@ function SalarymanSimWorld() {
         const bill = splitCharge(fine, m.cash, m.bank);
         setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
         guard.hostileTo = PLAYER_ID; guard.standoffDone = true;
+        detainRef.current = guard.id;
         window.setTimeout(() => { flash(`SECURITY SAW THAT · ASSAULT · FINED ƒ${fine.toLocaleString()} · ON YOUR RECORD`); sayOver(guard.id, "Security! Stop right there!", 3000); }, 900);
       }
       return;
@@ -4430,6 +4444,7 @@ function SalarymanSimWorld() {
   const [suiteOpen, setSuiteOpen] = useState(false);
   const offShiftToldRef = useRef(-1);
   const grudgeSeenRef = useRef(new Map<string, number>());
+  const detainRef = useRef<string | null>(null);
   const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
@@ -4948,6 +4963,14 @@ function SalarymanSimWorld() {
       {breakTime && <RestroomBreak b={breakTime} onEnd={(early) => {
         const b = breakRef.current; if (!b) return;
         const share = Math.min(1, (Date.now() - b.startedAt) / (b.until - b.startedAt));
+        if (b.kind === "held") {
+          breakRef.current = null; setBreakTime(null);
+          const me = worldRef.current?.entities.get(PLAYER_ID);
+          if (me && floorIdRef.current === "01") { me.x = LOBBY_LAYOUT.spawn.x; me.y = LOBBY_LAYOUT.spawn.y; }
+          flash("RELEASED · THE FINE STANDS ON YOUR RECORD");
+          sfx.door();
+          return;
+        }
         if (b.kind === "iv") {
           // the drip fills you back up: all of it if you stay on it, the share that ran in if you pull it early
           const need = maxRef.current - staminaRef.current;
@@ -5296,8 +5319,9 @@ let lastSipAt = 0;
 
 /** A blow lands: the screen jolts and the edges flush red for a moment. */
 /** The stall: a black screen, the minutes counting down, and the choice to cut it short. */
-function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number; kind?: "toilet" | "iv" }; onEnd: (early: boolean) => void }) {
-  const iv = b.kind === "iv";
+const DETAIN_MS = 60_000;
+function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number; kind?: "toilet" | "iv" | "held" }; onEnd: (early: boolean) => void }) {
+  const iv = b.kind === "iv", held = b.kind === "held";
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(t); }, []);
   useEffect(() => { if (now >= b.until) onEnd(false); }, [now, b.until, onEnd]);
@@ -5307,11 +5331,11 @@ function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number; ki
   return (
     <div data-testid="overlay-restroom" className="absolute inset-0 z-40 flex flex-col items-center justify-center font-mono" style={{ background: "#000", color: "#ffb347" }}>
       <pre aria-hidden="true" className="text-center text-[13px] leading-[14px]" style={{ background: "#000", color: "#6a7a8a" }}>{iv ? "   ┌────┐\n   │░░░░│\n   │▓▓▓▓│\n   └─┬──┘\n     │\n     ·\n     ·\n  ═══╧═══" : "┌──────────────┐\n│      ▄▄      │\n│     ████     │\n│     ▀██▀     │\n│      ██      │\n└──────────────┘"}</pre>
-      <div className="mt-4 text-xs tracking-[0.3em] opacity-80">{iv ? "ON AN IV DRIP · LUMEN CARE" : "ON A BREAK"}</div>
+      <div className="mt-4 text-xs tracking-[0.3em] opacity-80">{held ? "DETAINED · SECURITY DESK" : iv ? "ON AN IV DRIP · LUMEN CARE" : "ON A BREAK"}</div>
       <div className="mt-2 text-5xl tracking-widest">{mm}:{String(ss).padStart(2, "0")}</div>
       <div className="mt-3 h-1 w-48" style={{ background: "#222" }}><div className="h-full" style={{ width: `${pct * 100}%`, background: "#35ff6a" }} /></div>
-      <div className="mt-2 text-[11px] tracking-[0.2em] opacity-70">{iv ? `${Math.floor(pct * 100)}% OF THE BAG IN` : `+${Math.floor(4 * pct)}/4 HEART SO FAR`}</div>
-      <button type="button" data-testid="button-restroom-leave" onClick={() => onEnd(true)} className="mt-6 border px-5 py-2 text-xs tracking-[0.3em]" style={{ background: "#05060a", borderColor: "#6b5433", color: "#ffb347" }}>LEAVE</button>
+      <div className="mt-2 text-[11px] tracking-[0.2em] opacity-70">{held ? "SECURITY IS TAKING YOUR STATEMENT" : iv ? `${Math.floor(pct * 100)}% OF THE BAG IN` : `+${Math.floor(4 * pct)}/4 HEART SO FAR`}</div>
+      {!held && <button type="button" data-testid="button-restroom-leave" onClick={() => onEnd(true)} className="mt-6 border px-5 py-2 text-xs tracking-[0.3em]" style={{ background: "#05060a", borderColor: "#6b5433", color: "#ffb347" }}>LEAVE</button>}
     </div>
   );
 }
