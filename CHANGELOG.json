@@ -4498,5 +4498,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v57.2",
+    "date": "2026-12-18",
+    "commitHash": "7fe9c352df3138c4273873d0a0eb22d73662633b",
+    "changes": [
+      "SALARYMAN: phone panels fit the visible screen and scroll"
+    ]
   }
 ]

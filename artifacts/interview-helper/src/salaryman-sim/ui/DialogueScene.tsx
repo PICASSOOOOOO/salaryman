@@ -169,7 +169,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
               <span style={{ color }} className="animate-pulse">▌</span>
             </p>
           </div>
-          <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+          <div style={{ display: "grid", gap: 6, marginTop: 6, maxHeight: "min(46dvh, 360px)", overflowY: "auto", overscrollBehavior: "contain" }}>
             {replies.map((r, i) => {
               const ok = meets(stats, r.need);
               return (
