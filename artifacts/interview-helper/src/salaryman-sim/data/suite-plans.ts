@@ -234,11 +234,21 @@ export function planQuote(slotId: string, planId: PlanId, warehouse: Partial<Rec
     else goods += catalogItem(p.type)?.priceFiat ?? 0;
   }
   const hours = planId === "bare" ? 1 : buildHours(pieces.length);
-  return { pieces, goods, labor: hours * CREW_HOURLY, hours, total: goods + hours * CREW_HOURLY };
+  const fromStore: Partial<Record<string, number>> = {};
+  for (const [t, n] of Object.entries(warehouse)) { const used = (n ?? 0) - (left[t] ?? 0); if (used > 0) fromStore[t] = used; }
+  return { pieces, goods, labor: hours * CREW_HOURLY, hours, total: goods + hours * CREW_HOURLY, fromStore };
 }
 
 /** A plan under construction: which suite, when it started and ends, and what goes up. */
 export type PlanJob = { slotId: string; planId: PlanId; startedAt: number; endsAt: number; pieces: PlannedPiece[]; done: number };
+/** The last layout ordered, kept so it can be returned (user, Dec 18: "layouts should have refunds for a fee; some layouts may not be liked"). */
+export type PlanOrder = { slotId: string; planId: PlanId; at: number; pieces: PlannedPiece[]; paidGoods: number; fromStore: Partial<Record<string, number>> };
+/** A returned layout's goods come back less a 20% restocking fee; the crew's hours are not refunded. Pieces that came from your warehouse go back there. */
+export const RETURN_FEE = 0.2;
+export const refundOf = (o: PlanOrder) => Math.floor(o.paidGoods * (1 - RETURN_FEE));
+const ORDER_KEY = "salaryman.suite.order";
+export function loadOrder(): PlanOrder | null { try { const o = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "null") as PlanOrder | null; return o && Array.isArray(o.pieces) ? o : null; } catch { return null; } }
+export function saveOrder(o: PlanOrder | null): void { try { if (o) localStorage.setItem(ORDER_KEY, JSON.stringify(o)); else localStorage.removeItem(ORDER_KEY); } catch { /* private mode */ } }
 /** How many pieces should stand by `now`: spread evenly over the build, the last one at the end. */
 export function piecesDue(job: PlanJob, now: number): number {
   if (now >= job.endsAt) return job.pieces.length;
@@ -250,7 +260,9 @@ const JOB_KEY = "salaryman.suite.build";
 export function loadJob(): PlanJob | null {
   try {
     const j = JSON.parse(localStorage.getItem(JOB_KEY) ?? "null") as PlanJob | null;
-    return j && typeof j.slotId === "string" && Array.isArray(j.pieces) ? j : null;
+    if (!j || typeof j.slotId !== "string" || !Array.isArray(j.pieces)) return null;
+    // jobs ordered under the old six-hour rule finish within three (user, Dec 18)
+    return { ...j, endsAt: Math.min(j.endsAt, j.startedAt + 3 * 3_600_000) };
   } catch { return null; }
 }
 export function saveJob(j: PlanJob | null): void { try { if (j) localStorage.setItem(JOB_KEY, JSON.stringify(j)); else localStorage.removeItem(JOB_KEY); } catch { /* private mode */ } }

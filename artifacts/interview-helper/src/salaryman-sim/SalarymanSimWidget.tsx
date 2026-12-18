@@ -100,7 +100,7 @@ import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
-import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, suiteFrontDesk, receptionSpot, gearPlan, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, suiteFrontDesk, receptionSpot, gearPlan, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -480,7 +480,7 @@ function SalarymanSimWorld() {
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const clamp = (v: number) => Math.min(3, Math.max(0.5, v));
+    const clamp = (v: number) => Math.min(3, Math.max(0.3, v)); // zooms out further (user, Dec 18: "the camera can zoom out more")
     const inPanel = (t: EventTarget | null) => t instanceof Element && !!t.closest("[data-ui-panel]");
     const onWheel = (e: WheelEvent) => { if (inPanel(e.target)) return; e.preventDefault(); setZoom((z) => clamp(z * Math.exp(-e.deltaY * 0.001))); };
     const pts = new Map<number, { x: number; y: number }>();
@@ -3132,6 +3132,7 @@ function SalarymanSimWorld() {
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
+  const [planOrder, setPlanOrder] = useState<PlanOrder | null>(() => loadOrder());
   const planJobRef = useRef(planJob);
   useEffect(() => { planJobRef.current = planJob; saveJob(planJob); }, [planJob]);
   const [templates, setTemplates] = useState<SuiteTemplate[]>(() => loadTemplates());
@@ -3167,6 +3168,8 @@ function SalarymanSimWorld() {
     setBankFiat((v) => v - fromBank); setCashFiat((v) => v - (q.total - fromBank));
     const now = Date.now();
     setLease((x) => (x ? { ...x, planId } : x));
+    const order: PlanOrder = { slotId: l.slotId, planId, at: Date.now(), pieces: q.pieces, paidGoods: q.goods, fromStore: q.fromStore };
+    saveOrder(order); setPlanOrder(order);
     setPlanJob(q.pieces.length ? { slotId: l.slotId, planId, startedAt: now, endsAt: now + q.hours * 3_600_000, pieces: q.pieces, done: 0 } : null);
     sfx.coin();
     flash(q.pieces.length ? `${planById(planId)?.name} ORDERED · PAID BY BANK TRANSFER · B1 CONSTRUCTION IS ON IT · ABOUT ${q.hours}H` : "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE");
@@ -3206,6 +3209,23 @@ function SalarymanSimWorld() {
     }, 2500);
     return () => window.clearInterval(t);
   }, [floorId, flash]); // eslint-disable-line react-hooks/exhaustive-deps
+  // return the last layout (user, Dec 18: "layouts should have refunds for a fee"): its pieces come out, what came from
+  // the warehouse goes back there, the goods are refunded to the bank less the restocking fee; the crew's hours are not
+  const returnLayout = useCallback(() => {
+    const o = planOrder; const world = worldRef.current; const l = leaseRef.current;
+    if (!o || !l || o.slotId !== l.slotId) return;
+    const mine = new Set(o.pieces.map((p) => `${p.type}@${p.x},${p.y}`));
+    for (const p of o.pieces) world?.props.delete(`plan-crate-${p.x}-${p.y}`);
+    setBuilt((v) => { const keep = v.filter((p) => !mine.has(`${p.type}@${p.x},${p.y}`)); for (const p of v) if (!keep.includes(p)) world?.props.delete(p.id); return keep; });
+    if (planJob?.slotId === o.slotId) setPlanJob(null);
+    let wh = warehouseRef.current;
+    for (const [t, n] of Object.entries(o.fromStore)) wh = shipIn(wh, t as PieceType, n ?? 0);
+    setWarehouse(wh);
+    const back = refundOf(o);
+    setBankFiat((v) => v + back);
+    saveOrder(null); setPlanOrder(null);
+    sfx.coin(); flash(`${planById(o.planId)?.name} RETURNED · ƒ${back.toLocaleString()} BACK TO YOUR BANK (${Math.round(RETURN_FEE * 100)}% FEE)`);
+  }, [planOrder, planJob, flash]);
   // the crew's progress, on the real clock: pieces go up one by one; crates mark what is still to come
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -3735,7 +3755,7 @@ function SalarymanSimWorld() {
       {deskOpen && <SecretaryDesk who={(hires.find((h) => h.role === "RECEPTIONIST")?.name ?? "YOUR SECRETARY").toUpperCase()} prime={!!access.prime} tasks={deskTasks} suites={[...othersHeld.values()].map((h) => ({ slotId: h.slotId, name: (h.name ?? "A BUSINESS").toUpperCase() }))} onAdd={addDeskTask} onClose={() => setDeskOpen(false)} />}
       {doorSuite && <SuiteDoor suite={doorSuite} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
       {suiteOpen && lease && <SuiteSettings slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
-        card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} onBuild={startPlan}
+        card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} order={planOrder?.slotId === lease.slotId ? planOrder : null} onReturn={returnLayout} onBuild={startPlan}
         onPullTeam={async () => {
           // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")
           const e = employments.find((x) => x.orgName.toUpperCase() === (lease.name ?? "").toUpperCase()) ?? employments[0];
