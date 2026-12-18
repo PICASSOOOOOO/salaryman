@@ -9,6 +9,8 @@ import { createNpc, isWalkable, isWorldWalkable, solidGrid } from "./world";
 import type { Entity, World } from "./types";
 import { HIRED } from "../data/hires";
 import { DEAD } from "../data/deeds";
+import { feudsNow } from "../data/feuds";
+import { dayOf } from "../data/pablo-corp";
 import { floorLife, isLifeId, lifeId, tiredness, type LifePlan } from "../data/tower-life";
 import { HOUSEHOLDS, homeNow } from "../data/households";
 import { patronById, patronWhere } from "../data/patrons";
@@ -114,7 +116,8 @@ const signature = (p: LifePlan) => (p.kind === "jobless" ? `jobless:${p.fate}` :
 
 /** Bring the world's walking roster in line with the clock. Returns how many people are out on the floor. */
 export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number {
-  const plans = floorLife([...spots.shops.keys()], now).filter((p) => !HIRED.has(p.person.id) && !DEAD.has(p.person.id));
+  const feudDead = feudsNow(now, dayOf).dead;
+  const plans = floorLife([...spots.shops.keys()], now).filter((p) => !HIRED.has(p.person.id) && !DEAD.has(p.person.id) && !feudDead.has(p.person.id));
   const wanted = new Map(plans.map((p) => [lifeId(p.person.id), p]));
   // people whose plan ended walk to the elevators and leave, instead of vanishing
   for (const e of world.entities.values()) {

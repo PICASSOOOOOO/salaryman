@@ -56,6 +56,7 @@ import { SEEN_INTRO_KEY } from "./data/onboarding";
 import { enrollPlan, nextPayment, payPlan, payoffAmount, quotePlan, tickPlan, PLAN_TERMS, type Plan } from "./data/debt";
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
+import { closure, feudsNow, latestTalk, underNewManagement } from "./data/feuds";
 import { addDeed, deedDisp, deedLine, loadDeeds, markDead, newlyHeard } from "./data/deeds";
 import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
@@ -1793,11 +1794,20 @@ function SalarymanSimWorld() {
                 if (note) flash(note);
                 else { setCashFiat((c) => c + HAUL_TIP); flash(`CRATE DELIVERED · ${brandOf(shop.name).name} RESTOCKED · +ƒ${HAUL_TIP} · +${HAUL_XP} XP`); }
               }
+              else if (shop && closure(feudsNow(new Date(), dayOf), shop.businessId, dayOf(Date.now()))) {
+                // NPCs against NPCs (user, Dec 19): a wrecked shop or a killed boss shuts it for the day, for everyone
+                sfx.deny(); flash(`${brandOf(shop.name).name} · CLOSED · ${closure(feudsNow(new Date(), dayOf), shop.businessId, dayOf(Date.now()))!.why.toUpperCase()}`);
+              }
               else if (shop) {
-                const who = shop.businessId === CORNER_STORE.id ? cornerKeeper(new Date().getHours()) : counterPerson(shop.businessId, new Date().getHours());
+                const F = feudsNow(new Date(), dayOf), today = dayOf(Date.now());
+                let who = shop.businessId === CORNER_STORE.id ? cornerKeeper(new Date().getHours()) : counterPerson(shop.businessId, new Date().getHours());
+                // the dead don't come back to the counter: someone else on the crew serves
+                if (who && F.dead.has(who.id)) who = ROSTER.find((n) => n.unitId === shop.businessId && !F.dead.has(n.id)) ?? null;
+                const succ = underNewManagement(F, shop.businessId, today) ? F.closed.get(shop.businessId)?.successor : undefined;
+                const helloLine = (succ ? `Under new management. ${succ.split(" ")[0]} runs it now. ` : "") + tradeHello(tradeFor(shop.name));
                 if (who) registerPortrait(who.id, who.face);
                 const job = errands.find((e) => e.shop === shop.name);
-                openDialogue("shopkeeper", { stakeline: stakesRef.current[shop.name] ? `You already hold ƒ${stakesRef.current[shop.name].toLocaleString()} of us.` : "Nobody has asked us that in years.", ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeHello(tradeFor(shop.name)), ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+                openDialogue("shopkeeper", { stakeline: stakesRef.current[shop.name] ? `You already hold ƒ${stakesRef.current[shop.name].toLocaleString()} of us.` : "Nobody has asked us that in years.", ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || latestTalk(F, today) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: helloLine, ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
               else if (target.id === DOORGUARD_ID) sayOver(DOORGUARD_ID, ["Quiet so far.", "Nobody gets in without you.", "I watch. You work."][Math.floor(Date.now() / 7000) % 3], 3000);
               else if (target.id === BODYGUARD_ID) {

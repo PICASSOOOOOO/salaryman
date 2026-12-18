@@ -5051,5 +5051,13 @@
     "changes": [
       "Sim: crew jobs (pipes, tags, elevator panels) shared on the city server"
     ]
+  },
+  {
+    "version": "v64.1",
+    "date": "2026-12-18",
+    "commitHash": "e226a71140b67ee92a7b99b0fdb3bd3d4c2240a5",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
