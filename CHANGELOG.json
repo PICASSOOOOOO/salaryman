@@ -4835,5 +4835,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v61.4",
+    "date": "2026-12-18",
+    "commitHash": "8c255c25d2a8258822906fc99e724579a70842d5",
+    "changes": [
+      "Sim: other players see your scooter and hear its engine nearby"
+    ]
   }
 ]

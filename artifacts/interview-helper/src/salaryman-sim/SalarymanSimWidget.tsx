@@ -3400,8 +3400,8 @@ function SalarymanSimWorld() {
   const heldScooter = () => {
     const pk = pocketRef.current;
     for (const n of [pk.primary, pk.secondary]) {
-      const it = n ? tradeFor("Vehicles").stock.find((s) => s.name === n && s.use?.startsWith("ride:")) : undefined;
-      if (n && it?.use) return { item: n, sc: scooterFor(scootersRef.current, n, it.use) };
+      const it = n ? tradeItem(n) : undefined;
+      if (n && it?.use?.startsWith("ride:")) return { item: n, sc: scooterFor(scootersRef.current, n, it.use) };
     }
     return null;
   };

@@ -63,16 +63,16 @@ export const TRADES: Record<string, Trade> = {
   // the price, in the classic 1960s 150 colors (white, red, yellow, blue); the shop also repairs and customizes the one in
   // your hand (data/vehicles.ts)
   Vehicles: { hello: ["Riviera Volt. Classic lines, quiet motor.", "Take one round the lobby. Carefully.", "Two-stroke? You'll hear it before you see it."], ask: "Can I see the scooters?", stock: [
-    { name: "RIVIERA E-CLASSIC BIANCO", price: 12000, note: "ELECTRIC · WHITE · TWICE AS FAST · USE TO GET ON AND OFF", use: "ride:bianco" },
-    { name: "RIVIERA E-CLASSIC ROSSO", price: 12000, note: "ELECTRIC · RED", use: "ride:rosso" },
-    { name: "RIVIERA E-CLASSIC GIALLO", price: 12000, note: "ELECTRIC · YELLOW", use: "ride:giallo" },
-    { name: "RIVIERA E-CLASSIC AZZURRO", price: 12000, note: "ELECTRIC · BLUE", use: "ride:azzurro" },
-    { name: "RIVIERA E-CLASSIC", price: 12000, note: "ELECTRIC · MINT", use: "ride:mint" },
-    { name: "RIVIERA E-CLASSIC NERO", price: 13000, note: "ELECTRIC · MATTE BLACK", use: "ride:nero" },
-    { name: "RIVIERA 150 BIANCO", price: 36000, note: "GAS TWO-STROKE · WHITE · FASTER, LOUDER, WEARS QUICKER", use: "ride:bianco:gas" },
-    { name: "RIVIERA 150 ROSSO", price: 36000, note: "GAS TWO-STROKE · RED", use: "ride:rosso:gas" },
-    { name: "RIVIERA 150 GIALLO", price: 36000, note: "GAS TWO-STROKE · YELLOW", use: "ride:giallo:gas" },
-    { name: "RIVIERA 150 AZZURRO", price: 36000, note: "GAS TWO-STROKE · BLUE", use: "ride:azzurro:gas" },
+    { name: "150 ELECTRIC BIANCO", price: 12000, note: "ELECTRIC · WHITE · TWICE AS FAST · USE TO GET ON AND OFF", use: "ride:bianco" },
+    { name: "150 ELECTRIC ROSSO", price: 12000, note: "ELECTRIC · RED", use: "ride:rosso" },
+    { name: "150 ELECTRIC GIALLO", price: 12000, note: "ELECTRIC · YELLOW", use: "ride:giallo" },
+    { name: "150 ELECTRIC AZZURRO", price: 12000, note: "ELECTRIC · BLUE", use: "ride:azzurro" },
+    { name: "150 ELECTRIC MINT", price: 12000, note: "ELECTRIC · MINT", use: "ride:mint" },
+    { name: "150 ELECTRIC NERO", price: 13000, note: "ELECTRIC · MATTE BLACK", use: "ride:nero" },
+    { name: "150 BIANCO", price: 36000, note: "GAS TWO-STROKE · WHITE · FASTER, LOUDER, WEARS QUICKER", use: "ride:bianco:gas" },
+    { name: "150 ROSSO", price: 36000, note: "GAS TWO-STROKE · RED", use: "ride:rosso:gas" },
+    { name: "150 GIALLO", price: 36000, note: "GAS TWO-STROKE · YELLOW", use: "ride:giallo:gas" },
+    { name: "150 AZZURRO", price: 36000, note: "GAS TWO-STROKE · BLUE", use: "ride:azzurro:gas" },
     svc("REPAIR & TUNE-UP", 50, "THE SCOOTER IN YOUR HAND · PRICED BY THE DAMAGE", "vfix"),
     ...["bianco", "rosso", "giallo", "azzurro", "mint", "nero"].map((c) => svc(`REPAINT · ${c.toUpperCase()}`, 900, "THE SCOOTER IN YOUR HAND", `vpaint:${c}`)),
     svc("CHROME RACK", 350, "ADD-ON · THE SCOOTER IN YOUR HAND", "vmod:rack"),
@@ -124,6 +124,11 @@ export const VEND_KING_STOCK: TradeItem[] = [
   keep("USB KEY", 15, "CARRY FILES"),
 ];
 export function tradeItem(name: string): TradeItem | undefined {
+  // scooters bought before they were renamed "150" (user, Dec 18) still ride: RIVIERA E-CLASSIC [color], RIVIERA 150 [color]
+  if (name.startsWith("RIVIERA E-CLASSIC") || name.startsWith("RIVIERA 150")) {
+    const c = (name.split(" ")[2] ?? "MINT").toLowerCase();
+    return { name, price: 0, note: "", use: `ride:${c === "e-classic" || !c ? "mint" : c}${name.startsWith("RIVIERA 150") ? ":gas" : ""}` };
+  }
   for (const t of Object.values(TRADES)) { const i = t.stock.find((s) => s.name === name && !s.service); if (i) return i; }
   return VEND_KING_STOCK.find((s) => s.name === name && s.use !== undefined && !s.use.startsWith("ship:")) ?? VEND_KING_STOCK.find((s) => s.name === name);
 }
