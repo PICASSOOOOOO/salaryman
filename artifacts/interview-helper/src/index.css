@@ -2878,8 +2878,8 @@ body.workspace-light .salaryman-sim button {
 
   .mobile-app-nav-top .start-work-fiat-mark {
     font-size: 1.1rem;
-    font-weight: 600;
-    font-style: italic;
+    font-weight: 300 !important;
+    font-style: normal;
   }
 
   /* The unread count sits on the bell's corner instead of widening it. */

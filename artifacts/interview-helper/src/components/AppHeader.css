@@ -424,8 +424,12 @@
 }
 
 .start-work-fiat-mark {
+  /* user, Dec 18: the ƒ must not read bold. The button's display font has no light ƒ, so use the system font, thin. */
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif !important;
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: 300 !important;
+  -webkit-font-smoothing: antialiased;
+  font-style: normal;
   line-height: 1;
   /* the fiat sign is a lowercase ƒ: the button's uppercase styling must not turn it into Ƒ */
   text-transform: none !important;
