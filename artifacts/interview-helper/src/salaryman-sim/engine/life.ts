@@ -8,6 +8,7 @@ import { X, Y } from "../data/plate-cuts";
 import { createNpc, isWalkable, isWorldWalkable, solidGrid } from "./world";
 import type { Entity, World } from "./types";
 import { HIRED } from "../data/hires";
+import { DEAD } from "../data/deeds";
 import { floorLife, isLifeId, lifeId, tiredness, type LifePlan } from "../data/tower-life";
 import { HOUSEHOLDS, homeNow } from "../data/households";
 import { patronById, patronWhere } from "../data/patrons";
@@ -113,11 +114,11 @@ const signature = (p: LifePlan) => (p.kind === "jobless" ? `jobless:${p.fate}` :
 
 /** Bring the world's walking roster in line with the clock. Returns how many people are out on the floor. */
 export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number {
-  const plans = floorLife([...spots.shops.keys()], now).filter((p) => !HIRED.has(p.person.id));
+  const plans = floorLife([...spots.shops.keys()], now).filter((p) => !HIRED.has(p.person.id) && !DEAD.has(p.person.id));
   const wanted = new Map(plans.map((p) => [lifeId(p.person.id), p]));
   // people whose plan ended walk to the elevators and leave, instead of vanishing
   for (const e of world.entities.values()) {
-    if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd) continue;
+    if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd || e.dead) continue;
     sendHome(e, spots);
   }
   for (const [id, plan] of wanted) {
@@ -222,7 +223,7 @@ export function syncHomeLife(world: World, homes: readonly HomeSuite[], now: Dat
   }
   // off to work or to bed: out through their door (people asleep are behind it; workers take the elevator down)
   for (const e of world.entities.values()) {
-    if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd) continue;
+    if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd || e.dead) continue;
     const working = e.lifeSig === "home" && (() => { const pt = patronById(e.id.slice(5)); if (pt) return patronWhere(pt, now) !== "asleep"; const p = ROSTER.find((n) => lifeId(n.id) === e.id); return p ? isWorking(p, hour) : false; })();
     // off to work: out to the elevators; off to bed (or a child's bedtime): to the bed, where they stay out of sight
     sendHome(e, { elevators: working || !e.bedSide ? elevators : e.bedSide, service: elevators, lounge: [], jobs: elevators, street: elevators, shops: new Map() });

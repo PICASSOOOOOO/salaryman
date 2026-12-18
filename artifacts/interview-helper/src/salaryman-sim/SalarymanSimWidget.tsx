@@ -56,6 +56,7 @@ import { SEEN_INTRO_KEY } from "./data/onboarding";
 import { enrollPlan, nextPayment, payPlan, payoffAmount, quotePlan, tickPlan, PLAN_TERMS, type Plan } from "./data/debt";
 import { Onboarding } from "./ui/Onboarding";
 import { dialogueNode } from "./data/dialogues";
+import { addDeed, deedDisp, deedLine, loadDeeds, markDead, newlyHeard } from "./data/deeds";
 import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
 import { careAt, crewOpenings } from "./data/upkeep";
@@ -250,6 +251,8 @@ function realTime(): string {
 const DRINK_KEYS = new Set(["WATER BOTTLE", "SIP", "SPRING", "PURIFIED", "DIRTY", "IRRADIATED", "TEA", "CALM", "SODA", "JUICE", "BEER", "WHISKEY", "COFFEE", "ESPRESSO", "ELECTROLYTES"]);
 const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "VEND KING", payphone: "PAYPHONE", lift: "ELEVATORS" };
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
+/** A crew job done: the tower hears you are fixing the place up (one deed a day). */
+const crewDeed = () => addDeed({ id: `crew-${dayOf(Date.now())}`, kind: "crew", at: Date.now(), seen: true });
 const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL" };
 
 /** A label shows only when the player walks up to the thing it names. */
@@ -588,7 +591,18 @@ function SalarymanSimWorld() {
       // a new day clears the day's once-only answers (haggling)
       updateRapport(pid, (r) => ({ ...r, flags: dayOf(r.last || 0) === today ? r.flags : r.flags.filter((f) => !f.endsWith("-today")) }));
     }
-    const d = dialogueNode(key, node, vars, { rapport: rapportOf(pid), stats: statsRef.current });
+    // consequences (user, Dec 19): what they have heard you did since you last met changes how they feel, and they say so
+    let heardLine = "";
+    if (node === "start" && person) {
+      const heard = newlyHeard(person.id, loadDeeds(), rapportOf(pid).flags);
+      if (heard.length) {
+        const worst = [...heard].sort((a, b) => deedDisp(person.id, a) - deedDisp(person.id, b))[0];
+        heardLine = deedLine(person.id, worst);
+        updateRapport(pid, (r) => ({ ...r, disp: Math.max(-100, Math.min(100, r.disp + heard.reduce((t, x) => t + deedDisp(person.id, x), 0))), flags: [...r.flags, ...heard.map((x) => `deed:${x.id}`)] }));
+      }
+    }
+    const d0 = dialogueNode(key, node, vars, { rapport: rapportOf(pid), stats: statsRef.current });
+    const d = heardLine ? { ...d0, script: `${heardLine} ${d0.script}` } : d0;
     if (node === "start") updateRapport(pid, (r) => ({ ...r, met: r.met + 1, last: Date.now() }));
     setPanel({ type: "dialogue", key, node, vars, ...d, ...(vars.portrait ? { portrait: vars.portrait } : {}), title: vars.employer ? `${d.title} · ${vars.employer.toUpperCase()}` : d.title });
   }, []);
@@ -1773,7 +1787,7 @@ function SalarymanSimWorld() {
                 setShelves((s) => restockShop(s, shop.name, tradeFor(shop.name).stock));
                 void restockOnServer(shop.name);
                 const day = dayOf(Date.now());
-                setCare(careAt(day, addHours(day, HAUL_HOURS * (crewPostRef.current ? 2 : 1))));
+                crewDeed(); setCare(careAt(day, addHours(day, HAUL_HOURS * (crewPostRef.current ? 2 : 1))));
                 setXp((x) => x + HAUL_XP); sfx.coin();
                 const note = creditWorkRef.current?.(HAUL_DEBT, "CRATE DELIVERED");
                 if (note) flash(note);
@@ -1926,7 +1940,7 @@ function SalarymanSimWorld() {
               // a dead hall lamp: a new bulb in, the light comes back, the building's backlog shrinks
               target.sprite = "lamp-lit"; target.interaction = undefined;
               const day = dayOf(Date.now());
-              setCare(careAt(day, addHours(day, BULB_HOURS * (crewPostRef.current ? 2 : 1))));
+              crewDeed(); setCare(careAt(day, addHours(day, BULB_HOURS * (crewPostRef.current ? 2 : 1))));
               setXp((x) => x + BULB_XP); sfx.click();
               const note = creditWorkRef.current?.(BULB_DEBT, "BULB IN");
               if (note) flash(note);
@@ -1935,7 +1949,7 @@ function SalarymanSimWorld() {
               // a faulted elevator call panel: reset, the fault lamp goes green, the backlog shrinks
               target.sprite = "liftpanel-ok"; target.interaction = undefined;
               const day = dayOf(Date.now());
-              setCare(careAt(day, addHours(day, LIFT_HOURS * (crewPostRef.current ? 2 : 1))));
+              crewDeed(); setCare(careAt(day, addHours(day, LIFT_HOURS * (crewPostRef.current ? 2 : 1))));
               setXp((x) => x + LIFT_XP); sfx.click();
               const note = creditWorkRef.current?.(LIFT_DEBT, "PANEL RESET");
               if (note) flash(note);
@@ -1956,7 +1970,7 @@ function SalarymanSimWorld() {
               // a tagged wall: rolled over in fresh paint, the tag is gone, the backlog shrinks
               target.sprite = "wall-clean"; target.interaction = undefined;
               const day = dayOf(Date.now());
-              setCare(careAt(day, addHours(day, PAINT_HOURS * (crewPostRef.current ? 2 : 1))));
+              crewDeed(); setCare(careAt(day, addHours(day, PAINT_HOURS * (crewPostRef.current ? 2 : 1))));
               setXp((x) => x + PAINT_XP); sfx.click();
               const note = creditWorkRef.current?.(PAINT_DEBT, "WALL PAINTED");
               if (note) flash(note);
@@ -1965,7 +1979,7 @@ function SalarymanSimWorld() {
               // a leaking pipe: tightened and sealed, the puddle dries, the backlog shrinks
               target.sprite = "pipe-fixed"; target.interaction = undefined;
               const day = dayOf(Date.now());
-              setCare(careAt(day, addHours(day, LEAK_HOURS * (crewPostRef.current ? 2 : 1))));
+              crewDeed(); setCare(careAt(day, addHours(day, LEAK_HOURS * (crewPostRef.current ? 2 : 1))));
               setXp((x) => x + LEAK_XP); sfx.click();
               const note = creditWorkRef.current?.(LEAK_DEBT, "PIPE SEALED");
               if (note) flash(note);
@@ -2770,6 +2784,7 @@ function SalarymanSimWorld() {
     // felt it: they turn round; anyone who saw may go and find security
     t.pauseTicks = 60 * 4; t.hostileTo = undefined;
     sfx.deny(); flash(`ƒ${amount} · ${victimName.split(" ")[0].toUpperCase()} FELT THAT`);
+    addDeed({ id: `theft-${targetId}-${Date.now()}`, kind: "theft", victim: isLifeId(targetId) ? targetId.slice(5) : undefined, victimName, at: Date.now(), seen: true });
     tell(mindsRef.current, targetId.replace(/^life:/, ""), { id: `pick-${Date.now()}`, about: "player", text: "Someone went through my pockets in the lobby. New face. Watch yours.", kind: "scandal", negative: true });
     if (reportRef.current) return;
     const seen = [...w.entities.values()].find((e) => e.id !== targetId && e.id !== PLAYER_ID && e.npcRole !== "security" && (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) <= WITNESS_SIGHT && Math.random() < SEE_ODDS);
@@ -3966,7 +3981,14 @@ function SalarymanSimWorld() {
     const t = w.entities.get(r.targetId);
     if (r.dodged) { sfx.click(); flash(`${(t?.displayName ?? "THEY").toUpperCase()} SLIPPED IT`); return; }
     sfx.hit();
-    if (r.killed) { flash(`${(t?.displayName ?? "THEY").toUpperCase()} IS DEAD`); sfx.deny(); }
+    const victimId = t && isLifeId(t.id) ? t.id.slice(5) : undefined;
+    const victimName = victimId ? ROSTER.find((n) => n.id === victimId)?.name : t?.displayName;
+    if (r.killed) {
+      flash(`${(t?.displayName ?? "THEY").toUpperCase()} IS DEAD`); sfx.deny();
+      if (victimId) markDead(victimId);
+      addDeed({ id: `killed-${victimId ?? t?.id}-${Date.now()}`, kind: "killed", victim: victimId, victimName, at: Date.now(), seen: true });
+    } else if (r.knockedDown && victimId) addDeed({ id: `assault-${victimId}-${dayOf(Date.now())}`, kind: "assault", victim: victimId, victimName, at: Date.now(), seen: true });
+    if (r.killed) { /* told above */ }
     else if (r.knockedDown) flash(`${(t?.displayName ?? "THEY").toUpperCase()} IS DOWN`);
     else if (r.staggered) flash(`COMBO ×3 · ${(t?.displayName ?? "THEY").toUpperCase()} STAGGERS`);
     // you threw the first punch: if security can see it, you pay for it

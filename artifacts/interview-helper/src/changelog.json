@@ -5043,5 +5043,13 @@
     "changes": [
       "Sim: carried crate shown in the player's arms"
     ]
+  },
+  {
+    "version": "v64.0",
+    "date": "2026-12-18",
+    "commitHash": "f13b842ec8c9d67c7f134d0586444ad794cf0d2a",
+    "changes": [
+      "Sim: crew jobs (pipes, tags, elevator panels) shared on the city server"
+    ]
   }
 ]
