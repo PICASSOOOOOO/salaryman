@@ -149,7 +149,7 @@ import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermM
 import { TerminalScreen } from "./ui/TerminalScreen";
 import { ArcadeGame } from "./ui/ArcadeGame";
 import { privateRooms, type Rect } from "./data/privacy";
-import { DEALER_LINES, DEALER_MIN_YAKUZA, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
+import { BUST_FINE, DEALER_LINES, DEALER_MIN_YAKUZA, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
 import { addEarned, loadSpendEarned, saveSpendEarned, protectedFiat, splitPayment, decidePayout, loadEarned, loadPayouts, loadSettled, requestPayout, saveEarned, saveSettled, unsettled, type EarnedByOrg, type Payout } from "./data/payouts";
 import { PayoutPanel } from "./ui/PayoutPanel";
 import { ARCADE_PLAY_FIAT } from "./data/tower-floors";
@@ -2856,6 +2856,30 @@ function SalarymanSimWorld() {
       staminaRef.current = Math.max(1, staminaRef.current - 1); setStamina(staminaRef.current);
       flash("WITHDRAWAL · SHAKING · A DAY CLEAN AND IT PASSES");
     }, 10 * 60_000);
+    return () => window.clearInterval(t);
+  }, [flash]);
+  // busts: holding a black-market drug in hand within 3 tiles of security gets it taken and fined (once per 10 min)
+  const lastBustRef = useRef(0);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+      if (!w || !me || Date.now() - lastBustRef.current < 10 * 60_000) return;
+      const pk = pocketRef.current;
+      const slot = pk.primary && drugByName(pk.primary) ? "primary" : pk.secondary && drugByName(pk.secondary) ? "secondary" : null;
+      if (!slot) return;
+      const guard = [...w.entities.values()].find((e) => e.npcRole === "security" && Math.hypot(e.x - me.x, e.y - me.y) <= 3);
+      if (!guard) return;
+      lastBustRef.current = Date.now();
+      const what = pk[slot] as string;
+      setPocketItems({ ...pk, [slot]: null });
+      const fine = atMarket(BUST_FINE);
+      const m = moneyRef.current;
+      const bill = splitCharge(fine, m.cash, m.bank);
+      setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
+      setStanding((st) => ({ ...st, suits: Math.max(-100, st.suits - 5), yakuza: Math.min(100, st.yakuza + 2) }));
+      sfx.deny();
+      flash(`BUSTED · SECURITY TOOK THE ${what} · ƒ${fine} FINE${bill.toDebt > 0 ? " · THE REST ON BANCO OMBRA DEBT" : ""}`);
+    }, 2000);
     return () => window.clearInterval(t);
   }, [flash]);
   // the family's loan: late, and you are at war with them

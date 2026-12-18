@@ -29,3 +29,6 @@ export const inWithdrawal = (h: Habit, now: number) => h.doses.length >= HOOK_DO
 export const DEALER_MIN_YAKUZA = 15;
 export const dealerOut = (hour: number) => hour >= 20 || hour < 4;
 export const DEALER_LINES = ["Keep your voice down.", "Cash. Only cash.", "You didn't get it from me."];
+
+/** busts: a drug held in hand within 3 tiles of security is taken and fined (at market price), once per 10 minutes */
+export const BUST_FINE = 500;

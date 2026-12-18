@@ -4923,5 +4923,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v62.5",
+    "date": "2026-12-18",
+    "commitHash": "53379fd6aa8d6d69c084fa6d3d65223894cb7709",
+    "changes": [
+      "Sim: DETOX at Lumen Care Clinic ends withdrawal and clears the habit"
+    ]
   }
 ]
