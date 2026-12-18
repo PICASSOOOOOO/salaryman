@@ -165,7 +165,7 @@ router.get("/sim/world/money-report", async (req, res) => {
 
 router.get("/sim/world/:floor/items", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
-  const floor = String(req.params.floor);
+  const floor = String(req.params.floor).replace(/^floor-/, ""); // the world's own ids read floor-01
   if (!FLOOR.test(floor)) { res.status(400).json({ error: "bad floor" }); return; }
   const since = Number(req.query.since ?? 0);
   try {
@@ -187,7 +187,7 @@ router.get("/sim/world/:floor/items", async (req, res) => {
 
 router.post("/sim/world/:floor/items", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
-  const floor = String(req.params.floor);
+  const floor = String(req.params.floor).replace(/^floor-/, ""); // the world's own ids read floor-01
   if (!FLOOR.test(floor)) { res.status(400).json({ error: "bad floor" }); return; }
   const body = req.body as { put?: unknown[]; remove?: unknown[] };
   const put = (Array.isArray(body.put) ? body.put : []).filter(okPut).slice(0, 60);
@@ -216,7 +216,7 @@ router.post("/sim/world/:floor/items", async (req, res) => {
 
 router.post("/sim/world/:floor/claim", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
-  const floor = String(req.params.floor);
+  const floor = String(req.params.floor).replace(/^floor-/, ""); // the world's own ids read floor-01
   const id = String((req.body as { id?: unknown }).id ?? "");
   if (!FLOOR.test(floor) || !ITEM.test(id)) { res.status(400).json({ error: "bad item" }); return; }
   try {
@@ -252,7 +252,7 @@ async function whoAmI(userId: string): Promise<{ name: string; city: string }> {
 }
 router.post("/sim/world/:floor/presence", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
-  const floor = String(req.params.floor);
+  const floor = String(req.params.floor).replace(/^floor-/, ""); // the world's own ids read floor-01
   const b = req.body as { x?: unknown; y?: unknown; look?: unknown; leave?: unknown };
   if (!FLOOR.test(floor)) { res.status(400).json({ error: "bad floor" }); return; }
   try {

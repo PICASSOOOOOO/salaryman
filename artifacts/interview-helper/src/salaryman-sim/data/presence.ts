@@ -4,7 +4,7 @@ export type RemotePlayer = { id: string; name: string; x: number; y: number; loo
 const base = () => (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
 export async function sendPresence(floor: string, x: number, y: number, look: string, leave = false): Promise<RemotePlayer[] | null> {
   try {
-    const r = await fetch(`${base()}api/sim/world/${floor}/presence`, { method: "POST", credentials: "include", keepalive: leave, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ x, y, look, leave }) });
+    const r = await fetch(`${base()}api/sim/world/${floor.replace(/^floor-/, "")}/presence`, { method: "POST", credentials: "include", keepalive: leave, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ x, y, look, leave }) });
     if (!r.ok) return null;
     return ((await r.json()) as { players: RemotePlayer[] }).players;
   } catch { return null; }

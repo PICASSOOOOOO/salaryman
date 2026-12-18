@@ -37,21 +37,21 @@ export function localChanges(props: Map<string, SimProp>, known: Known): { put: 
 
 export async function fetchItems(floor: string, since: number): Promise<{ now: number; items: ServerItem[] } | null> {
   try {
-    const r = await fetch(`${base()}api/sim/world/${floor}/items?since=${since}&tz=${tz()}`, { credentials: "include" });
+    const r = await fetch(`${base()}api/sim/world/${floor.replace(/^floor-/, "")}/items?since=${since}&tz=${tz()}`, { credentials: "include" });
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }
 export async function sendChanges(floor: string, put: ServerItem[], remove: string[]): Promise<boolean> {
   if (!put.length && !remove.length) return true;
   try {
-    const r = await fetch(`${base()}api/sim/world/${floor}/items`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ put, remove }) });
+    const r = await fetch(`${base()}api/sim/world/${floor.replace(/^floor-/, "")}/items`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ put, remove }) });
     return r.ok;
   } catch { return false; }
 }
 /** Pick up dropped cash: resolves to the amount if this player got it first, 0 if someone else did, null when offline. */
 export async function claimCash(floor: string, id: string): Promise<number | null> {
   try {
-    const r = await fetch(`${base()}api/sim/world/${floor}/claim`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    const r = await fetch(`${base()}api/sim/world/${floor.replace(/^floor-/, "")}/claim`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
     if (!r.ok) return null;
     const j = (await r.json()) as { ok: boolean; fiat: number };
     return j.ok ? j.fiat : 0;
