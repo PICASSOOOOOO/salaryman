@@ -360,7 +360,7 @@ function playerByOpaque(city: string, opaque: string): { id: string; name: strin
 const dealView = (d: typeof simDealsTable.$inferSelect, me: string) => ({
   id: d.id, kind: d.kind, mine: d.fromUserId === me, from: d.fromName, to: d.toName, amount: d.amount, owe: d.owe,
   due: d.due.getTime(), status: d.status, repaid: d.repaid,
-  claimable: d.fromUserId === me ? Math.max(0, d.repaid - d.lenderClaimed) + (["declined", "cancelled"].includes(d.status) && !d.refunded ? d.amount : 0) : 0,
+  claimable: d.fromUserId === me ? (d.status.startsWith("family") ? 0 : Math.max(0, d.repaid - d.lenderClaimed)) + (["declined", "cancelled"].includes(d.status) && !d.refunded ? d.amount : 0) : 0,
 });
 router.get("/sim/world/deals", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
@@ -405,16 +405,25 @@ router.post("/sim/world/deals/:id/:step", async (req, res) => {
     } else if (step === "repay") {
       const amount = Number((req.body as { amount?: unknown })?.amount);
       if (!Number.isInteger(amount) || amount <= 0) { res.status(400).json({ error: "Bad amount" }); return; }
-      [row] = await db.update(simDealsTable).set({ repaid: sql`least(${simDealsTable.owe}, ${simDealsTable.repaid} + ${amount})`, status: sql`case when ${simDealsTable.repaid} + ${amount} >= ${simDealsTable.owe} then 'repaid' else ${simDealsTable.status} end` }).where(and(eq(simDealsTable.id, id), eq(simDealsTable.toUserId, me), eq(simDealsTable.status, "accepted"), sql`${simDealsTable.repaid} + ${amount} <= ${simDealsTable.owe}`)).returning();
+      // a debt the family bought is paid to the family (status "family" -> "family-paid"); the lender gets nothing more
+      [row] = await db.update(simDealsTable).set({ repaid: sql`least(${simDealsTable.owe}, ${simDealsTable.repaid} + ${amount})`, status: sql`case when ${simDealsTable.repaid} + ${amount} >= ${simDealsTable.owe} then (case when ${simDealsTable.status} = 'family' then 'family-paid' else 'repaid' end) else ${simDealsTable.status} end` }).where(and(eq(simDealsTable.id, id), eq(simDealsTable.toUserId, me), sql`${simDealsTable.status} in ('accepted', 'family')`, sql`${simDealsTable.repaid} + ${amount} <= ${simDealsTable.owe}`)).returning();
       pay = row ? -amount : 0;
     } else if (step === "claim") {
       // the lender collects repayments not yet collected, and the stake back from an offer that went nowhere
       const [d] = await db.select().from(simDealsTable).where(and(eq(simDealsTable.id, id), eq(simDealsTable.fromUserId, me)));
       if (!d) { res.status(404).json({ error: "No such deal" }); return; }
-      const owed = d.repaid - d.lenderClaimed;
+      const owed = d.status.startsWith("family") ? 0 : d.repaid - d.lenderClaimed;
       const refund = ["declined", "cancelled"].includes(d.status) && !d.refunded ? d.amount : 0;
       [row] = await db.update(simDealsTable).set({ lenderClaimed: d.repaid, refunded: refund ? 1 : d.refunded }).where(and(eq(simDealsTable.id, id), eq(simDealsTable.lenderClaimed, d.lenderClaimed), eq(simDealsTable.refunded, d.refunded))).returning();
       pay = row ? owed + refund : 0;
+    } else if (step === "family") {
+      // (user, Dec 18: the family works for you) the lender hands a late debt to the yakuza family: the family pays the
+      // lender what was already repaid and not yet claimed plus 80% of what is still owed (it keeps 20% for its trouble),
+      // and from then on the borrower owes the family. Guarded on the row as read, so it can only happen once.
+      const [d] = await db.select().from(simDealsTable).where(and(eq(simDealsTable.id, id), eq(simDealsTable.fromUserId, me)));
+      if (!d || d.status !== "accepted" || d.due.getTime() > Date.now() || d.repaid >= d.owe) { res.status(409).json({ ok: false, error: "NOT A LATE DEAL" }); return; }
+      [row] = await db.update(simDealsTable).set({ status: "family", lenderClaimed: d.repaid }).where(and(eq(simDealsTable.id, id), eq(simDealsTable.status, "accepted"), eq(simDealsTable.repaid, d.repaid), eq(simDealsTable.lenderClaimed, d.lenderClaimed))).returning();
+      pay = row ? (d.repaid - d.lenderClaimed) + Math.floor((d.owe - d.repaid) * 0.8) : 0;
     } else { res.status(400).json({ error: "Bad step" }); return; }
     if (!row) { res.status(409).json({ ok: false, error: "THAT DEAL HAS MOVED ON" }); return; }
     broadcast(row.city, { type: "deals" });

@@ -19,7 +19,7 @@ export const simDealsTable = pgTable(
     amount: integer("amount").notNull(),
     owe: integer("owe").notNull(),
     due: timestamp("due", { withTimezone: true }).notNull(),
-    // offered -> accepted -> repaid | declined | cancelled
+    // offered -> accepted -> repaid | declined | cancelled; a late accepted deal can go to the family (family -> family-paid)
     status: varchar("status", { length: 12 }).notNull().default("offered"),
     repaid: integer("repaid").notNull().default(0),
     lenderClaimed: integer("lender_claimed").notNull().default(0),

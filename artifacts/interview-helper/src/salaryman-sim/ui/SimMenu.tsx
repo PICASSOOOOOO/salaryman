@@ -67,7 +67,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
             {deals.map((d) => {
               const now = Date.now();
               const who = d.mine ? `TO ${d.to}` : `FROM ${d.from}`;
-              const state = late(d, now) ? "LATE" : d.status.toUpperCase();
+              const state = d.status === "family" ? (d.mine ? "SOLD TO THE FAMILY" : "THE FAMILY HOLDS IT") + (late(d, now) ? " · LATE" : "") : d.status === "family-paid" ? "PAID TO THE FAMILY" : late(d, now) ? "LATE" : d.status.toUpperCase();
               return (
                 <div key={d.id} className="border border-[#2a2218] px-2 py-1" style={{ background: "#05060a" }}>
                   <div className="flex justify-between"><span>{d.kind === "loan" ? "LOAN" : "INVESTMENT"} {who}</span><span style={{ color: state === "LATE" ? "#ff5a5a" : "#ffb347" }}>{state}</span></div>
@@ -75,7 +75,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
                   <div className="mt-1 flex gap-1">
                     {!d.mine && d.status === "offered" && <><button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "accept")}>ACCEPT</button><button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "decline")}>DECLINE</button></>}
                     {d.mine && d.status === "offered" && <button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "cancel")}>CANCEL</button>}
-                    {!d.mine && d.status === "accepted" && <button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "repay")}>PAY BACK ƒ{(d.owe - d.repaid).toLocaleString()}</button>}
+                    {!d.mine && (d.status === "accepted" || d.status === "family") && <button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "repay")}>{d.status === "family" ? "PAY THE FAMILY ƒ" : "PAY BACK ƒ"}{(d.owe - d.repaid).toLocaleString()}</button>}
                     {d.mine && d.claimable > 0 && <button type="button" className="flex-1 px-2 py-2" style={{ ...dark, minHeight: 40 }} onClick={() => onDeal?.(d.id, "claim")}>COLLECT ƒ{d.claimable.toLocaleString()}</button>}
                   </div>
                 </div>

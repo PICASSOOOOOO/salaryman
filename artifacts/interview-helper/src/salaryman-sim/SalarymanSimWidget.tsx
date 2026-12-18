@@ -720,6 +720,22 @@ function SalarymanSimWorld() {
       }
       panelRef.current = null; setPanel(null); return;
     }
+    if (reply.action === "famcollect") {
+      // the family buys your late player debts: 80% of what is still owed now, and the borrower owes the family
+      panelRef.current = null; setPanel(null);
+      if (!canHireMuscle(standingRef.current.yakuza)) { sfx.deny(); flash("THE FAMILY COLLECTS FOR FRIENDS · NOT YET"); return; }
+      const now = Date.now();
+      const owed = (dealsRef.current ?? []).filter((d) => d.mine && d.status === "accepted" && late(d, now));
+      if (!owed.length) { sfx.click(); flash("NOBODY IS LATE ON A DEAL WITH YOU"); return; }
+      void (async () => {
+        let got = 0, n = 0;
+        for (const d of owed) { const r = await dealStep(d.id, "family"); if (r.ok && r.pay) { got += r.pay; n++; } }
+        if (got) { setCashFiat((v) => v + got); moveStanding({ yakuza: 3 * n }); sfx.pay(); flash(`THE FAMILY BUYS ${n} DEBT${n > 1 ? "S" : ""} · +ƒ${got.toLocaleString()} · THEY COLLECT NOW`); }
+        else { sfx.deny(); flash("THOSE DEALS HAVE MOVED ON"); }
+        refreshDealsRef.current?.();
+      })();
+      return;
+    }
     if (reply.action === "doorguard") {
       const w = worldRef.current;
       if (loadDoorGuard()) {
@@ -2107,11 +2123,20 @@ function SalarymanSimWorld() {
   };
   // deals with other players: loans and investments, kept on the city's server
   const [deals, setDeals] = useState<Deal[]>([]);
+  const dealsRef = useRef<Deal[]>([]);
+  dealsRef.current = deals;
   const seenOffers = useRef(new Set<number>());
   const refreshDealsRef = useRef<(() => void) | null>(null);
   const refreshDeals = useCallback(() => {
     void listDeals().then((list) => {
       if (!list) return;
+      // a lender sold your late debt to the family: from now on you owe them, and they know your name
+      for (const d of list) if (!d.mine && d.status === "family" && !seenOffers.current.has(-d.id)) {
+        seenOffers.current.add(-d.id);
+        let sold: number[] = [];
+        try { sold = JSON.parse(localStorage.getItem("salaryman.sim.dealSold") || "[]"); } catch { /* fresh */ }
+        if (!sold.includes(d.id)) { sold.push(d.id); try { localStorage.setItem("salaryman.sim.dealSold", JSON.stringify(sold.slice(-50))); } catch { /* full */ } moveStanding({ yakuza: -10 }); flash(`${d.from} SOLD YOUR DEBT TO THE FAMILY · ƒ${(d.owe - d.repaid).toLocaleString()} · PAY THEM IN DEALS`); }
+      }
       for (const d of list) if (!d.mine && d.status === "offered" && !seenOffers.current.has(d.id)) { seenOffers.current.add(d.id); flash(`${d.from} OFFERS YOU A ${d.kind === "loan" ? "LOAN" : "INVESTMENT"} · ƒ${d.amount.toLocaleString()} · TERMINAL LINK › DEALS`); }
       // late on a deal with another player: a credit mark and the citizens hear of it, once a day per deal (user, Dec 17)
       const now = Date.now();
@@ -2151,7 +2176,7 @@ function SalarymanSimWorld() {
     if (pay) setCashFiat((v) => v + pay);
     if (step === "cancel") { const c = await dealStep(d.id, "claim"); if (c.ok && c.pay) setCashFiat((v) => v + c.pay!); }
     sfx.coin();
-    flash(step === "accept" ? `DEAL · +ƒ${pay.toLocaleString()} FROM ${d.from} · ƒ${d.owe.toLocaleString()} BACK BY ${new Date(d.due).toLocaleDateString()}` : step === "repay" ? `PAID ${d.from} BACK IN FULL` : step === "claim" ? `COLLECTED ƒ${pay.toLocaleString()}` : step === "decline" ? "OFFER DECLINED" : "OFFER CANCELLED · YOUR CASH IS BACK");
+    flash(step === "accept" ? `DEAL · +ƒ${pay.toLocaleString()} FROM ${d.from} · ƒ${d.owe.toLocaleString()} BACK BY ${new Date(d.due).toLocaleDateString()}` : step === "repay" ? (d.status === "family" ? "PAID THE FAMILY IN FULL" : `PAID ${d.from} BACK IN FULL`) : step === "claim" ? `COLLECTED ƒ${pay.toLocaleString()}` : step === "decline" ? "OFFER DECLINED" : "OFFER CANCELLED · YOUR CASH IS BACK");
     refreshDeals();
   }, [flash, refreshDeals]);
   // the bell: poll the app's notifications; each one becomes work a shop did for you

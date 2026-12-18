@@ -4682,5 +4682,13 @@
     "changes": [
       "SALARYMAN: hire a family bodyguard; NPC swings only hit their foe"
     ]
+  },
+  {
+    "version": "v59.5",
+    "date": "2026-12-18",
+    "commitHash": "8f88c53068a86226dbd74173980f4b32d2908bae",
+    "changes": [
+      "SALARYMAN: family door guard at your suite"
+    ]
   }
 ]

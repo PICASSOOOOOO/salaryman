@@ -3,7 +3,7 @@
  * same floor: a LOAN (they pay back more, by a date) or an INVESTMENT in their business (a bigger return, a longer
  * wait). The server keeps the deal and guards every step; your own cash moves on this side when it says yes.
  */
-export type Deal = { id: number; kind: "loan" | "invest"; mine: boolean; from: string; to: string; amount: number; owe: number; due: number; status: "offered" | "accepted" | "declined" | "cancelled" | "repaid"; repaid: number; claimable: number };
+export type Deal = { id: number; kind: "loan" | "invest"; mine: boolean; from: string; to: string; amount: number; owe: number; due: number; status: "offered" | "accepted" | "declined" | "cancelled" | "repaid" | "family" | "family-paid"; repaid: number; claimable: number };
 /** The two offers a player can make, kept simple. */
 export const OFFERS = [
   { kind: "loan" as const, label: "LEND ƒ1,000 · 10% BACK IN 3 DAYS", amount: 1_000, returnPct: 10, days: 3 },
@@ -20,5 +20,8 @@ export async function listDeals(): Promise<Deal[] | null> {
   try { const r = await fetch(`${base()}api/sim/world/deals`, { credentials: "include" }); return r.ok ? ((await r.json()) as { deals: Deal[] }).deals : null; } catch { return null; }
 }
 export const offerDeal = (to: string, o: (typeof OFFERS)[number]) => post("deals", { to, kind: o.kind, amount: o.amount, returnPct: o.returnPct, days: o.days });
-export const dealStep = (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim", amount?: number) => post(`deals/${id}/${step}`, amount ? { amount } : {});
-export const late = (d: Deal, now: number) => d.status === "accepted" && now > d.due && d.repaid < d.owe;
+export const dealStep = (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim" | "family", amount?: number) => post(`deals/${id}/${step}`, amount ? { amount } : {});
+export const late = (d: Deal, now: number) => (d.status === "accepted" || d.status === "family") && now > d.due && d.repaid < d.owe;
+/** The family's cut when it buys a late debt from you: it pays you 80% of what is still owed. */
+export const FAMILY_CUT = 0.2;
+export const familyPays = (d: Deal) => Math.floor((d.owe - d.repaid) * (1 - FAMILY_CUT));
