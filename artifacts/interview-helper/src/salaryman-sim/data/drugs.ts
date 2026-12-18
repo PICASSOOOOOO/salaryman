@@ -3,7 +3,7 @@
  * addiction, withdrawal, dealers under the family, busts and recovery; no real-world details). Every name here is a
  * working name until the user names them. Each one is a short lift with a crash after it, and every dose builds a habit:
  * three doses inside two days make you hooked, and going without for two hours brings withdrawal (a slow drain on your
- * hearts) until a day clean or another dose. Recovery at a sanitarium is still to come.
+ * hearts) until a day clean or another dose. DETOX at Lumen Care Clinic (data/medicine.ts) ends it at once.
  */
 export type DrugEffect = { pace?: number; focus?: boolean; iron?: boolean; steady?: boolean };
 export type Drug = { name: string; price: number; minutes: number; effect: DrugEffect; note: string; crashQuarters: number };

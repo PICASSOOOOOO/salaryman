@@ -3598,6 +3598,7 @@ function SalarymanSimWorld() {
     if (m.id === "electrolytes") bodyRef.current.lastDrinkAt = Date.now();
     if (m.buff) buffRef.current[m.buff.kind] = Math.max(Date.now(), buffRef.current[m.buff.kind] ?? 0) + m.buff.minutes * 60_000;
     if (m.stopsBleeding) bodyRef.current.bleed = 0;
+    if (m.detox) { saveHabit({ doses: [], lastDose: 0 }); sfx.rest(); flash("DETOX · THE SHAKING STOPS · YOU'RE CLEAN"); return; }
     sfx.rest();
     flash(r ? `${m.name} · +${r.pointsPerSec} PTS/S · ${r.seconds}S` : `${m.name} · ${m.note}`);
   }, [flash, startRegen]);
