@@ -302,6 +302,43 @@ const RUG_COLORS: Record<string, [string, string, string]> = {
 const rugCache = new Map<string, THREE.Texture>();
 const pavingCache = new Map<string, THREE.Texture>();
 /** Walkway flagstone (irregular warm stones, worn) and the terrazzo round the elevators (brass border, inlaid vine). */
+function scooterModel(look: string): THREE.Group {
+    const [paint, engine, modStr = ""] = look.split("|");
+    const mods = modStr.split(",");
+    const body = ({ bianco: 0xece6d6, rosso: 0xc8322e, giallo: 0xe8c23a, azzurro: 0x6fa6d4, nero: 0x1c1d20 } as Record<string, number>)[paint] ?? 0x8fd6c2;
+    const chrome = mat(0xc8ccd2);
+    const g = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), mat(body)); shell.scale.set(0.75, 0.55, 1.25); shell.position.set(0, 0.42, -0.25); g.add(shell);
+    const board = box(0.4, 0.06, 0.7, mat(0x2a2a2a)); board.position.set(0, 0.22, 0.15); g.add(board);
+    const apron = box(0.42, 0.7, 0.1, mat(body)); apron.position.set(0, 0.5, 0.55); apron.rotation.x = -0.15; g.add(apron);
+    const seat = box(0.34, 0.1, 0.62, mat(0x4a3424)); seat.position.set(0, 0.72, -0.25); g.add(seat);
+    const stem = box(0.06, 0.5, 0.06, mat(0xb8b8b8)); stem.position.set(0, 0.95, 0.6); g.add(stem);
+    const bar = box(0.62, 0.05, 0.06, mat(0xb8b8b8)); bar.position.set(0, 1.18, 0.6); g.add(bar);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 12), mat(0xfff4c8, 0xfff4c8, 3)); lamp.rotation.x = Math.PI / 2; lamp.position.set(0, 1.08, 0.66); g.add(lamp);
+    for (const z of [0.62, -0.62]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 14), mat(0x161616)); w.rotation.z = Math.PI / 2; w.position.set(0, 0.17, z); g.add(w); }
+    if (mods.includes("whitewall")) for (const z of [0.62, -0.62]) { const ww = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 6, 16), mat(0xf2efe6)); ww.rotation.y = Math.PI / 2; ww.position.set(0.055, 0.17, z); g.add(ww); }
+    if (mods.includes("rack")) { const rk = box(0.3, 0.03, 0.3, chrome); rk.position.set(0, 0.8, -0.68); g.add(rk); }
+    if (mods.includes("spare")) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 14), mat(0x161616)); sp.rotation.x = Math.PI / 2; sp.position.set(0, 0.55, -0.82); g.add(sp); }
+    if (mods.includes("screen")) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), new THREE.MeshStandardMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide })); sw.position.set(0, 1.36, 0.66); sw.rotation.x = -0.25; g.add(sw); }
+    if (engine === "gas") {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.5, 8), chrome); pipe.rotation.x = Math.PI / 2; pipe.position.set(0.2, 0.2, -0.55); g.add(pipe);
+      const puffs: THREE.Mesh[] = [];
+      for (let i = 0; i < 5; i++) { const pf = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xd8d4cc, transparent: true, opacity: 0 })); pf.userData.t = i / 5; puffs.push(pf); g.add(pf); }
+      g.userData.puffs = puffs;
+    }
+    // lights (user, Dec 18, the ascii_gaming driving clips: "don't forget the lights"): the headlight throws a warm
+    // fan of light down the floor ahead, and a red tail lamp glows behind, so a rider reads at a glance; both are
+    // additive ground decals (no real light, so FPS holds) that the ASCII pass turns into a bright pool of letters
+    {
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.2), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 0.75 + 2.1); beam.renderOrder = 3; g.add(beam);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.04), mat(0xff2a2a, 0xff2a2a, 2.5)); tail.position.set(0, 0.62, -0.88); g.add(tail);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.2); glow.renderOrder = 3; g.add(glow);
+    }
+    g.userData.color = look;
+    return g;
+  }
 const beamCache: Record<string, THREE.Texture> = {};
 /** A soft headlight fan (bright at the lamp, fading and widening away from it), or a round tail-lamp glow. */
 function beamTexture(round = false): THREE.Texture {
@@ -730,6 +767,11 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const flames = new THREE.Group(); flames.position.y = 1.0; g.add(flames);
     for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.12 + Math.random() * 0.1, 0.5 + Math.random() * 0.4, 7), mat(i % 2 ? 0xffb030 : 0xff5a1a, i % 2 ? 0xffb030 : 0xff5a1a, 3)); f.position.set((Math.random() - 0.5) * 0.4, 0.25, (Math.random() - 0.5) * 0.4); flames.add(f); }
     g.userData.flames = flames;
+  } else if (k.startsWith("scooter-")) {
+    // a scooter on a showroom floor (ORIGINAL PAINT): the same model you ride, standing on its center stand, lights off
+    const sc = scooterModel(k.slice(8).replace(/_/g, "|"));
+    sc.traverse((o) => { const m = o as THREE.Mesh; if (m.material && (m.material as THREE.Material).blending === THREE.AdditiveBlending) m.visible = false; });
+    g.add(sc);
   } else if (k === "campfire") {
     // a fire made on the spot (user, Dec 18, the @ansenjeo clip: a small fire on the ground, sparks rising, a warm pool of
     // light): a ring of stones, crossed logs, low flames that flicker, and sparks that climb and wink out
@@ -1791,43 +1833,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // two small wheels; built facing +z like the bodies, kept in the scene and carried under its rider each frame
     // look = "paint|engine|mods" (data/vehicles.ts): classic 150 paints, gas two-strokes get a chrome exhaust that smokes,
     // add-ons (chrome rack, windscreen, spare wheel, whitewall tires) are fitted at ORIGINAL PAINT
-    const makeScooter = (look: string) => {
-      const [paint, engine, modStr = ""] = look.split("|");
-      const mods = modStr.split(",");
-      const body = ({ bianco: 0xece6d6, rosso: 0xc8322e, giallo: 0xe8c23a, azzurro: 0x6fa6d4, nero: 0x1c1d20 } as Record<string, number>)[paint] ?? 0x8fd6c2;
-      const chrome = mat(0xc8ccd2);
-      const g = new THREE.Group();
-      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), mat(body)); shell.scale.set(0.75, 0.55, 1.25); shell.position.set(0, 0.42, -0.25); g.add(shell);
-      const board = box(0.4, 0.06, 0.7, mat(0x2a2a2a)); board.position.set(0, 0.22, 0.15); g.add(board);
-      const apron = box(0.42, 0.7, 0.1, mat(body)); apron.position.set(0, 0.5, 0.55); apron.rotation.x = -0.15; g.add(apron);
-      const seat = box(0.34, 0.1, 0.62, mat(0x4a3424)); seat.position.set(0, 0.72, -0.25); g.add(seat);
-      const stem = box(0.06, 0.5, 0.06, mat(0xb8b8b8)); stem.position.set(0, 0.95, 0.6); g.add(stem);
-      const bar = box(0.62, 0.05, 0.06, mat(0xb8b8b8)); bar.position.set(0, 1.18, 0.6); g.add(bar);
-      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 12), mat(0xfff4c8, 0xfff4c8, 3)); lamp.rotation.x = Math.PI / 2; lamp.position.set(0, 1.08, 0.66); g.add(lamp);
-      for (const z of [0.62, -0.62]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 14), mat(0x161616)); w.rotation.z = Math.PI / 2; w.position.set(0, 0.17, z); g.add(w); }
-      if (mods.includes("whitewall")) for (const z of [0.62, -0.62]) { const ww = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 6, 16), mat(0xf2efe6)); ww.rotation.y = Math.PI / 2; ww.position.set(0.055, 0.17, z); g.add(ww); }
-      if (mods.includes("rack")) { const rk = box(0.3, 0.03, 0.3, chrome); rk.position.set(0, 0.8, -0.68); g.add(rk); }
-      if (mods.includes("spare")) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 14), mat(0x161616)); sp.rotation.x = Math.PI / 2; sp.position.set(0, 0.55, -0.82); g.add(sp); }
-      if (mods.includes("screen")) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), new THREE.MeshStandardMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide })); sw.position.set(0, 1.36, 0.66); sw.rotation.x = -0.25; g.add(sw); }
-      if (engine === "gas") {
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.5, 8), chrome); pipe.rotation.x = Math.PI / 2; pipe.position.set(0.2, 0.2, -0.55); g.add(pipe);
-        const puffs: THREE.Mesh[] = [];
-        for (let i = 0; i < 5; i++) { const pf = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xd8d4cc, transparent: true, opacity: 0 })); pf.userData.t = i / 5; puffs.push(pf); g.add(pf); }
-        g.userData.puffs = puffs;
-      }
-      // lights (user, Dec 18, the ascii_gaming driving clips: "don't forget the lights"): the headlight throws a warm
-      // fan of light down the floor ahead, and a red tail lamp glows behind, so a rider reads at a glance; both are
-      // additive ground decals (no real light, so FPS holds) that the ASCII pass turns into a bright pool of letters
-      {
-        const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.2), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
-        beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 0.75 + 2.1); beam.renderOrder = 3; g.add(beam);
-        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.04), mat(0xff2a2a, 0xff2a2a, 2.5)); tail.position.set(0, 0.62, -0.88); g.add(tail);
-        const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
-        glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.2); glow.renderOrder = 3; g.add(glow);
-      }
-      g.userData.color = look;
-      return g;
-    };
+    const makeScooter = scooterModel;
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string) => {
       const tl = r.group.userData.tail as THREE.Object3D | undefined;
       if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;

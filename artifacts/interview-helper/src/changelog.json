@@ -4883,5 +4883,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v62.0",
+    "date": "2026-12-18",
+    "commitHash": "fbce423053b74d13a9610e383bc49216208603b3",
+    "changes": [
+      "CLAUDE.md: PTU needs a manual deploy after each push"
+    ]
   }
 ]

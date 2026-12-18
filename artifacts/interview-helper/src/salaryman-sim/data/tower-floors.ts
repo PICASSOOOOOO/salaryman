@@ -133,9 +133,9 @@ const CLOSED = new Set(["05-antique", "05-phone"]);
 export const CLOSED_UNITS: ReadonlySet<string> = CLOSED;
 const ALREADY_IN_LOBBY = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
 /** Lobby slots in the order they fill: the clinic and pharmacy right off the elevators, then the inner suites, then the rest. */
-// ORIGINAL PAINT (the Vespa store) takes the big unit left of the street doors as you walk in, across the doors from
-// the owner's Picasso office on the right (user, Dec 18: "they should sit opposite side of the entrance doors to Picasso")
-const LOBBY_PINS: Record<string, number> = { "02-lumen-care-clinic": 2, "02-third-shift-pharmacy": 10, "06-vehicles": 66 };
+// ORIGINAL PAINT (the Vespa store) takes the big unit right of the street doors as you walk in (east), across the doors from
+// the owner's Picasso office on the left (user, Dec 18: "they should sit opposite side of the entrance doors to Picasso")
+const LOBBY_PINS: Record<string, number> = { "02-lumen-care-clinic": 2, "02-third-shift-pharmacy": 10, "06-vehicles": 67 };
 const lobbyMoves = (() => {
   const taken = new Set<number>([...BASE_LOBBY_SHOPS.map((l) => l.index), ...Object.values(LOBBY_PINS)]);
   const order = Array.from({ length: suitesFor(LOBBY_EDGES) }, (_, i) => i).filter((i) => !taken.has(i));
@@ -373,6 +373,7 @@ function backOfHouse(u: UnitGeom, door: [number, number]) {
  */
 export const ARCADE_PLAY_FIAT = 5;
 export function floorModelProps(u: UnitGeom, id: string, name: string): SimProp[] {
+  if (name === "Vehicles") return scooterShowroom(u, id);
   const pieces = tradeFor(name).stock.filter((s) => s.use?.startsWith("ship:")).map((s) => ({ name: s.name, item: catalogItem(s.use!.slice(5)) })).filter((p) => p.item);
   if (!pieces.length) return [];
   const [ix, iy] = inward(u);
@@ -389,6 +390,30 @@ export function floorModelProps(u: UnitGeom, id: string, name: string): SimProp[
     const arcade = it.type === "arcade";
     return { id: `floormodel-${id}-${k}`, kind: it.kind, sprite, x, y, solid: it.solid, plate: arcade ? `ARCADE · ƒ${ARCADE_PLAY_FIAT} A PLAY` : `FLOOR MODEL · ${p.name}`, ...(arcade ? { interaction: "arcade" as const } : {}) };
   });
+}
+/**
+ * ORIGINAL PAINT's showroom (the user's real Vespa store): every 150 on the floor in two angled rows either side of the
+ * aisle, the gas 150s up front by the glass and the electrics behind, each with its plate. Floor models: not rideable.
+ */
+function scooterShowroom(u: UnitGeom, id: string): SimProp[] {
+  const rides = tradeFor("Vehicles").stock.filter((s) => s.use?.startsWith("ride:"));
+  const gas = rides.filter((r) => r.use!.endsWith(":gas")), elec = rides.filter((r) => !r.use!.endsWith(":gas"));
+  const [ix, iy] = inward(u);
+  const hz = horizontalDoor(u);
+  const at = (a: number, d: number): [number, number] => (hz ? [a, u.doorY + iy * d] : [u.doorX + ix * d, a]);
+  const lo = hz ? u.x0 : u.y0, hi = hz ? u.x1 : u.y1, mid = hz ? u.doorX : u.doorY;
+  const out: SimProp[] = [];
+  const row = (list: typeof rides, d: number) => {
+    const spots: number[] = [];
+    for (let a = lo + 2; a <= hi - 2; a += 3) if (Math.abs(a - mid) > 3) spots.push(a);
+    list.slice(0, spots.length).forEach((r, k) => {
+      const [x, y] = at(spots[k], d);
+      const [, paint, eng] = r.use!.split(":");
+      out.push({ id: `floormodel-${id}-${d}-${k}`, kind: "decor", sprite: `scooter-${paint}_${eng === "gas" ? "gas" : "electric"}_`, x, y, solid: true, plate: `FLOOR MODEL · ${r.name}` });
+    });
+  };
+  row(gas, 3); row(elec, 7);
+  return out;
 }
 /** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */
 export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
