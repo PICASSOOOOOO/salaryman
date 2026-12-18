@@ -1884,6 +1884,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // look = "paint|engine|mods" (data/vehicles.ts): classic 150 paints, gas two-strokes get a chrome exhaust that smokes,
     // add-ons (chrome rack, windscreen, spare wheel, whitewall tires) are fitted at ORIGINAL PAINT
     const makeScooter = scooterModel;
+    const camLead = { x: 0, z: 0, px: 0, pz: 0, ready: false };
+    const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number }>, prev: new Map<string, string>() };
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string) => {
       const tl = r.group.userData.tail as THREE.Object3D | undefined;
       if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;
@@ -2316,6 +2318,51 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // Toru dances at every stop, and copies the player's dance when they dance too
         animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : n.dance, n.gait, 0, n.ride);
       }
+      {
+        // the clip's fight feel (user, Dec 19: "we need this quality and movement"): every hit throws a burst of star
+        // sparks off the body, and every swing leaves a pale arc in the air for a moment; small emissive pieces the
+        // ASCII pass turns into bright letters, no lights
+        const fx = fxRef;
+        const burst = (r: Rig, big: boolean) => {
+          const n = big ? 16 : 10;
+          for (let i = 0; i < n; i++) {
+            let m = fx.pool.pop();
+            if (!m) { m = box(0.06, 0.06, 0.06, mat(0xffd34a, 0xffe58a, 5)); scene.add(m); }
+            const a = Math.random() * Math.PI * 2, up = 0.6 + Math.random() * 1.6, sp = 1.6 + Math.random() * 2.4;
+            m.visible = true;
+            m.position.set(r.group.position.x, r.group.position.y + 1.05 + Math.random() * 0.3, r.group.position.z);
+            m.scale.setScalar(big ? 1.4 : 1);
+            fx.live.push({ m, vx: Math.cos(a) * sp, vy: up, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.2, t: 0 });
+          }
+        };
+        const arc = (r: Rig) => {
+          let tr = r.group.userData.trail as THREE.Mesh | undefined;
+          if (!tr) {
+            tr = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.035, 4, 18, Math.PI * 0.9), new THREE.MeshBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: 0, depthWrite: false }));
+            tr.rotation.set(Math.PI / 2, 0, Math.PI * 0.05); tr.position.set(0, 1.15, 0.15);
+            r.group.add(tr); r.group.userData.trail = tr;
+          }
+          return tr;
+        };
+        const watch = (id: string, r: Rig, pose: string | undefined, punch: number) => {
+          const prev = fx.prev.get(id);
+          if ((pose === "hurt" || pose === "down") && prev !== "hurt" && prev !== "down") burst(r, pose === "down");
+          fx.prev.set(id, pose ?? "");
+          const ph = punch > 0 ? 1 - punch / 36 : 0;
+          const o = punch > 0 && ph > 0.3 && ph < 0.75 ? (ph < 0.45 ? (ph - 0.3) / 0.15 : 1 - (ph - 0.45) / 0.3) * 0.85 : 0;
+          if (o > 0 || r.group.userData.trail) { const tr = arc(r); (tr.material as THREE.MeshBasicMaterial).opacity = o; tr.visible = o > 0.01; }
+        };
+        watch("__player", rigFor(p.player, true), p.player.pose, p.player.punch ?? 0);
+        for (const n of p.npcs ?? []) watch(n.id ?? n.kind ?? "", rigFor(n, false), n.pose, n.punch ?? 0);
+        for (let i = fx.live.length - 1; i >= 0; i--) {
+          const s = fx.live[i];
+          s.t += dt; s.vy -= 5.5 * dt;
+          s.m.position.x += s.vx * dt; s.m.position.y = Math.max(0.03, s.m.position.y + s.vy * dt); s.m.position.z += s.vz * dt;
+          s.vx *= 0.92; s.vz *= 0.92;
+          s.m.scale.setScalar(Math.max(0.01, 1 - s.t / s.life) * 1.2);
+          if (s.t >= s.life) { s.m.visible = false; fx.pool.push(s.m); fx.live.splice(i, 1); }
+        }
+      }
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); const sc = r.group.userData.scooter as THREE.Object3D | undefined; if (sc) scene.remove(sc); rigs.delete(id); }
       for (const [id, el] of playerTags) if (!seen.has(id)) { el.remove(); playerTags.delete(id); }
       {
@@ -2385,7 +2432,17 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const back = dist * 0.5; // high 3/4 angle, Zelda-style
       {
         const w = propsRef.current.watch;
-        const tx = w ? w.x + 0.5 : pp.x, tz = w ? w.y + 0.5 : pp.z;
+        // the camera leads where you are going (user, Dec 19, the clip: "that camera scroll with the detail"): it eases a
+        // little ahead along your direction of travel, so the floor scrolls into view instead of trailing behind you
+        if (dt > 0 && camLead.ready) {
+          const vx = (pp.x - camLead.px) / dt, vz = (pp.z - camLead.pz) / dt;
+          const sp = Math.hypot(vx, vz), cap = 2.4 / Math.max(0.6, zoomS);
+          const want = sp > 0.4 && sp < 40 ? Math.min(cap, sp * 0.55) / sp : 0;
+          const kl = 1 - Math.exp(-dt * (want ? 1.4 : 0.9));
+          camLead.x += (vx * want - camLead.x) * kl; camLead.z += (vz * want - camLead.z) * kl;
+        }
+        camLead.px = pp.x; camLead.pz = pp.z; camLead.ready = true;
+        const tx = w ? w.x + 0.5 : pp.x + camLead.x, tz = w ? w.y + 0.5 : pp.z + camLead.z;
         if (!camReady) { camC.set(tx, 0, tz); camReady = true; }
         // critically damped follow (exponential, frame-rate independent): no shudder when a frame runs long
         const k = 1 - Math.exp(-dt * (w ? 1.6 : 5));

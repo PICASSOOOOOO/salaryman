@@ -5075,5 +5075,13 @@
     "changes": [
       "Sim: feuds you can see: enemies square up and trade words, lookouts step in"
     ]
+  },
+  {
+    "version": "v64.4",
+    "date": "2026-12-18",
+    "commitHash": "53b93aec9995bdd08d85620a99663753dc04cbb1",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
