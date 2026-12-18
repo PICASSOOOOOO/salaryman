@@ -3118,7 +3118,7 @@ function SalarymanSimWorld() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => { if (e.code === "KeyP" && !e.repeat && !isTyping(e) && !panelRef.current) talkToggle(); };
     // a mic left on last time comes back on with the first tap or key (browsers need a gesture to open it)
-    const resume = () => { let want = false; try { want = localStorage.getItem("salaryman.voice.open") === "1"; } catch { /* private mode */ } if (want && !voiceRef.current?.on) talkStart(); };
+    const resume = () => { let want = false; try { want = localStorage.getItem("salaryman.voice.open") !== "0"; /* passive: on unless switched off for privacy */ } catch { /* private mode */ } if (want && !voiceRef.current?.on) talkStart(); };
     window.addEventListener("keydown", down); window.addEventListener("pointerdown", resume, { once: true });
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("pointerdown", resume); };
   }, [talkStart, talkToggle]);
@@ -3138,7 +3138,7 @@ function SalarymanSimWorld() {
   // a new floor means new people: hang up on the old one
   useEffect(() => {
     // the mic stays on across floors: it comes back on with the new floor's people once you arrive
-    const t = window.setTimeout(() => { let want = false; try { want = localStorage.getItem("salaryman.voice.open") === "1"; } catch { /* private mode */ } if (want && navigator.userActivation?.hasBeenActive) talkStart(); }, 1500);
+    const t = window.setTimeout(() => { let want = false; try { want = localStorage.getItem("salaryman.voice.open") !== "0"; /* passive: on unless switched off for privacy */ } catch { /* private mode */ } if (want && navigator.userActivation?.hasBeenActive) talkStart(); }, 1500);
     return () => { window.clearTimeout(t); voiceRef.current?.close(); voiceRef.current = null; setVoiceState(""); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [floorId]);
@@ -4874,7 +4874,8 @@ function SalarymanSimWorld() {
         void sendSay(floorId, t).then((ok) => { if (!ok) flash("NO LINE TO THE CITY · ONLY YOU HEARD THAT"); });
       }} />
       {/* 💬 and 🎙 moved into TERMINAL LINK (user, Dec 18: too many buttons on the play screen); keys / and P still work */}
-      {voiceState && (
+      {/* the mic is passive now: its chip shows only while someone nearby can hear you */}
+      {voiceState && !/\b0 NEARBY/.test(voiceState) && (
         <div data-testid="text-voice-state" className="pointer-events-none absolute z-30" style={{ left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", background: "rgba(0,0,0,.85)", border: "1px solid #ff4d4d", color: "#ffb3b3", font: "600 11px ui-monospace, monospace", padding: "3px 8px", letterSpacing: ".1em" }}>{voiceState}</div>
       )}
       {simSettings.fps && <FpsMeter />}

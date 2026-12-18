@@ -18,7 +18,7 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
   // bottom left on every device (user, Dec 18: "maps bottom left"); the stick and wheel own the bottom right
   const phone = useDevice() === "phone";
   // starts with the building only; a tap on the corner switch cycles BUILDING → BOTH → RADAR
-  const [mode, setMode] = useState<"tower" | "both" | "radar">("both");
+  const [mode, setMode] = useState<"tower" | "both" | "radar">(phone ? "radar" : "both"); // phones start with the radar alone so the corner stays clear (tap it for the tower)
   const cycle = () => { setMode((m) => (m === "tower" ? "both" : m === "both" ? "radar" : "tower")); void onToggle; void alwaysTower; };
   const showRadar = mode !== "tower";
   const turnRef = useRef(heading);

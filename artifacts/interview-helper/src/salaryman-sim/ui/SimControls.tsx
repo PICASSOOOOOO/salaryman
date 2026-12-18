@@ -400,7 +400,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
       {touch && useHint && (
         <button type="button" data-testid="button-use-context" onClick={() => input.pressInteract()}
           className="pointer-events-auto absolute z-20 font-mono text-[12px] tracking-[0.18em]"
-          style={{ right: 18 + WHEEL + 12, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14 + (WHEEL - 44) / 2}px)`, minHeight: 44, maxWidth: 170, padding: "0 16px", background: "#000", color: "#fff0c6", border: `2px solid ${amber}`, borderRadius: 24, boxShadow: "0 0 14px rgba(0,0,0,.8)" }}>
+          style={{ right: 18 + WHEEL + 12, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14 + (WHEEL - 44) / 2}px)`, minHeight: 44, maxWidth: 170, padding: "0 14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "#000", color: "#fff0c6", border: `2px solid ${amber}`, borderRadius: 24, boxShadow: "0 0 14px rgba(0,0,0,.8)" }}>
           ▸ {useHint}
         </button>
       )}

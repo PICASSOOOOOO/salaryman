@@ -4963,5 +4963,13 @@
     "changes": [
       "Sim: radio sound clearer through glass and open doors, muffled through walls"
     ]
+  },
+  {
+    "version": "v63.0",
+    "date": "2026-12-18",
+    "commitHash": "5aae86e06424139afa477c923b74feba90730131",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

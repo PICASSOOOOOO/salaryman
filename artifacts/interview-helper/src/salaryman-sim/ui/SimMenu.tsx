@@ -44,7 +44,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
   return (
     <div data-testid="panel-sim-menu" className="absolute inset-0 z-30" style={{ color: amber }} onClick={onResume}>
       {/* drops down under the terminal button like the fiat board; everything left-justified */}
-      <AsciiFrame modal title="TERMINAL LINK" className="absolute right-3 max-h-[min(80vh,calc(100dvh-250px))] w-[min(340px,calc(100vw-24px))] space-y-2 overflow-y-auto text-left sm:right-6" style={{ top: 62 }}>
+      <AsciiFrame modal title="TERMINAL LINK" className="absolute space-y-2 overflow-y-auto text-left" style={{ top: 62, right: 12, width: "min(340px, calc(100vw - 24px))", maxHeight: "calc(100dvh - 80px)" }}>
         <div onClick={(e) => e.stopPropagation()} className="space-y-2">
         <div className="flex items-center justify-start gap-2 font-mono" aria-label="Terminal link">
           <span className="flex items-center gap-2">{Icon.link}</span>
@@ -144,9 +144,6 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
               <button type="button" data-testid="button-menu-resume" className={btn} style={dark} onClick={onResume}>{Icon.play}<span>BACK TO WORK</span></button>
               <button type="button" data-testid="button-menu-money" className={btn} style={dark} onClick={() => setView("money")}>{Icon.coin}<span>MONEY · IN DOLLARS</span></button>
               <button type="button" data-testid="button-menu-inventory" className={btn} style={dark} onClick={onInventory}>{Icon.case}<span>INVENTORY (I)</span></button>
-              {/* talking nearby lives here, off the play screen (user, Dec 18: "put the new buttons in settings or somewhere else") */}
-              {onChat && <button type="button" data-testid="button-chat" className={btn} style={dark} onClick={onChat}><span>💬</span><span>TALK NEARBY (/)</span></button>}
-              {onMic && <button type="button" data-testid="button-voice" className={btn} style={micOn ? { ...dark, color: "#ff4d4d", borderColor: "#ff4d4d" } : dark} onClick={onMic}><span>🎙</span><span>{micOn ? "MIC ON · TAP TO MUTE (P)" : "MIC OFF · TAP TO TALK (P)"}</span></button>}
               <button type="button" data-testid="button-menu-body" className={btn} style={dark} onClick={onBody}>{Icon.people}<span>BODY &amp; STATS</span></button>
               <button type="button" data-testid="button-menu-skills" className={btn} style={dark} onClick={() => setView("skills")}>{Icon.org}<span>SKILL CABINET</span></button>
               <button type="button" data-testid="button-menu-wardrobe" className={btn} style={dark} onClick={() => setView("wardrobe")}>{Icon.tag}<span>WARDROBE</span></button>
@@ -196,6 +193,17 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
         )}
         {view === "settings" && (
           <div data-testid="panel-settings" className="space-y-3">
+            {/* nearby voice is passive, on by default; switch it off here for privacy (user, Dec 18) */}
+            {(onMic || onChat) && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2 text-[10px] tracking-[0.3em] text-[#a8864f]"><span>🎙</span><span>NEARBY</span></div>
+                {onMic && <div className="grid grid-cols-2 gap-1.5">
+                  <button type="button" data-testid="button-voice-on" className={btn} style={seg(!!micOn)} onClick={() => { if (!micOn) onMic(); }}><span>VOICE ON</span></button>
+                  <button type="button" data-testid="button-voice-off" className={btn} style={seg(!micOn)} onClick={() => { if (micOn) onMic(); }}><span>OFF · PRIVATE</span></button>
+                </div>}
+                {onChat && <button type="button" data-testid="button-chat" className={btn} style={dark} onClick={onChat}><span>💬</span><span>TYPE A LINE (/)</span></button>}
+              </div>
+            )}
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-[10px] tracking-[0.3em] text-[#a8864f]">{Icon.sound}<span>SOUND</span></div>
               <div className="grid grid-cols-2 gap-1.5">
