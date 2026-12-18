@@ -1599,7 +1599,7 @@ function SalarymanSimWorld() {
         if (!got || !alive) return;
         if (since === 0) {
           // first contact: the server's floor replaces the device copy (except what only this device has, sent below)
-          for (const [id, p] of [...world.props]) if (/^(litter-|lamp-|cash-)/.test(id) && !got.items.some((i) => i.id === id) && p.sprite !== "lamp-dead") world.props.delete(id);
+          for (const [id, p] of [...world.props]) if (/^(litter-|lamp-|cash-|leak-|tag-|liftpanel-)/.test(id) && !got.items.some((i) => i.id === id) && !/^(lamp-dead|pipe-leak|wall-tag|liftpanel-dead)/.test(p.sprite ?? "")) world.props.delete(id);
         }
         // your own parked ride gone from the server without you riding it off: someone stole it
         {
@@ -1954,7 +1954,7 @@ function SalarymanSimWorld() {
               flash(`CRATE FOR ${brand} · TAKE IT UP TO THEIR COUNTER`);
             } else if (target?.interaction === "paint") {
               // a tagged wall: rolled over in fresh paint, the tag is gone, the backlog shrinks
-              current.props.delete(target.id);
+              target.sprite = "wall-clean"; target.interaction = undefined;
               const day = dayOf(Date.now());
               setCare(careAt(day, addHours(day, PAINT_HOURS * (crewPostRef.current ? 2 : 1))));
               setXp((x) => x + PAINT_XP); sfx.click();

@@ -18,3 +18,10 @@ describe("moving crew", () => {
 });
 import { faultedPanels } from "./labor";
 describe("elevator crew", () => { it("panels fault with neglect", () => { expect(faultedPanels(1, false)).toBe(0); expect(faultedPanels(0, true)).toBe(7); }); });
+
+import { isKept } from "./world-items";
+describe("crew jobs are shared floor items", () => {
+  it("keeps leaks, tags and lift panels", () => {
+    for (const id of ["leak-floor-01-3-4", "tag-floor-01-3-4", "liftpanel-floor-01-3-4"]) expect(isKept({ id, kind: "item", sprite: "x", x: 0, y: 0, solid: false })).toBe(true);
+  });
+});

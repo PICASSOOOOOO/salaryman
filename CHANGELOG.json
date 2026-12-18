@@ -5035,5 +5035,13 @@
     "changes": [
       "Sim: elevator crew: faulted call panels to reset for ƒ off a sentence or debt"
     ]
+  },
+  {
+    "version": "v63.9",
+    "date": "2026-12-18",
+    "commitHash": "b5c9bc024d5bd4b179458dbca61d709518be15b3",
+    "changes": [
+      "Sim: carried crate shown in the player's arms"
+    ]
   }
 ]

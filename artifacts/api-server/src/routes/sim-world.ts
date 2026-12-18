@@ -36,8 +36,8 @@ async function cityFromDb(userId: string, offsetHint: unknown): Promise<string> 
   return city;
 }
 const FLOOR = /^(0[1-9]|[1-6][0-9]|B[1-4])$/;
-const ITEM = /^(litter-|lamp-|cash-|park-)[\w%.:-]{1,90}$/;
-const SPRITES = new Set(["litter", "lamp-dead", "lamp-lit", "cash-drop"]);
+const ITEM = /^(litter-|lamp-|cash-|park-|leak-|tag-|liftpanel-)[\w%.:-]{1,90}$/;
+const SPRITES = new Set(["litter", "lamp-dead", "lamp-lit", "cash-drop", "pipe-leak", "pipe-fixed", "wall-tag-e", "wall-tag-w", "wall-clean", "liftpanel-dead", "liftpanel-ok"]);
 const INTERACTIONS = new Set(["pickup", "repair", "ride"]);
 // a parked scooter: paint, engine, add-ons (the same look the presence ping carries)
 const SCOOTER_SPRITE = /^scooter-[a-z]{2,10}_(electric|gas)_[a-z,]{0,40}$/;
@@ -207,7 +207,7 @@ router.post("/sim/world/:floor/items", async (req, res) => {
     if (put.length) {
       const [{ live }] = await db.select({ live: sql<number>`count(*)::int` }).from(simFloorItemsTable).where(and(eq(simFloorItemsTable.city, city), eq(simFloorItemsTable.floorId, floor), eq(simFloorItemsTable.removed, false)));
       const room = Math.max(0, LIVE_CAP - live);
-      for (const p of put.slice(0, Math.max(room, put.filter((q) => q.id.startsWith("lamp-")).length))) {
+      for (const p of put.slice(0, Math.max(room, put.filter((q) => /^(lamp-|leak-|tag-|liftpanel-)/.test(q.id)).length))) {
         await db.insert(simFloorItemsTable)
           .values({ city, floorId: floor, itemId: p.id, sprite: p.sprite, x: p.x, y: p.y, interaction: p.interaction ?? null, fiat: p.fiat ?? null, removed: false, updatedAt: new Date() })
           .onConflictDoUpdate({ target: [simFloorItemsTable.city, simFloorItemsTable.floorId, simFloorItemsTable.itemId], set: { sprite: p.sprite, x: p.x, y: p.y, interaction: p.interaction ?? null, removed: false, updatedAt: new Date() } });

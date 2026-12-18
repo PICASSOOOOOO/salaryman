@@ -954,6 +954,8 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     for (const dy of [0.08, -0.08]) { const b = new THREE.Mesh(new THREE.CircleGeometry(0.05, 10), mat(0x000000, 0xffd27a, 0.9)); b.position.set(0, 1.3 + dy, 0.045); g.add(b); }
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), k === "liftpanel-dead" ? mat(0x300000, 0xff3030, 2.2) : mat(0x003010, 0x35ff6a, 1.8));
     lamp.position.set(0, 1.56, 0.03); g.add(lamp);
+  } else if (k === "wall-clean") {
+    // a tag painted over: nothing left to see
   } else if (k.startsWith("wall-tag")) {
     // spray tags on the wall beside this tile: a magenta and cyan scrawl, a dropped spray can and a drip on the floor
     const tag = box(0.9, 0.7, 0.03, mat(0x2a0a20, NEON.magenta, 1.3)); tag.position.set(0, 1.1, -0.46); tag.rotation.z = 0.12; g.add(tag);
