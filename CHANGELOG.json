@@ -4731,5 +4731,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v60.1",
+    "date": "2026-12-18",
+    "commitHash": "82bacc5725d1f4afa879e48d2d6bb558e05c4c97",
+    "changes": [
+      "SALARYMAN: ATOMIC ANNIVERSARY and black-market LOW CITY EDITION terminals"
+    ]
   }
 ]

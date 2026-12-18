@@ -158,7 +158,7 @@ const ROOMED: Partial<Record<PlanId, RoomKind[]>> = {
 };
 type Put = (type: PieceType, u: number, v: number, along?: "u" | "v", plate?: string) => void;
 /** door plates (user, Dec 18: "how do I know which one is the executive office") */
-const PLATE: Record<RoomKind, string> = { exec: "EXECUTIVE OFFICE", office: "OFFICE", conference: "CONFERENCE", lounge: "LOUNGE", bullpen: "BULLPEN", break: "BREAK ROOM", game: "GAME ROOM", bar: "BAR" };
+const PLATE: Record<RoomKind, string> = { exec: "CEO · OWNER", office: "OFFICE", conference: "CONFERENCE", lounge: "LOUNGE", bullpen: "BULLPEN", break: "BREAK ROOM", game: "GAME ROOM", bar: "BAR" };
 function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number; aisle: number; put: Put; at: (u: number, v: number) => { x: number; y: number } }) {
   const { U, D, aisle, put } = g;
   const L = 3;                                                        // lobby depth: small, a doctor's waiting room (user, Dec 18: "the lobby should be small")
@@ -196,7 +196,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
     for (let u = 0; u < U; u++) put("wall", u, front, "u");
     const n = Math.max(2, Math.min(5, Math.floor(U / 9)));
     const list = Array.from({ length: n }, (_, r) => kinds[(k + r) % kinds.length]); k += n;
-    const weight = (kk: RoomKind) => (kk === "exec" ? 2 : 1);
+    const weight = (kk: RoomKind) => (kk === "exec" ? 3 : 1);
     const total = list.reduce((t, kk) => t + weight(kk), 0);
     let a0 = 0;
     for (let r = 0; r < n; r++) {
@@ -222,7 +222,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
       const u0 = side < 0 ? 0 : hallR + 1, u1 = side < 0 ? hallL - 1 : U - 1;
       if (u1 - u0 < 3) continue;
       const list = Array.from({ length: perSide }, (_, r) => kinds[(k + r) % kinds.length]); k += perSide;
-      const weight = (kk: RoomKind) => (kk === "exec" ? 2 : 1);
+      const weight = (kk: RoomKind) => (kk === "exec" ? 3 : 1);
       const total = list.reduce((t, kk) => t + weight(kk), 0);
       let v0 = top;
       for (let r = 0; r < perSide; r++) {
@@ -243,11 +243,22 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
   const P = (t: PieceType, a: number, b: number) => { if (a < 0 || b < 0 || a >= A || b >= B) return; const [u, v] = at(a, b); put(t, u, v); };
   const mid = Math.floor(A / 2), back = B - 1;
   if (kind === "exec") {
-    // the owner's office: a double desk facing the door, the chair behind it, two guest chairs, a sofa set on a rug,
-    // a safe in the back corner, a cooler, lamps and plants
-    P("desk", mid - 1, back - 1); P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid - 1, back - 2); P("chair", mid, back - 2);
-    P("rugsm", 1, 2); P("sofa", 1, 1); P("table", 2, 2); P("sofa", 1, 3);
-    P("safe", A - 1, back); P("cooler", A - 1, 1); P("lamp", 0, back); P("lamp", A - 2, back); P("plant", 0, 0); P("plant", A - 1, 0);
+    // the owner and CEO's office (user, Dec 18: "main executive offices adjusted for the owner CEO"): three rooms wide,
+    // the big desk at the back facing the door with the chair behind it and two guest chairs, a private meeting table,
+    // a sofa set on a Persian rug, a private bar, a TV and a stereo, a safe and a wardrobe, lamps and plants. No
+    // terminal comes with it (terminals are sold separately); the spot behind the desk is left for one.
+    P("desk", mid - 1, back - 1); P("desk", mid, back - 1); P("desk", mid + 1, back - 1);
+    P("chair", mid, back); P("chair", mid - 1, back - 3); P("chair", mid + 1, back - 3);
+    // a private meeting table along one side
+    const mt = Math.max(2, mid - 5);
+    P("table", mt, 2); P("table", mt, 3); P("chair", mt - 1, 2); P("chair", mt - 1, 3); P("chair", mt + 1, 2); P("chair", mt + 1, 3); P("chair", mt, 1); P("chair", mt, 4);
+    // the sofa set on a rug on the other side, a TV facing it
+    const ss = Math.min(A - 3, mid + 5);
+    P("rug", ss - 1, 2); P("sofa", ss, 1); P("table", ss, 2); P("sofa", ss, 3); P("tv", A - 1, 2);
+    // a private bar in the back corner
+    P("bar", 1, back); P("bar", 2, back); P("stool", 1, back - 1); P("stool", 2, back - 1);
+    P("safe", A - 1, back); P("closet", A - 1, back - 1); P("stereo", A - 2, back); P("cooler", A - 1, 0);
+    P("lamp", 0, back - 2); P("lamp", A - 1, back - 3); P("plant", 0, 0); P("plant", A - 2, 0); P("plant", 0, back - 1);
   } else if (kind === "office") {
     // a private office: the desk facing the door, its chair behind, a guest chair in front, a lamp, a plant, a sofa
     P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid, back - 2);
@@ -450,7 +461,7 @@ export function freeInSuite(slotId: string, built: ReadonlyArray<{ x: number; y:
 /** The receptionist's place in any layout: the desk nearest the door, and the seat behind it, away from the door. */
 /** A hired assistant's own desk (user, Dec 18: offices sized by title): an assistant is a manager, so the first ones
  * take the desks in rooms plated OFFICE (one room wide), then bullpen desks; never the front desk or the owner's
- * EXECUTIVE OFFICE. Returns the seat beside that desk (its chair if one stands there), facing the desk. */
+ * CEO · OWNER office. Returns the seat beside that desk (its chair if one stands there), facing the desk. */
 export function staffSeat(slotId: string, built: ReadonlyArray<{ type: string; x: number; y: number; plate?: string }>, nth: number) {
   const f = suiteFrame(slotId);
   if (!f) return null;
@@ -458,7 +469,7 @@ export function staffSeat(slotId: string, built: ReadonlyArray<{ type: string; x
   const plates = built.filter((b) => b.plate);
   const near = (d: { x: number; y: number }, kind: string) => plates.filter((p) => p.plate === kind).reduce((m, p) => Math.min(m, Math.abs(p.x - d.x) + Math.abs(p.y - d.y)), 99);
   const desks = built.filter((b) => /^desk/.test(b.type) && !(front && b.x === front.desk.x && b.y === front.desk.y))
-    .filter((d) => near(d, "EXECUTIVE OFFICE") > Math.min(near(d, "OFFICE"), near(d, "BULLPEN"), near(d, "OPEN DESKS")))
+    .filter((d) => near(d, "CEO · OWNER") > Math.min(near(d, "OFFICE"), near(d, "BULLPEN"), near(d, "OPEN DESKS")))
     .sort((a, b) => near(a, "OFFICE") - near(b, "OFFICE") || a.y - b.y || a.x - b.x);
   const d = desks[nth];
   if (!d) return null;
