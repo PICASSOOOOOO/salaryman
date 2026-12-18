@@ -601,7 +601,7 @@ export function LobbyHud({
           <span aria-hidden="true" className="text-[10px]">{fiatOpen ? "▲" : "▼"}</span>
         </button>
         {fiatOpen && (
-          <div data-testid="panel-fiat" role="button" tabIndex={0} onClick={() => setFiatOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setFiatOpen(false); }} className="pointer-events-auto mt-1" style={{ width: 268 }}>
+          <div data-testid="panel-fiat" role="button" tabIndex={0} onClick={() => setFiatOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setFiatOpen(false); }} className="pointer-events-auto mt-1" style={{ width: phone ? "min(268px, calc(100vw - 40px))" : 268, maxHeight: phone ? "calc(100dvh - 300px)" : undefined, overflowY: "auto" }}>
             <AsciiFrame>
               <StatusBoard compact s={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: netWorthFiat, time: timeLabel, floor: currentFloorId, org: orgName ?? null, job: jobTitle ?? null, voucherDays: voucherDays ?? null, ...identity }} />
             </AsciiFrame>

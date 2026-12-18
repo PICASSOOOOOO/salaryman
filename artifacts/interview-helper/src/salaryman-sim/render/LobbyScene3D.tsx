@@ -2107,13 +2107,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           tag.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
         } else tag.style.display = "none";
         // store sign overlays: on screen, not too far, scaled a little with zoom
-        const sc = Math.max(0.75, Math.min(1.25, p.zoom * 1.1));
+        const narrow = host.clientWidth < 640;
+        const sc = Math.max(0.75, Math.min(1.25, p.zoom * 1.1)) * (narrow ? 0.62 : 1);
+        const tagEdge = narrow ? 0.82 : 1.1;
         for (const [id, m] of propMeshes) {
           const sk = String(m.userData.spriteKey ?? "");
           if (!sk.startsWith("namesign-")) continue;
           const el = signTag(id, sk);
           tagV.set(m.position.x, 3.9, m.position.z).project(camera);
-          const on = tagV.z < 1 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1 && Math.hypot(m.position.x - camC.x, m.position.z - camC.z) < 70;
+          const on = tagV.z < 1 && Math.abs(tagV.x) < tagEdge && Math.abs(tagV.y) < tagEdge && Math.hypot(m.position.x - camC.x, m.position.z - camC.z) < 70;
           el.style.display = on ? "flex" : "none";
           if (on) el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-50%) scale(${sc})`;
         }

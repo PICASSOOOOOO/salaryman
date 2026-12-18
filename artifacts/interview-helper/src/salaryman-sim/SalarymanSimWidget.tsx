@@ -95,6 +95,7 @@ import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse }
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
+import "./data/keymap";
 import { CustomizeBar } from "./ui/CustomizeBar";
 import { SuiteSettings } from "./ui/SuiteSettings";
 import { SuiteDoor } from "./ui/SuiteDoor";

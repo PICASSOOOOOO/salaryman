@@ -4482,5 +4482,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v57.0",
+    "date": "2026-12-18",
+    "commitHash": "952af1c8ca70160dc6f9f254d7ebc400ade79f17",
+    "changes": [
+      "SALARYMAN: time-aware greetings, T to talk to the nearest person"
+    ]
   }
 ]

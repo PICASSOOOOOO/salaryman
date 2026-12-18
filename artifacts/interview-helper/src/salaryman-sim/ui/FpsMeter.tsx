@@ -10,7 +10,7 @@ export function FpsMeter() {
   }, []);
   const color = fps >= 50 ? "#9be38d" : fps >= 30 ? "#ffb347" : "#ff6b5a";
   return (
-    <div data-testid="text-fps" className="pointer-events-none absolute top-4 z-20 flex h-7 items-center px-2.5 font-mono text-[10px] font-normal tracking-[0.2em] sm:top-[28px]" style={{ right: 116, color, background: "#000", border: "1px solid #ffb347" }}>
+    <div data-testid="text-fps" className="pointer-events-none absolute right-3 top-[64px] z-20 flex h-6 items-center px-2 font-mono text-[9px] font-normal tracking-[0.2em] sm:right-[116px] sm:top-[28px] sm:h-7 sm:px-2.5 sm:text-[10px]" style={{ color, background: "#000", border: "1px solid #ffb347" }}>
       {fps} FPS
     </div>
   );
