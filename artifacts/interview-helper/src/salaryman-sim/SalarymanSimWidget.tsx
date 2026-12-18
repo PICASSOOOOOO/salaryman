@@ -66,7 +66,7 @@ import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/c
 import { ATM_FEE, LOAN_FEE, dayOf, pabloBooks } from "./data/pablo-corp";
 import { COOLER_SHOP, CUSTOMER_MS, PAY_COOLER_FIAT, WATER, isPayCooler, type WaterGrade } from "./data/water";
 import { CARRIED_DEVICE, DEVICES, STYLES, albumById, canPlay, loadTuning, mediaOf, saveTuning, stationById, type Device, type Tuning } from "./data/stations";
-import { gossipRound, seedMinds, somethingHeard, tell } from "./data/social";
+import { gossipRound, seedMinds, somethingHeard, tell, tieBetween } from "./data/social";
 import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
 import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, staminaCost, startStats, type Origin } from "./data/origins";
@@ -129,6 +129,7 @@ import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
 import { SAY_RANGE, sayOver, sendSay, speechFor } from "./data/speech";
+import { GRUDGE_GAP_MS, grudgeMove, calmLine } from "./data/player-grudge";
 import { ASSAULT_CONFIRM_MS, ASSAULT_STANDING, DEFEND_LINES, KILL_STANDING, assaultFine, defenders } from "./data/assault";
 import { friendChats } from "./data/friend-chat";
 import { feudScenes } from "./data/feud-scenes";
@@ -2244,6 +2245,21 @@ function SalarymanSimWorld() {
               en.facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "e" : "w") : (dy > 0 ? "s" : "n");
               const rid = en.id.startsWith("life:") ? en.id.slice(5) : en.id;
               const r = rapportOf(rid);
+              // people you wronged say so as you pass (once an hour each); the angriest may square up (a STANDOFF),
+              // unless a friend of theirs nearby talks them down
+              if (r.disp <= -15 && en.id.startsWith("life:") && (grudgeSeenRef.current.get(rid) ?? 0) < nowG - GRUDGE_GAP_MS) {
+                grudgeSeenRef.current.set(rid, nowG);
+                const p = ROSTER.find((n) => n.id === rid);
+                const friend = [...current.entities.values()].find((o) => o.id !== en.id && o.id.startsWith("life:") && !o.dead && Math.abs(o.x - en.x) <= 6 && Math.abs(o.y - en.y) <= 6 && ["friend", "family"].includes(tieBetween(o.id.slice(5), rid) ?? ""));
+                const mv = grudgeMove(rid, r.disp, violenceOf({ personality: p?.personality, disp: r.disp }), Math.floor(nowG / GRUDGE_GAP_MS), !!friend);
+                if (mv) {
+                  sayOver(en.id, mv.line, 3500);
+                  if (soundPath(playerEntity, en) !== "wall") murmur(mv.line, voiceFor(en.id), moodFor("mad"));
+                  if (mv.squareUp) { en.hostileTo = PLAYER_ID; en.standoffDone = false; }
+                  else if (friend && r.disp <= -50) { const fr = friend; window.setTimeout(() => sayOver(fr.id, calmLine(`${rid}:${nowG}`), 3000), 2500); }
+                }
+                continue;
+              }
               if (r.met > 0 && r.disp >= 20 && !greetedRef.current.has(`${rid}:${dayG}`)) {
                 greetedRef.current.add(`${rid}:${dayG}`);
                 const h = new Date(nowG).getHours();
@@ -4413,6 +4429,7 @@ function SalarymanSimWorld() {
   // SUITE SETTINGS (user, Dec 18): private, from inside the suite; ready-made floor plans a crew builds over hours
   const [suiteOpen, setSuiteOpen] = useState(false);
   const offShiftToldRef = useRef(-1);
+  const grudgeSeenRef = useRef(new Map<string, number>());
   const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
