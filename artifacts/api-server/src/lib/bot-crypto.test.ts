@@ -60,14 +60,9 @@ describe("stored integration credentials", () => {
     expect(decryptCredentialsWithStatus(stored).needsReencryption).toBe(false);
   });
 
-  it("continues to decrypt valid legacy ciphertext and fails closed on malformed envelopes", () => {
+  it("no longer reads ciphertext made with SESSION_SECRET and fails closed on malformed envelopes", () => {
     const oldEnvelope = legacyCiphertext("legacy-secret");
-    expect(decryptCredentials(oldEnvelope)).toBe("legacy-secret");
-    expect(decryptCredentialsWithMetadata(oldEnvelope)).toEqual({
-      plaintext: "legacy-secret",
-      format: "legacy-encrypted",
-      needsReEncryption: true,
-    });
+    expect(() => decryptCredentials(oldEnvelope)).toThrow();
     expect(() => decryptCredentials(`${"a".repeat(32)}:${"b".repeat(32)}:not-hex`)).toThrow();
     expect(() => decryptCredentials("v2:short:short:payload")).toThrow(/version/i);
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
