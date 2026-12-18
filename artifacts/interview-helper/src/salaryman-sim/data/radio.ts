@@ -5,7 +5,7 @@
  */
 import { turnovers } from "./npc-jobs";
 import { rentableSlots } from "./lease";
-import { sameRoom } from "./rooms";
+import { PATH_SOUND, soundPath } from "./rooms";
 
 /**
  * The radio devices. Music only plays from a radio, and gets quieter with distance. Every floor above ground
@@ -26,7 +26,7 @@ const near = (x: number, y: number, s: Source) => {
   if (d >= r) return 0;
   const k = 1 - d / r;
   // like Metal Gear Solid: through a wall you still hear it, just quieter and muffled (see radioMuffle)
-  return sameRoom({ x, y }, s) ? k * k : k * k * 0.35;
+  return k * k * PATH_SOUND[soundPath({ x, y }, s)][0];
 };
 const loudest = (x: number, y: number, sources: readonly Source[]) => {
   let best = 0, at: Source | null = null;
@@ -40,8 +40,8 @@ export function radioLoudness(floorId: string, x: number, y: number, sources: re
   return loudest(x, y, sources).best;
 }
 
-/** 0 in the loudest set's own room, 0.8 through a wall: how muffled it sounds. */
-export const radioMuffle = (x: number, y: number, sources: readonly Source[] = [RADIO_SPOT]) => { const { at } = loudest(x, y, sources); return at && sameRoom({ x, y }, at) ? 0 : 0.8; };
+/** 0 in the loudest set's own room, a little through an open door, 0.4 through glass, 0.8 through a wall. */
+export const radioMuffle = (x: number, y: number, sources: readonly Source[] = [RADIO_SPOT]) => { const { at } = loudest(x, y, sources); return at ? PATH_SOUND[soundPath({ x, y }, at)][1] : 0.8; };
 
 export type Broadcast = { kind: "ad" | "news"; line: string };
 

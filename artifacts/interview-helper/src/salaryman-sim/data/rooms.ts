@@ -58,3 +58,21 @@ export function plateRooms(edges: readonly number[] = EDGES): Array<{ x0: number
 
 export const sameRoom = (a: { x: number; y: number }, b: { x: number; y: number }) => roomAt(a.x, a.y).id === roomAt(b.x, b.y).id;
 void BACK;
+
+/** How a sound carries between two spots (user, Dec 16, Metal Gear Solid in mind): clear in the same room, nearly
+ * clear through an open doorway, softened through a shop's glass front, muffled through a solid wall. */
+export type Path = "same" | "open" | "glass" | "wall";
+const base = (id: string) => id.replace(/-door$/, "");
+const hall = (id: string) => id === "walkway" || /^[we]-service$/.test(id);
+export function soundPath(a: { x: number; y: number }, b: { x: number; y: number }, edges: readonly number[] = EDGES): Path {
+  const ra = roomAt(a.x, a.y, edges).id, rb = roomAt(b.x, b.y, edges).id;
+  if (base(ra) === base(rb)) return "same";
+  // standing in a doorway, the hall it opens onto is open to you
+  if ((ra.endsWith("-door") && hall(rb)) || (rb.endsWith("-door") && hall(ra))) return "open";
+  // the inner suites face the main walkway through their glass fronts
+  const inner = /^[we]\d+$/;
+  if ((ra === "walkway" && inner.test(base(rb))) || (rb === "walkway" && inner.test(base(ra)))) return "glass";
+  return "wall";
+}
+/** Loudness and muffle for each path: [volume factor, muffle 0..1]. */
+export const PATH_SOUND: Record<Path, readonly [number, number]> = { same: [1, 0], open: [0.8, 0.15], glass: [0.6, 0.4], wall: [0.35, 0.8] };

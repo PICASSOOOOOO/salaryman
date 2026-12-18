@@ -4947,5 +4947,13 @@
     "changes": [
       "Sim: limping slows your walk; SPLINT at Lumen Care Clinic"
     ]
+  },
+  {
+    "version": "v62.8",
+    "date": "2026-12-18",
+    "commitHash": "97de73cdd8c35674bf3fdcf0d60f6127f3465c1f",
+    "changes": [
+      "Sim: type cleanup, 22 to 10 harness errors, no behavior change"
+    ]
   }
 ]
