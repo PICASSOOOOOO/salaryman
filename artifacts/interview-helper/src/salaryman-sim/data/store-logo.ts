@@ -1,14 +1,14 @@
 /**
- * Generated store logos (user, Dec 18: "let them upload or generate a good shop logo like a real store"): clean brand
- * marks like a real shop's: a round badge, a rounded tile, a seal, a crest or a simple symbol, in a brand color pair,
- * with a bold monogram from the name. The same name and seed always paint the same mark. Uploaded logos still win.
+ * Generated shop logos are neon signs (user, Dec 18: "neon sign, plus uploads from user brands"): the shop's initials
+ * bent in glowing glass tube inside a tube frame (circle, rounded box, arch or underline), one or two neon colors on
+ * a transparent ground. The same name and seed always light the same sign. Uploaded brand logos still win.
  */
-const PAIRS: readonly (readonly [string, string])[] = [
-  ["#14213d", "#ffffff"], ["#c8102e", "#ffffff"], ["#111111", "#d4af37"], ["#1f4d3a", "#f3ead8"], ["#0f7c80", "#ffffff"],
-  ["#f26a21", "#111111"], ["#5b2a86", "#ffffff"], ["#f3ead8", "#111111"], ["#e10f6e", "#ffffff"], ["#ffcc00", "#111111"],
-];
-const SANS = '"Helvetica Neue", "Arial", sans-serif';
-const SERIF = '"Georgia", "Times New Roman", serif';
+import { BRAND_ICONS } from "./brand-icons";
+import { BRANDS } from "./brands";
+
+const NEON = ["#ff2bd6", "#22e6ff", "#ffb02e", "#39ff8a", "#ff3b3b", "#a66bff", "#fff36b"];
+const TUBE = '"Futura", "Avenir Next", "Helvetica Neue", "Arial", sans-serif';
+const SCRIPT = '"Brush Script MT", "Snell Roundhand", "Segoe Script", cursive';
 
 function hash(s: string) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; }
 function rng(seed: number) { let s = seed || 1; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
@@ -19,61 +19,60 @@ export function initials(name: string): string {
   return (words.length === 1 ? words[0].slice(0, 1) : words[0][0] + words[1][0]);
 }
 
-/** Paint a store logo into a square at (x, y): a clean brand mark like a real shop's. */
+/** Light a neon-sign logo into a square at (x, y). */
 export function paintStoreLogo(c: CanvasRenderingContext2D, x: number, y: number, size: number, name: string, seed = 0) {
+  const icon = seed === 0 ? BRAND_ICONS[name] : undefined;
+  if (icon) { paintBrandSign(c, x, y, size, name, icon); return; }
   const r = rng(hash(`${name}:${seed}`));
-  const [bg, fg] = PAIRS[Math.floor(r() * PAIRS.length)];
+  const a = NEON[Math.floor(r() * NEON.length)];
+  let b = NEON[Math.floor(r() * NEON.length)]; if (b === a) b = NEON[(NEON.indexOf(a) + 2) % NEON.length];
   const S = size, cx = x + S / 2, cy = y + S / 2;
   const text = initials(name);
-  const kind = Math.floor(r() * 5);
+  const frame = Math.floor(r() * 4);
+  const script = r() < 0.35;
+  const w = Math.max(1.2, S * 0.035);
   c.save();
   c.clearRect(x, y, S, S);
-  const rr = (px: number, py: number, w: number, h: number, rad: number) => { c.beginPath(); c.moveTo(px + rad, py); c.arcTo(px + w, py, px + w, py + h, rad); c.arcTo(px + w, py + h, px, py + h, rad); c.arcTo(px, py + h, px, py, rad); c.arcTo(px, py, px + w, py, rad); c.closePath(); };
-  const mono = (family: string, scale: number, color: string, dy = 0) => {
-    c.font = `bold ${Math.round(S * (text.length > 1 ? scale * 0.72 : scale))}px ${family}`;
-    c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = color; c.fillText(text, cx, cy + dy + S * 0.02);
+  c.lineCap = "round"; c.lineJoin = "round";
+  // a tube: a wide colored glow, then the colored glass, then a pale hot core
+  const tube = (color: string, draw: () => void) => {
+    c.shadowColor = color; c.strokeStyle = color;
+    c.shadowBlur = S * 0.18; c.lineWidth = w * 1.6; c.globalAlpha = 0.55; draw();
+    c.shadowBlur = S * 0.07; c.lineWidth = w; c.globalAlpha = 1; draw();
+    c.shadowBlur = 0; c.strokeStyle = "rgba(255,255,255,0.85)"; c.lineWidth = Math.max(0.6, w * 0.35); draw();
   };
-  if (kind === 0) {
-    // solid round badge, bold sans monogram
-    c.fillStyle = bg; c.beginPath(); c.arc(cx, cy, S * 0.46, 0, Math.PI * 2); c.fill();
-    mono(SANS, 0.5, fg);
-  } else if (kind === 1) {
-    // rounded square app-style tile with a thin inner keyline
-    c.fillStyle = bg; rr(x + S * 0.05, y + S * 0.05, S * 0.9, S * 0.9, S * 0.2); c.fill();
-    c.strokeStyle = fg; c.globalAlpha = 0.5; c.lineWidth = Math.max(1, S * 0.025); rr(x + S * 0.12, y + S * 0.12, S * 0.76, S * 0.76, S * 0.14); c.stroke(); c.globalAlpha = 1;
-    mono(SANS, 0.48, fg);
-  } else if (kind === 2) {
-    // double-ring seal with a serif initial
-    c.fillStyle = fg; c.beginPath(); c.arc(cx, cy, S * 0.47, 0, Math.PI * 2); c.fill();
-    c.fillStyle = bg; c.beginPath(); c.arc(cx, cy, S * 0.42, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = fg; c.lineWidth = Math.max(1, S * 0.02); c.beginPath(); c.arc(cx, cy, S * 0.35, 0, Math.PI * 2); c.stroke();
-    mono(SERIF, 0.42, fg);
-  } else if (kind === 3) {
-    // crest shield, serif initial
-    c.fillStyle = bg; c.beginPath();
-    c.moveTo(x + S * 0.14, y + S * 0.08); c.lineTo(x + S * 0.86, y + S * 0.08); c.lineTo(x + S * 0.86, y + S * 0.5);
-    c.quadraticCurveTo(x + S * 0.86, y + S * 0.82, cx, y + S * 0.95); c.quadraticCurveTo(x + S * 0.14, y + S * 0.82, x + S * 0.14, y + S * 0.5); c.closePath(); c.fill();
-    c.strokeStyle = fg; c.lineWidth = Math.max(1, S * 0.03); c.stroke();
-    mono(SERIF, 0.44, fg, -S * 0.04);
-  } else {
-    // a simple symbol in a tile: what real shops use when the name is long
-    c.fillStyle = bg; rr(x + S * 0.05, y + S * 0.05, S * 0.9, S * 0.9, S * 0.12); c.fill();
-    c.fillStyle = fg; const sym = Math.floor(r() * 4); c.beginPath();
-    if (sym === 0) { // bolt
-      c.moveTo(cx + S * 0.06, y + S * 0.16); c.lineTo(cx - S * 0.2, cy + S * 0.04); c.lineTo(cx - S * 0.01, cy + S * 0.04); c.lineTo(cx - S * 0.08, y + S * 0.84); c.lineTo(cx + S * 0.2, cy - S * 0.06); c.lineTo(cx + S * 0.01, cy - S * 0.06); c.closePath();
-    } else if (sym === 1) { // leaf
-      c.moveTo(cx - S * 0.26, cy + S * 0.26); c.quadraticCurveTo(cx - S * 0.3, cy - S * 0.3, cx + S * 0.28, cy - S * 0.28); c.quadraticCurveTo(cx + S * 0.3, cy + S * 0.3, cx - S * 0.26, cy + S * 0.26); c.closePath();
-    } else if (sym === 2) { // diamond
-      c.moveTo(cx, y + S * 0.16); c.lineTo(x + S * 0.84, cy); c.lineTo(cx, y + S * 0.84); c.lineTo(x + S * 0.16, cy); c.closePath();
-    } else { // star
-      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, d = i % 2 ? S * 0.15 : S * 0.34; c.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); } c.closePath();
-    }
-    c.fill();
-  }
+  const rr = (px: number, py: number, rw: number, rh: number, rad: number) => { c.beginPath(); c.moveTo(px + rad, py); c.arcTo(px + rw, py, px + rw, py + rh, rad); c.arcTo(px + rw, py + rh, px, py + rh, rad); c.arcTo(px, py + rh, px, py, rad); c.arcTo(px, py, px + rw, py, rad); c.closePath(); };
+  let ty = cy;
+  if (frame === 0) tube(b, () => { c.beginPath(); c.arc(cx, cy, S * 0.42, 0, Math.PI * 2); c.stroke(); });
+  else if (frame === 1) tube(b, () => { rr(x + S * 0.1, y + S * 0.18, S * 0.8, S * 0.64, S * 0.12); c.stroke(); });
+  else if (frame === 2) { tube(b, () => { c.beginPath(); c.moveTo(x + S * 0.12, y + S * 0.86); c.lineTo(x + S * 0.12, cy); c.arc(cx, cy, S * 0.38, Math.PI, 0); c.lineTo(x + S * 0.88, y + S * 0.86); c.stroke(); }); ty = cy + S * 0.08; }
+  else { tube(b, () => { c.beginPath(); c.moveTo(x + S * 0.16, y + S * 0.76); c.lineTo(x + S * 0.84, y + S * 0.76); c.stroke(); c.beginPath(); c.arc(x + S * 0.84, y + S * 0.24, S * 0.04, 0, Math.PI * 2); c.stroke(); }); ty = cy - S * 0.04; }
+  const px = Math.round(S * (text.length > 1 ? 0.38 : 0.5) * (script ? 1.15 : 1));
+  c.font = `${script ? "italic " : ""}${px}px ${script ? SCRIPT : TUBE}`;
+  c.textAlign = "center"; c.textBaseline = "middle";
+  tube(a, () => c.strokeText(text, cx, ty + S * 0.02));
   c.restore();
 }
 
-/** A store logo as a small square image (for suite signs and the YOUR SUITE panel). */
+/** A sim brand's own neon sign: its trade picture in glass tube, in the brand's color and an accent neon. */
+function paintBrandSign(c: CanvasRenderingContext2D, x: number, y: number, S: number, name: string, icon: (typeof BRAND_ICONS)[string]) {
+  const main = Object.values(BRANDS).find((b) => b.name === name)?.logo.fg ?? "#ffb02e";
+  const k = S / 100, w = 4.2;
+  c.save();
+  c.clearRect(x, y, S, S);
+  c.translate(x, y); c.scale(k, k);
+  c.lineCap = "round"; c.lineJoin = "round";
+  const tube = (color: string, paths: string[]) => {
+    const ps = paths.map((d) => new Path2D(d));
+    const pass = (stroke: string, lw: number, blur: number, alpha: number) => { c.strokeStyle = stroke; c.lineWidth = lw; c.shadowColor = color; c.shadowBlur = blur * k; c.globalAlpha = alpha; ps.forEach((p) => c.stroke(p)); };
+    pass(color, w * 1.8, 18, 0.5); pass(color, w, 7, 1); pass("rgba(255,255,255,0.85)", w * 0.35, 0, 1);
+  };
+  if (icon.accent) tube(icon.accentColor, icon.accent);
+  tube(main, icon.main);
+  c.restore();
+}
+
+/** A neon-sign logo as a small square image (for suite signs and the YOUR SUITE panel). */
 export function storeLogoImage(name: string, seed = 0, size = 64): string {
   const cv = document.createElement("canvas"); cv.width = cv.height = size;
   const c = cv.getContext("2d");
