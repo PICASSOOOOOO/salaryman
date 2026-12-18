@@ -44,7 +44,7 @@ export const BRAND_STYLES: Record<string, MarkStyle> = {
   "SHADOW TOWER RADIO": { bg: "#0b0b0f", fg: "#ff2bd6", accent: "#22e6ff", lettering: "wide", sub: "影塔电台 · 24时", emblem: "none" },
   "RED LIGHT STUDIO": { bg: "#e8002d", fg: "#ffffff", accent: "#111111", lettering: "stack", sub: "红灯录音室", emblem: "ring" },
   "NIGHT SCHOOL": { bg: "#14213d", fg: "#e1a92b", accent: "#e1a92b", lettering: "serif", sub: "夜校", emblem: "ring" },
-  "RIVIERA VOLT": { bg: "#0e2a26", fg: "#f2efe2", accent: "#7ad6c0", lettering: "serif", sub: "クラシック電動", emblem: "ring" },
+  "ORIGINAL PAINT": { bg: "#0e2a26", fg: "#f2efe2", accent: "#7ad6c0", lettering: "serif", sub: "オリジナル塗装", emblem: "ring" },
   "WEFT & WARP": { bg: "#5a1218", fg: "#f2e2c4", accent: "#d6a43a", lettering: "serif", sub: "手織り絨毯", emblem: "ring" },
   "PIGMENT": { bg: "#f4ece0", fg: "#111111", accent: "#e2421f", lettering: "outline", sub: "颜料 · 画材", emblem: "block" },
   "THE ROUND TABLE": { bg: "#1a1a1a", fg: "#e6e0d0", accent: "#e6e0d0", lettering: "serif", sub: "圆桌会议室", emblem: "none" },

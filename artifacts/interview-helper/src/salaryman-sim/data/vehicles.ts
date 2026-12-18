@@ -1,5 +1,5 @@
 /**
- * Scooters (user, Dec 18): RIVIERA VOLT sells classic step-through scooters, electric or a gas two-stroke (three times
+ * Scooters (user, Dec 18): ORIGINAL PAINT sells classic step-through scooters, electric or a gas two-stroke (three times
  * the price), in the classic 1960s 150 colors (white, red, yellow, blue) plus mint and black. Each scooter you own keeps
  * its condition, paint and add-ons on the device; riding wears it, the shop repairs and customizes it. Your DRIVING
  * skill grows with every tile ridden: faster, steadier, less wear. All names are working names (renamable).

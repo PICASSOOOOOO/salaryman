@@ -4843,5 +4843,13 @@
     "changes": [
       "Sim: other players see your scooter and hear its engine nearby"
     ]
+  },
+  {
+    "version": "v61.5",
+    "date": "2026-12-18",
+    "commitHash": "e1e4bebdb7459550b46573e0a66d9f36c9292945",
+    "changes": [
+      "Sim: scooters renamed 150"
+    ]
   }
 ]

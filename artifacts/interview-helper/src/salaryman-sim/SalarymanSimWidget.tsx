@@ -3363,7 +3363,7 @@ function SalarymanSimWorld() {
     if (me.sneaking || me.kneeling || (me.fightTicks ?? 0) > 0) { sfx.deny(); flash("NOT NOW"); return; }
     const sc = scooterFor(scootersRef.current, item, use);
     scootersRef.current[item] = sc; saveScooters(scootersRef.current);
-    if (sc.cond <= 0) { sfx.deny(); flash(`${item} · WON'T START · TAKE IT TO RIVIERA VOLT FOR A REPAIR`); return; }
+    if (sc.cond <= 0) { sfx.deny(); flash(`${item} · WON'T START · TAKE IT TO ORIGINAL PAINT FOR A REPAIR`); return; }
     const lvl = drivingLevel(drivingRef.current);
     setRiding({ item, use, look: rideLook(sc) }); me.pace = ridePace(sc, lvl); engineStart(sc.engine);
     flash(`${item} · ON · CONDITION ${Math.round(sc.cond)}% · DRIVING ${lvl}${sc.cond < 30 ? " · NEEDS A REPAIR" : ""}`);
@@ -3388,7 +3388,7 @@ function SalarymanSimWorld() {
       sc.cond = Math.max(0, sc.cond - moved * wearPerTile(sc, lvl));
       scootersRef.current[riding.item] = sc;
       engineSpeed(moved / (0.5 / (ridePace(sc, lvl) * 0.29)));
-      if (sc.cond <= 0) { me.pace = 1; engineStop(); setRiding(null); saveScooters(scootersRef.current); sfx.deny(); flash(`${riding.item} · BROKE DOWN · RIVIERA VOLT CAN REPAIR IT`); return; }
+      if (sc.cond <= 0) { me.pace = 1; engineStop(); setRiding(null); saveScooters(scootersRef.current); sfx.deny(); flash(`${riding.item} · BROKE DOWN · ORIGINAL PAINT CAN REPAIR IT`); return; }
       const pace = ridePace(sc, lvl);
       if (me.pace !== pace) me.pace = pace;
       if ((since += 500) >= 10_000) { since = 0; saveScooters(scootersRef.current); saveDriving(drivingRef.current); }
@@ -3396,7 +3396,7 @@ function SalarymanSimWorld() {
     return () => { window.clearInterval(t); saveScooters(scootersRef.current); saveDriving(drivingRef.current); };
   }, [riding, flash]);
   useEffect(() => () => engineStop(), []);
-  /** The scooter in your hand (name and shop spec), for the RIVIERA VOLT repair and customizing counter. */
+  /** The scooter in your hand (name and shop spec), for the ORIGINAL PAINT repair and customizing counter. */
   const heldScooter = () => {
     const pk = pocketRef.current;
     for (const n of [pk.primary, pk.secondary]) {
@@ -3482,7 +3482,7 @@ function SalarymanSimWorld() {
       });
       return;
     }
-    // RIVIERA VOLT works on the scooter in your hand: repair (priced by the damage), repaint, add-ons
+    // ORIGINAL PAINT works on the scooter in your hand: repair (priced by the damage), repaint, add-ons
     if (it.use && /^v(fix|paint|mod)/.test(it.use)) {
       const h = heldScooter();
       if (!h) { sfx.deny(); flash("BRING THE SCOOTER IN · HOLD ITS KEYS"); return; }

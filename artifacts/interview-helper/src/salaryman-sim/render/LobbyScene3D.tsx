@@ -250,6 +250,18 @@ export const asciiShader = {
       if (isPerson > 0.5) {
         float lp = dot(col, vec3(0.299, 0.587, 0.114));
         col = max(mix(vec3(lp), col, 1.3) * 1.1, 0.0);
+        // people stand out against dark floors (fire-clip art): a dark suit never sinks below a readable floor of light,
+        // and the cells on a person's outline (a neighbour that is not them) get a warm light rim
+        col = max(col, vec3(0.16, 0.15, 0.17) + col * 0.4);
+        float pa = 0.0;
+        for (int k = 0; k < 4; k++) {
+          vec2 dv = k == 0 ? vec2(o.x, 0.0) : k == 1 ? vec2(-o.x, 0.0) : k == 2 ? vec2(0.0, o.y) : vec2(0.0, -o.y);
+          float na = texture2D(tScene, cuv + dv).a;
+          pa += 1.0 - step(0.78, na) * step(na, 0.92);
+        }
+        float pedge = clamp(pa * 0.5, 0.0, 1.0);
+        col += vec3(1.0, 0.86, 0.62) * pedge * 0.32;
+        if (pedge > 0.0) gi = max(gi, nRamp - 3.0);
       }
       if (isFloor < 0.5) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
@@ -1751,7 +1763,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // an electric classic scooter (user, Dec 18): a rounded step-through shell, a front apron, a round headlight, a seat,
     // two small wheels; built facing +z like the bodies, kept in the scene and carried under its rider each frame
     // look = "paint|engine|mods" (data/vehicles.ts): classic 150 paints, gas two-strokes get a chrome exhaust that smokes,
-    // add-ons (chrome rack, windscreen, spare wheel, whitewall tires) are fitted at RIVIERA VOLT
+    // add-ons (chrome rack, windscreen, spare wheel, whitewall tires) are fitted at ORIGINAL PAINT
     const makeScooter = (look: string) => {
       const [paint, engine, modStr = ""] = look.split("|");
       const mods = modStr.split(",");

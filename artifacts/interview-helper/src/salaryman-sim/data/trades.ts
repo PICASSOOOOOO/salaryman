@@ -62,7 +62,7 @@ export const TRADES: Record<string, Trade> = {
   // classic scooters (user, Dec 18; "Vespa" is a brand, so working names): electric, or a gas two-stroke at three times
   // the price, in the classic 1960s 150 colors (white, red, yellow, blue); the shop also repairs and customizes the one in
   // your hand (data/vehicles.ts)
-  Vehicles: { hello: ["Riviera Volt. Classic lines, quiet motor.", "Take one round the lobby. Carefully.", "Two-stroke? You'll hear it before you see it."], ask: "Can I see the scooters?", stock: [
+  Vehicles: { hello: ["Original Paint. Classic lines, factory colors.", "Take one round the lobby. Carefully.", "Two-stroke? You'll hear it before you see it."], ask: "Can I see the scooters?", stock: [
     { name: "150 ELECTRIC BIANCO", price: 12000, note: "ELECTRIC · WHITE · TWICE AS FAST · USE TO GET ON AND OFF", use: "ride:bianco" },
     { name: "150 ELECTRIC ROSSO", price: 12000, note: "ELECTRIC · RED", use: "ride:rosso" },
     { name: "150 ELECTRIC GIALLO", price: 12000, note: "ELECTRIC · YELLOW", use: "ride:giallo" },
