@@ -122,6 +122,8 @@ import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, B
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
+import { SAY_RANGE, sayOver, sendSay } from "./data/speech";
+import { ChatBox } from "./ui/ChatBox";
 import { holdSuite, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
@@ -1896,7 +1898,7 @@ function SalarymanSimWorld() {
               if (r.met > 0 && r.disp >= 20 && !greetedRef.current.has(`${rid}:${dayG}`)) {
                 greetedRef.current.add(`${rid}:${dayG}`);
                 const h = new Date(nowG).getHours();
-                flash(r.disp >= 55 ? `"There you are. Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}."` : `"Oh, hey. Good to see you."`);
+                sayOver(en.id, r.disp >= 55 ? `There you are. Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}.` : "Oh, hey. Good to see you.");
               }
             }
             // one-hand play (user, Dec 18: "automate most inherent actions"): on a phone, stop beside a free seat for three
@@ -1943,6 +1945,7 @@ function SalarymanSimWorld() {
       }
       // H: say hello in passing (AUTOPILOT 4 quick keys): the nearest person turns to you and answers in a word or two,
       // without opening a conversation
+      if (event.code === "Slash" && !panelRef.current && !event.repeat) { event.preventDefault(); chatOpenRef.current(true); return; }
       if (event.code === "KeyH" && !panelRef.current && !event.repeat) {
         const w = worldRef.current; const me = w?.entities.get(PLAYER_ID);
         if (w && me) {
@@ -1958,7 +1961,8 @@ function SalarymanSimWorld() {
             const h = new Date().getHours();
             const tod = h >= 5 && h < 12 ? "Morning." : h < 17 ? "Afternoon." : h < 22 ? "Evening." : "Late one, huh?";
             const lines = [tod, "Hey.", "Hi there.", "How's it going?", "Busy day.", "Mm-hm.", "Oh, hello."];
-            flash(`"${lines[(t.id.length + h + Math.floor(Date.now() / 60000)) % lines.length]}"`);
+            sayOver("me", "Hey.", 2500);
+            sayOver(t.id, lines[(t.id.length + h + Math.floor(Date.now() / 60000)) % lines.length]);
           } else flash("NOBODY CLOSE ENOUGH TO HEAR YOU");
         }
         return;
@@ -2691,6 +2695,11 @@ function SalarymanSimWorld() {
   }, []);
   // everyone else on this floor of this city: send where you stand each second, draw who else is here
   const [remotes, setRemotes] = useState<RemotePlayer[]>([]);
+  // talking nearby (user, Dec 18): the chat line and what was heard
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatLog, setChatLog] = useState<Array<{ name: string; text: string }>>([]);
+  const chatOpenRef = useRef(setChatOpen);
+  chatOpenRef.current = setChatOpen;
   // the city's live stream: purchases, floor items and suites, the moment they change
   useEffect(() => openLiveStream((e) => {
     if (e.type === "shelf") setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [`${e.shop}::${e.item}`]: e.count } }));
@@ -2698,6 +2707,13 @@ function SalarymanSimWorld() {
     else if (e.type === "items") shareNowRef.current?.(e.floor);
     else if (e.type === "suites") void refreshSuites().then(() => setSuitesTick((n) => n + 1));
     else if (e.type === "deals") refreshDealsRef.current?.();
+    else if (e.type === "say") {
+      // only what is said on your floor and within earshot
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      if (!me || e.floor !== floorIdRef.current.replace(/^floor-/, "") || Math.hypot(e.x - me.x, e.y - me.y) > SAY_RANGE) return;
+      sayOver(`remote-${e.from}`, e.text);
+      setChatLog((l) => [...l.slice(-30), { name: e.name, text: e.text }]);
+    }
   }), []);
   useEffect(() => {
     let alive = true;
@@ -4192,6 +4208,15 @@ function SalarymanSimWorld() {
         onRenameTemplate={(id, name) => { setTemplates((ts) => ts.map((x) => (x.id === id ? { ...x, name } : x))); flash(`TEMPLATE · ${name}`); }}
         onDeleteTemplate={(id) => setTemplates((t) => t.filter((x) => x.id !== id))}
         onHand={() => { setSuiteOpen(false); setCustomize({ tool: null }); }} onClose={() => setSuiteOpen(false)} />}
+      <ChatBox open={chatOpen} log={chatLog} onClose={() => setChatOpen(false)} onSend={(t) => {
+        sayOver("me", t);
+        setChatLog((l) => [...l.slice(-30), { name: "YOU", text: t }]);
+        void sendSay(floorId, t).then((ok) => { if (!ok) flash("NO LINE TO THE CITY · ONLY YOU HEARD THAT"); });
+      }} />
+      {!chatOpen && !panel && (
+        <button type="button" data-testid="button-chat" aria-label="Talk nearby" onClick={() => setChatOpen(true)} className="pointer-events-auto absolute z-30"
+          style={{ left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: 44, height: 44, borderRadius: 22, background: "#000", border: "1px solid #f5c542", color: "#f5c542", fontSize: 18 }}>💬</button>
+      )}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
       {menuOpen && <SimMenu influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}

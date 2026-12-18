@@ -4626,5 +4626,13 @@
     "changes": [
       "SALARYMAN: people drawn in richer ASCII letters than furniture"
     ]
+  },
+  {
+    "version": "v58.8",
+    "date": "2026-12-18",
+    "commitHash": "c7860b48a04fb9bc26d7e43121b4d6721871dc4f",
+    "changes": [
+      "SALARYMAN: two-finger tap says hello on phones"
+    ]
   }
 ]

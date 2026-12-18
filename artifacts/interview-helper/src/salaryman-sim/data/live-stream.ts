@@ -6,7 +6,8 @@ export type LiveEvent =
   | { type: "restock"; shop: string }
   | { type: "items"; floor: string }
   | { type: "suites" }
-  | { type: "deals" };
+  | { type: "deals" }
+  | { type: "say"; floor: string; from: string; name: string; text: string; x: number; y: number };
 const base = () => (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
 /** Opens the stream; reconnects by itself (EventSource does). Returns a closer. */
 export function openLiveStream(on: (e: LiveEvent) => void): () => void {

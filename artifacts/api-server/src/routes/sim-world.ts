@@ -279,6 +279,30 @@ router.post("/sim/world/:floor/presence", async (req, res) => {
     res.status(500).json({ error: "Failed" });
   }
 });
+// ── Talking nearby ──────────────────────────────────────────────────────────
+// (user, Dec 18: proximity chat, with what is said shown over the speaker's head.) A line goes out on the city's
+// stream with where the speaker stands; each client shows it only if the speaker is on its floor and within range.
+const SAID = new Map<string, number>();
+router.post("/sim/world/:floor/say", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const floor = String(req.params.floor).replace(/^floor-/, "");
+  if (!FLOOR.test(floor)) { res.status(400).json({ error: "bad floor" }); return; }
+  const text = String((req.body as { text?: unknown })?.text ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 140);
+  if (!text) { res.status(400).json({ error: "empty" }); return; }
+  const last = SAID.get(req.user.id) ?? 0;
+  if (Date.now() - last < 800) { res.status(429).json({ error: "slow down" }); return; }
+  SAID.set(req.user.id, Date.now());
+  try {
+    const me = await whoAmI(req.user.id);
+    const here = PRESENCE.get(`${me.city}:${floor}`)?.get(req.user.id);
+    if (!here) { res.status(409).json({ error: "not on this floor" }); return; }
+    broadcast(me.city, { type: "say", floor, from: `p${hashId(req.user.id)}`, name: me.name, text, x: here.x, y: here.y });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[sim-world] say", err);
+    res.status(500).json({ error: "Failed" });
+  }
+});
 // ── Deals between players ───────────────────────────────────────────────────
 // (user, Dec 17) Lend to or invest in another player standing on the same floor. The client takes or gives the cash on
 // its side once the server says yes; every money step here is a guarded status change, so it can only happen once.

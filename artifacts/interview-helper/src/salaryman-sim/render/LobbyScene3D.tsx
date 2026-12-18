@@ -1,3 +1,4 @@
+import { speechFor } from "../data/speech";
 import { brandOf } from "../data/brands";
 /**
  * SALARYMAN sim — 3D renderer with an ASCII post-process.
@@ -1266,6 +1267,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     beacon.append(beaconText, beaconArrow);
     host.appendChild(beacon);
     const playerTags = new Map<string, HTMLDivElement>();
+    // speech bubbles over whoever is talking (players and NPCs alike), from data/speech.ts
+    const bubbles = new Map<string, HTMLDivElement>();
+    const bubbleV = new THREE.Vector3();
     const otherSignEls = new Map<string, HTMLDivElement>();
     const ownSignEl = document.createElement("div");
     ownSignEl.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;gap:8px;padding:4px 12px 4px 4px;background:#05060a;border:2px solid #ffb347;border-radius:4px;font:700 14px ui-monospace,monospace;letter-spacing:.16em;color:#ffb347;box-shadow:0 0 12px #ffb34766;will-change:transform";
@@ -2094,6 +2098,27 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       }
       for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
       for (const [id, el] of playerTags) if (!seen.has(id)) { el.remove(); playerTags.delete(id); }
+      {
+        const nowS = Date.now();
+        const live = new Set<string>();
+        for (const [id, r] of rigs) {
+          const key = id === "__player" ? "me" : id;
+          const text = speechFor(key, nowS);
+          if (!text) continue;
+          live.add(id);
+          let el = bubbles.get(id);
+          if (!el) {
+            el = document.createElement("div");
+            el.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;max-width:220px;padding:5px 8px;background:rgba(6,6,10,.88);border:1px solid #f5c542;border-radius:6px;font:600 12px/1.3 ui-monospace,monospace;color:#f5efe0;text-align:center;white-space:normal;word-break:break-word;will-change:transform;z-index:3";
+            host.appendChild(el); bubbles.set(id, el);
+          }
+          if (el.textContent !== text) el.textContent = text;
+          bubbleV.set(r.group.position.x, r.group.userData.npc && playerTags.has(id) ? 3.3 : 2.9, r.group.position.z).project(camera);
+          el.style.display = bubbleV.z < 1 ? "block" : "none";
+          el.style.transform = `translate(${((bubbleV.x + 1) / 2) * host.clientWidth}px, ${((1 - bubbleV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
+        }
+        for (const [id, el] of bubbles) if (!live.has(id)) { el.remove(); bubbles.delete(id); }
+      }
       const pp = rigs.get("__player")!.group.position;
       playerLight.position.set(pp.x - Math.sin(yaw) * 1.1, 1.5, pp.z + Math.cos(yaw) * 1.1);
       neonA.position.set(pp.x - 6, 5, pp.z + 4);
