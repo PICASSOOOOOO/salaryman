@@ -68,3 +68,11 @@ export const HAUL_HOURS = 1;
 export const CRATE_PREFIX = "CRATE FOR ";
 export const crateFor = (brand: string) => `${CRATE_PREFIX}${brand}`;
 export const crateBrand = (item: string | null | undefined) => (item?.startsWith(CRATE_PREFIX) ? item.slice(CRATE_PREFIX.length) : null);
+
+// Elevator crew (sixth detail): call panels by the lounges fault out as the building is neglected (a red fault lamp).
+// Resetting one is three quarters of an hour against the backlog: ƒ50 off the debt on the detail, or a ƒ12 tip and XP.
+export const LIFT_DEBT = 50;
+export const LIFT_TIP = 12;
+export const LIFT_XP = 10;
+export const LIFT_HOURS = 0.75;
+export const faultedPanels = (care: number, detail: boolean) => Math.max(0, Math.round((1 - care) * 5)) + (detail ? 2 : 0);

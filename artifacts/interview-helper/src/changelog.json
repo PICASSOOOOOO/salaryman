@@ -5019,5 +5019,13 @@
     "changes": [
       "Sim: painting crew: tagged walls to paint over for ƒ off a sentence or debt"
     ]
+  },
+  {
+    "version": "v63.7",
+    "date": "2026-12-18",
+    "commitHash": "5f5901c86a4a265dd3dcf6a140729998df1ae158",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

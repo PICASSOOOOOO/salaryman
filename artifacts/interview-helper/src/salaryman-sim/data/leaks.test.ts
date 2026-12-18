@@ -16,3 +16,5 @@ import { crateFor, crateBrand } from "./labor";
 describe("moving crew", () => {
   it("crates carry their shop", () => { expect(crateBrand(crateFor("HAUS NOIR"))).toBe("HAUS NOIR"); expect(crateBrand("WATER BOTTLE")).toBeNull(); });
 });
+import { faultedPanels } from "./labor";
+describe("elevator crew", () => { it("panels fault with neglect", () => { expect(faultedPanels(1, false)).toBe(0); expect(faultedPanels(0, true)).toBe(7); }); });

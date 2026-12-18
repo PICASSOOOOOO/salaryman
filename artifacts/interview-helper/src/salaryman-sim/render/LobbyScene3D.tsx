@@ -947,6 +947,13 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const lit = k === "lamp-lit";
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), lit ? mat(0x553311, 0xffb347, 2.2) : mat(0x2a2a2e));
     bulb.position.y = 1.7; g.add(bulb);
+  } else if (k === "liftpanel-dead" || k === "liftpanel-ok") {
+    // an elevator call panel on a brass post: up and down buttons and a fault lamp (red when faulted, green once reset)
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.2, 8), mat(0x8a6a2a)); post.position.y = 0.6; g.add(post);
+    const face = box(0.32, 0.42, 0.08, mat(0x1a1d22)); face.position.y = 1.3; g.add(face);
+    for (const dy of [0.08, -0.08]) { const b = new THREE.Mesh(new THREE.CircleGeometry(0.05, 10), mat(0x000000, 0xffd27a, 0.9)); b.position.set(0, 1.3 + dy, 0.045); g.add(b); }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), k === "liftpanel-dead" ? mat(0x300000, 0xff3030, 2.2) : mat(0x003010, 0x35ff6a, 1.8));
+    lamp.position.set(0, 1.56, 0.03); g.add(lamp);
   } else if (k.startsWith("wall-tag")) {
     // spray tags on the wall beside this tile: a magenta and cyan scrawl, a dropped spray can and a drip on the floor
     const tag = box(0.9, 0.7, 0.03, mat(0x2a0a20, NEON.magenta, 1.3)); tag.position.set(0, 1.1, -0.46); tag.rotation.z = 0.12; g.add(tag);

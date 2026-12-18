@@ -122,7 +122,7 @@ import { homeLine, patronById, patronWhere } from "./data/patrons";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
-import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
+import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, faultedPanels, LIFT_DEBT, LIFT_HOURS, LIFT_TIP, LIFT_XP, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
@@ -250,7 +250,7 @@ function realTime(): string {
 const DRINK_KEYS = new Set(["WATER BOTTLE", "SIP", "SPRING", "PURIFIED", "DIRTY", "IRRADIATED", "TEA", "CALM", "SODA", "JUICE", "BEER", "WHISKEY", "COFFEE", "ESPRESSO", "ELECTROLYTES"]);
 const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "VEND KING", payphone: "PAYPHONE", lift: "ELEVATORS" };
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
-const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE" };
+const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL" };
 
 /** A label shows only when the player walks up to the thing it names. */
 /** The player's own suite (set every render), so its sign reads their name instead of VACANT. */
@@ -1931,6 +1931,15 @@ function SalarymanSimWorld() {
               const note = creditWorkRef.current?.(BULB_DEBT, "BULB IN");
               if (note) flash(note);
               else { setCashFiat((c) => c + BULB_TIP); flash(`BULB IN · +ƒ${BULB_TIP} · +${BULB_XP} XP · THE HALL IS BRIGHTER`); }
+            } else if (target?.interaction === "liftfix") {
+              // a faulted elevator call panel: reset, the fault lamp goes green, the backlog shrinks
+              target.sprite = "liftpanel-ok"; target.interaction = undefined;
+              const day = dayOf(Date.now());
+              setCare(careAt(day, addHours(day, LIFT_HOURS * (crewPostRef.current ? 2 : 1))));
+              setXp((x) => x + LIFT_XP); sfx.click();
+              const note = creditWorkRef.current?.(LIFT_DEBT, "PANEL RESET");
+              if (note) flash(note);
+              else { setCashFiat((c) => c + LIFT_TIP); flash(`PANEL RESET · +ƒ${LIFT_TIP} · +${LIFT_XP} XP · THE ELEVATORS ANSWER AGAIN`); }
             } else if (target?.interaction === "haul") {
               // a staged crate in the dock yard: one at a time, labelled for a lobby shop
               const pk = pocketRef.current;
@@ -3174,6 +3183,23 @@ function SalarymanSimWorld() {
       const id = `lamp-${w.floor.id}-${x}-${y}`;
       if (w.props.has(id)) continue;
       w.props.set(id, { id, kind: "item", sprite: "lamp-dead", x, y, solid: false, interaction: "repair" });
+      made++;
+    }
+  }, [floorData, care]);
+  // faulted elevator call panels: the elevator crew's work, by the lounges
+  useEffect(() => {
+    const w = worldRef.current;
+    const seats = floorData.restSeats ?? [];
+    if (!w || !seats.length) return;
+    const n = faultedPanels(care, onDetail(loadDetail(), Date.now()));
+    let made = [...w.props.values()].filter((p) => p.sprite === "liftpanel-dead").length;
+    for (let i = 0; made < n && i < n * 6; i++) {
+      const s = seats[(i * 13 + 2) % seats.length];
+      const x = s.x + ((i % 2) ? 4 : -4), y = s.y + ((i % 3) - 1) * 3 + 1;
+      if (!isWorldWalkable(w, x, y)) continue;
+      const id = `liftpanel-${w.floor.id}-${x}-${y}`;
+      if (w.props.has(id)) continue;
+      w.props.set(id, { id, kind: "item", sprite: "liftpanel-dead", x, y, solid: false, interaction: "liftfix" });
       made++;
     }
   }, [floorData, care]);
