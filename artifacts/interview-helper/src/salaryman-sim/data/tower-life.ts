@@ -139,18 +139,21 @@ export const lifeId = (rosterId: string) => `life:${rosterId}`;
 export const isLifeId = (id: string) => id.startsWith("life:");
 
 /** What someone out on the floor says when you stop them, by what they are doing (from the entity's life signature). */
-export function lifeLine(sig: string, unitName: string, tired: boolean): string {
+export function lifeLine(sig: string, unitName: string, tired: boolean, now = new Date()): string {
   const [kind, brk] = sig.split(":");
-  if (kind === "jobless") return `Out of work since ${unitName} closed. I check CLASSIFIEDS every hour. Nothing yet.`;
+  const h = now.getHours(), late = h >= 22 || h < 5, morning = h >= 5 && h < 11;
+  const pick = (xs: string[]) => xs[(now.getDate() * 7 + h + sig.length) % xs.length];
+  if (kind === "jobless") return pick([`Out of work since ${unitName} closed. I check CLASSIFIEDS every hour. Nothing yet.`, `${unitName} shut its doors on us. Still looking.`, "Know anyone hiring? Asking for me."]);
   if (kind === "visiting") return `Just visiting the ${sig.split(":")[1] ?? "neighbors"} family. They make better coffee than I do.`;
   if (kind === "home") return tired ? "Home. Off the clock, finally. Knock next time." : "This is my home. Off the clock, so keep it short.";
-  if (kind === "sweeper") return "B1 Trash. I come up when the floor gets messy. Bin it yourself next time and I sleep more.";
-  if (kind === "courier") return "Stock up from the B1 dock. Hourly run, three shops. Mind the trolley.";
-  if (kind === "arriving") return `Shift starts now. Nobody is late at ${unitName}.`;
-  if (kind === "leaving") return "Done for today. My bed is calling my name.";
-  if (kind === "offduty") return tired ? "Off today. Just need to sit somewhere warm for a bit." : "Day off. Watching the tower go by.";
-  if (brk === "true") return `On my break. Ten minutes, then back to ${unitName}.`;
-  return tired ? `Six hours on my feet. Not long now at ${unitName}.` : `Can't stop long, ${unitName} is busy.`;
+  if (kind === "sweeper") return pick(["B1 Trash. I come up when the floor gets messy. Bin it yourself next time and I sleep more.", "People drop it, I pick it up. Circle of life.", late ? "Night sweep. Fewer feet, cleaner floor." : "Lounges are the worst. Wrappers everywhere.", "Every can in a bin is a minute I get back."]);
+  if (kind === "courier") return pick(["Stock up from the B1 dock. Hourly run, three shops. Mind the trolley.", morning ? "Morning trucks were heavy. Lot of water today." : "Last run's lighter. Shelves are holding up.", "Service elevator's slow again. Every single run.", "Crates up, empties down. That's the job."]);
+  if (kind === "builder-crew") return pick(["B1 Construction. Mind the crates, they're heavier than they look.", "Couple more pieces and you're done.", "Measure twice, bolt once.", "Glass walls go up fast. Desks take longer.", late ? "Overtime. Somebody wanted this done tonight." : "Good space. It'll look sharp when we're through."]);
+  if (kind === "arriving") return pick([`Shift starts now. Nobody is late at ${unitName}.`, morning ? "First coffee's not even in yet." : "Here we go again.", `On my way in to ${unitName}.`]);
+  if (kind === "leaving") return pick(["Done for today. My bed is calling my name.", "Clocked out. Don't ask me anything work-related.", "That's me. See you tomorrow, probably."]);
+  if (kind === "offduty") return tired ? "Off today. Just need to sit somewhere warm for a bit." : pick(["Day off. Watching the tower go by.", "Nowhere to be. It's nice.", "Off the clock. Might grab a bite."]);
+  if (brk === "true") return pick([`On my break. Ten minutes, then back to ${unitName}.`, "Five minutes of nothing. Don't take it from me.", "Break. Feet up, phone off."]);
+  return tired ? pick([`Six hours on my feet. Not long now at ${unitName}.`, "Long shift. Feeling every minute of it."]) : pick([`Can't stop long, ${unitName} is busy.`, `Running for ${unitName}. Catch you later?`, late ? "Night shift. It's quieter, at least." : "Busy one today."]);
 }
 
 /** A child at home. */

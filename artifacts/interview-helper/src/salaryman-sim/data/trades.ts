@@ -94,3 +94,21 @@ export function tradeItem(name: string): TradeItem | undefined {
   for (const t of Object.values(TRADES)) { const i = t.stock.find((s) => s.name === name && !s.service); if (i) return i; }
   return VEND_KING_STOCK.find((s) => s.name === name && s.use !== undefined && !s.use.startsWith("ship:")) ?? VEND_KING_STOCK.find((s) => s.name === name);
 }
+
+/** A shopkeeper's opener: a line about the hour (shutters up, lunch rush, quiet hours) and one of the shop's own hellos,
+ * picked by the day and hour so it changes through the day (AUTOPILOT 4: natural shop lines). */
+const HOUR_LINES: Array<[number, number, string[]]> = [
+  [5, 9, ["Just got the shutters up.", "Coffee's still kicking in, bear with me.", "Early one, huh?"]],
+  [9, 12, ["Busy morning.", "Morning crowd's thinning out.", "Deliveries just came up from B1."]],
+  [12, 14, ["Lunch rush, give me a sec.", "Half the tower's on lunch.", "Grabbing a bite between customers."]],
+  [14, 18, ["Slow afternoon.", "Afternoon lull. Glad for the company.", "Quiet stretch before the shift change."]],
+  [18, 22, ["Winding down for the day.", "Evening crowd's in.", "Shift change, new faces."]],
+  [22, 29, ["Quiet hours. Just you and me.", "Graveyard shift. Long night.", "Night owls only at this hour."]],
+];
+export function tradeHello(t: Trade, now = new Date()): string {
+  const h = now.getHours(), hh = h < 5 ? h + 24 : h;
+  const band = HOUR_LINES.find(([a, b]) => hh >= a && hh < b)?.[2] ?? [];
+  const seed = now.getDate() * 31 + h;
+  const hello = t.hello[seed % t.hello.length] ?? "";
+  return band.length && seed % 3 !== 0 ? `${band[seed % band.length]} ${hello}` : hello;
+}

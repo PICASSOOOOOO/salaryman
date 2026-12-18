@@ -4546,5 +4546,13 @@
     "changes": [
       "SALARYMAN: phones sit you down after three seconds still beside a free seat"
     ]
+  },
+  {
+    "version": "v57.8",
+    "date": "2026-12-18",
+    "commitHash": "666f7a4d1ef061c0238cfc4bba41bbfc4086da37",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

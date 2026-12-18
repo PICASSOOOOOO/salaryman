@@ -66,7 +66,7 @@ import { meets } from "./data/stats";
 import { BODIES, DEFAULT_ORIGIN, FACTIONS, manner, staminaCost, startStats, type Origin } from "./data/origins";
 import { PASS_OUT_LOCK_MS, floorCents, ceilCents } from "./data/economy";
 import { CONSUMABLE_REGEN, RUSH, regenQuarters, type Regen } from "./data/effects";
-import { tradeFor, tradeItem, VEND_KING_STOCK } from "./data/trades";
+import { tradeFor, tradeHello, tradeItem, VEND_KING_STOCK } from "./data/trades";
 import { deskFace, frontDesk } from "./data/front-desk";
 import { accrueCard, BANK_KEY, cardOffer, cardRoom, COLLATERAL_VALUE, loadBank, loanLimit, securedApr, type BankState } from "./data/banking";
 import { BankPanel } from "./ui/BankPanel";
@@ -1563,7 +1563,7 @@ function SalarymanSimWorld() {
                 const who = shop.businessId === CORNER_STORE.id ? cornerKeeper(new Date().getHours()) : counterPerson(shop.businessId, new Date().getHours());
                 if (who) registerPortrait(who.id, who.face);
                 const job = errands.find((e) => e.shop === shop.name);
-                openDialogue("shopkeeper", { stakeline: stakesRef.current[shop.name] ? `You already hold ƒ${stakesRef.current[shop.name].toLocaleString()} of us.` : "Nobody has asked us that in years.", ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeFor(shop.name).hello[new Date().getHours() % tradeFor(shop.name).hello.length], ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
+                openDialogue("shopkeeper", { stakeline: stakesRef.current[shop.name] ? `You already hold ƒ${stakesRef.current[shop.name].toLocaleString()} of us.` : "Nobody has asked us that in years.", ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: tradeHello(tradeFor(shop.name)), ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
               else if (target.id === "yakuza-lieutenant") {
                 target.pauseTicks = 60 * 20;
@@ -1597,6 +1597,7 @@ function SalarymanSimWorld() {
                 if (!thief) { openDialogue("refugee", { who: (target.displayName ?? "Someone").toUpperCase(), from: (r?.from ?? "from outside").toUpperCase(), rid: target.id, line: REFUGEE_LINES[(k * 3 + Number(target.id.split("-")[2] ?? 0)) % REFUGEE_LINES.length], workline: crewPostRef.current ? `Work? Yes. Anything. Put me with your crew for an hour and I will show you.` : "Work? Who would hire us? You would need a crew post to take anyone on.", workreply: crewPostRef.current ? "Come with me. An hour with my crew." : "I'll find a post and come back." }); }
                 else openDialogue("towerlife", { who: (target.displayName ?? "Someone").toUpperCase(), job: thief ? "WORKS THE CAMPS" : `REFUGEE · ${r?.from.toUpperCase() ?? "FROM OUTSIDE"}`, line: thief ? "Keep walking. Nice shoes, though." : REFUGEE_LINES[(k * 3 + Number(target.id.split("-")[2] ?? 0)) % REFUGEE_LINES.length], gossip: `Pablo's hold on this place: ${pabloHold(care).toLowerCase()}. ${thief ? "Guards can't be everywhere." : "Security walks past us now."}`, portrait: "Visitor" });
               }
+              else if (target.lifeSig === "builder-crew") openDialogue("towerlife", { who: (target.displayName ?? "Builder").toUpperCase(), job: "B1 CONSTRUCTION", line: lifeLine("builder-crew", "B1 Construction", false), gossip: "Half the tower wants new walls this week. Good for us." });
               else if (target.id.startsWith("hire:")) {
                 const h = hiresRef.current.find((x) => `hire:${x.rosterId}` === target.id);
                 if (h?.role === "RECEPTIONIST") {
