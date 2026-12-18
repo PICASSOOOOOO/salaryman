@@ -4417,5 +4417,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v56.2",
+    "date": "2026-12-18",
+    "commitHash": "0f7d4201d4765ff7fe62bda666cc039c7773ca1a",
+    "changes": [
+      "SALARYMAN: ASCII silhouette ring on the ground around standing things"
+    ]
   }
 ]

@@ -1,3 +1,4 @@
+import { usd, withdrawable, CASH_OUT_OPEN } from "../data/fiat-ledger";
 import type { ReactNode } from "react";
 import { fmtFiat } from "../data/economy";
 import { CORE, CORE_X1, CORE_Y1 } from "../data/core";
@@ -6,6 +7,8 @@ const amber = "#ffb347";
 const dim = "#6b5433";
 
 export type Status = {
+  /** ƒ taken in by source (EARNED, HOUSE, DEV TOKENS), for the real-money lines */
+  ledger?: { earned: number; house: number; devTokens: number };
   stamina: number; // quarter hearts
   cash: number;
   bank: number;
@@ -119,13 +122,21 @@ export function StatusBoard({ s, compact }: { s: Status; compact?: boolean }) {
   return (
     <div data-testid="status-board" className="font-mono">
       <Group title="MONEY">
-        <Row testId="status-cash" label="CASH" value={`ƒ${fmtFiat(s.cash)}`} />
-        <Row testId="status-bank" label="SAVINGS" value={`ƒ${fmtFiat(s.bank)}`} />
+        <Row testId="status-cash" label="CASH" value={<>ƒ{fmtFiat(s.cash)} <span style={{ color: "#7ee2a0" }}>{usd(s.cash)}</span></>} />
+        <Row testId="status-bank" label="SAVINGS" value={<>ƒ{fmtFiat(s.bank)} <span style={{ color: "#7ee2a0" }}>{usd(s.bank)}</span></>} />
         <Row testId="status-gold" label="GOLD" value={`${(s.goldOz ?? 0).toFixed(2)} OZ`} />
-        <Row testId="status-worth" label="NET WORTH" value={`ƒ${fmtFiat(s.netWorth)}`} tone={worthTone} />
+        <Row testId="status-worth" label="NET WORTH" value={<>ƒ{fmtFiat(s.netWorth)} <span style={{ color: "#7ee2a0" }}>{usd(s.netWorth)}</span></>} tone={worthTone} />
         <Row testId="status-debt" label="DEBT" value={s.debt > 0 ? `ƒ${fmtFiat(s.debt)}` : "NONE"} tone={s.debt > 0 ? "#ff5fa2" : "#8a7350"} />
         <Row testId="status-credit" label="CREDIT SCORE" value={String(credit)} tone={creditTone} />
       </Group>
+      {!compact && (
+        <Group title="REAL MONEY · ƒ1,000 = $1">
+          <Row testId="status-dev-in" label="DEV TOKENS IN" value={<>ƒ{fmtFiat(s.ledger?.devTokens ?? 0)} <span style={{ color: "#7ee2a0" }}>{usd(s.ledger?.devTokens ?? 0)}</span></>} />
+          <Row testId="status-withdrawable" label="WITHDRAWABLE" value={(() => { const w = withdrawable({ earned: 0, house: 0, ...(s.ledger ?? {}), devTokens: s.ledger?.devTokens ?? 0 }, Math.max(0, s.cash + s.bank)); return <>ƒ{fmtFiat(w)} <span style={{ color: "#7ee2a0" }}>{usd(w)}</span></>; })()} />
+          <Row testId="status-cashout" label="CASH-OUT" value={CASH_OUT_OPEN ? "OPEN" : "NOT OPEN YET"} tone="#8a7350" />
+          <div className="pt-1 text-[9px] leading-4" style={{ color: "#7a6646" }}>ONLY ƒ BOUGHT AS DEV TOKENS CAN LEAVE AS REAL MONEY. EARNED AND HOUSE ƒ STAY IN THE GAME.</div>
+        </Group>
+      )}
       <Group title="STANDING">
         <Row testId="status-org" label="COMPANY" value={s.org ?? "—"} />
         <Row testId="status-job" label="TITLE" value={s.job ?? "—"} />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SimSettings, PaintLevel } from "../settings";
-import { Icon, type Status } from "./TerminalLink";
+import { Icon, StatusBoard, type Status } from "./TerminalLink";
 import { BusinessPanel } from "./BusinessPanel";
 import { AsciiFrame } from "./AsciiFrame";
 import { STAT_LABEL, type StatKey } from "../data/stats";
@@ -28,7 +28,7 @@ type Props = {
 };
 
 const amber = "#ffb347";
-type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals";
+type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals" | "money";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
 export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, influence, report, onReport, deals, dealPeople, dealOffers, onOffer, onDeal }: Props & { influence?: { score: number; tier: string; next: number | null; parts: Array<{ label: string; points: number }> }; deals?: Deal[]; dealPeople?: Array<{ id: string; name: string }>; dealOffers?: string[]; onOffer?: (to: string, which: number) => void; onDeal?: (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim") => void; standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
@@ -43,7 +43,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
   return (
     <div data-testid="panel-sim-menu" className="absolute inset-0 z-30" style={{ color: amber }} onClick={onResume}>
       {/* drops down under the terminal button like the fiat board; everything left-justified */}
-      <AsciiFrame modal title="TERMINAL LINK" className="absolute right-3 max-h-[80vh] w-[min(260px,calc(100vw-24px))] space-y-2 overflow-y-auto text-left sm:right-6" style={{ top: 62 }}>
+      <AsciiFrame modal title="TERMINAL LINK" className="absolute right-3 max-h-[80vh] w-[min(340px,calc(100vw-24px))] space-y-2 overflow-y-auto text-left sm:right-6" style={{ top: 62 }}>
         <div onClick={(e) => e.stopPropagation()} className="space-y-2">
         <div className="flex items-center justify-start gap-2 font-mono" aria-label="Terminal link">
           <span className="flex items-center gap-2">{Icon.link}</span>
@@ -130,11 +130,17 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
             <button type="button" className={btn} style={dark} onClick={() => setView("main")}>BACK</button>
           </div>
         )}
+        {view === "money" && (
+          <div data-testid="panel-money" className="space-y-2">
+            <StatusBoard s={status} />
+          </div>
+        )}
         {view === "main" && (
           <>
             <Portfolio org={org} job={status.job} hasPablo={hasPablo} property={property ?? null} />
             <div className="grid gap-1.5 pt-1">
               <button type="button" data-testid="button-menu-resume" className={btn} style={dark} onClick={onResume}>{Icon.play}<span>BACK TO WORK</span></button>
+              <button type="button" data-testid="button-menu-money" className={btn} style={dark} onClick={() => setView("money")}>{Icon.coin}<span>MONEY · IN DOLLARS</span></button>
               <button type="button" data-testid="button-menu-inventory" className={btn} style={dark} onClick={onInventory}>{Icon.case}<span>INVENTORY (I)</span></button>
               <button type="button" data-testid="button-menu-body" className={btn} style={dark} onClick={onBody}>{Icon.people}<span>BODY &amp; STATS</span></button>
               <button type="button" data-testid="button-menu-skills" className={btn} style={dark} onClick={() => setView("skills")}>{Icon.org}<span>SKILL CABINET</span></button>

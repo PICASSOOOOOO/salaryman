@@ -600,7 +600,7 @@ export function LobbyHud({
           <span aria-hidden="true" className="text-[10px]">{fiatOpen ? "▲" : "▼"}</span>
         </button>
         {fiatOpen && (
-          <div data-testid="panel-fiat" role="button" tabIndex={0} onClick={() => setFiatOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setFiatOpen(false); }} className="pointer-events-auto mt-1" style={{ width: 196 }}>
+          <div data-testid="panel-fiat" role="button" tabIndex={0} onClick={() => setFiatOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setFiatOpen(false); }} className="pointer-events-auto mt-1" style={{ width: 268 }}>
             <AsciiFrame>
               <StatusBoard compact s={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: netWorthFiat, time: timeLabel, floor: currentFloorId, org: orgName ?? null, job: jobTitle ?? null, voucherDays: voucherDays ?? null, ...identity }} />
             </AsciiFrame>

@@ -42,3 +42,14 @@ export type MoneyReport = { realMoney: { fiat: number; usd: number; buyers: numb
 export async function moneyReport(): Promise<MoneyReport | null> {
   try { const r = await fetch(`${base()}api/sim/world/money-report`, { credentials: "include" }); return r.ok ? ((await r.json()) as MoneyReport) : null; } catch { return null; }
 }
+
+/** what ƒ is worth in real dollars: the same rate dev tokens are bought at (ƒ1,000 for $1, `FIAT_PER_USD` in the app) */
+export const FIAT_PER_USD = 1_000;
+export const usd = (fiat: number): string => {
+  const d = fiat / FIAT_PER_USD;
+  return `$${d.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+/** real money you could take out: only ƒ that came in as dev tokens, never house or earned ƒ, and never more than you hold.
+ *  Cash-out itself is not open yet (it needs the owner's go-ahead: payouts touch billing). */
+export const withdrawable = (l: FiatLedger, held: number): number => Math.max(0, Math.min(l.devTokens, held));
+export const CASH_OUT_OPEN = false;
