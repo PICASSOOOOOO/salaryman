@@ -4361,5 +4361,13 @@
     "changes": [
       "SALARYMAN: stations, tapes, CDs and devices of different quality; stereo system"
     ]
+  },
+  {
+    "version": "v55.5",
+    "date": "2026-12-18",
+    "commitHash": "ab59a0f8f35d7d3ed99e87ee20133ce67a89f932",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

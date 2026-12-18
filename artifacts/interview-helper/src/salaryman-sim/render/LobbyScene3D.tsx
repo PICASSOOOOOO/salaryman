@@ -1563,7 +1563,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       return r;
     };
 
-    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk") => {
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0) => {
       const tl = r.group.userData.tail as THREE.Object3D | undefined;
       if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;
       // each gait has its own stride (tiles per full two-step cycle) and swing: the legs move with the ground covered,
@@ -1589,10 +1589,14 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const sitting = pose === "sit";
       // knocked down: flat on the floor; hurt: a flinch back
       const tipTo = pose === "down" ? -Math.PI / 2 : 0;
+      r.group.rotation.order = "YXZ"; // the tumble turns about the body's own side-to-side axis, whichever way it faces
       r.group.rotation.x += (tipTo - r.group.rotation.x) * Math.min(1, dt * 8);
+      // a dodge roll (Dec 18): one full forward tumble, tucked low, the body lifted off the floor at the middle of it
+      if (rollT > 0 && rollT < 1) r.group.rotation.x = -Math.PI * 2 * rollT;
+      else if (Math.abs(r.group.rotation.x) > Math.PI) r.group.rotation.x = 0;
       if (pose === "down") { r.group.position.y = 0.25; return; }
       if (pose === "hurt") { r.torso.rotation.x = -0.45; r.head.rotation.x = -0.3; }
-      const kneeling = pose === "kneel";
+      const kneeling = pose === "kneel" || (rollT > 0 && rollT < 1);
       const p = r.group.position;
       // distance on the floor only: a tired slump or a sneak crouch lowers the body, and counting that height kept
       // people "arriving" forever, legs walking in place while they stood still
@@ -1899,7 +1903,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       };
       seatTurn(rigFor(p.player, true), p.player);
       for (const n of p.npcs ?? []) seatTurn(rigFor(n, false), n);
-      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait, p.player.roll ?? 0);
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);

@@ -276,13 +276,15 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
       entity.wasMoving = false;
       entity.running = false;
       entity.sneaking = false;
-      entity.moveCooldown = 0;
+      // NPCs keep what is left of their stride when they hesitate for a tick (a path recompute, a door), so they never
+      // take a quick double step; the player's next press answers at once
+      if (entity.kind === "player") entity.moveCooldown = 0;
       if (entity.activity === "walking") entity.activity = "idle";
       continue;
     }
     const firstPress = !entity.wasMoving;
     entity.wasMoving = true;
-    if (!firstPress && entity.moveCooldown > 0) continue;
+    if ((!firstPress || entity.kind !== "player") && entity.moveCooldown > 0) continue;
     // strafing keeps your facing (hold Z)
     if (!move.strafe) entity.facing = faceToward(move.dx, move.dy, entity.facing);
     entity.running = move.run && entity.pose !== "sit";

@@ -18,6 +18,8 @@ export type LobbyActorPosition = LobbyPoint & {
   gait?: "walk" | "jog" | "tired";
   /** 0 on the ground, 0..1 through a hop. */
   hop?: number;
+  /** 0 to 1 through a dodge roll (0 when not rolling). */
+  roll?: number;
   /** Ticks left in a knock (0 = none). */
   knock?: number;
   fight?: number;
