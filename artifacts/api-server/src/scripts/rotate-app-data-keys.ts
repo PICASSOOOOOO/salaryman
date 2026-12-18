@@ -243,7 +243,7 @@ async function rotateLegacyUserMemory(activeKeyId: string, batchSize: number) {
 function socialCredentialsStaleSql(activeKeyParam: string) {
   const credentials = quoteIdentifier("credentials");
   const data = `(${credentials} ->> 'data')`;
-  return `(${credentials} IS NOT NULL AND jsonb_typeof(${credentials}) = 'object' AND jsonb_object_length(${credentials}) > 0 AND NOT (${credentials} ->> '__socialCredentials' = 'v2' AND ${data} ~ '${ENVELOPE_PATTERN}' AND split_part(${data}, ':', 3) = ${activeKeyParam}))`;
+  return `(${credentials} IS NOT NULL AND jsonb_typeof(${credentials}) = 'object' AND ${credentials} <> '{}'::jsonb AND NOT (${credentials} ->> '__socialCredentials' = 'v2' AND ${data} ~ '${ENVELOPE_PATTERN}' AND split_part(${data}, ':', 3) = ${activeKeyParam}))`;
 }
 
 async function rotateLegacySocialCredentials(activeKeyId: string, batchSize: number) {
@@ -340,7 +340,7 @@ function platformCredentialsStaleSql(activeKeyParam: string) {
   const config = quoteIdentifier("config");
   const credentials = `(${config} -> 'credentials')`;
   const data = `(${credentials} ->> 'data')`;
-  return `(${config} IS NOT NULL AND ${config} ? 'credentials' AND jsonb_typeof(${credentials}) = 'object' AND jsonb_object_length(${credentials}) > 0 AND NOT (${credentials} ->> '__platformCredentials' = 'v2' AND ${data} ~ '${ENVELOPE_PATTERN}' AND split_part(${data}, ':', 3) = ${activeKeyParam}))`;
+  return `(${config} IS NOT NULL AND ${config} ? 'credentials' AND jsonb_typeof(${credentials}) = 'object' AND ${credentials} <> '{}'::jsonb AND NOT (${credentials} ->> '__platformCredentials' = 'v2' AND ${data} ~ '${ENVELOPE_PATTERN}' AND split_part(${data}, ':', 3) = ${activeKeyParam}))`;
 }
 
 async function rotateLegacyPlatformCredentials(activeKeyId: string, batchSize: number) {

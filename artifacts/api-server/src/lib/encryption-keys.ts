@@ -5,8 +5,8 @@ import { createHmac } from "crypto";
  *
  * A configured helper key takes precedence. If it is absent, callers keep using
  * the existing APP_DATA_ENCRYPTION_KEYRING format so Render deployments do not
- * need new secrets to remain compatible. SESSION_SECRET is read-only legacy
- * decryption support and is never used for new encryption.
+ * need new secrets to remain compatible. SESSION_SECRET is never used to encrypt
+ * or decrypt stored data.
  */
 export const ENCRYPTION_KEY_ENV = {
   bot: "BOT_ENCRYPTION_KEY",
@@ -52,19 +52,16 @@ export function requireEncryptionKey(envName: EncryptionKeyEnv, label: string): 
 }
 
 /**
- * Keys to try when decrypting dedicated-format data. The legacy SESSION_SECRET
- * key is included only to read older ciphertext. App-data envelopes are handled
- * by app-data crypto and retain key IDs for rotation.
+ * Keys to try when decrypting dedicated-format data. Post-quantum plan step 3 is
+ * complete: SESSION_SECRET is no longer read here (live held no data in the old
+ * format, Dec 18, 2026), so one leaked session secret exposes no stored credential.
+ * App-data envelopes are handled by app-data crypto and keep key IDs for rotation.
  */
 export function decryptionKeys(envName: EncryptionKeyEnv, label: string): DecryptionKey[] {
   const ownSecret = configuredSecret(envName);
   const keys: DecryptionKey[] = ownSecret
     ? [{ key: deriveKey(ownSecret, label), legacy: false }]
     : [];
-  const legacySecret = process.env.SESSION_SECRET;
-  if (legacySecret && legacySecret !== ownSecret) {
-    keys.push({ key: deriveKey(legacySecret, label), legacy: true });
-  }
   if (keys.length === 0 && !process.env.APP_DATA_ENCRYPTION_KEYRING?.trim()) {
     throw new MissingEncryptionKeyError(envName);
   }

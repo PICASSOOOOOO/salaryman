@@ -1,7 +1,7 @@
 # Post-quantum security plan
 
-Status: **in progress.** Audit of `ptu` at commit `87269c8f`, 2026-12-11.
-Step 3 is done in code (v24.7) except the one-off migration script; step 4 has its
+Status: **in progress.** Audit of `ptu` at commit `87269c8f`, 2026-12-11. Step 1 check script added 2026-12-15 (`pnpm --filter @workspace/scripts check-pq-tls`).
+Step 3 is done (Dec 18, 2026); step 4 has its
 `bot-crypto` version marker. Steps 1 and 2 have not started.
 Owner priority: #1 in `CLAUDE.md` — this work comes before all other work.
 
@@ -105,8 +105,15 @@ with their own key, and the server refuses to start without the keys.
   going down. Switch this to a hard failure once every deployment has its keys.
 - Done: tests in `lib/encryption-keys.test.ts`, `lib/bot-crypto.test.ts`, and the
   org-records and social-credentials tests.
-- To do: set the three keys on both deployments, then run a one-off script that
-  re-encrypts every flagged row, then remove the legacy read path.
+- Done (Dec 18, 2026, v25.5 live): the legacy read path is removed. `decryptionKeys`
+  no longer reads `SESSION_SECRET`. Live was checked first: every encrypted table
+  (bot credentials, broker connections, social, CRM sources, org and Vault protected
+  records, GitHub, bank and trading-provider credentials) held 0 rows in an old format,
+  so nothing needed re-encrypting. The test database could not be checked (it allows
+  no outside connections); any old test credentials there need reconnecting.
+- Fixed: `rotate-app-data-keys.ts` used `jsonb_object_length`, which Postgres does not
+  have; it now compares against `'{}'::jsonb`.
+- **Step 3 is done.** New data uses the app-data keyring (`app:v2`) or a dedicated key.
 
 ### Step 4 — Make stored encryption agile
 
