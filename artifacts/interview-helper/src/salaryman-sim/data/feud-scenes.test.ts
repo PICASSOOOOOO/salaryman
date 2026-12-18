@@ -25,3 +25,13 @@ describe("feuds you can see", () => {
     expect(s[0].lookout?.body.id).toBe(`life:${mate.id}`);
   });
 });
+
+import { escalationFor } from "./feud-scenes";
+describe("feud escalation", () => {
+  it("is rare and less likely with a lookout", () => {
+    let alone = 0, watched = 0;
+    for (let i = 0; i < 4000; i++) { if (escalationFor(`p${i}`, false)) alone++; if (escalationFor(`p${i}`, true)) watched++; }
+    expect(alone / 4000).toBeGreaterThan(0.15); expect(alone / 4000).toBeLessThan(0.35);
+    expect(watched).toBeLessThan(alone);
+  });
+});

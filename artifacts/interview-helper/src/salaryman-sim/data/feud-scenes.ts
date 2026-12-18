@@ -17,7 +17,20 @@ const OPEN_GRUDGE = ["You think I forgot?", "You owe me. Don't pretend.", "I kno
 const REPLY = ["Back off.", "Say that again.", "Not here. Not now.", "You want to do this? Here?", "Keep walking."];
 const STEP_IN = ["Hey! Break it up.", "Not in here. Both of you.", "Leave it. Walk away.", "Enough. Security's right there."];
 
-export type Scene = { a: Body; b: Body; first: string; second: string; lookout?: { body: Body; line: string } };
+/** Now and then words aren't enough (user, Dec 19: feud incidents played out on the floor): a shove, a swing, or a
+ * swing that puts someone down. Rare and the same for everyone (from the pair and the hour); a lookout nearby makes
+ * it less likely to go that far. */
+export type Escalation = "shove" | "swing" | "down";
+export const escalationFor = (slot: string, lookout: boolean): Escalation | undefined => {
+  let h = 0; for (const c of `${slot}:x`) h = (h * 31 + c.charCodeAt(0)) | 0;
+  const r = (Math.abs(h) % 1000) / 1000;
+  const scale = lookout ? 0.5 : 1;
+  if (r < 0.04 * scale) return "down";
+  if (r < 0.12 * scale) return "swing";
+  if (r < 0.25 * scale) return "shove";
+  return undefined;
+};
+export type Scene = { a: Body; b: Body; first: string; second: string; lookout?: { body: Body; line: string }; escalate?: Escalation };
 
 /** Enemies or grudge holders close enough to start something, with their lines and anyone who steps in. */
 export function feudScenes(bodies: Iterable<Body>, now: number, last: Map<string, number>, grudges: ReadonlyMap<string, ReadonlyMap<string, number>>): Scene[] {
@@ -40,7 +53,8 @@ export function feudScenes(bodies: Iterable<Body>, now: number, last: Map<string
     const vu = unitOf.get(rid(b.id));
     const look = all.find((e) => e.id !== a.id && e.id !== b.id && Math.abs(e.x - b.x) <= 8 && Math.abs(e.y - b.y) <= 8
       && (unitOf.get(rid(e.id)) === vu || ["friend", "family"].includes(tieBetween(rid(e.id), rid(b.id)) ?? "")));
-    out.push({ a, b, first: pick(grudge ? OPEN_GRUDGE : OPEN_ENEMY, slot), second: pick(REPLY, `${slot}:r`), ...(look ? { lookout: { body: look, line: pick(STEP_IN, `${slot}:l`) } } : {}) });
+    const escalate = escalationFor(slot, !!look);
+    out.push({ a, b, first: pick(grudge ? OPEN_GRUDGE : OPEN_ENEMY, slot), second: pick(REPLY, `${slot}:r`), ...(look ? { lookout: { body: look, line: pick(STEP_IN, `${slot}:l`) } } : {}), ...(escalate ? { escalate } : {}) });
   }
   return out;
 }

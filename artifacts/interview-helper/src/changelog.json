@@ -5123,5 +5123,13 @@
     "changes": [
       "Sim: controls and radar step aside while a panel is open (no collisions)"
     ]
+  },
+  {
+    "version": "v65.0",
+    "date": "2026-12-18",
+    "commitHash": "b70e8b635ff99ab34ff5a6c5b6f210bb477e56c7",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

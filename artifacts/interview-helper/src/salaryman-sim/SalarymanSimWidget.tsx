@@ -2272,6 +2272,18 @@ function SalarymanSimWorld() {
               if (near(c.a)) murmur(c.first, voiceFor(c.a.id), moodFor("mad"));
               const b = c.b, second = c.second, look = c.lookout;
               window.setTimeout(() => { sayOver(b.id, second, 3500); if (near(b)) murmur(second, voiceFor(b.id), moodFor("mad")); }, 3000);
+              // sometimes it goes physical: a shove (they flinch back), a swing that lands, or one that puts them down
+              if (c.escalate) {
+                const a = c.a, kind = c.escalate;
+                window.setTimeout(() => {
+                  if ((a as any).dead || (b as any).dead) return;
+                  (a as any).punchTicks = 36; (a as any).fightTicks = Math.max((a as any).fightTicks ?? 0, 90);
+                  (b as any).hurtTicks = 18;
+                  if (kind === "down") { (b as any).downTicks = 60 * 12; (b as any).pauseTicks = 60 * 12; }
+                  if (near(a)) { sfx.hit(); if (kind !== "shove") murmur(kind === "down" ? "Ugh!" : "Hey!", voiceFor(b.id), moodFor("mad")); }
+                  if (kind === "down") sayOver(b.id, "…", 2500);
+                }, 4600);
+              }
               if (look) window.setTimeout(() => {
                 (look.body as any).facing = face(look.body, b); (look.body as any).pauseTicks = Math.max((look.body as any).pauseTicks ?? 0, 120);
                 sayOver(look.body.id, look.line, 3500); if (near(look.body)) murmur(look.line, voiceFor(look.body.id), moodFor("neutral"));
