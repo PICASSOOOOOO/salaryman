@@ -6,6 +6,8 @@ import { floorFurnishing } from "./furnishing";
 import { SIZE, X, Y } from "./plate-cuts";
 import { blockName, householdsOn, type Household } from "./households";
 import { CORNER_STORE } from "./jobless-fates";
+import { catalogItem } from "./build";
+import { tradeFor } from "./trades";
 
 /**
  * Floors 02-07 of Shadow Tower, generated from the tower roster in shadow-tower.ts
@@ -361,11 +363,37 @@ function backOfHouse(u: UnitGeom, door: [number, number]) {
   if (horizontalDoor(u)) return iy > 0 ? { x0: u.x0, x1: u.x1, y0: door[1] + 1, y1: u.y1 } : { x0: u.x0, x1: u.x1, y0: u.y0, y1: door[1] - 1 };
   return ix > 0 ? { x0: door[0] + 1, x1: u.x1, y0: u.y0, y1: u.y1 } : { x0: u.x0, x1: door[0] - 1, y0: u.y0, y1: u.y1 };
 }
+/**
+ * Floor models (user, Dec 18: "all items should go to their respective stores for sale; floor model units for all items
+ * displayed but not able to be used at the stores, except arcade cabinet games"): one of every piece a shop ships stands
+ * on its sales floor, in rows either side of the aisle from the door to the counter. Look, don't touch: no interaction,
+ * just a FLOOR MODEL plate on walk-up. The arcade cabinet is the exception: it takes a coin and plays.
+ */
+export const ARCADE_PLAY_FIAT = 5;
+export function floorModelProps(u: UnitGeom, id: string, name: string): SimProp[] {
+  const pieces = tradeFor(name).stock.filter((s) => s.use?.startsWith("ship:")).map((s) => ({ name: s.name, item: catalogItem(s.use!.slice(5)) })).filter((p) => p.item);
+  if (!pieces.length) return [];
+  const [ix, iy] = inward(u);
+  const hz = horizontalDoor(u);
+  const at = (a: number, d: number): [number, number] => (hz ? [a, u.doorY + iy * d] : [u.doorX + ix * d, a]);
+  const lo = hz ? u.x0 : u.y0, hi = hz ? u.x1 : u.y1, mid = hz ? u.doorX : u.doorY;
+  const spots: Array<[number, number]> = [];
+  for (const d of [3, 6]) for (let a = lo + 1; a <= hi - 1; a += 2) if (Math.abs(a - mid) > 3) spots.push(at(a, d));
+  const face = hz ? (iy > 0 ? "n" : "s") : (ix > 0 ? "w" : "e");
+  return pieces.slice(0, spots.length).map((p, k): SimProp => {
+    const it = p.item!;
+    const [x, y] = spots[k];
+    const sprite = /^(atm|vending|payphone)/.test(it.sprite) ? `${it.sprite}-${face}` : it.sprite;
+    const arcade = it.type === "arcade";
+    return { id: `floormodel-${id}-${k}`, kind: it.kind, sprite, x, y, solid: it.solid, plate: arcade ? `ARCADE · ƒ${ARCADE_PLAY_FIAT} A PLAY` : `FLOOR MODEL · ${p.name}`, ...(arcade ? { interaction: "arcade" as const } : {}) };
+  });
+}
 /** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */
 export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
   if (name === CLINIC_NAME) return clinicProps(u, id);
   const f = shopFit(u, name);
   return [
+    ...floorModelProps(u, id, name),
     ...f.counter.map(([x, y], k): SimProp => ({ id: `countertop-${id}-${k}`, kind: "counter", sprite: "countertop", x, y, solid: true })),
     ...f.stools.map(([x, y], k): SimProp => ({ id: `stool-${id}-${k}`, kind: "seating", sprite: "stool", x, y, solid: true })),
     ...f.doors.map(([x, y], k): SimProp => ({ id: k === 1 ? `staffdoor-${id}` : `staffdoor-${id}-${k}`, kind: "glass-door", sprite: horizontalDoor(u) ? "staff-door-h" : "staff-door-v", x, y, solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: `staff:${id}`, exitRect: backOfHouse(u, f.door) } })),

@@ -22,3 +22,15 @@ describe("terminal models", () => {
     expect(g.upgrade.every((u) => u.piece !== "terminal" || g.upgrade.length > 1)).toBe(true);
   });
 });
+
+import { floorModelProps, unitGeom, PLATE } from "./tower-floors";
+describe("floor models", () => {
+  it("stand in the shop, look-only, and the arcade cabinet plays", () => {
+    const u = unitGeom(0, PLATE.lobbyEdges);
+    const ps = floorModelProps(u, "electronics", "Electronics");
+    expect(ps.length).toBeGreaterThan(5);
+    expect(ps.filter((p) => p.interaction).every((p) => p.interaction === "arcade")).toBe(true);
+    expect(ps.some((p) => p.interaction === "arcade")).toBe(true);
+    expect(ps.every((p) => p.plate)).toBe(true);
+  });
+});

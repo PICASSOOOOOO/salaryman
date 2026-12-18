@@ -143,6 +143,8 @@ import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, poisonBody
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermModel } from "./data/terminals";
 import { TerminalScreen } from "./ui/TerminalScreen";
+import { ArcadeGame } from "./ui/ArcadeGame";
+import { ARCADE_PLAY_FIAT } from "./data/tower-floors";
 
 const PLAYER_ID = "player-local";
 const OFFICE_LOCKS = ["none", "pin", "keycard", "fingerprint", "face"] as const;
@@ -1136,6 +1138,7 @@ function SalarymanSimWorld() {
   const [menuOpen, setMenuOpen] = useState(false);
   // sitting at a terminal (data/terminals.ts): the model you are at, and which TERMINAL LINK view a terminal app opened
   const [term, setTerm] = useState<TermModel | null>(null);
+  const [arcadeOn, setArcadeOn] = useState(false);
   const [menuView, setMenuView] = useState<"standing" | "deals" | "money" | "skills" | undefined>(undefined);
   const [termCal, setTermCal] = useState<Array<{ title: string; at: string }>>([]);
   /** the best terminal within reach of you, for its work perks */
@@ -1932,6 +1935,9 @@ function SalarymanSimWorld() {
               setPanel({ type: "lift", title: "SERVICE ELEVATOR" });
             } else if (target?.interaction === "lift") {
               // the elevator board shows by itself at the top of the screen when you are by the banks; nothing to open
+            } else if (target?.interaction === "arcade") {
+              // the one floor model you can use (user, Dec 18): a coin, one game
+              if (spendRef.current?.(atMarket(ARCADE_PLAY_FIAT))) { sfx.coin(); setArcadeOn(true); } else { sfx.deny(); flash("NO COIN"); }
             } else if (target?.interaction === "terminal") {
               const m = modelBySprite(target.sprite);
               if (m) { sfx.click(); ambience.oneShot("typing", 0.6); setTerm(m); }
@@ -2460,6 +2466,7 @@ function SalarymanSimWorld() {
     return () => window.clearInterval(t);
   }, []);
   /** Pay for something: cash first; if cash is short, the Banco Ombra card covers it (up to its limit). */
+  const spendRef = useRef<((price: number) => boolean) | null>(null);
   const spend = useCallback((price: number): boolean => {
     if (moneyRef.current.cash >= price) { setCashFiat((v) => v - price); return true; }
     // most places take debit (user, Dec 18): short on cash, it comes straight out of the Banco Ombra account
@@ -2473,6 +2480,7 @@ function SalarymanSimWorld() {
     sfx.deny(); flash(card ? "CARD LIMIT REACHED · NOT ENOUGH IN CASH OR THE BANK" : "NOT ENOUGH IN CASH OR THE BANK");
     return false;
   }, [flash]);
+  spendRef.current = spend;
   const takeLoan = useCallback((amount: number, term: number, items: string[]) => {
     if (atWar(standingRef.current.suits)) { sfx.deny(); flash("BANCO OMBRA DOES NOT LEND TO VIOLENT COMPETITORS"); return; }
     if (planRef.current) { sfx.deny(); flash("ONE LOAN OR PLAN AT A TIME"); return; }
@@ -4537,6 +4545,7 @@ function SalarymanSimWorld() {
       )}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
+      {arcadeOn && <ArcadeGame onClose={() => setArcadeOn(false)} onScore={(sc) => { const xp = Math.min(30, Math.round(sc / 10)); if (xp > 0) { setXp((x) => x + xp); flash(`COIN RUSH · ${sc} · +${xp} XP`); } }} />}
       {term && <TerminalScreen model={term}
         info={{ cash: cashFiat, bank: bankFiat, debt: debtFiat, hearts: `${Math.floor(stamina / 4)} / ${Math.floor(capacityQuarters(lvl.level) / 4)}`, time: clock, floor: floorId ?? "", org: employment?.orgName ?? null, job: employment?.title ?? null, level: lvl.level, credit: creditScore, btcFiat: macro(Date.now()).btcFiat, priceIndex: macro(Date.now()).priceIndex }}
         messages={errands.map((e) => ({ title: e.title, shop: e.shop, read: e.read }))} calendar={termCal} onAsk={askPablo}

@@ -4739,5 +4739,13 @@
     "changes": [
       "SALARYMAN: ATOMIC ANNIVERSARY and black-market LOW CITY EDITION terminals"
     ]
+  },
+  {
+    "version": "v60.2",
+    "date": "2026-12-18",
+    "commitHash": "3ce93f3845c54181f3b226be3839aeff92b39f87",
+    "changes": [
+      "SALARYMAN: CEO office, three rooms wide with meeting table, bar, sofa set"
+    ]
   }
 ]
