@@ -25,7 +25,7 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
   { let d = ((heading - turnRef.current) % 360 + 540) % 360 - 180; turnRef.current += d; }
   const turn = turnRef.current;
   const showTower = mode !== "radar";
-  const size = expanded ? (phone ? 220 : 250) : phone ? 112 : 124;
+  const size = expanded && !phone ? 250 : phone ? 112 : 124; // phones keep the radar small; the building map stacks above it
   // tap the radar to switch between two zooms: close (the rooms around you) and wide (most of the floor)
   const [wide, setWide] = useState(false);
   const range = expanded ? 110 : wide ? 90 : 34; // tiles from the center to the ring
@@ -37,12 +37,12 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
   const gold = "#ffb347";
   const frame = { background: "#000", border: `2px solid ${gold}`, boxShadow: "0 0 12px rgba(0,0,0,.8)" } as const;
   return (
-    <div data-testid="panel-radar" data-ui-panel="" className="pointer-events-auto absolute left-3 z-10 flex items-end gap-2" style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }}>
+    <div data-testid="panel-radar" data-ui-panel="" className="pointer-events-auto absolute left-3 z-10 flex items-end gap-2" style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", ...(phone ? { flexDirection: "column", alignItems: "flex-start" } : {}) }}>
       {showTower && tower && (
-        <div role="button" tabIndex={0} aria-label="Building map: tap to switch views" onClick={cycle} style={{ ...frame, borderRadius: 12, padding: "6px 10px", cursor: "pointer", height: size, boxSizing: "border-box", display: "flex", alignItems: "center", overflow: "hidden" }}>{tower}</div>
+        <div role="button" tabIndex={0} aria-label="Building map: tap to switch views" onClick={cycle} style={{ ...frame, borderRadius: 12, padding: "6px 10px", cursor: "pointer", height: phone ? 200 : size, boxSizing: "border-box", display: "flex", alignItems: "center", overflow: "hidden" }}>{tower}</div>
       )}
       {showRadar && (
-        <div role="button" tabIndex={0} aria-label="Floor plan: tap to zoom" onClick={() => setWide((v) => !v)} style={{ ...frame, width: size, height: size, boxSizing: "border-box", borderRadius: "50%", overflow: "hidden", cursor: "pointer" }}>
+        <div role="button" tabIndex={0} aria-label="Floor plan: tap to zoom" onClick={() => { if (!phone) { setWide((v) => !v); return; } /* phones: close → wide → building map above → close (user, Dec 19: "no vertical building map option on mobile") */ if (mode === "radar" && !wide) setWide(true); else if (mode === "radar") { setWide(false); setMode("both"); } else setMode("radar"); }} style={{ ...frame, width: size, height: size, boxSizing: "border-box", borderRadius: "50%", overflow: "hidden", cursor: "pointer" }}>
           <svg viewBox={`0 0 ${size} ${size}`} width={size - 4} height={size - 4} aria-hidden="true" style={{ display: "block" }}>
             <rect width={size} height={size} fill="#000" />
             <defs>

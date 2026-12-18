@@ -5115,5 +5115,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v64.9",
+    "date": "2026-12-18",
+    "commitHash": "127c8a23a29b19c5f75fea0d0773b25311e44281",
+    "changes": [
+      "Sim: controls and radar step aside while a panel is open (no collisions)"
+    ]
   }
 ]

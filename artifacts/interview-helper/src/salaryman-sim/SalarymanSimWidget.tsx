@@ -4252,7 +4252,18 @@ function SalarymanSimWorld() {
       keep.forEach((h, i) => {
         const id = `hire:${h.rosterId}`;
         const here = onShift(new Date(now).getHours());
-        if (!here) { w.entities.delete(id); return; }
+        if (!here) {
+          w.entities.delete(id);
+          // off shift (8 PM to 8 AM): say so once a night when you are in the office, so an empty desk isn't a mystery
+          // (user, Dec 19: "still no secretary" at 2 AM)
+          const me = w.entities.get(PLAYER_ID);
+          const night = Math.floor(now / 3_600_000 / 12);
+          if (h.role === "RECEPTIONIST" && me && offShiftToldRef.current !== night && me.x >= f.rect.x0 && me.x <= f.rect.x1 && me.y >= f.rect.y0 && me.y <= f.rect.y1) {
+            offShiftToldRef.current = night;
+            flash(`${h.name.toUpperCase()} IS OFF FOR THE NIGHT · BACK AT YOUR FRONT DESK AT 8 AM`);
+          }
+          return;
+        }
         const existing = w.entities.get(id);
         // the receptionist works the front desk like a real office: seated at her terminal, facing the door
         const atDesk = h.role === "RECEPTIONIST" && !!fd;
@@ -4389,6 +4400,7 @@ function SalarymanSimWorld() {
   };
   // SUITE SETTINGS (user, Dec 18): private, from inside the suite; ready-made floor plans a crew builds over hours
   const [suiteOpen, setSuiteOpen] = useState(false);
+  const offShiftToldRef = useRef(-1);
   const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
