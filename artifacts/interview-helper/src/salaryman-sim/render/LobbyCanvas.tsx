@@ -22,6 +22,8 @@ export type LobbyActorPosition = LobbyPoint & {
   roll?: number;
   /** riding a scooter: its colour (mint, rosso, nero) */
   ride?: string;
+  /** carrying a crate in both arms (the moving crew) */
+  crate?: boolean;
   /** Ticks left in a knock (0 = none). */
   knock?: number;
   fight?: number;

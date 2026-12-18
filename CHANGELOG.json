@@ -5027,5 +5027,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v63.8",
+    "date": "2026-12-18",
+    "commitHash": "3eaec01313e7c676fe36308ababc77750ec5087c",
+    "changes": [
+      "Sim: elevator crew: faulted call panels to reset for ƒ off a sentence or debt"
+    ]
   }
 ]

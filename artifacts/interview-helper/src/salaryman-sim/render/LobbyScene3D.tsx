@@ -2276,6 +2276,25 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       seatTurn(rigFor(p.player, true), p.player);
       for (const n of p.npcs ?? []) seatTurn(rigFor(n, false), n);
       animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait, p.player.roll ?? 0, p.player.ride);
+      {
+        // the moving crew: a crate held out in front in both arms, elbows bent, carried at chest height
+        const pr = rigFor(p.player, true);
+        let crate = pr.group.userData.crate as THREE.Object3D | undefined;
+        if (!crate && p.player.crate) {
+          const c = new THREE.Group();
+          c.add(box(0.62, 0.42, 0.46, mat(0x8a6a3a)));
+          for (const dx of [-0.25, 0.25]) { const slat = box(0.04, 0.44, 0.48, mat(0x5a4222)); slat.position.x = dx; c.add(slat); }
+          const label = box(0.3, 0.16, 0.01, mat(0xf2efe4, 0x2a2a20, 0.3)); label.position.set(0, 0.2, 0.235); c.add(label);
+          c.position.set(0, 0.95, 0.42);
+          pr.group.add(c); shade(c); crate = c; pr.group.userData.crate = c;
+        }
+        if (crate) crate.visible = !!p.player.crate && !p.player.ride;
+        if (p.player.crate && !p.player.ride) {
+          pr.armL.rotation.x = pr.armR.rotation.x = -0.75;
+          pr.elbowL.rotation.x = pr.elbowR.rotation.x = -0.9;
+          pr.armL.rotation.z = 0.18; pr.armR.rotation.z = -0.18;
+        }
+      }
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);
