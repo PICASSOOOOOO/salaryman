@@ -2862,8 +2862,8 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => {
       const w = worldRef.current;
       const me = w?.entities.get(PLAYER_ID);
-      if (!w || !me || !campsRef.current) return;
-      const near = [...w.props.values()].some((p) => p.sprite === "barrel-fire" && Math.hypot(p.x - me.x, p.y - me.y) <= FIRE_REACH);
+      if (!w || !me) return;
+      const near = [...w.props.values()].some((p) => (p.sprite === "barrel-fire" || p.sprite === "campfire") && Math.hypot(p.x - me.x, p.y - me.y) <= FIRE_REACH);
       if (!near || Date.now() - lastWarm < FIRE_WARMTH.seconds * 1000) return;
       lastWarm = Date.now();
       startRegen(FIRE_WARMTH);
@@ -3306,6 +3306,31 @@ function SalarymanSimWorld() {
     rushUntil.current = Date.now() + r.minutes * 60_000;
     window.setTimeout(() => { if (Date.now() >= rushUntil.current - 50) { const m2 = worldRef.current?.entities.get(PLAYER_ID); if (m2) m2.pace = 1; } }, r.minutes * 60_000);
   }, []);
+  // making a fire (user, Dec 18, the @ansenjeo clip): kneel, strike, the kindling catches, and a small fire burns on the
+  // ground in front of you with sparks rising and a warm pool of light; it warms you like a camp barrel and burns out
+  // after ten minutes. Security doesn't like open fires: one in sight puts it out.
+  const makeFireRef = useRef<(() => void) | null>(null);
+  makeFireRef.current = () => {
+    const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+    if (!w || !me) return;
+    const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[me.facing ?? "s"] ?? [0, 1];
+    const x = Math.round(me.x + d[0]), y = Math.round(me.y + d[1]);
+    if (!isWorldWalkable(w, x, y)) { sfx.deny(); flash("NO ROOM FOR A FIRE THERE · FACE OPEN FLOOR"); return; }
+    me.kneeling = true;
+    sfx.click(); flash("YOU KNEEL AND STRIKE A MATCH…");
+    window.setTimeout(() => sfx.click(), 900);
+    window.setTimeout(() => {
+      const w2 = worldRef.current, m2 = w2?.entities.get(PLAYER_ID);
+      if (m2) m2.kneeling = false;
+      if (!w2 || !isWorldWalkable(w2, x, y)) return;
+      const id = `campfire-${Date.now()}`;
+      w2.props.set(id, { id, kind: "fire", sprite: "campfire", x, y, solid: true });
+      sfx.rest(); flash("THE KINDLING CATCHES · A FIRE · STAY CLOSE TO WARM UP");
+      window.setTimeout(() => { if (worldRef.current?.props.delete(id)) flash("YOUR FIRE BURNS DOWN TO ASH"); }, 10 * 60_000);
+      const guard = [...w2.entities.values()].find((e) => e.npcRole === "security" && Math.hypot(e.x - x, e.y - y) <= 20);
+      if (guard) window.setTimeout(() => { if (worldRef.current?.props.delete(id)) { sfx.deny(); flash("SECURITY PUT YOUR FIRE OUT · NO OPEN FIRES IN THE TOWER"); } }, 15_000);
+    }, 3000);
+  };
   /** When you last bought at each shop: a customer drinks from that shop's cooler for free (data/water.ts). */
   const customerRef = useRef<Record<string, number>>({});
   /** Anything bought in a tower shop, used from a hand or the SUITCASE. Returns false if it is not a shop item with a use. */
@@ -3325,6 +3350,7 @@ function SalarymanSimWorld() {
       if (g && g.poison > 0 && Math.random() < g.poisonChance) { poisonBody(bodyRef.current, g.poison); window.setTimeout(() => flash(`YOUR STOMACH TURNS · ${g.label} · POISONED`), 2500); }
     } else if (kind === "xp") { setXp((x) => x + Number(arg)); sfx.coin(); flash(`${name} · +${arg} XP`); }
     else if (kind === "focus") { buffRef.current.focus = Math.max(Date.now(), buffRef.current.focus ?? 0) + Number(arg) * 60_000; flash(`${name} · FOCUS`); }
+    else if (kind === "fire") { makeFireRef.current?.(); }
     else if (kind === "drug") {
       // a short lift, then the crash; every dose builds the habit (data/drugs.ts)
       const d = drugByName(arg);

@@ -691,6 +691,17 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const flames = new THREE.Group(); flames.position.y = 1.0; g.add(flames);
     for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.12 + Math.random() * 0.1, 0.5 + Math.random() * 0.4, 7), mat(i % 2 ? 0xffb030 : 0xff5a1a, i % 2 ? 0xffb030 : 0xff5a1a, 3)); f.position.set((Math.random() - 0.5) * 0.4, 0.25, (Math.random() - 0.5) * 0.4); flames.add(f); }
     g.userData.flames = flames;
+  } else if (k === "campfire") {
+    // a fire made on the spot (user, Dec 18, the @ansenjeo clip: a small fire on the ground, sparks rising, a warm pool of
+    // light): a ring of stones, crossed logs, low flames that flicker, and sparks that climb and wink out
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), mat(0x4a4642)); st.position.set(Math.cos(a) * 0.36, 0.07, Math.sin(a) * 0.36); g.add(st); }
+    for (const r of [0.4, -0.4, 1.2]) { const log = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.62, 6), mat(0x5a3618)); log.rotation.z = Math.PI / 2; log.rotation.y = r; log.position.y = 0.09; g.add(log); }
+    const flames = new THREE.Group(); flames.position.y = 0.1; g.add(flames);
+    for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.09 + Math.random() * 0.06, 0.32 + Math.random() * 0.22, 7), mat(i % 2 ? 0xffc040 : 0xff5a1a, i % 2 ? 0xffc040 : 0xff5a1a, 3.4)); f.position.set((Math.random() - 0.5) * 0.18, 0.16, (Math.random() - 0.5) * 0.18); flames.add(f); }
+    g.userData.flames = flames;
+    const sparks = new THREE.Group(); g.add(sparks);
+    for (let i = 0; i < 10; i++) { const sp = box(0.035, 0.035, 0.035, mat(0xffb030, 0xffd070, 4)); sp.userData.seed = Math.random() * 10; sparks.add(sp); }
+    g.userData.sparks = sparks;
   } else if (k === "tent") {
     // a tarp tent: a low ridge of patched cloth
     const tarp = new THREE.Mesh(new THREE.ConeGeometry(1.2, 1.3, 4), mat(0x4a5a3a)); tarp.rotation.y = Math.PI / 4; tarp.position.y = 0.65; tarp.scale.set(1.3, 1, 0.9); g.add(tarp);
@@ -1637,6 +1648,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const sk = o.spriteKey;
         if (sk === "pendant") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: WALL_H - 1.3, c: 0xffcf8a, i: 70, d: 14 });
         else if (sk === "floorlamp" || sk === "lamp-lit") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 2.0, c: 0xffc070, i: 34, d: 9 });
+        else if (sk === "campfire") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 0.7, c: 0xff8a32, i: 22, d: 8, fire: true });
         else if (sk === "barrel-fire") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.4, c: 0xff7a2a, i: 26, d: 9, fire: true });
         else if (sk === "crt-tv") lightSources.push({ x: o.x + 0.5, z: o.y + 1.0, y: 1.0, c: 0x6ab8ff, i: 10, d: 6, fire: true });
         else if (/^(vending|atm|payphone)/.test(sk)) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.6, c: /^vending/.test(sk) ? 0xff5ad8 : /^atm/.test(sk) ? 0x5ae8ff : 0xffb347, i: 14, d: 6 });
@@ -2022,6 +2034,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       resize();
     };
     let slowChecks = 0;
+    let cellZoom = 1;
     const resize = () => {
       const w = host.clientWidth || 1;
       const h = host.clientHeight || 1;
@@ -2035,7 +2048,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       shader.uniforms.paint.value = getPaintMix();
       // AUTO trims the extra detail as it steps the scene down, so action stays smooth on any device
       shader.uniforms.detail.value = getQuality().q === "low" ? 0 : getQuality().q === "medium" ? 0.6 : getQuality().q === "high" ? 1 : qScale >= 0.44 ? 1 : qScale >= 0.34 ? 0.6 : 0;
-      shader.uniforms.cell.value = CELL * pr;
+      shader.uniforms.cell.value = CELL * pr * cellZoom;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
@@ -2150,7 +2163,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       if (bigFloor) placeSources(pp.x, pp.z, now);
       // fire barrels flicker: their lights breathe and the flames dance
       for (const l of sourcePool) if (l.userData.fire) l.intensity = l.userData.base * (0.7 + 0.3 * Math.sin(now / 90 + l.position.x) * Math.sin(now / 230 + l.position.z));
-      for (const m of propMeshes.values()) { const fl = m.userData.flames as THREE.Group | undefined; if (fl) { fl.scale.y = 0.8 + 0.35 * Math.abs(Math.sin(now / 120 + m.position.x)); fl.rotation.y = now / 700; } }
+      for (const m of propMeshes.values()) {
+        const fl = m.userData.flames as THREE.Group | undefined; if (fl) { fl.scale.y = 0.8 + 0.35 * Math.abs(Math.sin(now / 120 + m.position.x)); fl.rotation.y = now / 700; }
+        // sparks climb, drift and wink out, then start again at the coals
+        const sp = m.userData.sparks as THREE.Group | undefined;
+        if (sp) for (const c of sp.children) { const t = ((now / 1000 + (c.userData.seed as number)) % 1.6) / 1.6; c.position.set(Math.sin((c.userData.seed as number) * 7 + t * 4) * 0.25 * t, 0.2 + t * 1.6, Math.cos((c.userData.seed as number) * 5 + t * 3) * 0.25 * t); c.visible = t < 0.9; }
+      }
       {
         // the key light sits at the ceiling fixture nearest the player (fixtures every 10 tiles), so shadows fall away from it
         const fx = Math.round((pp.x - 5) / 10) * 10 + 5, fz = Math.round((pp.z - 5) / 10) * 10 + 5;
@@ -2177,6 +2195,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const portrait = Math.max(1, host.clientHeight / Math.max(1, host.clientWidth));
       // zoom glides too (a pinch or the wheel used to jump the camera in one frame)
       zoomS += (Math.max(0.3, p.zoom) - zoomS) * (1 - Math.exp(-dt * 8));
+      // the letters belong to the world (user, Dec 18, the @ansenjeo clip): zoom in and they grow into readable type,
+      // zoom out and they shrink into fine texture; held between 0.8x and 2.2x of the base cell
+      { const want = Math.min(2.2, Math.max(0.8, zoomS)); if (Math.abs(want - cellZoom) > 0.01) { cellZoom = want; shader.uniforms.cell.value = CELL * renderer.getPixelRatio() * cellZoom; } }
       const dist = (10.5 * Math.pow(portrait, 0.85)) / zoomS;
       const back = dist * 0.5; // high 3/4 angle, Zelda-style
       {
