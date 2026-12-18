@@ -95,7 +95,7 @@ function props(): SimProp[] {
   out.push(prop("permit-booth", "reception-desk", PERMIT_BOOTH.x, PERMIT_BOOTH.y));
   out.push(prop("dock-board", "jobboard", DOCK_BOARD.x, DOCK_BOARD.y, true, { interaction: "dockboard" }));
   for (const [sx, sy] of [[20, 110], [50, 130], [168, 110], [196, 130], [24, 160], [192, 160]]) {
-    for (let k = 0; k < 6; k++) out.push(prop(`stage-${sx}-${k}`, k % 2 ? "pallet" : "crate", sx + (k % 3) * 3, sy + Math.floor(k / 3) * 3));
+    for (let k = 0; k < 6; k++) out.push(prop(`stage-${sx}-${k}`, k % 2 ? "pallet" : "crate", sx + (k % 3) * 3, sy + Math.floor(k / 3) * 3, true, k % 2 ? {} : { interaction: "haul" }));
   }
   for (const x of [20, 60, 108, 156, 196]) for (const y of [96, 150, 196]) out.push(prop(`yardlight-${x}-${y}`, "lamp-lit", x, y, true));
   for (const b of BAYS) out.push(prop(`baymark-${b.id}`, "bay-mark", b.x, b.y + 4, false));

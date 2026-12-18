@@ -12,3 +12,7 @@ import { taggedWalls } from "./labor";
 describe("painting crew", () => {
   it("tags follow neglect", () => { expect(taggedWalls(1, false)).toBe(0); expect(taggedWalls(0.5, true)).toBe(9); });
 });
+import { crateFor, crateBrand } from "./labor";
+describe("moving crew", () => {
+  it("crates carry their shop", () => { expect(crateBrand(crateFor("HAUS NOIR"))).toBe("HAUS NOIR"); expect(crateBrand("WATER BOTTLE")).toBeNull(); });
+});

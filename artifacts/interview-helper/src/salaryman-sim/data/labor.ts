@@ -57,3 +57,14 @@ export const PAINT_TIP = 8;
 export const PAINT_XP = 8;
 export const PAINT_HOURS = 0.5;
 export const taggedWalls = (care: number, detail: boolean) => Math.max(0, Math.round((1 - care) * 10)) + (detail ? 4 : 0);
+
+// Moving crew (fifth detail): staged crates in the B1 yard wait to be carried up to a lobby shop. Lift one, ride the
+// service elevator up and hand it over at that shop's counter: the shop is restocked, ƒ90 off the debt on the detail
+// (the longest job), or a ƒ20 tip and XP for anyone else.
+export const HAUL_DEBT = 90;
+export const HAUL_TIP = 20;
+export const HAUL_XP = 15;
+export const HAUL_HOURS = 1;
+export const CRATE_PREFIX = "CRATE FOR ";
+export const crateFor = (brand: string) => `${CRATE_PREFIX}${brand}`;
+export const crateBrand = (item: string | null | undefined) => (item?.startsWith(CRATE_PREFIX) ? item.slice(CRATE_PREFIX.length) : null);
