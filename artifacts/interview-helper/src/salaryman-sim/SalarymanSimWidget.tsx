@@ -102,7 +102,7 @@ import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
-import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, suiteFrontDesk, receptionSpot, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -197,7 +197,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: entity.groove })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: entity.groove })),
     props: snapshotProps(world),
     tick: world.tick,
   };
@@ -2681,10 +2681,19 @@ function SalarymanSimWorld() {
       else { e.npcWaypoints = mine; e.npcWaypointIndex = (e.npcWaypointIndex ?? 0) % mine.length; }
       e.leaveAtEnd = false;
     }
-    // hammering: a builder standing beside a crate swings now and then
+    // at work (user, Dec 18: "more animation with workers"): a builder who reaches a crate stops there, turns to it and
+    // works it: kneeling to fit and fasten, or standing to hammer, with a knock you can hear when you are near
+    const me = w.entities.get(PLAYER_ID);
     for (const e of w.entities.values()) {
-      if (e.lifeSig !== "builder-crew" || (e.punchTicks ?? 0) > 0) continue;
-      if (targets.some((p) => Math.abs(p.x - e.x) + Math.abs(p.y - e.y) <= 2) && Math.random() < 0.5) e.punchTicks = 36;
+      if (e.lifeSig !== "builder-crew" || e.leaveAtEnd) continue;
+      const crate = targets.find((p) => Math.max(Math.abs(p.x - e.x), Math.abs(p.y - e.y)) <= 1);
+      if (!crate) continue;
+      const dx = crate.x - e.x, dy = crate.y - e.y;
+      if (dx || dy) e.facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "e" : "w") : (dy > 0 ? "s" : "n");
+      e.pauseTicks = 110;
+      if (Math.random() < 0.45) e.workUntil = Date.now() + 1900;
+      else if ((e.punchTicks ?? 0) <= 0) { e.punchTicks = 36; e.workUntil = 0; }
+      if (me && Math.abs(me.x - e.x) + Math.abs(me.y - e.y) < 14 && Math.random() < 0.6) sfx.click();
     }
   }, []);
   const crewDone = useCallback((w: World) => {
@@ -3087,29 +3096,30 @@ function SalarymanSimWorld() {
   }, []);
 
   /** Your own pieces that belong on this floor: only the floor of the suite you hold. */
-  const placeAt = useCallback((type: string, x: number, y: number, quiet = false) => {
+  const placeAt = useCallback((type: string, x: number, y: number, quiet = false): boolean => {
     const l = leaseRef.current;
     const world = worldRef.current;
     const me = world?.entities.get(PLAYER_ID);
-    if (!l || !world || !me) return;
-    if (!floorId || floorId !== l.slotId.slice(0, 2)) { sfx.deny(); flash("BUILD IN THE SUITE YOU HOLD"); return; }
+    if (!l || !world || !me) return false;
+    if (!floorId || floorId !== l.slotId.slice(0, 2)) { sfx.deny(); flash("BUILD IN THE SUITE YOU HOLD"); return false; }
     const blocked = !isWorldWalkable(world, x, y) || [...world.entities.values()].some((e) => e.x === x && e.y === y);
     const m = moneyRef.current;
     const inStore = stored(warehouseRef.current, type as PieceType);
     const res = placePiece(l.slotId, type, x, y, builtRef.current, blocked, m.cash, m.bank, inStore);
-    if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH ƒ" : res.reason === "outside" ? "ONLY INSIDE YOUR SUITE" : "SOMETHING IS IN THE WAY"); return; }
+    if (!res.ok) { if (!quiet) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH ƒ" : res.reason === "outside" ? "ONLY INSIDE YOUR SUITE" : "SOMETHING IS IN THE WAY"); } return false; }
     // a construction crew builds it live (user, Dec 18: "construction crews come in and fix it live, build it live"):
     // the order is paid now, a crate of materials marks the spot, and a builder comes up the service elevator
-    if (buildJobsRef.current.some((j) => j.piece.x === x && j.piece.y === y)) { sfx.deny(); flash("A CREW IS ALREADY ON THAT SPOT"); return; }
+    if (buildJobsRef.current.some((j) => j.piece.x === x && j.piece.y === y)) { if (!quiet) { sfx.deny(); flash("A CREW IS ALREADY ON THAT SPOT"); } return false; }
     const crateId = `build-${x}-${y}`;
     world.props.set(crateId, { id: crateId, kind: "decor", sprite: "crate", x, y, solid: true });
     buildJobsRef.current.push({ piece: res.piece, crateId, at: Date.now(), workFrom: 0 });
     setCashFiat((v) => v - res.fromCash);
     setBankFiat((v) => v - res.fromBank);
     if (inStore > 0) setWarehouse((w) => takeOut(w, type as PieceType) ?? w);
-    if (quiet) return;
+    if (quiet) return true;
     sfx.coin();
     flash(inStore > 0 ? `${type.toUpperCase()} ON ITS WAY UP FROM THE WAREHOUSE · A CREW IS COMING` : `${type.toUpperCase()} ORDERED · A CREW IS COMING`);
+    return true;
   }, [floorId, flash]);
   const facingTile = () => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return null; const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[me.facing]; return { x: me.x + d[0], y: me.y + d[1] }; };
   const placeFacing = useCallback((type: string) => { const t = facingTile(); if (t) placeAt(type, t.x, t.y); }, [placeAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3324,6 +3334,7 @@ function SalarymanSimWorld() {
   const placeGear = useCallback((chosen?: Array<{ type: string; x: number; y: number }>) => {
     const l = leaseRef.current; const world = worldRef.current;
     if (!l || !world) return;
+    if (!floorId || floorId !== l.slotId.slice(0, 2)) { sfx.deny(); flash("GO TO YOUR SUITE'S FLOOR TO PLACE GEAR"); return; }
     const g0 = gearPlan(l.slotId, builtRef.current, warehouseRef.current);
     // spots the player moved by hand win, if still free inside the suite
     const g = { ...g0, place: chosen && chosen.length === g0.place.length ? chosen.map((p, i) => (freeInSuite(l.slotId, builtRef.current, p.x, p.y) && p.type === g0.place[i].type ? { ...g0.place[i], x: p.x, y: p.y } : g0.place[i])) : g0.place };
@@ -3338,11 +3349,27 @@ function SalarymanSimWorld() {
       }));
       setWarehouse(wh);
     }
-    for (const p of g.place) placeAt(p.type, p.x, p.y, true);
+    // (user, Dec 18: "still have to be able to place my items, like my water cooler"): a spot can be taken by the
+    // plan's own crates, a person standing there or a crew job, and the old loop failed those silently while still
+    // announcing every piece. Now each piece tries its spot, then the nearest free tile of the suite (up to 6 away).
+    let placed = 0, missed = 0;
+    for (const p of g.place) {
+      let ok = placeAt(p.type, p.x, p.y, true);
+      for (let r = 1; !ok && r <= 6; r++) {
+        for (let dy = -r; dy <= r && !ok; dy++) for (let dx = -r; dx <= r && !ok; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const x = p.x + dx, y = p.y + dy;
+          if (!freeInSuite(l.slotId, builtRef.current, x, y)) continue;
+          ok = placeAt(p.type, x, y, true);
+        }
+      }
+      if (ok) placed++; else missed++;
+    }
+    if (placed + g.upgrade.length === 0) { sfx.deny(); flash(g.place.length ? "NO FREE FLOOR FOR IT YET · LET THE CREW FINISH, OR CLEAR A SPOT" : "NOTHING WAITING IN THE WAREHOUSE"); return; }
     sfx.coin();
-    flash(`${g.place.length + g.upgrade.length} PIECES ON THEIR WAY UP FROM B1 · A CREW IS COMING${g.upgrade.length ? ` · ${g.upgrade.length} TERMINALS INSTALLED` : ""}`);
+    flash(`${placed} PIECE${placed === 1 ? "" : "S"} ON ${placed === 1 ? "ITS" : "THEIR"} WAY UP FROM B1 · A CREW IS COMING${g.upgrade.length ? ` · ${g.upgrade.length} TERMINALS INSTALLED` : ""}${missed ? ` · ${missed} STILL IN B1 (NO ROOM)` : ""}`);
     setSuiteOpen(false);
-  }, [placeAt, flash]);
+  }, [placeAt, flash, floorId]);
   // back at the office with gear waiting: say so once a visit
   const gearToldRef = useRef(false);
   useEffect(() => {
@@ -3939,6 +3966,20 @@ function SalarymanSimWorld() {
       })()}
       {deskOpen && <SecretaryDesk who={(hires.find((h) => h.role === "RECEPTIONIST")?.name ?? "YOUR SECRETARY").toUpperCase()} prime={!!access.prime} tasks={deskTasks} suites={[...othersHeld.values()].map((h) => ({ slotId: h.slotId, name: (h.name ?? "A BUSINESS").toUpperCase() }))} onAdd={addDeskTask} onClose={() => setDeskOpen(false)} />}
       {doorSuite && <SuiteDoor suite={doorSuite} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
+      {/* build progress on the HUD (user, Dec 18: "progress bar outside of suite settings necessary") */}
+      {!suiteOpen && ((planJob && lease && planJob.slotId === lease.slotId) || buildJobsRef.current.length > 0) && (() => {
+        const total = planJob ? planJob.pieces.length : 0;
+        const done = planJob ? Math.min(total, piecesDue(planJob, nowTick)) : 0;
+        const extra = buildJobsRef.current.length;
+        const pct = total ? done / total : 0;
+        const left = planJob ? Math.max(0, Math.ceil((jobEnds(planJob) - nowTick) / 60000)) : 0;
+        return (
+          <div className="pointer-events-none absolute left-1/2 top-[58px] z-30 w-[min(320px,70vw)] -translate-x-1/2 rounded border border-[#d9a441]/70 px-2 py-1 font-mono text-[10px] tracking-widest text-[#f2c46b]" style={{ background: "#000000e0" }}>
+            <div className="flex justify-between"><span>{planJob ? `${(planById(planJob.planId)?.name ?? "LAYOUT").toUpperCase()} · ${done}/${total}` : "CREW AT WORK"}</span><span>{planJob ? `${left} MIN` : ""}{extra ? `${planJob ? " · " : ""}+${extra} ORDER${extra === 1 ? "" : "S"}` : ""}</span></div>
+            {planJob && <div className="mt-1 h-[5px] w-full overflow-hidden rounded-sm" style={{ background: "#2a1d08" }}><div className="h-full" style={{ width: `${Math.round(pct * 100)}%`, background: "linear-gradient(90deg,#d9a441,#ffd27a)", transition: "width 1.5s linear" }} /></div>}
+          </div>
+        );
+      })()}
       {suiteOpen && lease && <SuiteSettings officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
         card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} order={planOrder?.slotId === lease.slotId ? planOrder : null} onReturn={returnLayout} onBuild={startPlan}
         onPullTeam={async () => {

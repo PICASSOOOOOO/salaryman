@@ -97,6 +97,8 @@ export type Entity = {
   y: number;
   facing: Facing;
   pose: Pose;
+  /** a builder kneeling at a crate until this time (ms) */
+  workUntil?: number;
   /** Seat id while sitting, else null. */
   seatId: string | null;
   activity: Activity;
