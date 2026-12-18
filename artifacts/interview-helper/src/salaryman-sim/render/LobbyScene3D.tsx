@@ -25,7 +25,10 @@ import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./
 
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
 const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
-const GLYPHS = RAMP + EDGES;
+// surface letters (AUTOPILOT 2, the world as true ASCII): walls are built of blocky letters, leaves of sprigs
+const EXTRA = "HMW*&n";
+const GLYPHS = RAMP + EDGES + EXTRA;
+const gIx = (ch: string) => GLYPHS.indexOf(ch).toFixed(1);
 export const CELL = 7; // css px per ASCII cell: big enough that every cell reads as a letter (4 px read as a dot screen, user Dec 17)
 // a deeper ceiling (user, Dec 16): room for proper store signs over the doors
 const WALL_H = 4;
@@ -54,6 +57,14 @@ export function glyphAtlas(): THREE.CanvasTexture {
 /** The floor writes alpha 0.5 into the scene target so the ASCII pass can tell floor from things standing on it. */
 export function markFloor(m: THREE.Material): void {
   m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 0.5;"); };
+}
+
+/** Tag a material's alpha in the scene target so the ASCII pass can pick letters for that kind of surface
+ *  (walls 0.96, leaves 0.12; the floor is 0.5 and people 0.85). Chains any shader hook already on the material. */
+export function markAlpha(m: THREE.Material, a: number): void {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { prev?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", `#include <dithering_fragment>\n  gl_FragColor.a = ${a.toFixed(2)};`); };
+  m.needsUpdate = true;
 }
 
 /** People write alpha 0.85 so the ASCII pass can give them richer letters than the furniture around them. */
@@ -106,6 +117,8 @@ export const asciiShader = {
       vec3 c = sc.rgb;
       float isFloor = step(0.25, sc.a) * step(sc.a, 0.75); // the floor writes alpha 0.5 (see markFloor)
       float isPerson = step(0.78, sc.a) * step(sc.a, 0.92); // people write alpha 0.85 (see markPerson)
+      float isWall = step(0.935, sc.a) * step(sc.a, 0.985); // walls write 0.96 (see markAlpha)
+      float isLeaf = step(0.06, sc.a) * step(sc.a, 0.2); // leaves write 0.12
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       // outlines: depth jumps between neighbouring cells become directional glyphs
       float d = ld(cuv);
@@ -170,6 +183,10 @@ export const asciiShader = {
         float plain = (1.0 - smoothstep(0.02, 0.07, detail)) * (1.0 - smoothstep(0.05, 0.3, rim));
         tt = tt > 0.0 ? tt * (1.0 - plain * 0.16) + smoothstep(0.2, 0.8, rim) * 0.12 : 0.0;
         gi = floor(clamp(tt, 0.0, 0.999) * nRamp);
+        // the material decides the letter (AUTOPILOT 2): walls are laid in blocky letters like brickwork (= # H M),
+        // leaves are sprigs and curls (, * % &), so a wall, a plant and a person read apart even in the same colour
+        if (isWall > 0.5 && tt > 0.0) gi = tt < 0.42 ? ${gIx("=")} : tt < 0.6 ? ${gIx("#")} : tt < 0.8 ? ${gIx("H")} : ${gIx("M")};
+        if (isLeaf > 0.5 && tt > 0.0) gi = tt < 0.4 ? ${gIx(",")} : tt < 0.58 ? ${gIx("*")} : tt < 0.76 ? ${gIx("%")} : ${gIx("&")};
         col = c * (2.1 + rim * 0.9) + 0.03;
       }
       vec2 f = fract(px / cell);
@@ -703,7 +720,8 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     bed.position.y = 0.35;
     g.add(bed);
     for (let i = -2; i <= 2; i++) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.55 + (i & 1) * 0.15, 7, 5), mat(0x1f6b34, 0x0b3a18, 0.6));
+      const leafM = mat(0x1f6b34, 0x0b3a18, 0.6); markAlpha(leafM, 0.12);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.55 + (i & 1) * 0.15, 7, 5), leafM);
       leaf.position.set(i * 0.95, 1.0 + (i & 1) * 0.2, 0);
       g.add(leaf);
     }
@@ -733,7 +751,8 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     pot.position.y = 0.35;
     g.add(pot);
     for (let i = 0; i < 7; i++) {
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + Math.random() * 0.25, 0), mat(0x2f9f4a, 0x0c3a18, 0.5));
+      const leafM = mat(0x2f9f4a, 0x0c3a18, 0.5); markAlpha(leafM, 0.12);
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + Math.random() * 0.25, 0), leafM);
       leaf.position.set((Math.random() - 0.5) * 0.9, 1.0 + Math.random() * 1.0, (Math.random() - 0.5) * 0.9);
       g.add(leaf);
     }
@@ -1435,6 +1454,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       };
     };
     cutWall(wallM);
+    markAlpha(wallM, 0.96);
     const capM = mat(0x000000, new THREE.Color(wallC).lerp(new THREE.Color(0xffe2b8), 0.55).getHex(), 0.9);
     cutWall(capM);
     const glassM = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x0b3a48, emissiveIntensity: 0.6, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false });

@@ -5,7 +5,8 @@
   (staff and tester grants) and never Pablo Corp / house money.
 - **It goes through a legitimate company's payroll system**, not a plain transfer: the player is paid as a worker, and
   a **1099 is issued in the US**, or whatever the player's country requires elsewhere.
-- Recommended providers to evaluate (the owner picks): a contractor-payroll service that files 1099-NEC in the US and
+- **The payroll is the employer's, not ours** (user, 7:16 PM: "depends on that legit company that they worked for; we don't get involved; we just want the system in place"): a player's earned ƒ is owed by the org they worked for. salaryman keeps the record (who earned what, from which org, when) and hands the employer a cash-out request and an export for *their* payroll; the employer pays the player and files the 1099 or local forms. salaryman never pays out or files. (The provider list below is only a suggestion for employers.)
+- Providers an employer might use: a contractor-payroll service that files 1099-NEC in the US and
   handles local tax forms abroad (for example Gusto for US contractors, Deel or Remote for international). Stripe
   Connect alone does not run payroll; Stripe Connect can still be the rail if the chosen provider pays through it.
 - So section 1 below changes: withdrawable = EARNED ƒ (tagged EARNED in `data/fiat-ledger.ts`), not dev tokens.
