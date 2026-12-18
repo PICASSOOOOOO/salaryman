@@ -8,3 +8,7 @@ describe("water crew", () => {
   });
   it("wet work pays more than a bulb", () => expect(LEAK_DEBT).toBeGreaterThan(BULB_DEBT));
 });
+import { taggedWalls } from "./labor";
+describe("painting crew", () => {
+  it("tags follow neglect", () => { expect(taggedWalls(1, false)).toBe(0); expect(taggedWalls(0.5, true)).toBe(9); });
+});

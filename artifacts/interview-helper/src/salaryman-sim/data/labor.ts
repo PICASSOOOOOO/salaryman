@@ -48,3 +48,12 @@ export const LEAK_TIP = 15;
 export const LEAK_XP = 12;
 export const LEAK_HOURS = 0.75;
 export const leakingPipes = (care: number, detail: boolean) => Math.max(0, Math.round((1 - care) * 6)) + (detail ? 3 : 0);
+
+// Painting crew (fourth detail): tags and scuffs go up on the walls as the building is neglected (the camps and
+// thieves leave their marks). Painting one over is half an hour against the backlog: ƒ35 off the debt on the detail,
+// or a ƒ8 tip and XP for anyone else.
+export const PAINT_DEBT = 35;
+export const PAINT_TIP = 8;
+export const PAINT_XP = 8;
+export const PAINT_HOURS = 0.5;
+export const taggedWalls = (care: number, detail: boolean) => Math.max(0, Math.round((1 - care) * 10)) + (detail ? 4 : 0);

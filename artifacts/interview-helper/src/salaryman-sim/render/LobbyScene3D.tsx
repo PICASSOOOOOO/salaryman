@@ -947,6 +947,14 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const lit = k === "lamp-lit";
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), lit ? mat(0x553311, 0xffb347, 2.2) : mat(0x2a2a2e));
     bulb.position.y = 1.7; g.add(bulb);
+  } else if (k.startsWith("wall-tag")) {
+    // spray tags on the wall beside this tile: a magenta and cyan scrawl, a dropped spray can and a drip on the floor
+    const tag = box(0.9, 0.7, 0.03, mat(0x2a0a20, NEON.magenta, 1.3)); tag.position.set(0, 1.1, -0.46); tag.rotation.z = 0.12; g.add(tag);
+    const tag2 = box(0.6, 0.25, 0.03, mat(0x061a22, NEON.cyan, 1.2)); tag2.position.set(0.2, 0.7, -0.45); tag2.rotation.z = -0.2; g.add(tag2);
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.22, 8), mat(0x9aa4b0)); can.rotation.z = Math.PI / 2; can.position.set(-0.25, 0.06, 0.1); g.add(can);
+    const drip = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.01, 10), mat(0x2a0a20, NEON.magenta, 0.5)); drip.position.set(0.1, 0.01, -0.3); g.add(drip);
+    // the wall is east or west of the tile: swing the scrawl round to face it
+    g.rotation.y = k.endsWith("-e") ? -Math.PI / 2 : Math.PI / 2;
   } else if (k === "pipe-leak" || k === "pipe-fixed") {
     // a burst service pipe out of the floor: a steel riser with a valve wheel; leaking, a cyan puddle spreads under it
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.9, 8), mat(0x6a737e)); pipe.position.y = 0.45; g.add(pipe);

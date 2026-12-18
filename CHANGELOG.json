@@ -5003,5 +5003,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v63.5",
+    "date": "2026-12-18",
+    "commitHash": "be074871882ca711a5a5c5080dac52b97d50770f",
+    "changes": [
+      "Sim: water crew: leaking pipes to seal for ƒ off a sentence or debt"
+    ]
   }
 ]
