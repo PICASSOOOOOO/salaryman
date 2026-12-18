@@ -143,7 +143,7 @@ import { LEASE_CREDIT_MIN } from "./data/listing";
 import { errandFor, isPlayerNotice, type AppNotice, type Errand } from "./data/errands";
 import { SimBell } from "./ui/SimBell";
 import { ARTIFICIAL_HEART_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
-import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, poisonBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
+import { causeOfDeath, deathDropShare, freshBody, hitBody, legFactor, parseBody, poisonBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermModel } from "./data/terminals";
 import { TerminalScreen } from "./ui/TerminalScreen";
@@ -2858,6 +2858,21 @@ function SalarymanSimWorld() {
     }, 10 * 60_000);
     return () => window.clearInterval(t);
   }, [flash]);
+  // limping (body follow-up): hurt legs or feet slow your walk (1 / legFactor), never while riding or on a speed perk
+  const limpPaceRef = useRef(0);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      if (!me || ridingRef.current) return;
+      const want = Math.round((1 / legFactor(bodyRef.current)) * 100) / 100;
+      const limping = want > 1.02;
+      if (limping && (me.pace === 1 || me.pace === limpPaceRef.current)) {
+        if (me.pace !== want) { if (!limpPaceRef.current) flash("LIMPING · YOUR LEG SLOWS YOU DOWN · A SPLINT FROM THE CLINIC HELPS"); me.pace = want; }
+        limpPaceRef.current = want;
+      } else if (!limping && limpPaceRef.current && me.pace === limpPaceRef.current) { me.pace = 1; limpPaceRef.current = 0; }
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [flash]);
   // busts: holding a black-market drug in hand within 3 tiles of security gets it taken and fined (once per 10 min)
   const lastBustRef = useRef(0);
   useEffect(() => {
@@ -3622,6 +3637,7 @@ function SalarymanSimWorld() {
     if (m.id === "electrolytes") bodyRef.current.lastDrinkAt = Date.now();
     if (m.buff) buffRef.current[m.buff.kind] = Math.max(Date.now(), buffRef.current[m.buff.kind] ?? 0) + m.buff.minutes * 60_000;
     if (m.stopsBleeding) bodyRef.current.bleed = 0;
+    if (m.mendsLegs) { const b = bodyRef.current.parts; for (const k of ["leftLeg", "rightLeg", "leftFoot", "rightFoot"] as const) b[k] = Math.min(100, b[k] + 40); sfx.rest(); flash("SPLINT · YOU CAN WALK PROPERLY AGAIN"); return; }
     if (m.detox) { saveHabit({ doses: [], lastDose: 0 }); sfx.rest(); flash("DETOX · THE SHAKING STOPS · YOU'RE CLEAN"); return; }
     sfx.rest();
     flash(r ? `${m.name} · +${r.pointsPerSec} PTS/S · ${r.seconds}S` : `${m.name} · ${m.note}`);

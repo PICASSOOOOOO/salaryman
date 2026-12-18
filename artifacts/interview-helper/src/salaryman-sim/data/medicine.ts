@@ -17,6 +17,8 @@ export type Medicine = {
   stopsBleeding?: boolean;
   /** ends withdrawal and clears a black-market habit (see data/drugs.ts) */
   detox?: boolean;
+  /** sets hurt legs and feet: +40 to each (see legFactor in data/body.ts) */
+  mendsLegs?: boolean;
 };
 
 export const MEDICINE: readonly Medicine[] = [
@@ -26,6 +28,7 @@ export const MEDICINE: readonly Medicine[] = [
   { id: "focus", name: "FOCUS", price: 600, buff: { kind: "focus", minutes: 30 }, note: "+25% XP · 30 MIN" },
   { id: "iron", name: "IRON SKIN", price: 800, buff: { kind: "iron", minutes: 20 }, note: "TAKE HALF DAMAGE · 20 MIN" },
   { id: "bandage", name: "BANDAGE", price: 150, stopsBleeding: true, note: "STOPS BLEEDING" },
+  { id: "splint", name: "SPLINT", price: 300, mendsLegs: true, note: "SETS A HURT LEG · STOPS THE LIMP" },
   { id: "detox", name: "DETOX", price: 2000, quarters: 2, detox: true, note: "ENDS WITHDRAWAL · CLEARS THE HABIT" },
 ];
 

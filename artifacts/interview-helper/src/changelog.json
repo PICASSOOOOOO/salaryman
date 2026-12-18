@@ -4931,5 +4931,13 @@
     "changes": [
       "Sim: DETOX at Lumen Care Clinic ends withdrawal and clears the habit"
     ]
+  },
+  {
+    "version": "v62.6",
+    "date": "2026-12-18",
+    "commitHash": "151062de146c817cd5487bfa0a952392dc3a9e08",
+    "changes": [
+      "Sim: busts, security takes a drug held in hand nearby and fines"
+    ]
   }
 ]
