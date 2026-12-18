@@ -4241,5 +4241,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v54.0",
+    "date": "2026-12-18",
+    "commitHash": "36abce38f9f0b3da91aae9d2083a7ff54fc13132",
+    "changes": [
+      "Header: ƒ mark in a thin weight, not bold"
+    ]
   }
 ]

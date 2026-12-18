@@ -485,3 +485,10 @@
     white-space: nowrap;
   }
 }
+
+/* user, Dec 18: header icons as light as the thin ƒ mark. */
+.start-work-control > button svg,
+.start-work-control > a svg,
+.start-work-login svg {
+  stroke-width: 1.5 !important;
+}
