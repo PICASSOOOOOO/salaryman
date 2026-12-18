@@ -13,7 +13,7 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "wall", label: "WALL", priceFiat: 40, kind: "glass-panel", sprite: "glass-panel-west", solid: true },
   { type: "door", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "glass-door-left", solid: true, interaction: "door", open: false },
   // furniture and electronics at the shops' own prices (HAUS NOIR, VOLTAGE ALLEY): no cheaper way round the shops
-  { type: "desk", label: "DESK", priceFiat: 900, kind: "desk", sprite: "reception-desk", solid: true },
+  { type: "desk", label: "DESK", priceFiat: 900, kind: "desk", sprite: "desk-terminal", solid: true },
   { type: "chair", label: "OFFICE CHAIR", priceFiat: 400, kind: "seating", sprite: "chair-south", solid: true },
   { type: "sofa", label: "SOFA", priceFiat: 1200, kind: "seating", sprite: "sofa-south", solid: true },
   { type: "table", label: "COFFEE TABLE", priceFiat: 300, kind: "table", sprite: "table", solid: true },

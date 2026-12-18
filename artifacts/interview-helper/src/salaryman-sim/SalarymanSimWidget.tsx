@@ -96,7 +96,7 @@ import { FpsMeter } from "./ui/FpsMeter";
 import { CustomizeBar } from "./ui/CustomizeBar";
 import { SuiteSettings } from "./ui/SuiteSettings";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
-import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, frontDesk, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -310,6 +310,7 @@ function SalarymanSimWorld() {
   /** What the radar marks on this floor: exits (elevators, stairs, the street doors) and every business door. */
   // ---- errands: work done for you by the tower's shops (the same people run the widgets) ----
   const sessionStart = useRef(Date.now());
+  const errandsRef = useRef<Errand[]>([]);
   const [errands, setErrands] = useState<Errand[]>(() => { try { return (JSON.parse(localStorage.getItem("salaryman.errands") ?? "[]") as Errand[]).filter((e) => !/^auto-?error|unhandled|exception/i.test(e.title) && !/mender/i.test(e.shop)); } catch { return []; } });
   useEffect(() => { try { localStorage.setItem("salaryman.errands", JSON.stringify(errands.slice(0, 40))); } catch { /* storage full */ } }, [errands]);
   // your bed (where you saved last), shown on the radar
@@ -1472,8 +1473,15 @@ function SalarymanSimWorld() {
               }
               else if (target.id.startsWith("hire:")) {
                 const h = hiresRef.current.find((x) => `hire:${x.rosterId}` === target.id);
-                const lines = h?.role === "RECEPTIONIST" ? ["Front desk is covered. Nobody gets past me without an appointment.", "Quiet so far. I'll let you know who comes by.", "I keep the door. You keep the lights on, boss."] : ["Working on it.", "Busy day. Good busy.", "Need anything, I'm right here."];
-                if (h) openDialogue("staff", { who: h.name.toUpperCase(), role: h.role, line: `${lines[new Date().getMinutes() % lines.length]} ƒ${h.wage} a day.`, portrait: h.rosterId });
+                if (h?.role === "RECEPTIONIST") {
+                  // the front desk: she runs the office's business from her terminal (user, Dec 18: "think of it like a real office")
+                  const unread = errandsRef.current.filter((e) => !e.read);
+                  const msgs = unread.length ? `${unread.length} for you. ${unread.slice(0, 3).map((e) => `${e.title}.`).join(" ")}${unread.length > 3 ? " And more on the bell." : ""}` : "No new messages. Nothing on the bell.";
+                  const cal = calendarRef.current.today;
+                  const agenda = cal === null ? "I can't reach your calendar from here right now." : cal.length ? `Today: ${cal.slice(0, 4).map((a) => `${new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, ${a.title}`).join(". ")}.` : "Nothing on your calendar today.";
+                  const hour = new Date().getHours();
+                  openDialogue("frontdesk", { who: h.name.toUpperCase(), line: `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}. ${unread.length ? `You have ${unread.length} message${unread.length === 1 ? "" : "s"}.` : "Desk's in order."}`, messages: msgs, agenda, portrait: h.rosterId });
+                } else if (h) openDialogue("staff", { who: h.name.toUpperCase(), role: h.role, line: `${["Working on it.", "Busy day. Good busy.", "Need anything, I'm right here."][new Date().getMinutes() % 3]} ƒ${h.wage} a day.`, portrait: h.rosterId });
               }
               else if (isLifeId(target.id)) {
                 // someone on shift, on a break, off duty or on the B1 run: they tell you what they are doing
@@ -2969,8 +2977,10 @@ function SalarymanSimWorld() {
   customizeRef.current = customize;
   useEffect(() => { setCustomize(null); }, [floorId]);
 
+  errandsRef.current = errands;
   // people who work for the player (user, Dec 18): the first hire keeps the suite's front desk
   const [hires, setHires] = useState<Hire[]>(() => loadHires());
+  const calendarRef = useRef<{ at: number; today: Array<{ title: string; at: string }> | null }>({ at: 0, today: null });
   const hiresRef = useRef(hires);
   useEffect(() => { hiresRef.current = hires; saveHires(hires); }, [hires]);
   useEffect(() => {
@@ -2997,17 +3007,30 @@ function SalarymanSimWorld() {
       const f = suiteFrame(l.slotId);
       if (!f) return;
       const side = f.aisle > f.U / 2 ? -1 : 1;
+      const fd = frontDesk(l.slotId);
       keep.forEach((h, i) => {
         const id = `hire:${h.rosterId}`;
         const here = onShift(new Date(now).getHours());
         if (!here) { w.entities.delete(id); return; }
-        if (w.entities.has(id)) return;
-        const spot = h.role === "RECEPTIONIST" ? f.at(f.aisle + 2 * side, 3) : f.at(f.aisle - (2 + i) * side, Math.min(f.D - 2, 5 + i));
-        const s0 = nearestWalkable(w, spot.x, spot.y, 3) ?? spot;
+        const existing = w.entities.get(id);
+        // the receptionist works the front desk like a real office: seated at her terminal, facing the door
+        const atDesk = h.role === "RECEPTIONIST" && fd && builtRef.current.some((b) => b.type === "desk" && b.x === fd.desk.x && b.y === fd.desk.y);
+        if (existing) { if (atDesk && existing.x === fd!.chair.x && existing.y === fd!.chair.y) { existing.pose = "sit"; existing.activity = "working"; existing.facing = fd!.facing; } return; }
+        const spot = atDesk ? fd!.chair : h.role === "RECEPTIONIST" ? f.at(f.aisle + 2 * side, 3) : f.at(f.aisle - (2 + i) * side, Math.min(f.D - 2, 5 + i));
+        const s0 = atDesk ? spot : nearestWalkable(w, spot.x, spot.y, 3) ?? spot;
         const p = createNpc(id, h.name, h.role === "RECEPTIONIST" ? "receptionist" : "visitor", s0.x, s0.y, [s0]);
         p.lifeSig = `staff:${h.role}`;
+        if (atDesk) { p.pose = "sit"; p.activity = "working"; p.facing = fd!.facing; }
         w.entities.set(id, p);
       });
+      // what's on your calendar today, for the front desk to read out (your real appointments, from the app)
+      if (keep.some((h) => h.role === "RECEPTIONIST") && now - calendarRef.current.at > 300_000) {
+        calendarRef.current.at = now;
+        const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+        const d0 = new Date(now); d0.setHours(0, 0, 0, 0); const d1 = new Date(d0.getTime() + 86_400_000);
+        void fetch(`${base}api/calendar/appointments?from=${d0.toISOString()}&to=${d1.toISOString()}`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null)).then((j: { appointments?: Array<{ title: string; startAt: string }> } | null) => { if (j?.appointments) calendarRef.current.today = j.appointments.map((a) => ({ title: a.title, at: a.startAt })); }).catch(() => {});
+      }
     }, 3000);
     return () => window.clearInterval(t);
   }, [floorId, flash]);

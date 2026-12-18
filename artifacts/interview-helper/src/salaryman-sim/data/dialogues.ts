@@ -367,6 +367,25 @@ export const DIALOGUES: Record<string, Dialogue> = {
       declined: { mood: "professional", text: "{offerText}", replies: [{ label: "Fair enough.", next: null }] },
     },
   },
+  frontdesk: {
+    title: "{who} · FRONT DESK",
+    portrait: "Visitor",
+    nodes: {
+      start: {
+        mood: "professional",
+        text: "{line}",
+        replies: [
+          { label: "Any messages?", next: "messages" },
+          { label: "What's on the calendar?", next: "agenda" },
+          { label: "Thanks. That's all.", next: null },
+          { label: "We're done here. You're let go.", next: "fired", action: "fire" },
+        ],
+      },
+      messages: { mood: "professional", text: "{messages}", replies: [{ label: "What's on the calendar?", next: "agenda" }, { label: "Thanks.", next: null }] },
+      agenda: { mood: "professional", text: "{agenda}", replies: [{ label: "Any messages?", next: "messages" }, { label: "Thanks.", next: null }] },
+      fired: { mood: "sad", text: "Understood. I'll clear my desk.", replies: [{ label: "Goodbye.", next: null }] },
+    },
+  },
   staff: {
     title: "{who} · YOUR {role}",
     portrait: "Visitor",

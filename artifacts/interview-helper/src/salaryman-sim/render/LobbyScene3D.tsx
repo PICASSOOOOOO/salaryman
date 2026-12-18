@@ -721,8 +721,18 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   } else if (k.startsWith("desk")) {
     g.add(box(2.4, 0.9, 0.8, mat(0x2c3240)));
     const lamp = box(0.3, 0.05, 0.3, mat(0x000000, NEON.amber, 2));
-    lamp.position.set(0.6, 0.95, 0);
+    lamp.position.set(0.75, 0.95, 0);
     g.add(lamp);
+    if (k === "desk-terminal") {
+      // an office desk with its terminal (user, Dec 18: "she has a desk at a terminal"): a beige 80s CRT, green screen, keyboard
+      const crt = box(0.6, 0.5, 0.55, mat(0xcfc4a8));
+      crt.position.set(-0.3, 1.2, -0.08);
+      const scr = box(0.46, 0.34, 0.02, mat(0x000000, 0x35ff6a, 1.6));
+      scr.position.set(-0.3, 1.22, 0.2);
+      const keys = box(0.6, 0.05, 0.2, mat(0xbdb29a));
+      keys.position.set(-0.3, 0.95, 0.26);
+      g.add(crt, scr, keys);
+    }
   } else if (k.startsWith("fire-door")) {
     g.add(box(0.2, 2.4, 1.4, mat(0x7a1a1a)));
     const bar = box(0.08, 0.1, 1.0, mat(0x000000, NEON.amber, 1.2));

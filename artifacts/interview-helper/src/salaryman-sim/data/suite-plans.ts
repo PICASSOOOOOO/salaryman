@@ -23,7 +23,7 @@ export const PLANS: readonly SuitePlan[] = [
 ];
 export const planById = (id: string) => PLANS.find((p) => p.id === id);
 
-type Frame = { rect: Rect; U: number; D: number; aisle: number; at: (u: number, v: number) => { x: number; y: number } };
+type Frame = { rect: Rect; face: "e" | "w" | "n" | "s"; U: number; D: number; aisle: number; at: (u: number, v: number) => { x: number; y: number } };
 
 /** The suite's interior seen from its door. */
 export function suiteFrame(slotId: string): Frame | null {
@@ -41,7 +41,7 @@ export function suiteFrame(slotId: string): Frame | null {
     if (g.face === "n") return { x: g.x0 + u, y: g.y0 + v };
     return { x: g.x0 + u, y: g.y1 - v };
   };
-  return { rect, U, D, aisle, at };
+  return { rect, face: g.face, U, D, aisle, at };
 }
 
 /** The pieces a plan puts in this suite, in the order the crew builds them (walls first). */
@@ -130,3 +130,11 @@ export function loadTemplates(): SuiteTemplate[] {
   } catch { return []; }
 }
 export function saveTemplates(list: SuiteTemplate[]): void { try { localStorage.setItem(TPL_KEY, JSON.stringify(list.slice(0, 12))); } catch { /* private mode */ } }
+
+/** Where the front desk is in a suite: the reception desk and the chair behind it (the RECEPTION plan puts them here). */
+export function frontDesk(slotId: string) {
+  const f = suiteFrame(slotId);
+  if (!f) return null;
+  const side = f.aisle > f.U / 2 ? -1 : 1;
+  return { desk: f.at(f.aisle + 2 * side, 2), chair: f.at(f.aisle + 2 * side, 3), facing: f.face };
+}
