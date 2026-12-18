@@ -798,6 +798,24 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     g.add(face);
   } else if (k.startsWith("table")) {
     g.add(box(1.0, 0.4, 0.6, mat(0x4a3a2a)));
+  } else if (k === "console-1950") {
+    // a 1950s terminal station: a tall steel cabinet of spinning tape reels, rows of indicator lamps and dials, a slanted
+    // operator desk with a keyboard and a small round green scope. Wider than its tile, like the big machines it copies.
+    const cab = box(1.8, 2.1, 0.55, mat(0x5b6a6e)); cab.position.set(0, 1.05, -0.2);
+    const desk = box(1.8, 0.75, 0.6, mat(0x46545a)); desk.position.set(0, 0.38, 0.25);
+    const slope = box(1.7, 0.06, 0.45, mat(0x2a2f36)); slope.position.set(0, 0.8, 0.22); slope.rotation.x = -0.35;
+    g.add(cab, desk, slope);
+    for (const rx of [-0.5, 0.5]) { const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.05, 16), mat(0x1a1d22, 0x9aa4b0, 0.2)); reel.rotation.x = Math.PI / 2; reel.position.set(rx, 1.6, 0.09); g.add(reel); }
+    const lampColors = [0xff5f5f, 0xffd27a, 0x35ff6a, 0x16e6ff];
+    for (let i = 0; i < 8; i++) { const l = box(0.07, 0.07, 0.03, mat(0x000000, lampColors[i % 4], 2)); l.position.set(-0.7 + i * 0.2, 1.15, 0.09); g.add(l); }
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 14), mat(0x000000, 0x35ff6a, 1.5)); scope.rotation.x = Math.PI / 2; scope.position.set(0.55, 0.92, 0.12); g.add(scope);
+  } else if (k === "fax") {
+    // an 80s fax machine on a little steel stand: a gray body, a paper roll slot, a lit keypad
+    const stand = box(0.6, 0.7, 0.5, mat(0x3a3f46)); stand.position.y = 0.35;
+    const fax = box(0.55, 0.2, 0.45, mat(0xc8c2b0)); fax.position.y = 0.8;
+    const pad = box(0.18, 0.02, 0.14, mat(0x000000, 0x35ff6a, 1.2)); pad.position.set(0.15, 0.91, 0.1);
+    const sheet = box(0.34, 0.02, 0.2, mat(0xf4f1e8, 0xf4f1e8, 0.15)); sheet.position.set(-0.05, 0.92, -0.12); sheet.rotation.x = 0.4;
+    g.add(stand, fax, pad, sheet);
   } else if (k === "copier") {
     // an 80s office copy machine: a beige cabinet on casters, the glass lid and control panel on top, output trays, paper
     const body = box(1.0, 0.95, 0.75, mat(0xd8d2c0)); body.position.y = 0.48;

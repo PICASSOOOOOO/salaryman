@@ -233,7 +233,7 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
     // a safe in the back corner, a cooler, lamps and plants
     P("desk", mid - 1, back - 1); P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid - 1, back - 2); P("chair", mid, back - 2);
     P("rugsm", 1, 2); P("sofa", 1, 1); P("table", 2, 2); P("sofa", 1, 3);
-    P("safe", A - 1, back); P("cooler", A - 1, 1); P("lamp", 0, back); P("lamp", A - 2, back); P("plant", 0, 0); P("plant", A - 1, 0);
+    P("safe", A - 1, back); P("cooler", A - 1, 1); P("console", mid + 2, back); P("lamp", 0, back); P("lamp", A - 2, back); P("plant", 0, 0); P("plant", A - 1, 0);
   } else if (kind === "office") {
     // a private office: the desk facing the door, its chair behind, a guest chair in front, a lamp, a plant, a sofa
     P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid, back - 2);
@@ -266,7 +266,7 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
   } else {
     for (let b = 1; b < B - 1 && staffLeft() > 0; b += 2) for (let a = 1; a < A - 1 && staffLeft() > 0; a += 3) { P("desk", a, b); P("chair", a, b + 1); take(); }
     // every bullpen gets a copy machine in its back corner (the office's paperwork happens here)
-    P("copier", A - 1, back);
+    P("copier", A - 1, back); P("fax", A - 2, back);
   }
 }
 
