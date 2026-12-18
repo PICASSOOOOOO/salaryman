@@ -4578,5 +4578,13 @@
     "changes": [
       "SALARYMAN: assistants sit at their own desks, office rooms first"
     ]
+  },
+  {
+    "version": "v58.2",
+    "date": "2026-12-18",
+    "commitHash": "0a75435e21f995e1de4339279b2a9f39a2d6fce6",
+    "changes": [
+      "SALARYMAN: ASCII things drawn heavier at the edge, lighter inside"
+    ]
   }
 ]

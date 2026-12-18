@@ -3280,6 +3280,19 @@ function SalarymanSimWorld() {
         else if (own) { p.pose = "sit"; p.activity = "working"; p.facing = own.facing; }
         w.entities.set(id, p);
       });
+      // staff at a machine work it (AUTOPILOT 3): an assistant standing at the copy machine, fax or terminal station
+      // turns to face it, and you hear the machine run when you are close
+      const mach = builtRef.current.filter((b) => b.type === "copier" || b.type === "fax" || b.type === "console");
+      const meP = w.entities.get(PLAYER_ID);
+      for (const e of w.entities.values()) {
+        if (e.lifeSig !== "staff:ASSISTANT" || e.npcPath?.length) continue;
+        const m = mach.find((b) => Math.max(Math.abs(b.x - e.x), Math.abs(b.y - e.y)) <= 1);
+        if (!m) continue;
+        const dx = m.x - e.x, dy = m.y - e.y;
+        if (dx || dy) e.facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "e" : "w") : (dy > 0 ? "s" : "n");
+        e.activity = "working";
+        if (meP && Math.hypot(meP.x - e.x, meP.y - e.y) < 14 && Math.random() < 0.5) ambience.oneShot("typing", 0.5);
+      }
       // the front desk phone rings now and then while you are in the office, and she picks it up (keys clatter after)
       if (fd && keep.some((h) => h.role === "RECEPTIONIST") && onShift(new Date(now).getHours())) {
         const me = w.entities.get(PLAYER_ID);
