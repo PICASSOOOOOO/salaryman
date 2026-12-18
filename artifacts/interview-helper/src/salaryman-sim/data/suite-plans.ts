@@ -160,7 +160,7 @@ const ROOMED: Partial<Record<PlanId, RoomKind[]>> = {
 };
 type Put = (type: PieceType, u: number, v: number, along?: "u" | "v", plate?: string) => void;
 /** door plates (user, Dec 18: "how do I know which one is the executive office") */
-const PLATE: Record<RoomKind, string> = { exec: "CEO · OWNER", office: "OFFICE", conference: "CONFERENCE", lounge: "LOUNGE", bullpen: "BULLPEN", break: "BREAK ROOM", game: "GAME ROOM", bar: "BAR" };
+const ROOM_PLATE: Record<RoomKind, string> = { exec: "CEO · OWNER", office: "OFFICE", conference: "CONFERENCE", lounge: "LOUNGE", bullpen: "BULLPEN", break: "BREAK ROOM", game: "GAME ROOM", bar: "BAR" };
 function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number; aisle: number; put: Put; at: (u: number, v: number) => { x: number; y: number } }) {
   const { U, D, aisle, put } = g;
   const L = 3;                                                        // lobby depth: small, a doctor's waiting room (user, Dec 18: "the lobby should be small")
@@ -205,7 +205,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
       const w = Math.floor((U * weight(list[r])) / total);
       const a1 = r === n - 1 ? U - 1 : a0 + w - 2;
       if (r < n - 1) for (let v = front + 1; v < D; v++) put("wall", a1 + 1, v, "v");
-      put("door", Math.floor((a0 + a1) / 2), front, "u", PLATE[list[r]]);
+      put("door", Math.floor((a0 + a1) / 2), front, "u", ROOM_PLATE[list[r]]);
       const s0 = a0;
       furnishRoom(list[r], (a, b) => [s0 + a, front + 1 + b], a1 - a0 + 1, B, put, staffLeft, take);
       a0 = a1 + 2;
@@ -231,7 +231,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
         const h = Math.floor((depth * weight(list[r])) / total);
         const v1 = r === perSide - 1 ? D - 1 : v0 + h - 2;
         if (r < perSide - 1) for (let u = u0; u <= u1; u++) put("wall", u, v1 + 1, "u");
-        put("door", side < 0 ? hallL : hallR, Math.floor((v0 + v1) / 2), "v", PLATE[list[r]]);
+        put("door", side < 0 ? hallL : hallR, Math.floor((v0 + v1) / 2), "v", ROOM_PLATE[list[r]]);
         // in a side room, "a" runs front to back and "b" away from the hall
         const s0 = v0;
         furnishRoom(list[r], (a, b) => [side < 0 ? u1 - b : u0 + b, s0 + a], v1 - v0 + 1, u1 - u0 + 1, put, staffLeft, take);

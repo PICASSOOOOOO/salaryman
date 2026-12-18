@@ -82,7 +82,7 @@ import { hush, moodFor, murmur, voiceFor } from "./audio/murmur";
 import { STATION, radioLoudness, radioMuffle } from "./data/radio";
 import type { PhoneLine } from "./data/phonebook";
 import { catalogItem, pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
-import { migratePlate } from "./data/plate-cuts";
+import { migratePlate, X, Y } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
 import { checkOdds, rapportOf, updateRapport } from "./data/rapport";
 import { violenceOf } from "./data/violence";
@@ -145,6 +145,7 @@ import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermM
 import { TerminalScreen } from "./ui/TerminalScreen";
 import { ArcadeGame } from "./ui/ArcadeGame";
 import { privateRooms, type Rect } from "./data/privacy";
+import { DEALER_LINES, DEALER_MIN_YAKUZA, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
 import { addEarned, loadSpendEarned, saveSpendEarned, protectedFiat, splitPayment, decidePayout, loadEarned, loadPayouts, loadSettled, requestPayout, saveEarned, saveSettled, unsettled, type EarnedByOrg, type Payout } from "./data/payouts";
 import { PayoutPanel } from "./ui/PayoutPanel";
 import { ARCADE_PLAY_FIAT } from "./data/tower-floors";
@@ -1753,6 +1754,12 @@ function SalarymanSimWorld() {
                 if (tag.includes("COMPETITORS")) openDialogue("towerlife", { who: "THE LIEUTENANT", job: "THE FAMILY", line: "You have a lot of nerve coming up here. Walk back to the elevator while you still can.", gossip: "The family remembers. So should you.", portrait: "Yakuza" });
                 else openDialogue("family", { greet: loan ? `You owe this table ƒ${loan.owed.toLocaleString()}. ${Date.now() > loan.due ? "You are late." : "The clock is running."}` : tag === "PARTNERS" ? "Partner. Sit. What do you need?" : "Sit down. People only come up here when they want something.", loan: FAMILY_LOAN.amount.toLocaleString(), owe: FAMILY_LOAN.owe.toLocaleString(), days: String(FAMILY_LOAN.days), payline: loan ? `Here is what I owe. ƒ${loan.owed.toLocaleString()}.` : "Nothing for now.", ...(loadBodyguard() ? { musclelabel: "About the man you lent me.", muscletext: "He stays with you while you pay. Done with him? Say so and he comes back to the table.", muscleyes: "Send him back." } : canHireMuscle(standingRef.current.yakuza) ? { musclelabel: "I could use someone watching my back.", muscletext: `One of ours walks with you, every floor. Anyone turns on you, he answers. ƒ${BODYGUARD_FEE.toLocaleString()} a day, from your bank. Miss a day and he comes home.`, muscleyes: `Deal. ƒ${BODYGUARD_FEE.toLocaleString()} a day.` } : { musclelabel: "I could use someone watching my back.", muscletext: "The family lends its men to friends. You are not there yet. Do some work for us first.", muscleyes: "Understood." }), ...(loadDoorGuard() ? { doorlabel: "About the man on my door.", doortext: "He stands there day and night while you pay. Want him back here?", dooryes: "Bring him home." } : !canHireMuscle(standingRef.current.yakuza) ? { doorlabel: "Could you watch my door?", doortext: "Doors are for friends of the family. Not yet.", dooryes: "Understood." } : !leaseRef.current ? { doorlabel: "Could you watch my door?", doortext: "What door? Get yourself a suite first.", dooryes: "Fair." } : { doorlabel: "Could you watch my door?", doortext: `One of ours stands outside suite ${leaseRef.current.slotId}, day and night. Thieves and trouble walk the other way. ƒ${DOORGUARD_FEE.toLocaleString()} a day.`, dooryes: `Deal. ƒ${DOORGUARD_FEE.toLocaleString()} a day.` }), shopName: FAMILY_BUSINESS, shop: "THE FAMILY", faction: "yakuza" });
               }
+              else if (target.id.startsWith("dealer-")) {
+                target.pauseTicks = 60 * 15;
+                const y = standingRef.current.yakuza;
+                if (y < DEALER_MIN_YAKUZA) openDialogue("towerlife", { who: "A QUIET SELLER", job: "", line: "Don't know you. Keep walking.", gossip: "Do something for the family first.", portrait: "Yakuza" });
+                else { sfx.click(); flash(DEALER_LINES[Math.floor(Date.now() / 9000) % DEALER_LINES.length].toUpperCase()); setPanel({ type: "shop", title: "BLACK MARKET · CASH ONLY", shop: "Black Market" }); }
+              }
               else if (target.id.startsWith("yakuza-guard-")) {
                 target.pauseTicks = 60 * 10;
                 openDialogue("towerlife", { who: "A FAMILY MAN", job: "THE FAMILY", line: GUARD_LINES[Number(target.id.slice(-1)) % GUARD_LINES.length], gossip: "Ask the Lieutenant. Not me.", portrait: "Yakuza" });
@@ -2808,6 +2815,36 @@ function SalarymanSimWorld() {
       w.entities.set(m.id, e);
     }
   }, [floorData, floorId]);
+  // the family's dealers (data/drugs.ts): one by the family's table at any hour, two in the lobby's back walkways after dark
+  useEffect(() => {
+    const spots = floorId === FAMILY_FLOOR ? [{ id: "dealer-09", x: FAMILY_TABLE.x + 8, y: FAMILY_TABLE.y + 3 }] : floorId === "01" ? [{ id: "dealer-01w", x: X(40), y: Y(70) }, { id: "dealer-01e", x: X(188), y: Y(150) }] : [];
+    const place = () => {
+      const w = worldRef.current;
+      if (!w) return;
+      const out = floorId === FAMILY_FLOOR || dealerOut(new Date().getHours());
+      for (const sp of spots) {
+        const has = w.entities.has(sp.id);
+        if (!out) { if (has) w.entities.delete(sp.id); continue; }
+        if (has) continue;
+        let at: { x: number; y: number } | null = null;
+        for (let r = 0; r <= 4 && !at; r++) for (let dx = -r; dx <= r && !at; dx++) for (let dy = -r; dy <= r && !at; dy++) if (isWorldWalkable(w, sp.x + dx, sp.y + dy)) at = { x: sp.x + dx, y: sp.y + dy };
+        if (!at) continue;
+        w.entities.set(sp.id, createNpc(sp.id, "A Quiet Seller", "visitor", at.x, at.y, [at]));
+      }
+    };
+    place();
+    const t = window.setInterval(place, 60_000);
+    return () => window.clearInterval(t);
+  }, [floorData, floorId]);
+  // withdrawal: hooked and two hours without, the hearts drain slowly until a dose or a day clean
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (!inWithdrawal(loadHabit(), Date.now())) return;
+      staminaRef.current = Math.max(1, staminaRef.current - 1); setStamina(staminaRef.current);
+      flash("WITHDRAWAL · SHAKING · A DAY CLEAN AND IT PASSES");
+    }, 10 * 60_000);
+    return () => window.clearInterval(t);
+  }, [flash]);
   // the family's loan: late, and you are at war with them
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -3288,10 +3325,42 @@ function SalarymanSimWorld() {
       if (g && g.poison > 0 && Math.random() < g.poisonChance) { poisonBody(bodyRef.current, g.poison); window.setTimeout(() => flash(`YOUR STOMACH TURNS · ${g.label} · POISONED`), 2500); }
     } else if (kind === "xp") { setXp((x) => x + Number(arg)); sfx.coin(); flash(`${name} · +${arg} XP`); }
     else if (kind === "focus") { buffRef.current.focus = Math.max(Date.now(), buffRef.current.focus ?? 0) + Number(arg) * 60_000; flash(`${name} · FOCUS`); }
+    else if (kind === "drug") {
+      // a short lift, then the crash; every dose builds the habit (data/drugs.ts)
+      const d = drugByName(arg);
+      if (!d) return false;
+      const now = Date.now(), until = now + d.minutes * 60_000;
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      if (d.effect.pace && me) { me.pace = d.effect.pace; rushUntil.current = until; window.setTimeout(() => { if (Date.now() >= rushUntil.current - 50) { const m2 = worldRef.current?.entities.get(PLAYER_ID); if (m2) m2.pace = 1; } }, d.minutes * 60_000); }
+      if (d.effect.focus) buffRef.current.focus = Math.max(now, buffRef.current.focus ?? 0) + d.minutes * 60_000;
+      if (d.effect.iron) buffRef.current.iron = Math.max(now, buffRef.current.iron ?? 0) + d.minutes * 60_000;
+      if (d.effect.steady) buffRef.current.steady = Math.max(now, buffRef.current.steady ?? 0) + d.minutes * 60_000;
+      const h = dose(loadHabit(), now); saveHabit(h);
+      window.setTimeout(() => { staminaRef.current = Math.max(1, staminaRef.current - d.crashQuarters); setStamina(staminaRef.current); flash(`${d.name} WEARS OFF · THE CRASH`); }, d.minutes * 60_000);
+      sfx.rest();
+      flash(`${d.name} · ${d.note}${hooked(h, now) ? " · YOU'RE HOOKED" : ""}`);
+    }
     else return false;
     return true;
   }, [flash, startRegen, applyRush]);
   const buyShopItem = useCallback((shopName: string, itemName: string) => {
+    if (shopName === "Black Market") {
+      // the family's dealers: cash only, never on a shelf, and security noticing costs you (data/drugs.ts)
+      const it = tradeFor(shopName).stock.find((s) => s.name === itemName);
+      if (!it) return;
+      if (it.price <= 0) { sfx.deny(); flash(`${it.name} · NOT IN STOCK · ASK AGAIN SOME OTHER TIME`); return; }
+      if (moneyRef.current.cash < it.price) { sfx.deny(); flash(`CASH ONLY · ƒ${it.price} · NO CARDS, NO BANK`); return; }
+      setCashFiat((v) => v - it.price);
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      const seen = !!me && [...(worldRef.current?.entities.values() ?? [])].some((e) => e.npcRole === "security" && Math.hypot(e.x - me.x, e.y - me.y) <= 25);
+      if (seen) { moveStanding({ citizens: -5, suits: -3 }); window.setTimeout(() => flash("SECURITY SAW THAT · CITIZENS AND SUITS TRUST YOU LESS"), 1800); }
+      moveStanding({ yakuza: 1 });
+      sfx.coin();
+      const pk = pocketRef.current;
+      if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: it.name } : { ...pk, secondary: it.name }); flash(`${it.name} · IN HAND`); }
+      else { setBag((b) => [...b, it.name]); flash(`${it.name} · IN YOUR SUITCASE (I)`); }
+      return;
+    }
     // at war with the citizens, the shops will not serve you
     if (atWar(standingRef.current.citizens)) { sfx.deny(); flash("WE DO NOT SERVE YOU HERE · VIOLENT COMPETITORS"); return; }
     const it = tradeFor(shopName).stock.find((s) => s.name === itemName);

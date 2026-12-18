@@ -68,6 +68,17 @@ export const TRADES: Record<string, Trade> = {
 };
 
 const FALLBACK: Trade = { hello: ["Welcome in.", "Take your time."], ask: "What do you sell?", stock: [food("CLEARLINE WATER", 20, "PURIFIED", "PURIFIED · +14 PTS/S · 30S")] };
+/** the black market (data/drugs.ts): the family's dealers; cash only, never on a shelf */
+TRADES["Black Market"] = { hello: ["You didn't see me.", "Cash. Quick."], ask: "What have you got?", stock: [
+  { name: "VOLTA", price: 180, note: "FAST FEET · 10 MIN · CRASH AFTER", use: "drug:VOLTA" },
+  { name: "HALO DUST", price: 260, note: "SHARP MIND +XP · 15 MIN · CRASH AFTER", use: "drug:HALO DUST" },
+  { name: "IRONBLOOM", price: 340, note: "FEEL NO PAIN · 10 MIN · CRASH AFTER", use: "drug:IRONBLOOM" },
+  { name: "QUIET", price: 150, note: "NOTHING TIRES YOU · 30 MIN · HOOKS FAST", use: "drug:QUIET" },
+  keep("KNIFE", 220, "A BLADE · BLEEDS"),
+  keep("PIPE", 60, "A HEAVY SWING"),
+  keep("BAT", 90, "A HEAVY SWING"),
+  { name: "PISTOL", price: 0, note: "NOT IN STOCK", service: true },
+] };
 export const tradeFor = (shopName: string): Trade => TRADES[shopName] ?? FALLBACK;
 /** The item as sold anywhere in the tower (the first shop that stocks it). */
 /** VEND KING machine products (user, Dec 17: "be specific with items and branding"). Machines never run out. */
