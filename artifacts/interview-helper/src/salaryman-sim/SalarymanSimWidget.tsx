@@ -4389,6 +4389,7 @@ function SalarymanSimWorld() {
   };
   // SUITE SETTINGS (user, Dec 18): private, from inside the suite; ready-made floor plans a crew builds over hours
   const [suiteOpen, setSuiteOpen] = useState(false);
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
@@ -4871,7 +4872,7 @@ function SalarymanSimWorld() {
   if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
 
   return (
-    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" style={{ touchAction: "none", overscrollBehavior: "none", outline: "none", height: "100%", width: "100%" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} onPointerLeave={() => { guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
+    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" data-ui-blocking={uiBlocking ? "1" : undefined} style={{ touchAction: "none", overscrollBehavior: "none", outline: "none", height: "100%", width: "100%" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} onPointerLeave={() => { guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
       {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
       <style>{".salaryman-sim button:not([class*=\"bg-\"]):not([style*=\"background\"]){background-color:transparent;-webkit-appearance:none;appearance:none;color:inherit}"}</style>
       {player && (
@@ -5059,12 +5060,16 @@ function SalarymanSimWorld() {
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
+      {/* no collisions (user, Dec 19: "check for collisions", "suite settings is blocked"): while a panel, a conversation,
+          the SUITCASE, TERMINAL LINK or SUITE SETTINGS is open, the stick, USE, the weapon wheel and the radar step aside */}
+      <div style={{ display: uiBlocking ? "none" : "contents" }}>
       <SimControls useHint={useHint} onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={() => {
           // a double tap only swings when someone has squared up to you; otherwise two quick taps to walk would throw a punch
           const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
           if (!w || !me) return;
           for (const en of w.entities.values()) if (en.hostileTo === PLAYER_ID && Math.hypot(en.x - me.x, en.y - me.y) < 8) { playerStrike(); return; }
         }} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && ((me.fightTicks ?? 0) === 0 ? roll(w, me) || dodge(w, me) : dodge(w, me))) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
+      </div>
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {danceScene && (
         <div className="pointer-events-none absolute inset-0 z-30" data-testid="dance-scene">

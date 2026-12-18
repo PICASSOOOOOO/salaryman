@@ -2905,3 +2905,5 @@ body.workspace-light .salaryman-sim {
 @keyframes sm-neon-hum { 0%, 100% { filter: brightness(1) drop-shadow(0 0 3px currentColor); } 46% { filter: brightness(1.18) drop-shadow(0 0 6px currentColor); } 47% { filter: brightness(0.55); } 48% { filter: brightness(1.15); } 72% { filter: brightness(1.05); } }
 .sm-neon { animation: sm-neon-hum 3.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sm-neon { animation: none; } }
+/* the radar steps aside while a panel is open in the sim, so nothing sits on top of it (user, Dec 19: collisions) */
+.salaryman-sim[data-ui-blocking="1"] [data-testid="panel-radar"] { display: none !important; }
