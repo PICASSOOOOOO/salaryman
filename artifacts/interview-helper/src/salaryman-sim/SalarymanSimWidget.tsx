@@ -145,7 +145,7 @@ import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermM
 import { TerminalScreen } from "./ui/TerminalScreen";
 import { ArcadeGame } from "./ui/ArcadeGame";
 import { privateRooms, type Rect } from "./data/privacy";
-import { addEarned, protectedFiat, splitPayment, decidePayout, loadEarned, loadPayouts, loadSettled, requestPayout, saveEarned, saveSettled, unsettled, type EarnedByOrg, type Payout } from "./data/payouts";
+import { addEarned, loadSpendEarned, saveSpendEarned, protectedFiat, splitPayment, decidePayout, loadEarned, loadPayouts, loadSettled, requestPayout, saveEarned, saveSettled, unsettled, type EarnedByOrg, type Payout } from "./data/payouts";
 import { PayoutPanel } from "./ui/PayoutPanel";
 import { ARCADE_PLAY_FIAT } from "./data/tower-floors";
 
@@ -978,6 +978,8 @@ function SalarymanSimWorld() {
   // earned ƒ is also kept by the org you earned it with, for payout requests (data/payouts.ts)
   const [earnedByOrg, setEarnedByOrg] = useState<EarnedByOrg>(() => loadEarned());
   const earnedRef = useRef(earnedByOrg); earnedRef.current = earnedByOrg;
+  const [spendEarned, setSpendEarned] = useState(() => loadSpendEarned());
+  const spendEarnedRef = useRef(spendEarned); spendEarnedRef.current = spendEarned;
   useEffect(() => { saveEarned(earnedByOrg); }, [earnedByOrg]);
   const tagFiat = useCallback((source: FiatSource, amount: number) => {
     setFiatLedger((l) => recordFiat(l, source, amount));
@@ -2513,7 +2515,7 @@ function SalarymanSimWorld() {
     // debit, then the card, and the rest goes on Banco Ombra debt; what you earned with a real org stays for cashing out
     const m = moneyRef.current;
     const card = bankRef.current.card;
-    const protect = protectedFiat(earnedRef.current, payoutsRef.current.mine, Math.max(0, m.cash + m.bank));
+    const protect = spendEarnedRef.current ? 0 : protectedFiat(earnedRef.current, payoutsRef.current.mine, Math.max(0, m.cash + m.bank));
     const pay = splitPayment(price, m.cash, m.bank, protect, card ? cardRoom(card) : 0);
     if (pay.fromCash) setCashFiat((v) => v - pay.fromCash);
     if (pay.fromBank) setBankFiat((v) => v - pay.fromBank);
@@ -4601,7 +4603,7 @@ function SalarymanSimWorld() {
           else if (a === "prime") setDeskOpen(true);
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
-      {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} moneyExtra={<PayoutPanel held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
+      {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
         onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}

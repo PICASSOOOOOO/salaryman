@@ -62,3 +62,9 @@ export function splitPayment(price: number, cash: number, bank: number, protect:
   const fromCard = Math.min(rest, Math.max(0, cardRoom)); rest -= fromCard;
   return { fromCash, fromBank, fromCard, toDebt: rest };
 }
+
+/** the player's choice (user, Dec 18: "if they want to spend it in the tower that's fine, but it's their choice"):
+ *  off by default (earned ƒ is protected); on, purchases may use earned ƒ before debt */
+export const SPEND_EARNED_KEY = "salaryman.sim.spendEarned";
+export const loadSpendEarned = (): boolean => { try { return localStorage.getItem(SPEND_EARNED_KEY) === "1"; } catch { return false; } };
+export const saveSpendEarned = (on: boolean): void => { try { localStorage.setItem(SPEND_EARNED_KEY, on ? "1" : "0"); } catch { /* private mode */ } };
