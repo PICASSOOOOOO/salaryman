@@ -10,7 +10,8 @@ import { brandOf } from "../data/brands";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { paintFloor } from "../data/floor-styles";
-import { storeLogoImage, paintStoreLogo } from "../data/store-logo";
+import { storeLogoImage } from "../data/store-logo";
+import { brandEmblemImage, paintBrandMark } from "../data/brand-marks";
 import { QUALITY, getLook, getPaintMix, getQuality, perf } from "../settings";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
@@ -415,22 +416,12 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const brand = brandOf(rest.join("-"));
     const name = brand.name;
     const hex = brand.logo.fg;
-    // a big sign (user, Dec 18: "make signs larger"): the neon picture of the trade large on the left, the name beside it
+    // the brand's corporate mark (user, Dec 18: Cyberpunk-style corporations): emblem, own lettering, a line in Chinese
     const cv = document.createElement("canvas"); cv.width = 640; cv.height = 200;
     const c2 = cv.getContext("2d");
-    if (c2) {
+    if (c2 && !paintBrandMark(c2, name, 0, 0, 640, 200)) {
       c2.fillStyle = "#05060a"; c2.fillRect(0, 0, 640, 200);
-      c2.strokeStyle = hex; c2.lineWidth = 6; c2.strokeRect(5, 5, 630, 190);
-      paintStoreLogo(c2, 14, 14, 172, name);
-      // long names break onto two lines so the letters stay big
-      const words = name.split(" ");
-      c2.font = "bold 68px monospace";
-      const mid = Math.ceil(words.length / 2);
-      const lines = words.length > 1 && c2.measureText(name).width > 420 ? [words.slice(0, mid).join(" "), words.slice(mid).join(" ")] : [name];
-      let size = lines.length > 1 ? 58 : 68; c2.font = `bold ${size}px monospace`;
-      while (Math.max(...lines.map((l) => c2.measureText(l).width)) > 420 && size > 24) { size -= 3; c2.font = `bold ${size}px monospace`; }
-      c2.fillStyle = hex; c2.textAlign = "center"; c2.textBaseline = "middle"; c2.shadowColor = hex; c2.shadowBlur = 14;
-      lines.forEach((l, i) => c2.fillText(l, 412, 100 + (i - (lines.length - 1) / 2) * size * 1.05));
+      c2.fillStyle = hex; c2.font = "bold 60px monospace"; c2.textAlign = "center"; c2.textBaseline = "middle"; c2.fillText(name, 320, 100);
     }
     const holder = new THREE.Group();
     holder.rotation.y = face === "e" ? Math.PI / 2 : face === "w" ? -Math.PI / 2 : face === "n" ? Math.PI : 0;
@@ -1128,7 +1119,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const lg = brand.logo;
       el = document.createElement("div");
       el.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;display:none;align-items:center;gap:8px;padding:4px 12px 4px 4px;background:#05060a;border:2px solid ${lg.fg};border-radius:4px;font:700 14px ui-monospace,monospace;letter-spacing:.16em;color:${lg.fg};box-shadow:0 0 10px ${lg.fg}55;will-change:transform`;
-      const mark = document.createElement("img"); mark.src = storeLogoImage(brand.name, 96); mark.alt = ""; mark.className = "sm-neon"; mark.style.cssText = "width:44px;height:44px";
+      const mark = document.createElement("img"); mark.src = brandEmblemImage(brand.name, 96) || storeLogoImage(brand.name, 96); mark.alt = ""; mark.style.cssText = "width:44px;height:44px;border-radius:3px";
       const nm = document.createElement("span"); nm.textContent = brand.name;
       el.append(mark, nm);
       host.appendChild(el);
