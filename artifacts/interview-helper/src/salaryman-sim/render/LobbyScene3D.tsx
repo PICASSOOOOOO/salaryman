@@ -55,6 +55,20 @@ export function markFloor(m: THREE.Material): void {
   m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 0.5;"); };
 }
 
+/** People write alpha 0.85 so the ASCII pass can give them richer letters than the furniture around them. */
+export function markPerson(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const mm of m ? (Array.isArray(m) ? m : [m]) : []) {
+      if (mm.onBeforeCompile && mm.userData.personMarked) continue;
+      if ((mm as THREE.Material & { transparent?: boolean }).transparent) continue;
+      mm.userData.personMarked = true;
+      mm.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 0.85;"); };
+      mm.needsUpdate = true;
+    }
+  });
+}
+
 export const asciiShader = {
   uniforms: {
     tScene: { value: null as THREE.Texture | null },
@@ -90,6 +104,7 @@ export const asciiShader = {
       vec4 sc = texture2D(tScene, cuv);
       vec3 c = sc.rgb;
       float isFloor = step(0.25, sc.a) * step(sc.a, 0.75); // the floor writes alpha 0.5 (see markFloor)
+      float isPerson = step(0.78, sc.a) * step(sc.a, 0.92); // people write alpha 0.85 (see markPerson)
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       // outlines: depth jumps between neighbouring cells become directional glyphs
       float d = ld(cuv);
@@ -213,6 +228,11 @@ export const asciiShader = {
       //    letters keep the scene's own colour, as in the @ansenjeo game. Only the bright highlights on things
       //    standing up get a faint pearly shimmer, and now and then one catches the light in its own colour.
       //    The floor gets none.
+      // people read first: their letters are a little richer and brighter than the furniture around them
+      if (isPerson > 0.5) {
+        float lp = dot(col, vec3(0.299, 0.587, 0.114));
+        col = max(mix(vec3(lp), col, 1.3) * 1.1, 0.0);
+      }
       if (isFloor < 0.5) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         float hi = smoothstep(0.55, 1.0, lum);
@@ -1674,6 +1694,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         r.group.userData.npc = !isPlayer;
         rigs.set(id, r);
         shade(r.group);
+        markPerson(r.group);
         scene.add(r.group);
       }
       if (r.target.x !== a.x + 0.5 || r.target.z !== a.y + 0.5) {

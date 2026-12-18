@@ -4610,5 +4610,13 @@
     "changes": [
       "SALARYMAN: people glance at you and friends say hello"
     ]
+  },
+  {
+    "version": "v58.6",
+    "date": "2026-12-18",
+    "commitHash": "a479a55b1c05ecd6732ef805aa3deed7649e7e0f",
+    "changes": [
+      "SALARYMAN: tired gait late in shifts, weary workers stretch and rub their necks"
+    ]
   }
 ]
