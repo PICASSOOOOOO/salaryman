@@ -2446,7 +2446,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       zoomS += (Math.max(0.3, p.zoom) - zoomS) * (1 - Math.exp(-dt * 8));
       // the letters belong to the world (user, Dec 18, the @ansenjeo clip): zoom in and they grow into readable type,
       // zoom out and they shrink into fine texture; held between 0.8x and 2.2x of the base cell
-      { const want = Math.min(2.2, Math.max(0.8, zoomS)); if (Math.abs(want - cellZoom) > 0.01) { cellZoom = want; shader.uniforms.cell.value = CELL * renderer.getPixelRatio() * cellZoom; } }
+      { const want = Math.min(2.2, Math.max(0.65, zoomS)); if (Math.abs(want - cellZoom) > 0.01) { cellZoom = want; shader.uniforms.cell.value = CELL * renderer.getPixelRatio() * cellZoom; } }
       const dist = (10.5 * Math.pow(portrait, 0.85)) / zoomS;
       const back = dist * 0.5; // high 3/4 angle, Zelda-style
       {

@@ -5163,5 +5163,13 @@
     "changes": [
       "Sim: detention grows a minute per offense on record, five at most"
     ]
+  },
+  {
+    "version": "v65.5",
+    "date": "2026-12-18",
+    "commitHash": "c21d9810ba5c557e250512f1f34090d8658d6f70",
+    "changes": [
+      "Sim: The Plug dealers have names, lines and set shifts"
+    ]
   }
 ]
