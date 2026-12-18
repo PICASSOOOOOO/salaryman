@@ -53,6 +53,11 @@ export const PORTRAITS: Record<string, PortraitSpec> = {
   Security: { skin: "#c79a76", hair: "#8a8a9a", hairStyle: "crop", outfit: "#3558a8", shirt: "#6a7fb8", accessory: "cap", accessoryColor: "#26407a" },
   Dancer: { skin: "#d9a882", hair: "#14110f", hairStyle: "slick", outfit: "#5a5d63", shirt: "#e6e0d0", tie: "#c24a8a", accessory: "none" },
   Yakuza: { skin: "#d5a585", hair: "#0a0a0a", hairStyle: "slick", outfit: "#0a0a0c", shirt: "#f4f4f4", tie: "#c0101a", accessory: "glasses", accessoryColor: "#1a1a1a" },
+  // The Plug's four dealers, each their own face (working names)
+  "Dealer-ROOK": { skin: "#c08a66", hair: "#121212", hairStyle: "crop", outfit: "#0e0e12", shirt: "#2a2a30", tie: "#7a1018", accessory: "none", seed: 9101 },
+  "Dealer-VESPER": { skin: "#e0b494", hair: "#3a1a2a", hairStyle: "bob", outfit: "#1a0f1c", shirt: "#d8c8d0", tie: "#b02a6a", accessory: "none", seed: 9102 },
+  "Dealer-TALLY": { skin: "#a87a5a", hair: "#6a6a6a", hairStyle: "slick", outfit: "#16161c", shirt: "#e8e8e8", tie: "#1a1a1a", accessory: "glasses", accessoryColor: "#c9a24a", seed: 9103 },
+  "Dealer-MOTH": { skin: "#d8b8a0", hair: "#d8d0c0", hairStyle: "crop", outfit: "#2a2a24", shirt: "#4a4a3a", accessory: "cap", accessoryColor: "#1a1a16", seed: 9104 },
   Collector: { skin: "#b8876a", hair: "#1c1c22", hairStyle: "slick", outfit: "#1a1a24", shirt: "#d8d8d8", tie: "#ff3df2", accessory: "glasses", accessoryColor: "#9ad8ff" },
   Visitor: { skin: "#d5a585", hair: "#a8845e", hairStyle: "slick", outfit: "#8a8470", shirt: "#c9d2b8", tie: "#8a4a4a", accessory: "none" },
   Builder: { skin: "#c79a76", hair: "#9a7a5a", hairStyle: "crop", outfit: "#e0782a", shirt: "#e8d9a0", accessory: "hardhat", accessoryColor: "#f0b020" },

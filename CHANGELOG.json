@@ -5171,5 +5171,13 @@
     "changes": [
       "Sim: The Plug dealers have names, lines and set shifts"
     ]
+  },
+  {
+    "version": "v65.6",
+    "date": "2026-12-18",
+    "commitHash": "f24ffa2997c235fda2e39abaaee307acfa938361",
+    "changes": [
+      "Sim: finer ASCII letters at the widest zoom"
+    ]
   }
 ]

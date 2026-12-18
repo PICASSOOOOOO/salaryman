@@ -1831,7 +1831,7 @@ function SalarymanSimWorld() {
                 target.pauseTicks = 60 * 15;
                 const y = standingRef.current.yakuza;
                 const dl = dealerAt(target.id, new Date());
-                if (y < DEALER_MIN_YAKUZA) openDialogue("towerlife", { who: dl.name, job: "THE PLUG", line: "Don't know you. Keep walking.", gossip: "Do something for the family first.", portrait: "Yakuza" });
+                if (y < DEALER_MIN_YAKUZA) openDialogue("towerlife", { who: dl.name, job: "THE PLUG", line: "Don't know you. Keep walking.", gossip: "Do something for the family first.", portrait: `Dealer-${dl.name}` });
                 else { sfx.click(); flash(`${dl.name}: ${(Math.floor(Date.now() / 9000) % 2 ? dl.line : DEALER_LINES[Math.floor(Date.now() / 9000) % DEALER_LINES.length]).toUpperCase()}`); setPanel({ type: "shop", title: `THE PLUG · ${dl.name} · CASH ONLY`, shop: "Black Market" }); }
               }
               else if (target.id.startsWith("yakuza-guard-")) {
