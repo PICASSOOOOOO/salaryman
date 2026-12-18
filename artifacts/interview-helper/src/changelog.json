@@ -4474,5 +4474,13 @@
       "New: CLASSIFIEDS. Find work, hire people, hand out jobs and get paid in FIAT",
       "Safer payments: the same money can't be spent twice, and many payments at once no longer freeze the site"
     ]
+  },
+  {
+    "version": "v56.9",
+    "date": "2026-12-18",
+    "commitHash": "dfbf499234a3a93a5680f2150683b19750937f92",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

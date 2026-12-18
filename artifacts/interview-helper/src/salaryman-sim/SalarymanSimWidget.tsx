@@ -997,6 +997,7 @@ function SalarymanSimWorld() {
   const lifeSpotsRef = useRef<LifeSpots | null>(null);
   const homesRef = useRef<HomeSuite[]>([]);
   const inputRef = useRef(new InputState());
+  const talkToRef = useRef<{ id: string; until: number } | null>(null);
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
   const quarterRef = useRef(liveView.current?.quarter ?? 0);
@@ -1442,6 +1443,20 @@ function SalarymanSimWorld() {
             });
           }
         }
+        // T walks you over to the nearest person and starts talking (AUTOPILOT 4: quick keys)
+        if (talkToRef.current) {
+          const t = current.entities.get(talkToRef.current.id);
+          if (!t || Date.now() > talkToRef.current.until || userMove) talkToRef.current = null;
+          else if (Math.abs(t.x - playerEntity.x) + Math.abs(t.y - playerEntity.y) === 1) {
+            playerEntity.facing = t.x > playerEntity.x ? "e" : t.x < playerEntity.x ? "w" : t.y > playerEntity.y ? "s" : "n";
+            pathRef.current = []; talkToRef.current = null;
+            intents.push({ type: "interact", entityId: PLAYER_ID });
+          } else if (!pathRef.current.length) {
+            const spots = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: t.x + dx, y: t.y + dy })).filter((p) => isWorldWalkable(current, p.x, p.y));
+            const best = spots.sort((a, b) => Math.abs(a.x - playerEntity.x) + Math.abs(a.y - playerEntity.y) - (Math.abs(b.x - playerEntity.x) + Math.abs(b.y - playerEntity.y)))[0];
+            if (best) pathRef.current = nearestWalkablePath(current, best); else talkToRef.current = null;
+          }
+        }
         intents.push(...npcMovementIntents(current));
         const events = step(current, intents);
         // staged encounters (user, Dec 17): whoever turns on you first stops and squares up; the standoff talk opens
@@ -1866,6 +1881,21 @@ function SalarymanSimWorld() {
         panelRef.current = null;
         setPanel(null);
         inputRef.current.clear();
+        return;
+      }
+      // T: talk to the nearest person (walks you over if they are a few steps away)
+      if (event.code === "KeyT" && !panelRef.current && !event.repeat) {
+        const w = worldRef.current; const me = w?.entities.get(PLAYER_ID);
+        if (w && me) {
+          let best: { id: string; d: number } | null = null;
+          for (const e of w.entities.values()) {
+            if (e.kind !== "npc" || e.dead || (e.downTicks ?? 0) > 0) continue;
+            const d = Math.hypot(e.x - me.x, e.y - me.y);
+            if (d <= 7 && (!best || d < best.d)) best = { id: e.id, d };
+          }
+          if (best) { talkToRef.current = { id: best.id, until: Date.now() + 6000 }; pathRef.current = []; }
+          else flash("NOBODY CLOSE ENOUGH TO TALK TO");
+        }
         return;
       }
       if (event.code === "Escape") {

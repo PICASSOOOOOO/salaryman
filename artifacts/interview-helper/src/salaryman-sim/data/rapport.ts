@@ -40,9 +40,14 @@ export function memoLine(r: Rapport, now = Date.now()): string {
   const soon = gap < 15 * 60e3, long = gap > 3 * 864e5;
   if (t === "hostile") return soon ? "You again. Make it fast." : "I remember you. I wish I didn't.";
   if (t === "cold") return long ? "Oh. You're back." : "What is it this time?";
-  if (t === "close") return long ? "There you are! It's been days." : "Good to see you, friend.";
-  if (t === "warm") return soon ? "Back already?" : "Ah, you again. Good.";
-  return long ? "I think we've met before." : "";
+  // greetings follow the real clock (AUTOPILOT 4: time-aware dialogue)
+  const h = new Date(now).getHours();
+  const tod = h >= 5 && h < 12 ? "morning" : h < 17 ? "afternoon" : h < 21 ? "evening" : "night";
+  const late = h >= 23 || h < 5;
+  if (t === "close") return long ? "There you are! It's been days." : late ? "Up late again? Me too." : `Good ${tod}, friend. Good to see you.`;
+  if (t === "warm") return soon ? "Back already?" : late ? "Still up? Long night for both of us." : `Good ${tod}. Ah, you again. Good.`;
+  if (soon) return "";
+  return long ? "I think we've met before." : late ? "Bit late to be wandering, isn't it?" : `${tod === "night" ? "Evening" : `Good ${tod}`}.`;
 }
 
 /** Odds of a speech check: your stat, how they feel about you, and how hard the ask is. Intimidation works against
