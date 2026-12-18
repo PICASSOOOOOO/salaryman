@@ -1533,10 +1533,22 @@ function SalarymanSimWorld() {
             } else flash("KNOCK KNOCK · NO ANSWER");
           }
         }
+        // walk over it and it's yours (user, Dec 18: one-hand play, "automate most inherent actions"): dropped cash and
+        // dropped belongings are picked up as you pass; trash stays for a bin run, so hands don't fill with litter
+        let autoPick = false;
+        if (!events.some((event) => event.type === "interacted")) {
+          const me = current.entities.get(PLAYER_ID);
+          if (me) for (const pr of current.props.values()) {
+            if (pr.interaction !== "pickup" || Math.abs(pr.x - me.x) > 1 || Math.abs(pr.y - me.y) > 1) continue;
+            const isCash = !!pr.fiat, isItem = pr.id.startsWith("litter-") && (litterItem(pr.id) ?? TRASH_ITEM) !== TRASH_ITEM;
+            if (!isCash && !isItem) continue;
+            events.push({ type: "interacted", entityId: PLAYER_ID, targetId: pr.id, targetKind: "prop" });
+            autoPick = true; break;
+          }
+        }
         const interaction = events.find((event) => event.type === "interacted");
         if (interaction?.type === "interacted") {
-          inputRef.current.clear();
-          pathRef.current = [];
+          if (!autoPick) { inputRef.current.clear(); pathRef.current = []; }
           if (interaction.targetKind === "npc") {
             const target = current.entities.get(interaction.targetId);
             const me0 = current.entities.get(PLAYER_ID);
