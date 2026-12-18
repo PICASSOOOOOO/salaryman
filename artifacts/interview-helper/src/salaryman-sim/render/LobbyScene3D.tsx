@@ -761,6 +761,13 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const sign = box(0.7, 0.25, 0.06, mat(0x000000, 0x35ff6a, 3));
     sign.position.y = 2.6;
     g.add(sign);
+  } else if (k === "office-wall-h" || k === "office-wall-v") {
+    // a thin office partition: painted lower wall, a frosted glass band above, a slim top rail
+    const v = k === "office-wall-v";
+    const lower = box(v ? 0.14 : 1.0, 1.5, v ? 1.0 : 0.14, mat(0xd8cfc0)); lower.position.y = 0.75; g.add(lower);
+    const gm = new THREE.MeshStandardMaterial({ color: 0xcfe6f0, emissive: 0x1a2a30, transparent: true, opacity: 0.45 });
+    const glass = box(v ? 0.08 : 1.0, 1.0, v ? 1.0 : 0.08, gm); glass.position.y = 2.0; g.add(glass);
+    const rail = box(v ? 0.16 : 1.0, 0.06, v ? 1.0 : 0.16, mat(0x6b5433)); rail.position.y = 2.53; g.add(rail);
   } else if (k.startsWith("glass") || k.startsWith("slidedoor")) {
     // a sliding glass panel with a thin neon edge; it glides along the wall when it opens (see the loop)
     const m = new THREE.MeshStandardMaterial({ color: 0x66ccff, emissive: NEON.cyan, emissiveIntensity: 0.25, transparent: true, opacity: 0.35 });

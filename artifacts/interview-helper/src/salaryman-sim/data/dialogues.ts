@@ -127,13 +127,13 @@ export const DIALOGUES: Record<string, Dialogue> = {
         text: [
           "Keep the entrance clear and follow the lobby signs. Anything I can help you with?",
           "Twelve hours on these doors and you are the first one to say hello. What do you need?",
-          "Rain's coming in sideways tonight. Wipe your feet. Something I can do for you?",
+          "Rain's coming in sideways {tonight}. Wipe your feet. Something I can do for you?",
           "Pablo Corp pays me to watch faces. Yours is new. Who are you here to see?",
         ],
         replies: [
           { label: "I think someone just took my wallet.", next: "report", action: "report" },
           { label: "Long shift?", next: "shift" },
-          { label: "Pretty quiet tonight?", next: "safe" },
+          { label: "Pretty quiet {tonight}?", next: "safe" },
           { label: "Which way's the clinic?", next: "clinic" },
           { label: "I could cover the east door.", next: "cover", need: { stat: "defense", min: 3 } },
           { label: "Just having a look around.", next: null },
@@ -506,12 +506,12 @@ export type TalkCtx = { rapport: Rapport; stats?: Partial<Stats> };
 export function dialogueNode(key: string, node: string, vars: Record<string, string> = {}, ctx?: TalkCtx) {
   const dialogue = DIALOGUES[key] ?? DIALOGUES.visitor;
   if (node === "__bye") {
-    const fillBye = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
+    const fillBye = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? clockWord(k));
     return { title: fillBye(dialogue.title), portrait: vars.portrait || dialogue.portrait, script: pickLine(FAREWELL.text, `${key}:bye:${vars.who ?? ""}`), mood: FAREWELL.mood, replies: FAREWELL.replies };
   }
   const again = node === "__again";
   const n = node === "__about" && vars.bio ? ABOUT : node === "__check" ? { text: vars.checkText ?? "...", mood: (vars.checkMood as DialogueNode["mood"]) ?? "professional", replies: [] } : node === "__errand" && vars.errand ? ERRAND : node === "__where" && vars.where ? WHERE : again ? dialogue.nodes.start : dialogue.nodes[node] ?? dialogue.nodes.start;
-  const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
+  const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? clockWord(k));
   const isStart = n === dialogue.nodes.start;
   // a closing answer on a later node says goodbye; "Back." style links to the top skip the introduction
   let replies: DialogueReply[] = n.replies.map((r) => (!isStart && r.next === null && !r.action && !BYE.test(r.label) ? { ...r, next: "__bye" } : r.next === "start" ? { ...r, next: "__again" } : r));
@@ -549,3 +549,12 @@ const ABOUT: DialogueNode = {
     { label: "Everybody here has a sob story.", next: "__again", disp: -7, once: "cold" },
   ],
 };
+
+/** Words that follow the real clock (user, Dec 18: "it's daytime in the city right now, keep note of that"):
+ * {tonight} reads "today" from 6 AM to 6 PM, {tonight} otherwise; {timeofday} morning, afternoon, evening or night. */
+export function clockWord(k: string, now = new Date()): string {
+  const h = now.getHours();
+  if (k === "tonight") return h >= 6 && h < 18 ? "today" : "tonight";
+  if (k === "timeofday") return h >= 5 && h < 12 ? "morning" : h < 17 ? "afternoon" : h < 21 ? "evening" : "night";
+  return "";
+}

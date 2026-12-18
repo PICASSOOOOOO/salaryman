@@ -96,10 +96,11 @@ import { FpsMeter } from "./ui/FpsMeter";
 import { CustomizeBar } from "./ui/CustomizeBar";
 import { SuiteSettings } from "./ui/SuiteSettings";
 import { SuiteDoor } from "./ui/SuiteDoor";
+import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
-import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, frontDesk, gearPlan, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, suiteFrontDesk, receptionSpot, gearPlan, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -417,6 +418,7 @@ function SalarymanSimWorld() {
     const root = rootRef.current;
     // a menu that is open owns the keyboard: Tab, the arrows and W/A/S/D walk the highlight through its buttons, Enter picks
     const onTab = (e: KeyboardEvent) => {
+      if (isTyping(e) && e.code !== "Tab") return;
       const modal = root?.querySelector<HTMLElement>("[data-ui-modal]");
       const isNav = ["Tab", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "KeyS", "KeyW", "KeyA", "KeyD"].includes(e.code);
       if (modal && isNav) {
@@ -1751,6 +1753,7 @@ function SalarymanSimWorld() {
   useEffect(() => {
     if (!identity) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isTyping(event)) return;
       if (event.code === "Escape" && panelRef.current) {
         event.preventDefault();
         panelRef.current = null;
@@ -1769,7 +1772,7 @@ function SalarymanSimWorld() {
       event.preventDefault();
       inputRef.current.keyDown(event.code, event.repeat);
     };
-    const onKeyUp = (event: KeyboardEvent) => inputRef.current.keyUp(event.code);
+    const onKeyUp = (event: KeyboardEvent) => { if (!isTyping(event)) inputRef.current.keyUp(event.code); };
     const onBlur = () => { inputRef.current.clear(); guardRef.current = false; };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -2860,6 +2863,7 @@ function SalarymanSimWorld() {
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
       if (e.code === "KeyG" && !e.repeat) playerStrike();
       // V: sidestep (blows miss for a moment); costs a little breath
       if (e.code === "KeyV" && !e.repeat) {
@@ -3015,15 +3019,19 @@ function SalarymanSimWorld() {
       const f = suiteFrame(l.slotId);
       if (!f) return;
       const side = f.aisle > f.U / 2 ? -1 : 1;
-      const fd = frontDesk(l.slotId);
+      const fd = receptionSpot(l.slotId, builtRef.current);
       keep.forEach((h, i) => {
         const id = `hire:${h.rosterId}`;
         const here = onShift(new Date(now).getHours());
         if (!here) { w.entities.delete(id); return; }
         const existing = w.entities.get(id);
         // the receptionist works the front desk like a real office: seated at her terminal, facing the door
-        const atDesk = h.role === "RECEPTIONIST" && fd && builtRef.current.some((b) => (b.type === "desk" || b.type === "deskterm") && b.x === fd.desk.x && b.y === fd.desk.y);
-        if (existing) { if (atDesk && existing.x === fd!.chair.x && existing.y === fd!.chair.y) { existing.pose = "sit"; existing.activity = "working"; existing.facing = fd!.facing; } return; }
+        const atDesk = h.role === "RECEPTIONIST" && !!fd;
+        if (existing) {
+          // at her desk: seated at her station, facing it (the desk is where the office's comms happen)
+          if (atDesk) { if (existing.x !== fd!.chair.x || existing.y !== fd!.chair.y) { existing.x = fd!.chair.x; existing.y = fd!.chair.y; existing.path = []; } existing.pose = "sit"; existing.activity = "working"; existing.facing = fd!.facing; }
+          return;
+        }
         const spot = atDesk ? fd!.chair : h.role === "RECEPTIONIST" ? f.at(f.aisle + 2 * side, 3) : f.at(f.aisle - (2 + i) * side, Math.min(f.D - 2, 5 + i));
         const s0 = atDesk ? spot : nearestWalkable(w, spot.x, spot.y, 3) ?? spot;
         const p = createNpc(id, h.name, h.role === "RECEPTIONIST" ? "receptionist" : "visitor", s0.x, s0.y, [s0]);
@@ -3081,7 +3089,7 @@ function SalarymanSimWorld() {
           w.courier = `courier:${task.id}`;
           update(task.id, { status: "out" });
           const sameFloor = world && floorId === task.to.slice(0, 2) && floorId === l.slotId.slice(0, 2);
-          const fd = frontDesk(l.slotId); const tf = suiteFrame(task.to);
+          const fd = receptionSpot(l.slotId, builtRef.current) ?? suiteFrontDesk(l.slotId); const tf = suiteFrame(task.to);
           if (sameFloor && fd && tf) {
             const from = nearestWalkable(world!, fd.chair.x, fd.chair.y, 3) ?? fd.chair;
             const dest = tf.at(tf.aisle, -2);
@@ -3154,13 +3162,14 @@ function SalarymanSimWorld() {
     for (const p of q.pieces) wh = takeOut(wh, p.type) ?? wh;
     setWarehouse(wh);
     setBuilt([]);
-    const fromCash = Math.min(m.cash, q.total);
-    setCashFiat((v) => v - fromCash); setBankFiat((v) => v - (q.total - fromCash));
+    // paid from savings first (a bank transfer), then cash (user, Dec 18)
+    const fromBank = Math.min(m.bank, q.total);
+    setBankFiat((v) => v - fromBank); setCashFiat((v) => v - (q.total - fromBank));
     const now = Date.now();
     setLease((x) => (x ? { ...x, planId } : x));
     setPlanJob(q.pieces.length ? { slotId: l.slotId, planId, startedAt: now, endsAt: now + q.hours * 3_600_000, pieces: q.pieces, done: 0 } : null);
     sfx.coin();
-    flash(q.pieces.length ? `${planById(planId)?.name} ORDERED · B1 CONSTRUCTION IS ON IT · ABOUT ${q.hours}H` : "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE");
+    flash(q.pieces.length ? `${planById(planId)?.name} ORDERED · PAID BY BANK TRANSFER · B1 CONSTRUCTION IS ON IT · ABOUT ${q.hours}H` : "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE");
   }, [flash]);
   // gear from the B1 warehouse into the plan's gear spots (user, Dec 18: "buy it at the store, it goes to the warehouse,
   // and when I come back to the office I can have it placed"); terminals go onto bare desks

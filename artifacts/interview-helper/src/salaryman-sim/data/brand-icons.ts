@@ -78,6 +78,8 @@ export const BRAND_ICONS: Record<string, BrandIcon> = {
   // the school: a mortarboard
   "NIGHT SCHOOL": { main: ["M10 40L50 22L90 40L50 58Z", "M26 48V68Q50 82 74 68V48"], accent: ["M90 40V62", c(90, 66, 3)], accentColor: "#22e6ff" },
   // art supplies: a brush over a paint stroke
+  // the rug store: a rug with its fringe and a medallion
+  "WEFT & WARP": { main: ["M22 24H78V76H22Z", "M30 32H70V68H30Z"], accent: ["M50 38L62 50L50 62L38 50Z", "M22 18V24M32 18V24M42 18V24M52 18V24M62 18V24M72 18V24M22 76V82M32 76V82M42 76V82M52 76V82M62 76V82M72 76V82"], accentColor: "#ffb02e" },
   "PIGMENT": { main: ["M74 14L44 52", "M44 52Q30 52 30 66Q30 74 22 78Q46 82 50 64Z"], accent: ["M14 90Q40 80 60 88T92 84"], accentColor: "#22e6ff" },
   // the meeting room: a round table and its chairs
   "THE ROUND TABLE": { main: [c(50, 50, 22)], accent: [c(50, 16, 6), c(50, 84, 6), c(16, 50, 6), c(84, 50, 6)], accentColor: "#ff2bd6" },

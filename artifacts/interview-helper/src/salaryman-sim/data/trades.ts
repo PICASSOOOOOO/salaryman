@@ -57,6 +57,7 @@ export const TRADES: Record<string, Trade> = {
   Radio: { hello: ["Shadow Tower Radio. You're live. Kidding.", "Got a song request?"], ask: "Can I request a song?", stock: [svc("SONG REQUEST", 5, "ON THE RADIO NEXT")] },
   "Music Studio": { hello: ["Red Light Studio. When the light's on, hush.", "Booking by the hour."], ask: "Could I book an hour?", stock: [svc("STUDIO HOUR", 60, "+100 XP", "xp:100")] },
   School: { hello: ["Night School. Never too late.", "What do you want to be good at?"], ask: "What classes run tonight?", stock: [svc("CLASS", 40, "+150 XP", "xp:150"), svc("CERTIFICATE COURSE", 300, "+1,200 XP", "xp:1200")] },
+  Rug: { hello: ["Weft & Warp. Every one knotted by hand.", "A floor without a rug is a hallway."], ask: "Can I see the rugs?", stock: [ship("PERSIAN RUG", 1800, "rug"), ship("SMALL RUG", 600, "rugsm")] },
   "Art Supply": { hello: ["Pigment. Every color Pablo ever used.", "Paint, ink, canvas."], ask: "What do you carry?", stock: [keep("SKETCHBOOK", 14, "DRAW (SOON)"), keep("PAINT SET", 55, "PAINT (SOON)"), keep("SPRAY CAN", 9, "TAG A WALL (SOON)")] },
   "Meeting Room": { hello: ["The Round Table. Book it, use it, leave it clean.", "Nobody leaves a meeting happy."], ask: "Is the room free?", stock: [svc("ROOM HOUR", 35, "FOCUS · 60 MIN", "focus:60")] },
   "Public Workspace": { hello: ["Hot Desk. Plug in, log on, get paid.", "Wi-fi password's on the wall."], ask: "Any desks open?", stock: [svc("DESK HOUR", 10, "FOCUS · 60 MIN", "focus:60"), svc("DESK DAY", 50, "FOCUS · 8 HOURS", "focus:480"), food("HOT DESK DRIP COFFEE", 40, "COFFEE", "+6 PTS/S · 30S · FASTER")] },
@@ -74,14 +75,12 @@ export const VEND_KING_STOCK: TradeItem[] = [
   food("SUNPRESS MANGO JUICE", 40, "JUICE", "+14 PTS/S · 35S"),
   food("KING'S ICED TEA", 30, "TEA", "+8 PTS/S · 40S"),
   food("KRAKK RICE CRACKERS", 40, "SNACK", "+10 PTS/S · 45S"),
-  // a little of the lobby showrooms in every machine (user, Dec 17)
+  // essential tech only (user, Dec 18: "the VEND KING should have some essential tech that is sold in the stores;
+  // specialized stuff should be bought in the store itself and shipped"): furniture and gear stay in the shops
   keep("EARBUDS", 60, "BLOCK THE MURMUR"),
   keep("POWER BANK", 45, "KEEPS A PHONE ALIVE"),
   keep("FLASHLIGHT", 25, "FOR BLACKOUTS"),
-  ship("RADIO", 150, "radio"),
-  ship("OFFICE CHAIR", 400, "chair"),
-  ship("FLOOR LAMP", 220, "lamp"),
-  ship("PLANT", 25, "plant"),
+  keep("USB KEY", 15, "CARRY FILES"),
 ];
 export function tradeItem(name: string): TradeItem | undefined {
   for (const t of Object.values(TRADES)) { const i = t.stock.find((s) => s.name === name && !s.service); if (i) return i; }
