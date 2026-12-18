@@ -1,7 +1,7 @@
 # Post-quantum security plan
 
 Status: **in progress.** Audit of `ptu` at commit `87269c8f`, 2026-12-11. Step 1 check script added 2026-12-15 (`pnpm --filter @workspace/scripts check-pq-tls`).
-Step 3 is done (Dec 18, 2026); step 4 has its
+Step 3 is done (Dec 18, 2026); step 2 is done in code and waits on the owner's key; step 4 has its
 `bot-crypto` version marker. Steps 1 and 2 have not started.
 Owner priority: #1 in `CLAUDE.md` — this work comes before all other work.
 
@@ -78,6 +78,21 @@ edge→origin on both deployments.
 
 **Done when:** a tampered archive or receipt is rejected in a test, and CI publishes
 signed receipts.
+
+**Progress (Dec 18, 2026):**
+
+- Done: `lib/desktop-release-signature.ts` signs and verifies receipts with ML-DSA-65
+  (`@noble/post-quantum`, pinned; Node 22 in tests has no built-in ML-DSA). The signed
+  bytes are a domain line plus the receipt's fields in sorted order.
+- Done: `verifyDesktopRelease` requires a valid signature as soon as a public key is
+  configured (`security/desktop-release-mldsa65.pub` or `DESKTOP_RELEASE_PUBLIC_KEY`).
+  Tests: a correctly signed receipt passes; unsigned, tampered or other-key receipts fail.
+- Done: CI signs every receipt (`scripts/desktop-release/sign-receipts.mjs`, step in
+  `desktop-native-releases.yml`) and refuses to publish unsigned ones.
+- To do (owner, one time): run `node scripts/desktop-release/generate-key.mjs <path outside
+  the repo>`, commit `security/desktop-release-mldsa65.pub`, and save the secret as the
+  GitHub Actions secret `DESKTOP_RELEASE_SIGNING_KEY`. Until then, receipts are checked the
+  old way and the CI signing step stops the build.
 
 ### Step 3 — Remove the `SESSION_SECRET` fallback
 

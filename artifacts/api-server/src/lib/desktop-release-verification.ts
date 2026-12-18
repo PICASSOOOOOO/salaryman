@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { releasePublicKey, verifyReceiptSignature } from "./desktop-release-signature";
 
 const RELEASE_ARCHIVES = {
   windows: "salaryman-office-windows-x86_64.zip",
@@ -29,6 +30,10 @@ export async function verifyDesktopRelease(platform: DesktopReleasePlatform): Pr
       if (receipt.schema !== 1 || receipt.client !== "godot" || receipt.pairedSmokePassed !== true) continue;
       if (receipt.platform !== releasePlatform || !/^[a-f0-9]{64}$/.test(receipt.sha256)) continue;
       if (releasePlatform === "macos" && (receipt.developerIdSigned !== true || receipt.notarized !== true)) continue;
+      // Post-quantum step 2: once a release public key is committed, the receipt must carry a
+      // valid ML-DSA-65 signature, so whoever can swap the archive cannot also forge its receipt.
+      const publicKey = releasePublicKey();
+      if (publicKey && !verifyReceiptSignature(receipt, publicKey)) continue;
       const info = await stat(archive);
       if (info.size !== receipt.bytes) continue;
       const hash = createHash("sha256");
