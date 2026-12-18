@@ -3264,11 +3264,25 @@ function SalarymanSimWorld() {
         }
         const spot = atDesk ? fd!.chair : h.role === "RECEPTIONIST" ? f.at(f.aisle + 2 * side, 3) : f.at(f.aisle - (2 + i) * side, Math.min(f.D - 2, 5 + i));
         const s0 = atDesk ? spot : nearestWalkable(w, spot.x, spot.y, 3) ?? spot;
-        const p = createNpc(id, h.name, h.role === "RECEPTIONIST" ? "receptionist" : "visitor", s0.x, s0.y, [s0]);
+        // staff use the office's machines (AUTOPILOT 3: furniture is where the office's comms happen): an assistant works at
+        // their spot and now and then walks to the copy machine, the fax or the terminal station, stands at it a while, and
+        // walks back; the nav lingers 8 to 40 seconds at each stop
+        const machines = atDesk ? [] : builtRef.current.filter((b) => (b.type === "copier" || b.type === "fax" || b.type === "console") && Math.abs(b.x - s0.x) < 40 && Math.abs(b.y - s0.y) < 40)
+          .map((b) => nearestWalkable(w, b.x, b.y, 2)).filter((q): q is { x: number; y: number } => !!q);
+        const route = machines.length ? machines.flatMap((m) => [s0, s0, s0, m]) : [s0];
+        const p = createNpc(id, h.name, h.role === "RECEPTIONIST" ? "receptionist" : "visitor", s0.x, s0.y, route);
         p.lifeSig = `staff:${h.role}`;
         if (atDesk) { p.pose = "sit"; p.activity = "working"; p.facing = fd!.facing; }
         w.entities.set(id, p);
       });
+      // the front desk phone rings now and then while you are in the office, and she picks it up (keys clatter after)
+      if (fd && keep.some((h) => h.role === "RECEPTIONIST") && onShift(new Date(now).getHours())) {
+        const me = w.entities.get(PLAYER_ID);
+        if (me && Math.hypot(me.x - fd.chair.x, me.y - fd.chair.y) < 22 && Math.random() < 0.04) {
+          ambience.oneShot("phone", 0.9);
+          window.setTimeout(() => ambience.oneShot("typing", 0.7), 3200);
+        }
+      }
       // what's on your calendar today, for the front desk to read out (your real appointments, from the app)
       if (keep.some((h) => h.role === "RECEPTIONIST") && now - calendarRef.current.at > 300_000) {
         calendarRef.current.at = now;

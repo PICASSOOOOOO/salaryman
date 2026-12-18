@@ -4538,5 +4538,13 @@
     "changes": [
       "SALARYMAN: NPCs pause mid-walk now and then and turn more gently"
     ]
+  },
+  {
+    "version": "v57.7",
+    "date": "2026-12-18",
+    "commitHash": "f920fa934d73531a66e554b73dcb164b1d455014",
+    "changes": [
+      "SALARYMAN: phones sit you down after three seconds still beside a free seat"
+    ]
   }
 ]
