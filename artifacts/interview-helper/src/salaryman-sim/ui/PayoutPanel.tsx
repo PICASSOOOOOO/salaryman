@@ -3,8 +3,8 @@ import { askable, csvUrl, MIN_PAYOUT, type EarnedByOrg, type Payout } from "../d
 import { usd } from "../data/fiat-ledger";
 
 /** TERMINAL LINK > MONEY: ask the org you worked for to pay out what you earned; owners see and settle what they owe. */
-export function PayoutPanel({ earned, mine, toPay, onRequest, onDecide }: {
-  earned: EarnedByOrg; mine: Payout[]; toPay: Payout[];
+export function PayoutPanel({ held, earned, mine, toPay, onRequest, onDecide }: {
+  held: number; earned: EarnedByOrg; mine: Payout[]; toPay: Payout[];
   onRequest: (orgId: number, amount: number, earned: number) => void;
   onDecide: (id: number, step: "paid" | "declined") => void;
 }) {
@@ -16,9 +16,9 @@ export function PayoutPanel({ earned, mine, toPay, onRequest, onDecide }: {
   return (
     <div className="space-y-2" data-testid="panel-payouts" style={{ color: amber }}>
       <div className="text-[11px] tracking-[0.14em]">REQUEST A PAYOUT</div>
-      <p className="text-[9px] leading-4" style={{ color: "#8a7350" }}>{`ASK THE ORG YOU EARNED IT WITH. THEY PAY YOU THROUGH THEIR OWN PAYROLL (A 1099 IN THE US, LOCAL FORMS ELSEWHERE). AT LEAST ƒ${MIN_PAYOUT.toLocaleString()}. PAID ƒ LEAVES YOUR BANCO OMBRA ACCOUNT.`}</p>
+      <p className="text-[9px] leading-4" style={{ color: "#8a7350" }}>{`YOUR PAY LANDS IN ƒ FIRST: SPEND IT IN THE TOWER, OR ASK THE ORG YOU EARNED IT WITH TO PAY OUT WHAT IS LEFT, THROUGH ITS OWN PAYROLL (A 1099 IN THE US, LOCAL FORMS ELSEWHERE). AT LEAST ƒ${MIN_PAYOUT.toLocaleString()}. PAID ƒ LEAVES YOUR BANCO OMBRA ACCOUNT.`}</p>
       {orgs.length ? orgs.map(([id, v]) => {
-        const left = askable(earned, mine, Number(id));
+        const left = askable(earned, mine, Number(id), held);
         const want = Math.min(left, Math.floor(Number(amt[id] ?? left) || 0));
         return (
           <div key={id} className="flex items-center gap-2 text-[10px]" data-testid={`payout-org-${id}`}>

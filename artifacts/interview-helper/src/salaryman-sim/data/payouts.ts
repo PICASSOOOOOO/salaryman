@@ -16,10 +16,13 @@ export function loadEarned(): EarnedByOrg {
 export function saveEarned(e: EarnedByOrg): void { try { localStorage.setItem(EARNED_KEY, JSON.stringify(e)); } catch { /* private mode */ } }
 export const addEarned = (e: EarnedByOrg, orgId: number, name: string, amount: number): EarnedByOrg =>
   amount > 0 ? { ...e, [orgId]: { name, earned: (e[orgId]?.earned ?? 0) + amount } } : e;
-/** what is still yours to ask an org for: earned there, less what was asked (open or paid) */
-export function askable(e: EarnedByOrg, mine: Payout[], orgId: number): number {
+/** what is still yours to ask an org for (user, Dec 18: "the earnings show up in fiat and can be used in game or cashed
+ *  out for the remaining amount; they cash their check in game, it is dispersed in game first"): earned there, less what
+ *  was asked (open or paid), and never more than you still hold: what you spent in the tower is spent. */
+export function askable(e: EarnedByOrg, mine: Payout[], orgId: number, held = Infinity): number {
   const asked = mine.filter((p) => p.orgId === orgId && p.status !== "declined").reduce((s, p) => s + p.amount, 0);
-  return Math.max(0, Math.floor((e[orgId]?.earned ?? 0) - asked));
+  const open = mine.filter((p) => p.status === "requested").reduce((s, p) => s + p.amount, 0);
+  return Math.max(0, Math.floor(Math.min((e[orgId]?.earned ?? 0) - asked, held - open)));
 }
 export function loadSettled(): number[] { try { const a = JSON.parse(localStorage.getItem(SETTLED_KEY) ?? "[]") as number[]; return Array.isArray(a) ? a : []; } catch { return []; } }
 export function saveSettled(a: number[]): void { try { localStorage.setItem(SETTLED_KEY, JSON.stringify(a.slice(-500))); } catch { /* private mode */ } }
@@ -41,3 +44,21 @@ export async function decidePayout(id: number, step: "paid" | "declined"): Promi
   try { const r = await fetch(`${base()}api/sim/world/payout-requests/${id}/${step}`, { method: "POST", credentials: "include" }); return r.ok; } catch { return false; }
 }
 export const csvUrl = () => `${base()}api/sim/world/payout-requests.csv`;
+
+/** earned ƒ is protected (user, Dec 18: "earned money is protected as well, so you go into debt before spending earned
+ *  money"): everything earned with real orgs and not yet paid out, never more than you hold */
+export function protectedFiat(e: EarnedByOrg, mine: Payout[], held: number): number {
+  let total = 0;
+  for (const [id, v] of Object.entries(e)) total += Math.max(0, v.earned - mine.filter((p) => p.orgId === Number(id) && p.status === "paid").reduce((a, p) => a + p.amount, 0));
+  return Math.max(0, Math.min(held, Math.floor(total)));
+}
+/** how a price is met: free ƒ first (cash, then bank), then the card, then debt; earned ƒ is never touched */
+export function splitPayment(price: number, cash: number, bank: number, protect: number, cardRoom: number) {
+  const free = Math.max(0, cash + bank - protect);
+  const fromFree = Math.min(price, free);
+  const fromCash = Math.min(fromFree, Math.max(0, cash));
+  const fromBank = fromFree - fromCash;
+  let rest = price - fromFree;
+  const fromCard = Math.min(rest, Math.max(0, cardRoom)); rest -= fromCard;
+  return { fromCash, fromBank, fromCard, toDebt: rest };
+}
