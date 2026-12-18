@@ -11,6 +11,7 @@ import {
   orgMembersTable,
   organizationsTable,
   screenSessionsTable,
+  serviceListingsTable,
   sharedMediaTable,
   usersTable,
 } from "@workspace/db";
@@ -149,6 +150,17 @@ async function canReadBusinessFile(userId: string, objectPath: string): Promise<
   return Boolean(file && (await canDoInOrg(userId, file.orgId, "crm.view")).allowed);
 }
 
+/** Work handed in on CLASSIFIEDS: the boss who posted the job can open it. */
+async function canReadClassifiedWork(userId: string, objectPath: string): Promise<boolean> {
+  const rows = await db.select({
+    posterUserId: serviceListingsTable.posterUserId,
+    claimerUserId: serviceListingsTable.claimerUserId,
+  }).from(serviceListingsTable).where(eq(serviceListingsTable.deliveryFile, objectPath)).limit(10);
+  // Only trust a path that really came from the worker's own uploads.
+  return rows.some((row) => row.posterUserId === userId
+    && !!row.claimerUserId && isUserScopedObjectPath(objectPath, row.claimerUserId));
+}
+
 async function canMonitorScreenObject(userId: string, objectPath: string): Promise<boolean> {
   const sessions = await db.select({
     userId: screenSessionsTable.userId,
@@ -226,6 +238,7 @@ export async function canReadPrivateObject({
     || await canReadCallRecording(userId, objectPath)
     || await canReadChatAttachment(userId, objectPath)
     || await canReadBusinessFile(userId, objectPath)
+    || await canReadClassifiedWork(userId, objectPath)
     || await canMonitorScreenObject(userId, objectPath)
   );
 }

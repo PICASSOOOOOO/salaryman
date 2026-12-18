@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap");
 @import "tailwindcss";
 @layer theme, base, components, utilities;
 
@@ -1440,13 +1440,13 @@ html:has(body.workspace-light) {
    One exception: 1999 (.salary-1999) is a black studio with light type; the
    light reset must not touch it or its white text lands on cream. :where()
    keeps the exclusion at zero specificity so other pages resolve as before. */
-body.workspace-light *:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)):not(img):not(video):not(canvas):not(svg):not(path):not(circle):not(rect):not(polygon):not(polyline):not(line),
-body.workspace-light *:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *))::before,
-body.workspace-light *:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *))::after {
+body.workspace-light *:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *, .cl, .cl *)):not(img):not(video):not(canvas):not(svg):not(path):not(circle):not(rect):not(polygon):not(polyline):not(line),
+body.workspace-light *:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *, .cl, .cl *))::before,
+body.workspace-light *:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *, .cl, .cl *))::after {
   background-color: transparent;
 }
 
-body.workspace-light :where(h1, h2, h3, h4, p, span, label, button, input, textarea, select, option, a, div):where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)) {
+body.workspace-light :where(h1, h2, h3, h4, p, span, label, button, input, textarea, select, option, a, div):where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *, .cl, .cl *)) {
   color: inherit;
 }
 
@@ -1594,7 +1594,7 @@ body.workspace-light:has(.salaryman-sim) {
   background-color: #000 !important;
 }
 
-body.workspace-light main:where(:not(.salary-1999, .salaryman-sim)),
+body.workspace-light main:where(:not(.salary-1999, .salaryman-sim, .cl)),
 body.workspace-light [class~="min-h-screen"],
 body.workspace-light [class~="min-h-\[100dvh\]"] {
   background-color: transparent !important;
@@ -1680,15 +1680,15 @@ body.workspace-light [class*="bg-muted/"] {
 }
 
 /* the light theme never repaints the immersive sims (SALARYMAN, 1999): they stay black */
-body.workspace-light [class*="bg-black"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)),
-body.workspace-light [class*="bg-zinc-9"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)),
-body.workspace-light [class*="bg-slate-9"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)),
-body.workspace-light [class*="bg-\[\#0"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)) {
+body.workspace-light [class*="bg-black"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *, .cl, .cl *)),
+body.workspace-light [class*="bg-zinc-9"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *, .cl, .cl *)),
+body.workspace-light [class*="bg-slate-9"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *, .cl, .cl *)),
+body.workspace-light [class*="bg-\[\#0"]:where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *, .cl, .cl *)) {
   background-color: #fffaf0 !important;
   background-image: none !important;
 }
 
-body.workspace-light :where(button, input, select, textarea, [role="dialog"], [role="menu"]):where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *)) {
+body.workspace-light :where(button, input, select, textarea, [role="dialog"], [role="menu"]):where(:not(.salary-1999, .salary-1999 *, .salaryman-sim, .salaryman-sim *, .cl, .cl *)) {
   color: #111111 !important;
   background-color: #fffaf0 !important;
   border-color: #222222 !important;

@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, integer, text, timestamp, index, smallint } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, text, timestamp, index, smallint, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -34,7 +34,7 @@ export const serviceListingsTable = pgTable("service_listings", {
 
   // Lifecycle
   status: varchar("status", { length: 16 }).notNull().default("open"),
-  // 'open' | 'claimed' | 'complete' | 'disputed' | 'cancelled'
+  // 'open' | 'claimed' | 'delivered' | 'complete' | 'disputed' | 'cancelled'
 
   // Claimer
   claimerUserId: varchar("claimer_user_id", { length: 64 }),
@@ -50,6 +50,23 @@ export const serviceListingsTable = pgTable("service_listings", {
   // After completion, has the poster/claimer been prompted for rating?
   posterRated: integer("poster_rated").notNull().default(0),    // 0 | 1
   claimerRated: integer("claimer_rated").notNull().default(0),  // 0 | 1
+
+  // CLASSIFIEDS. "instant" is the older Services Board (first to claim gets it);
+  // "apply" means people apply and the boss picks who gets the job.
+  hireMode: varchar("hire_mode", { length: 8 }).notNull().default("instant"), // 'instant' | 'apply'
+  kind: varchar("kind", { length: 8 }).notNull().default("gig"),              // 'gig' | 'steady'
+  // Until this time only the poster's team sees the ad. Null means everyone does.
+  teamUntil: timestamp("team_until", { withTimezone: true }),
+  pabloCorp: boolean("pablo_corp").notNull().default(false),
+  // Hand-in. Status 'delivered' means the boss has work to look at.
+  deliveryNote: text("delivery_note").notNull().default(""),
+  deliveryUrl: varchar("delivery_url", { length: 1000 }),
+  deliveryFile: varchar("delivery_file", { length: 500 }),
+  deliveryFileName: varchar("delivery_file_name", { length: 200 }),
+  deliveryHours: integer("delivery_hours").notNull().default(0),
+  deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  redoNote: text("redo_note").notNull().default(""),
+  paidFiat: integer("paid_fiat").notNull().default(0),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -90,3 +107,20 @@ export const insertServiceRatingSchema = createInsertSchema(serviceRatingsTable)
 });
 export type InsertServiceRating = z.infer<typeof insertServiceRatingSchema>;
 export type ServiceRating = typeof serviceRatingsTable.$inferSelect;
+
+/** CLASSIFIEDS applications: who wants a job, and for how much. */
+export const classifiedApplicationsTable = pgTable("classified_applications", {
+  id: serial("id").primaryKey(),
+  listingId: integer("listing_id").notNull().references(() => serviceListingsTable.id, { onDelete: "cascade" }),
+  userId: varchar("user_id", { length: 64 }).notNull(),
+  name: varchar("name", { length: 64 }).notNull(),
+  note: text("note").notNull().default(""),
+  askFiat: integer("ask_fiat").notNull(),
+  // PABLO CORP jobs: when the worker agreed that Picasso can use the work.
+  licenseAgreedAt: timestamp("license_agreed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byListingUser: uniqueIndex("classified_apps_listing_user_idx").on(t.listingId, t.userId),
+  byUser: index("classified_apps_user_idx").on(t.userId),
+}));
+export type ClassifiedApplication = typeof classifiedApplicationsTable.$inferSelect;

@@ -1,4 +1,4 @@
-import { Building2, Calculator, FileText, MessageSquare, Network, Settings, User, ShieldCheck, Eye, Bot } from "lucide-react";
+import { Building2, Calculator, FileText, MessageSquare, Network, Settings, User, ShieldCheck, Eye, Bot, Newspaper } from "lucide-react";
 import { isTestBuild } from "./game-release";
 import { SALARYMAN_SIM_ENABLED } from "../salaryman-sim/release";
 import {
@@ -120,6 +120,11 @@ const rawGroups: WorkspaceWidgetGroup[] = [
       )),
     ],
   },
+  ...(isTestBuild() ? [{
+    id: "classifieds",
+    label: "CLASSIFIEDS",
+    features: [standalone("classifieds", "/classifieds", "CLASSIFIEDS", Newspaper)],
+  }] : []),
   {
     id: "business",
     label: "BUSINESS",
@@ -134,7 +139,7 @@ const rawGroups: WorkspaceWidgetGroup[] = [
       ]),
       ...[
         ["business-website", "/business/website", "WEBSITE"],
-        ["business-services", "/business/services", "SERVICES"],
+        ...(isTestBuild() ? [] : [["business-services", "/business/services", "SERVICES"]]),
         ["business-partnerships", "/business/partnerships", "PARTNERSHIPS"],
         ["business-contracts", "/business/contracts", "CONTRACTS"],
         ["business-gusto", "/business/gusto", "GUSTO PAYROLL"],

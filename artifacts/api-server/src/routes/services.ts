@@ -13,12 +13,15 @@
  *   POST /services/:id/rate    → 1-5 star rating after complete
  */
 import { Router, type Request, type Response } from "express";
-import { db, serviceListingsTable, serviceRatingsTable, bankAccountsTable, bankTransactionsTable, playerLedgerTable, cfSubmissionsTable, orgMembersTable, hasRoleAccess, type OrgRole } from "@workspace/db";
+import { db, serviceListingsTable, serviceRatingsTable, orgMembersTable, hasRoleAccess, type OrgRole } from "@workspace/db";
 import { getShadowTowerServiceTenant } from "@workspace/api-zod/shadow-tower";
 import { eq, and, desc, sql, or, isNull, lte, inArray } from "drizzle-orm";
-import { creditFiat } from "../lib/fiat-wallet";
+import { creditFiat, spendFiat } from "../lib/fiat-wallet";
+import { payWorker } from "../lib/gig-pay";
 
 const router = Router();
+
+const CLASSIFIEDS_ONLY = { status: 409, body: { error: "Open this job in CLASSIFIEDS" } };
 
 const SERVICE_CATEGORIES = new Set([
   "Repair", "Transport", "Security", "Legal", "Design",
@@ -36,15 +39,6 @@ function requireAuth(req: Request, res: Response): string | null {
 function userName(req: Request): string {
   const u = req.user as any;
   return String(u?.firstName || u?.email?.split("@")[0] || "Anonymous").slice(0, 64);
-}
-
-/** Get the player's bank checking balance and account id */
-async function getCheckingAccount(userId: string) {
-  const accounts = await db
-    .select()
-    .from(bankAccountsTable)
-    .where(eq(bankAccountsTable.userId, userId));
-  return accounts.find((a) => a.kind === "checking") ?? accounts[0] ?? null;
 }
 
 function requestedBusinessKey(req: Request): string | null {
@@ -82,6 +76,7 @@ router.get("/services", async (req: Request, res: Response) => {
       .where(
         and(
           eq(serviceListingsTable.status, st),
+          eq(serviceListingsTable.hireMode, "instant"),
           category ? eq(serviceListingsTable.category, String(category)) : undefined,
           city ? eq(serviceListingsTable.cityId, String(city)) : undefined,
           businessKey ? eq(serviceListingsTable.businessKey, businessKey) : undefined,
@@ -118,7 +113,7 @@ router.get("/services/by-org/:orgId", async (req: Request, res: Response) => {
     const rows = await db
       .select()
       .from(serviceListingsTable)
-      .where(and(eq(serviceListingsTable.posterOrgId, orgId), inArray(serviceListingsTable.status, ["open", "claimed"])))
+      .where(and(eq(serviceListingsTable.posterOrgId, orgId), eq(serviceListingsTable.hireMode, "instant"), inArray(serviceListingsTable.status, ["open", "claimed"])))
       .orderBy(desc(serviceListingsTable.createdAt))
       .limit(100);
     res.json({ listings: rows });
@@ -199,14 +194,6 @@ router.post("/services", async (req: Request, res: Response) => {
     const pay = Math.max(0, Math.min(parseInt(String(payFiat || 0), 10) || 0, 500_000_000));
     if (pay <= 0) { res.status(400).json({ error: "payFiat required" }); return; }
 
-    // Debit poster's checking for escrow
-    const acct = await getCheckingAccount(userId);
-    if (!acct) { res.status(404).json({ error: "No bank account found" }); return; }
-    if (acct.balance < pay) {
-      res.status(402).json({ error: "Insufficient funds for escrow", required: pay, balance: acct.balance });
-      return;
-    }
-
     const dlDate = deadline ? new Date(deadline) : null;
     const posterName = userName(req);
 
@@ -225,20 +212,14 @@ router.post("/services", async (req: Request, res: Response) => {
       verifiedOrgId = parsedOrgId;
     }
 
-    const [created] = await db.transaction(async (tx) => {
-      const newBal = acct.balance - pay;
-      await tx.update(bankAccountsTable)
-        .set({ balance: newBal, updatedAt: new Date() })
-        .where(eq(bankAccountsTable.id, acct.id));
-      await tx.insert(bankTransactionsTable).values({
-        userId,
-        accountId: acct.id,
-        kind: "escrow_hold",
+    const created = await db.transaction(async (tx) => {
+      // spendFiat locks the wallet, so two quick posts cannot spend the same money.
+      const held = await spendFiat(tx, {
+        userId, amountFiat: pay, kind: "escrow_hold",
         description: `ESCROW HOLD: service gig — ${String(title).trim().slice(0, 80)}`,
-        amount: -pay,
-        balanceAfter: newBal,
       });
-      return tx.insert(serviceListingsTable).values({
+      if (!held.ok) return held;
+      const [row] = await tx.insert(serviceListingsTable).values({
         posterUserId: userId,
         posterName,
         posterOrgId: verifiedOrgId,
@@ -254,8 +235,13 @@ router.post("/services", async (req: Request, res: Response) => {
         status: "open",
         escrowFiat: pay,
       }).returning();
+      return row;
     });
 
+    if ("ok" in created) {
+      res.status(402).json({ error: "Insufficient funds for escrow", required: pay, balance: created.spendable });
+      return;
+    }
     res.status(201).json({ listing: created });
   } catch (e: any) {
     console.error("[services] POST error", e);
@@ -275,6 +261,7 @@ router.post("/services/:id/claim", async (req: Request, res: Response) => {
       const [row] = await tx.select().from(serviceListingsTable)
         .where(eq(serviceListingsTable.id, id)).for("update").limit(1);
       if (!row) return { status: 404, body: { error: "listing not found" } };
+      if (row.hireMode === "apply") return CLASSIFIEDS_ONLY;
       if (row.status !== "open") return { status: 409, body: { error: `listing is ${row.status}` } };
       if (row.posterUserId === userId) return { status: 400, body: { error: "cannot claim your own listing" } };
 
@@ -304,66 +291,12 @@ router.post("/services/:id/complete", async (req: Request, res: Response) => {
       const [row] = await tx.select().from(serviceListingsTable)
         .where(eq(serviceListingsTable.id, id)).for("update").limit(1);
       if (!row) return { status: 404, body: { error: "listing not found" } };
+      if (row.hireMode === "apply") return CLASSIFIEDS_ONLY;
       if (row.status !== "claimed") return { status: 409, body: { error: `listing is ${row.status}, not claimed` } };
       if (row.posterUserId !== userId) return { status: 403, body: { error: "only the poster can mark complete" } };
       if (!row.claimerUserId) return { status: 400, body: { error: "no claimer" } };
 
-      // Check if claimer is an incarcerated debtor. If so, route escrow to
-      // debt reduction instead of bank credit — their forced labor already
-      // benefited the poster; the poster's payFiat now works off the sentence.
-      const [claimerLedger] = await tx
-        .select()
-        .from(playerLedgerTable)
-        .where(eq(playerLedgerTable.userId, row.claimerUserId))
-        .for("update")
-        .limit(1);
-
-      const isIncarneratedDebtor =
-        !!claimerLedger &&
-        claimerLedger.debt > 0 &&
-        !!claimerLedger.jailUntil &&
-        new Date(claimerLedger.jailUntil).getTime() > Date.now();
-
-      if (isIncarneratedDebtor) {
-        // Route escrow → debt reduction. The claimer gets no bank credit; the
-        // escrow amount is applied directly against their outstanding debt.
-        const payoff = Math.min(row.escrowFiat, claimerLedger!.debt);
-        const newDebt = claimerLedger!.debt - payoff;
-        await tx.update(playerLedgerTable).set({
-          debt: newDebt,
-          jailMinutesServed: claimerLedger!.jailMinutesServed + 1,
-          lastCfWorkAt: new Date(),
-          jailUntil: newDebt === 0 ? null : claimerLedger!.jailUntil,
-        }).where(eq(playerLedgerTable.userId, row.claimerUserId));
-        // CF audit row so the submission pipeline has the record.
-        await tx.insert(cfSubmissionsTable).values({
-          userId: row.claimerUserId,
-          kind: "service_listing",
-          body: `Service gig #${id}: ${row.title.slice(0, 80)}`,
-          payload: {
-            listingId: id,
-            posterUserId: row.posterUserId,
-            posterOrgId: row.posterOrgId ?? null,
-            posterOrgName: row.posterOrgName ?? null,
-            payFiat: row.escrowFiat,
-          },
-          payoff,
-          benefitingOrgId: row.posterOrgId ? String(row.posterOrgId) : null,
-          benefitingOrgName: row.posterOrgName ?? null,
-        });
-      } else {
-        // Normal path: pay the claimer. creditFiat locks their wallet, opens one
-        // if they have none (so the pay is never lost), and is idempotent per gig.
-        if (row.escrowFiat > 0) {
-          await creditFiat(tx, {
-            userId: row.claimerUserId,
-            amountFiat: row.escrowFiat,
-            kind: "escrow_release",
-            description: `ESCROW RELEASE: service gig #${id} — ${row.title.slice(0, 60)}`,
-            idempotencyKey: `service-gig-${id}-complete`,
-          });
-        }
-      }
+      const payout = await payWorker(tx, row, row.escrowFiat, `service-gig-${id}-complete`);
 
       const [updated] = await tx.update(serviceListingsTable)
         .set({ status: "complete", completedAt: new Date(), escrowFiat: 0, updatedAt: new Date() })
@@ -374,8 +307,8 @@ router.post("/services/:id/complete", async (req: Request, res: Response) => {
         body: {
           ok: true,
           listing: updated,
-          debtReduction: isIncarneratedDebtor ? Math.min(row.escrowFiat, claimerLedger!.debt) : 0,
-          routedToDebt: isIncarneratedDebtor,
+          debtReduction: payout.debtReduction,
+          routedToDebt: payout.routedToDebt,
         },
       };
     });
@@ -397,6 +330,7 @@ router.post("/services/:id/dispute", async (req: Request, res: Response) => {
       const [row] = await tx.select().from(serviceListingsTable)
         .where(eq(serviceListingsTable.id, id)).for("update").limit(1);
       if (!row) return { status: 404, body: { error: "listing not found" } };
+      if (row.hireMode === "apply") return CLASSIFIEDS_ONLY;
       if (row.status !== "claimed") return { status: 409, body: { error: `listing is ${row.status}` } };
       const isPoster = row.posterUserId === userId;
       const isClaimer = row.claimerUserId === userId;
@@ -446,6 +380,7 @@ router.post("/services/:id/cancel", async (req: Request, res: Response) => {
         .where(eq(serviceListingsTable.id, id)).for("update").limit(1);
       if (!row) return { status: 404, body: { error: "listing not found" } };
 
+      if (row.hireMode === "apply") return CLASSIFIEDS_ONLY;
       // Allow: poster themselves, OR an org manager if this listing was posted under an org
       if (row.posterUserId !== userId) {
         if (!row.posterOrgId) return { status: 403, body: { error: "only poster can cancel" } };

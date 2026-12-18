@@ -117,7 +117,7 @@ export default function BusinessServices() {
   hydrateActiveCityFromSave();
   const [location, navigate] = useLocation();
   const [tab, setTab] = useState<Tab>(() =>
-    new URLSearchParams(window.location.search).get("tab") === "mine" ? "mine" : "browse"
+    (["mine", "bounties", "rentals"] as const).find((tab) => tab === new URLSearchParams(window.location.search).get("tab")) ?? "browse"
   );
   const [listings, setListings] = useState<ServiceListing[]>([]);
   const [mine, setMine] = useState<ServiceListing[]>([]);

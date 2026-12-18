@@ -1,5 +1,6 @@
 import {
   Bot,
+  Newspaper,
   Store,
 } from "lucide-react";
 import { isTestBuild } from "./game-release";
@@ -163,6 +164,12 @@ export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMen
       appEntry("crm", { label: "CRM", hint: "CALLL HOME · CONTACTS" }),
     ],
   },
+  ...(isTestBuild() ? [{
+    id: "classifieds",
+    label: "CLASSIFIEDS",
+    priority: 160,
+    entries: [{ id: "classifieds", path: "/classifieds", label: "CLASSIFIEDS", icon: Newspaper, hint: "FIND WORK & HIRE" }],
+  }] : []),
   {
     id: "business",
     label: "BUSINESS",

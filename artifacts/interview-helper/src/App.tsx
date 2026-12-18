@@ -39,6 +39,7 @@ import { NavBar } from "@/components/NavBar";
 import AlphaWipeBanner from "@/components/AlphaWipeBanner";
 import { isTutorialDone, isPasscodeUnlocked } from "@/lib/tutorial-progress";
 import { isGameReleaseLocked } from "@/lib/game-release";
+import { CLASSIFIEDS_ENABLED, CLASSIFIEDS_PATH } from "@/pages/classifieds/release";
 import { FEEDBACK_ENABLED } from "@/pages/feedback/release";
 import {
   readLocalStoryActive,
@@ -81,6 +82,7 @@ const CommandPalette = lazy(() => import("@/components/CommandPalette").then((m)
 const ContactCollector = lazy(() => import("@/pages/ContactCollector"));
 const Hiring = lazy(() => import("@/pages/Hiring"));
 const JobOffers = lazy(() => import("@/pages/JobOffers"));
+const Classifieds = lazy(() => import("@/pages/classifieds/Classifieds"));
 const JobBoard = lazy(() => import("@/pages/JobBoard"));
 const Calendar = lazy(() => import("@/pages/Calendar"));
 const Documents = lazy(() => import("@/pages/Documents"));
@@ -648,11 +650,16 @@ function AppShell() {
             <Route path="/business/marketplace" component={ToUpgradeRedirect} />
             <Route path="/business/floor-plans">{() => <GameLock><BusinessFloorPlanner /></GameLock>}</Route>
             <Route path="/marketplace">{() => <GameLock><Marketplace /></GameLock>}</Route>
-            <Route path="/business/services" component={BusinessServices} />
+            {CLASSIFIEDS_ENABLED && <Route path="/classifieds" component={Classifieds} />}
+            {/* CLASSIFIEDS replaces the gig board. Bounties, rentals and Tower counters still live on the old page. */}
+            <Route path="/business/services">{() => CLASSIFIEDS_ENABLED && !/[?&](tab=(bounties|rentals)|tenant=)/.test(window.location.search)
+              ? <Redirect to={CLASSIFIEDS_PATH} /> : <BusinessServices />}</Route>
             <Route path="/business/contacts" component={ContactCollector} />
             <Route path="/contacts">{() => <Redirect to="/business/crm" />}</Route>
             <Route path="/business/hiring" component={Hiring} />
-            <Route path="/business/jobs" component={JobBoard} />
+            {/* The old board stays reachable only for offers and contracts made there before CLASSIFIEDS. */}
+            <Route path="/business/jobs">{() => CLASSIFIEDS_ENABLED && !/[?&]tab=(my-applications|my-contracts|org-contracts)/.test(window.location.search)
+              ? <Redirect to={CLASSIFIEDS_PATH} /> : <JobBoard />}</Route>
             <Route path="/business/job-command" component={JobCommandCenter} />
             <Route path="/job-offers">{() => (
               <FeatureAuthGate context="Sign in to view and respond to your job offers.">

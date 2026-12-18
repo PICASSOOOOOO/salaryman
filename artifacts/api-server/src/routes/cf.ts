@@ -262,6 +262,7 @@ router.get("/cf/labor-sources", async (req: Request, res: Response) => {
       .from(serviceListingsTable)
       .where(and(
         eq(serviceListingsTable.status, "open"),
+        eq(serviceListingsTable.hireMode, "instant"),
         eq(serviceListingsTable.category, "Construction"),
       ))
       .orderBy(serviceListingsTable.payFiat)

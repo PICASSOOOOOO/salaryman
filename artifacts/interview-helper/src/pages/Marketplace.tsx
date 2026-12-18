@@ -53,7 +53,7 @@ function localMoney(priceFiat: number, cityId: string) {
 function categoryRoute(listing: Listing): string {
   if (listing.category === "businesses") return "/business/marketplace";
   if (listing.category === "properties") return "/store/realty";
-  if (listing.category === "vehicles") return "/business/services";
+  if (listing.category === "vehicles") return "/business/services?tab=rentals";
   return "/armory/inventory";
 }
 

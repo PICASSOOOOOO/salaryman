@@ -72,6 +72,7 @@ const ALIASES: Record<string, string[]> = {
   "/business/autopilot": ["pablo prime", "automation workspace", "pablo automation", "autopilot", "automated workflows"],
   "/business/crm": ["crm", "lead management", "customer management", "contacts", "clients", "partners", "customers"],
   "/business/contacts": ["contacts", "address book", "people"],
+  "/classifieds": ["classifieds", "find work", "find a job", "post a job", "hire someone", "freelancers", "gigs", "job board"],
   "/business/services": ["services board", "gigs", "bounties", "debt bounty", "vehicle rental", "escort", "player services"],
   "/business/tasks": ["tasks", "task board", "todo", "to do"],
   "/business/time-tracking": ["time tracking", "timesheet", "hours"],

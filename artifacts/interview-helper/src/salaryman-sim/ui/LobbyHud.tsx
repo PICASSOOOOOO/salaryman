@@ -202,6 +202,7 @@ function JobsPanel({ active, onTake, onCollect, openings, post, dayNow = 0, onSi
           ))}
         </div>
       ) : null}
+      <a href="/classifieds" target="_top" data-testid="link-real-jobs" className="flex min-h-11 w-full items-center justify-center border border-[#ff3ea5] bg-black px-3 font-mono text-xs tracking-[0.2em] text-[#ff3ea5]">REAL PEOPLE ARE HIRING</a>
       <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">PABLO CORP · THIS HOUR</p>
       {jobsOnBoard(now).map((j, i) => (
         <button key={j.id} type="button" disabled={!!jobTakenBy(i)} data-testid={`button-job-${j.id}`} onClick={() => onTake?.(j.id)} className="block min-h-11 w-full border border-[#6b5433] bg-black px-3 py-1 text-left font-mono text-xs text-[#ffb347]">

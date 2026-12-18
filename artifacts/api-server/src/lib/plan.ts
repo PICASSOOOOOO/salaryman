@@ -171,9 +171,9 @@ export async function isPicassoOrgOwner(userId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function isActiveDeveloperOrgMember(userId: string): Promise<boolean> {
-  if (await isFeatureOnlyTesterUser(userId)) return false;
-  const rows = await db
+export async function isActiveDeveloperOrgMember(userId: string, on: Pick<typeof db, "select"> = db): Promise<boolean> {
+  if (await isFeatureOnlyTesterUser(userId, on)) return false;
+  const rows = await on
     .select({ orgId: orgMembersTable.orgId })
     .from(orgMembersTable)
     .innerJoin(organizationsTable, and(
@@ -206,8 +206,8 @@ export async function isPicassoOrgMember(userId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function isFeatureOnlyTesterUser(userId: string): Promise<boolean> {
-  const [user] = await db
+export async function isFeatureOnlyTesterUser(userId: string, on: Pick<typeof db, "select"> = db): Promise<boolean> {
+  const [user] = await on
     .select({ email: usersTable.email })
     .from(usersTable)
     .where(eq(usersTable.id, userId))

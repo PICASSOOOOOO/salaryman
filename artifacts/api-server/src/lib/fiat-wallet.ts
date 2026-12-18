@@ -34,22 +34,23 @@ export async function ensureFiatAccounts(
   userId: string,
   seeds?: readonly FiatAccountSeed[],
 ) {
-  let selectedSeeds = seeds;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}), 41001)`);
+  const existing = await tx.select().from(bankAccountsTable).where(eq(bankAccountsTable.userId, userId));
+  // Only a brand-new wallet or an untouched starter wallet needs the staff check. It reads through this
+  // transaction: asking the pool for a second connection here can freeze the whole server when many
+  // people pay at once, because every connection ends up waiting for one more.
+  const untouchedStarter = existing.length === 1 && existing[0].kind === "cash" && existing[0].balance === STARTER_CHECKING_BALANCE;
   let staffSeed = false;
-  if (!selectedSeeds) {
-    const [user] = await db
+  if (!seeds && (existing.length === 0 || untouchedStarter)) {
+    const [user] = await tx
       .select({ email: usersTable.email })
       .from(usersTable)
       .where(eq(usersTable.id, userId))
       .limit(1);
-    const staff = isOwnerEmail(user?.email)
+    staffSeed = isOwnerEmail(user?.email)
       || isPicassoOrgMemberEmail(user?.email)
-      || await isActiveDeveloperOrgMember(userId);
-    staffSeed = staff;
-    selectedSeeds = staff ? STAFF_FIAT_ACCOUNT_SEEDS : DEFAULT_FIAT_ACCOUNT_SEEDS;
+      || await isActiveDeveloperOrgMember(userId, tx);
   }
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}), 41001)`);
-  const existing = await tx.select().from(bankAccountsTable).where(eq(bankAccountsTable.userId, userId));
   if (existing.length > 0) {
     // Before user-opened accounts existed, first touch created a checking
     // account, APY savings, and a gold vault. Collapse only that exact legacy
@@ -68,7 +69,7 @@ export async function ensureFiatAccounts(
     // A Picasso/admin account can have been touched once by an older client
     // before the staff wallet seed existed. Upgrade that exact starter wallet
     // once, but never refill an admin who has already spent from it.
-    if (staffSeed && existing.length === 1 && existing[0].kind === "cash" && existing[0].balance === STARTER_CHECKING_BALANCE) {
+    if (staffSeed && untouchedStarter) {
       const target = STAFF_FIAT_ACCOUNT_SEEDS.reduce((sum, seed) => sum + seed.balance, 0);
       const amount = target - existing[0].balance;
       if (amount > 0) {
@@ -90,6 +91,7 @@ export async function ensureFiatAccounts(
     }
     return existing;
   }
+  const selectedSeeds = seeds ?? (staffSeed ? STAFF_FIAT_ACCOUNT_SEEDS : DEFAULT_FIAT_ACCOUNT_SEEDS);
   return tx
     .insert(bankAccountsTable)
     .values(selectedSeeds.map((seed) => ({ userId, ...seed })))

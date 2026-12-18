@@ -55,7 +55,7 @@ If a feature isn't on this list, ask for its name instead of inventing one.
 - **Data Vault**: the user's files and knowledge.
 - **SUITCASE**: the player's mobile case. It holds everything for now: the wardrobe and gear designer (3D character with slots, variations, turn and animation) and the player's items. It replaces the closet and the locker, which do not exist. There is no automatic home room: players register, then rent an office, stay at a hotel or hostel, or buy an apartment. The SUITCASE belongs to the player from the start and goes everywhere with them. Lives only inside the SALARYMAN widget.
 - **POCKETS**: the player's quick-access wheel, Zelda-style with two slots: a primary and a secondary. Everything else is reached through the SUITCASE. Buying a briefcase, purse or backpack lets the player carry more. SALARYMAN is a survival game, so what you carry matters. Mouse button 3 + scroll, Xbox right stick, or hold + swipe on phone. Lives only inside the SALARYMAN widget.
-- **CLASSIFIEDS**: the lobby job board where players and the lift crew take jobs. Lives only inside the SALARYMAN widget.
+- **CLASSIFIEDS**: a main feature (user, Dec 15 and 18): the work marketplace and job allocation. Find work, hire anyone or your own team, get paid in FIAT. Its own widget at `/classifieds` (test build only for now), replacing JOB BOARD and SERVICES. The lobby board in the SALARYMAN widget has the same name: it keeps its game jobs and links to the real ones. Design and money rules: `docs/superpowers/specs/2026-12-18-classifieds-design.md`.
 
 ## SALARYMAN — the office sim
 - **A new widget named SALARYMAN** in THE OFFICE. PTU only for now, behind a PTU-only flag. PU must not load it.

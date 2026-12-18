@@ -15,6 +15,7 @@ import { SignInPage } from '@/components/SignInPrompt';
 import { BOOMER_MODE_ENABLED } from '@/lib/vocabulary';
 import { invalidateOrgCache } from '@/hooks/use-org';
 import { Link } from 'wouter';
+import { CLASSIFIEDS_ENABLED, CLASSIFIEDS_PATH } from '@/pages/classifieds/release';
 import { OrgLaborRequests } from '@/components/OrgLaborRequests';
 import { BUSINESS_INDUSTRY_GROUPS, findBusinessIndustry } from '@/lib/business-industries';
 import type { BusinessIndustryGroup } from '@/lib/business-industries';
@@ -84,7 +85,9 @@ const SIZES = ['1-10', '11-50', '51-200', '201-500', '500+'];
 const QUICK_ACCESS = [
   { path: '/business/team', label: 'EMPLOYEES', icon: Users },
   { path: '/business/tasks', label: 'TASKS', icon: ClipboardList },
-  { path: '/business/jobs', label: 'JOBS', icon: Briefcase },
+  CLASSIFIEDS_ENABLED
+    ? { path: CLASSIFIEDS_PATH, label: 'CLASSIFIEDS', icon: Briefcase }
+    : { path: '/business/jobs', label: 'JOBS', icon: Briefcase },
   { path: '/business/accounting', label: 'FINANCE', icon: Landmark },
   { path: '/business/crm', label: 'CRM', icon: LayoutDashboard },
   { path: '/phone', label: 'CALLL HOME', icon: PhoneCall },
@@ -96,8 +99,12 @@ const SECTIONS = [
     title: 'PEOPLE & OPERATIONS',
     items: [
       { path: '/business/team', label: 'TEAM DIRECTORY', boomer: 'TEAM DIRECTORY', icon: Users },
-      { path: '/business/services', label: 'SERVICES BOARD', boomer: 'SERVICES BOARD', icon: Briefcase },
-      { path: '/business/jobs', label: 'JOB BOARD', boomer: 'JOB BOARD & HIRING', icon: Briefcase },
+      ...(CLASSIFIEDS_ENABLED ? [
+        { path: CLASSIFIEDS_PATH, label: 'CLASSIFIEDS', boomer: 'CLASSIFIEDS', icon: Briefcase },
+      ] : [
+        { path: '/business/services', label: 'SERVICES BOARD', boomer: 'SERVICES BOARD', icon: Briefcase },
+        { path: '/business/jobs', label: 'JOB BOARD', boomer: 'JOB BOARD & HIRING', icon: Briefcase },
+      ]),
       { path: '/business/interview', label: 'INTERVIEW OFFICE', boomer: 'INTERVIEW OFFICE', icon: Code2 },
       { path: '/business/tasks', label: 'TASK BOARD', boomer: 'TASK BOARD', icon: ClipboardList },
       { path: '/business/time-tracking', label: 'TIME TRACKING', boomer: 'TIME TRACKING', icon: Timer },
