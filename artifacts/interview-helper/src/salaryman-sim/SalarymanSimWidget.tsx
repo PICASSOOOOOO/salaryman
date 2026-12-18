@@ -130,6 +130,7 @@ import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
 import { SAY_RANGE, sayOver, sendSay, speechFor } from "./data/speech";
 import { friendChats } from "./data/friend-chat";
+import { feudScenes } from "./data/feud-scenes";
 import { ChatBox } from "./ui/ChatBox";
 import { TALKING, VoiceNearby } from "./data/voice";
 import { holdSuite, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
@@ -1165,6 +1166,7 @@ function SalarymanSimWorld() {
   const glanceRef = useRef(new Map<string, number>());
   const greetedRef = useRef(new Set<string>());
   const friendRef = useRef(new Map<string, number>());
+  const feudSceneRef = useRef(new Map<string, number>());
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
   const quarterRef = useRef(liveView.current?.quarter ?? 0);
@@ -2255,6 +2257,22 @@ function SalarymanSimWorld() {
               if (near(c.a)) murmur(c.first, voiceFor(c.a.id), moodFor("neutral"));
               const b = c.b, second = c.second;
               window.setTimeout(() => { sayOver(b.id, second, 3500); if (near(b)) murmur(second, voiceFor(b.id), moodFor("happy")); }, 3200);
+            }
+            // feuds you can see (user, Dec 19: NPCs against NPCs): enemies and grudge holders who end up close square up
+            // and trade words; one of the victim's crew, family or friends steps in if they are near
+            for (const c of feudScenes(current.entities.values(), nowG, feudSceneRef.current, feudsNow(new Date(nowG), dayOf).grudges)) {
+              const face = (p: typeof c.a, q: typeof c.a) => { const dx = q.x - p.x, dy = q.y - p.y; return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "e" : "w") : (dy > 0 ? "s" : "n"); };
+              (c.a as any).facing = face(c.a, c.b); (c.b as any).facing = face(c.b, c.a);
+              (c.a as any).pauseTicks = Math.max((c.a as any).pauseTicks ?? 0, 200); (c.b as any).pauseTicks = Math.max((c.b as any).pauseTicks ?? 0, 200);
+              const near = (e: typeof c.a) => Math.abs(e.x - playerEntity.x) <= 12 && Math.abs(e.y - playerEntity.y) <= 12 && soundPath(playerEntity, e) !== "wall";
+              sayOver(c.a.id, c.first, 3500);
+              if (near(c.a)) murmur(c.first, voiceFor(c.a.id), moodFor("mad"));
+              const b = c.b, second = c.second, look = c.lookout;
+              window.setTimeout(() => { sayOver(b.id, second, 3500); if (near(b)) murmur(second, voiceFor(b.id), moodFor("mad")); }, 3000);
+              if (look) window.setTimeout(() => {
+                (look.body as any).facing = face(look.body, b); (look.body as any).pauseTicks = Math.max((look.body as any).pauseTicks ?? 0, 120);
+                sayOver(look.body.id, look.line, 3500); if (near(look.body)) murmur(look.line, voiceFor(look.body.id), moodFor("neutral"));
+              }, 6000);
             }
             // one-hand play (user, Dec 18: "automate most inherent actions"): on a phone, stop beside a free seat for three
             // seconds and you sit down; walk off and you stand. Once per stop, so standing up yourself is never undone.
