@@ -708,13 +708,13 @@ export function LobbyHud({
           )}
           {panel.type === "vending" && (
             <div className="space-y-2 text-xs">
-              <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
+              <div>AVAILABLE ƒ{fmtFiat(cashFiat)} CASH · ƒ{fmtFiat(bankFiat)} DEBIT</div>
               {VENDING_ITEMS.map((item) => (
                 <InlineAction
                   key={item.id}
                   testId={`button-vend-${item.id}`}
                   onClick={() => onBuyVendingItem(item.id, item.price)}
-                  disabled={cashFiat < item.price}
+                  disabled={cashFiat + bankFiat < item.price}
                 >
                   {item.label.toUpperCase()} · ƒ{item.price}
                 </InlineAction>
@@ -725,12 +725,12 @@ export function LobbyHud({
           )}
           {panel.type === "medicine" && (
             <div className="space-y-2 text-xs" data-testid="panel-medicine">
-              <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
-              <InlineAction testId="button-iv" onClick={() => onStartIv?.()} disabled={cashFiat < IV_FIAT}>
+              <div>AVAILABLE ƒ{fmtFiat(cashFiat)} CASH · ƒ{fmtFiat(bankFiat)} DEBIT</div>
+              <InlineAction testId="button-iv" onClick={() => onStartIv?.()} disabled={cashFiat + bankFiat < IV_FIAT}>
                 IV DRIP · ƒ{atMarket(IV_FIAT)} · HEARTS FULL IN {IV_SECONDS}S
               </InlineAction>
               {MEDICINE.map((m) => (
-                <InlineAction key={m.id} testId={`button-med-${m.id}`} onClick={() => onBuyMedicine?.(m.id)} disabled={cashFiat < atMarket(m.price)}>
+                <InlineAction key={m.id} testId={`button-med-${m.id}`} onClick={() => onBuyMedicine?.(m.id)} disabled={cashFiat + bankFiat < atMarket(m.price)}>
                   {m.name} · ƒ{atMarket(m.price)} · {m.note}
                 </InlineAction>
               ))}
@@ -741,7 +741,7 @@ export function LobbyHud({
           {panel.type === "dockboard" && <DockBoardPanel />}
           {panel.type === "shop" && (
             <div className="space-y-2 text-xs" data-testid="panel-shop">
-              <div>AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
+              <div>AVAILABLE ƒ{fmtFiat(cashFiat)} CASH · ƒ{fmtFiat(bankFiat)} DEBIT</div>
               {priceFactor !== undefined && priceFactor !== 1 && <div className="text-[10px] tracking-[0.2em]" style={{ color: priceFactor < 1 ? "#82db93" : "#ff9a5a" }}>{priceFactor < 1 ? `CITIZENS LIKE YOU · ${Math.round((1 - priceFactor) * 100)}% OFF` : `CITIZENS DO NOT TRUST YOU · +${Math.round((priceFactor - 1) * 100)}%`}</div>}
               {tradeFor(panel.shop).stock.map((it) => {
                 const left = it.service ? null : shelfCount?.(panel.shop, it.name, it.price) ?? null;
@@ -756,7 +756,7 @@ export function LobbyHud({
           )}
           {panel.type === "payphone" && (
             <div className="space-y-2 text-xs leading-5">
-              <div data-testid="text-payphone-balance">AVAILABLE ƒ{fmtFiat(cashFiat)}</div>
+              <div data-testid="text-payphone-balance">AVAILABLE ƒ{fmtFiat(cashFiat)} CASH · ƒ{fmtFiat(bankFiat)} DEBIT</div>
               <div>{phonePlan ? "CALLL HOME PLAN · ACTIVE · CALLS FREE" : `NO PLAN · ƒ${PAYPHONE_CALL_FIAT} A CALL, PAID IN CASH`}</div>
               <PhoneDialer phonePlan={!!phonePlan} canPay={!!phonePlan || cashFiat >= PAYPHONE_CALL_FIAT} onDial={(line) => onPlaceCall?.(line)} />
               {!phonePlan && <div className="text-[#a8864f]">CALLL HOME and PABLO PRIME plans are at reception or terminals.</div>}

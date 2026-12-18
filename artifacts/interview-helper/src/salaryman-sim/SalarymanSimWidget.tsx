@@ -1675,8 +1675,8 @@ function SalarymanSimWorld() {
               const fee = mine || customer ? 0 : atMarket(PAY_COOLER_FIAT);
               if (shopOf && !customer) { sfx.deny(); flash(`FOR ${brandOf(shopOf).name} CUSTOMERS · BUY SOMETHING FIRST`); return; }
               if (!mine && !shopOf && !isPayCooler(target.id) && target.id.startsWith("built-")) { sfx.deny(); flash("SOMEONE ELSE'S COOLER"); return; }
-              if (fee > 0 && moneyRef.current.cash < fee) { sfx.deny(); flash(`PAY COOLER · ƒ${fee} · NOT ENOUGH CASH`); return; }
-              const charge = () => { if (fee > 0) { setCashFiat((c) => c - fee); } };
+              if (fee > 0 && moneyRef.current.cash + moneyRef.current.bank < fee) { sfx.deny(); flash(`PAY COOLER · ƒ${fee} · NOT ENOUGH IN CASH OR THE BANK`); return; }
+              const charge = () => { if (fee > 0) spend(fee); };
               const pk = pocketRef.current;
               const key = pk.primary === "EMPTY BOTTLE" ? "primary" : pk.secondary === "EMPTY BOTTLE" ? "secondary" : null;
               if (key) { charge(); setPocketItems({ ...pk, [key]: "WATER BOTTLE" }); sfx.coin(); flash(`BOTTLE REFILLED · CLEAN WATER${fee ? ` · ƒ${fee}` : ""}`); }
@@ -2111,8 +2111,7 @@ function SalarymanSimWorld() {
   }, [access.staff, identity, flash, saveNow]);
   const placeCall = useCallback((line: PhoneLine): string | null => {
     if (!access.plan) {
-      if (moneyRef.current.cash < PAYPHONE_CALL_FIAT) { sfx.deny(); flash("NOT ENOUGH CASH"); return null; }
-      setCashFiat((v) => v - PAYPHONE_CALL_FIAT);
+      if (!spend(PAYPHONE_CALL_FIAT)) return null;
     }
     sfx.coin();
     const m = moneyRef.current;
@@ -2194,13 +2193,15 @@ function SalarymanSimWorld() {
   /** Pay for something: cash first; if cash is short, the Banco Ombra card covers it (up to its limit). */
   const spend = useCallback((price: number): boolean => {
     if (moneyRef.current.cash >= price) { setCashFiat((v) => v - price); return true; }
+    // most places take debit (user, Dec 18): short on cash, it comes straight out of the Banco Ombra account
+    if (moneyRef.current.bank >= price) { setBankFiat((v) => v - price); flash(`DEBIT · BANCO OMBRA · ƒ${price}`); return true; }
     const card = bankRef.current.card;
     if (card && cardRoom(card) >= price) {
       setBank((b) => ({ ...b, card: b.card ? { ...b.card, balance: Math.round((b.card.balance + price) * 100) / 100 } : b.card }));
       flash(`ON YOUR CARD · ƒ${price}`);
       return true;
     }
-    sfx.deny(); flash(card ? "CARD LIMIT REACHED · NOT ENOUGH CASH" : "NOT ENOUGH CASH");
+    sfx.deny(); flash(card ? "CARD LIMIT REACHED · NOT ENOUGH IN CASH OR THE BANK" : "NOT ENOUGH IN CASH OR THE BANK");
     return false;
   }, [flash]);
   const takeLoan = useCallback((amount: number, term: number, items: string[]) => {
@@ -2817,7 +2818,7 @@ function SalarymanSimWorld() {
       // can you pay at all (cash, or room on the card)? Ask before taking it off the city's shelf
       const card0 = bankRef.current.card;
       const cost = Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName)));
-      if (moneyRef.current.cash < cost && !(card0 && cardRoom(card0) >= cost)) { spend(cost); return; }
+      if (moneyRef.current.cash < cost && moneyRef.current.bank < cost && !(card0 && cardRoom(card0) >= cost)) { spend(cost); return; }
       void buyFromShelf(shopName, it.name, capFor(it.price, isConsumable(it))).then((r) => {
         if (r && !r.ok) { setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [shelfKey]: 0 } })); soldOut(r.next ? Math.max(1, Math.ceil((r.next - Date.now()) / 60_000)) : undefined); return; }
         if (!spend(cost)) return;
@@ -3336,6 +3337,17 @@ function SalarymanSimWorld() {
     setPlanJob(q.pieces.length ? { slotId: l.slotId, planId, startedAt: now, endsAt: now + q.minutes * 60_000, pieces: q.pieces, done: 0 } : null);
     sfx.coin();
     flash(q.pieces.length ? `${planById(planId)?.name} ORDERED · PAID BY BANK TRANSFER · B1 CONSTRUCTION IS ON IT · ABOUT ${q.minutes} MIN` : "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE");
+    // a layout with a front desk comes with the secretary (user, Dec 18): if this suite has no receptionist yet, one of the
+    // out of work (or the first free hand) joins at their asking wage, paid by the hour on shift like any hire
+    if (q.pieces.some((p) => p.type === "desk") && planId !== "bare" && planId !== "lounge" && planId !== "showroom") {
+      setHires((hs) => {
+        if (hs.some((h) => h.slotId === l.slotId && h.role === "RECEPTIONIST") || hs.length >= MAX_HIRES) return hs;
+        const n = ROSTER.find((r) => isOutOfWork(r) && !hs.some((h) => h.rosterId === r.id)) ?? ROSTER.find((r) => /reception|lobby/i.test(r.unitId) && !hs.some((h) => h.rosterId === r.id));
+        if (!n) return hs;
+        window.setTimeout(() => flash(`${n.name.toUpperCase()} JOINS AS YOUR RECEPTIONIST · ƒ${askingWage(n)} A DAY · TALK TO THEM TO LET THEM GO`), 2600);
+        return [...hs, { rosterId: n.id, name: n.name, role: "RECEPTIONIST", wage: askingWage(n), slotId: l.slotId, hiredAt: now, paidThrough: now }];
+      });
+    }
   }, [flash]);
   // gear from the B1 warehouse into the plan's gear spots (user, Dec 18: "buy it at the store, it goes to the warehouse,
   // and when I come back to the office I can have it placed"); terminals go onto bare desks
@@ -3421,7 +3433,7 @@ function SalarymanSimWorld() {
         const fresh = j.pieces.slice(j.done, due);
         setBuilt((v) => {
           let id = nextBuiltId(v);
-          const add = fresh.filter((p) => !v.some((b) => b.x === p.x && b.y === p.y)).map((p) => ({ id: `built-${id++}`, type: p.type, x: p.x, y: p.y }));
+          const add = fresh.filter((p) => !v.some((b) => b.x === p.x && b.y === p.y)).map((p) => ({ id: `built-${id++}`, type: p.type, x: p.x, y: p.y, ...(p.face ? { face: p.face } : {}) }));
           if (here) for (const p of add) { world!.props.delete(`plan-crate-${p.x}-${p.y}`); const prop = pieceToProp(p); if (prop) world!.props.set(prop.id, prop); }
           return [...v, ...add];
         });
@@ -3641,9 +3653,8 @@ function SalarymanSimWorld() {
 
   // what you buy goes into the SUITCASE; from there you put it in a POCKETS slot to use it
   const buyVendingItem = useCallback((itemId: string, price: number) => {
-    if (moneyRef.current.cash < price) { sfx.deny(); flash("NOT ENOUGH CASH"); return; }
+    if (!spend(price)) return;
     sfx.coin();
-    setCashFiat((balance) => balance - price);
     const v = VEND_KING_STOCK.find((x) => x.name === itemId);
     const name = v?.name ?? itemId;
     if (v?.use?.startsWith("ship:")) { setWarehouse((w) => shipIn(w, v.use!.slice(5) as PieceType)); flash(`${name} · SHIPPED TO THE B1 WAREHOUSE · PLACE IT FROM SUITE SETTINGS › YOUR GEAR`); return; }

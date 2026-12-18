@@ -12,7 +12,7 @@ import { catalogItem, type PieceType, type Rect } from "./build";
 import { PLATE, unitGeom } from "./tower-floors";
 
 export type PlanId = "bare" | "open-office" | "reception" | "lounge" | "team" | "executive" | "conference" | "showroom" | "hq";
-export type PlannedPiece = { type: PieceType; x: number; y: number };
+export type PlannedPiece = { type: PieceType; x: number; y: number; face?: "n" | "s" | "e" | "w" };
 export type SuitePlan = { id: PlanId; name: string; blurb: string };
 
 export const PLANS: readonly SuitePlan[] = [
@@ -74,7 +74,9 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
       return;
     }
     seen.add(k);
-    out.push({ type, ...p });
+    // machines on the door wall face into the room (user, Dec 18: "machines are blocked off and hidden")
+    const inward = ({ e: "w", w: "e", n: "s", s: "n" } as const)[f.face];
+    out.push(type === "atm" || type === "vending" || type === "payphone" ? { type, ...p, face: inward } : { type, ...p });
   };
   const side = aisle > U / 2 ? -1 : 1; // which way from the aisle has more room
   const far = side > 0 ? U - 1 : 0;
@@ -117,7 +119,10 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
     const mid = Math.floor(D / 2);
     // one table of up to 12 places a side, on the roomier side of the aisle
     const start = side > 0 ? aisle + 3 : Math.max(2, aisle - 15);
-    for (let u = start, n = 0; u < U - 2 && n < 12; u++) { if (Math.abs(u - aisle) <= 1) continue; put("table", u, mid); put("chair", u, mid - 1); put("chair", u, mid + 1); n++; }
+    // a shorter table with a chair at each head (user, Dec 18: "chairs at the head of the table, shorten the table")
+    let first = -1, last = -1;
+    for (let u = start, n = 0; u < U - 2 && n < 5; u++) { if (Math.abs(u - aisle) <= 1) { if (n > 0) break; continue; } if (first < 0) first = u; last = u; put("chair", u, mid - 1); put("table", u, mid); put("chair", u, mid + 1); n++; }
+    if (first >= 0) { put("chair", first - 1, mid); put("chair", last + 1, mid); }
     put("lamp", 0, mid); put("lamp", U - 1, mid); put("radio", far, D - 1); put("plant", 0, D - 1); put("plant", U - 1, D - 1); put("cooler", far, 0);
   } else if (planId === "showroom") {
     put("desk", aisle + 2 * side, 1); put("chair", aisle + 2 * side, 2);
@@ -128,7 +133,7 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
     put("radio", far, D - 1); put("lamp", 0, 0); put("lamp", U - 1, 0); put("lamp", far, D - 1 - 1); put("plant", 0, D - 1); put("plant", U - 1, D - 1);
   }
   // every layout comes with a cash machine and a VEND KING by the door (free, like the chairs)
-  if (!out.some((o) => o.type === "atm")) { put("atm", aisle + 3, 0); put("vending", aisle + 4, 0); }
+  if (!out.some((o) => o.type === "atm")) { put("atm", aisle + 3, 0); put("vending", aisle + 4, 0); put("payphone", aisle + 5, 0); }
   const order = (t: PieceType) => (t === "wall" || t === "door" || t === "wallv" || t === "doorv" ? 0 : 1);
   return out.sort((a, b) => order(a.type) - order(b.type));
 }
@@ -152,15 +157,17 @@ type Put = (type: PieceType, u: number, v: number, along?: "u" | "v") => void;
 function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number; aisle: number; put: Put; at: (u: number, v: number) => { x: number; y: number } }) {
   const { U, D, aisle, put } = g;
   const L = 3;                                                        // lobby depth: small, a doctor's waiting room (user, Dec 18: "the lobby should be small")
-  const lw = 3;                                                       // lobby half width
+  const lw = 4;                                                       // lobby half width (room for the machines and the front desk)
   // every layout comes with a cash machine and a VEND KING by the door (user, Dec 18: "so we don't have to run to the bank")
-  put("atm", aisle - lw + 1, 0); put("vending", aisle - lw + 2, 0);
+  // ... and a payphone (user, Dec 18: "should come with VEND KING, ATM and payphone"), all on the front wall with a free tile
+  // in front of each, so nothing blocks or hides them
+  put("atm", aisle - lw + 1, 0); put("vending", aisle - lw + 2, 0); put("payphone", aisle + lw - 1, 0);
   // lobby: side walls with a door into each front corner, back wall open onto the hall
   for (let v = 0; v <= L; v++) for (const u of [aisle - lw, aisle + lw]) put(v === Math.floor(L / 2) + 1 ? "door" : "wall", u, v, "v");
   for (let u = 0; u < U; u++) if (u < aisle - 1 || u > aisle + 1) put("wall", u, L + 1, "u");
   // waiting room: front desk, a few chairs along one side, a low table, a plant
-  put("desk", aisle + 2, 1); put("chair", aisle + 2, 2);
-  for (let v = 1; v < L; v++) put("chair", aisle - lw + 1, v);
+  put("desk", aisle + 2, 2); put("chair", aisle + 2, 3);
+  put("chair", aisle - lw + 1, L); put("chair", aisle - lw + 2, L);
   put("plant", aisle + lw - 1, L);
   // front corners: open desks outside the offices (assistants, the team)
   let left = Math.max(1, staff);
@@ -211,8 +218,12 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
     P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid, back - 2);
     P("lamp", 0, back); P("plant", A - 1, back); P("sofa", A - 1, 1); P("plant", 0, 0);
   } else if (kind === "conference") {
+    // a compact table (user, Dec 18: "too big, no chairs"): at most four long, centred, chairs down both sides and at
+    // each end, set out together so the chairs never trail the table
     const b = Math.max(2, Math.floor(B / 2));
-    for (let a = 1; a < A - 1; a++) { if (a === mid && b <= 1) continue; P("table", a, b); P("chair", a, b - 1); P("chair", a, b + 1); }
+    const len = Math.max(2, Math.min(3, A - 4)), a0 = Math.max(1, mid - Math.floor(len / 2));
+    for (let a = a0; a < a0 + len; a++) { P("chair", a, b - 1); P("table", a, b); P("chair", a, b + 1); }
+    P("chair", a0 - 1, b); P("chair", a0 + len, b);
     P("plant", 0, back); P("lamp", A - 1, back);
   } else if (kind === "lounge") {
     P("sofa", mid - 1, back); P("sofa", mid + 1, back); P("table", mid, back - 1); P("tv", mid, 1); P("plant", 0, back); P("radio", A - 1, back);
@@ -253,7 +264,7 @@ export function planQuote(slotId: string, planId: PlanId, warehouse: Partial<Rec
   let goods = 0;
   for (const p of pieces) {
     // chairs, the cash machine and the VEND KING come with every layout (user, Dec 18)
-    if (p.type === "chair" || p.type === "atm" || p.type === "vending") continue;
+    if (p.type === "chair" || p.type === "atm" || p.type === "vending" || p.type === "payphone") continue;
     if ((left[p.type] ?? 0) > 0) left[p.type] = (left[p.type] ?? 0) - 1;
     else goods += catalogItem(p.type)?.priceFiat ?? 0;
   }

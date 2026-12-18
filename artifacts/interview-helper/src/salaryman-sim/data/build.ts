@@ -5,8 +5,8 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade";
-export type Piece = { id: string; type: PieceType; x: number; y: number };
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone";
+export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w" };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
 
 export const CATALOG: readonly CatalogItem[] = [
@@ -23,6 +23,7 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "terminal", label: "TERMINAL", priceFiat: 1200, kind: "desk", sprite: "desk-terminal", solid: true },
   { type: "atm", label: "CASH MACHINE", priceFiat: 25000, kind: "atm", sprite: "atm-lobby", solid: true, interaction: "atm" },
   { type: "vending", label: "VEND KING", priceFiat: 8000, kind: "vending", sprite: "vending-lobby", solid: true, interaction: "vending" },
+  { type: "payphone", label: "PAYPHONE", priceFiat: 1500, kind: "payphone", sprite: "payphone-lobby", solid: true, interaction: "payphone" },
   { type: "tv", label: "CRT TV", priceFiat: 600, kind: "tv", sprite: "crt-tv", solid: true, interaction: "radio" },
   { type: "safe", label: "SAFE", priceFiat: 4000, kind: "safe", sprite: "safe", solid: true },
   { type: "locker", label: "LOCKERS", priceFiat: 1500, kind: "locker", sprite: "lockers", solid: true },
@@ -81,7 +82,8 @@ export function placePiece(slotId: string, type: string, x: number, y: number, e
 export function pieceToProp(p: Piece): SimProp | null {
   const item = catalogItem(p.type);
   if (!item) return null;
-  return { id: p.id, kind: item.kind, sprite: item.sprite, x: p.x, y: p.y, solid: item.solid, ...(item.interaction ? { interaction: item.interaction, open: item.open ?? false } : {}) };
+  const sprite = p.face && /^(atm|vending|payphone)/.test(item.sprite) ? `${item.sprite}-${p.face}` : item.sprite;
+  return { id: p.id, kind: item.kind, sprite, x: p.x, y: p.y, solid: item.solid, ...(item.interaction ? { interaction: item.interaction, open: item.open ?? false } : {}) };
 }
 
 /** Reads saved pieces defensively. */
@@ -93,7 +95,8 @@ export function parsePieces(raw: unknown): Piece[] {
     const o = r as Record<string, unknown>;
     if (typeof o.id !== "string" || typeof o.type !== "string" || !catalogItem(o.type)) continue;
     if (!Number.isInteger(o.x) || !Number.isInteger(o.y)) continue;
-    out.push({ id: o.id, type: o.type as PieceType, x: o.x as number, y: o.y as number });
+    const face = o.face === "n" || o.face === "s" || o.face === "e" || o.face === "w" ? o.face : undefined;
+    out.push({ id: o.id, type: o.type as PieceType, x: o.x as number, y: o.y as number, ...(face ? { face } : {}) });
   }
   return out;
 }

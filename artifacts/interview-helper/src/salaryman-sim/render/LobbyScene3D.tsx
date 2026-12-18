@@ -823,12 +823,13 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     sign.position.y = 2.6;
     g.add(sign);
   } else if (k === "office-wall-h" || k === "office-wall-v") {
-    // a thin office partition: painted lower wall, a frosted glass band above, a slim top rail
+    // a glass office partition (user, Dec 18: "the wooden walls are very thick, use glass instead"): a full-height clear
+    // pane, a slim dark base and head rail, nothing wooden or solid to read as a thick wall
     const v = k === "office-wall-v";
-    const lower = box(v ? 0.14 : 1.0, 1.5, v ? 1.0 : 0.14, mat(0xd8cfc0)); lower.position.y = 0.75; g.add(lower);
-    const gm = new THREE.MeshStandardMaterial({ color: 0xcfe6f0, emissive: 0x1a2a30, transparent: true, opacity: 0.45 });
-    const glass = box(v ? 0.08 : 1.0, 1.0, v ? 1.0 : 0.08, gm); glass.position.y = 2.0; g.add(glass);
-    const rail = box(v ? 0.16 : 1.0, 0.06, v ? 1.0 : 0.16, mat(0x6b5433)); rail.position.y = 2.53; g.add(rail);
+    const gm = new THREE.MeshStandardMaterial({ color: 0xbfe4f2, emissive: 0x16303a, transparent: true, opacity: 0.28, depthWrite: false });
+    const glass = box(v ? 0.04 : 1.0, 2.4, v ? 1.0 : 0.04, gm); glass.position.y = 1.25; g.add(glass);
+    const base = box(v ? 0.06 : 1.0, 0.1, v ? 1.0 : 0.06, mat(0x2a2f36)); base.position.y = 0.05; g.add(base);
+    const rail = box(v ? 0.06 : 1.0, 0.05, v ? 1.0 : 0.06, mat(0x2a2f36, 0x16e6ff, 0.25)); rail.position.y = 2.47; g.add(rail);
   } else if (k.startsWith("glass") || k.startsWith("slidedoor")) {
     // a sliding glass panel with a thin neon edge; it glides along the wall when it opens (see the loop)
     const m = new THREE.MeshStandardMaterial({ color: 0x66ccff, emissive: NEON.cyan, emissiveIntensity: 0.25, transparent: true, opacity: 0.35 });
@@ -1166,7 +1167,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     renderer.toneMappingExposure = 1.6;
     // shadows from the ceiling lights: one shadow-casting key light hangs at the fixture nearest the player
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
     (window as unknown as { __simGl?: THREE.WebGLInfo }).__simGl = renderer.info; // draw-call counts for the perf check
     renderer.domElement.style.display = "block";
@@ -1561,6 +1562,18 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (/^(desk|table|bar-counter|pool-table|reception)/.test(o.spriteKey)) workAt.add(`${o.x},${o.y}`);
         if (o.spriteKey === "chair-office" || o.spriteKey === "chair-stool") seatAt.add(`${o.x},${o.y}`);
       }
+      // tables set end to end are one meeting table (user, Dec 18: "too skinny"): desk height and a full tile deep, laid
+      // along the row; a lone table stays a low coffee table
+      const tableAt = new Set<string>();
+      for (const o of list) if (o.spriteKey === "table") tableAt.add(`${o.x},${o.y}`);
+      const fitTable = (m: THREE.Object3D, o: { x: number; y: number }) => {
+        const top = m.children[0]; if (!top) return;
+        const alongX = tableAt.has(`${o.x - 1},${o.y}`) || tableAt.has(`${o.x + 1},${o.y}`);
+        const alongY = tableAt.has(`${o.x},${o.y - 1}`) || tableAt.has(`${o.x},${o.y + 1}`);
+        if (!alongX && !alongY) { top.scale.set(1, 1, 1); top.position.y = 0; m.rotation.y = 0; return; }
+        top.scale.set(1.02, 1.9, 1.65); top.position.y = 0.38;
+        m.rotation.y = alongY && !alongX ? Math.PI / 2 : 0;
+      };
       const facingTo = (o: { x: number; y: number }, set: Set<string>) => {
         for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) if (set.has(`${o.x + dx},${o.y + dy}`)) return Math.atan2(dx, dy);
         return null;
@@ -1572,6 +1585,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           // pieces go up one by one, so a chair may stand before its desk: turn them again as neighbours arrive
           if (o.spriteKey === "chair-office" || o.spriteKey === "chair-stool") { const r = facingTo(o, workAt); if (r !== null) existing.rotation.y = r; }
           else if (o.spriteKey.startsWith("desk")) { const r = facingTo(o, seatAt); if (r !== null) existing.rotation.y = r; }
+          else if (o.spriteKey === "table") fitTable(existing, o);
           continue;
         }
         // doors keep their mesh and glide open or shut instead of jumping
@@ -1584,6 +1598,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const m = buildProp(o);
         if (o.spriteKey === "chair-office" || o.spriteKey === "chair-stool") { const r = facingTo(o, workAt); if (r !== null) m.rotation.y = r; }
         else if (o.spriteKey.startsWith("desk")) { const r = facingTo(o, seatAt); if (r !== null) m.rotation.y = r; }
+        else if (o.spriteKey === "table") fitTable(m, o);
         // only people and furniture-sized things cast; flat and wall-mounted things only receive
         shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet|floorlamp|barrel|tent)/.test(o.spriteKey));
         if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");

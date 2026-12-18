@@ -4425,5 +4425,13 @@
     "changes": [
       "SALARYMAN: ASCII silhouette ring on the ground around standing things"
     ]
+  },
+  {
+    "version": "v56.3",
+    "date": "2026-12-18",
+    "commitHash": "79450efabed03116f5b80273d55ca66d4afb62b9",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
