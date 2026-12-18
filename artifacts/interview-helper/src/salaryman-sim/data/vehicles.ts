@@ -1,0 +1,53 @@
+/**
+ * Scooters (user, Dec 18): RIVIERA VOLT sells classic step-through scooters, electric or a gas two-stroke (three times
+ * the price), in the classic 1960s 150 colors (white, red, yellow, blue) plus mint and black. Each scooter you own keeps
+ * its condition, paint and add-ons on the device; riding wears it, the shop repairs and customizes it. Your DRIVING
+ * skill grows with every tile ridden: faster, steadier, less wear. All names are working names (renamable).
+ */
+export type Engine = "electric" | "gas";
+export const PAINTS: Record<string, { name: string; hex: number }> = {
+  bianco: { name: "BIANCO", hex: 0xece6d6 },
+  rosso: { name: "ROSSO", hex: 0xc8322e },
+  giallo: { name: "GIALLO", hex: 0xe8c23a },
+  azzurro: { name: "AZZURRO", hex: 0x6fa6d4 },
+  mint: { name: "MINT", hex: 0x8fd6c2 },
+  nero: { name: "NERO", hex: 0x1c1d20 },
+};
+export const MODS: Record<string, string> = { rack: "CHROME RACK", screen: "WINDSCREEN", spare: "SPARE WHEEL", whitewall: "WHITEWALL TIRES" };
+
+export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[] };
+const KEY = "salaryman.sim.scooters";
+const DRIVE_KEY = "salaryman.sim.driving";
+
+/** From the shop's `use` string: ride:<paint>[:gas]. */
+export function parseRide(use: string): { paint: string; engine: Engine } {
+  const [, paint = "mint", eng] = use.split(":");
+  return { paint, engine: eng === "gas" ? "gas" : "electric" };
+}
+export function loadScooters(): Record<string, Scooter> {
+  try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, Scooter>; } catch { return {}; }
+}
+export function saveScooters(s: Record<string, Scooter>) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ } }
+/** The scooter in your hand, created fresh from its shop spec the first time. */
+export function scooterFor(all: Record<string, Scooter>, item: string, use: string): Scooter {
+  return all[item] ?? { ...parseRide(use), cond: 100, mods: [] };
+}
+/** What the scene draws: paint, engine and add-ons in one string. */
+export const rideLook = (s: Scooter) => `${s.paint}|${s.engine}|${s.mods.join(",")}`;
+
+// DRIVING: tiles ridden, levels 0-10 (each level needs more road: 150, 600, 1350 ... tiles)
+export function loadDriving(): number { try { return Number(localStorage.getItem(DRIVE_KEY) ?? 0) || 0; } catch { return 0; } }
+export function saveDriving(t: number) { try { localStorage.setItem(DRIVE_KEY, String(Math.round(t))); } catch { /* ignore */ } }
+export const drivingLevel = (tiles: number) => Math.min(10, Math.floor(Math.sqrt(Math.max(0, tiles) / 150)));
+export const tilesForLevel = (lvl: number) => 150 * lvl * lvl;
+
+/** Ride pace (lower is faster): gas is quicker, skill adds 2% a level, a worn scooter crawls. */
+export function ridePace(s: Scooter, level: number): number {
+  const base = s.engine === "gas" ? 0.38 : 0.45;
+  const worn = s.cond < 30 ? 1 + (30 - s.cond) / 60 : 1;
+  return base * (1 - 0.02 * level) * worn;
+}
+/** Condition lost per tile: gas wears faster, skill wears it less (5% a level). */
+export const wearPerTile = (s: Scooter, level: number) => (s.engine === "gas" ? 0.03 : 0.02) * (1 - 0.05 * level);
+/** A repair costs by the damage: ƒ8 a point (gas ƒ14), at least ƒ50. */
+export const repairCost = (s: Scooter) => Math.max(50, Math.round((100 - s.cond) * (s.engine === "gas" ? 14 : 8)));

@@ -43,6 +43,8 @@ import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/do
 import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt, trucksToday, type Outsider } from "./data/shipments";
 import { ridersFor, type Rider } from "./data/elevator-riders";
 import { setMix, sfx } from "./audio/sfx";
+import { engineSpeed, engineStart, engineStop } from "./audio/engine";
+import { drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
 import { roomAt } from "./data/rooms";
@@ -3333,29 +3335,61 @@ function SalarymanSimWorld() {
   };
   // riding (user, Dec 18, the @ansenjeo clip: a mount glides, leans into turns and carries its momentum): on a scooter
   // you move at a bit over twice your walking speed; the scene draws the scooter under you, banked into each turn
-  const [riding, setRiding] = useState<{ item: string; color: string } | null>(null);
+  const [riding, setRiding] = useState<{ item: string; use: string; look: string } | null>(null);
   const ridingRef = useRef(riding); ridingRef.current = riding;
-  const RIDE_PACE = 0.45;
-  const toggleRideRef = useRef<((item: string, color: string) => void) | null>(null);
-  toggleRideRef.current = (item, color) => {
+  // each scooter's condition, paint and add-ons, and your DRIVING skill (tiles ridden), kept on the device (data/vehicles.ts)
+  const scootersRef = useRef<Record<string, Scooter>>(loadScooters());
+  const drivingRef = useRef(loadDriving());
+  const toggleRideRef = useRef<((item: string, use: string) => void) | null>(null);
+  toggleRideRef.current = (item, use) => {
     const me = worldRef.current?.entities.get(PLAYER_ID);
     if (!me) return;
-    if (ridingRef.current) { setRiding(null); me.pace = 1; sfx.click(); flash("YOU STEP OFF THE SCOOTER"); return; }
+    if (ridingRef.current) { setRiding(null); me.pace = 1; engineStop(); sfx.click(); flash("YOU STEP OFF THE SCOOTER"); return; }
     if (me.sneaking || me.kneeling || (me.fightTicks ?? 0) > 0) { sfx.deny(); flash("NOT NOW"); return; }
-    setRiding({ item, color }); me.pace = RIDE_PACE; sfx.click(); flash(`${item} · ON · TWICE AS FAST · USE IT AGAIN TO GET OFF`);
+    const sc = scooterFor(scootersRef.current, item, use);
+    scootersRef.current[item] = sc; saveScooters(scootersRef.current);
+    if (sc.cond <= 0) { sfx.deny(); flash(`${item} · WON'T START · TAKE IT TO RIVIERA VOLT FOR A REPAIR`); return; }
+    const lvl = drivingLevel(drivingRef.current);
+    setRiding({ item, use, look: rideLook(sc) }); me.pace = ridePace(sc, lvl); engineStart(sc.engine);
+    flash(`${item} · ON · CONDITION ${Math.round(sc.cond)}% · DRIVING ${lvl}${sc.cond < 30 ? " · NEEDS A REPAIR" : ""}`);
   };
-  // off the scooter if its keys leave your hands, or you sit, sneak, kneel or fight
+  // off the scooter if its keys leave your hands, or you sit, sneak, kneel or fight; riding wears it and trains DRIVING
   useEffect(() => {
     if (!riding) return;
+    let last: { x: number; y: number } | null = null;
+    let since = 0;
     const t = window.setInterval(() => {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       const pk = pocketRef.current;
       const held = pk.primary === riding.item || pk.secondary === riding.item;
-      if (!me || !held || me.sneaking || me.kneeling || me.pose === "sit" || (me.fightTicks ?? 0) > 0) { if (me) me.pace = 1; setRiding(null); flash("OFF THE SCOOTER"); return; }
-      if (me.pace !== RIDE_PACE) me.pace = RIDE_PACE;
+      if (!me || !held || me.sneaking || me.kneeling || me.pose === "sit" || (me.fightTicks ?? 0) > 0) { if (me) me.pace = 1; engineStop(); setRiding(null); flash("OFF THE SCOOTER"); return; }
+      const sc = scootersRef.current[riding.item] ?? scooterFor(scootersRef.current, riding.item, riding.use);
+      const moved = last ? Math.min(4, Math.hypot(me.x - last.x, me.y - last.y)) : 0;
+      last = { x: me.x, y: me.y };
+      const before = drivingLevel(drivingRef.current);
+      drivingRef.current += moved;
+      const lvl = drivingLevel(drivingRef.current);
+      if (lvl > before) { sfx.rest(); flash(`DRIVING ${lvl} · FASTER, STEADIER, LESS WEAR`); }
+      sc.cond = Math.max(0, sc.cond - moved * wearPerTile(sc, lvl));
+      scootersRef.current[riding.item] = sc;
+      engineSpeed(moved / (0.5 / (ridePace(sc, lvl) * 0.29)));
+      if (sc.cond <= 0) { me.pace = 1; engineStop(); setRiding(null); saveScooters(scootersRef.current); sfx.deny(); flash(`${riding.item} · BROKE DOWN · RIVIERA VOLT CAN REPAIR IT`); return; }
+      const pace = ridePace(sc, lvl);
+      if (me.pace !== pace) me.pace = pace;
+      if ((since += 500) >= 10_000) { since = 0; saveScooters(scootersRef.current); saveDriving(drivingRef.current); }
     }, 500);
-    return () => window.clearInterval(t);
+    return () => { window.clearInterval(t); saveScooters(scootersRef.current); saveDriving(drivingRef.current); };
   }, [riding, flash]);
+  useEffect(() => () => engineStop(), []);
+  /** The scooter in your hand (name and shop spec), for the RIVIERA VOLT repair and customizing counter. */
+  const heldScooter = () => {
+    const pk = pocketRef.current;
+    for (const n of [pk.primary, pk.secondary]) {
+      const it = n ? tradeFor("Vehicles").stock.find((s) => s.name === n && s.use?.startsWith("ride:")) : undefined;
+      if (n && it?.use) return { item: n, sc: scooterFor(scootersRef.current, n, it.use) };
+    }
+    return null;
+  };
   /** When you last bought at each shop: a customer drinks from that shop's cooler for free (data/water.ts). */
   const customerRef = useRef<Record<string, number>>({});
   /** Anything bought in a tower shop, used from a hand or the SUITCASE. Returns false if it is not a shop item with a use. */
@@ -3433,6 +3467,25 @@ function SalarymanSimWorld() {
       });
       return;
     }
+    // RIVIERA VOLT works on the scooter in your hand: repair (priced by the damage), repaint, add-ons
+    if (it.use && /^v(fix|paint|mod)/.test(it.use)) {
+      const h = heldScooter();
+      if (!h) { sfx.deny(); flash("BRING THE SCOOTER IN · HOLD ITS KEYS"); return; }
+      const [kind, arg] = it.use.split(":");
+      if (kind === "vfix" && h.sc.cond >= 99.5) { flash(`${h.item} · ALREADY RUNS LIKE NEW`); return; }
+      if (kind === "vpaint" && h.sc.paint === arg) { flash(`${h.item} · ALREADY ${PAINTS[arg]?.name ?? arg}`); return; }
+      if (kind === "vmod" && h.sc.mods.includes(arg)) { flash(`${h.item} · ALREADY HAS A ${MODS[arg]}`); return; }
+      const price = kind === "vfix" ? repairCost(h.sc) : it.price;
+      if (!spend(Math.max(1, Math.round(shopPrice(price, standingRef.current.citizens) * haggle(shopName))))) return;
+      sfx.coin(); customerRef.current[shopName] = Date.now();
+      if (kind === "vfix") h.sc.cond = 100;
+      else if (kind === "vpaint") h.sc.paint = arg;
+      else h.sc.mods = [...h.sc.mods, arg];
+      scootersRef.current[h.item] = h.sc; saveScooters(scootersRef.current);
+      if (ridingRef.current?.item === h.item) setRiding({ ...ridingRef.current, look: rideLook(h.sc) });
+      flash(kind === "vfix" ? `${h.item} · REPAIRED · 100%` : kind === "vpaint" ? `${h.item} · REPAINTED ${PAINTS[arg]?.name ?? arg}` : `${h.item} · ${MODS[arg]} FITTED`);
+      return;
+    }
     // PIGMENT designs logos for suites (user, Dec 17: "a shop ... should be able to make logos for fiat"): no suite, no sale
     if (!spend(Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName))))) return;
     sfx.coin();
@@ -3496,7 +3549,7 @@ function SalarymanSimWorld() {
     const item = pocketRef.current[key];
     // a scooter in hand (its keys): get on, or get off (user, Dec 18: electric classics to get around faster)
     const rideUse = item ? tradeItem(item)?.use : undefined;
-    if (item && rideUse?.startsWith("ride:")) { toggleRideRef.current?.(item, rideUse.slice(5)); return; }
+    if (item && rideUse?.startsWith("ride:")) { toggleRideRef.current?.(item, rideUse); return; }
     if (item && medicineByName(item)) { takeMedicine(item); setPocketItems({ ...pocketRef.current, [key]: null }); return; }
     // a music player in hand, or a tape or CD: open the tuner (it plays from your hand)
     if (item && (CARRIED_DEVICE[item] || mediaOf(item))) { sfx.click(); setRadioOn(true); setPanel({ type: "radio", title: CARRIED_DEVICE[item] ? DEVICES[CARRIED_DEVICE[item]].name : "YOUR MUSIC" }); return; }
@@ -4434,7 +4487,7 @@ function SalarymanSimWorld() {
           ownSign={ownSignAt}
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: riding?.color, roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: riding?.look, roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={remotes.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name }))] : (snapshot?.npcs ?? [])}
           props={propFixtures}
           onZoomChange={setZoom}
