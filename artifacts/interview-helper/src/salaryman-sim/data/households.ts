@@ -6,6 +6,7 @@
  */
 import { GIVEN, ROSTER, type RosterNpc } from "./roster";
 import { assignHomes, isAsleep, isWorking } from "./lives";
+import { PATRON_FLOORS, isPatronId, patronById, patronWhere, upstairsPatrons } from "./patrons";
 
 /** Residential floors that are open today (more stack above as the tower fills). */
 export const RESIDENTIAL_FLOORS = ["11", "12"] as const;
@@ -84,6 +85,23 @@ export function buildHouseholds(roster: readonly RosterNpc[] = ROSTER): Househol
   for (let d = 0; d * DORM_SIZE < dorm.length; d += 1) {
     out.push({ id: `dorm:${HOSTEL_FLOOR}-${d + 1}`, surname: `DORM ${String.fromCharCode(65 + (d % 26))}`, kind: "dorm", adults: dorm.slice(d * DORM_SIZE, (d + 1) * DORM_SIZE), children: [], floorId: HOSTEL_FLOOR, block: d, slot: 0, of: 1 });
   }
+  // patrons who rent upstairs (data/patrons.ts): one whole suite a household, couples and singles, some with children
+  if (roster === ROSTER) for (const floorId of PATRON_FLOORS) {
+    const people = upstairsPatrons(floorId);
+    let block = 0;
+    for (let i = 0; i < people.length; block += 1) {
+      const a = people[i];
+      const two = i + 1 < people.length && hash(`${a.id}:pair`) < 0.45;
+      const adults = people.slice(i, i + (two ? 2 : 1));
+      i += adults.length;
+      const surname = surnameOf(a);
+      const kids = two && hash(`${a.id}:kids`) < 0.5 ? 1 + Math.floor(hash(`${a.id}:kidn`) * 2) : 0;
+      const names = new Set(adults.map((x) => x.name.split(" ")[0]));
+      const pool = GIVEN.filter((g) => !names.has(g));
+      const children: Child[] = Array.from({ length: kids }, (_, k) => { const id = `child:${a.id}:${k}`; return { id, name: `${pool[Math.floor(hash(`${id}:name`) * pool.length)]} ${surname}`, age: 3 + Math.floor(hash(`${id}:age`) * 14) }; });
+      out.push({ id: `phome:${a.id}`, surname, kind: kids ? "family" : two ? "couple" : "single", adults, children, floorId, block, slot: 0, of: 1 });
+    }
+  }
   return out;
 }
 
@@ -93,12 +111,13 @@ export const householdOf = (personId: string) => HOUSEHOLDS.find((h) => h.adults
 
 /** Who is home and awake right now: adults off work and out of bed, children from 7 AM to 9 PM. */
 export function homeNow(h: Household, hour: number, roster: readonly RosterNpc[] = ROSTER): Array<{ id: string; name: string; adult: RosterNpc | null; age?: number }> {
-  const adults = h.adults.filter((a) => !isWorking(a, hour, roster) && !isAsleep(a, hour, roster)).map((a) => ({ id: a.id, name: a.name, adult: a }));
+  const now = new Date(); now.setHours(hour, 30, 0, 0);
+  const adults = h.adults.filter((a) => (isPatronId(a.id) ? patronWhere(patronById(a.id)!, now) === "home" : !isWorking(a, hour, roster) && !isAsleep(a, hour, roster))).map((a) => ({ id: a.id, name: a.name, adult: a }));
   const kids = hour >= 7 && hour < 21 ? h.children.map((c) => ({ id: c.id, name: c.name, adult: null, age: c.age })) : [];
   return [...adults, ...kids];
 }
 
 /** The plate on the door. */
 /** The plate on a block's door: who lives in it. */
-export const blockName = (h: Household) => (h.kind === "dorm" ? h.surname : h.kind === "hotel" ? `ROOMS ${h.floorId}${String(h.block * PER_BLOCK.hotel + 1).padStart(2, "0")}-${String(h.block * PER_BLOCK.hotel + PER_BLOCK.hotel).padStart(2, "0")}` : `STAFF QUARTERS ${String.fromCharCode(65 + h.block)}`);
+export const blockName = (h: Household) => (h.id.startsWith("phome:") ? `${h.surname.toUpperCase()} RESIDENCE` : h.kind === "dorm" ? h.surname : h.kind === "hotel" ? `ROOMS ${h.floorId}${String(h.block * PER_BLOCK.hotel + 1).padStart(2, "0")}-${String(h.block * PER_BLOCK.hotel + PER_BLOCK.hotel).padStart(2, "0")}` : `STAFF QUARTERS ${String.fromCharCode(65 + h.block)}`);
 export const residenceName = (h: Household) => (h.kind === "hotel" || h.kind === "dorm" ? h.surname : `${h.surname.toUpperCase()} RESIDENCE`);

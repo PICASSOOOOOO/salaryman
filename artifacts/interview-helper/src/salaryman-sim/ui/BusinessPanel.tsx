@@ -33,6 +33,8 @@ export function BusinessPanel({ orgName, compact = false }: { orgName: string; c
         <Row testId="biz-costs" icon={Icon.debt} value={`ƒ${short(b.totalCosts)}`} label="PAID OUT TODAY" tone="#ff5fa2" />
         <Row testId="biz-profit" icon={Icon.worth} value={`ƒ${short(b.netProfit)}`} label="PROFIT TODAY" tone={b.netProfit >= 0 ? "#82db93" : "#ff5fa2"} />
         <Row testId="biz-margin" icon={Icon.percent} value={`${Math.round(b.margin * 100)}%`} label="PROFIT MARGIN" />
+        <Row testId="biz-patrons" icon={Icon.people} value={`ƒ${short(b.revenue.patrons)}`} label="FROM PATRONS" />
+        <Row testId="biz-fees" icon={Icon.coin} value={`ƒ${short(b.revenue.bankFees)}`} label="BANK FEES" />
         <Row testId="biz-btc" icon={Icon.coin} value={`ƒ${short(m.btcFiat)}`} label="1 BITCOIN IN ƒ" />
         <Row testId="biz-prices" icon={Icon.tag} value={`×${m.priceIndex.toFixed(2)}`} label="PRICE LEVEL" />
       </div>

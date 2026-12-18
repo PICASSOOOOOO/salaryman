@@ -131,8 +131,9 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
       let used = true;
       if (e.code === "ArrowDown" || e.code === "KeyS") setSel((v) => (v + 1) % n);
       else if (e.code === "ArrowUp" || e.code === "KeyW") setSel((v) => (v + n - 1) % n);
-      else if ((e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") && typing) onSkip?.();
-      else if (e.code === "Enter" || e.code === "NumpadEnter") pick(selRef.current);
+      else if ((e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space" || (e.code === "KeyF" && !e.repeat)) && typing) onSkip?.();
+      // F works as Enter in conversations and menus (user, Dec 18)
+      else if (e.code === "Enter" || e.code === "NumpadEnter" || (e.code === "KeyF" && !e.repeat)) pick(selRef.current);
       else if (e.code === "KeyY") pick(0);
       else if (e.code === "KeyN") pick(n - 1);
       else if (/^Digit[1-9]$/.test(e.code)) pick(Number(e.code.slice(5)) - 1);

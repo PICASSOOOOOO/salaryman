@@ -9,11 +9,14 @@
  * - Off duty and awake: a few people pass through the lobby and rest on the lounge sofas.
  * - Every hour B1 Shipping and Food Supply carry the restock up the service elevator to the shops.
  */
+import { patronsInLobby } from "./patrons";
 import { ROSTER, counterPerson, staffOf, type RosterNpc } from "./roster";
 import { isAsleep, isWorking, shiftOf } from "./lives";
 import { CLOSED_UNITS } from "./tower-floors";
 import { fateOf, type Fate } from "./jobless-fates";
 
+/** How many patrons walk the lobby at once (the rest are counted in the books). */
+export const PATRON_WALKERS = 36;
 export const SHIFT_CHANGE_HOURS = [0, 8, 16] as const;
 /** How long a shift change takes on the floor (minutes). */
 export const CHANGE_MINUTES = 12;
@@ -97,7 +100,9 @@ export type LifePlan =
   | { kind: "arriving" | "leaving"; person: RosterNpc; unitId: string }
   | { kind: "offduty"; person: RosterNpc; tired: boolean }
   | { kind: "courier"; person: RosterNpc; stops: string[] }
-  | { kind: "jobless"; person: RosterNpc; fate: Fate };
+  | { kind: "jobless"; person: RosterNpc; fate: Fate }
+  /** A patron from outside (or from the residences upstairs) in to shop: data/patrons.ts. */
+  | { kind: "patron"; person: RosterNpc; upstairs: boolean };
 
 /** The staff of the shops that closed: out of work, they spend the day in the lobby by CLASSIFIEDS (9 AM to 8 PM). */
 export function jobless(hour: number, roster: readonly RosterNpc[] = ROSTER): RosterNpc[] {
@@ -124,6 +129,8 @@ export function floorLife(shopIds: readonly string[], now: Date, roster: readonl
   couriers(hour, minute, roster).forEach((n, i) => add({ kind: "courier", person: n, stops: courierStops(i, hour, shopIds) }));
   for (const n of jobless(hour, roster)) add({ kind: "jobless", person: n, fate: fateOf(n.id) ?? "searching" });
   for (const n of offDuty(hour, hour >= 8 && hour < 22 ? 22 : 8, roster, new Set([...shopIds, ...CLOSED_UNITS]))) add({ kind: "offduty", person: n, tired: hash(`${n.id}:tired:${hour}`) < 0.4 });
+  // patrons in to shop (user, Dec 18): from the street, or down from the residences upstairs
+  if (roster === ROSTER) for (const p of patronsInLobby(now, PATRON_WALKERS)) add({ kind: "patron", person: p, upstairs: p.home.kind === "upstairs" });
   return out;
 }
 

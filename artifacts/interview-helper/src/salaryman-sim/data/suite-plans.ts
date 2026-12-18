@@ -219,6 +219,9 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
 export const suiteArea = (slotId: string) => { const f = suiteFrame(slotId); return f ? f.U * f.D : 0; };
 /** A few hours by the work (user, Dec 18: "6H a little long; the more complex layouts 3H max"): an hour per 30 pieces, one to three hours. */
 export const buildHours = (pieces: number) => Math.max(1, Math.min(3, Math.ceil(pieces / 30)));
+/** While testing, offices go up fast (user, Dec 18: "lets keep building offices pretty short"): 3 to 8 minutes. */
+export const BUILD_MAX_MIN = 8;
+export const buildMinutes = (pieces: number) => Math.max(3, Math.min(BUILD_MAX_MIN, 2 + Math.ceil(pieces / 10)));
 /** The crew's labor, per hour of work. */
 export const CREW_HOURLY = 250;
 
@@ -236,7 +239,7 @@ export function planQuote(slotId: string, planId: PlanId, warehouse: Partial<Rec
   const hours = planId === "bare" ? 1 : buildHours(pieces.length);
   const fromStore: Partial<Record<string, number>> = {};
   for (const [t, n] of Object.entries(warehouse)) { const used = (n ?? 0) - (left[t] ?? 0); if (used > 0) fromStore[t] = used; }
-  return { pieces, goods, labor: hours * CREW_HOURLY, hours, total: goods + hours * CREW_HOURLY, fromStore };
+  return { pieces, goods, labor: hours * CREW_HOURLY, hours, minutes: planId === "bare" ? 1 : buildMinutes(pieces.length), total: goods + hours * CREW_HOURLY, fromStore };
 }
 
 /** A plan under construction: which suite, when it started and ends, and what goes up. */
@@ -252,17 +255,19 @@ export function saveOrder(o: PlanOrder | null): void { try { if (o) localStorage
 /** How many pieces should stand by `now`: spread evenly over the build, the last one at the end. */
 export function piecesDue(job: PlanJob, now: number): number {
   if (now >= job.endsAt) return job.pieces.length;
-  const span = Math.max(1, job.endsAt - job.startedAt);
+  const span = Math.max(1, jobEnds(job) - job.startedAt);
   return Math.min(job.pieces.length, Math.floor(((now - job.startedAt) / span) * job.pieces.length));
 }
 
+/** When a build really finishes: never more than three hours after it started, however old the saved job (user, Dec 18). */
+export const jobEnds = (j: { startedAt: number; endsAt: number }) => Math.min(j.endsAt, j.startedAt + BUILD_MAX_MIN * 60_000);
 const JOB_KEY = "salaryman.suite.build";
 export function loadJob(): PlanJob | null {
   try {
     const j = JSON.parse(localStorage.getItem(JOB_KEY) ?? "null") as PlanJob | null;
     if (!j || typeof j.slotId !== "string" || !Array.isArray(j.pieces)) return null;
     // jobs ordered under the old six-hour rule finish within three (user, Dec 18)
-    return { ...j, endsAt: Math.min(j.endsAt, j.startedAt + 3 * 3_600_000) };
+    return { ...j, endsAt: jobEnds(j) };
   } catch { return null; }
 }
 export function saveJob(j: PlanJob | null): void { try { if (j) localStorage.setItem(JOB_KEY, JSON.stringify(j)); else localStorage.removeItem(JOB_KEY); } catch { /* private mode */ } }
@@ -335,10 +340,16 @@ export function gearPlan(slotId: string, built: ReadonlyArray<{ type: string; x:
   const upgrade: Array<{ x: number; y: number }> = [];
   let terminals = warehouse.terminal ?? 0;
   for (const d of built) if (terminals > 0 && d.type === "desk") { upgrade.push({ x: d.x, y: d.y }); terminals--; }
+  // a radio or a TV goes where people sit or work (user, Dec 18: "items require furniture"): beside a sofa, table or desk first
+  const seats = built.filter((b) => ["sofa", "table", "desk", "deskterm", "chair"].includes(b.type));
+  const f = suiteFrame(slotId);
+  const inside = (x: number, y: number) => !!f && x > f.rect.x0 && x < f.rect.x1 && y > f.rect.y0 && y < f.rect.y1;
+  const beside: Array<{ x: number; y: number }> = [];
+  for (const s of seats) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = s.x + dx, y = s.y + dy; if (inside(x, y) && !occupied.has(`${x},${y}`) && !beside.some((b) => b.x === x && b.y === y)) beside.push({ x, y }); }
   for (const t of GEAR_TYPES) {
     if (t === "terminal") continue;
     let n = warehouse[t] ?? 0;
-    for (const p of spots[t] ?? []) {
+    for (const p of [...(t === "radio" || t === "tv" ? beside : []), ...(spots[t] ?? [])]) {
       if (n <= 0) break;
       const k = `${p.x},${p.y}`;
       if (occupied.has(k)) continue;
@@ -346,6 +357,22 @@ export function gearPlan(slotId: string, built: ReadonlyArray<{ type: string; x:
     }
   }
   return { place, upgrade, leftover: Object.entries(warehouse).reduce((s, [t, n]) => s + (n ?? 0), 0) - place.length - upgrade.length };
+}
+
+/** Where a planned piece sits, said plainly ("BESIDE THE SOFA", "BY THE DOOR", "BACK WALL"). */
+export function whereInSuite(slotId: string, built: ReadonlyArray<{ type: string; x: number; y: number }>, p: { x: number; y: number }): string {
+  const next = built.find((b) => Math.abs(b.x - p.x) + Math.abs(b.y - p.y) === 1 && ["sofa", "table", "desk", "deskterm", "chair", "bed"].includes(b.type));
+  if (next) return `BESIDE THE ${next.type === "deskterm" ? "DESK" : next.type.toUpperCase()}`;
+  const f = suiteFrame(slotId);
+  if (!f) return "";
+  const door = f.at(f.aisle, -1);
+  const d = Math.abs(p.x - door.x) + Math.abs(p.y - door.y);
+  return d <= 6 ? "BY THE DOOR" : d >= Math.max(f.U, f.D) - 2 ? "BACK OF THE SUITE" : "MIDDLE OF THE ROOM";
+}
+/** A free floor tile inside the suite, for moving a piece by hand. */
+export function freeInSuite(slotId: string, built: ReadonlyArray<{ x: number; y: number }>, x: number, y: number): boolean {
+  const f = suiteFrame(slotId);
+  return !!f && x > f.rect.x0 && x < f.rect.x1 && y > f.rect.y0 && y < f.rect.y1 && !built.some((b) => b.x === x && b.y === y);
 }
 
 /** The receptionist's place in any layout: the desk nearest the door, and the seat behind it, away from the door. */

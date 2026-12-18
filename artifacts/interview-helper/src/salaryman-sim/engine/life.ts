@@ -10,6 +10,7 @@ import type { Entity, World } from "./types";
 import { HIRED } from "../data/hires";
 import { floorLife, isLifeId, lifeId, type LifePlan } from "../data/tower-life";
 import { HOUSEHOLDS, homeNow } from "../data/households";
+import { patronById, patronWhere } from "../data/patrons";
 import { ROSTER } from "../data/roster";
 import { isWorking } from "../data/lives";
 import { suiteKey, type HomeSuite } from "../data/tower-floors";
@@ -82,6 +83,14 @@ function routeFor(world: World, plan: LifePlan, spots: LifeSpots): Route | null 
     if (plan.fate === "crook" && spots.lounge.length > 1) return { start: spots.elevators, waypoints: [pick(spots.lounge, id), pick(spots.lounge, `${id}:b`), pick(spots.lounge, `${id}:c`)] };
     return { start: spots.elevators, waypoints: [spots.jobs, ...(spots.lounge.length ? [pick(spots.lounge, id)] : []), spots.jobs], rests: true };
   }
+  if (plan.kind === "patron") {
+    // in from the street (or down from the residences), two shops and a sit-down, then back out the same way
+    const shops = [...spots.shops.values()];
+    const at = (seed: string) => { if (!shops.length) return null; const k = pick(shops, seed); return nearestWalkable(world, k.x, k.y, 3); };
+    const a = at(`${id}:p1`), b = at(`${id}:p2`);
+    const door = plan.upstairs ? spots.elevators : spots.street;
+    return { start: door, waypoints: [...(a ? [a] : []), ...(spots.lounge.length ? [pick(spots.lounge, `${id}:pl`)] : []), ...(b ? [b] : []), door], rests: true, leaves: true };
+  }
   if (plan.kind === "offduty") {
     if (!spots.lounge.length) return null;
     // off duty people shop as well as rest (user, Dec 18: "the population seems small"): a shop, a lounge, another shop
@@ -149,7 +158,8 @@ const left = (w: World) => { let s = LEFT.get(w); if (!s) { s = new Set(); LEFT.
 
 function sendHome(e: Entity, spots: LifeSpots): void {
   if (e.pose === "sit") { e.pose = "stand"; e.seatId = null; if (e.standAt) { e.x = e.standAt.x; e.y = e.standAt.y; e.standAt = undefined; } }
-  e.npcWaypoints = [{ ...(e.npcRole === "builder" ? spots.service : spots.elevators) }];
+  const outside = e.id.startsWith("life:patron-") && patronById(e.id.slice(5))?.home.kind === "outside";
+  e.npcWaypoints = [{ ...(e.npcRole === "builder" ? spots.service : outside ? spots.street : spots.elevators) }];
   e.npcWaypointIndex = 0;
   e.npcPath = [];
   e.restsAtStops = false;
@@ -203,7 +213,7 @@ export function syncHomeLife(world: World, homes: readonly HomeSuite[], now: Dat
   // off to work or to bed: out through their door (people asleep are behind it; workers take the elevator down)
   for (const e of world.entities.values()) {
     if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd) continue;
-    const working = e.lifeSig === "home" && (() => { const p = ROSTER.find((n) => lifeId(n.id) === e.id); return p ? isWorking(p, hour) : false; })();
+    const working = e.lifeSig === "home" && (() => { const pt = patronById(e.id.slice(5)); if (pt) return patronWhere(pt, now) !== "asleep"; const p = ROSTER.find((n) => lifeId(n.id) === e.id); return p ? isWorking(p, hour) : false; })();
     // off to work: out to the elevators; off to bed (or a child's bedtime): to the bed, where they stay out of sight
     sendHome(e, { elevators: working || !e.bedSide ? elevators : e.bedSide, service: elevators, lounge: [], jobs: elevators, street: elevators, shops: new Map() });
   }
