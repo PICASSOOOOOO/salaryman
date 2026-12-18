@@ -1740,6 +1740,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const sourcePool: THREE.PointLight[] = [];
     let liveLights = qNow().lights;
     if (bigFloor) for (let i = 0; i < 12; i++) { const l = new THREE.PointLight(0xffcf8a, 0, 12, 1.6); scene.add(l); sourcePool.push(l); }
+    const sunHour = { v: 12, day: 0 };
+    const lampBoost = { v: 1 };
     const placeSources = (px: number, pz: number, now: number) => {
       if (!lightsDirty && now - lastLightAt < 250) return;
       lightsDirty = false; lastLightAt = now;
@@ -1747,8 +1749,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       sourcePool.forEach((l, k) => {
         const n = near[k];
         if (!n) { l.intensity = 0; return; }
-        l.position.set(n.s2.x, n.s2.y, n.s2.z); l.color.setHex(n.s2.c); l.intensity = n.s2.i * lift; l.distance = n.s2.d;
-        l.userData.base = n.s2.i * lift; l.userData.fire = !!n.s2.fire;
+        l.position.set(n.s2.x, n.s2.y, n.s2.z); l.color.setHex(n.s2.c); l.intensity = n.s2.i * lift * lampBoost.v; l.distance = n.s2.d;
+        l.userData.base = n.s2.i * lift * lampBoost.v; l.userData.fire = !!n.s2.fire;
       });
     };
     if (bigFloor) {
@@ -2407,7 +2409,14 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // the key light's direction is fixed for the whole floor (one slant from the ceiling, like the room's light), so
         // nobody walks around in their own spotlight; only its shadow window travels with the player
         void fx; void fz;
-        keyLight.position.set(pp.x - 5, 11, pp.z - 7);
+        // by day the key light is the sun (user, Dec 19: "mimic natural sun light in the day time and night time in the
+        // opposite way"): it rises in the east, stands high to the south at noon and sets in the west, so shadows are
+        // long in the morning and evening and short at midday; at night it is the old fixed ceiling slant, dimmed
+        const sh = sunHour.v, sd = sunHour.day;
+        const az = ((sh - 6) / 12) * Math.PI; // 0 east at 6 AM, PI west at 6 PM
+        const elev = 4 + 14 * Math.sin(Math.max(0, Math.min(Math.PI, az)));
+        const sx = Math.cos(az) * 12, sz = 9;
+        keyLight.position.set(pp.x + (sx * sd + -5 * (1 - sd)), elev * sd + 11 * (1 - sd), pp.z + (sz * sd + -7 * (1 - sd)));
         keyLight.target.position.set(pp.x, 0, pp.z);
         fillLight.position.set(pp.x + 7, 14, pp.z + 4);
         fillLight.target.position.set(pp.x, 0, pp.z);
@@ -2542,10 +2551,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         ambient.color.copy(AMB_WARM).lerp(inSuite ? AMB_OFFICE : AMB_DAY, cool);
         hemi.color.copy(SKY_WARM).lerp(SKY_DAY, cool);
         keyLight.color.copy(KEY_WARM).lerp(KEY_DAY, cool);
-        keyLight.intensity = 1.1 + 0.9 * sun;
+        sunHour.v = hr; sunHour.day = sun;
+        // contrast is the point (user, Dec 19: "the contrast is key"): by day a strong sun and a softer fill, so light
+        // and shade are both clear; by night the opposite: the fill drops away and the lamps carry the room, dark between
+        // them. Suites keep their office lights on at any hour.
+        const night = inSuite ? 0 : 1 - dayAmt;
+        keyLight.intensity = 0.7 + 3.1 * sun + (inSuite ? 0.4 : 0);
         shader.uniforms.warmth.value = 1 - 0.85 * cool;
-        ambient.intensity = 1.3 * lift * dim * (1 + 0.18 * sun + (inSuite ? 0.15 : 0));
-        hemi.intensity = 0.95 * lift * dim * (1 + 0.3 * sun);
+        ambient.intensity = 1.3 * lift * dim * (1 - 0.5 * night) * (1 - 0.12 * sun + (inSuite ? 0.15 : 0));
+        hemi.intensity = 0.95 * lift * dim * (1 - 0.6 * night) * (1 + 0.15 * sun);
+        lampBoost.v = 1 + 0.7 * night;
         const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
         const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
         neonA.intensity = 90 * neon * flick;
