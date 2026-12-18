@@ -129,6 +129,7 @@ import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
 import { SAY_RANGE, sayOver, sendSay, speechFor } from "./data/speech";
+import { ASSAULT_CONFIRM_MS, ASSAULT_STANDING, DEFEND_LINES, KILL_STANDING, assaultFine, defenders } from "./data/assault";
 import { friendChats } from "./data/friend-chat";
 import { feudScenes } from "./data/feud-scenes";
 import { ChatBox } from "./ui/ChatBox";
@@ -139,7 +140,7 @@ import { openLiveStream } from "./data/live-stream";
 import { applyServer, claimCash, claimItem, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
 import { brandFits, generateLogo, isHouseBusiness, loadBrandLogo, okImage, SITE_LOGO_URL, squareLogo, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
-import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
+import { combatTick, dodge, strike, targetInReach, weaponFor } from "./engine/combat";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
 import { brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
@@ -993,6 +994,8 @@ function SalarymanSimWorld() {
   const hotwireAtRef = useRef(0);
   const markStolenRef = useRef<(() => void) | null>(null);
   const offensesRef = useRef(0);
+  const assaultArmRef = useRef<{ id: string; at: number } | null>(null);
+  const assaultedRef = useRef(new Set<string>());
   const [hitAt, setHitAt] = useState(0);
   const danceTimer = useRef<number | null>(null);
   const [stamina, setStamina] = useState(saved?.stamina ?? MAX_STAMINA);
@@ -3992,7 +3995,24 @@ function SalarymanSimWorld() {
     // no free-roam violence (user, Dec 17: "players would be killing everyone"): you can only strike someone in an
     // encounter with you, opened by a standoff that talk could not settle
     const inFight = (e: { hostileTo?: string; downTicks?: number }) => e.hostileTo === PLAYER_ID && (e.downTicks ?? 0) === 0;
-    if (![...w.entities.values()].some(inFight)) { sfx.deny(); flash("NO FIGHTING IN THE TOWER · TAKE IT OUTSIDE"); return; }
+    // outside an encounter you may still attack an ordinary person (user, Dec 19: "yes, with heavy cost"), but only if you
+    // mean it: the first swing warns, a second at the same person within 3 seconds attacks
+    let only: (e: Entity) => boolean = inFight;
+    let assault: Entity | null = null;
+    if (![...w.entities.values()].some(inFight)) {
+      const pkw = weaponFor(heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary);
+      const near = targetInReach(w, me, pkw.reach, (e) => e.kind === "npc" && !e.dead && (e.downTicks ?? 0) === 0 && e.id !== BODYGUARD_ID && e.id !== DOORGUARD_ID);
+      if (!near) { sfx.deny(); flash("NO FIGHTING IN THE TOWER · TAKE IT OUTSIDE"); return; }
+      const p = assaultArmRef.current;
+      if (!p || p.id !== near.id || Date.now() - p.at > ASSAULT_CONFIRM_MS) {
+        assaultArmRef.current = { id: near.id, at: Date.now() };
+        sfx.deny(); flash(`STRIKE AGAIN TO ATTACK ${(near.displayName ?? "THEM").toUpperCase()} · SECURITY WILL COME`);
+        return;
+      }
+      assaultArmRef.current = null;
+      assault = near;
+      only = (e) => e.id === near.id;
+    }
     const pk = pocketRef.current;
     const weapon = weaponFor(heldSlotRef.current === 0 ? pk.primary : pk.secondary);
     const before = new Map([...w.entities.values()].map((e) => [e.id, e.hostileTo]));
@@ -4004,7 +4024,7 @@ function SalarymanSimWorld() {
     const winded = staminaRef.current < 1;
     staminaRef.current = Math.max(0, staminaRef.current - swingCost * staminaCost(originRef.current)); setStamina(staminaRef.current);
     if (winded && Math.random() < 0.3) flash("WINDED");
-    const r = strike(w, me, { ...weapon, cooldown: winded ? Math.round(weapon.cooldown * 1.5) : weapon.cooldown, damage: Math.max(1, Math.round(weapon.damage * strikeFactor(bodyRef.current) * (winded ? 0.7 : 1))) }, statsRef.current.attack ?? 0, 0, inFight);
+    const r = strike(w, me, { ...weapon, cooldown: winded ? Math.round(weapon.cooldown * 1.5) : weapon.cooldown, damage: Math.max(1, Math.round(weapon.damage * strikeFactor(bodyRef.current) * (winded ? 0.7 : 1))) }, statsRef.current.attack ?? 0, 0, only);
     if (!r) return;
     const t = w.entities.get(r.targetId);
     if (r.dodged) { sfx.click(); flash(`${(t?.displayName ?? "THEY").toUpperCase()} SLIPPED IT`); return; }
@@ -4019,6 +4039,32 @@ function SalarymanSimWorld() {
     if (r.killed) { /* told above */ }
     else if (r.knockedDown) flash(`${(t?.displayName ?? "THEY").toUpperCase()} IS DOWN`);
     else if (r.staggered) flash(`COMBO ×3 · ${(t?.displayName ?? "THEY").toUpperCase()} STAGGERS`);
+    if (assault && t && t.id === assault.id) {
+      // heavy cost: the victim's people step in, the citizens turn, security fines it as an assault and comes for you
+      const witnesses = [...w.entities.values()].filter((e) => e.kind === "npc" && e.id !== t.id && !e.dead && Math.max(Math.abs(e.x - me.x), Math.abs(e.y - me.y)) <= 10);
+      if (victimId) {
+        const bodies = [...w.entities.values()].filter((e) => isLifeId(e.id)).map((e) => ({ id: e.id.slice(5), x: e.x, y: e.y, down: (e.downTicks ?? 0) > 0, dead: e.dead }));
+        defenders(victimId, bodies, me.x, me.y).forEach((id, i) => {
+          const d = w.entities.get(`life:${id}`); if (!d) return;
+          d.hostileTo = PLAYER_ID; d.standoffDone = true; d.npcPath = undefined;
+          window.setTimeout(() => sayOver(d.id, DEFEND_LINES[(i + id.length) % DEFEND_LINES.length], 2600), 300 + i * 700);
+        });
+        if (!r.killed && !r.knockedDown) addDeed({ id: `assault-${victimId}-${dayOf(Date.now())}`, kind: "assault", victim: victimId, victimName, at: Date.now(), seen: witnesses.length > 0 });
+      }
+      if (!assaultedRef.current.has(t.id)) { assaultedRef.current.add(t.id); moveStanding(ASSAULT_STANDING); }
+      if (r.killed) moveStanding(KILL_STANDING);
+      const guard = [...w.entities.values()].find((e) => e.npcRole === "security" && (e.downTicks ?? 0) === 0 && !e.dead && Math.max(Math.abs(e.x - me.x), Math.abs(e.y - me.y)) <= 25);
+      if (guard) {
+        offensesRef.current += 1;
+        const fine = assaultFine(offensesRef.current);
+        const m = moneyRef.current;
+        const bill = splitCharge(fine, m.cash, m.bank);
+        setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
+        guard.hostileTo = PLAYER_ID; guard.standoffDone = true;
+        window.setTimeout(() => { flash(`SECURITY SAW THAT · ASSAULT · FINED ƒ${fine.toLocaleString()} · ON YOUR RECORD`); sayOver(guard.id, "Security! Stop right there!", 3000); }, 900);
+      }
+      return;
+    }
     // you threw the first punch: if security can see it, you pay for it
     if (t && before.get(t.id) !== PLAYER_ID) {
       const guard = [...w.entities.values()].find((e) => e.npcRole === "security" && (e.downTicks ?? 0) === 0 && Math.max(Math.abs(e.x - me.x), Math.abs(e.y - me.y)) <= 25);
@@ -4032,7 +4078,7 @@ function SalarymanSimWorld() {
         sfx.deny();
       }
     }
-  }, [flash]);
+  }, [flash, moveStanding]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

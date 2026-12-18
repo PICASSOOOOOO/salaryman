@@ -5067,5 +5067,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v64.3",
+    "date": "2026-12-18",
+    "commitHash": "62395560345fac4e127f91f5ae57a5ec97bf3b91",
+    "changes": [
+      "Sim: feuds you can see: enemies square up and trade words, lookouts step in"
+    ]
   }
 ]
