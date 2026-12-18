@@ -102,7 +102,7 @@ import { SuiteDoor } from "./ui/SuiteDoor";
 import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
-import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
+import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, wageFor, likesYouEnough, favorFor, asksFavor, loadFavors, saveFavors, type Hire, type HireRole } from "./data/hires";
 import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
@@ -610,10 +610,42 @@ function SalarymanSimWorld() {
       else if (!leaseRef.current) { current.vars = { ...current.vars, offerText: "Work where? Get yourself a suite first. SHADOW SPACE, in the lobby." }; reply = { ...reply, next: "declined" }; }
       else if (hs.some((h) => h.rosterId === n.id)) { current.vars = { ...current.vars, offerText: "I already work for you, boss." }; reply = { ...reply, next: "declined" }; }
       else if (hs.length >= MAX_HIRES) { current.vars = { ...current.vars, offerText: "Your suite is full up. Let someone go first." }; reply = { ...reply, next: "declined" }; }
-      else if (!willJoin(n, hashSeed(`${n.id}:join:${dayOf(Date.now())}`))) { current.vars = { ...current.vars, offerText: `I'm good at ${brandOf(n.unitName).name}. Ask me another day.` }; reply = { ...reply, next: "declined" }; }
       else {
-        const wage = askingWage(n), role = roleFor(hs);
-        current.vars = { ...current.vars, wage: String(wage), role, offerText: isOutOfWork(n) ? `Yes. Please. I can start today. ${role === "RECEPTIONIST" ? "Front desk? I'll keep your door." : "Whatever you need."} ƒ${wage} a day, 8 to 8.` : `I'd have to walk out on ${brandOf(n.unitName).name}. ƒ${wage} a day and I'm yours, 8 to 8.` };
+        // reputation and favors (user, Dec 18): how they feel about you and how big your house is set whether they come
+        // and what they want; someone who would say no may ask a favor first (bring them something), and remembers it
+        const disp = rapportOf(n.id).disp;
+        const rs = Object.values(allRapport());
+        const tier = influenceOf({ netWorth: moneyRef.current.cash + moneyRef.current.bank - moneyRef.current.debt, credit: creditRef.current, level: levelFromXp(xpRef.current).level, holdsSuite: true, ownsSuite: !!leaseRef.current.owned, title: employmentRef.current?.title, stakes: Object.values(stakesRef.current ?? {}).reduce((a, v) => a + v, 0), standing: standingRef.current ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }).tier;
+        const favors = loadFavors(), owed = favors[n.id];
+        const held = [pocketRef.current.primary, pocketRef.current.secondary, ...extraRef.current, ...bagRef.current];
+        let open = likesYouEnough(disp, tier) || willJoin(n, hashSeed(`${n.id}:join:${dayOf(Date.now())}`));
+        let thanks = "";
+        if (!open && owed && held.includes(owed.item)) {
+          // the favor done: the item changes hands and they come
+          const pk = pocketRef.current;
+          if (pk.primary === owed.item) setPocketItems({ ...pk, primary: null });
+          else if (pk.secondary === owed.item) setPocketItems({ ...pk, secondary: null });
+          else if (extraRef.current.includes(owed.item)) setExtra((e) => { const i = e.indexOf(owed.item); return e.map((x, j) => (j === i ? null : x)); });
+          else setBag((b) => { const i = b.indexOf(owed.item); return b.filter((_, j) => j !== i); });
+          delete favors[n.id]; saveFavors(favors);
+          updateRapport(n.id, (r) => ({ ...r, disp: Math.min(100, r.disp + 10) }));
+          open = true; thanks = `My ${owed.item.toLowerCase()}. You remembered. `;
+        }
+        if (!open) {
+          const seed = hashSeed(`${n.id}:favor:${dayOf(Date.now())}`);
+          if (owed) current.vars = { ...current.vars, offerText: `Still waiting on that ${owed.item.toLowerCase()}. Bring it by and we'll talk.` };
+          else if (asksFavor(n, seed)) {
+            const item = favorFor(n, seed);
+            favors[n.id] = { item, asked: Date.now() }; saveFavors(favors);
+            current.vars = { ...current.vars, offerText: `Maybe. Do something for me first. Bring me a ${item.toLowerCase()} and we'll talk about it.` };
+            flash(`FAVOR · BRING ${n.name.split(" ")[0].toUpperCase()} A ${item}`);
+          } else current.vars = { ...current.vars, offerText: `I'm good at ${brandOf(n.unitName).name}. Ask me another day.` };
+          reply = { ...reply, next: "declined" };
+        } else {
+          const wage = wageFor(n, rapportOf(n.id).disp, tier), role = roleFor(hs);
+          const pay = wage === 0 ? "No pay. You've been good to me. 8 to 8." : `ƒ${wage} a day, 8 to 8.`;
+          current.vars = { ...current.vars, wage: String(wage), role, dealline: wage === 0 ? "Glad to have you." : `Deal. ƒ${wage} a day.`, offerText: thanks + (isOutOfWork(n) ? `Yes. Please. I can start today. ${role === "RECEPTIONIST" ? "Front desk? I'll keep your door." : "Whatever you need."} ${pay}` : wage === 0 ? `For you? I'd walk out on ${brandOf(n.unitName).name} today. ${pay}` : `I'd have to walk out on ${brandOf(n.unitName).name}. ${pay}`) };
+        }
       }
       reply = { ...reply, action: undefined };
     }
@@ -622,7 +654,7 @@ function SalarymanSimWorld() {
       const l = leaseRef.current;
       if (n && l) {
         const role = (current.vars.role as HireRole) || roleFor(hiresRef.current);
-        setHires((h) => [...h.filter((x) => x.rosterId !== n.id), { rosterId: n.id, name: n.name, role, wage: Number(current.vars.wage) || askingWage(n), slotId: l.slotId, hiredAt: Date.now(), paidThrough: Date.now() }]);
+        setHires((h) => [...h.filter((x) => x.rosterId !== n.id), { rosterId: n.id, name: n.name, role, wage: current.vars.wage === "0" ? 0 : Number(current.vars.wage) || askingWage(n), slotId: l.slotId, hiredAt: Date.now(), paidThrough: Date.now() }]);
         const w = worldRef.current; if (w) w.entities.delete(lifeId(n.id));
         sfx.coin(); flash(`${n.name.toUpperCase()} HIRED · ${role} · SUITE ${l.slotId}`);
       }

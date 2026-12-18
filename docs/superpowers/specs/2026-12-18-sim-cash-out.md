@@ -1,5 +1,15 @@
 # SALARYMAN: cash-out to real money (plan, Dec 18, 2026)
 
+## The owner's rules (user, Dec 18, 7:15 PM) — these override anything below
+- **Only EARNED ƒ can be cashed out**: wages, jobs and other money a player earned by working. Never grant ƒ
+  (staff and tester grants) and never Pablo Corp / house money.
+- **It goes through a legitimate company's payroll system**, not a plain transfer: the player is paid as a worker, and
+  a **1099 is issued in the US**, or whatever the player's country requires elsewhere.
+- Recommended providers to evaluate (the owner picks): a contractor-payroll service that files 1099-NEC in the US and
+  handles local tax forms abroad (for example Gusto for US contractors, Deel or Remote for international). Stripe
+  Connect alone does not run payroll; Stripe Connect can still be the rail if the chosen provider pays through it.
+- So section 1 below changes: withdrawable = EARNED ƒ (tagged EARNED in `data/fiat-ledger.ts`), not dev tokens.
+
 The user said yes to cash-out "through a legit company" (Stripe). This is the plan. **Nothing here is built for the
 sim yet, no Stripe objects were created and no keys were touched.** Everything below runs in Stripe **test mode**
 until the user has read this and checked it by hand.

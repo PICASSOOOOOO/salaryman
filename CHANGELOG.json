@@ -4690,5 +4690,14 @@
     "changes": [
       "SALARYMAN: family door guard at your suite"
     ]
+  },
+  {
+    "version": "v59.6",
+    "date": "2026-12-18",
+    "commitHash": "5d8b90d7bbdfdde646975cb7eedc905b91819b5b",
+    "changes": [
+      "SALARYMAN: cash-out plan (test mode, awaiting the owner's check)",
+      "SALARYMAN: the family buys late player debts and collects them"
+    ]
   }
 ]

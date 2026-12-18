@@ -56,3 +56,26 @@ export function hoursOwed(h: Hire, now: number): number {
   return n;
 }
 export const hourlyWage = (h: Hire) => Math.ceil(h.wage / (SHIFT_TO - SHIFT_FROM));
+
+/**
+ * Reputation and favors (user, Dec 18: "sometimes people need you to do something for them before you hire them, or
+ * they work for free because they like you and you have a good reputation"). How someone feels about you sets the
+ * price: close friends (disposition 55+) or a POWERFUL house work for nothing, warm ones (25+) at three quarters.
+ * Anyone who likes you (25+) or counts your house INFLUENTIAL comes when asked; the rest may want a favor first.
+ */
+export type Favor = { item: string; asked: number };
+const BIG_HOUSE = ["POWERFUL", "A GREAT HOUSE"];
+export function wageFor(n: RosterNpc, disp: number, tier = "NOBODY"): number {
+  if (disp >= 55 || BIG_HOUSE.includes(tier)) return 0;
+  const base = askingWage(n);
+  return disp >= 25 ? Math.round((base * 0.75) / 10) * 10 : base;
+}
+export const likesYouEnough = (disp: number, tier = "NOBODY") => disp >= 25 || tier === "INFLUENTIAL" || BIG_HOUSE.includes(tier);
+/** What they would like brought to them before they talk about working for you: something from a lobby counter. */
+const FAVOR_ITEMS = ["NIGHT OWL DRIP", "STEEP JASMINE GREEN", "67 PORK RICE BOWL", "TOWER LAGER", "SUNPRESS MANGO JUICE", "NEON PORK DUMPLINGS", "KRAKK RICE CRACKERS", "VOLT COLA"];
+export function favorFor(n: RosterNpc, seed: number): string { return FAVOR_ITEMS[Math.floor(seed * FAVOR_ITEMS.length) % FAVOR_ITEMS.length]; }
+/** Half the people who would say no ask for a favor instead (the stubborn never do). */
+export const asksFavor = (n: RosterNpc, seed: number) => !n.personality.traits.includes("stubborn") && seed < 0.5;
+const FKEY = "salaryman.hires.favors";
+export function loadFavors(): Record<string, Favor> { try { return JSON.parse(localStorage.getItem(FKEY) ?? "{}") as Record<string, Favor>; } catch { return {}; } }
+export function saveFavors(f: Record<string, Favor>): void { try { localStorage.setItem(FKEY, JSON.stringify(f)); } catch { /* private mode */ } }

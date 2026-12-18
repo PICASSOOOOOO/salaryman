@@ -382,7 +382,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [{ label: "Anything going on today?", next: "gossip" }, { label: "Looking for work? I could use someone.", next: "offer", action: "hire" }, { label: "Carry on.", next: null }],
       },
       gossip: { mood: "nervous", text: "{gossip}", replies: [{ label: "Thanks.", next: null }] },
-      offer: { mood: "happy", text: "{offerText}", replies: [{ label: "Deal. ƒ{wage} a day.", next: null, action: "hire-yes" }, { label: "Too rich for me.", next: null }] },
+      offer: { mood: "happy", text: "{offerText}", replies: [{ label: "{dealline}", next: null, action: "hire-yes" }, { label: "Too rich for me.", next: null }] },
       declined: { mood: "professional", text: "{offerText}", replies: [{ label: "Fair enough.", next: null }] },
     },
   },
