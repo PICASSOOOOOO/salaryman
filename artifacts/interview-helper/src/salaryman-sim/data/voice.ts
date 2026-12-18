@@ -55,7 +55,14 @@ export class VoiceNearby {
       } catch { /* no meter: voice still plays */ }
     };
     pc.onicecandidate = (e) => { if (e.candidate) void this.send(id, { kind: "ice", candidate: e.candidate.toJSON() }); };
-    pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") this.drop(id); };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed") {
+        // no relay (user, Dec 18: sim-only voice): a pair whose networks block a direct line falls back to typing
+        this.drop(id);
+        this.onState("VOICE COULDN'T CONNECT · TYPE INSTEAD");
+        window.setTimeout(() => this.onState(this.talking ? "MIC ON" : ""), 4000);
+      } else if (pc.connectionState === "closed") this.drop(id);
+    };
     p = { pc, audio };
     this.peers.set(id, p);
     return p;

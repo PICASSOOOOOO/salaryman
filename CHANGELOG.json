@@ -4707,5 +4707,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v59.8",
+    "date": "2026-12-18",
+    "commitHash": "7f5113468a039a38635e3672ab49e3fac7fa905a",
+    "changes": [
+      "CLAUDE.md: sim voice stays sim-only, no relay"
+    ]
   }
 ]
