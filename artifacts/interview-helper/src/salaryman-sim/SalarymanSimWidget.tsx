@@ -97,7 +97,7 @@ import { CustomizeBar } from "./ui/CustomizeBar";
 import { SuiteSettings } from "./ui/SuiteSettings";
 import { SuiteDoor } from "./ui/SuiteDoor";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
-import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, frontDesk, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, frontDesk, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -3056,14 +3056,14 @@ function SalarymanSimWorld() {
   };
   const openSuiteSettings = useCallback(() => {
     if (!insideOwnSuite()) { sfx.deny(); flash("SUITE SETTINGS OPEN ONLY FROM INSIDE YOUR SUITE"); return; }
-    setSuiteOpen(true); setCustomize(null); sfx.click();
+    setSuiteOpen(true); setCustomize(null); setPanel(null); sfx.click();
   }, [floorId, flash]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setSuiteOpen(false); }, [floorId]);
   const nextBuiltId = (list: readonly Piece[]) => list.reduce((m, p) => Math.max(m, Number(p.id.replace("built-", "")) || 0), 0) + 1;
-  const startPlan = useCallback((planId: PlanId) => {
+  const startPlan = useCallback((planId: PlanId, opts: PlanOptions = {}) => {
     const l = leaseRef.current; const world = worldRef.current;
     if (!l || !world) return;
-    const q = planQuote(l.slotId, planId, warehouseRef.current);
+    const q = planQuote(l.slotId, planId, warehouseRef.current, opts);
     const m = moneyRef.current;
     if (m.cash + m.bank < q.total) { sfx.deny(); flash(`NOT ENOUGH ƒ · THE PLAN COSTS ƒ${q.total.toLocaleString()}`); return; }
     // what stands now goes back to the B1 warehouse; the plan uses stored pieces first
@@ -3607,7 +3607,20 @@ function SalarymanSimWorld() {
       })()}
       {doorSuite && <SuiteDoor suite={doorSuite} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
       {suiteOpen && lease && <SuiteSettings slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
-        card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} onBuild={startPlan} onCancelBuild={() => { const w = worldRef.current; if (w && planJob) for (const p of planJob.pieces) w.props.delete(`plan-crate-${p.x}-${p.y}`); setPlanJob(null); flash("CREW STOPPED · WHAT IS UP STAYS"); }}
+        card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} onBuild={startPlan}
+        onPullTeam={async () => {
+          // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")
+          const e = employments.find((x) => x.orgName.toUpperCase() === (lease.name ?? "").toUpperCase()) ?? employments[0];
+          if (!e) return null;
+          try {
+            const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+            const r = await fetch(`${base}api/orgs/${e.orgId}/members`, { credentials: "include" });
+            if (!r.ok) return null;
+            const j = (await r.json()) as { members?: Array<{ status?: string | null }> };
+            const count = (j.members ?? []).filter((m) => !m.status || /active|accepted|joined/i.test(m.status)).length;
+            return { count, org: e.orgName };
+          } catch { return null; }
+        }} onCancelBuild={() => { const w = worldRef.current; if (w && planJob) for (const p of planJob.pieces) w.props.delete(`plan-crate-${p.x}-${p.y}`); setPlanJob(null); flash("CREW STOPPED · WHAT IS UP STAYS"); }}
         onName={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }), ...(!l.logoImage && brandLogo && !isHouseBusiness(n) && brandFits(brandLogo.company, n) ? { logoImage: brandLogo.image } : {}) } : l)); sfx.click(); flash(n ? `OVER THE DOOR · ${n}` : "NAME CLEARED"); }}
         onLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
         onSaveTemplate={() => { const last = planJob?.slotId === lease.slotId ? planJob.planId : (lease.planId as PlanId | undefined) ?? "bare"; setTemplates((t) => [...t, { id: `tpl-${Date.now()}`, name: `TEMPLATE ${t.length + 1}`, planId: last, business: lease.name, logoImage: lease.logoImage }]); sfx.click(); flash("TEMPLATE SAVED · APPLY IT IN ANY SUITE YOU HOLD"); }}

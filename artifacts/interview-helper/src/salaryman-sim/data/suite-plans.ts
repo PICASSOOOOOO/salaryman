@@ -11,11 +11,15 @@
 import { catalogItem, type PieceType, type Rect } from "./build";
 import { PLATE, unitGeom } from "./tower-floors";
 
-export type PlanId = "bare" | "open-office" | "reception" | "lounge";
+export type PlanId = "bare" | "open-office" | "reception" | "lounge" | "team" | "executive" | "conference" | "showroom";
 export type PlannedPiece = { type: PieceType; x: number; y: number };
 export type SuitePlan = { id: PlanId; name: string; blurb: string };
 
 export const PLANS: readonly SuitePlan[] = [
+  { id: "team", name: "TEAM OFFICE", blurb: "A desk and chair for everyone on your team, a front desk, a meeting table and a cooler" },
+  { id: "executive", name: "EXECUTIVE SUITE", blurb: "Front desk and waiting room, a glass wall, a big corner office with a sofa set and a meeting table" },
+  { id: "conference", name: "CONFERENCE ROOM", blurb: "One long table with chairs down both sides, a lamp at each end, a radio" },
+  { id: "showroom", name: "SHOWROOM", blurb: "An open floor to show your work: sofas and plants along the walls, lamps, a counter by the door" },
   { id: "reception", name: "RECEPTION & PRIVATE OFFICE", blurb: "A front desk and waiting sofa, a glass wall, your own office behind it" },
   { id: "open-office", name: "OPEN OFFICE", blurb: "Rows of desks and chairs, a water cooler and plants" },
   { id: "lounge", name: "LOUNGE STUDIO", blurb: "Sofas, low tables, lamps and a radio" },
@@ -45,7 +49,8 @@ export function suiteFrame(slotId: string): Frame | null {
 }
 
 /** The pieces a plan puts in this suite, in the order the crew builds them (walls first). */
-export function planPieces(slotId: string, planId: PlanId): PlannedPiece[] {
+export type PlanOptions = { staff?: number };
+export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {}): PlannedPiece[] {
   const f = suiteFrame(slotId);
   if (!f || planId === "bare") return [];
   const { U, D, aisle } = f;
@@ -75,6 +80,36 @@ export function planPieces(slotId: string, planId: PlanId): PlannedPiece[] {
     const back = D >= 7 ? wallV + 2 : D - 2;
     put("desk", aisle + 2 * side, back); put("chair", aisle + 2 * side, back + 1);
     put("lamp", far, D - 1); put("sofa", far, back); put("cooler", aisle - 2 * side, D - 1); put("plant", 0, D - 1); put("plant", U - 1, D - 1);
+  } else if (planId === "team") {
+    // one desk per person (from the org's records, or the number given), front desk by the door, table at the back
+    let left = Math.max(1, Math.min(60, opts.staff ?? 4));
+    put("desk", aisle + 2 * side, 2); put("chair", aisle + 2 * side, 3);
+    for (let v = 5; v < D - 4 && left > 0; v += 3) for (let u = 1; u < U - 1 && left > 0; u += 3) {
+      const before = out.length; put("desk", u, v); if (out.length > before) { put("chair", u, v + 1); left--; }
+    }
+    const tv = D - 3; for (let du = -2; du <= 2; du++) put("table", far - side * (3 + du), tv);
+    for (let du = -2; du <= 2; du++) { put("chair", far - side * (3 + du), tv - 1); put("chair", far - side * (3 + du), tv + 1); }
+    put("cooler", 0, D - 1); put("plant", U - 1, 0); put("plant", 0, 0);
+  } else if (planId === "executive") {
+    const wallV = Math.max(4, Math.floor(D * 0.45));
+    if (D >= 8) for (let u = 0; u < U; u++) put(u === aisle ? "door" : "wall", u, wallV);
+    put("desk", aisle + 2 * side, 2); put("chair", aisle + 2 * side, 3);
+    put("sofa", far, 1); put("sofa", far, 3); put("table", far - side, 2); put("plant", far, 0);
+    const b = D >= 8 ? wallV + 2 : D - 3;
+    put("desk", far - side * 2, D - 2); put("chair", far - side * 2, D - 3); put("lamp", far, D - 1);
+    put("sofa", aisle - 3 * side, b); put("sofa", aisle - 3 * side, b + 2); put("table", aisle - 4 * side, b + 1);
+    for (let du = 0; du < 3; du++) { put("table", aisle + (3 + du) * side, b + 1); put("chair", aisle + (3 + du) * side, b); put("chair", aisle + (3 + du) * side, b + 2); }
+    put("cooler", 0, D - 1); put("plant", U - 1, D - 1); put("plant", 0, wallV - 1);
+  } else if (planId === "conference") {
+    const mid = Math.floor(D / 2);
+    // one table of up to 12 places a side, on the roomier side of the aisle
+    const start = side > 0 ? aisle + 3 : Math.max(2, aisle - 15);
+    for (let u = start, n = 0; u < U - 2 && n < 12; u++) { if (Math.abs(u - aisle) <= 1) continue; put("table", u, mid); put("chair", u, mid - 1); put("chair", u, mid + 1); n++; }
+    put("lamp", 0, mid); put("lamp", U - 1, mid); put("radio", far, D - 1); put("plant", 0, D - 1); put("plant", U - 1, D - 1); put("cooler", far, 0);
+  } else if (planId === "showroom") {
+    put("desk", aisle + 2 * side, 1); put("chair", aisle + 2 * side, 2);
+    for (let v = 2; v < D - 1; v += 4) { put("sofa", 0, v); put("sofa", U - 1, v); put("plant", 0, v + 2); put("plant", U - 1, v + 2); }
+    for (let u = 3; u < U - 3; u += 6) { put("lamp", u, D - 1); put("plant", u + 2, D - 1); }
   } else if (planId === "lounge") {
     for (let v = 3; v < D - 1; v += 4) { put("sofa", aisle + 2 * side, v); put("table", aisle + 3 * side, v); put("sofa", aisle + 4 * side, v); }
     put("radio", far, D - 1); put("lamp", 0, 0); put("lamp", U - 1, 0); put("lamp", far, D - 1 - 1); put("plant", 0, D - 1); put("plant", U - 1, D - 1);
@@ -91,8 +126,8 @@ export const buildHours = (slotId: string) => Math.max(1, Math.min(6, Math.ceil(
 export const CREW_HOURLY = 250;
 
 /** What a plan costs: pieces already in the warehouse come up free, the rest at the shop price, plus the crew. */
-export function planQuote(slotId: string, planId: PlanId, warehouse: Partial<Record<string, number>>) {
-  const pieces = planPieces(slotId, planId);
+export function planQuote(slotId: string, planId: PlanId, warehouse: Partial<Record<string, number>>, opts: PlanOptions = {}) {
+  const pieces = planPieces(slotId, planId, opts);
   const left = { ...warehouse };
   let goods = 0;
   for (const p of pieces) {

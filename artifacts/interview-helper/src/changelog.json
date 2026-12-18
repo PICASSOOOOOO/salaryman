@@ -4265,5 +4265,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v54.3",
+    "date": "2026-12-18",
+    "commitHash": "b32ec57f5155caad01ac716d14ebfa3b1cfdda5c",
+    "changes": [
+      "SALARYMAN: SUITE button hides while a panel or conversation is open"
+    ]
   }
 ]

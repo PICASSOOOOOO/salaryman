@@ -1,4 +1,5 @@
-import { PLANS, planById, planQuote, type PlanId, type PlanJob, type SuiteTemplate } from "../data/suite-plans";
+import { useState } from "react";
+import { PLANS, planById, planPieces, planQuote, suiteFrame, type PlanId, type PlanJob, type PlanOptions, type SuiteTemplate } from "../data/suite-plans";
 import { AsciiFrame } from "./AsciiFrame";
 import type { SuiteCard } from "../data/shared-suites";
 
@@ -7,11 +8,11 @@ import type { SuiteCard } from "../data/shared-suites";
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onHand, onClose }: {
+export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onHand, onClose }: {
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
   card?: SuiteCard; onCard: (c: SuiteCard) => void;
-  onBuild: (plan: PlanId) => void; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
+  onBuild: (plan: PlanId, opts: PlanOptions) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
   onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onHand: () => void; onClose: () => void;
 }) {
   const amber = "#ffb347";
@@ -34,15 +35,7 @@ export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, busines
               <div className="h-1.5 w-full" style={{ background: "#2a1d08" }}><div className="h-full" style={{ width: `${(job.done / Math.max(1, job.pieces.length)) * 100}%`, background: amber }} /></div>
               <button type="button" className={btn} style={dark} data-testid="button-build-cancel" onClick={onCancelBuild}>STOP THE CREW · KEEP WHAT IS UP</button>
             </div>
-          ) : PLANS.map((p) => {
-            const q = planQuote(slotId, p.id, warehouse);
-            return (
-              <button key={p.id} type="button" className={btn} style={dark} data-testid={`button-plan-${p.id}`} onClick={() => onBuild(p.id)}>
-                {p.name} <span className="text-[#a8864f]">· ƒ{q.total.toLocaleString()} · {q.hours}H</span>
-                <span className="block text-[10px] normal-case text-[#a8864f]">{p.blurb}</span>
-              </button>
-            );
-          })}
+          ) : <PlanPicker slotId={slotId} warehouse={warehouse} onBuild={onBuild} onPullTeam={onPullTeam} />}
           <button type="button" className={btn} style={dark} data-testid="button-suite-hand" onClick={onHand}>FINE-TUNE BY HAND</button>
 
           <div className={head}>BUSINESS OVER THE DOOR</div>
@@ -102,6 +95,72 @@ export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, busines
           <p className="text-[10px] text-[#a8864f]">A TEMPLATE PUTS ITS PLAN, BUSINESS AND LOGO ON ANY SUITE YOU HOLD.</p>
         </div>
       </AsciiFrame>
+    </div>
+  );
+}
+
+const PIECE_COLOR: Record<string, string> = { wall: "#c9b48a", door: "#35ff6a", desk: "#ffb347", chair: "#a8864f", sofa: "#d65a7a", table: "#8a6a3a", lamp: "#ffe27a", cooler: "#5ad6ff", plant: "#5fd068", radio: "#c77dff" };
+
+/** A small drawing of a plan in this suite, seen from above with the door marked (user, Dec 18: "pictures of the floor layouts"). */
+export function PlanPicture({ slotId, plan, opts }: { slotId: string; plan: PlanId; opts: PlanOptions }) {
+  const f = suiteFrame(slotId);
+  if (!f) return null;
+  const { rect } = f;
+  const w = rect.x1 - rect.x0 + 1, h = rect.y1 - rect.y0 + 1;
+  const door = f.at(f.aisle, -1);
+  const pieces = planPieces(slotId, plan, opts);
+  return (
+    <svg viewBox={`-1 -1 ${w + 2} ${h + 2}`} className="w-full" style={{ maxHeight: 150, background: "#07080c" }} data-testid={`plan-picture-${plan}`}>
+      <rect x={-0.5} y={-0.5} width={w + 1} height={h + 1} fill="#0d0f14" stroke="#6b5433" strokeWidth={0.5} />
+      {pieces.map((p, i) => <rect key={i} x={p.x - rect.x0 + 0.08} y={p.y - rect.y0 + 0.08} width={0.84} height={0.84} fill={PIECE_COLOR[p.type] ?? "#888"} />)}
+      <rect x={door.x - rect.x0 - 1} y={door.y - rect.y0} width={3} height={1} fill="#35ff6a" opacity={0.8} />
+    </svg>
+  );
+}
+
+/** FLOOR PLAN: a dropdown of the plans, a picture of the one picked, its price and time, and its questions. */
+function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string; warehouse: Partial<Record<string, number>>; onBuild: (p: PlanId, o: PlanOptions) => void; onPullTeam: () => Promise<{ count: number; org: string } | null> }) {
+  const amber = "#ffb347";
+  const dark = { background: "#05060a", color: amber, border: "1px solid #6b5433" };
+  const [pick, setPick] = useState<PlanId>("team");
+  const [open, setOpen] = useState(false);
+  const [staff, setStaff] = useState(4);
+  const [pulled, setPulled] = useState<string | null>(null);
+  const opts: PlanOptions = { staff };
+  const q = planQuote(slotId, pick, warehouse, opts);
+  const plan = planById(pick)!;
+  return (
+    <div className="space-y-1.5">
+      <button type="button" className="flex w-full items-center justify-between px-2 py-1.5 text-[11px] tracking-[0.1em]" style={dark} data-testid="select-plan" onClick={() => setOpen((v) => !v)}>
+        <span>{plan.name}</span><span>{open ? "▴" : "▾"}</span>
+      </button>
+      {open && (
+        <div className="space-y-px" style={{ border: "1px solid #6b5433" }}>
+          {PLANS.map((p) => (
+            <button key={p.id} type="button" className="block w-full px-2 py-1 text-left text-[11px]" style={{ background: p.id === pick ? "#2a1d08" : "#05060a", color: amber }} data-testid={`option-plan-${p.id}`} onClick={() => { setPick(p.id); setOpen(false); }}>
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <PlanPicture slotId={slotId} plan={pick} opts={opts} />
+      <p className="text-[10px] normal-case text-[#a8864f]">{plan.blurb}</p>
+      {pick === "team" && (
+        <div className="space-y-1">
+          <div className="text-[10px] tracking-[0.2em] text-[#a8864f]">HOW MANY PEOPLE WORK HERE?</div>
+          <div className="flex items-center gap-1">
+            <button type="button" className="px-3 py-1 text-[12px]" style={dark} onClick={() => setStaff((v) => Math.max(1, v - 1))} aria-label="Fewer">−</button>
+            <span className="w-10 text-center text-[13px] text-[#e8cfa0]" data-testid="text-staff">{staff}</span>
+            <button type="button" className="px-3 py-1 text-[12px]" style={dark} onClick={() => setStaff((v) => Math.min(60, v + 1))} aria-label="More">+</button>
+            <button type="button" className="ml-auto px-2 py-1 text-[10px] tracking-[0.1em]" style={dark} data-testid="button-pull-team" onClick={() => void onPullTeam().then((r) => { if (r) { setStaff(Math.max(1, r.count)); setPulled(`${r.count} ON ${r.org.toUpperCase()}'S RECORDS`); } else setPulled("COULDN'T READ YOUR ORG'S RECORDS"); })}>FROM MY ORG</button>
+          </div>
+          {pulled && <p className="text-[10px] text-[#a8864f]" data-testid="text-pulled">{pulled}</p>}
+        </div>
+      )}
+      <div className="flex items-center justify-between text-[11px] text-[#e8cfa0]">
+        <span>ƒ{q.total.toLocaleString()} · ABOUT {q.hours}H · {q.pieces.length} PIECES</span>
+      </div>
+      <button type="button" className="block w-full px-2 py-1.5 text-center text-[11px] tracking-[0.15em]" style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-build-plan" onClick={() => onBuild(pick, opts)}>BUILD THIS PLAN</button>
     </div>
   );
 }
