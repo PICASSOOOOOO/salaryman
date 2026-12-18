@@ -5,7 +5,7 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier";
 export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w" };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
 
@@ -34,6 +34,8 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "stool", label: "BAR STOOL", priceFiat: 180, kind: "seating", sprite: "chair-stool", solid: true },
   { type: "pooltable", label: "POOL TABLE", priceFiat: 2600, kind: "table", sprite: "pool-table", solid: true },
   { type: "arcade", label: "ARCADE CABINET", priceFiat: 1800, kind: "decor", sprite: "arcade-cabinet", solid: true },
+  // substantial office furniture (user, Dec 18: "phones, paper and fax machines need furniture, same as a copy machine")
+  { type: "copier", label: "COPY MACHINE", priceFiat: 3200, kind: "decor", sprite: "copier", solid: true },
   { type: "sofa", label: "SOFA", priceFiat: 1200, kind: "seating", sprite: "sofa-south", solid: true },
   { type: "table", label: "COFFEE TABLE", priceFiat: 300, kind: "table", sprite: "table", solid: true },
   { type: "lamp", label: "FLOOR LAMP", priceFiat: 220, kind: "lamp", sprite: "floorlamp", solid: true },

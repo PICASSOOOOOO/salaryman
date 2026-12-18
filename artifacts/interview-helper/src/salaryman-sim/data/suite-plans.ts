@@ -265,6 +265,8 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
     P("stereo", A - 1, back); P("sofa", 0, 1); P("table", 1, 1); P("plant", A - 1, 0);
   } else {
     for (let b = 1; b < B - 1 && staffLeft() > 0; b += 2) for (let a = 1; a < A - 1 && staffLeft() > 0; a += 3) { P("desk", a, b); P("chair", a, b + 1); take(); }
+    // every bullpen gets a copy machine in its back corner (the office's paperwork happens here)
+    P("copier", A - 1, back);
   }
 }
 

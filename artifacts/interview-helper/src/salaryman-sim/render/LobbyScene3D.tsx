@@ -798,11 +798,28 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     g.add(face);
   } else if (k.startsWith("table")) {
     g.add(box(1.0, 0.4, 0.6, mat(0x4a3a2a)));
+  } else if (k === "copier") {
+    // an 80s office copy machine: a beige cabinet on casters, the glass lid and control panel on top, output trays, paper
+    const body = box(1.0, 0.95, 0.75, mat(0xd8d2c0)); body.position.y = 0.48;
+    const lid = box(0.9, 0.06, 0.65, mat(0x3a3f46)); lid.position.y = 0.98;
+    const panel = box(0.35, 0.08, 0.2, mat(0x2a2f36, 0x35ff6a, 0.9)); panel.position.set(0.25, 1.03, 0.22);
+    const tray = box(0.4, 0.04, 0.5, mat(0x9aa0a8)); tray.position.set(-0.68, 0.7, 0);
+    const paper = box(0.34, 0.06, 0.42, mat(0xf4f1e8, 0xf4f1e8, 0.15)); paper.position.set(-0.68, 0.75, 0);
+    const base = box(1.02, 0.08, 0.77, mat(0x2a2f36)); base.position.y = 0.04;
+    g.add(body, lid, panel, tray, paper, base);
   } else if (k.startsWith("desk")) {
     g.add(box(2.4, 0.9, 0.8, mat(0x2c3240)));
     const lamp = box(0.3, 0.05, 0.3, mat(0x000000, NEON.amber, 2));
     lamp.position.set(0.75, 0.95, 0);
     g.add(lamp);
+    // furniture carries the comms (user, Dec 18): every desk has an 80s desk phone (handset on its cradle, a glowing line
+    // button) and a paper tray with a stack of paper
+    const phone = box(0.28, 0.08, 0.22, mat(0x1d1f24)); phone.position.set(1.0, 0.95, -0.15);
+    const handset = box(0.3, 0.05, 0.08, mat(0x2a2d33)); handset.position.set(1.0, 1.01, -0.2);
+    const line = box(0.05, 0.02, 0.05, mat(0x000000, 0xff5f5f, 2)); line.position.set(1.08, 1.0, -0.05);
+    const ptray = box(0.36, 0.06, 0.28, mat(0x6b5433)); ptray.position.set(0.35, 0.94, -0.2);
+    const sheets = box(0.3, 0.05, 0.22, mat(0xf4f1e8, 0xf4f1e8, 0.12)); sheets.position.set(0.35, 0.99, -0.2);
+    g.add(phone, handset, line, ptray, sheets);
     if (k === "desk-terminal") {
       // an office desk with its terminal (user, Dec 18: "she has a desk at a terminal"): a beige 80s CRT, green screen, keyboard
       const crt = box(0.6, 0.5, 0.55, mat(0xcfc4a8));
