@@ -83,6 +83,8 @@ export type SimProp = {
   fiat?: number;
   /** A door plate: the room behind this door (EXECUTIVE, CONFERENCE...), shown when you walk up */
   plate?: string;
+  /** a door whose room is fogged to anyone outside it (privacy) */
+  priv?: boolean;
 };
 
 export type Pose = "stand" | "sit";

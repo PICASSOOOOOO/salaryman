@@ -1513,6 +1513,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // every other room on the plate has a black lid at wall height, so what is inside stays unseen; the lid over the
     // room you walk into fades away like lifting fog
     const roofs: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; r: { x0: number; x1: number; y0: number; y1: number } }> = [];
+    let privLids: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; r: { x0: number; x1: number; y0: number; y1: number } }> = [];
+    let privKey = "";
     if (W === PLATE.width && H === PLATE.height && floorRows.length) {
       const lobbyPlan = floorRows[H - 1]?.[Math.floor(W / 2)] === ".";
       const edges = lobbyPlan ? PLATE.lobbyEdges : PLATE.upperEdges;
@@ -2320,6 +2322,29 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           const want = inside ? 0 : Math.min(0.5, 0.16 + dist / 110);
           rf.mat.opacity += (want - rf.mat.opacity) * Math.min(1, dt * 0.6);
           rf.mesh.visible = rf.mat.opacity > 0.02;
+        }
+        // private rooms (user, Dec 18: "fog out the room so we can't see inside"): a frosted lid over each private room,
+        // lifted only for whoever is inside it
+        const pr = propsRef.current.privacyRects ?? [];
+        const pk = pr.map((r) => `${r.x0},${r.y0},${r.x1},${r.y1}`).join("|");
+        if (pk !== privKey) {
+          privKey = pk;
+          for (const l of privLids) { scene.remove(l.mesh); l.mesh.geometry.dispose(); l.mat.dispose(); }
+          privLids = pr.map((r) => {
+            const mat = new THREE.MeshBasicMaterial({ color: 0x23262c, transparent: true, opacity: 0.97, depthWrite: false });
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0 + 1.6, r.y1 - r.y0 + 1.6), mat);
+            mesh.rotation.x = -Math.PI / 2;
+            mesh.position.set((r.x0 + r.x1 + 1) / 2, WALL_H + 0.1, (r.y0 + r.y1 + 1) / 2);
+            mesh.renderOrder = 6;
+            scene.add(mesh);
+            return { mesh, mat, r };
+          });
+        }
+        for (const l of privLids) {
+          const inside = pl.x >= l.r.x0 - 0.5 && pl.x <= l.r.x1 + 0.5 && pl.y >= l.r.y0 - 0.5 && pl.y <= l.r.y1 + 0.5;
+          const want = inside ? 0 : 0.97;
+          l.mat.opacity += (want - l.mat.opacity) * Math.min(1, dt * 3);
+          l.mesh.visible = l.mat.opacity > 0.02;
         }
         void roomPlanes;
       } else renderer.clippingPlanes = [];

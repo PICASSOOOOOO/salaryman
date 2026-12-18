@@ -530,8 +530,10 @@ router.post("/sim/world/suites/hold", async (req, res) => {
   const logo = okLogo(b.logo) ? (b.logo as string) : null;
   const image = okImage(b.image) ? (b.image as string) : null;
   // the pieces built inside: up to 200, each { id, type, x, y } with a known type
-  const TYPES = new Set(["wall", "door", "desk", "chair", "plant", "sofa", "lamp", "cooler", "table", "radio", "rug", "rugsm", "wallv", "doorv", "deskterm", "terminal", "atm", "vending", "tv", "safe", "locker", "closet"]);
-  const pieces = Array.isArray(b.layout) ? (b.layout as Array<{ id?: unknown; type?: unknown; x?: unknown; y?: unknown }>).filter((p) => typeof p?.id === "string" && (p.id as string).length <= 64 && TYPES.has(p.type as string) && Number.isInteger(p.x) && Number.isInteger(p.y)).slice(0, 200).map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y })) : [];
+  // every piece the sim's catalog has (data/build.ts), with a door's plate and privacy and a machine's facing
+  const TYPES = new Set(["wall", "door", "desk", "chair", "plant", "sofa", "lamp", "cooler", "table", "radio", "rug", "rugsm", "wallv", "doorv", "deskterm", "terminal", "atm", "vending", "tv", "safe", "locker", "closet", "stereo", "bar", "stool", "pooltable", "arcade", "payphone", "copier", "console", "fax", "termamber", "termcyan", "deskamber", "deskcyan", "termatomic", "deskatomic", "termblack", "deskblack"]);
+  const FACES = new Set(["n", "s", "e", "w"]);
+  const pieces = Array.isArray(b.layout) ? (b.layout as Array<{ id?: unknown; type?: unknown; x?: unknown; y?: unknown; face?: unknown; plate?: unknown; priv?: unknown }>).filter((p) => typeof p?.id === "string" && (p.id as string).length <= 64 && TYPES.has(p.type as string) && Number.isInteger(p.x) && Number.isInteger(p.y)).slice(0, 400).map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y, ...(FACES.has(p.face as string) ? { face: p.face } : {}), ...(typeof p.plate === "string" ? { plate: (p.plate as string).slice(0, 24) } : {}), ...(p.priv === true ? { priv: true } : {}) })) : [];
   const layout = JSON.stringify(pieces);
   try {
     const city = await cityOf(req.user.id, null);

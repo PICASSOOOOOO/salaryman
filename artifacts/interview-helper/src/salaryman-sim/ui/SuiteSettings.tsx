@@ -9,11 +9,12 @@ import { catalogItem } from "../data/build";
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
+export function SuiteSettings({ onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
+  /** frost a room behind one of your doors, or clear it */ onPrivacy?: (doorId: string, on: boolean) => void;
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
   card?: SuiteCard; onCard: (c: SuiteCard) => void;
-  onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ type: string; x: number; y: number }>; onPlaceGear: (place?: Array<{ type: string; x: number; y: number }>) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
+  onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ id?: string; type: string; x: number; y: number; plate?: string; priv?: boolean }>; onPlaceGear: (place?: Array<{ type: string; x: number; y: number }>) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
   officeLock?: string; onOfficeLock?: (v: "none" | "pin" | "keycard" | "fingerprint" | "face") => void;
   onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onRenameTemplate?: (id: string, name: string) => void; onHand: () => void; onClose: () => void;
 }) {
@@ -75,6 +76,22 @@ export function SuiteSettings({ officeLock = "none", onOfficeLock, slotId, suite
                 )}
               </div>
             );
+          })()}
+
+          {(() => {
+            const doors = built.filter((b) => (b.type === "door" || b.type === "doorv") && b.plate);
+            if (!doors.length) return null;
+            return (<>
+              <div className={head}>PRIVACY</div>
+              <p className="text-[10px] text-[#a8864f]">A FROSTED ROOM IS FOGGED TO ANYONE OUTSIDE IT. NOBODY SEES IN, EVERY PLAYER INCLUDED.</p>
+              <div className="grid grid-cols-2 gap-1" data-testid="section-privacy">
+                {doors.map((d) => (
+                  <button key={d.id ?? `${d.x},${d.y}`} type="button" className="px-1 py-1.5 text-[10px] tracking-[0.06em] text-left" style={{ background: d.priv ? "#2a1d08" : "#05060a", color: amber, border: `1px solid ${d.priv ? amber : "#6b5433"}` }} data-testid={`button-privacy-${d.id}`} onClick={() => d.id && onPrivacy?.(d.id, !d.priv)}>
+                    {`${d.plate} · ${d.priv ? "FROSTED" : "CLEAR"}`}
+                  </button>
+                ))}
+              </div>
+            </>);
           })()}
 
           <div className={head}>OFFICE DOORS</div>

@@ -144,6 +144,7 @@ import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermModel } from "./data/terminals";
 import { TerminalScreen } from "./ui/TerminalScreen";
 import { ArcadeGame } from "./ui/ArcadeGame";
+import { privateRooms, type Rect } from "./data/privacy";
 import { ARCADE_PLAY_FIAT } from "./data/tower-floors";
 
 const PLAYER_ID = "player-local";
@@ -1029,6 +1030,17 @@ function SalarymanSimWorld() {
   const jobRef = useRef<ActiveJob | null>(null);
   jobRef.current = job;
   const [built, setBuilt] = useState<Piece[]>(saved?.built ?? []);
+  // private rooms on this floor (data/privacy.ts): yours and every other player's held suite, cached by their layouts
+  const privCache = useRef<{ key: string; rects: Rect[] }>({ key: "", rects: [] });
+  const privacyRects = (): Rect[] => {
+    const f = floorId;
+    const mine = leaseRef.current && leaseRef.current.slotId.slice(0, 2) === f ? [{ slotId: leaseRef.current.slotId, layout: built }] : [];
+    const others = [...othersHeld.values()].filter((h) => !h.mine && h.slotId.slice(0, 2) === f).map((h) => ({ slotId: h.slotId, layout: h.layout }));
+    const all = [...mine, ...others];
+    const key = `${f}|${all.map((a) => `${a.slotId}:${a.layout.length}:${a.layout.filter((p) => p.priv).length}`).join(",")}`;
+    if (key !== privCache.current.key) privCache.current = { key, rects: all.flatMap((a) => privateRooms(a.slotId, a.layout)) };
+    return privCache.current.rects;
+  };
   // how your office's inner doors are protected (user, Dec 18: "doors should be automatic, even locked ones, if you have
   // the clearance; you choose how you protect your personal office: pin code, face scan, fingerprint"): every door
   // inside your suite stays automatic; a lock only decides who it opens for. You always do; staff you hire carry the
@@ -3913,7 +3925,7 @@ function SalarymanSimWorld() {
         const fresh = j.pieces.slice(j.done, due);
         setBuilt((v) => {
           let id = nextBuiltId(v);
-          const add = fresh.filter((p) => !v.some((b) => b.x === p.x && b.y === p.y)).map((p) => ({ id: `built-${id++}`, type: p.type, x: p.x, y: p.y, ...(p.face ? { face: p.face } : {}), ...(p.plate ? { plate: p.plate } : {}) }));
+          const add = fresh.filter((p) => !v.some((b) => b.x === p.x && b.y === p.y)).map((p) => ({ id: `built-${id++}`, type: p.type, x: p.x, y: p.y, ...(p.face ? { face: p.face } : {}), ...(p.plate ? { plate: p.plate } : {}), ...(p.priv ? { priv: true } : {}) }));
           if (here) for (const p of add) { world!.props.delete(`plan-crate-${p.x}-${p.y}`); const prop = pieceToProp(p); if (prop) world!.props.set(prop.id, prop); }
           return [...v, ...add];
         });
@@ -4261,6 +4273,7 @@ function SalarymanSimWorld() {
           zoom={cabin ? zoom * 1.5 : zoom}
           labelAt={nearLabel && nearAt ? { text: nearLabel, ...nearAt } : null}
           focusRect={cabin}
+          privacyRects={privacyRects()}
           watch={watch}
           waypoint={waypoint && waypoint.floorId === floorId ? { x: waypoint.x, y: waypoint.y, label: waypoint.shop } : null}
           ownSign={ownSignAt}
@@ -4497,7 +4510,7 @@ function SalarymanSimWorld() {
           </div>
         );
       })()}
-      {suiteOpen && lease && <SuiteSettings officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
+      {suiteOpen && lease && <SuiteSettings onPrivacy={(id, on) => { setBuilt((v) => v.map((p) => (p.id === id ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p))); sfx.click(); flash(on ? "ROOM FROSTED · NOBODY SEES IN" : "ROOM CLEAR"); }} officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
         card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} order={planOrder?.slotId === lease.slotId ? planOrder : null} onReturn={returnLayout} onBuild={startPlan}
         onPullTeam={async () => {
           // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")

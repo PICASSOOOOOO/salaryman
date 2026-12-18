@@ -67,6 +67,8 @@ export type LobbyCanvasProps = {
   /** A name tag floating above the thing the player stands near. */
   labelAt?: { text: string; x: number; y: number } | null;
   focusRect?: { x0: number; x1: number; y0: number; y1: number } | null;
+  /** private rooms (frosted): a lid over each that only lifts for someone inside it */
+  privacyRects?: Array<{ x0: number; y0: number; x1: number; y1: number }>;
   /** When set, the camera travels here to watch (a shop at work) instead of following the player. */
   watch?: { x: number; y: number } | null;
   /** The marked destination on this floor: a magenta beacon over it, pinned to the screen edge when it is off screen. */

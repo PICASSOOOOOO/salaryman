@@ -4755,5 +4755,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v60.4",
+    "date": "2026-12-18",
+    "commitHash": "10e94d2150062576180fc864a5723e1b2fb9ef85",
+    "changes": [
+      "SALARYMAN: CEO office back to twice a room, trimmed furnishing"
+    ]
   }
 ]

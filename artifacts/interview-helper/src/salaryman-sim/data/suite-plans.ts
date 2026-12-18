@@ -12,7 +12,9 @@ import { catalogItem, type PieceType, type Rect } from "./build";
 import { PLATE, unitGeom } from "./tower-floors";
 
 export type PlanId = "bare" | "open-office" | "reception" | "lounge" | "team" | "executive" | "conference" | "showroom" | "hq";
-export type PlannedPiece = { type: PieceType; x: number; y: number; face?: "n" | "s" | "e" | "w"; plate?: string };
+/** offices come private (fogged to anyone outside); the owner can clear any of them in SUITE SETTINGS > PRIVACY */
+const PRIVATE_PLATES = new Set(["CEO · OWNER", "OFFICE"]);
+export type PlannedPiece = { type: PieceType; x: number; y: number; face?: "n" | "s" | "e" | "w"; plate?: string; priv?: boolean };
 export type SuitePlan = { id: PlanId; name: string; blurb: string };
 
 export const PLANS: readonly SuitePlan[] = [
@@ -70,13 +72,13 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
     const k = `${p.x},${p.y}`;
     if (seen.has(k)) {
       // a door cuts into a wall already drawn there
-      if (type === "door" || type === "doorv") { const i = out.findIndex((o) => o.x === p.x && o.y === p.y && (o.type === "wall" || o.type === "wallv")); if (i >= 0) out[i] = plate ? { type, ...p, plate } : { type, ...p }; }
+      if (type === "door" || type === "doorv") { const i = out.findIndex((o) => o.x === p.x && o.y === p.y && (o.type === "wall" || o.type === "wallv")); if (i >= 0) out[i] = plate ? { type, ...p, plate, ...(PRIVATE_PLATES.has(plate) ? { priv: true } : {}) } : { type, ...p }; }
       return;
     }
     seen.add(k);
     // machines on the door wall face into the room (user, Dec 18: "machines are blocked off and hidden")
     const inward = ({ e: "w", w: "e", n: "s", s: "n" } as const)[f.face];
-    out.push(type === "atm" || type === "vending" || type === "payphone" ? { type, ...p, face: inward } : plate ? { type, ...p, plate } : { type, ...p });
+    out.push(type === "atm" || type === "vending" || type === "payphone" ? { type, ...p, face: inward } : plate ? { type, ...p, plate, ...(PRIVATE_PLATES.has(plate) ? { priv: true } : {}) } : { type, ...p });
   };
   const side = aisle > U / 2 ? -1 : 1; // which way from the aisle has more room
   const far = side > 0 ? U - 1 : 0;
