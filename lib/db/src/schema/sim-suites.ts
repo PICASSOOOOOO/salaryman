@@ -13,6 +13,8 @@ export const simSuitesTable = pgTable(
     image: text("image"),
     /** what the holder built inside (walls, doors, desks, chairs, plants): every visitor sees the same layout */
     layout: text("layout"),
+    /** the public card at the door (JSON: about, phone, access open | appointment | invite) */
+    card: text("card"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("sim_suites_city_slot").on(t.city, t.slotId)],

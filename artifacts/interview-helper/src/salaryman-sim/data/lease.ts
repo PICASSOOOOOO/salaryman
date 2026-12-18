@@ -24,7 +24,7 @@ const LOBBY_SLOTS: TowerUnitSlot[] = Array.from({ length: suitesFor(PLATE.lobbyE
 export const EVICT_AFTER_DAYS = 3;
 const HOUR_MS = 3600 * 1000;
 
-export type Lease = { slotId: string; startedAt: number; paidThrough: number; arrears: number; /** Bought outright: no rent. */ owned?: boolean; /** what the holder named it: shown over the door */ name?: string; /** its logo: drawn in code, or an uploaded image */ logo?: DrawnLogo; logoImage?: string; /** the ready-made floor plan last ordered */ planId?: string };
+export type Lease = { slotId: string; startedAt: number; paidThrough: number; arrears: number; /** Bought outright: no rent. */ owned?: boolean; /** what the holder named it: shown over the door */ name?: string; /** its logo: drawn in code, or an uploaded image */ logo?: DrawnLogo; logoImage?: string; /** the ready-made floor plan last ordered */ planId?: string; /** the public card at the door */ card?: { about: string; phone: string; access: "open" | "appointment" | "invite" } };
 
 export function slotById(slotId: string): TowerUnitSlot | undefined {
   return SHADOW_TOWER.slots.find((s) => s.id === slotId) ?? LOBBY_SLOTS.find((s) => s.id === slotId);

@@ -4249,5 +4249,13 @@
     "changes": [
       "Header: ƒ mark in a thin weight, not bold"
     ]
+  },
+  {
+    "version": "v54.1",
+    "date": "2026-12-18",
+    "commitHash": "4f0090e69ce2dcfe0413c59ec783751a33d2a9a5",
+    "changes": [
+      "Header: icons drawn lighter (stroke 1.5) to match the thin ƒ"
+    ]
   }
 ]

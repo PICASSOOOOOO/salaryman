@@ -95,6 +95,7 @@ import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
 import { CustomizeBar } from "./ui/CustomizeBar";
 import { SuiteSettings } from "./ui/SuiteSettings";
+import { SuiteDoor } from "./ui/SuiteDoor";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
 import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, frontDesk, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
@@ -114,7 +115,7 @@ import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, B
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
-import { holdSuite, othersHeld, refreshSuites, releaseSuite } from "./data/shared-suites";
+import { holdSuite, othersHeld, refreshSuites, releaseSuite, type HeldSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
 import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
@@ -1628,7 +1629,9 @@ function SalarymanSimWorld() {
               const m = /^sign-(\d{2}-\d{2})-/.exec(target.id);
               const lm = /^lobby-sign-(\d+)-/.exec(target.id);
               const slotId = m ? m[1] : lm ? `01-${String(Number(lm[1]) + 1).padStart(2, "0")}` : null;
-              if (slotId) setPanel({ type: "forrent", title: leaseRef.current?.slotId === slotId ? `YOUR SUITE · ${slotId}` : `FOR RENT · SUITE ${slotId}`, slotId });
+              const held = slotId ? othersHeld.get(slotId) : undefined;
+              if (held) { setDoorSuite(held); sfx.click(); }
+              else if (slotId) setPanel({ type: "forrent", title: leaseRef.current?.slotId === slotId ? `YOUR SUITE · ${slotId}` : `FOR RENT · SUITE ${slotId}`, slotId });
               else flash("ASK AT SHADOW SPACE");
             } else if (target?.interaction === "directory") {
               setPanel({ type: "directory", title: "SHADOW TOWER DIRECTORY" });
@@ -2486,14 +2489,14 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => { void refreshSuites().then(() => setSuitesTick((n) => n + 1)); }, 60_000);
     return () => window.clearInterval(t);
   }, []);
-  const heldKey = lease ? `${lease.slotId}|${lease.name ?? ""}|${JSON.stringify(lease.logo ?? null)}|${lease.logoImage?.length ?? 0}|${built.map((p) => `${p.type}${p.x},${p.y}`).join(";")}` : "";
+  const heldKey = lease ? `${lease.slotId}|${JSON.stringify(lease.card ?? null)}|${lease.name ?? ""}|${JSON.stringify(lease.logo ?? null)}|${lease.logoImage?.length ?? 0}|${built.map((p) => `${p.type}${p.x},${p.y}`).join(";")}` : "";
   const hadSuite = useRef(false);
   useEffect(() => {
     const l = lease;
     // only give a suite back when the player actually lost it here, never just because this device opened without one
     if (!l) { if (hadSuite.current) void releaseSuite(); hadSuite.current = false; return; }
     hadSuite.current = true;
-    void holdSuite(l.slotId, l.name, l.logo ?? generateLogo(l.name ?? "SUITE"), l.logoImage, builtRef.current).then((ok) => {
+    void holdSuite(l.slotId, l.name, l.logo ?? generateLogo(l.name ?? "SUITE"), l.logoImage, builtRef.current, l.card).then((ok) => {
       if (ok === false) { sfx.deny(); flash(`ANOTHER PLAYER ALREADY HOLDS SUITE ${l.slotId} IN THIS CITY · SEE SHADOW SPACE`); }
     });
   }, [heldKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3036,6 +3039,8 @@ function SalarymanSimWorld() {
   }, [floorId, flash]);
   // SUITE SETTINGS (user, Dec 18): private, from inside the suite; ready-made floor plans a crew builds over hours
   const [suiteOpen, setSuiteOpen] = useState(false);
+  const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
+  useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
   const planJobRef = useRef(planJob);
   useEffect(() => { planJobRef.current = planJob; saveJob(planJob); }, [planJob]);
@@ -3598,8 +3603,9 @@ function SalarymanSimWorld() {
         if (!customize) return <button type="button" data-testid="button-suite-settings" onClick={openSuiteSettings} className="pointer-events-auto absolute bottom-36 left-1/2 z-20 -translate-x-1/2 px-3 py-1.5 font-mono text-[11px] tracking-[0.25em]" style={{ background: "#05060a", color: "#ffb347", border: "1px solid #6b5433" }}>⚙ SUITE</button>;
         return <CustomizeBar open={!!customize} tool={customize?.tool ?? null} warehouse={warehouse} onOpen={() => { setCustomize({ tool: null }); sfx.click(); }} onTool={(t) => setCustomize({ tool: t })} onClose={() => setCustomize(null)} />;
       })()}
+      {doorSuite && <SuiteDoor suite={doorSuite} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
       {suiteOpen && lease && <SuiteSettings slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
-        templates={templates} onBuild={startPlan} onCancelBuild={() => { const w = worldRef.current; if (w && planJob) for (const p of planJob.pieces) w.props.delete(`plan-crate-${p.x}-${p.y}`); setPlanJob(null); flash("CREW STOPPED · WHAT IS UP STAYS"); }}
+        card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} onBuild={startPlan} onCancelBuild={() => { const w = worldRef.current; if (w && planJob) for (const p of planJob.pieces) w.props.delete(`plan-crate-${p.x}-${p.y}`); setPlanJob(null); flash("CREW STOPPED · WHAT IS UP STAYS"); }}
         onName={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }), ...(!l.logoImage && brandLogo && !isHouseBusiness(n) && brandFits(brandLogo.company, n) ? { logoImage: brandLogo.image } : {}) } : l)); sfx.click(); flash(n ? `OVER THE DOOR · ${n}` : "NAME CLEARED"); }}
         onLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
         onSaveTemplate={() => { const last = planJob?.slotId === lease.slotId ? planJob.planId : (lease.planId as PlanId | undefined) ?? "bare"; setTemplates((t) => [...t, { id: `tpl-${Date.now()}`, name: `TEMPLATE ${t.length + 1}`, planId: last, business: lease.name, logoImage: lease.logoImage }]); sfx.click(); flash("TEMPLATE SAVED · APPLY IT IN ANY SUITE YOU HOLD"); }}

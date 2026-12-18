@@ -2,7 +2,8 @@
 // everyone else (off the listings, their sign and directory line show the holder's name and logo).
 import type { DrawnLogo } from "./player-brand";
 import type { Piece } from "./build";
-export type HeldSuite = { slotId: string; name: string | null; logo: DrawnLogo | null; image: string | null; mine: boolean; layout: Piece[] };
+export type SuiteCard = { about: string; phone: string; access: "open" | "appointment" | "invite" };
+export type HeldSuite = { slotId: string; name: string | null; logo: DrawnLogo | null; image: string | null; mine: boolean; layout: Piece[]; card: SuiteCard | null };
 const base = () => (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
 const tz = () => -new Date().getTimezoneOffset();
 /** Suites held by other players, refreshed from the server. */
@@ -12,7 +13,7 @@ export async function refreshSuites(): Promise<boolean> {
   try {
     const r = await fetch(`${base()}api/sim/world/suites?tz=${tz()}`, { credentials: "include" });
     if (!r.ok) return false;
-    const j = (await r.json()) as { suites: Array<{ slotId: string; name: string | null; logo: string | null; image: string | null; layout: string | null; mine: boolean }> };
+    const j = (await r.json()) as { suites: Array<{ slotId: string; name: string | null; logo: string | null; image: string | null; layout: string | null; mine: boolean; card: SuiteCard | null }> };
     othersHeld.clear();
     for (const s of j.suites) if (!s.mine) {
       let layout: Piece[] = [];
@@ -23,13 +24,27 @@ export async function refreshSuites(): Promise<boolean> {
   } catch { return false; }
 }
 /** Tell the city this player holds a suite (name and logo for its sign). False if someone else already holds it. */
-export async function holdSuite(slotId: string, name?: string, logo?: DrawnLogo, image?: string, layout: Piece[] = []): Promise<boolean | null> {
+export async function holdSuite(slotId: string, name?: string, logo?: DrawnLogo, image?: string, layout: Piece[] = [], card?: SuiteCard): Promise<boolean | null> {
   try {
-    const r = await fetch(`${base()}api/sim/world/suites/hold`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slotId, name, logo: logo ? JSON.stringify(logo) : null, image, layout }) });
+    const r = await fetch(`${base()}api/sim/world/suites/hold`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slotId, name, logo: logo ? JSON.stringify(logo) : null, image, layout, card }) });
     if (r.status === 409) return false;
     return r.ok ? true : null;
   } catch { return null; }
 }
 export async function releaseSuite(): Promise<void> {
   try { await fetch(`${base()}api/sim/world/suites/release`, { method: "POST", credentials: "include" }); } catch { /* offline */ }
+}
+
+/** Free half hours at a suite (the holder's calendar, weekdays 9 to 5, the next five days). */
+export async function suiteSlots(slotId: string): Promise<string[] | null> {
+  try { const r = await fetch(`${base()}api/sim/world/suites/${slotId}/slots?tz=${tz()}`, { credentials: "include" }); return r.ok ? ((await r.json()) as { slots: string[] }).slots : null; } catch { return null; }
+}
+/** Leave a message or book a visit at another player's suite: it lands in their notifications and calendar. */
+export async function visitSuite(slotId: string, kind: "message" | "appointment", text: string, at?: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const r = await fetch(`${base()}api/sim/world/suites/${slotId}/visit`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, text, at }) });
+    if (r.ok) return { ok: true };
+    const j = (await r.json().catch(() => ({}))) as { error?: string };
+    return { ok: false, error: j.error ?? "The desk couldn't take it" };
+  } catch { return { ok: false, error: "No connection" }; }
 }

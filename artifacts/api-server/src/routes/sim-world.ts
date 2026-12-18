@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { and, eq, gt, sql } from "drizzle-orm";
-import { db, fiatTopupsTable, simDealsTable, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
+import { and, eq, gt, gte, lt, sql } from "drizzle-orm";
+import { appointmentsTable, db, fiatTopupsTable, notificationsTable, simDealsTable, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 import { getMarketIndex } from "./real-estate";
@@ -365,13 +365,89 @@ router.get("/sim/world/suites", async (req, res) => {
   try {
     const city = await cityOf(req.user.id, req.query.tz);
     const rows = await db.select().from(simSuitesTable).where(eq(simSuitesTable.city, city));
-    res.json({ suites: rows.map((r) => ({ slotId: r.slotId, name: r.name, logo: r.logo, image: r.image, layout: r.layout, mine: r.ownerUserId === req.user.id })) });
+    res.json({ suites: rows.map((r) => ({ slotId: r.slotId, name: r.name, logo: r.logo, image: r.image, layout: r.layout, card: parseCard(r.card), mine: r.ownerUserId === req.user.id })) });
   } catch (err) { console.error("[sim-world] suites", err); res.status(500).json({ error: "Failed" }); }
+});
+// ── The suite's public card, messages and bookings ─────────────────────────
+// (user, Dec 18: "a message system... so to get a hold of us they have to come to our door... with a phone number";
+// "even a calendly clone"). The holder writes the card from inside the suite (SUITE SETTINGS); visitors at the door
+// read it, leave a message or book a free half hour. Messages and bookings land in the holder's own notifications and
+// calendar: no second inbox. Same city means the same UTC offset, so slots are counted in the visitor's offset.
+type Card = { about: string; phone: string; access: "open" | "appointment" | "invite" };
+function cleanCard(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object") return null;
+  const c = raw as Record<string, unknown>;
+  const access = c.access === "invite" || c.access === "appointment" ? c.access : "open";
+  const card: Card = { about: typeof c.about === "string" ? c.about.slice(0, 240) : "", phone: typeof c.phone === "string" ? c.phone.replace(/[^\d+ ()-]/g, "").slice(0, 24) : "", access };
+  return JSON.stringify(card);
+}
+function parseCard(raw: string | null): Card | null { try { return raw ? (JSON.parse(raw) as Card) : null; } catch { return null; } }
+const VISIT_LIMIT = new Map<string, number[]>();
+const tooMany = (userId: string) => { const now = Date.now(); const list = (VISIT_LIMIT.get(userId) ?? []).filter((t) => now - t < 3_600_000); if (list.length >= 6) return true; list.push(now); VISIT_LIMIT.set(userId, list); return false; };
+const SLOT_MIN = 30, OPEN_H = 9, CLOSE_H = 17;
+async function holderOf(req: { user: { id: string } }, slotId: string) {
+  const city = await cityOf(req.user.id, null);
+  const [row] = await db.select().from(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.slotId, slotId)));
+  return row ?? null;
+}
+router.get("/sim/world/suites/:slot/slots", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const slotId = String(req.params.slot);
+  const off = Number(req.query.tz); // minutes east of UTC, the visitor's (and the city's) offset
+  if (!SLOT.test(slotId) || !Number.isFinite(off) || Math.abs(off) > 14 * 60) { res.status(400).json({ error: "bad suite" }); return; }
+  try {
+    const row = await holderOf(req, slotId);
+    if (!row) { res.json({ slots: [] }); return; }
+    const now = Date.now(), horizon = now + 5 * 86_400_000;
+    const busy = await db.select({ s: appointmentsTable.startAt, e: appointmentsTable.endAt }).from(appointmentsTable)
+      .where(and(eq(appointmentsTable.userId, row.ownerUserId), lt(appointmentsTable.startAt, new Date(horizon)), gte(appointmentsTable.endAt, new Date(now))));
+    const slots: string[] = [];
+    // walk half hours in local time from the next free one, weekdays 9 to 5
+    let t = Math.ceil((now + 3_600_000) / (SLOT_MIN * 60_000)) * SLOT_MIN * 60_000;
+    while (t < horizon && slots.length < 8) {
+      const local = new Date(t + off * 60_000);
+      const h = local.getUTCHours(), d = local.getUTCDay();
+      if (d > 0 && d < 6 && h >= OPEN_H && h < CLOSE_H && !busy.some((b) => b.s.getTime() < t + SLOT_MIN * 60_000 && b.e.getTime() > t)) slots.push(new Date(t).toISOString());
+      t += SLOT_MIN * 60_000;
+    }
+    res.json({ slots });
+  } catch (err) { console.error("[sim-world] slots", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/suites/:slot/visit", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const slotId = String(req.params.slot);
+  const b = req.body as { kind?: unknown; text?: unknown; at?: unknown };
+  const kind = b.kind === "appointment" ? "appointment" : "message";
+  const text = typeof b.text === "string" ? b.text.trim().slice(0, 500) : "";
+  if (!SLOT.test(slotId) || (kind === "message" && !text)) { res.status(400).json({ error: "bad visit" }); return; }
+  try {
+    const row = await holderOf(req, slotId);
+    if (!row) { res.status(404).json({ error: "Nobody holds this suite" }); return; }
+    if (row.ownerUserId === req.user.id) { res.status(400).json({ error: "This is your own suite" }); return; }
+    if (tooMany(req.user.id)) { res.status(429).json({ error: "The front desk has your notes. Try again later." }); return; }
+    const card = parseCard(row.card);
+    const me = await whoAmI(req.user.id);
+    const where = `${row.name ?? "your suite"} · SUITE ${slotId}`;
+    if (kind === "appointment") {
+      if (card?.access === "invite") { res.status(403).json({ error: "By invitation only. Leave a message." }); return; }
+      const at = Date.parse(String(b.at ?? ""));
+      if (!Number.isFinite(at) || at < Date.now() || at > Date.now() + 6 * 86_400_000) { res.status(400).json({ error: "Pick a time" }); return; }
+      const end = at + SLOT_MIN * 60_000;
+      const clash = await db.select({ id: appointmentsTable.id }).from(appointmentsTable).where(and(eq(appointmentsTable.userId, row.ownerUserId), lt(appointmentsTable.startAt, new Date(end)), gt(appointmentsTable.endAt, new Date(at)))).limit(1);
+      if (clash.length) { res.status(409).json({ error: "That time was just taken" }); return; }
+      await db.insert(appointmentsTable).values({ userId: row.ownerUserId, title: `Visit from ${me.name}`, description: text ? `Booked at your door in SALARYMAN: ${text}` : "Booked at your door in SALARYMAN.", location: where, startAt: new Date(at), endAt: new Date(end) });
+      await db.insert(notificationsTable).values({ userId: row.ownerUserId, type: "suite_appointment", title: `${me.name} booked a visit`, body: `${new Date(at).toUTCString().slice(0, 22)} UTC at ${where}${text ? `: ${text}` : ""}`, link: "/calendar" });
+    } else {
+      await db.insert(notificationsTable).values({ userId: row.ownerUserId, type: "suite_message", title: `Message from ${me.name}`, body: `${text} (left at ${where})`, link: "/workspace" });
+    }
+    res.json({ ok: true });
+  } catch (err) { console.error("[sim-world] visit", err); res.status(500).json({ error: "Failed" }); }
 });
 router.post("/sim/world/suites/hold", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
-  const b = req.body as { slotId?: unknown; name?: unknown; logo?: unknown; image?: unknown; layout?: unknown };
+  const b = req.body as { slotId?: unknown; name?: unknown; logo?: unknown; image?: unknown; layout?: unknown; card?: unknown };
   const slotId = String(b.slotId ?? "");
+  const card = cleanCard(b.card);
   if (!SLOT.test(slotId)) { res.status(400).json({ error: "bad suite" }); return; }
   const name = typeof b.name === "string" ? b.name.toUpperCase().slice(0, 24) : null;
   const logo = okLogo(b.logo) ? (b.logo as string) : null;
@@ -386,8 +462,8 @@ router.post("/sim/world/suites/hold", async (req, res) => {
     if (held && held.ownerUserId !== req.user.id) { res.status(409).json({ error: "held by someone else" }); return; }
     // one suite per player for now: holding a new one lets go of the old one
     await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id), sql`${simSuitesTable.slotId} <> ${slotId}`));
-    if (held) await db.update(simSuitesTable).set({ name, logo, image, layout, updatedAt: new Date() }).where(eq(simSuitesTable.id, held.id));
-    else await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name, logo, image, layout });
+    if (held) await db.update(simSuitesTable).set({ name, logo, image, layout, card, updatedAt: new Date() }).where(eq(simSuitesTable.id, held.id));
+    else await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name, logo, image, layout, card });
     broadcast(city, { type: "suites" });
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] hold", err); res.status(409).json({ error: "held by someone else" }); }

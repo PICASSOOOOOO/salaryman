@@ -10,6 +10,7 @@ export type Errand = { id: number; shop: string; title: string; story: string[];
 
 /** Which shop does which kind of work. Shop names are the lobby's businesses. */
 const WHO: Array<[RegExp, string, string]> = [
+  [/^suite_/, "Meeting Room", "took the message at your door"],
   [/missed_call|voicemail|^dm$/, "Phone", "took the call"],
   [/campaign/, "Radio", "ran the campaign"],
   [/ticket|dev_task/, "Terminal Repair", "worked the ticket"],

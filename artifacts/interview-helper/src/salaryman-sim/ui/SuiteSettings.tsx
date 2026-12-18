@@ -1,14 +1,16 @@
 import { PLANS, planById, planQuote, type PlanId, type PlanJob, type SuiteTemplate } from "../data/suite-plans";
 import { AsciiFrame } from "./AsciiFrame";
+import type { SuiteCard } from "../data/shared-suites";
 
 /**
  * SUITE SETTINGS (user, Dec 18): everything about one suite you hold, private, opened only from inside the suite (the ⚙
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, templates, onBuild, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onHand, onClose }: {
+export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onHand, onClose }: {
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
+  card?: SuiteCard; onCard: (c: SuiteCard) => void;
   onBuild: (plan: PlanId) => void; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
   onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onHand: () => void; onClose: () => void;
 }) {
@@ -66,6 +68,26 @@ export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, busines
               }} />
             </label>
           </div>
+
+          <div className={head}>AT YOUR DOOR</div>
+          <p className="text-[10px] text-[#a8864f]">WHAT VISITORS SEE: YOUR LOGO AND BUSINESS, THESE LINES, AND A DESK TO LEAVE A MESSAGE OR BOOK A VISIT. BOTH COME TO YOUR NOTIFICATIONS AND CALENDAR.</p>
+          {(() => {
+            const c: SuiteCard = card ?? { about: "", phone: "", access: "open" };
+            const field = { background: "#000", color: "#ffe2b0", border: "1px solid #6b5433" };
+            return (
+              <div className="space-y-1">
+                <textarea defaultValue={c.about} rows={2} maxLength={240} placeholder="WHAT YOU DO (ONE OR TWO LINES)" className="w-full p-2 text-[11px]" style={field} data-testid="input-card-about" onBlur={(e) => onCard({ ...c, about: e.target.value })} />
+                <input defaultValue={c.phone} maxLength={24} placeholder="PHONE NUMBER (YOUR CALLL HOME LINE)" className="w-full p-2 text-[11px]" style={field} data-testid="input-card-phone" onBlur={(e) => onCard({ ...c, phone: e.target.value })} />
+                <div className="flex gap-1">
+                  {(["open", "appointment", "invite"] as const).map((a) => (
+                    <button key={a} type="button" className="flex-1 px-1 py-1.5 text-[10px] tracking-[0.1em]" style={{ ...dark, ...(c.access === a ? { background: "#2a1d08", border: `1px solid ${amber}` } : {}) }} data-testid={`button-card-${a}`} onClick={() => onCard({ ...c, access: a })}>
+                      {a === "open" ? "OPEN" : a === "appointment" ? "BY APPOINTMENT" : "BY INVITATION"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           <div className={head}>TEMPLATES</div>
           <button type="button" className={btn} style={dark} data-testid="button-template-save" onClick={onSaveTemplate}>SAVE THIS SUITE AS A TEMPLATE</button>
