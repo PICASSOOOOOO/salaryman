@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { useLocation } from "wouter";
 import { ChevronLeft, Scale } from "lucide-react";
+import { FEEDBACK_ENABLED } from "@/pages/feedback/release";
 
 const LEGAL_LINKS = [
   { path: "/legal", label: "Legal Terminal" },
@@ -68,6 +69,16 @@ export function LegalLayout({ title, lastUpdated, children }: LegalLayoutProps) 
                     </li>
                   );
                 })}
+                {FEEDBACK_ENABLED && (
+                  <li>
+                    <button
+                      onClick={() => navigate("/feedback")}
+                      className="w-full text-left text-xs px-3 py-1.5 rounded transition-colors text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50"
+                    >
+                      Feedback
+                    </button>
+                  </li>
+                )}
               </ul>
             </div>
           </nav>
