@@ -4289,5 +4289,13 @@
     "changes": [
       "SALARYMAN: staff grant +ƒ200,000 for testing"
     ]
+  },
+  {
+    "version": "v54.6",
+    "date": "2026-12-18",
+    "commitHash": "de4f6ec5e28217f1bc4cda8774060dc6b7dfb68f",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

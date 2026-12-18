@@ -6,7 +6,7 @@
 /** Testers, moderators and admins get this much cash to play with (raised from ƒ1000 by the user, Dec 16). */
 export const STAFF_GRANT_FIAT = 285000; // +ƒ200,000 (user, Dec 18: "I need more money for a grant to test, give me 200k"), +ƒ50,000 (user, Dec 16), +ƒ25,000 (user, Dec 17: "another infusion of 25k"); earlier grants are topped up
 export const PAYPHONE_CALL_FIAT = 5;
-export type Access = { staff: boolean; plan: boolean };
+export type Access = { staff: boolean; plan: boolean; /** the PABLO PRIME automation package (admins grandfathered) */ prime?: boolean };
 
 export function toAccess(alpha: unknown, orgs: unknown): Access {
   const a = (alpha ?? {}) as { isApprovedTester?: unknown; isApprovedDev?: unknown; isAdmin?: unknown };
@@ -17,7 +17,8 @@ export function toAccess(alpha: unknown, orgs: unknown): Access {
     const p = (e as { organization?: { billingPlan?: unknown } | null })?.organization?.billingPlan;
     return p === "calll_home" || p === "pablo_prime";
   });
-  return { staff, plan: paid || admin };
+  const prime = Array.isArray(all) && all.some((e) => (e as { organization?: { billingPlan?: unknown } | null })?.organization?.billingPlan === "pablo_prime");
+  return { staff, plan: paid || admin, prime: prime || admin };
 }
 
 export async function loadAccess(fetcher: (path: string) => Promise<Response>): Promise<Access> {

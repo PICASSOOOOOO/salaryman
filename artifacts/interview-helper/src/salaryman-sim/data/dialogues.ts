@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork" | "famloan" | "fampay" | "talkdown" | "backoff" | "engage" | "haggle" | "hire" | "hire-yes" | "fire"; term?: number; /** a speech check: the odds show on the answer, pass and fail each say something and can act */ check?: { kind: CheckKind; base?: number; pass: string; fail: string; onPass?: DialogueReply["action"]; onFail?: DialogueReply["action"]; passDisp?: number; failDisp?: number }; /** only shows when their memory of you allows */ when?: When; /** how this answer moves their feelings (once per flag if `once`) */ disp?: number; once?: string; /** shown before the label, e.g. PERSUADE 62% */ tag?: string; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork" | "famloan" | "fampay" | "talkdown" | "backoff" | "engage" | "haggle" | "hire" | "hire-yes" | "fire" | "desk"; term?: number; /** a speech check: the odds show on the answer, pass and fail each say something and can act */ check?: { kind: CheckKind; base?: number; pass: string; fail: string; onPass?: DialogueReply["action"]; onFail?: DialogueReply["action"]; passDisp?: number; failDisp?: number }; /** only shows when their memory of you allows */ when?: When; /** how this answer moves their feelings (once per flag if `once`) */ disp?: number; once?: string; /** shown before the label, e.g. PERSUADE 62% */ tag?: string; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 import type { CheckKind, Rapport, When } from "./rapport";
 import { allowed, CHECK_LABEL, checkOdds, memoLine, tierOf } from "./rapport";
 import type { Stats } from "./stats";
@@ -377,6 +377,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
         replies: [
           { label: "Any messages?", next: "messages" },
           { label: "What's on the calendar?", next: "agenda" },
+          { label: "I need something handled.", next: null, action: "desk" },
           { label: "Thanks. That's all.", next: null },
           { label: "We're done here. You're let go.", next: "fired", action: "fire" },
         ],

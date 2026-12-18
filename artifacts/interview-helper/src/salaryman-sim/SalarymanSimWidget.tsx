@@ -96,6 +96,8 @@ import { FpsMeter } from "./ui/FpsMeter";
 import { CustomizeBar } from "./ui/CustomizeBar";
 import { SuiteSettings } from "./ui/SuiteSettings";
 import { SuiteDoor } from "./ui/SuiteDoor";
+import { SecretaryDesk } from "./ui/SecretaryDesk";
+import { loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
 import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, frontDesk, gearPlan, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
@@ -115,7 +117,7 @@ import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, B
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
-import { holdSuite, othersHeld, refreshSuites, releaseSuite, type HeldSuite } from "./data/shared-suites";
+import { holdSuite, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
 import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
@@ -587,6 +589,7 @@ function SalarymanSimWorld() {
       }
       reply = { ...reply, action: undefined };
     }
+    if (reply.action === "desk") { setDeskOpen(true); reply = { ...reply, action: undefined }; }
     if (reply.action === "fire") {
       const id = current.vars.portrait;
       setHires((h) => h.filter((x) => x.rosterId !== id));
@@ -3039,6 +3042,83 @@ function SalarymanSimWorld() {
     }, 3000);
     return () => window.clearInterval(t);
   }, [floorId, flash]);
+  // the front desk's work (user, Dec 18: the secretary as PABLO AI for your office with PABLO PRIME; memos carried by hand)
+  const [deskOpen, setDeskOpen] = useState(false);
+  const [deskTasks, setDeskTasks] = useState<DeskTask[]>(() => loadDesk());
+  const deskRef = useRef(deskTasks);
+  useEffect(() => { deskRef.current = deskTasks; saveDesk(deskTasks); }, [deskTasks]);
+  const deskWork = useRef<{ id: string; started: number; result: { ok: boolean; summary: string } | null; courier?: string; delivered?: boolean } | null>(null);
+  const addDeskTask = useCallback((kind: "task" | "memo", text: string, to?: string) => {
+    const toName = to ? (othersHeld.get(to)?.name ?? `SUITE ${to}`) : undefined;
+    setDeskTasks((t) => [...t, { id: `d${Date.now()}`, kind, text, to, toName: toName ?? undefined, at: Date.now(), status: "queued", cost: kind === "task" ? TASK_FIAT : MEMO_FIAT }]);
+    sfx.click(); flash(kind === "task" ? "ON HER DESK · SHE'LL GET TO IT" : "SHE'S TYPING THE MEMO · A COURIER WILL CARRY IT");
+  }, [flash]);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const list = deskRef.current; const l = leaseRef.current; const now = Date.now();
+      const receptionist = hiresRef.current.find((h) => h.role === "RECEPTIONIST");
+      if (!l || !receptionist || !onShift(new Date(now).getHours())) return;
+      const w = deskWork.current;
+      const update = (id: string, patch: Partial<DeskTask>) => setDeskTasks((v) => v.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+      if (!w) {
+        // one thing at a time, at a desk pace
+        const next = list.find((x) => x.status === "queued");
+        if (!next) return;
+        if (next.kind === "task" && !access.prime) { update(next.id, { status: "failed", result: "That's PABLO PRIME work." }); return; }
+        deskWork.current = { id: next.id, started: now, result: null };
+        update(next.id, { status: "working" });
+        if (next.kind === "task") void runDeskTask(next.text, l.name ?? `SUITE ${l.slotId}`).then((r) => { if (deskWork.current?.id === next.id) deskWork.current.result = r; });
+        else deskWork.current.result = { ok: true, summary: "" };
+        return;
+      }
+      const task = list.find((x) => x.id === w.id);
+      if (!task) { deskWork.current = null; return; }
+      if (!w.result || now - w.started < MIN_WORK_MS) return;
+      if (task.kind === "memo" && task.to) {
+        // the courier walks it over (on the same floor you can watch); delivered when they get there, or after two minutes
+        const world = worldRef.current;
+        if (!w.courier) {
+          w.courier = `courier:${task.id}`;
+          update(task.id, { status: "out" });
+          const sameFloor = world && floorId === task.to.slice(0, 2) && floorId === l.slotId.slice(0, 2);
+          const fd = frontDesk(l.slotId); const tf = suiteFrame(task.to);
+          if (sameFloor && fd && tf) {
+            const from = nearestWalkable(world!, fd.chair.x, fd.chair.y, 3) ?? fd.chair;
+            const dest = tf.at(tf.aisle, -2);
+            const c = createNpc(w.courier, "Courier", "visitor", from.x, from.y, [dest]);
+            c.lifeSig = "memo-courier"; c.leaveAtEnd = true; c.yields = true;
+            world!.entities.set(c.id, c);
+          }
+          w.started = now;
+          return;
+        }
+        const arrived = !worldRef.current?.entities.has(w.courier) || now - w.started > 120_000;
+        if (!arrived || w.delivered) return;
+        w.delivered = true;
+        void visitSuite(task.to, "message", `MEMO from ${l.name ?? `SUITE ${l.slotId}`}: ${task.text}`).then((r) => {
+          if (r.ok) { chargeOffice(MEMO_FIAT); update(task.id, { status: "done", doneAt: Date.now(), result: "Delivered by hand." }); flash(`MEMO DELIVERED · ${task.toName ?? task.to}`); }
+          else update(task.id, { status: "failed", result: r.error ?? "The courier couldn't deliver it." });
+          deskWork.current = null;
+        });
+        return;
+      }
+      const r = w.result;
+      if (r.ok && !chargeOffice(TASK_FIAT)) { update(task.id, { status: "failed", result: "The office account is short. Nothing was billed." }); deskWork.current = null; return; }
+      update(task.id, { status: r.ok ? "done" : "failed", doneAt: now, result: r.summary });
+      flash(r.ok ? `FRONT DESK · DONE · ${r.summary.slice(0, 70).toUpperCase()}` : `FRONT DESK · ${r.summary.toUpperCase()}`);
+      deskWork.current = null;
+    }, 3000);
+    return () => window.clearInterval(t);
+  }, [floorId, flash, access.prime]); // eslint-disable-line react-hooks/exhaustive-deps
+  // bills to the office: the bank, then cash; false when it can't be covered
+  const chargeOffice = (n: number) => {
+    const m = moneyRef.current;
+    if (m.bank + m.cash < n) return false;
+    const fromBank = Math.min(m.bank, n);
+    setBankFiat((v) => v - fromBank); setCashFiat((v) => v - (n - fromBank));
+    moneyRef.current = { ...m, bank: m.bank - fromBank, cash: m.cash - (n - fromBank) };
+    return true;
+  };
   // SUITE SETTINGS (user, Dec 18): private, from inside the suite; ready-made floor plans a crew builds over hours
   const [suiteOpen, setSuiteOpen] = useState(false);
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
@@ -3643,6 +3723,7 @@ function SalarymanSimWorld() {
         if (!customize) return null;
         return <CustomizeBar open={!!customize} tool={customize?.tool ?? null} warehouse={warehouse} onOpen={() => { setCustomize({ tool: null }); sfx.click(); }} onTool={(t) => setCustomize({ tool: t })} onClose={() => setCustomize(null)} />;
       })()}
+      {deskOpen && <SecretaryDesk who={(hires.find((h) => h.role === "RECEPTIONIST")?.name ?? "YOUR SECRETARY").toUpperCase()} prime={!!access.prime} tasks={deskTasks} suites={[...othersHeld.values()].map((h) => ({ slotId: h.slotId, name: (h.name ?? "A BUSINESS").toUpperCase() }))} onAdd={addDeskTask} onClose={() => setDeskOpen(false)} />}
       {doorSuite && <SuiteDoor suite={doorSuite} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
       {suiteOpen && lease && <SuiteSettings slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
         card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} onBuild={startPlan}
