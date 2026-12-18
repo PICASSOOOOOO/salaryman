@@ -1,4 +1,4 @@
-import { BULB_DEBT, CREW_RATE, SENTENCE_FROM_OFFENSE, loadDetail, onDetail, sentenceLeft } from "../data/labor";
+import { BULB_DEBT, CREW_RATE, LEAK_DEBT, SENTENCE_FROM_OFFENSE, loadDetail, onDetail, sentenceLeft } from "../data/labor";
 import { loadRecord } from "../data/pickpocket";
 import { keyFor, keyName } from "../data/keymap";
 import { useEffect, useState } from "react";
@@ -148,7 +148,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
               {left > 0 && row("ELEVATOR PASS", "HELD BY SECURITY · STAIRS OPEN", "#ff8a6b")}
               <div className="pt-1 text-[10px] leading-relaxed tracking-[0.15em] text-[#a8864f]">
                 {left > 0 || working
-                  ? `WORK IT OFF ON THE CREWS: EVERY PIECE OF TRASH BINNED ƒ${CREW_RATE}, EVERY DEAD HALL LAMP FIXED ƒ${BULB_DEBT}. A SENTENCE IS PAID FIRST, THEN BANCO OMBRA DEBT.`
+                  ? `WORK IT OFF ON THE CREWS: EVERY PIECE OF TRASH BINNED ƒ${CREW_RATE}, EVERY DEAD HALL LAMP FIXED ƒ${BULB_DEBT}, EVERY LEAKING PIPE SEALED ƒ${LEAK_DEBT}. A SENTENCE IS PAID FIRST, THEN BANCO OMBRA DEBT.`
                   : rec.offenses >= SENTENCE_FROM_OFFENSE - 1
                     ? "ONE MORE OFFENSE AND SECURITY STOPS FINING: THE FINE BECOMES A SENTENCE ON THE CREWS."
                     : "A CLEAN RECORD KEEPS THE COLLECTORS AND THE FAMILY AWAY."}

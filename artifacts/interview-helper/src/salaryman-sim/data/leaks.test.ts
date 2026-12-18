@@ -1,0 +1,10 @@
+import { describe, expect, it } from "vitest";
+import { leakingPipes, LEAK_DEBT, BULB_DEBT } from "./labor";
+describe("water crew", () => {
+  it("leaks follow neglect, more on a detail", () => {
+    expect(leakingPipes(1, false)).toBe(0);
+    expect(leakingPipes(1, true)).toBe(3);
+    expect(leakingPipes(0.5, false)).toBe(3);
+  });
+  it("wet work pays more than a bulb", () => expect(LEAK_DEBT).toBeGreaterThan(BULB_DEBT));
+});

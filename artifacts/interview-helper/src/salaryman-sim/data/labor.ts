@@ -39,3 +39,12 @@ export function addHours(day: number, h: number): number {
   try { localStorage.setItem(WORK_KEY, JSON.stringify({ day, hours: total })); } catch { /* private mode */ }
   return total;
 }
+
+// Water crew (third detail): leaking pipes break out of the wall service cavities as the building is neglected. A
+// fix is three quarters of an hour against the backlog and pays more than a bulb (wet work): ƒ60 off the debt on the
+// detail, or a ƒ15 tip and XP for anyone else.
+export const LEAK_DEBT = 60;
+export const LEAK_TIP = 15;
+export const LEAK_XP = 12;
+export const LEAK_HOURS = 0.75;
+export const leakingPipes = (care: number, detail: boolean) => Math.max(0, Math.round((1 - care) * 6)) + (detail ? 3 : 0);

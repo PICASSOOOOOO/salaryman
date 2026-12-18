@@ -947,6 +947,15 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const lit = k === "lamp-lit";
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), lit ? mat(0x553311, 0xffb347, 2.2) : mat(0x2a2a2e));
     bulb.position.y = 1.7; g.add(bulb);
+  } else if (k === "pipe-leak" || k === "pipe-fixed") {
+    // a burst service pipe out of the floor: a steel riser with a valve wheel; leaking, a cyan puddle spreads under it
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.9, 8), mat(0x6a737e)); pipe.position.y = 0.45; g.add(pipe);
+    const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 8), mat(0x6a737e)); elbow.rotation.z = Math.PI / 2; elbow.position.set(0.2, 0.9, 0); g.add(elbow);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 6, 12), mat(0xb03030)); wheel.position.set(0, 0.62, 0.1); g.add(wheel);
+    if (k === "pipe-leak") {
+      const puddle = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.01, 18), mat(0x0a3a4a, 0x16e6ff, 0.6)); puddle.position.y = 0.01; puddle.scale.z = 0.7; g.add(puddle);
+      const spray = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 6), mat(0x0a3a4a, 0x7fefff, 1.2)); spray.position.set(0.42, 0.9, 0); spray.rotation.z = -Math.PI / 2; g.add(spray);
+    }
   } else if (k === "litter") {
     // a crumpled paper cup and a wrapper on the floor
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.22, 8), mat(0xe8e2d0));

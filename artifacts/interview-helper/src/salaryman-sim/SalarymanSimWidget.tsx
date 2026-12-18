@@ -122,7 +122,7 @@ import { homeLine, patronById, patronWhere } from "./data/patrons";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
-import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
+import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
@@ -250,7 +250,7 @@ function realTime(): string {
 const DRINK_KEYS = new Set(["WATER BOTTLE", "SIP", "SPRING", "PURIFIED", "DIRTY", "IRRADIATED", "TEA", "CALM", "SODA", "JUICE", "BEER", "WHISKEY", "COFFEE", "ESPRESSO", "ELECTROLYTES"]);
 const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "VEND KING", payphone: "PAYPHONE", lift: "ELEVATORS" };
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
-const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP" };
+const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE" };
 
 /** A label shows only when the player walks up to the thing it names. */
 /** The player's own suite (set every render), so its sign reads their name instead of VACANT. */
@@ -1917,6 +1917,15 @@ function SalarymanSimWorld() {
               const note = creditWorkRef.current?.(BULB_DEBT, "BULB IN");
               if (note) flash(note);
               else { setCashFiat((c) => c + BULB_TIP); flash(`BULB IN · +ƒ${BULB_TIP} · +${BULB_XP} XP · THE HALL IS BRIGHTER`); }
+            } else if (target?.interaction === "plumb") {
+              // a leaking pipe: tightened and sealed, the puddle dries, the backlog shrinks
+              target.sprite = "pipe-fixed"; target.interaction = undefined;
+              const day = dayOf(Date.now());
+              setCare(careAt(day, addHours(day, LEAK_HOURS * (crewPostRef.current ? 2 : 1))));
+              setXp((x) => x + LEAK_XP); sfx.click();
+              const note = creditWorkRef.current?.(LEAK_DEBT, "PIPE SEALED");
+              if (note) flash(note);
+              else { setCashFiat((c) => c + LEAK_TIP); flash(`PIPE SEALED · +ƒ${LEAK_TIP} · +${LEAK_XP} XP · THE FLOOR IS DRY`); }
             } else if (target?.interaction === "cooler") {
               // water is free only in your own office, or to a shop's customers; public PAY COOLERS charge
               // (user, Dec 18; data/water.ts)
@@ -3130,6 +3139,23 @@ function SalarymanSimWorld() {
       const id = `lamp-${w.floor.id}-${x}-${y}`;
       if (w.props.has(id)) continue;
       w.props.set(id, { id, kind: "item", sprite: "lamp-dead", x, y, solid: false, interaction: "repair" });
+      made++;
+    }
+  }, [floorData, care]);
+  // leaking pipes: the water crew's work, as many as neglect calls for (more on a detail)
+  useEffect(() => {
+    const w = worldRef.current;
+    const seats = floorData.restSeats ?? [];
+    if (!w || !seats.length) return;
+    const n = leakingPipes(care, onDetail(loadDetail(), Date.now()));
+    let made = [...w.props.values()].filter((p) => p.sprite === "pipe-leak").length;
+    for (let i = 0; made < n && i < n * 6; i++) {
+      const s = seats[(i * 5 + 1) % seats.length];
+      const x = s.x + ((i % 2) ? 5 : -5), y = s.y + ((i % 3) - 1) * 3;
+      if (!isWorldWalkable(w, x, y)) continue;
+      const id = `leak-${w.floor.id}-${x}-${y}`;
+      if (w.props.has(id)) continue;
+      w.props.set(id, { id, kind: "item", sprite: "pipe-leak", x, y, solid: false, interaction: "plumb" });
       made++;
     }
   }, [floorData, care]);
