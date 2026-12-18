@@ -4177,5 +4177,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v53.2",
+    "date": "2026-12-18",
+    "commitHash": "0fb4d6f97a4b117859c5addf8a47f1d4abf581b4",
+    "changes": [
+      "SALARYMAN: neon sign logos for every sim brand; neon initials for player suites"
+    ]
   }
 ]

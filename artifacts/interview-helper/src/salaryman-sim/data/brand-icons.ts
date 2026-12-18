@@ -1,7 +1,7 @@
 /**
  * A neon sign for every sim brand (user, Dec 18: "make logos for each brand in the sim except user brands").
  * Each sign is a picture of the trade bent in glass tube, drawn as SVG paths on a 100 x 100 square: `main` in the
- * brand's own color, `accent` in a second neon. Players' suites keep their uploads or the generated initials sign.
+ * brand's own color, `accent` in a second neon. Players' suites keep their uploads or get a picture from PLAYER_ICONS.
  * Content only: the renderer (`paintStoreLogo`) lights these.
  */
 export type BrandIcon = { main: string[]; accent?: string[]; accentColor: string };
@@ -88,3 +88,29 @@ export const BRAND_ICONS: Record<string, BrandIcon> = {
   // flowers: a bloom on a stem
   "WILD BLOOM": { main: ["M50 50V90", "M50 72Q66 66 70 56Q56 56 50 66"], accent: [c(50, 30, 6), c(50, 14, 9), c(66, 30, 9), c(50, 46, 9), c(34, 30, 9)], accentColor: "#ff2bd6" },
 };
+
+/**
+ * Pictures for players' own businesses (user, Dec 18: "do not use initials"). A suite with no uploaded logo gets one of
+ * these neon pictures: matched to a word in the business name where one fits, otherwise picked from the name.
+ */
+export const PLAYER_ICONS: { words: RegExp; icon: Omit<BrandIcon, "accentColor"> }[] = [
+  { words: /\bAI\b|TECH|SOFT|DATA|CODE|LABS?|DIGITAL|CYBER|COMPUT/i, icon: { main: ["M28 28H72V72H28Z", "M28 40H16M28 60H16M72 40H84M72 60H84M40 28V16M60 28V16M40 72V84M60 72V84"], accent: ["M40 40H60V60H40Z"] } },
+  { words: /HEALTH|MED|CARE|CLINIC|PHARM|DENT|WELL/i, icon: { main: ["M50 84Q14 60 14 36A18 18 0 0 1 50 26A18 18 0 0 1 86 36Q86 60 50 84Z"], accent: ["M30 48H42L46 38L54 60L58 48H70"] } },
+  { words: /MUSIC|SOUND|AUDIO|RECORD|BEAT|SONG/i, icon: { main: ["M36 72V26L74 18V64", "M36 34L74 26"], accent: [c(28, 72, 8), c(66, 64, 8)] } },
+  { words: /ART|DESIGN|STUDIO|CREATIVE|PICASSO|PAINT|PHOTO/i, icon: { main: ["M50 14Q86 14 86 46Q86 64 70 64H60Q52 64 54 74Q56 86 46 86Q14 84 14 50Q14 14 50 14Z"], accent: [c(34, 40, 5), c(50, 28, 5), c(68, 38, 5)] } },
+  { words: /BANK|CAPITAL|FINANC|INVEST|FUND|TRADE|COIN|MONEY/i, icon: { main: [c(50, 50, 36)], accent: ["M58 34Q50 28 42 32Q34 38 44 46L56 52Q66 58 58 66Q50 70 40 64M50 22V78"] } },
+  { words: /FOOD|CAFE|COFFEE|KITCHEN|BAKE|EAT|GRILL|BAR\b/i, icon: { main: ["M22 46H70V56Q70 80 46 80Q22 80 22 56Z", "M70 50Q84 50 82 62Q80 70 68 68"], accent: ["M36 40Q30 30 36 22M50 40Q44 30 50 22"] } },
+  { words: /HOME|REAL|ESTATE|PROPERT|BUILD|CONSTRUCT|HOUSE/i, icon: { main: ["M16 48L50 18L84 48", "M26 40V84H74V40"], accent: ["M44 84V62H56V84"] } },
+  { words: /CLUB|SOCIAL|COMMUNITY|TEAM|GROUP|PEOPLE/i, icon: { main: [c(34, 34, 10), c(66, 34, 10), "M16 78Q16 54 34 54Q52 54 52 78M48 78Q48 54 66 54Q84 54 84 78"], accent: ["M10 86H90"] } },
+  { words: /SHIP|LOGIST|TRANSPORT|AUTO|CAR|MOTOR|TRAVEL/i, icon: { main: ["M14 64V40H58V64M58 48H76L86 58V64", "M14 64H86"], accent: [c(30, 68, 7), c(72, 68, 7)] } },
+  { words: /LAW|LEGAL|CONSULT|ADVIS|AGENCY|GROUP|CORP|LLC|INC/i, icon: { main: ["M20 34H80V80H20Z", "M38 34V24H62V34"], accent: ["M20 52H80M46 52V60H54V52"] } },
+];
+/** Generic pictures for names no word matches: a star, a globe, a lightning bolt, a rising chart, a key, a crown. */
+export const FALLBACK_ICONS: Omit<BrandIcon, "accentColor">[] = [
+  { main: ["M50 12L60 38H88L66 56L74 84L50 68L26 84L34 56L12 38H40Z"] },
+  { main: [c(50, 50, 36), "M14 50H86M50 14Q30 50 50 86M50 14Q70 50 50 86"], accent: ["M22 32H78M22 68H78"] },
+  { main: ["M56 14L32 54H50L44 86L70 44H52Z"], accent: [c(50, 50, 40)] },
+  { main: ["M16 84H86", "M16 16V84"], accent: ["M24 70L42 52L56 62L82 30M70 30H82V42"] },
+  { main: [c(30, 50, 14), "M44 50H86M72 50V62M82 50V60"], accent: [c(30, 50, 5)] },
+  { main: ["M18 72L14 30L34 46L50 20L66 46L86 30L82 72Z", "M18 82H82"], accent: [c(50, 34, 4)] },
+];
