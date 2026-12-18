@@ -1003,6 +1003,8 @@ function SalarymanSimWorld() {
   const homesRef = useRef<HomeSuite[]>([]);
   const inputRef = useRef(new InputState());
   const talkToRef = useRef<{ id: string; until: number } | null>(null);
+  const glanceRef = useRef(new Map<string, number>());
+  const greetedRef = useRef(new Set<string>());
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
   const quarterRef = useRef(liveView.current?.quarter ?? 0);
@@ -1879,6 +1881,24 @@ function SalarymanSimWorld() {
             let talk = false;
             if (!nb.label) for (const en of current.entities.values()) { if (en.id !== PLAYER_ID && Math.abs(en.x - playerEntity.x) <= 1.5 && Math.abs(en.y - playerEntity.y) <= 1.5) { talk = true; break; } }
             setUseHint(nb.label || (talk ? "TALK" : ""));
+            // people notice you (AUTOPILOT 5): someone standing within 3 tiles turns to look at you as you pass (once
+            // every 20 seconds each), and a person who likes you says hello the first time you pass them each day
+            const nowG = Date.now(), dayG = new Date(nowG).toDateString();
+            for (const en of current.entities.values()) {
+              if (en.kind !== "npc" || en.dead || en.npcPath?.length || en.pose !== "stand" || (en.fightTicks ?? 0) > 0) continue;
+              const dx = playerEntity.x - en.x, dy = playerEntity.y - en.y;
+              if (Math.abs(dx) > 3 || Math.abs(dy) > 3 || (!dx && !dy)) continue;
+              if ((glanceRef.current.get(en.id) ?? 0) > nowG - 20_000) continue;
+              glanceRef.current.set(en.id, nowG);
+              en.facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "e" : "w") : (dy > 0 ? "s" : "n");
+              const rid = en.id.startsWith("life:") ? en.id.slice(5) : en.id;
+              const r = rapportOf(rid);
+              if (r.met > 0 && r.disp >= 20 && !greetedRef.current.has(`${rid}:${dayG}`)) {
+                greetedRef.current.add(`${rid}:${dayG}`);
+                const h = new Date(nowG).getHours();
+                flash(r.disp >= 55 ? `"There you are. Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}."` : `"Oh, hey. Good to see you."`);
+              }
+            }
             // one-hand play (user, Dec 18: "automate most inherent actions"): on a phone, stop beside a free seat for three
             // seconds and you sit down; walk off and you stand. Once per stop, so standing up yourself is never undone.
             {
