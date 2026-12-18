@@ -514,3 +514,4 @@ Work this list top to bottom without waiting for the user, one thin slice at a t
 3. **Substantial furniture:** multi-tile desks and consoles, a 1950s terminal station, desk items (phone, paper tray, fax) that sit on furniture, a copy machine; furniture is where NPC comms happen.
 4. **Dialogue depth and quick keys:** more natural lines, time-aware greetings, quick keys for common actions.
 5. **NPC movement and behavior polish:** varied pace, pauses, smoother turning.
+- **The dance plays as a scene** (user, Dec 18: "we want to see the dance sequence"): "Dance with him." closes the conversation instead of leaving it over the view, the camera moves in (zoom 1.6), warm magenta bars close in with a DANCING WITH · TORU UTSUMI card ("stand still and feel it, he copies you"), and after 20 seconds the bars open and the zoom goes back to where it was.

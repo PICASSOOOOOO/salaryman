@@ -408,6 +408,7 @@ function SalarymanSimWorld() {
   employmentRef.current = employment;
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
   // phones start a little wider so you can see where you are (user, Dec 17)
+  const [danceScene, setDanceScene] = useState<number | null>(null);
   const [zoom, setZoom] = useState(Math.min(1.4, Math.max(0.6, liveView.current?.zoom ?? (typeof window !== "undefined" && window.matchMedia?.("(hover: none) and (pointer: coarse)").matches ? 0.75 : 1))));
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
@@ -623,10 +624,14 @@ function SalarymanSimWorld() {
       sfx.pay();
     }
     if (reply.action === "dance") {
-      // the player dances with him for 20 seconds; any dance in the rotation, he copies it
+      // the dance plays as a scene (user, Dec 18: "we want to see the dance sequence"): the conversation closes, the
+      // camera moves in on the two of you, warm bars close in with a title card, he copies your dance for 20 seconds
       setDanceId(toruDance(Date.now()));
+      const z0 = zoomRef.current;
+      setZoom(1.6); setDanceScene(Date.now());
       if (danceTimer.current) window.clearTimeout(danceTimer.current);
-      danceTimer.current = window.setTimeout(() => setDanceId(undefined), 20000);
+      danceTimer.current = window.setTimeout(() => { setDanceId(undefined); setDanceScene(null); setZoom(z0); }, 20000);
+      panelRef.current = null; setPanel(null); return;
     }
     if (reply.action === "deal" && reply.term) {
       // a collector's deal beats the ATM: 20% off the bank's rate, half off if you haggled
@@ -3724,6 +3729,21 @@ function SalarymanSimWorld() {
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
       <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
+      {danceScene && (
+        <div className="pointer-events-none absolute inset-0 z-30" data-testid="dance-scene">
+          <div className="absolute inset-x-0 top-0 h-[9vh] bg-black" style={{ borderBottom: "1px solid #ff2bd655", animation: "sm-bars 0.6s ease-out" }} />
+          <div className="absolute inset-x-0 bottom-0 h-[9vh] bg-black" style={{ borderTop: "1px solid #ff2bd655", animation: "sm-bars 0.6s ease-out" }} />
+          <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 180px 30px #3a0a3a88" }} />
+          {Date.now() - danceScene < 3000 && (
+            <div className="absolute inset-x-0 top-[14%] text-center font-mono" style={{ animation: "sm-card 3s ease-out forwards" }}>
+              <div className="text-[11px] tracking-[0.6em] text-[#ff7ad9]">DANCING WITH</div>
+              <div className="mt-2 text-2xl tracking-[0.25em] text-[#ffe2f4] sm:text-3xl">TORU UTSUMI</div>
+              <div className="mt-2 text-[10px] tracking-[0.3em] text-[#c9a0c0]">STAND STILL AND FEEL IT · HE COPIES YOU</div>
+            </div>
+          )}
+          <style>{"@keyframes sm-bars{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes sm-card{0%{opacity:0;letter-spacing:0.6em}15%{opacity:1}80%{opacity:1}100%{opacity:0}}"}</style>
+        </div>
+      )}
       {encounter && (
         // an encounter plays like a scene: cinema bars close in, a title card, then the fight (user, Dec 17: "more dramatic")
         <div className="pointer-events-none absolute inset-0 z-30" data-testid="encounter">
