@@ -5,7 +5,7 @@ import { challengeBonus, challengeFor, difficultyFor, needsChallenge, type Chall
 import { TerminalChallenge } from "./ui/TerminalChallenge";
 import { TIP_FIAT, toruDance, whereToru } from "./data/toru";
 import { SHADOW_TOWER } from "./data/shadow-tower";
-import { JUMP_TICKS, STEP_SECONDS, roll, step } from "./engine/sim";
+import { JUMP_TICKS, STEP_SECONDS, reachableSeat, roll, step } from "./engine/sim";
 import { findPath, npcMovementIntents } from "./engine/nav";
 import { InputState, isSimKey } from "./engine/input";
 import { createLoop } from "./engine/loop";
@@ -959,6 +959,7 @@ function SalarymanSimWorld() {
   const [clock, setClock] = useState(realTime);
   const [nearLabel, setNearLabel] = useState("");
   const [useHint, setUseHint] = useState("");
+  const stillRef = useRef({ x: -1, y: -1, since: 0, done: false });
   const [radios, setRadios] = useState<RadarPoi[]>([]);
   const radioScan = useRef(0); const radioKey = useRef("");
   const [nearAt, setNearAt] = useState<{ x: number; y: number } | null>(null);
@@ -1877,6 +1878,15 @@ function SalarymanSimWorld() {
             let talk = false;
             if (!nb.label) for (const en of current.entities.values()) { if (en.id !== PLAYER_ID && Math.abs(en.x - playerEntity.x) <= 1.5 && Math.abs(en.y - playerEntity.y) <= 1.5) { talk = true; break; } }
             setUseHint(nb.label || (talk ? "TALK" : ""));
+            // one-hand play (user, Dec 18: "automate most inherent actions"): on a phone, stop beside a free seat for three
+            // seconds and you sit down; walk off and you stand. Once per stop, so standing up yourself is never undone.
+            {
+              const st = stillRef.current;
+              if (st.x !== playerEntity.x || st.y !== playerEntity.y) { st.x = playerEntity.x; st.y = playerEntity.y; st.since = Date.now(); st.done = false; }
+              else if (!st.done && playerEntity.pose !== "sit" && Date.now() - st.since > 3000 && window.matchMedia?.("(pointer: coarse)").matches && !inputRef.current.isSteering() && reachableSeat(current, playerEntity)) {
+                st.done = true; inputRef.current.pressInteract();
+              }
+            }
             // radios on the radar (user, Dec 18: "radio hard to find"): every set within reach as ♪, your own always
             if (++radioScan.current % 40 === 0) {
               const found: RadarPoi[] = [];

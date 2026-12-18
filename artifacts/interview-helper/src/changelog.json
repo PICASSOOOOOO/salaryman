@@ -4530,5 +4530,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v57.6",
+    "date": "2026-12-18",
+    "commitHash": "4e7a5f6b56d18dcc2ebe7d1f16c7dd3fc353f458",
+    "changes": [
+      "SALARYMAN: NPCs pause mid-walk now and then and turn more gently"
+    ]
   }
 ]
