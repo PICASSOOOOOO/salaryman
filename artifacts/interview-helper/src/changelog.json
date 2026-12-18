@@ -4811,5 +4811,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v61.1",
+    "date": "2026-12-18",
+    "commitHash": "8e4257c7e0fb35d9eb9a680f495a926f9e4977db",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

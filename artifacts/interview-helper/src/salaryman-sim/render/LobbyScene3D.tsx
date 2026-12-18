@@ -1840,7 +1840,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         r.group.rotation.z += (bankTo - r.group.rotation.z) * Math.min(1, dt * 6);
         if (sc) {
           sc.visible = !!ride;
-          if (ride) { sc.position.set(p.x, 0, p.z); sc.rotation.set(0, r.group.rotation.y, r.group.rotation.z, "YXZ"); }
+          if (ride) { const hy = r.group.rotation.y; sc.position.set(p.x + Math.sin(hy) * 0.25, 0, p.z + Math.cos(hy) * 0.25); sc.rotation.set(0, r.group.rotation.y, r.group.rotation.z, "YXZ"); }
         }
         if (ride) {
           if (r.glb) { r.glb.mixer.update(0); r.group.scale.y += (0.8 - r.group.scale.y) * Math.min(1, dt * 10); p.y = 0.42; return; }

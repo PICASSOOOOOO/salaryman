@@ -1,3 +1,4 @@
+import type { DialogueReply } from "../data/dialogues";
 import { useEffect, useRef, useState } from "react";
 import { isTyping } from "./typing";
 import { useDevice } from "./device";
@@ -12,7 +13,7 @@ type Props = {
   portrait: string;
   mood: Expression;
   typedText: string;
-  replies: { label: string; next: string | null; need?: { stat: StatKey; min: number }; tag?: string }[];
+  replies: DialogueReply[];
   stats: Stats;
   onReply: (index: number) => void;
   onClose: () => void;
