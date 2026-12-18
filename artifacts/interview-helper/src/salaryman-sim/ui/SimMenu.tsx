@@ -222,7 +222,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
             <KeyboardMap />
             <div className="space-y-1" data-testid="panel-menu-controls">
               <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">CONTROLS · PHONE</div>
-              {[["TAP", "WALK THERE / ACT"], ["SWIPE UP", "JUMP"], ["SWIPE DOWN", "KNEEL"], ["SWIPE ← →", "DODGE"], ["LONG PRESS", "SNEAK ON / OFF"], ["DOUBLE TAP", "STRIKE"], ["DOUBLE TAP + HOLD", "GUARD"], ["WHEEL · LIT HALF", "USE WHAT YOU HOLD"], ["WHEEL · OTHER HALF", "SWITCH HANDS"], ["HOLD WHEEL + POINT", "PICK FROM SIX (BRIEFCASE)"]].map(([k, v]) => (
+              {[["USE BUTTON", "USE / TALK (SHOWS WHEN NEAR)"], ["TAP", "WALK THERE / ACT"], ["SWIPE UP", "JUMP"], ["SWIPE DOWN", "KNEEL"], ["SWIPE ← →", "DODGE"], ["LONG PRESS", "SNEAK ON / OFF"], ["DOUBLE TAP", "STRIKE"], ["DOUBLE TAP + HOLD", "GUARD"], ["WHEEL · LIT HALF", "USE WHAT YOU HOLD"], ["WHEEL · OTHER HALF", "SWITCH HANDS"], ["HOLD WHEEL + POINT", "PICK FROM SIX (BRIEFCASE)"]].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-2 font-mono text-[10px] text-[#ffb347]"><span>{k}</span><span className="text-[#a8864f]">{v}</span></div>
               ))}
             </div>

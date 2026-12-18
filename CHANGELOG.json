@@ -4506,5 +4506,13 @@
     "changes": [
       "SALARYMAN: phone panels fit the visible screen and scroll"
     ]
+  },
+  {
+    "version": "v57.3",
+    "date": "2026-12-18",
+    "commitHash": "bc62a9eee0e5559ec50bd22ccabb7b6d68a50b40",
+    "changes": [
+      "SALARYMAN: conversation answers scroll on phones"
+    ]
   }
 ]

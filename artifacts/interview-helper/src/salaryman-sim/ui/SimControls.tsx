@@ -89,7 +89,7 @@ function Joystick({ input }: { input: InputState }) {
   const [base, setBase] = useState<{ x: number; y: number } | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const origin = useRef<{ x: number; y: number; id: number; left: number; top: number } | null>(null);
-  const R = 48;
+  const R = 64; // a longer throw: the stick is less twitchy under the thumb
   const move = (e: ReactPointerEvent) => {
     const o = origin.current;
     if (!o || o.id !== e.pointerId) return;
@@ -109,7 +109,7 @@ function Joystick({ input }: { input: InputState }) {
   return (
     <div
       data-testid="sim-joystick"
-      className="absolute bottom-0 left-0 h-[42%] w-1/2 touch-none"
+      className="absolute bottom-0 right-0 h-[42%] w-1/2 touch-none"
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         origin.current = { x: e.clientX, y: e.clientY, id: e.pointerId, left: r.left, top: r.top };
@@ -121,7 +121,7 @@ function Joystick({ input }: { input: InputState }) {
       onPointerCancel={end}
     >
       {/* the walk stick: a ring the same size as the weapon wheel, resting in the corner; it follows your thumb */}
-      <div className="pointer-events-none absolute rounded-full" style={{ width: WHEEL, height: WHEEL, ...(base ? { left: base.x - WHEEL / 2, top: base.y - WHEEL / 2 } : { left: 18, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }), background: "rgba(0,0,0,.35)", boxShadow: `0 0 0 3px ${amber}` }}>
+      <div className="pointer-events-none absolute rounded-full" style={{ width: WHEEL, height: WHEEL, ...(base ? { left: base.x - WHEEL / 2, top: base.y - WHEEL / 2 } : { right: 18, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }), background: "rgba(0,0,0,.35)", boxShadow: `0 0 0 3px ${amber}` }}>
         <div className="absolute rounded-full" style={{ width: 40, height: 40, left: WHEEL / 2 - 20 + (base ? knob.x : 0), top: WHEEL / 2 - 20 + (base ? knob.y : 0), background: "#000", border: `2px solid ${amber}` }} />
       </div>
     </div>
@@ -148,13 +148,14 @@ function PadButton({ label, onPress, testId, small, on }: { label: string; onPre
  * the other half is your other hand (tap it to switch). With a briefcase, hold the wheel and it opens into six:
  * point at an item and let go to put it in your hand. The small case beside it opens the SUITCASE.
  */
-function WeaponWheel({ items, extra, briefcase, active, onUse, onSwitch, onPickExtra, onSuitcase }: { items: { primary: string | null; secondary: string | null }; extra: readonly (string | null)[]; briefcase: boolean; active: number; onUse: (slot: number) => void; onSwitch: (slot: number) => void; onPickExtra: (n: number) => void; onSuitcase?: () => void }) {
+function WeaponWheel({ items, extra, briefcase, active, onUse, onSwitch, onPickExtra, onSuitcase, left = false }: { left?: boolean; items: { primary: string | null; secondary: string | null }; extra: readonly (string | null)[]; briefcase: boolean; active: number; onUse: (slot: number) => void; onSwitch: (slot: number) => void; onPickExtra: (n: number) => void; onSuitcase?: () => void }) {
   const [open, setOpen] = useState(false);
   const [aim, setAim] = useState<number | null>(null);
   const press = useRef<{ x: number; y: number; t: number; timer: number; cx: number; cy: number } | null>(null);
   // six around the ring when open: your two hands and the four briefcase slots
   const ring: Array<{ label: string | null; slot: number }> = [{ label: items.primary, slot: 0 }, { label: items.secondary, slot: 1 }, ...extra.map((label, i) => ({ label, slot: i + 3 }))];
   const sectorAt = (x: number, y: number, cx: number, cy: number) => {
+    if (left) x = cx - (x - cx); // on the left the fan opens up and to the right: mirror it
     const a = (Math.atan2(y - cy, x - cx) * 180) / Math.PI; // -180..180, 0 = east
     // the ring fans out up and to the left of the corner: from straight up (-90) round to straight left (180)
     const t = ((a + 360) % 360); // 0..360
@@ -186,7 +187,7 @@ function WeaponWheel({ items, extra, briefcase, active, onUse, onSwitch, onPickE
       <button type="button" data-testid="button-suitcase" aria-label="SUITCASE"
         onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onSuitcase?.(); }}
         className="sm-pocket grid touch-none place-items-center rounded-full"
-        style={{ position: "absolute", right: 18 + WHEEL + 10, bottom: "calc(env(safe-area-inset-bottom, 0px) + 22px)", width: 40, height: 40, background: "#000", border: `1px solid ${amber}`, color: amber, zIndex: 20 }}
+        style={{ position: "absolute", [left ? "left" : "right"]: 18 + WHEEL + 10, bottom: "calc(env(safe-area-inset-bottom, 0px) + 22px)", width: 40, height: 40, background: "#000", border: `1px solid ${amber}`, color: amber, zIndex: 20 }}
       >{Icon.case}</button>
       <div
         data-testid="panel-pockets"
@@ -202,7 +203,7 @@ function WeaponWheel({ items, extra, briefcase, active, onUse, onSwitch, onPickE
         onPointerMove={(e) => { const p = press.current; if (p && open) setAim(sectorAt(e.clientX, e.clientY, p.cx, p.cy)); }}
         onPointerUp={end}
         onPointerCancel={() => { const p = press.current; if (p) window.clearTimeout(p.timer); press.current = null; setOpen(false); setAim(null); }}
-        style={{ position: "absolute", right: 18, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: WHEEL, height: WHEEL, borderRadius: "50%", background: "#000", boxShadow: `0 0 0 3px ${amber}, 0 0 14px rgba(0,0,0,.7)`, zIndex: 20, overflow: "visible" }}
+        style={{ position: "absolute", [left ? "left" : "right"]: 18, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: WHEEL, height: WHEEL, borderRadius: "50%", background: "#000", boxShadow: `0 0 0 3px ${amber}, 0 0 14px rgba(0,0,0,.7)`, zIndex: 20, overflow: "visible" }}
       >
         <svg aria-hidden="true" viewBox="0 0 100 100" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
           <circle cx="50" cy="50" r="50" fill="#000" />
@@ -217,7 +218,7 @@ function WeaponWheel({ items, extra, briefcase, active, onUse, onSwitch, onPickE
           <div data-testid="panel-wheel-open" style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0, pointerEvents: "none" }}>
             {ring.map((r, i) => {
               const ang = ((180 + (i + 0.5) * (90 / 6)) * Math.PI) / 180;
-              const x = Math.cos(ang) * R, y = Math.sin(ang) * R;
+              const x = (left ? -1 : 1) * Math.cos(ang) * R, y = Math.sin(ang) * R;
               const on = aim === i;
               return (
                 <div key={i} style={{ position: "absolute", left: x - 20, top: y - 20, width: 40, height: 40, borderRadius: "50%", background: "#000", border: `2px solid ${on ? "#fff0c6" : amber}`, color: on ? "#fff0c6" : amber, display: "grid", placeItems: "center", boxShadow: on ? "0 0 10px rgba(255,240,198,.6)" : "none", transform: on ? "scale(1.15)" : "none" }}>
@@ -332,7 +333,7 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
 }
 
 export { useCoarsePointer };
-export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard, onSuitcase, onQuickSlot, onDodge, extraItems, hasBriefcase }: Props) {
+export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard, onSuitcase, onQuickSlot, onDodge, extraItems, hasBriefcase, useHint }: Props & { useHint?: string }) {
   const quickRef = useRef(onQuickSlot);
   quickRef.current = onQuickSlot;
   const suitRef = useRef(onSuitcase);
@@ -374,7 +375,15 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
       >
         {Icon.link}
       </button>
-      <WeaponWheel items={pocketItems} extra={extraItems ?? [null, null, null, null]} briefcase={!!hasBriefcase} active={active} onSuitcase={onSuitcase}
+      {/* one hand on a phone (user, Dec 18): what you can use or talk to shows as a big USE button right above the walk stick */}
+      {touch && useHint && (
+        <button type="button" data-testid="button-use-context" onClick={() => input.pressInteract()}
+          className="pointer-events-auto absolute z-20 font-mono text-[12px] tracking-[0.18em]"
+          style={{ right: 18, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14}px)`, minHeight: 48, maxWidth: 220, padding: "0 16px", background: "#000", color: "#fff0c6", border: `2px solid ${amber}`, borderRadius: 24, boxShadow: "0 0 14px rgba(0,0,0,.8)" }}>
+          ▸ {useHint}
+        </button>
+      )}
+      <WeaponWheel left={touch} items={pocketItems} extra={extraItems ?? [null, null, null, null]} briefcase={!!hasBriefcase} active={active} onSuitcase={onSuitcase}
         onUse={(i) => onUseItem?.(i)} onSwitch={(i) => setActive(i)} onPickExtra={(n) => { setActive(0); onQuickSlot?.(n); }} />
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">

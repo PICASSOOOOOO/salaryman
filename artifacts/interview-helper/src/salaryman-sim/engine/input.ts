@@ -44,8 +44,8 @@ export function rotateStep(dx: number, dy: number, quarter: number): { dx: numbe
   return { dx, dy };
 }
 
-const DEADZONE = 0.35;
-const RUN_STICK = 0.92;
+const DEADZONE = 0.42;
+const RUN_STICK = 0.97;
 const sign = (v: number): -1 | 0 | 1 => (v < -DEADZONE ? -1 : v > DEADZONE ? 1 : 0);
 
 export class InputState {

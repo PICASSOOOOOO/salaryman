@@ -626,7 +626,7 @@ function SalarymanSimWorld() {
     if (reply.action === "desk") { setDeskOpen(true); reply = { ...reply, action: undefined }; }
     if (reply.action === "fire") {
       const id = current.vars.portrait;
-      setHires((h) => h.filter((x) => x.rosterId !== id));
+      setHires((h) => { const gone = h.find((x) => x.rosterId === id); if (gone?.role === "RECEPTIONIST") { try { localStorage.setItem("salaryman.recep.letgo", gone.slotId); } catch { /* storage blocked */ } } return h.filter((x) => x.rosterId !== id); });
       const w = worldRef.current; if (w) w.entities.delete(`hire:${id}`);
       reply = { ...reply, action: undefined };
     }
@@ -958,6 +958,7 @@ function SalarymanSimWorld() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [clock, setClock] = useState(realTime);
   const [nearLabel, setNearLabel] = useState("");
+  const [useHint, setUseHint] = useState("");
   const [nearAt, setNearAt] = useState<{ x: number; y: number } | null>(null);
   /** Starting kit: a water bottle in the primary pocket and, from Reception, a 7-day hostel voucher. */
   const [pocketItems, setPocketItems] = useState<{ primary: string | null; secondary: string | null }>(saved?.pockets ?? { primary: "WATER BOTTLE", secondary: null });
@@ -1858,6 +1859,10 @@ function SalarymanSimWorld() {
             const onFront = [PLATE.walkX0, PLATE.walkX1, PLATE.showX0, PLATE.showX1].includes(nb.x);
             const lx = onFront ? nb.x + (nb.x < PLATE.width / 2 ? -12 : 12) : nb.x;
             setNearLabel(nb.label); setNearAt(nb.label ? { x: lx, y: nb.y } : null);
+            // the phone's USE button: the thing you're by, or TALK when someone is within reach
+            let talk = false;
+            if (!nb.label) for (const en of current.entities.values()) { if (en.id !== PLAYER_ID && Math.abs(en.x - playerEntity.x) <= 1.5 && Math.abs(en.y - playerEntity.y) <= 1.5) { talk = true; break; } }
+            setUseHint(nb.label || (talk ? "TALK" : ""));
           }
         }
       },
@@ -3185,7 +3190,7 @@ function SalarymanSimWorld() {
   useEffect(() => {
     const t = window.setInterval(() => {
       const now = Date.now(); const list = hiresRef.current; const l = leaseRef.current; const w = worldRef.current;
-      if (!list.length) return;
+      if (!list.length && !l) return;
       // payroll: on-shift hours, from the bank then cash; a missed payment and they quit
       let changed = false; const keep: Hire[] = [];
       for (const h of list) {
@@ -3199,6 +3204,13 @@ function SalarymanSimWorld() {
           keep.push({ ...h, paidThrough: Math.floor(now / 3_600_000) * 3_600_000 }); changed = true; continue;
         }
         keep.push(h);
+      }
+      // an office with a desk always has its secretary (user, Dec 18: "where's the secretary?"): if your suite has a desk
+      // and no receptionist (a layout built before she came with it), one joins, unless you let her go here
+      if (l && !keep.some((h) => h.slotId === l.slotId && h.role === "RECEPTIONIST") && keep.length < MAX_HIRES && receptionSpot(l.slotId, builtRef.current)) {
+        let letGo = ""; try { letGo = localStorage.getItem("salaryman.recep.letgo") ?? ""; } catch { /* storage blocked */ }
+        const n = letGo === l.slotId ? undefined : ROSTER.find((r) => isOutOfWork(r) && !keep.some((h) => h.rosterId === r.id)) ?? ROSTER.find((r) => /reception|lobby/i.test(r.unitId) && !keep.some((h) => h.rosterId === r.id));
+        if (n) { keep.push({ rosterId: n.id, name: n.name, role: "RECEPTIONIST", wage: askingWage(n), slotId: l.slotId, hiredAt: now, paidThrough: now }); changed = true; flash(`${n.name.toUpperCase()} JOINS AS YOUR RECEPTIONIST · AT YOUR FRONT DESK 8 AM TO 8 PM`); }
       }
       if (changed) setHires(keep);
       // on shift in your suite: the receptionist stands at the front desk, the rest work further in
@@ -3970,7 +3982,7 @@ function SalarymanSimWorld() {
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
-      <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && ((me.fightTicks ?? 0) === 0 ? roll(w, me) || dodge(w, me) : dodge(w, me))) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
+      <SimControls useHint={useHint} onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && ((me.fightTicks ?? 0) === 0 ? roll(w, me) || dodge(w, me) : dodge(w, me))) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {danceScene && (
         <div className="pointer-events-none absolute inset-0 z-30" data-testid="dance-scene">
