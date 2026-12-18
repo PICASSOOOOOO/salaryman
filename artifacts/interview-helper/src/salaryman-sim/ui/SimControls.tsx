@@ -244,9 +244,20 @@ function useFloorGestures(enabled: boolean, h: { jump: () => void; kneel: () => 
     let start: { x: number; y: number; t: number; id: number } | null = null;
     let lastTap: { x: number; y: number; t: number } | null = null;
     let longTimer = 0, guardTimer = 0, guarding = false, consumed = false;
+    // a quick two-finger tap says hello in passing (the same as H): both fingers down and up fast, barely moved
+    const fingers = new Map<number, { x: number; y: number; t: number }>();
+    let pair: { t: number; moved: boolean } | null = null;
     const onUi = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("button, input, [data-testid='sim-joystick'], [data-testid='panel-pockets'], [role='dialog'], .ascii-frame");
     const down = (e: PointerEvent) => {
       if (e.pointerType === "mouse" || onUi(e.target)) return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now() });
+      if (fingers.size === 2) {
+        const first = [...fingers.values()][0];
+        pair = Date.now() - first.t < 220 ? { t: Date.now(), moved: false } : null;
+        window.clearTimeout(longTimer);
+        consumed = true;
+        return;
+      }
       start = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
       consumed = false;
       longTimer = window.setTimeout(() => { consumed = true; ref.current.sneak(); }, 600);
@@ -260,10 +271,17 @@ function useFloorGestures(enabled: boolean, h: { jump: () => void; kneel: () => 
       }
     };
     const move = (e: PointerEvent) => {
+      const f = fingers.get(e.pointerId);
+      if (f && pair && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 14) pair.moved = true;
       if (!start || e.pointerId !== start.id) return;
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) window.clearTimeout(longTimer);
     };
     const up = (e: PointerEvent) => {
+      const had = fingers.delete(e.pointerId);
+      if (had && pair && fingers.size === 0) {
+        if (!pair.moved && Date.now() - pair.t < 300) window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyH", key: "h" }));
+        pair = null;
+      }
       window.clearTimeout(longTimer); window.clearTimeout(guardTimer);
       if (guarding) { guarding = false; ref.current.guard?.(false); }
       if (!start || e.pointerId !== start.id) return;

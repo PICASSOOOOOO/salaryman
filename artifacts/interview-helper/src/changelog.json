@@ -4618,5 +4618,13 @@
     "changes": [
       "SALARYMAN: tired gait late in shifts, weary workers stretch and rub their necks"
     ]
+  },
+  {
+    "version": "v58.7",
+    "date": "2026-12-18",
+    "commitHash": "9ab415fd40aa9cbc42ca27203638517c671d268c",
+    "changes": [
+      "SALARYMAN: people drawn in richer ASCII letters than furniture"
+    ]
   }
 ]
