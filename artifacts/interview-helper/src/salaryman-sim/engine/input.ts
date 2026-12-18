@@ -24,11 +24,13 @@ const RUN = new Set(["ShiftLeft", "ShiftRight"]);
 const SNEAK = new Set(["KeyC"]);
 const KNEEL = new Set(["KeyX", "ControlLeft", "ControlRight"]);
 const KNOCK = new Set(["KeyK"]);
+/** Hold Z to strafe: you keep facing the way you face while you move (user, Dec 18). */
+const STRAFE = new Set(["KeyZ"]);
 
 export function isSimKey(code: string): boolean {
   return (
     UP.has(code) || DOWN.has(code) || LEFT.has(code) || RIGHT.has(code) ||
-    INTERACT.has(code) || TURN_LEFT.has(code) || TURN_RIGHT.has(code) || JUMP.has(code) || RUN.has(code) || SNEAK.has(code) || KNEEL.has(code) || KNOCK.has(code)
+    INTERACT.has(code) || TURN_LEFT.has(code) || TURN_RIGHT.has(code) || JUMP.has(code) || RUN.has(code) || SNEAK.has(code) || KNEEL.has(code) || KNOCK.has(code) || STRAFE.has(code)
   );
 }
 
@@ -52,6 +54,7 @@ export class InputState {
   private turnQueued = 0;
   private stick = { x: 0, y: 0 };
   private runHeld = false;
+  private strafeHeld = false;
   private sneakHeld = false;
   /** Phone: the sneak button stays on until tapped again. */
   private sneakLatched = false;
@@ -71,6 +74,7 @@ export class InputState {
       return;
     }
     if (RUN.has(code)) { this.runHeld = true; return; }
+    if (STRAFE.has(code)) { this.strafeHeld = true; return; }
     if (SNEAK.has(code)) { this.sneakHeld = true; return; }
     if (KNOCK.has(code)) { if (!repeat) this.knockQueued = true; return; }
     if (KNEEL.has(code)) { if (!repeat) this.kneelQueued = true; return; }
@@ -80,6 +84,7 @@ export class InputState {
 
   keyUp(code: string): void {
     if (RUN.has(code)) this.runHeld = false;
+    if (STRAFE.has(code)) this.strafeHeld = false;
     if (SNEAK.has(code)) this.sneakHeld = false;
     this.held.delete(code);
   }
@@ -172,7 +177,7 @@ export class InputState {
       const { dx, dy } = rotateStep(sx, sy, viewQuarter);
       // hold Shift, or push the stick all the way out, to run
       const run = this.runHeld || Math.hypot(this.stick.x, this.stick.y) >= RUN_STICK;
-      intents.push({ type: "move", entityId, dx, dy, run, sneak: this.sneakHeld || this.sneakLatched });
+      intents.push({ type: "move", entityId, dx, dy, run, sneak: this.sneakHeld || this.sneakLatched, strafe: this.strafeHeld });
     }
     return intents;
   }

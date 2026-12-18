@@ -104,6 +104,10 @@ export type Entity = {
   moveCooldown: number;
   /** True while a move intent was held on the previous tick (key-repeat edge). */
   wasMoving: boolean;
+  /** The last step's direction, for braking from a run and for vaulting. */
+  lastDir?: { dx: number; dy: number };
+  /** Rolling: a quick tuck along the ground (counts down in ticks). */
+  rollTicks?: number;
   /** True while the last move was a run: faster steps, and it costs stamina twice as fast. */
   running: boolean;
   /** True while the last move was a sneak: slow, quiet steps (stealth). */
@@ -193,7 +197,7 @@ export type World = {
  * stream can come from the keyboard, a replay, a bot, or the network.
  */
 export type Intent =
-  | { type: "move"; entityId: string; dx: -1 | 0 | 1; dy: -1 | 0 | 1; run?: boolean; sneak?: boolean }
+  | { type: "move"; entityId: string; dx: -1 | 0 | 1; dy: -1 | 0 | 1; run?: boolean; sneak?: boolean; strafe?: boolean }
   | { type: "interact"; entityId: string }
   | { type: "jump"; entityId: string }
   | { type: "kneel"; entityId: string }
@@ -208,7 +212,10 @@ export type SimEvent =
   | { type: "interacted"; entityId: string; targetId: string; targetKind: "prop" | "npc" }
   | { type: "door-toggled"; propId: string; open: boolean }
   | { type: "door-denied"; propId: string; entityId: string; method: "passcode" | "keycard" | "fingerprint" }
-  | { type: "knocked"; entityId: string; target: "door" | "npc" | "none"; targetId?: string };
+  | { type: "knocked"; entityId: string; target: "door" | "npc" | "none"; targetId?: string }
+  | { type: "braked"; entityId: string }
+  | { type: "vaulted"; entityId: string }
+  | { type: "rolled"; entityId: string };
 
 export type TowerBusinessType = "shop" | "service" | "office";
 export type TowerFloorId = `${number}`;

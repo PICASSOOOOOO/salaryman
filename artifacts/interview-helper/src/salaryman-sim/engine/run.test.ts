@@ -179,3 +179,34 @@ describe("automatic and locked doors", () => {
     expect(mayPass(door, { ...p, id: "someone-else" })).toBe(true);
   });
 });
+
+describe("athletics (Dec 18)", () => {
+  const fresh = () => { const w = createWorld(loadLobbyFloor()); const p = w.entities.get("player-local")!; p.x = 20; p.y = 75; return { w, p }; };
+  it("steps at an even rhythm: the gap after the first step equals the stride", () => {
+    const { w, p } = fresh();
+    const at: number[] = [];
+    let y = p.y;
+    for (let i = 0; i < 80; i++) { step(w, [{ type: "move", entityId: "player-local", dx: 0, dy: -1 }]); if (p.y !== y) { at.push(i); y = p.y; } }
+    expect(at.length).toBeGreaterThanOrEqual(3);
+    expect(Math.abs((at[1] - at[0]) - (at[2] - at[1]))).toBeLessThanOrEqual(1);
+  });
+  it("strafing keeps the facing, and letting go mid-run slides one more tile", () => {
+    const { w, p } = fresh();
+    p.facing = "e";
+    for (let i = 0; i < 30; i++) step(w, [{ type: "move", entityId: "player-local", dx: 0, dy: -1, strafe: true }]);
+    expect(p.facing).toBe("e");
+    for (let i = 0; i < 30; i++) step(w, [{ type: "move", entityId: "player-local", dx: 0, dy: -1, run: true }]);
+    const y = p.y;
+    const ev = step(w, []);
+    expect(p.y).toBe(y - 1);
+    expect(ev.some((e) => e.type === "braked")).toBe(true);
+  });
+  it("a roll carries you two tiles", async () => {
+    const { roll } = await import("./sim");
+    const { w, p } = fresh();
+    p.facing = "n";
+    const y = p.y;
+    expect(roll(w, p)).toBe(true);
+    expect(p.y).toBe(y - 2);
+  });
+});

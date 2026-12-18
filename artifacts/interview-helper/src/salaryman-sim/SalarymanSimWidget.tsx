@@ -5,7 +5,7 @@ import { challengeBonus, challengeFor, difficultyFor, needsChallenge, type Chall
 import { TerminalChallenge } from "./ui/TerminalChallenge";
 import { TIP_FIAT, toruDance, whereToru } from "./data/toru";
 import { SHADOW_TOWER } from "./data/shadow-tower";
-import { JUMP_TICKS, STEP_SECONDS, step } from "./engine/sim";
+import { JUMP_TICKS, STEP_SECONDS, roll, step } from "./engine/sim";
 import { findPath, npcMovementIntents } from "./engine/nav";
 import { InputState, isSimKey } from "./engine/input";
 import { createLoop } from "./engine/loop";
@@ -1449,6 +1449,7 @@ function SalarymanSimWorld() {
         }
         for (const ev of events) {
           if (ev.type === "door-toggled" && ev.open) sfx.door();
+          if (ev.type === "vaulted" && ev.entityId === PLAYER_ID) sfx.click();
           if (ev.type === "door-denied") { sfx.deny(); flash(ev.method === "keycard" ? "LOCKED · KEYCARD NEEDED" : ev.method === "fingerprint" ? "LOCKED · FINGERPRINT NOT RECOGNISED" : "LOCKED · PASSCODE NEEDED"); }
         }
         const knocked = events.find((event) => event.type === "knocked" && event.entityId === PLAYER_ID);
@@ -2962,7 +2963,8 @@ function SalarymanSimWorld() {
       // V: sidestep (blows miss for a moment); costs a little breath
       if (e.code === "KeyV" && !e.repeat) {
         const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
-        if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); }
+        // out of a fight V is a dodge roll (user, Dec 18: athletics); in a fight it stays the quick sidestep
+        if (w && me && staminaRef.current >= 0.08 && ((me.fightTicks ?? 0) === 0 ? roll(w, me) || dodge(w, me) : dodge(w, me))) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); }
       }
       if (e.code === "KeyB") guardRef.current = true;
     };
@@ -3654,7 +3656,7 @@ function SalarymanSimWorld() {
           ownSign={ownSignAt}
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling || (player.rollTicks ?? 0) > 0 ? "kneel" : player.pose, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={remotes.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name }))] : (snapshot?.npcs ?? [])}
           props={propFixtures}
           onZoomChange={setZoom}
@@ -3819,7 +3821,7 @@ function SalarymanSimWorld() {
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
-      <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
+      <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && ((me.fightTicks ?? 0) === 0 ? roll(w, me) || dodge(w, me) : dodge(w, me))) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {danceScene && (
         <div className="pointer-events-none absolute inset-0 z-30" data-testid="dance-scene">

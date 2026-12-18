@@ -16,6 +16,34 @@ export const JUMP_TICKS = 30;
 /** A knock is three raps. */
 export const KNOCK_TICKS = 36;
 
+const dirOf = (f: Facing): [number, number] => (f === "n" ? [0, -1] : f === "s" ? [0, 1] : f === "e" ? [1, 0] : [-1, 0]);
+/** Low things you can vault: seats, tables, benches, crates, bins, plants. Never walls, doors, counters or machines. */
+const LOW = /^(chair|stool|bench|sofa|table|coffee|crate|bin|plant|rug|bedroll|desk)/;
+function vault(world: World, e: Entity): boolean {
+  const [dx, dy] = e.lastDir && e.wasMoving ? [e.lastDir.dx, e.lastDir.dy] : dirOf(e.facing);
+  const ox = e.x + dx, oy = e.y + dy, lx = e.x + dx * 2, ly = e.y + dy * 2;
+  if (isWorldWalkable(world, ox, oy, e.id) || !isWorldWalkable(world, lx, ly, e.id)) return false;
+  let low = false;
+  for (const p of world.props.values()) {
+    if (p.x !== ox || p.y !== oy || !p.solid) continue;
+    if (!LOW.test(p.sprite) || p.interaction === "door") return false;
+    low = true;
+  }
+  if (!low) return false;
+  e.x = lx; e.y = ly;
+  return true;
+}
+/** A dodge roll (user, Dec 18): a quick tuck two tiles the way you are moving or facing. False when there is no room. */
+export function roll(world: World, e: Entity): boolean {
+  if ((e.rollTicks ?? 0) > 0 || e.pose === "sit") return false;
+  const [dx, dy] = e.lastDir && e.wasMoving ? [e.lastDir.dx, e.lastDir.dy] : dirOf(e.facing);
+  let n = 0;
+  for (let k = 0; k < 2; k += 1) { if (!isWorldWalkable(world, e.x + dx, e.y + dy, e.id)) break; e.x += dx; e.y += dy; n += 1; }
+  if (!n) return false;
+  e.rollTicks = 24; e.kneeling = false; e.dodgeTicks = Math.max(e.dodgeTicks ?? 0, 18);
+  return true;
+}
+
 function faceToward(dx: number, dy: number, current: Facing): Facing {
   if (dy < 0) return "n";
   if (dy > 0) return "s";
@@ -203,19 +231,23 @@ function autoDoors(world: World, events: SimEvent[]): void {
 
 export function step(world: World, intents: readonly Intent[]): SimEvent[] {
   const events: SimEvent[] = [];
-  const moving = new Map<string, { dx: number; dy: number; run: boolean; sneak: boolean }>();
+  const moving = new Map<string, { dx: number; dy: number; run: boolean; sneak: boolean; strafe?: boolean }>();
 
   for (const intent of intents) {
     const entity = world.entities.get(intent.entityId);
     if (!entity) continue;
     if (intent.type === "move") {
-      if (intent.dx || intent.dy) moving.set(entity.id, { dx: intent.dx, dy: intent.dy, run: intent.run === true && intent.sneak !== true, sneak: intent.sneak === true });
+      if (intent.dx || intent.dy) moving.set(entity.id, { dx: intent.dx, dy: intent.dy, run: intent.run === true && intent.sneak !== true, sneak: intent.sneak === true, strafe: intent.strafe === true });
     } else if (intent.type === "knock") {
       knock(world, entity, events);
     } else if (intent.type === "kneel") {
       if (entity.pose !== "sit") entity.kneeling = !entity.kneeling;
     } else if (intent.type === "jump") {
-      if (entity.pose !== "sit" && entity.jumpTicks === 0) { entity.jumpTicks = JUMP_TICKS; entity.kneeling = false; }
+      if (entity.pose !== "sit" && entity.jumpTicks === 0) {
+        entity.jumpTicks = JUMP_TICKS; entity.kneeling = false;
+        // a vault (user, Dec 18: athletics): jumping at something low (a chair, a table, a bench, a crate) carries you over it
+        if (vault(world, entity)) events.push({ type: "vaulted", entityId: entity.id });
+      }
     } else if (intent.type === "interact") {
       if (entity.pose === "sit") {
         standUp(entity, events);
@@ -233,8 +265,14 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     if (entity.knockTicks > 0) entity.knockTicks -= 1;
     if ((entity.fightTicks ?? 0) > 0) entity.fightTicks = (entity.fightTicks ?? 0) - 1;
     if ((entity.punchTicks ?? 0) > 0) entity.punchTicks = (entity.punchTicks ?? 0) - 1;
+    if ((entity.rollTicks ?? 0) > 0) entity.rollTicks = (entity.rollTicks ?? 0) - 1;
     const move = moving.get(entity.id);
     if (!move) {
+      // braking (user, Dec 18): let go mid-run and you slide one more tile before you stop
+      if (entity.wasMoving && entity.running && entity.lastDir && entity.kind === "player" && tryStep(world, entity, entity.lastDir.dx, entity.lastDir.dy)) {
+        events.push({ type: "moved", entityId: entity.id, x: entity.x, y: entity.y });
+        events.push({ type: "braked", entityId: entity.id });
+      }
       entity.wasMoving = false;
       entity.running = false;
       entity.sneaking = false;
@@ -245,11 +283,15 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
     const firstPress = !entity.wasMoving;
     entity.wasMoving = true;
     if (!firstPress && entity.moveCooldown > 0) continue;
-    entity.facing = faceToward(move.dx, move.dy, entity.facing);
+    // strafing keeps your facing (hold Z)
+    if (!move.strafe) entity.facing = faceToward(move.dx, move.dy, entity.facing);
     entity.running = move.run && entity.pose !== "sit";
     entity.kneeling = false;
     entity.sneaking = move.sneak && entity.pose !== "sit";
-    entity.moveCooldown = firstPress ? MOVE_FIRST_REPEAT : (entity.running ? MOVE_REPEAT_RUN : entity.sneaking ? MOVE_REPEAT_SNEAK : MOVE_REPEAT * (entity.pace ?? 1)) * (move.dx && move.dy ? 1.35 : 1);
+    // an even rhythm (user, Dec 18: "walking is glitchy, not smooth"): the first step goes at once and every step after,
+    // the first repeat included, waits the same stride, so the body glides at one speed instead of lurching
+    const stride = (entity.running ? MOVE_REPEAT_RUN : entity.sneaking ? MOVE_REPEAT_SNEAK : MOVE_REPEAT * (entity.pace ?? 1)) * (move.dx && move.dy ? 1.35 : 1) * (move.strafe ? 1.15 : 1);
+    entity.moveCooldown = firstPress ? Math.max(MOVE_FIRST_REPEAT, stride) : stride;
 
     if (entity.pose === "sit") {
       // Any direction gets you out of the chair; the next step walks.
@@ -257,6 +299,7 @@ export function step(world: World, intents: readonly Intent[]): SimEvent[] {
       continue;
     }
     if (tryStep(world, entity, move.dx, move.dy)) {
+      entity.lastDir = { dx: move.dx, dy: move.dy };
       entity.activity = "walking";
       events.push({ type: "moved", entityId: entity.id, x: entity.x, y: entity.y });
     } else {

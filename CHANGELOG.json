@@ -4353,5 +4353,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v55.4",
+    "date": "2026-12-18",
+    "commitHash": "702bc38f3169bdc3c36d8992118a10eb5210dff4",
+    "changes": [
+      "SALARYMAN: stations, tapes, CDs and devices of different quality; stereo system"
+    ]
   }
 ]
