@@ -97,7 +97,7 @@ import { CustomizeBar } from "./ui/CustomizeBar";
 import { SuiteSettings } from "./ui/SuiteSettings";
 import { SuiteDoor } from "./ui/SuiteDoor";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
-import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, frontDesk, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, frontDesk, gearPlan, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -1631,6 +1631,7 @@ function SalarymanSimWorld() {
               const slotId = m ? m[1] : lm ? `01-${String(Number(lm[1]) + 1).padStart(2, "0")}` : null;
               const held = slotId ? othersHeld.get(slotId) : undefined;
               if (held) { setDoorSuite(held); sfx.click(); }
+              else if (slotId && leaseRef.current?.slotId === slotId && insideOwnSuite()) openSuiteSettings();
               else if (slotId) setPanel({ type: "forrent", title: leaseRef.current?.slotId === slotId ? `YOUR SUITE · ${slotId}` : `FOR RENT · SUITE ${slotId}`, slotId });
               else flash("ASK AT SHADOW SPACE");
             } else if (target?.interaction === "directory") {
@@ -2936,7 +2937,7 @@ function SalarymanSimWorld() {
   }, []);
 
   /** Your own pieces that belong on this floor: only the floor of the suite you hold. */
-  const placeAt = useCallback((type: string, x: number, y: number) => {
+  const placeAt = useCallback((type: string, x: number, y: number, quiet = false) => {
     const l = leaseRef.current;
     const world = worldRef.current;
     const me = world?.entities.get(PLAYER_ID);
@@ -2956,6 +2957,7 @@ function SalarymanSimWorld() {
     setCashFiat((v) => v - res.fromCash);
     setBankFiat((v) => v - res.fromBank);
     if (inStore > 0) setWarehouse((w) => takeOut(w, type as PieceType) ?? w);
+    if (quiet) return;
     sfx.coin();
     flash(inStore > 0 ? `${type.toUpperCase()} ON ITS WAY UP FROM THE WAREHOUSE · A CREW IS COMING` : `${type.toUpperCase()} ORDERED · A CREW IS COMING`);
   }, [floorId, flash]);
@@ -3017,7 +3019,7 @@ function SalarymanSimWorld() {
         if (!here) { w.entities.delete(id); return; }
         const existing = w.entities.get(id);
         // the receptionist works the front desk like a real office: seated at her terminal, facing the door
-        const atDesk = h.role === "RECEPTIONIST" && fd && builtRef.current.some((b) => b.type === "desk" && b.x === fd.desk.x && b.y === fd.desk.y);
+        const atDesk = h.role === "RECEPTIONIST" && fd && builtRef.current.some((b) => (b.type === "desk" || b.type === "deskterm") && b.x === fd.desk.x && b.y === fd.desk.y);
         if (existing) { if (atDesk && existing.x === fd!.chair.x && existing.y === fd!.chair.y) { existing.pose = "sit"; existing.activity = "working"; existing.facing = fd!.facing; } return; }
         const spot = atDesk ? fd!.chair : h.role === "RECEPTIONIST" ? f.at(f.aisle + 2 * side, 3) : f.at(f.aisle - (2 + i) * side, Math.min(f.D - 2, 5 + i));
         const s0 = atDesk ? spot : nearestWalkable(w, spot.x, spot.y, 3) ?? spot;
@@ -3080,6 +3082,41 @@ function SalarymanSimWorld() {
     sfx.coin();
     flash(q.pieces.length ? `${planById(planId)?.name} ORDERED · B1 CONSTRUCTION IS ON IT · ABOUT ${q.hours}H` : "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE");
   }, [flash]);
+  // gear from the B1 warehouse into the plan's gear spots (user, Dec 18: "buy it at the store, it goes to the warehouse,
+  // and when I come back to the office I can have it placed"); terminals go onto bare desks
+  const placeGear = useCallback(() => {
+    const l = leaseRef.current; const world = worldRef.current;
+    if (!l || !world) return;
+    const g = gearPlan(l.slotId, builtRef.current, warehouseRef.current);
+    if (g.upgrade.length) {
+      let wh = warehouseRef.current;
+      setBuilt((v) => v.map((p) => {
+        if (p.type !== "desk" || !g.upgrade.some((u) => u.x === p.x && u.y === p.y)) return p;
+        wh = takeOut(wh, "terminal") ?? wh;
+        const np = { ...p, type: "deskterm" as PieceType };
+        const prop = pieceToProp(np); if (prop) world.props.set(prop.id, prop);
+        return np;
+      }));
+      setWarehouse(wh);
+    }
+    for (const p of g.place) placeAt(p.type, p.x, p.y, true);
+    sfx.coin();
+    flash(`${g.place.length + g.upgrade.length} PIECES ON THEIR WAY UP FROM B1 · A CREW IS COMING${g.upgrade.length ? ` · ${g.upgrade.length} TERMINALS INSTALLED` : ""}`);
+    setSuiteOpen(false);
+  }, [placeAt, flash]);
+  // back at the office with gear waiting: say so once a visit
+  const gearToldRef = useRef(false);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const inside = insideOwnSuite();
+      if (!inside) { gearToldRef.current = false; return; }
+      if (gearToldRef.current) return;
+      gearToldRef.current = true;
+      const n = Object.values(warehouseRef.current).reduce((a: number, b) => a + (b ?? 0), 0);
+      if (n > 0) flash(`${n} PIECE${n === 1 ? "" : "S"} WAITING IN THE B1 WAREHOUSE · YOUR DOOR SIGN (INSIDE) OR TERMINAL LINK > SUITE SETTINGS TO PLACE ${n === 1 ? "IT" : "THEM"}`);
+    }, 2500);
+    return () => window.clearInterval(t);
+  }, [floorId, flash]); // eslint-disable-line react-hooks/exhaustive-deps
   // the crew's progress, on the real clock: pieces go up one by one; crates mark what is still to come
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -3602,12 +3639,13 @@ function SalarymanSimWorld() {
         if (!inside && !customize) return null;
         // never over an open panel, conversation or menu (user, Dec 18: "collision")
         if (!customize && (panel || suiteOpen || doorSuite || menuOpen)) return null;
-        if (!customize) return <button type="button" data-testid="button-suite-settings" onClick={openSuiteSettings} className="pointer-events-auto absolute bottom-36 left-1/2 z-20 -translate-x-1/2 px-3 py-1.5 font-mono text-[11px] tracking-[0.25em]" style={{ background: "#05060a", color: "#ffb347", border: "1px solid #6b5433" }}>⚙ SUITE</button>;
+        // no floating button (user, Dec 18: "tucked in somewhere more"): settings open from the door sign inside, or TERMINAL LINK
+        if (!customize) return null;
         return <CustomizeBar open={!!customize} tool={customize?.tool ?? null} warehouse={warehouse} onOpen={() => { setCustomize({ tool: null }); sfx.click(); }} onTool={(t) => setCustomize({ tool: t })} onClose={() => setCustomize(null)} />;
       })()}
       {doorSuite && <SuiteDoor suite={doorSuite} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
       {suiteOpen && lease && <SuiteSettings slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
-        card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} onBuild={startPlan}
+        card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} onBuild={startPlan}
         onPullTeam={async () => {
           // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")
           const e = employments.find((x) => x.orgName.toUpperCase() === (lease.name ?? "").toUpperCase()) ?? employments[0];

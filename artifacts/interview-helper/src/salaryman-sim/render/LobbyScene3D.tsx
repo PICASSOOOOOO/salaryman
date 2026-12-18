@@ -586,6 +586,25 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     for (const z of [-3.6, 2.6]) for (const x of [-1.45, 1.45]) { const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 12), mat(0x151515)); wheel.rotation.z = Math.PI / 2; wheel.position.set(x, 0.5, z); g.add(wheel); }
     for (const x of [-1.1, 1.1]) { const lamp = box(0.35, 0.2, 0.05, mat(0x000000, 0xff3a2a, 2.5)); lamp.position.set(x, 0.9, 4.72); g.add(lamp); }
     for (const x of [-1.0, 1.0]) { const head = box(0.4, 0.25, 0.05, mat(0x000000, 0xfff0c0, 2.5)); head.position.set(x, 1.0, -4.82); g.add(head); }
+  } else if (k === "safe") {
+    // a floor safe: heavy steel box, a brass dial and handle
+    const body = box(1.0, 1.1, 0.9, mat(0x3a3f46)); body.position.y = 0.55; g.add(body);
+    const door = box(0.8, 0.9, 0.04, mat(0x2a2e34)); door.position.set(0, 0.55, 0.46); g.add(door);
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 14), mat(0xc8a24a, 0x3a2a08, 0.4)); dial.rotation.x = Math.PI / 2; dial.position.set(-0.15, 0.62, 0.5); g.add(dial);
+    const handle = box(0.06, 0.28, 0.06, mat(0xc8a24a)); handle.position.set(0.22, 0.55, 0.5); g.add(handle);
+  } else if (k === "lockers") {
+    // a bank of three tall steel lockers with vents and handles
+    for (let i = 0; i < 3; i++) {
+      const lk = box(0.32, 2.0, 0.7, mat(i % 2 ? 0x4a6a7a : 0x557888)); lk.position.set(-0.34 + i * 0.34, 1.0, 0); g.add(lk);
+      for (let v = 0; v < 3; v++) { const slot = box(0.2, 0.025, 0.02, mat(0x1a2228)); slot.position.set(-0.34 + i * 0.34, 1.75 - v * 0.06, 0.36); g.add(slot); }
+      const h = box(0.04, 0.16, 0.04, mat(0xb0b8c0)); h.position.set(-0.34 + i * 0.34 + 0.09, 1.0, 0.37); g.add(h);
+    }
+  } else if (k === "closet") {
+    // a tall wood wardrobe, two doors and brass knobs
+    const body = box(1.1, 2.1, 0.7, mat(0x6a4a2c)); body.position.y = 1.05; g.add(body);
+    const seam = box(0.02, 1.9, 0.02, mat(0x2a1a0c)); seam.position.set(0, 1.05, 0.36); g.add(seam);
+    for (const x of [-0.08, 0.08]) { const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mat(0xd0a850)); knob.position.set(x, 1.05, 0.38); g.add(knob); }
+    const crown = box(1.2, 0.08, 0.76, mat(0x4a321c)); crown.position.y = 2.12; g.add(crown);
   } else if (k === "crate") {
     const c = box(1.2, 1.0, 1.2, mat(0x8a6a42)); c.position.y = 0.5; g.add(c);
     for (const y of [0.15, 0.85]) { const band = box(1.22, 0.08, 1.22, mat(0x5a4228)); band.position.y = y; g.add(band); }

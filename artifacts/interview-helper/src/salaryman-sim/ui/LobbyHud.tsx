@@ -643,7 +643,7 @@ export function LobbyHud({
                   <div className="space-y-2">
                     <p className="text-xs">{suiteLabel}</p>
                     <div className="flex items-center gap-2 text-[11px] text-[#e8cfa0]">{ownLogoImage && <img src={ownLogoImage} alt="" className="h-8 w-8 object-cover" />}<span>{(ownSuiteName ?? "YOUR SUITE").toUpperCase()}</span></div>
-                    <p className="text-[11px] text-[#a8864f]">YOUR SUITE'S SETTINGS ARE PRIVATE · STEP INSIDE AND TAP ⚙ SUITE</p>
+                    <p className="text-[11px] text-[#a8864f]">YOUR SUITE'S SETTINGS ARE PRIVATE · STEP INSIDE AND USE THIS SIGN, OR TERMINAL LINK › SUITE SETTINGS</p>
                   </div>
                 ) : !s ? <p className="text-xs">{suiteLabel ? `YOU ALREADY HOLD ${suiteLabel}` : "THIS SUITE IS TAKEN"}</p> : (
                   <>

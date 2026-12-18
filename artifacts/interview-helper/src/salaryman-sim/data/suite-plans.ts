@@ -173,3 +173,64 @@ export function frontDesk(slotId: string) {
   const side = f.aisle > f.U / 2 ? -1 : 1;
   return { desk: f.at(f.aisle + 2 * side, 2), chair: f.at(f.aisle + 2 * side, 3), facing: f.face };
 }
+
+/**
+ * Gear spots (user, Dec 18: "additional furniture needs a set layout for that, like bonus furniture; equipment, optional
+ * gear"). Every plan keeps places for gear bought at the shops: a cash machine and a VEND KING by the door, a TV where
+ * people sit, a safe in the back corner, lockers and a closet along the back wall, coolers, and a terminal on every
+ * desk. What waits in the B1 warehouse goes into the free spots when you tell the crew to place it.
+ */
+export const GEAR_TYPES = ["terminal", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "plant", "lamp", "sofa", "chair", "table", "desk"] as const;
+export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partial<Record<PieceType, Array<{ x: number; y: number }>>> {
+  const f = suiteFrame(slotId);
+  if (!f) return {};
+  const { U, D, aisle } = f;
+  const side = aisle > U / 2 ? -1 : 1;
+  const near = side > 0 ? 0 : U - 1; // the door-side wall away from the roomier side
+  const far = side > 0 ? U - 1 : 0;
+  const taken = new Set(occupied);
+  const free = (u: number, v: number) => {
+    if (u < 0 || u >= U || v < 0 || v >= D || Math.abs(u - aisle) <= 1) return null;
+    const p = f.at(u, v);
+    return taken.has(`${p.x},${p.y}`) ? null : p;
+  };
+  const list = (cands: Array<[number, number]>) => cands.map(([u, v]) => free(u, v)).filter((p): p is { x: number; y: number } => !!p);
+  const range = (a: number, b: number) => { const o: number[] = []; for (let i = a; a <= b ? i <= b : i >= b; i += a <= b ? 1 : -1) o.push(i); return o; };
+  return {
+    atm: list([[aisle - 3 * side, 0], [aisle + 3 * side, 0], [aisle - 4 * side, 0]]),
+    vending: list([[aisle - 5 * side, 0], [aisle + 5 * side, 0], [aisle - 6 * side, 0]]),
+    tv: list([[far, Math.floor(D / 2)], [near, Math.floor(D / 2)], [far, 1]]),
+    safe: list([[far, D - 1], [near, D - 1], [far, D - 2]]),
+    locker: list(range(2, Math.min(U - 3, 9)).map((u) => [side > 0 ? u : U - 1 - u, D - 1] as [number, number])),
+    closet: list([[near, D - 2], [near, D - 3], [far, D - 3]]),
+    cooler: list([[near, 1], [far, 2], [near, Math.floor(D / 2)]]),
+    radio: list([[far, 3], [near, 3]]),
+    plant: list([[near, 0], [far, 0], [near, D - 1], [far, D - 1], ...range(1, U - 2).filter((u) => u % 6 === 0).map((u) => [u, D - 1] as [number, number])]),
+    lamp: list([[near, 2], [far, 4], [near, D - 4]]),
+    sofa: list(range(3, D - 3).filter((v) => v % 3 === 0).map((v) => [near, v] as [number, number])),
+    table: list(range(3, D - 3).filter((v) => v % 3 === 0).map((v) => [near + side, v] as [number, number])),
+    chair: list(range(4, D - 4).map((v) => [near + 2 * side, v] as [number, number])),
+    desk: list(range(5, D - 4).filter((v) => v % 3 === 2).map((v) => [near + 3 * side, v] as [number, number])),
+  };
+}
+
+/** What the crew will put where: each warehouse piece into the next free spot for its kind; terminals onto bare desks. */
+export function gearPlan(slotId: string, built: ReadonlyArray<{ type: string; x: number; y: number }>, warehouse: Partial<Record<string, number>>) {
+  const occupied = new Set(built.map((p) => `${p.x},${p.y}`));
+  const spots = gearSpots(slotId, occupied);
+  const place: PlannedPiece[] = [];
+  const upgrade: Array<{ x: number; y: number }> = [];
+  let terminals = warehouse.terminal ?? 0;
+  for (const d of built) if (terminals > 0 && d.type === "desk") { upgrade.push({ x: d.x, y: d.y }); terminals--; }
+  for (const t of GEAR_TYPES) {
+    if (t === "terminal") continue;
+    let n = warehouse[t] ?? 0;
+    for (const p of spots[t] ?? []) {
+      if (n <= 0) break;
+      const k = `${p.x},${p.y}`;
+      if (occupied.has(k)) continue;
+      occupied.add(k); place.push({ type: t, ...p }); n--;
+    }
+  }
+  return { place, upgrade, leftover: Object.entries(warehouse).reduce((s, [t, n]) => s + (n ?? 0), 0) - place.length - upgrade.length };
+}

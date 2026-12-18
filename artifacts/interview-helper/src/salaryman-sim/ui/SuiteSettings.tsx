@@ -1,18 +1,19 @@
-import { useState } from "react";
-import { PLANS, planById, planPieces, planQuote, suiteFrame, type PlanId, type PlanJob, type PlanOptions, type SuiteTemplate } from "../data/suite-plans";
+import React, { useState } from "react";
+import { gearPlan, PLANS, planById, planPieces, planQuote, suiteFrame, type PlanId, type PlanJob, type PlanOptions, type SuiteTemplate } from "../data/suite-plans";
 import { AsciiFrame } from "./AsciiFrame";
 import type { SuiteCard } from "../data/shared-suites";
+import { catalogItem } from "../data/build";
 
 /**
  * SUITE SETTINGS (user, Dec 18): everything about one suite you hold, private, opened only from inside the suite (the ⚙
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onHand, onClose }: {
+export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onHand, onClose }: {
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
   card?: SuiteCard; onCard: (c: SuiteCard) => void;
-  onBuild: (plan: PlanId, opts: PlanOptions) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
+  onBuild: (plan: PlanId, opts: PlanOptions) => void; built: ReadonlyArray<{ type: string; x: number; y: number }>; onPlaceGear: () => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
   onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onHand: () => void; onClose: () => void;
 }) {
   const amber = "#ffb347";
@@ -37,6 +38,25 @@ export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, busines
             </div>
           ) : <PlanPicker slotId={slotId} warehouse={warehouse} onBuild={onBuild} onPullTeam={onPullTeam} />}
           <button type="button" className={btn} style={dark} data-testid="button-suite-hand" onClick={onHand}>FINE-TUNE BY HAND</button>
+
+          <div className={head}>YOUR GEAR · B1 WAREHOUSE</div>
+          {(() => {
+            const waiting = Object.entries(warehouse).filter(([, n]) => (n ?? 0) > 0);
+            const g = gearPlan(slotId, built, warehouse);
+            return (
+              <div className="space-y-1" data-testid="section-gear">
+                {waiting.length ? <p className="text-[11px] text-[#e8cfa0]">{waiting.map(([t, n]) => `${(catalogItem(t)?.label ?? t.toUpperCase())} ×${n}`).join(" · ")}</p>
+                  : <p className="text-[10px] text-[#a8864f]">NOTHING WAITING. BUY GEAR AT HAUS NOIR (FURNITURE, CLOSETS, LOCKERS, COOLERS), VOLTAGE ALLEY (TERMINALS, TVS, VEND KING, CASH MACHINES) OR IRONCLAD TOOLWORKS (SAFES); IT SHIPS TO THE B1 WAREHOUSE AND WAITS FOR YOU HERE.</p>}
+                {(g.place.length > 0 || g.upgrade.length > 0) && (
+                  <>
+                    <AsciiPlan slotId={slotId} pieces={[...built.filter((b) => !g.upgrade.some((u) => u.x === b.x && u.y === b.y))]} extra={[...g.place, ...g.upgrade.map((u) => ({ type: "deskterm", ...u }))]} />
+                    <p className="text-[10px] text-[#5ae8ff]">GLOWING: WHERE THE CREW PUTS IT{g.leftover > 0 ? ` · ${g.leftover} STAY IN THE WAREHOUSE (NO ROOM)` : ""}</p>
+                    <button type="button" className={btn} style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-place-gear" onClick={onPlaceGear}>PLACE MY GEAR</button>
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
           <div className={head}>BUSINESS OVER THE DOOR</div>
           {businesses.length ? businesses.map((b) => (
@@ -99,23 +119,50 @@ export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, busines
   );
 }
 
-const PIECE_COLOR: Record<string, string> = { wall: "#c9b48a", door: "#35ff6a", desk: "#ffb347", chair: "#a8864f", sofa: "#d65a7a", table: "#8a6a3a", lamp: "#ffe27a", cooler: "#5ad6ff", plant: "#5fd068", radio: "#c77dff" };
-
-/** A small drawing of a plan in this suite, seen from above with the door marked (user, Dec 18: "pictures of the floor layouts"). */
-export function PlanPicture({ slotId, plan, opts }: { slotId: string; plan: PlanId; opts: PlanOptions }) {
+// the plan as true ASCII (user, Dec 18: "make this artwork true ASCII, it looks like just an overlay"): one character
+// per tile, the walls drawn with box lines, the door left open, every piece its own glyph and colour
+const GLYPH: Record<string, [string, string]> = {
+  wall: ["▓", "#c9b48a"], door: ["▒", "#35ff6a"], desk: ["Π", "#ffb347"], deskterm: ["▣", "#7dff9a"], terminal: ["▣", "#7dff9a"],
+  chair: ["h", "#c8965a"], sofa: ["Ш", "#ff6f91"], table: ["#", "#b08a52"], lamp: ["¤", "#ffe27a"], cooler: ["Ü", "#5ad6ff"],
+  plant: ["♣", "#5fd068"], radio: ["♪", "#c77dff"], tv: ["▤", "#6ab8ff"], atm: ["$", "#ffd700"], vending: ["V", "#ff5f5f"],
+  safe: ["■", "#9aa4b0"], locker: ["‖", "#6aa8c0"], closet: ["Ũ", "#a8784a"],
+};
+export function AsciiPlan({ slotId, pieces, extra = [] }: { slotId: string; pieces: ReadonlyArray<{ type: string; x: number; y: number }>; extra?: ReadonlyArray<{ type: string; x: number; y: number }> }) {
   const f = suiteFrame(slotId);
   if (!f) return null;
   const { rect } = f;
   const w = rect.x1 - rect.x0 + 1, h = rect.y1 - rect.y0 + 1;
   const door = f.at(f.aisle, -1);
-  const pieces = planPieces(slotId, plan, opts);
+  const cell = new Map<string, { ch: string; c: string; glow?: boolean }>();
+  for (const p of pieces) { const g = GLYPH[p.type]; if (g) cell.set(`${p.x},${p.y}`, { ch: g[0], c: g[1] }); }
+  for (const p of extra) { const g = GLYPH[p.type]; if (g) cell.set(`${p.x},${p.y}`, { ch: g[0], c: "#5ae8ff", glow: true }); }
+  const rows: React.ReactNode[] = [];
+  for (let y = rect.y0 - 1; y <= rect.y1 + 1; y++) {
+    const line: React.ReactNode[] = [];
+    for (let x = rect.x0 - 1; x <= rect.x1 + 1; x++) {
+      const edgeX = x === rect.x0 - 1 || x === rect.x1 + 1, edgeY = y === rect.y0 - 1 || y === rect.y1 + 1;
+      let ch = "·", c = "#2c2a26", glow = false;
+      if (edgeX || edgeY) {
+        const isDoor = Math.abs(x - door.x) <= 1 && Math.abs(y - door.y) <= 1 && (door.x === x || door.y === y);
+        ch = isDoor ? "░" : edgeX && edgeY ? (y < rect.y0 ? (x < rect.x0 ? "╔" : "╗") : (x < rect.x0 ? "╚" : "╝")) : edgeX ? "║" : "═";
+        c = isDoor ? "#35ff6a" : "#a8864f";
+      } else {
+        const k = cell.get(`${x},${y}`);
+        if (k) { ch = k.ch; c = k.c; glow = !!k.glow; }
+        else if ((x * 7 + y * 13) % 5 === 0) { ch = "."; c = "#3a352c"; }
+      }
+      line.push(<span key={x} style={{ color: c, textShadow: glow ? `0 0 6px ${c}` : c !== "#2c2a26" && c !== "#3a352c" && c !== "#a8864f" ? `0 0 3px ${c}88` : undefined }}>{ch}</span>);
+    }
+    rows.push(<div key={y}>{line}</div>);
+  }
   return (
-    <svg viewBox={`-1 -1 ${w + 2} ${h + 2}`} className="w-full" style={{ maxHeight: 150, background: "#07080c" }} data-testid={`plan-picture-${plan}`}>
-      <rect x={-0.5} y={-0.5} width={w + 1} height={h + 1} fill="#0d0f14" stroke="#6b5433" strokeWidth={0.5} />
-      {pieces.map((p, i) => <rect key={i} x={p.x - rect.x0 + 0.08} y={p.y - rect.y0 + 0.08} width={0.84} height={0.84} fill={PIECE_COLOR[p.type] ?? "#888"} />)}
-      <rect x={door.x - rect.x0 - 1} y={door.y - rect.y0} width={3} height={1} fill="#35ff6a" opacity={0.8} />
-    </svg>
+    <div className="overflow-x-auto" style={{ background: "#050505", padding: 6, border: "1px solid #3a2e1c" }}>
+      <pre className="m-0 font-mono leading-[1.05]" style={{ fontSize: `clamp(6px, ${Math.floor(430 / (w + 2))}px, 12px)`, letterSpacing: 0 }} data-testid="ascii-plan">{rows}</pre>
+    </div>
   );
+}
+export function PlanPicture({ slotId, plan, opts }: { slotId: string; plan: PlanId; opts: PlanOptions }) {
+  return <AsciiPlan slotId={slotId} pieces={planPieces(slotId, plan, opts)} />;
 }
 
 /** FLOOR PLAN: a dropdown of the plans, a picture of the one picked, its price and time, and its questions. */

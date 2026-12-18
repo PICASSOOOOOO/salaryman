@@ -4281,5 +4281,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v54.5",
+    "date": "2026-12-18",
+    "commitHash": "a139fb09a3ddfb8af5746615c737d2924b143aee",
+    "changes": [
+      "SALARYMAN: staff grant +ƒ200,000 for testing"
+    ]
   }
 ]

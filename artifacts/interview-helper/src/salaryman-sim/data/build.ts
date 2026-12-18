@@ -5,7 +5,7 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet";
 export type Piece = { id: string; type: PieceType; x: number; y: number };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
 
@@ -13,7 +13,17 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "wall", label: "WALL", priceFiat: 40, kind: "glass-panel", sprite: "glass-panel-west", solid: true },
   { type: "door", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "glass-door-left", solid: true, interaction: "door", open: false },
   // furniture and electronics at the shops' own prices (HAUS NOIR, VOLTAGE ALLEY): no cheaper way round the shops
-  { type: "desk", label: "DESK", priceFiat: 900, kind: "desk", sprite: "desk-terminal", solid: true },
+  { type: "desk", label: "DESK", priceFiat: 900, kind: "desk", sprite: "desk", solid: true },
+  // gear (user, Dec 18: "equipment, optional gear: water cooler, ATM, VEND KING, terminals for each desk, safes, lockers,
+  // closets, couches, TVs"): bought at the shops, shipped to the B1 warehouse, placed in your suite by the crew
+  { type: "deskterm", label: "DESK WITH TERMINAL", priceFiat: 2100, kind: "desk", sprite: "desk-terminal", solid: true },
+  { type: "terminal", label: "TERMINAL", priceFiat: 1200, kind: "desk", sprite: "desk-terminal", solid: true },
+  { type: "atm", label: "CASH MACHINE", priceFiat: 25000, kind: "atm", sprite: "atm-lobby", solid: true, interaction: "atm" },
+  { type: "vending", label: "VEND KING", priceFiat: 8000, kind: "vending", sprite: "vending-lobby", solid: true, interaction: "vending" },
+  { type: "tv", label: "CRT TV", priceFiat: 600, kind: "tv", sprite: "crt-tv", solid: true, interaction: "radio" },
+  { type: "safe", label: "SAFE", priceFiat: 4000, kind: "safe", sprite: "safe", solid: true },
+  { type: "locker", label: "LOCKERS", priceFiat: 1500, kind: "locker", sprite: "lockers", solid: true },
+  { type: "closet", label: "CLOSET", priceFiat: 800, kind: "closet", sprite: "closet", solid: true },
   { type: "chair", label: "OFFICE CHAIR", priceFiat: 400, kind: "seating", sprite: "chair-south", solid: true },
   { type: "sofa", label: "SOFA", priceFiat: 1200, kind: "seating", sprite: "sofa-south", solid: true },
   { type: "table", label: "COFFEE TABLE", priceFiat: 300, kind: "table", sprite: "table", solid: true },
