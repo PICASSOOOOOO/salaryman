@@ -11,3 +11,12 @@ describe("family muscle", () => {
   });
   it("stands behind you", () => { expect(heelSpot({ x: 10, y: 10, facing: "n" })).toEqual({ x: 11, y: 12 }); });
 });
+import { doorPost, turnsAway } from "./family-muscle";
+describe("door guard", () => {
+  it("stands outside, beside the doorway", () => { expect(doorPost({ x: 50, y: 20 }, "e")).toEqual({ x: 52, y: 22 }); });
+  it("turns away thieves and the hostile", () => {
+    expect(turnsAway({ lifeSig: "camp:thief" }, "p")).toBe(true);
+    expect(turnsAway({ hostileTo: "p" }, "p")).toBe(true);
+    expect(turnsAway({ lifeSig: "shop" }, "p")).toBe(false);
+  });
+});

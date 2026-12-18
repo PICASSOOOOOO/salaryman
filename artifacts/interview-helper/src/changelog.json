@@ -4674,5 +4674,13 @@
     "changes": [
       "SALARYMAN: open mic voice nearby, auto-connect as players come close"
     ]
+  },
+  {
+    "version": "v59.4",
+    "date": "2026-12-18",
+    "commitHash": "f91a1ed840f000ecebe5262ed5b3606a24c300fb",
+    "changes": [
+      "SALARYMAN: hire a family bodyguard; NPC swings only hit their foe"
+    ]
   }
 ]
