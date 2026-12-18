@@ -37,17 +37,28 @@ export async function loadBrandLogo(fetcher: (path: string) => Promise<Response>
     const kit = (await r.json()) as { companyName?: unknown; logoUrl?: unknown };
     const url = typeof kit.logoUrl === "string" ? kit.logoUrl.trim() : "";
     if (!url) return null;
-    const blob = await (await fetch(url, { credentials: "include" })).blob();
-    const bmp = await createImageBitmap(blob);
+    const image = await squareLogo(url);
+    return image ? { company: typeof kit.companyName === "string" ? kit.companyName.trim() : "", image } : null;
+  } catch {
+    return null;
+  }
+}
+/** Any image URL as a 64 px square data URL for a suite sign, or null. */
+export async function squareLogo(url: string): Promise<string | null> {
+  try {
+    const bmp = await createImageBitmap(await (await fetch(url, { credentials: "include" })).blob());
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const g = c.getContext("2d"); if (!g) return null;
     const s = Math.min(bmp.width, bmp.height);
     g.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 64, 64);
     const image = c.toDataURL("image/webp", 0.85);
-    return okImage(image) ? { company: typeof kit.companyName === "string" ? kit.companyName.trim() : "", image } : null;
+    return okImage(image) ? image : null;
   } catch {
     return null;
   }
 }
+/** The SALARYMAN logo (the app icon) hangs over the owner's own office (user, Dec 18: "use the salaryman logo for my office"). */
+export const SITE_LOGO_URL = "/icon-192.png";
+export const isHouseBusiness = (name: string | undefined) => !!name && /picasso|salaryman|pablo corp/i.test(name);
 /** The brand kit's logo belongs on a suite named after its company (or on any suite, if the kit names none). */
 export const brandFits = (company: string, suiteName: string | undefined) => !company || !suiteName || company.toUpperCase() === suiteName.toUpperCase();

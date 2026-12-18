@@ -2896,3 +2896,7 @@ body.workspace-light .salaryman-sim {
 
 /* SALARYMAN POCKETS: solid black discs whatever theme or page rules say (user, Dec 16: they showed see-through) */
 .salaryman-sim .sm-pocket, .sm-pocket { background: #000 !important; background-color: #000 !important; pointer-events: auto !important; }
+/* SALARYMAN shop signs: the neon picture hums and now and then flickers, like a real tube (user, Dec 18: "in a fun way") */
+@keyframes sm-neon-hum { 0%, 100% { filter: brightness(1) drop-shadow(0 0 3px currentColor); } 46% { filter: brightness(1.18) drop-shadow(0 0 6px currentColor); } 47% { filter: brightness(0.55); } 48% { filter: brightness(1.15); } 72% { filter: brightness(1.05); } }
+.sm-neon { animation: sm-neon-hum 3.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sm-neon { animation: none; } }
