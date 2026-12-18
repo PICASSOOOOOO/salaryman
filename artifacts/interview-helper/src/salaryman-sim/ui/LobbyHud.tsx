@@ -1,4 +1,5 @@
 import { atMarket } from "../data/pablo-corp";
+import { DEVICES, STATIONS, albumById, trackAt, tuningLabel, type Album, type DeviceId, type Tuning } from "../data/stations";
 import { jobById, jobTakenBy, jobsOnBoard, msLeft, type ActiveJob } from "../data/jobs";
 import { CATALOG } from "../data/build";
 import { broadcastAt } from "../data/radio";
@@ -96,6 +97,10 @@ type LobbyHudProps = {
   onRemove?: () => void;
   radioOn?: boolean;
   onToggleRadio?: () => void;
+  tuning?: Tuning;
+  tuningStartedAt?: number;
+  ownedMedia?: ReadonlyArray<{ album: Album; format: "tape" | "cd" }>;
+  onTune?: (t: Tuning) => void;
   suiteLabel?: string;
   /** the suite the player holds, and its name, so its own sign panel lets them name it */
   ownSlotId?: string;
@@ -208,26 +213,50 @@ function JobsPanel({ active, onTake, onCollect, openings, post, dayNow = 0, onSi
   );
 }
 
-function RadioPanel({ on: radioOn, onToggle }: { on: boolean; onToggle?: () => void }) {
+const DEVICE_BY_TITLE: Record<string, DeviceId> = { "STEREO SYSTEM": "stereo", "CRT TV": "tv", RADIO: "radio", "POCKET RADIO": "pocket-radio", BOOMBOX: "boombox", "CD PLAYER": "cd-player" };
+type Media = { album: Album; format: "tape" | "cd" };
+/** The tuner (user, Dec 18): stations to change, your tapes and CDs if this set takes them, and the power switch. */
+function RadioPanel({ on: radioOn, onToggle, title, tuning, startedAt, owned, onTune }: { on: boolean; onToggle?: () => void; title: string; tuning?: Tuning; startedAt?: number; owned: readonly Media[]; onTune?: (t: Tuning) => void }) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
+  const dev = DEVICES[DEVICE_BY_TITLE[title] ?? "radio"];
   const on = broadcastAt(now);
+  const playingAlbum = tuning?.kind === "album" ? albumById(tuning.albumId) : undefined;
+  const row = "flex w-full items-center gap-2 px-2 py-1.5 text-left text-[11px]";
   return (
-    <div className="space-y-2" data-testid="panel-radio">
-      <p className="text-[10px] tracking-[0.3em] text-[#00e5ff]">{on.kind === "ad" ? "SPONSORED" : "TOWER NEWS"}</p>
-      <button type="button" data-testid="button-radio-toggle" onClick={onToggle} className="min-h-11 w-full border border-[#ffb347] bg-black px-3 font-mono text-sm tracking-[0.25em] text-[#ffb347]">
-        {radioOn ? "RADIO ON · TURN OFF" : "RADIO OFF · TURN ON"}
-      </button>
-      <p className="text-[10px] text-[#a8864f]">THE MUSIC GETS QUIETER THE FARTHER YOU WALK FROM THE RADIO.</p>
-      <p data-testid="text-radio-line" className="min-h-[4.5rem] text-sm leading-snug">{on.line}</p>
+    <div className="space-y-1.5" data-testid="panel-radio">
+      <p className="text-[10px] tracking-[0.2em] text-[#a8864f]">{dev.name} · {[dev.stations && "STATIONS", dev.tape && "TAPES", dev.cd && "CDS"].filter(Boolean).join(" · ")} · SOUND {Math.round(dev.quality * 10)}/10</p>
+      {tuning && radioOn && <p className="text-xs text-[#5ae8ff]" data-testid="text-now-playing">♪ {tuningLabel(tuning)}{playingAlbum && startedAt ? ` · “${trackAt(playingAlbum, startedAt, now)}”` : ""}</p>}
+      <button type="button" data-testid="button-radio-toggle" onClick={onToggle} className="min-h-10 w-full border border-[#ffb347] bg-black px-3 font-mono text-xs tracking-[0.25em] text-[#ffb347]">{radioOn ? "ON · TURN OFF" : "OFF · TURN ON"}</button>
+      {dev.stations && (
+        <>
+          <p className="pt-1 text-[10px] tracking-[0.3em] text-[#a8864f]">STATIONS</p>
+          {STATIONS.map((s) => {
+            const live = tuning?.kind === "station" && tuning.stationId === s.id;
+            return (
+              <button key={s.id} type="button" className={row} style={{ background: live ? "#2a1d08" : "#05060a", color: "#ffb347", border: "1px solid #3a2c18" }} data-testid={`button-station-${s.id}`} onClick={() => onTune?.({ kind: "station", stationId: s.id })}>
+                <span className="w-10 text-[#5ae8ff]">{s.freq}</span><span>{s.name}<span className="block text-[10px] text-[#a8864f]">{s.tagline}</span></span>{live && <span className="ml-auto">●</span>}
+              </button>
+            );
+          })}
+        </>
+      )}
+      <p className="pt-1 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR TAPES AND CDS</p>
+      {owned.length === 0 && <p className="text-[10px] text-[#a8864f]">NONE YET. 33 RPM IN THE LOBBY SELLS EVERY ALBUM ON TAPE AND CD.</p>}
+      {owned.map((m) => {
+        const ok = m.format === "tape" ? dev.tape : dev.cd;
+        const live = tuning?.kind === "album" && tuning.albumId === m.album.id && tuning.format === m.format;
+        return (
+          <button key={`${m.album.id}-${m.format}`} type="button" disabled={!ok} className={row} style={{ background: live ? "#0c2a30" : "#05060a", color: ok ? "#5ae8ff" : "#5b4a33", border: "1px solid #1d4a52" }} data-testid={`button-media-${m.album.id}-${m.format}`} onClick={() => onTune?.({ kind: "album", albumId: m.album.id, format: m.format })}>
+            <span className="w-10">{m.format === "tape" ? "TAPE" : "CD"}</span><span>{m.album.title}<span className="block text-[10px] text-[#a8864f]">{m.album.artist}{ok ? "" : ` · THIS SET TAKES NO ${m.format === "tape" ? "TAPES" : "CDS"}`}</span></span>{live && <span className="ml-auto">●</span>}
+          </button>
+        );
+      })}
+      {tuning?.kind === "station" && tuning.stationId === "shadow" && <p data-testid="text-radio-line" className="min-h-[3rem] pt-1 text-xs leading-snug"><span className="text-[10px] tracking-[0.3em] text-[#00e5ff]">{on.kind === "ad" ? "SPONSORED · " : "TOWER NEWS · "}</span>{on.line}</p>}
+      <p className="text-[10px] text-[#a8864f]">{dev.carried ? "PLAYS FROM YOUR HAND." : "QUIETER THE FARTHER YOU WALK. A STEREO SOUNDS BEST; A POCKET RADIO IS TINNY."}</p>
     </div>
   );
 }
-
-
 function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; basements: readonly TowerBasement[]; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -428,6 +457,10 @@ export function LobbyHud({
   onRemove,
   radioOn = false,
   onToggleRadio,
+  tuning,
+  tuningStartedAt,
+  ownedMedia,
+  onTune,
   suiteLabel,
   ownSlotId,
   ownSuiteName,
@@ -608,7 +641,7 @@ export function LobbyHud({
           )}
           {panel.type === "jobs" && <JobsPanel active={activeJob} onTake={onTakeJob} onCollect={onCollectJob} openings={crewOpenings} post={crewPost} dayNow={dayNow} onSignOn={onSignOn} onLeavePost={onLeavePost} />}
           {panel.type === "directory" && <DirectoryPanel here={currentFloorId} onGo={onGoTo} own={ownSlotId ? { floorId: ownSlotId.slice(0, 2), name: ownSuiteName ?? "" } : undefined} />}
-          {panel.type === "radio" && <RadioPanel on={radioOn} onToggle={onToggleRadio} />}
+          {panel.type === "radio" && <RadioPanel on={radioOn} onToggle={onToggleRadio} title={panel.title} tuning={tuning} startedAt={tuningStartedAt} owned={ownedMedia ?? []} onTune={onTune} />}
           {panel.type === "realestate" && (
             <div className="space-y-2" data-testid="panel-realestate">
               {suiteLabel && <p className="text-xs">YOU HOLD {suiteLabel}</p>}

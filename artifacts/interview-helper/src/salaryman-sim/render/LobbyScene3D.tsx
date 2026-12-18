@@ -523,6 +523,18 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
       card.position.set(-0.55 + i * 0.55, 0.85, 0.1);
       g.add(card);
     }
+  } else if (k.startsWith("radio-stereo")) {
+    // a stereo system: two tall speakers with a stacked deck (tape, CD, tuner) between them
+    for (const sx of [-0.62, 0.62]) {
+      const sp = box(0.42, 1.5, 0.45, mat(0x1a1410));
+      sp.position.set(sx, 0.75, 0); g.add(sp);
+      for (const [cy, cr] of [[1.15, 0.13], [0.55, 0.2]] as const) { const c = box(cr * 2, cr * 2, 0.04, mat(0x0a0a0a, NEON.cyan, 0.35)); c.position.set(sx, cy, 0.24); g.add(c); }
+    }
+    for (const [i, glow] of [[0, NEON.amber], [1, NEON.magenta], [2, NEON.cyan]] as const) {
+      const deck = box(0.72, 0.2, 0.42, mat(0x2a2a30));
+      deck.position.set(0, 0.15 + i * 0.24, 0); g.add(deck);
+      const lcd = box(0.36, 0.07, 0.03, mat(0x000000, glow, 2.2)); lcd.position.set(0, 0.17 + i * 0.24, 0.22); g.add(lcd);
+    }
   } else if (k.startsWith("radio")) {
     // a speaker stack with a glowing magenta dial
     g.add(box(0.9, 1.1, 0.5, mat(0x24182e)));

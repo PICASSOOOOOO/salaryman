@@ -5,7 +5,7 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo";
 export type Piece = { id: string; type: PieceType; x: number; y: number };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
 
@@ -32,7 +32,8 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "table", label: "COFFEE TABLE", priceFiat: 300, kind: "table", sprite: "table", solid: true },
   { type: "lamp", label: "FLOOR LAMP", priceFiat: 220, kind: "lamp", sprite: "floorlamp", solid: true },
   { type: "cooler", label: "WATER COOLER", priceFiat: 3000, kind: "cooler", sprite: "cooler", solid: true, interaction: "cooler" },
-  { type: "radio", label: "RADIO", priceFiat: 150, kind: "radio", sprite: "radio", solid: true },
+  { type: "radio", label: "RADIO", priceFiat: 150, kind: "radio", sprite: "radio", solid: true, interaction: "radio" },
+  { type: "stereo", label: "STEREO SYSTEM", priceFiat: 2400, kind: "radio", sprite: "radio-stereo", solid: true, interaction: "radio" },
   { type: "rug", label: "PERSIAN RUG", priceFiat: 1800, kind: "rug", sprite: "rug-garnet-6x4", solid: false },
   { type: "rugsm", label: "SMALL RUG", priceFiat: 600, kind: "rug", sprite: "rug-rust-3x2", solid: false },
   { type: "plant", label: "PLANT", priceFiat: 25, kind: "plant", sprite: "plant-west", solid: true },

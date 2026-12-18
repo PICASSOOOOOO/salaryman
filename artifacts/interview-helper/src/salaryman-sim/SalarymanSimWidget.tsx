@@ -58,6 +58,7 @@ import { careAt, crewOpenings } from "./data/upkeep";
 import { bringDevTokens, devTokens, moneyReport, type MoneyReport, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
 import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
 import { ATM_FEE, LOAN_FEE, dayOf, pabloBooks } from "./data/pablo-corp";
+import { CARRIED_DEVICE, DEVICES, STYLES, albumById, canPlay, loadTuning, mediaOf, saveTuning, stationById, type Device, type Tuning } from "./data/stations";
 import { gossipRound, seedMinds, somethingHeard, tell } from "./data/social";
 import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
@@ -1015,6 +1016,22 @@ function SalarymanSimWorld() {
   }, []);
   const waitingRef = useRef(false);
   waitingRef.current = !!ride || !!breakTime || (lockUntil !== null && lockUntil > Date.now());
+  // what you are listening to (user, Dec 18: stations you change, tapes and CDs you own, devices of different quality)
+  const [tuning, setTuningState] = useState<Tuning>(() => loadTuning());
+  const tuningRef = useRef(tuning);
+  tuningRef.current = tuning;
+  const setTuning = useCallback((t: Tuning) => { saveTuning(t); setTuningState(t); }, []);
+  const tuningStartRef = useRef(Date.now());
+  useEffect(() => {
+    tuningStartRef.current = Date.now();
+    if (tuning.kind === "station") void music.play(STYLES[stationById(tuning.stationId).style]);
+    else { const a = albumById(tuning.albumId); if (a) void music.play(STYLES[a.style], a); }
+  }, [tuning]);
+  /** The carried player in your hand right now, if any. */
+  const heldDevice = (): Device | null => {
+    const item = (heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary) ?? "";
+    return CARRIED_DEVICE[item] ? DEVICES[CARRIED_DEVICE[item]] : null;
+  };
   useEffect(() => {
     if (!radioOn || simSettings.muted) { music.stop(); return; }
     sfx.unlock();
@@ -1022,12 +1039,23 @@ function SalarymanSimWorld() {
     const timer = window.setInterval(() => {
       const w = worldRef.current;
       const me = w?.entities.get(PLAYER_ID);
-      const sources = w ? [...w.props.values()].filter((p) => p.interaction === "radio" || /^radio|^crt-tv/.test(p.sprite)).map((p) => ({ x: p.x, y: p.y, range: p.sprite === "crt-tv" ? 45 : 60 })) : [];
+      // which sets can play what you chose: any radio or TV plays a station; an album needs a deck that takes it
+      // (a stereo, or a boombox or CD player in your hand). The loudest set's quality is how clean it sounds.
+      const t = tuningRef.current;
+      const dev = heldDevice();
+      const fmt = t.kind === "album" ? t.format : null;
+      const sets = w ? [...w.props.values()].filter((p) => p.interaction === "radio" || /^radio|^crt-tv/.test(p.sprite)).map((p) => ({ x: p.x, y: p.y, d: DEVICES[p.sprite.startsWith("radio-stereo") ? "stereo" : p.sprite === "crt-tv" ? "tv" : "radio"] })) : [];
+      const playable = sets.filter((s) => (fmt ? canPlay(s.d, fmt) : s.d.stations));
+      const mine = dev && me && (fmt ? canPlay(dev, fmt) : dev.stations) ? [{ x: me.x, y: me.y, d: dev }] : [];
+      const all = [...mine, ...playable];
+      const sources = all.map((s) => ({ x: s.x, y: s.y, range: s.d.range }));
+      const best = me ? all.reduce<{ q: number; l: number }>((acc, s) => { const l = radioLoudness(floorId, me.x, me.y, [{ x: s.x, y: s.y, range: s.d.range }]); return l > acc.l ? { q: s.d.quality, l } : acc; }, { q: 0.5, l: 0 }) : { q: 0.5, l: 0 };
+      music.setQuality(best.q);
       // waiting has music (user, Dec 17: "wait time should have music"): the elevator ride, a stall break, the IV
       // drip and the clinic lock all play the station clearly, like elevator music
       // the score can only start after the first tap, so keep trying until it plays (user, Dec 17: "yet no music")
       if (!music.playing) void music.start().catch(() => undefined);
-      if (waitingRef.current) { music.setLevel(0.55); music.setMuffle(0); return; }
+      if (waitingRef.current && t.kind === "station") { music.setLevel(0.55); music.setMuffle(0); return; }
       music.setLevel(me ? radioLoudness(floorId, me.x, me.y, sources) : 0);
       if (me) music.setMuffle(radioMuffle(me.x, me.y, sources));
     }, 250);
@@ -1686,8 +1714,9 @@ function SalarymanSimWorld() {
                 const fan = [...current.entities.values()].find((e) => e.groove && Math.hypot(e.x - target.x, e.y - target.y) < 10);
                 if (fan) { flash(`${(fan.displayName ?? "SOMEONE").split(" ")[0].toUpperCase()}: "HEY, I WAS LISTENING TO THAT."`); radioOffAt.current = Date.now(); }
               }
-              setRadioOn((v) => !v);
-              setPanel({ type: "radio", title: STATION });
+              // F opens the tuner (stations, and your tapes and CDs if this set takes them); the power switch is inside
+              setRadioOn(true);
+              setPanel({ type: "radio", title: target.sprite.startsWith("radio-stereo") ? "STEREO SYSTEM" : target.sprite === "crt-tv" ? "CRT TV" : "RADIO" });
             } else if (target?.interaction === "stairs") {
               setPanel({ type: "stairs", title: "STAIRWELL" });
             } else if (target?.interaction === "lift" && target.kind === "service_elevator") {
@@ -2758,7 +2787,7 @@ function SalarymanSimWorld() {
     }
     function handOver() {
       if (!it) return;
-      if (it.use?.startsWith("ship:")) { setWarehouse((w) => shipIn(w, it.use!.slice(5) as PieceType)); flash(`${it.name} · SHIPPED TO THE CITY WAREHOUSE · B1 · PLACE IT FROM BUILD IN YOUR SUITE`); return; }
+      if (it.use?.startsWith("ship:")) { setWarehouse((w) => shipIn(w, it.use!.slice(5) as PieceType)); flash(`${it.name} · SHIPPED TO THE B1 WAREHOUSE · PLACE IT FROM SUITE SETTINGS › YOUR GEAR`); return; }
       const pk = pocketRef.current;
       if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: it.name } : { ...pk, secondary: it.name }); flash(`${it.name} · IN HAND · TAP IT TO USE`); return; }
       setBag((b) => [...b, it.name]);
@@ -2803,6 +2832,8 @@ function SalarymanSimWorld() {
     const key = slot === 0 ? "primary" : "secondary";
     const item = pocketRef.current[key];
     if (item && medicineByName(item)) { takeMedicine(item); setPocketItems({ ...pocketRef.current, [key]: null }); return; }
+    // a music player in hand, or a tape or CD: open the tuner (it plays from your hand)
+    if (item && (CARRIED_DEVICE[item] || mediaOf(item))) { sfx.click(); setRadioOn(true); setPanel({ type: "radio", title: CARRIED_DEVICE[item] ? DEVICES[CARRIED_DEVICE[item]].name : "YOUR MUSIC" }); return; }
     if (item && item !== "WATER BOTTLE" && item !== "TEA" && useShopItem(item)) { setPocketItems({ ...pocketRef.current, [key]: null }); return; }
     if (item === "TEA" || item === "WATER BOTTLE") bodyRef.current.lastDrinkAt = Date.now();
     if (item === "SNACK") bodyRef.current.lastMealAt = Date.now();
@@ -3507,7 +3538,7 @@ function SalarymanSimWorld() {
     setCashFiat((balance) => balance - price);
     const v = VEND_KING_STOCK.find((x) => x.name === itemId);
     const name = v?.name ?? itemId;
-    if (v?.use?.startsWith("ship:")) { setWarehouse((w) => shipIn(w, v.use!.slice(5) as PieceType)); flash(`${name} · SHIPPED TO THE CITY WAREHOUSE · B1 · PLACE IT FROM BUILD IN YOUR SUITE`); return; }
+    if (v?.use?.startsWith("ship:")) { setWarehouse((w) => shipIn(w, v.use!.slice(5) as PieceType)); flash(`${name} · SHIPPED TO THE B1 WAREHOUSE · PLACE IT FROM SUITE SETTINGS › YOUR GEAR`); return; }
     // straight into an empty hand if there is one (tap it to use it), otherwise into the SUITCASE
     const pk = pocketRef.current;
     if (!pk.primary || !pk.secondary) { setPocketItems(!pk.primary ? { ...pk, primary: name } : { ...pk, secondary: name }); flash(`${name} · IN HAND · TAP IT TO USE`); return; }
@@ -3702,6 +3733,9 @@ function SalarymanSimWorld() {
         onRemove={removeFacing}
         radioOn={radioOn}
         onToggleRadio={() => setRadioOn((v) => !v)}
+        tuning={tuning} tuningStartedAt={tuningStartRef.current}
+        ownedMedia={[...bag, pocketItems.primary ?? "", pocketItems.secondary ?? ""].map(mediaOf).filter((m): m is NonNullable<ReturnType<typeof mediaOf>> => !!m).filter((m, i, a) => a.findIndex((x) => x.album.id === m.album.id && x.format === m.format) === i)}
+        onTune={(t) => { setRadioOn(true); setTuning(t); sfx.click(); }}
         orgName={employment?.orgName}
         jobTitle={employment?.title}
         timeLabel={clock}

@@ -4345,5 +4345,13 @@
     "changes": [
       "New Feedback page, linked from the legal pages: tell us if you use salaryman and what to fix"
     ]
+  },
+  {
+    "version": "v55.3",
+    "date": "2026-12-18",
+    "commitHash": "07d70a8c6d2760361224a4cebd41797cb0ff35e5",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

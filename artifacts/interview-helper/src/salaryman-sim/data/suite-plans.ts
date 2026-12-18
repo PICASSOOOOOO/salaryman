@@ -296,7 +296,7 @@ export function suiteFrontDesk(slotId: string) {
  * people sit, a safe in the back corner, lockers and a closet along the back wall, coolers, and a terminal on every
  * desk. What waits in the B1 warehouse goes into the free spots when you tell the crew to place it.
  */
-export const GEAR_TYPES = ["terminal", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "plant", "lamp", "sofa", "chair", "table", "desk", "rug", "rugsm"] as const;
+export const GEAR_TYPES = ["terminal", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "stereo", "plant", "lamp", "sofa", "chair", "table", "desk", "rug", "rugsm"] as const;
 export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partial<Record<PieceType, Array<{ x: number; y: number }>>> {
   const f = suiteFrame(slotId);
   if (!f) return {};
@@ -321,6 +321,7 @@ export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partia
     closet: list([[near, D - 2], [near, D - 3], [far, D - 3]]),
     cooler: list([[near, 1], [far, 2], [near, Math.floor(D / 2)]]),
     radio: list([[far, 3], [near, 3]]),
+    stereo: list([[far, Math.floor(D / 2) + 2], [near, Math.floor(D / 2) + 2], [far, 2]]),
     plant: list([[near, 0], [far, 0], [near, D - 1], [far, D - 1], ...range(1, U - 2).filter((u) => u % 6 === 0).map((u) => [u, D - 1] as [number, number])]),
     lamp: list([[near, 2], [far, 4], [near, D - 4]]),
     rug: list([[near + 5 * side, Math.floor(D / 2)], [far - 5 * side, Math.floor(D / 2)], [near + 5 * side, D - 4]]),
@@ -349,7 +350,7 @@ export function gearPlan(slotId: string, built: ReadonlyArray<{ type: string; x:
   for (const t of GEAR_TYPES) {
     if (t === "terminal") continue;
     let n = warehouse[t] ?? 0;
-    for (const p of [...(t === "radio" || t === "tv" ? beside : []), ...(spots[t] ?? [])]) {
+    for (const p of [...(t === "radio" || t === "tv" || t === "stereo" ? beside : []), ...(spots[t] ?? [])]) {
       if (n <= 0) break;
       const k = `${p.x},${p.y}`;
       if (occupied.has(k)) continue;
