@@ -1,3 +1,4 @@
+import { keyFor, keyName } from "../data/keymap";
 import { useEffect, useState } from "react";
 import type { SimSettings, PaintLevel } from "../settings";
 import { Icon, StatusBoard, type Status } from "./TerminalLink";
@@ -198,17 +199,17 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 text-[10px] tracking-[0.3em] text-[#a8864f]"><span>🎙</span><span>NEARBY</span></div>
                 {onMic && <div className="grid grid-cols-2 gap-1.5">
-                  <button type="button" data-testid="button-voice-on" className={btn} style={seg(!!micOn)} onClick={() => { if (!micOn) onMic(); }}><span>VOICE ON</span></button>
+                  <button type="button" data-testid="button-voice-on" className={btn} style={seg(!!micOn)} onClick={() => { if (!micOn) onMic(); }}><span>VOICE ON ({keyName(keyFor("voice"))})</span></button>
                   <button type="button" data-testid="button-voice-off" className={btn} style={seg(!micOn)} onClick={() => { if (micOn) onMic(); }}><span>OFF · PRIVATE</span></button>
                 </div>}
-                {onChat && <button type="button" data-testid="button-chat" className={btn} style={dark} onClick={onChat}><span>💬</span><span>TYPE A LINE (/)</span></button>}
+                {onChat && <button type="button" data-testid="button-chat" className={btn} style={dark} onClick={onChat}><span>💬</span><span>TYPE A LINE ({keyName(keyFor("chat"))})</span></button>}
               </div>
             )}
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-[10px] tracking-[0.3em] text-[#a8864f]">{Icon.sound}<span>SOUND</span></div>
               <div className="grid grid-cols-2 gap-1.5">
-                <button type="button" data-testid="button-menu-sound-on" className={btn} style={seg(!settings.muted)} onClick={() => onChange({ ...settings, muted: false })}>{Icon.sound}<span>ON</span></button>
-                <button type="button" data-testid="button-menu-sound-off" className={btn} style={seg(settings.muted)} onClick={() => onChange({ ...settings, muted: true })}>{Icon.mute}<span>OFF</span></button>
+                <button type="button" data-testid="button-menu-sound-on" className={btn} style={seg(!settings.muted)} onClick={() => onChange({ ...settings, muted: false })}>{Icon.sound}<span>ON ({keyName(keyFor("mute"))})</span></button>
+                <button type="button" data-testid="button-menu-sound-off" className={btn} style={seg(settings.muted)} onClick={() => onChange({ ...settings, muted: true })}>{Icon.mute}<span>OFF ({keyName(keyFor("mute"))})</span></button>
               </div>
               {!settings.muted && (["master", "music", "ambience", "voices", "effects"] as const).map((k) => (
                 <Slider key={k} label={k === "ambience" ? "TOWER SOUNDS" : k === "effects" ? "EFFECTS" : k.toUpperCase()} value={settings.volume[k]} onChange={(v) => onChange({ ...settings, volume: { ...settings.volume, [k]: v } })} testId={`slider-volume-${k}`} />

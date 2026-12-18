@@ -17,6 +17,9 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "hail", label: "SAY HELLO IN PASSING", code: "KeyH" },
   { id: "chat", label: "TALK NEARBY (TYPE)", code: "Slash" },
   { id: "voice", label: "MIC ON / OFF (VOICE)", code: "KeyP" },
+  // desktop (user, Dec 18): hold to speak while the mic is off, and one key to mute the game
+  { id: "ptt", label: "HOLD TO SPEAK (MIC OFF)", code: "Backquote" },
+  { id: "mute", label: "MUTE / UNMUTE SOUND", code: "KeyU" },
   { id: "turnL", label: "TURN VIEW LEFT", code: "KeyQ" },
   { id: "turnR", label: "TURN VIEW RIGHT", code: "KeyE" },
   { id: "run", label: "RUN", code: "ShiftLeft" },
@@ -75,6 +78,8 @@ export function keyName(code: string): string {
   if (code.startsWith("Digit")) return code.slice(5);
   if (code.startsWith("Numpad")) return `NUM ${code.slice(6)}`;
   if (code.startsWith("Arrow")) return `${code.slice(5).toUpperCase()} ARROW`;
+  const sym: Record<string, string> = { Backquote: "`", Slash: "/", Comma: ",", Period: ".", Semicolon: ";", Quote: "'", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\" };
+  if (sym[code]) return sym[code];
   return code.replace(/Left|Right/, "").replace("Control", "CTRL").toUpperCase();
 }
 

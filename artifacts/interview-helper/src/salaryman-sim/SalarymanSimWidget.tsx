@@ -49,7 +49,7 @@ import { EnterpriseBox } from "./ui/EnterpriseBox";
 import { chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
-import { roomAt } from "./data/rooms";
+import { PATH_SOUND, roomAt, soundPath } from "./data/rooms";
 import { music } from "./audio/music";
 import { clearSave, loadSave, writeSave } from "./data/save";
 import { SEEN_INTRO_KEY } from "./data/onboarding";
@@ -1217,6 +1217,14 @@ function SalarymanSimWorld() {
     pathRef.current = [];
   }, []);
   const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); setMix(next.volume); setLook({ brightness: next.brightness, shadows: next.shadows }); setPaintLevel(next.paint); setQuality(next.quality); if (!next.muted) sfx.click(); }, []);
+  // U (rebindable) mutes and unmutes the whole game (user, Dec 18)
+  const settingsRef = useRef(simSettings);
+  settingsRef.current = simSettings;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.code !== "KeyU" || e.repeat || isTyping(e)) return; const next = { ...settingsRef.current, muted: !settingsRef.current.muted }; changeSettings(next); flash(next.muted ? "SOUND OFF" : "SOUND ON"); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [changeSettings]);
   useEffect(() => { sfx.setMuted(simSettings.muted); if (simSettings.muted) music.stop(); }, [simSettings.muted]);
   // Music comes only from the radio device: it plays while the radio is on and you are near it.
   const [radioOn, setRadioOn] = useState(true);
@@ -1330,7 +1338,8 @@ function SalarymanSimWorld() {
     if (simSettings.muted) { ambience.silence(); return; }
     const near = (spots: Array<{ x: number; y: number }>, x: number, y: number, r: number) => {
       let best = 0;
-      for (const s of spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < r) best = Math.max(best, 1 - d / r); }
+      // the same rule as the radio: clear in your room, softer through glass or a doorway, faint through a wall
+      for (const s of spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < r && 1 - d / r > best) best = Math.max(best, (1 - d / r) * PATH_SOUND[soundPath({ x, y }, s)][0]); }
       return best;
     };
     const t = window.setInterval(() => {
@@ -1342,8 +1351,10 @@ function SalarymanSimWorld() {
       for (const e of w.entities.values()) {
         if (e.id === PLAYER_ID) continue;
         const d = Math.hypot(e.x - me.x, e.y - me.y);
-        if (d < 16) crowd += 1 - d / 16;
-        if (d < 6 && e.npcPath && e.npcPath.length > 0) movers.push(e);
+        if (d >= 16) continue;
+        const heard = PATH_SOUND[soundPath(me, e)][0]; // voices and steps carry through walls the same way
+        crowd += (1 - d / 16) * heard;
+        if (d < 6 && heard >= 0.6 && e.npcPath && e.npcPath.length > 0) movers.push(e);
       }
       const dock = floorId === "B1";
       const yard = dock && me.y >= 80;
@@ -2110,7 +2121,7 @@ function SalarymanSimWorld() {
               const face = (p: typeof c.a, q: typeof c.a) => { const dx = q.x - p.x, dy = q.y - p.y; return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "e" : "w") : (dy > 0 ? "s" : "n"); };
               (c.a as any).facing = face(c.a, c.b); (c.b as any).facing = face(c.b, c.a);
               (c.a as any).pauseTicks = Math.max((c.a as any).pauseTicks ?? 0, 160); (c.b as any).pauseTicks = Math.max((c.b as any).pauseTicks ?? 0, 160);
-              const near = (e: typeof c.a) => Math.abs(e.x - playerEntity.x) <= 10 && Math.abs(e.y - playerEntity.y) <= 10;
+              const near = (e: typeof c.a) => Math.abs(e.x - playerEntity.x) <= 10 && Math.abs(e.y - playerEntity.y) <= 10 && soundPath(playerEntity, e) !== "wall"; // no chatter through a solid wall
               sayOver(c.a.id, c.first, 3500);
               if (near(c.a)) murmur(c.first, voiceFor(c.a.id), moodFor("neutral"));
               const b = c.b, second = c.second;
@@ -3116,12 +3127,19 @@ function SalarymanSimWorld() {
   const voiceForSignal = useRef(voice);
   voiceForSignal.current = voice;
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if (e.code === "KeyP" && !e.repeat && !isTyping(e) && !panelRef.current) talkToggle(); };
+    // P toggles the mic; ` held speaks while the mic is off (push to talk, desktop; user, Dec 18). Both are rebindable.
+    const ptt = { on: false };
+    const down = (e: KeyboardEvent) => {
+      if (isTyping(e) || e.repeat) return;
+      if (e.code === "KeyP" && !panelRef.current) talkToggle();
+      else if (e.code === "Backquote" && !voiceRef.current?.on) { const v = voice(); if (v) { ptt.on = true; void v.start(nearVoices()); } }
+    };
+    const up = (e: KeyboardEvent) => { if (e.code === "Backquote" && ptt.on) { ptt.on = false; voiceRef.current?.stop(); } };
     // a mic left on last time comes back on with the first tap or key (browsers need a gesture to open it)
     const resume = () => { let want = false; try { want = localStorage.getItem("salaryman.voice.open") !== "0"; /* passive: on unless switched off for privacy */ } catch { /* private mode */ } if (want && !voiceRef.current?.on) talkStart(); };
-    window.addEventListener("keydown", down); window.addEventListener("pointerdown", resume, { once: true });
-    return () => { window.removeEventListener("keydown", down); window.removeEventListener("pointerdown", resume); };
-  }, [talkStart, talkToggle]);
+    window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("pointerdown", resume, { once: true });
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("pointerdown", resume); };
+  }, [talkStart, talkToggle, voice, nearVoices]);
   // a pulsing mic over whoever is talking to you (a transcript bubble wins when there is one)
   useEffect(() => {
     let beat = false;

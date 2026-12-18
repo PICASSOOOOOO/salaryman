@@ -32,6 +32,14 @@ type Props = {
   hasBriefcase?: boolean;
 };
 
+/** Short screens (a phone held sideways): the walk stick rests beside the weapon wheel instead of above it, so the top
+ * right stays clear for the bell, TERMINAL LINK and the FPS chip (user, Dec 18). */
+function useShort(): boolean {
+  const [short, setShort] = useState(() => typeof window !== "undefined" && window.innerHeight < 430);
+  useEffect(() => { const f = () => setShort(window.innerHeight < 430); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  return short;
+}
+
 /** One size for the two circles at the bottom: the walk stick and the weapon wheel (user, Dec 17). */
 const WHEEL = 116;
 
@@ -86,6 +94,7 @@ function useGamepad(input: InputState, canTurn: boolean, onExit: () => void) {
 
 /** Floating stick: it appears wherever the left thumb lands, in the lower left of the screen. */
 function Joystick({ input }: { input: InputState }) {
+  const short = useShort();
   const [base, setBase] = useState<{ x: number; y: number } | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const origin = useRef<{ x: number; y: number; id: number; left: number; top: number } | null>(null);
@@ -110,7 +119,7 @@ function Joystick({ input }: { input: InputState }) {
     <div
       data-testid="sim-joystick"
       className="touch-none"
-      style={{ position: "absolute", right: 0, bottom: 0, width: "50%", height: "48%" }}
+      style={{ position: "absolute", right: 0, bottom: 0, width: short ? "62%" : "50%", height: short ? "70%" : "48%" }}
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         origin.current = { x: e.clientX, y: e.clientY, id: e.pointerId, left: r.left, top: r.top };
@@ -123,7 +132,7 @@ function Joystick({ input }: { input: InputState }) {
       onLostPointerCapture={end}
     >
       {/* the walk stick: a ring the same size as the weapon wheel, resting in the corner; it follows your thumb */}
-      <div className="pointer-events-none absolute rounded-full" style={{ width: WHEEL, height: WHEEL, ...(base ? { left: base.x - WHEEL / 2, top: base.y - WHEEL / 2 } : { right: 18, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14}px)` }), background: "rgba(0,0,0,.35)", boxShadow: `0 0 0 3px ${amber}` }}>
+      <div className="pointer-events-none absolute rounded-full" style={{ width: WHEEL, height: WHEEL, ...(base ? { left: base.x - WHEEL / 2, top: base.y - WHEEL / 2 } : (short ? { right: 18 + WHEEL + 56, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" } : { right: 18, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14}px)` })), background: "rgba(0,0,0,.35)", boxShadow: `0 0 0 3px ${amber}` }}>
         <div className="absolute rounded-full" style={{ width: 40, height: 40, left: WHEEL / 2 - 20 + (base ? knob.x : 0), top: WHEEL / 2 - 20 + (base ? knob.y : 0), background: "#000", border: `2px solid ${amber}` }} />
       </div>
     </div>
@@ -380,6 +389,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  const short = useShort();
   const [sneakOn, setSneakOn] = useState(false);
   useFloorGestures(touch, { jump: () => input.pressJump(), kneel: () => input.pressKneel(), dodge: onDodge, sneak: () => setSneakOn(input.toggleSneak()), strike: onStrike, guard: onGuard });
   useGamepad(input, _canTurn, onExit);
@@ -400,7 +410,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
       {touch && useHint && (
         <button type="button" data-testid="button-use-context" onClick={() => input.pressInteract()}
           className="pointer-events-auto absolute z-20 font-mono text-[12px] tracking-[0.18em]"
-          style={{ right: 18 + WHEEL + 12, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14 + (WHEEL - 44) / 2}px)`, minHeight: 44, maxWidth: 170, padding: "0 14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "#000", color: "#fff0c6", border: `2px solid ${amber}`, borderRadius: 24, boxShadow: "0 0 14px rgba(0,0,0,.8)" }}>
+          style={{ ...(short ? { right: 18, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 12}px)` } : { right: 18 + WHEEL + 12, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14 + (WHEEL - 44) / 2}px)` }), minHeight: 44, maxWidth: 170, padding: "0 14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "#000", color: "#fff0c6", border: `2px solid ${amber}`, borderRadius: 24, boxShadow: "0 0 14px rgba(0,0,0,.8)" }}>
           ▸ {useHint}
         </button>
       )}
