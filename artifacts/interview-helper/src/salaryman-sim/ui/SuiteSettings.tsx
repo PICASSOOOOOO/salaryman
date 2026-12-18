@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { freeInSuite, gearPlan, jobEnds, whereInSuite, refundOf, RETURN_FEE, type PlanOrder, PLANS, planById, planPieces, planQuote, suiteFrame, type PlanId, type PlanJob, type PlanOptions, type SuiteTemplate } from "../data/suite-plans";
 import { AsciiFrame } from "./AsciiFrame";
 import type { SuiteCard } from "../data/shared-suites";
@@ -9,13 +9,13 @@ import { catalogItem } from "../data/build";
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onHand, onClose }: {
+export function SuiteSettings({ officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
   card?: SuiteCard; onCard: (c: SuiteCard) => void;
   onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ type: string; x: number; y: number }>; onPlaceGear: (place?: Array<{ type: string; x: number; y: number }>) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
   officeLock?: string; onOfficeLock?: (v: "none" | "pin" | "keycard" | "fingerprint" | "face") => void;
-  onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onHand: () => void; onClose: () => void;
+  onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onRenameTemplate?: (id: string, name: string) => void; onHand: () => void; onClose: () => void;
 }) {
   const [moves, setMoves] = useState<Record<number, { x: number; y: number }>>({});
   const [moving, setMoving] = useState<number | null>(null);
@@ -132,12 +132,7 @@ export function SuiteSettings({ officeLock = "none", onOfficeLock, slotId, suite
           <div className={head}>TEMPLATES</div>
           <button type="button" className={btn} style={dark} data-testid="button-template-save" onClick={onSaveTemplate}>SAVE THIS SUITE AS A TEMPLATE</button>
           {templates.map((t) => (
-            <div key={t.id} className="flex gap-1">
-              <button type="button" className={btn} style={dark} data-testid={`button-template-apply-${t.id}`} onClick={() => onApplyTemplate(t)}>
-                {t.name} <span className="text-[#a8864f]">· {planById(t.planId)?.name}{t.business ? ` · ${t.business.toUpperCase()}` : ""}</span>
-              </button>
-              <button type="button" className="px-2 text-[11px]" style={dark} onClick={() => onDeleteTemplate(t.id)} aria-label="Delete template">✕</button>
-            </div>
+            <TemplateRow key={t.id} t={t} btn={btn} dark={dark} onApply={() => onApplyTemplate(t)} onDelete={() => onDeleteTemplate(t.id)} onRename={(n) => onRenameTemplate?.(t.id, n)} />
           ))}
           <p className="text-[10px] text-[#a8864f]">A TEMPLATE PUTS ITS PLAN, BUSINESS AND LOGO ON ANY SUITE YOU HOLD.</p>
         </div>
@@ -220,6 +215,27 @@ function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string
         <span>ƒ{q.total.toLocaleString()} · ABOUT {q.minutes} MIN · {q.pieces.length} PIECES</span>
       </div>
       <button type="button" className="block w-full px-2 py-1.5 text-center text-[11px] tracking-[0.15em]" style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-build-plan" onClick={() => onBuild(pick, opts)}>BUILD THIS PLAN</button>
+    </div>
+  );
+}
+
+/** one saved template (user, Dec 18: "when I save a template I can't name it", and applying it by accident restarted
+ *  the build): the name is typed in place, and applying asks for a second tap */
+function TemplateRow({ t, btn, dark, onApply, onDelete, onRename }: { t: SuiteTemplate; btn: string; dark: React.CSSProperties; onApply: () => void; onDelete: () => void; onRename: (name: string) => void }) {
+  const [armed, setArmed] = useState(false);
+  const [name, setName] = useState(t.name);
+  useEffect(() => { if (!armed) return; const k = window.setTimeout(() => setArmed(false), 4000); return () => window.clearTimeout(k); }, [armed]);
+  return (
+    <div className="flex flex-col gap-1 rounded border border-[#d9a441]/40 p-1">
+      <div className="flex gap-1">
+        <input value={name} maxLength={28} onChange={(e) => setName(e.target.value)} onBlur={() => { const n = name.trim().toUpperCase(); if (n && n !== t.name) onRename(n); else setName(t.name); }}
+          onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+          className="min-w-0 flex-1 bg-black px-2 py-1 font-mono text-[12px] uppercase text-[#f2c46b] outline-none" style={{ border: "1px solid #d9a44166" }} aria-label="Template name" />
+        <button type="button" className="px-2 text-[11px]" style={dark} onClick={onDelete} aria-label="Delete template">✕</button>
+      </div>
+      <button type="button" className={btn} style={dark} data-testid={`button-template-apply-${t.id}`} onClick={() => { if (armed) { setArmed(false); onApply(); } else setArmed(true); }}>
+        {armed ? "TAP AGAIN TO APPLY" : "APPLY"} <span className="text-[#a8864f]">· {planById(t.planId)?.name}{t.business ? ` · ${t.business.toUpperCase()}` : ""}</span>
+      </button>
     </div>
   );
 }

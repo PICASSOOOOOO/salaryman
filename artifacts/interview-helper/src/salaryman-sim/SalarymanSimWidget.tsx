@@ -3096,6 +3096,7 @@ function SalarymanSimWorld() {
   }, []);
 
   /** Your own pieces that belong on this floor: only the floor of the suite you hold. */
+  const pieceLabel = (type: string) => (catalogItem(type)?.label ?? type).toUpperCase();
   const placeAt = useCallback((type: string, x: number, y: number, quiet = false): boolean => {
     const l = leaseRef.current;
     const world = worldRef.current;
@@ -3118,7 +3119,7 @@ function SalarymanSimWorld() {
     if (inStore > 0) setWarehouse((w) => takeOut(w, type as PieceType) ?? w);
     if (quiet) return true;
     sfx.coin();
-    flash(inStore > 0 ? `${type.toUpperCase()} ON ITS WAY UP FROM THE WAREHOUSE · A CREW IS COMING` : `${type.toUpperCase()} ORDERED · A CREW IS COMING`);
+    flash(inStore > 0 ? `${pieceLabel(type)} ON ITS WAY UP FROM THE WAREHOUSE · A CREW IS COMING` : `${pieceLabel(type)} ORDERED · A CREW IS COMING`);
     return true;
   }, [floorId, flash]);
   const facingTile = () => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return null; const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[me.facing]; return { x: me.x + d[0], y: me.y + d[1] }; };
@@ -3132,7 +3133,7 @@ function SalarymanSimWorld() {
     setBuilt((v) => v.filter((p) => p.id !== piece.id));
     setWarehouse((w) => shipIn(w, piece.type));
     sfx.click();
-    flash(`${piece.type.toUpperCase()} BACK TO THE CITY WAREHOUSE · B1`);
+    flash(`${pieceLabel(piece.type)} BACK TO THE CITY WAREHOUSE · B1`);
   }, [flash]);
   const removeFacing = useCallback(() => { const t = facingTile(); if (t) removeAt(t.x, t.y); }, [removeAt]); // eslint-disable-line react-hooks/exhaustive-deps
   // CUSTOMIZE mode (user, Dec 17: "inside the suite I should be able to customize it with walls and furniture"): pick a
@@ -3303,6 +3304,13 @@ function SalarymanSimWorld() {
     setSuiteOpen(true); setCustomize(null); setPanel(null); sfx.click();
   }, [floorId, flash]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setSuiteOpen(false); }, [floorId]);
+  // one big panel at a time (user, Dec 18: "try not to collide containers"): opening SUITE SETTINGS, TERMINAL LINK or
+  // the SUITCASE closes the fiat board, and opening the fiat board closes them
+  useEffect(() => { if (suiteOpen || menuOpen || suitcaseOpen) window.dispatchEvent(new CustomEvent("sm-overlay", { detail: "panel" })); }, [suiteOpen, menuOpen, suitcaseOpen]);
+  useEffect(() => {
+    const on = (e: Event) => { if ((e as CustomEvent).detail === "fiat") { setSuiteOpen(false); setSuitcaseOpen(false); toggleMenu(false); } };
+    window.addEventListener("sm-overlay", on); return () => window.removeEventListener("sm-overlay", on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const nextBuiltId = (list: readonly Piece[]) => list.reduce((m, p) => Math.max(m, Number(p.id.replace("built-", "")) || 0), 0) + 1;
   const startPlan = useCallback((planId: PlanId, opts: PlanOptions = {}) => {
     const l = leaseRef.current; const world = worldRef.current;
@@ -3420,7 +3428,7 @@ function SalarymanSimWorld() {
         const next = { ...j, done: due };
         setPlanJob(due >= j.pieces.length ? null : next);
         if (due >= j.pieces.length && here && !buildJobsRef.current.length) crewDone(world!);
-        if (here) { sfx.coin(); flash(due >= j.pieces.length ? `${planById(j.planId)?.name} FINISHED` : `${fresh[fresh.length - 1].type.toUpperCase()} UP · ${due}/${j.pieces.length}`); }
+        if (here) { sfx.coin(); flash(due >= j.pieces.length ? `${planById(j.planId)?.name} FINISHED` : `${pieceLabel(fresh[fresh.length - 1].type)} UP · ${due}/${j.pieces.length}`); }
         if (due >= j.pieces.length) return;
       }
       if (!here) return;
@@ -3998,7 +4006,14 @@ function SalarymanSimWorld() {
         onName={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }), ...(!l.logoImage && brandLogo && !isHouseBusiness(n) && brandFits(brandLogo.company, n) ? { logoImage: brandLogo.image } : {}) } : l)); sfx.click(); flash(n ? `OVER THE DOOR · ${n}` : "NAME CLEARED"); }}
         onLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
         onSaveTemplate={() => { const last = planJob?.slotId === lease.slotId ? planJob.planId : (lease.planId as PlanId | undefined) ?? "bare"; setTemplates((t) => [...t, { id: `tpl-${Date.now()}`, name: `TEMPLATE ${t.length + 1}`, planId: last, business: lease.name, logoImage: lease.logoImage }]); sfx.click(); flash("TEMPLATE SAVED · APPLY IT IN ANY SUITE YOU HOLD"); }}
-        onApplyTemplate={(t) => { setLease((l) => (l ? { ...l, ...(t.business ? { name: t.business } : {}), ...(t.logoImage ? { logoImage: t.logoImage } : {}) } : l)); startPlan(t.planId); }}
+        onApplyTemplate={(t) => {
+          setLease((l) => (l ? { ...l, ...(t.business ? { name: t.business } : {}), ...(t.logoImage ? { logoImage: t.logoImage } : {}) } : l));
+          // the same layout already going up or standing here is never torn down and restarted (user, Dec 18)
+          const current = planJob?.slotId === lease.slotId ? planJob.planId : (lease.planId as PlanId | undefined);
+          if (current === t.planId) { sfx.click(); flash(`${t.name} APPLIED · ${planById(t.planId)?.name ?? "LAYOUT"} ALREADY ${planJob?.slotId === lease.slotId ? "GOING UP" : "IN PLACE"}`); return; }
+          startPlan(t.planId);
+        }}
+        onRenameTemplate={(id, name) => { setTemplates((ts) => ts.map((x) => (x.id === id ? { ...x, name } : x))); flash(`TEMPLATE · ${name}`); }}
         onDeleteTemplate={(id) => setTemplates((t) => t.filter((x) => x.id !== id))}
         onHand={() => { setSuiteOpen(false); setCustomize({ tool: null }); }} onClose={() => setSuiteOpen(false)} />}
       {simSettings.fps && <FpsMeter />}
@@ -4019,7 +4034,7 @@ function SalarymanSimWorld() {
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
         // every notice sits on a dark gold-edged plate so it reads over any floor
-        <div data-testid="status-floor-construction" className="pointer-events-none absolute left-1/2 top-24 z-40 -translate-x-1/2 px-4 py-2 text-center font-mono text-xs leading-5 tracking-[0.18em] text-[#ffb347]" style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, maxWidth: "min(560px, calc(100vw - 32px))", boxShadow: "0 0 18px rgba(0,0,0,.8)" }}>
+        <div data-testid="status-floor-construction" className={`pointer-events-none absolute left-1/2 ${suiteOpen || menuOpen || suitcaseOpen ? "bottom-6" : "top-24"} z-40 -translate-x-1/2 px-4 py-2 text-center font-mono text-xs leading-5 tracking-[0.18em] text-[#ffb347]`} style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, maxWidth: "min(560px, calc(100vw - 32px))", boxShadow: "0 0 18px rgba(0,0,0,.8)" }}>
           {notice}
         </div>
       )}

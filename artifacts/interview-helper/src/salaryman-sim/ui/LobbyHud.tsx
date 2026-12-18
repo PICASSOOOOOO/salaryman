@@ -514,6 +514,8 @@ export function LobbyHud({
   onStartIv,
 }: LobbyHudProps) {
   const [fiatOpen, setFiatOpen] = useState(false);
+  useEffect(() => { if (fiatOpen) window.dispatchEvent(new CustomEvent("sm-overlay", { detail: "fiat" })); }, [fiatOpen]);
+  useEffect(() => { const on = (e: Event) => { if ((e as CustomEvent).detail !== "fiat") setFiatOpen(false); }; window.addEventListener("sm-overlay", on); return () => window.removeEventListener("sm-overlay", on); }, []);
   // phones get one slim status bar and no always-on radar (user, Dec 17: the map lives in TERMINAL LINK > MAP)
   const phone = useCoarsePointer();
   return (
