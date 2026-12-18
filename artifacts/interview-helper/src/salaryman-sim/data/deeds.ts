@@ -79,3 +79,14 @@ export function deedLine(npc: string, d: Deed): string {
 export function newlyHeard(npc: string, deeds: readonly Deed[], flags: readonly string[], now = Date.now()): Deed[] {
   return deeds.filter((d) => !flags.includes(`deed:${d.id}`) && knows(npc, d, now));
 }
+
+/** What the tower says about you: your bad deeds of the last three days once word is out (seen, or a day old), newest first. */
+export function deedNews(deeds: readonly Deed[], now = Date.now(), max = 4): { at: number; kind: DeedKind; story: string }[] {
+  const DAY = 86_400_000;
+  const verb: Partial<Record<DeedKind, string>> = { killed: "killed", theft: "robbed", assault: "beat up" };
+  return deeds
+    .filter((d) => verb[d.kind] && now - d.at <= 3 * DAY && (d.seen || now - d.at >= DAY))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, max)
+    .map((d) => ({ at: d.at, kind: d.kind, story: `People are saying you ${verb[d.kind]} ${d.victimName ?? "someone"}.` }));
+}

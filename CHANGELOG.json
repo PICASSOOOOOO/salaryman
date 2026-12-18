@@ -5187,5 +5187,13 @@
     "changes": [
       "Sim: each Plug dealer has their own portrait"
     ]
+  },
+  {
+    "version": "v65.8",
+    "date": "2026-12-18",
+    "commitHash": "3a8fd0da6e5b15b85b9c97ca53185f5d4adbb2e9",
+    "changes": [
+      "Sim: TOWER NEWS in TERMINAL LINK lists recent NPC feud incidents"
+    ]
   }
 ]
