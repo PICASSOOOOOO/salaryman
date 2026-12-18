@@ -1,12 +1,13 @@
-// Voice nearby (user, Dec 18: "proximity chat and voice chat ... with transcripts above heads"). Push to talk: while
-// the key or button is held your mic is live to the players within VOICE_RANGE on your floor. Browsers talk directly
+// Voice nearby (user, Dec 18: "proximity chat and voice chat ... with transcripts above heads"; "automatic like in real
+// life: if they have a mic they just talk to people within close proximity, then it fades out"). Open mic: once your
+// mic is on it stays on, and you are connected to every player within VOICE_RANGE on your floor as they come near. Browsers talk directly
 // (WebRTC); the city server only passes the handshake between two players in range. Each voice gets quieter with
 // distance and goes silent past range. Where the browser can turn speech into text, your words show over your head.
 export const VOICE_RANGE = 20;
 /** How loud a voice is at a distance: full up close, fading to nothing at the edge of range. */
 export const voiceGain = (d: number): number => (d >= VOICE_RANGE ? 0 : d <= 3 ? 1 : 1 - (d - 3) / (VOICE_RANGE - 3));
 
-type Signal = { kind: "offer" | "answer"; sdp: string } | { kind: "ice"; candidate: RTCIceCandidateInit } | { kind: "bye" };
+type Signal = { kind: "offer" | "answer"; sdp: string; n?: number } | { kind: "ice"; candidate: RTCIceCandidateInit } | { kind: "bye" };
 type Peer = { pc: RTCPeerConnection; audio: HTMLAudioElement; sender?: RTCRtpSender; meter?: AnalyserNode };
 /** Who is talking right now (their opaque ids): the scene puts a pulsing mic over them. */
 export const TALKING = new Set<string>();
@@ -20,6 +21,8 @@ export class VoiceNearby {
   private mic: MediaStream | null = null;
   private talking = false;
   private rec: { stop: () => void } | null = null;
+  /** Breaks ties when two open mics call each other at the same moment: the higher number's call wins. */
+  private nonce = Math.random();
   constructor(private floor: () => string, private onWords: (text: string) => void, private onState: (s: string) => void) {}
 
   static supported(): boolean {
@@ -88,6 +91,10 @@ export class VoiceNearby {
     const p = this.peer(from);
     try {
       if (data.kind === "offer") {
+        if (p.pc.signalingState === "have-local-offer") {
+          if ((data.n ?? 0) < this.nonce) return; // our call wins; they will answer it
+          await p.pc.setLocalDescription({ type: "rollback" });
+        }
         await p.pc.setRemoteDescription({ type: "offer", sdp: data.sdp });
         if (this.mic && !p.sender) p.sender = p.pc.addTrack(this.mic.getAudioTracks()[0], this.mic);
         const ans = await p.pc.createAnswer();
@@ -103,9 +110,27 @@ export class VoiceNearby {
     const ids = new Set(near.filter((n) => n.d <= VOICE_RANGE).map((n) => n.id));
     for (const n of near) { const p = this.peers.get(n.id); if (p) p.audio.volume = voiceGain(n.d); }
     for (const id of [...this.peers.keys()]) if (!ids.has(id)) this.drop(id);
+    if (this.talking) { void this.connect(near); this.onState(ids.size ? `MIC ON · ${ids.size} NEARBY` : "MIC ON"); }
   }
 
-  /** Hold to talk: opens the mic (asked once), connects to everyone in range and sends your voice. */
+  /** Calls everyone in range who does not hear us yet (open mic: new arrivals are picked up as they come near). */
+  private async connect(near: Array<{ id: string; d: number }>): Promise<void> {
+    if (!this.mic) return;
+    const track = this.mic.getAudioTracks()[0];
+    for (const n of near) {
+      if (n.d > VOICE_RANGE) continue;
+      const p = this.peer(n.id);
+      if (p.sender || p.pc.signalingState !== "stable") continue;
+      p.sender = p.pc.addTrack(track, this.mic);
+      try {
+        const offer = await p.pc.createOffer();
+        await p.pc.setLocalDescription(offer);
+        void this.send(n.id, { kind: "offer", sdp: offer.sdp ?? "", n: this.nonce });
+      } catch { this.drop(n.id); }
+    }
+  }
+
+  /** Mic on: opens the mic (asked once) and stays live to everyone in range until turned off. */
   async start(near: Array<{ id: string; d: number }>): Promise<void> {
     if (this.talking) return;
     this.talking = true;
@@ -115,20 +140,12 @@ export class VoiceNearby {
     const track = this.mic.getAudioTracks()[0];
     track.enabled = true;
     const inRange = near.filter((n) => n.d <= VOICE_RANGE);
-    this.onState(inRange.length ? `TALKING · ${inRange.length} NEARBY` : "TALKING · NOBODY IN EARSHOT");
-    for (const n of inRange) {
-      const p = this.peer(n.id);
-      if (!p.sender) {
-        p.sender = p.pc.addTrack(track, this.mic);
-        try {
-          const offer = await p.pc.createOffer();
-          await p.pc.setLocalDescription(offer);
-          void this.send(n.id, { kind: "offer", sdp: offer.sdp ?? "" });
-        } catch { this.drop(n.id); }
-      }
-    }
+    this.onState(inRange.length ? `MIC ON · ${inRange.length} NEARBY` : "MIC ON");
+    await this.connect(near);
     this.listen();
   }
+
+  get on(): boolean { return this.talking; }
 
   stop(): void {
     if (!this.talking) return;

@@ -2732,16 +2732,20 @@ function SalarymanSimWorld() {
     const me = worldRef.current?.entities.get(PLAYER_ID);
     return me ? remotesRef.current.map((r) => ({ id: r.id, d: Math.hypot(r.x - me.x, r.y - me.y) })) : [];
   }, []);
-  const talkStart = useCallback(() => { const v = voice(); if (!v) { flash("VOICE ISN'T AVAILABLE IN THIS BROWSER"); return; } void v.start(nearVoices()); }, [voice, nearVoices]);
-  const talkStop = useCallback(() => { voiceRef.current?.stop(); }, []);
+  // open mic (user, Dec 18: "automatic like in real life"): one tap (or P) turns the mic on and it stays on, live to
+  // everyone nearby and fading with distance; tap again to mute. Remembered, and back on with your first tap next time.
+  const talkStart = useCallback(() => { const v = voice(); if (!v) { flash("VOICE ISN'T AVAILABLE IN THIS BROWSER"); return; } try { localStorage.setItem("salaryman.voice.open", "1"); } catch { /* private mode */ } void v.start(nearVoices()); }, [voice, nearVoices]);
+  const talkStop = useCallback(() => { try { localStorage.setItem("salaryman.voice.open", "0"); } catch { /* private mode */ } voiceRef.current?.stop(); }, []);
+  const talkToggle = useCallback(() => { if (voiceRef.current?.on) talkStop(); else talkStart(); }, [talkStart, talkStop]);
   const voiceForSignal = useRef(voice);
   voiceForSignal.current = voice;
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if (e.code === "KeyP" && !e.repeat && !isTyping(e) && !panelRef.current) talkStart(); };
-    const up = (e: KeyboardEvent) => { if (e.code === "KeyP") talkStop(); };
-    window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", talkStop);
-    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", talkStop); };
-  }, [talkStart, talkStop]);
+    const down = (e: KeyboardEvent) => { if (e.code === "KeyP" && !e.repeat && !isTyping(e) && !panelRef.current) talkToggle(); };
+    // a mic left on last time comes back on with the first tap or key (browsers need a gesture to open it)
+    const resume = () => { let want = false; try { want = localStorage.getItem("salaryman.voice.open") === "1"; } catch { /* private mode */ } if (want && !voiceRef.current?.on) talkStart(); };
+    window.addEventListener("keydown", down); window.addEventListener("pointerdown", resume, { once: true });
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("pointerdown", resume); };
+  }, [talkStart, talkToggle]);
   // a pulsing mic over whoever is talking to you (a transcript bubble wins when there is one)
   useEffect(() => {
     let beat = false;
@@ -2756,7 +2760,12 @@ function SalarymanSimWorld() {
     return () => window.clearInterval(t);
   }, []);
   // a new floor means new people: hang up on the old one
-  useEffect(() => () => { voiceRef.current?.close(); voiceRef.current = null; }, [floorId]);
+  useEffect(() => {
+    // the mic stays on across floors: it comes back on with the new floor's people once you arrive
+    const t = window.setTimeout(() => { let want = false; try { want = localStorage.getItem("salaryman.voice.open") === "1"; } catch { /* private mode */ } if (want && navigator.userActivation?.hasBeenActive) talkStart(); }, 1500);
+    return () => { window.clearTimeout(t); voiceRef.current?.close(); voiceRef.current = null; setVoiceState(""); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floorId]);
   // the city's live stream: purchases, floor items and suites, the moment they change
   useEffect(() => openLiveStream((e) => {
     if (e.type === "shelf") setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [`${e.shop}::${e.item}`]: e.count } }));
@@ -4285,10 +4294,9 @@ function SalarymanSimWorld() {
       )}
       {!panel && (
         <button type="button" data-testid="button-voice" aria-label="Hold to talk"
-          onPointerDown={(e) => { e.preventDefault(); (e.currentTarget as HTMLButtonElement).setPointerCapture?.(e.pointerId); talkStart(); }}
-          onPointerUp={talkStop} onPointerCancel={talkStop} onContextMenu={(e) => e.preventDefault()}
+          onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); talkToggle(); }} onContextMenu={(e) => e.preventDefault()}
           className="pointer-events-auto absolute z-30"
-          style={{ left: "calc(50% + 26px)", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: 44, height: 44, borderRadius: 22, background: voiceState.startsWith("TALKING") ? "#3a0a0a" : "#000", border: `1px solid ${voiceState.startsWith("TALKING") ? "#ff4d4d" : "#f5c542"}`, color: voiceState.startsWith("TALKING") ? "#ff4d4d" : "#f5c542", fontSize: 18, touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}>🎙</button>
+          style={{ left: "calc(50% + 26px)", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: 44, height: 44, borderRadius: 22, background: voiceState.startsWith("MIC ON") ? "#3a0a0a" : "#000", border: `1px solid ${voiceState.startsWith("MIC ON") ? "#ff4d4d" : "#f5c542"}`, color: voiceState.startsWith("MIC ON") ? "#ff4d4d" : "#f5c542", fontSize: 18, touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}>🎙</button>
       )}
       {voiceState && (
         <div data-testid="text-voice-state" className="pointer-events-none absolute z-30" style={{ left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 70px)", background: "rgba(0,0,0,.85)", border: "1px solid #ff4d4d", color: "#ffb3b3", font: "600 11px ui-monospace, monospace", padding: "3px 8px", letterSpacing: ".1em" }}>{voiceState}</div>

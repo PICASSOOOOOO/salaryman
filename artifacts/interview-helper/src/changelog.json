@@ -4658,5 +4658,13 @@
     "changes": [
       "SALARYMAN: talking indicator over players' heads, murmured chat lines"
     ]
+  },
+  {
+    "version": "v59.2",
+    "date": "2026-12-18",
+    "commitHash": "27b23e9ff33af7a0b89f85a8cbda915c6ec85abc",
+    "changes": [
+      "SALARYMAN: friends who meet trade a couple of lines"
+    ]
   }
 ]
