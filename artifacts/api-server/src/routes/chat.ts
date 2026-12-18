@@ -37,10 +37,13 @@ import {
   shouldRetryPabloCommandResponse,
 } from "../lib/pablo-response";
 import { resolvePabloOrgContext } from "../lib/pablo-org-context";
-import { completeInternalText, getInternalOpenAiModel, selectClaudeTools } from "../lib/internal-ai";
+import { completeInternalText, getInternalOpenAiModel, isPabloClaudePrimary, selectClaudeTools } from "../lib/internal-ai";
 import { getPabloChatMemoryContext, savePabloChatMemories } from "../lib/pablo-chat-memory";
 import { isPabloNavPath } from "../lib/pablo-navigation";
 import { getOpenAiTextModel, isAstraRequested, isAstraVerified } from "../lib/openai-models";
+import { PABLO_FEATURE_MAP, buildPabloBusinessSnapshot } from "../lib/pablo-business-context";
+import { PABLO_CRM_LOOKUP_TOOL, PABLO_CRM_LOOKUP_CAPABILITY, executePabloCrmLookup } from "../lib/pablo-crm-tools";
+import { PABLO_LIVE_SEARCH_TOOL, PABLO_LIVE_SEARCH_CAPABILITY, executePabloLiveSearch, pabloLiveSearchAvailable } from "../lib/pablo-live-search";
 import { logger } from "../lib/logger";
 import { canDoInOrg } from "../lib/org-permissions";
 import {
@@ -1445,34 +1448,24 @@ async function runPabloCompletion(
   if (userId && /\b(?:automation|autopilot|my apps|custom page|organization page|github|repository|repo|source code|pull request|draft pr|branch)\b/i.test(latestUserText)) {
     tools.push(...PABLO_WORKBENCH_TOOLS);
   }
+  if (userId && /\b(?:crm|leads?|clients?|customers?|prospects?|contacts?|call(?:s|ed|ing)?|call back|follow[- ]?up|pipeline|deals?)\b/i.test(latestUserText)) {
+    tools.push(PABLO_CRM_LOOKUP_TOOL);
+  }
+  if (pabloLiveSearchAvailable(latestUserText)) tools.push(PABLO_LIVE_SEARCH_TOOL);
   if (userId && memoryEnabled) tools.push(PABLO_MEMORY_TOOL);
    if (userId && attachedCrmFile) tools.push(PABLO_CRM_IMPORT_TOOL);
-  let first;
-  let firstProvider: "gpt" | "claude" = "gpt";
-  try {
-    first = await openai.chat.completions.create({
-      model: await getInternalOpenAiModel(),
-      messages,
-      max_completion_tokens: 8192,
-      ...(tools.length ? { tools: tools as any, tool_choice: "auto" as const } : {}),
-    });
-  } catch (gptError) {
-    log.warn(
-      { phase: "primary-provider-tool-selection", ...safePabloErrorFields(gptError) },
-      "Pablo primary provider failed; using Claude tool selection",
-    );
+  let first: any;
+  let firstProvider = "gpt" as "gpt" | "claude";
+  const claudeToolDefs = tools.map((tool) => ({
+    name: tool.function.name,
+    description: tool.function.description,
+    inputSchema: tool.function.parameters,
+  }));
+  const runClaudeFirst = async () => {
     firstProvider = "claude";
-    const claude = await selectClaudeTools(
-      messages,
-      tools.map((tool) => ({
-        name: tool.function.name,
-        description: tool.function.description,
-        inputSchema: tool.function.parameters,
-      })),
-      600,
-    );
+    const claude = await selectClaudeTools(messages, claudeToolDefs, 8192);
     if (claude.usage) usages.push(claude.usage);
-    first = {
+    return {
       choices: [{
         message: {
           content: claude.content,
@@ -1484,6 +1477,25 @@ async function runPabloCompletion(
         },
       }],
     };
+  };
+  const runGptFirst = async () => {
+    firstProvider = "gpt";
+    return openai.chat.completions.create({
+      model: await getInternalOpenAiModel(),
+      messages,
+      max_completion_tokens: 8192,
+      ...(tools.length ? { tools: tools as any, tool_choice: "auto" as const } : {}),
+    });
+  };
+  const claudePrimary = isPabloClaudePrimary();
+  try {
+    first = claudePrimary ? await runClaudeFirst() : await runGptFirst();
+  } catch (primaryError) {
+    log.warn(
+      { phase: "primary-provider-tool-selection", provider: claudePrimary ? "claude" : "gpt", ...safePabloErrorFields(primaryError) },
+      "Pablo primary provider failed; using the backup provider",
+    );
+    first = claudePrimary ? await runGptFirst() : await runClaudeFirst();
   }
   if (first.usage) usages.push({ prompt_tokens: first.usage.prompt_tokens, completion_tokens: first.usage.completion_tokens });
 
@@ -1609,6 +1621,24 @@ async function runPabloCompletion(
         }
       }
       followMessages.push({ role: "tool", tool_call_id: tc.id, content: toolResult.slice(0, 20000) });
+    } else if (tc.function?.name === "search_live_web") {
+      let toolResult = JSON.stringify({ error: "Live search is unavailable right now." });
+      try {
+        toolResult = await executePabloLiveSearch(tc.function.arguments || "{}");
+      } catch (error) {
+        log.warn({ phase: "pablo-live-search", ...safePabloErrorFields(error) }, "Pablo live search failed");
+      }
+      followMessages.push({ role: "tool", tool_call_id: tc.id, content: toolResult });
+    } else if (tc.function?.name === "find_crm_leads") {
+      let toolResult = JSON.stringify({ error: "CRM lookup is unavailable right now." });
+      if (userId) {
+        try {
+          toolResult = await executePabloCrmLookup(userId, tc.function.arguments || "{}");
+        } catch (error) {
+          log.warn({ phase: "pablo-crm-lookup", ...safePabloErrorFields(error) }, "Pablo CRM lookup failed");
+        }
+      }
+      followMessages.push({ role: "tool", tool_call_id: tc.id, content: toolResult });
     } else if (tc.function?.name === "save_pablo_memory") {
       let toolResult = "Memory could not be saved.";
       if (userId && memoryEnabled) {
@@ -1668,7 +1698,7 @@ async function runPabloCompletion(
           description: tool.function.description,
           inputSchema: tool.function.parameters,
         })),
-        400,
+        8192,
       );
       if (selected.usage) usages.push(selected.usage);
       secondMessage = {
@@ -1992,8 +2022,9 @@ router.post("/chat/pablo/message", parsePabloImportUpload, async (req, res) => {
     const directMemoryContext = privacyMode
       ? ""
       : await getPabloChatMemoryContext(userId, trimmedContent);
+    const businessSnapshot = privacyMode ? "" : await buildPabloBusinessSnapshot(userId);
     const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
-      { role: "system", content: `${PABLO_SYSTEM_PROMPT}\n\n${PABLO_SINGLE_ASSISTANT_POLICY}${orgIndustryContext ? `\n\n${orgIndustryContext}` : ""}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}${privacyMode ? "" : `\n\n${PABLO_MEMORY_CAPABILITY}`}\n\n${PABLO_IMAGE_CAPABILITY}\n\n${PABLO_FINANCE_CAPABILITY}${sheetsAccess?.canView ? `\n\n${PABLO_SHEETS_CAPABILITY}` : ""}${crmAttachmentContext ? `\n\n${crmAttachmentContext}` : ""}\n\n${liveContext}` },
+      { role: "system", content: `${PABLO_SYSTEM_PROMPT}\n\n${PABLO_FEATURE_MAP}\n\n${PABLO_SINGLE_ASSISTANT_POLICY}${orgIndustryContext ? `\n\n${orgIndustryContext}` : ""}${businessSnapshot ? `\n\n${businessSnapshot}` : ""}${directMemoryContext ? `\n\n${directMemoryContext}` : ""}${privacyMode ? "" : `\n\n${PABLO_MEMORY_CAPABILITY}`}\n\n${PABLO_IMAGE_CAPABILITY}\n\n${PABLO_FINANCE_CAPABILITY}\n\n${PABLO_CRM_LOOKUP_CAPABILITY}${process.env.XAI_API_KEY ? `\n\n${PABLO_LIVE_SEARCH_CAPABILITY}` : ""}${sheetsAccess?.canView ? `\n\n${PABLO_SHEETS_CAPABILITY}` : ""}${crmAttachmentContext ? `\n\n${crmAttachmentContext}` : ""}\n\n${liveContext}` },
     ];
 
     if (privacyMode) {
