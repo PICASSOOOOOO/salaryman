@@ -365,7 +365,7 @@ export function suiteFrontDesk(slotId: string) {
  * people sit, a safe in the back corner, lockers and a closet along the back wall, coolers, and a terminal on every
  * desk. What waits in the B1 warehouse goes into the free spots when you tell the crew to place it.
  */
-export const GEAR_TYPES = ["terminal", "termamber", "termcyan", "console", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "stereo", "plant", "lamp", "sofa", "chair", "table", "desk", "rug", "rugsm"] as const;
+export const GEAR_TYPES = ["terminal", "termamber", "termcyan", "termatomic", "termblack", "console", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "stereo", "plant", "lamp", "sofa", "chair", "table", "desk", "rug", "rugsm"] as const;
 export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partial<Record<PieceType, Array<{ x: number; y: number }>>> {
   const f = suiteFrame(slotId);
   if (!f) return {};
@@ -411,15 +411,15 @@ export function gearPlan(slotId: string, built: ReadonlyArray<{ type: string; x:
   const upgrade: Array<{ x: number; y: number; piece: string }> = [];
   // the best terminals go on first, onto bare desks (the station stands on its own)
   const desks = built.filter((d) => d.type === "desk");
-  for (const t of ["termcyan", "termamber", "terminal"]) { let n = warehouse[t] ?? 0; while (n > 0 && desks.length) { const d = desks.shift()!; upgrade.push({ x: d.x, y: d.y, piece: t }); n--; } }
+  for (const t of ["termblack", "termatomic", "termcyan", "termamber", "terminal"]) { let n = warehouse[t] ?? 0; while (n > 0 && desks.length) { const d = desks.shift()!; upgrade.push({ x: d.x, y: d.y, piece: t }); n--; } }
   // a radio or a TV goes where people sit or work (user, Dec 18: "items require furniture"): beside a sofa, table or desk first
-  const seats = built.filter((b) => ["sofa", "table", "desk", "deskterm", "deskamber", "deskcyan", "chair"].includes(b.type));
+  const seats = built.filter((b) => ["sofa", "table", "desk", "deskterm", "deskamber", "deskcyan", "deskatomic", "deskblack", "chair"].includes(b.type));
   const f = suiteFrame(slotId);
   const inside = (x: number, y: number) => !!f && x > f.rect.x0 && x < f.rect.x1 && y > f.rect.y0 && y < f.rect.y1;
   const beside: Array<{ x: number; y: number }> = [];
   for (const s of seats) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = s.x + dx, y = s.y + dy; if (inside(x, y) && !occupied.has(`${x},${y}`) && !beside.some((b) => b.x === x && b.y === y)) beside.push({ x, y }); }
   for (const t of GEAR_TYPES) {
-    if (t === "terminal" || t === "termamber" || t === "termcyan") continue;
+    if (/^term/.test(t)) continue;
     let n = warehouse[t] ?? 0;
     for (const p of [...(t === "radio" || t === "tv" || t === "stereo" ? beside : []), ...(spots[t] ?? [])]) {
       if (n <= 0) break;
@@ -433,7 +433,7 @@ export function gearPlan(slotId: string, built: ReadonlyArray<{ type: string; x:
 
 /** Where a planned piece sits, said plainly ("BESIDE THE SOFA", "BY THE DOOR", "BACK WALL"). */
 export function whereInSuite(slotId: string, built: ReadonlyArray<{ type: string; x: number; y: number }>, p: { x: number; y: number }): string {
-  const next = built.find((b) => Math.abs(b.x - p.x) + Math.abs(b.y - p.y) === 1 && ["sofa", "table", "desk", "deskterm", "deskamber", "deskcyan", "chair", "bed"].includes(b.type));
+  const next = built.find((b) => Math.abs(b.x - p.x) + Math.abs(b.y - p.y) === 1 && ["sofa", "table", "desk", "deskterm", "deskamber", "deskcyan", "deskatomic", "deskblack", "chair", "bed"].includes(b.type));
   if (next) return `BESIDE THE ${/^desk/.test(next.type) ? "DESK" : next.type.toUpperCase()}`;
   const f = suiteFrame(slotId);
   if (!f) return "";

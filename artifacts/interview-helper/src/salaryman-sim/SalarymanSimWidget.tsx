@@ -141,7 +141,7 @@ import { SimBell } from "./ui/SimBell";
 import { ARTIFICIAL_HEART_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
 import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, poisonBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
-import { modelBySprite, modelOf, type TermApp, type TermModel } from "./data/terminals";
+import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermModel } from "./data/terminals";
 import { TerminalScreen } from "./ui/TerminalScreen";
 
 const PLAYER_ID = "player-local";
@@ -753,6 +753,19 @@ function SalarymanSimWorld() {
         flash(`THE FAMILY LENDS YOU ƒ${FAMILY_LOAN.amount.toLocaleString()} · ƒ${FAMILY_LOAN.owe.toLocaleString()} BACK IN ${FAMILY_LOAN.days} DAYS`);
       }
       panelRef.current = null; setPanel(null); return;
+    }
+    if (reply.action === "blackterm") {
+      // the black market terminal (data/terminals.ts): associates of the family only, cash only, shipped to B1
+      panelRef.current = null; setPanel(null);
+      const m = BLACK_MARKET_TERMINAL;
+      if (!canHireMuscle(standingRef.current.yakuza)) { sfx.deny(); flash("THE FAMILY SELLS THAT TO FRIENDS · NOT YET"); return; }
+      if (moneyRef.current.cash < m.price) { sfx.deny(); flash(`CASH ONLY · ƒ${m.price.toLocaleString()} · YOU HAVE ƒ${Math.floor(moneyRef.current.cash).toLocaleString()} ON YOU`); return; }
+      setCashFiat((v) => v - m.price);
+      setWarehouse((w) => shipIn(w, m.piece));
+      moveStanding({ yakuza: 4 });
+      sfx.pay();
+      flash(`${m.name} · SHIPPED TO THE B1 WAREHOUSE · INSTALL IT FROM SUITE SETTINGS › YOUR GEAR`);
+      return;
     }
     if (reply.action === "famcollect") {
       // the family buys your late player debts: 80% of what is still owed now, and the borrower owes the family

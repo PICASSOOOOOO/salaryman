@@ -5,7 +5,7 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan" | "termatomic" | "deskatomic" | "termblack" | "deskblack";
 export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
 
@@ -25,6 +25,10 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "deskamber", label: "DESK WITH AMBERLINE 2", priceFiat: 18900, kind: "desk", sprite: "desk-terminal-amber", solid: true, interaction: "terminal" },
   { type: "termamber", label: "AMBERLINE 2 TERMINAL", priceFiat: 18000, kind: "desk", sprite: "desk-terminal-amber", solid: true },
   { type: "deskcyan", label: "DESK WITH KESTREL 9", priceFiat: 42900, kind: "desk", sprite: "desk-terminal-cyan", solid: true, interaction: "terminal" },
+  { type: "deskatomic", label: "DESK WITH ATOMIC ANNIVERSARY", priceFiat: 60900, kind: "desk", sprite: "desk-terminal-atomic", solid: true, interaction: "terminal" },
+  { type: "termatomic", label: "ATOMIC ANNIVERSARY TERMINAL", priceFiat: 60000, kind: "desk", sprite: "desk-terminal-atomic", solid: true },
+  { type: "deskblack", label: "DESK WITH LOW CITY EDITION", priceFiat: 75900, kind: "desk", sprite: "desk-terminal-black", solid: true, interaction: "terminal" },
+  { type: "termblack", label: "LOW CITY EDITION TERMINAL", priceFiat: 75000, kind: "desk", sprite: "desk-terminal-black", solid: true },
   { type: "termcyan", label: "KESTREL 9 TERMINAL", priceFiat: 42000, kind: "desk", sprite: "desk-terminal-cyan", solid: true },
   { type: "atm", label: "CASH MACHINE", priceFiat: 25000, kind: "atm", sprite: "atm-lobby", solid: true, interaction: "atm" },
   { type: "vending", label: "VEND KING", priceFiat: 8000, kind: "vending", sprite: "vending-lobby", solid: true, interaction: "vending" },

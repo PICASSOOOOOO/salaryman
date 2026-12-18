@@ -142,7 +142,7 @@ export function SuiteSettings({ officeLock = "none", onOfficeLock, slotId, suite
 }
 
 const PIECE_COLOR: Record<string, string> = {
-  wall: "#c9b48a", wallv: "#c9b48a", door: "#35ff6a", doorv: "#35ff6a", desk: "#ffb347", deskterm: "#7dff9a", terminal: "#7dff9a", deskamber: "#ffcf7a", termamber: "#ffcf7a", deskcyan: "#8ff6ff", termcyan: "#8ff6ff", console: "#ff8fe0", chair: "#a8864f", sofa: "#d65a7a", table: "#8a6a3a",
+  wall: "#c9b48a", wallv: "#c9b48a", door: "#35ff6a", doorv: "#35ff6a", desk: "#ffb347", deskterm: "#7dff9a", terminal: "#7dff9a", deskamber: "#ffcf7a", termamber: "#ffcf7a", deskcyan: "#8ff6ff", termcyan: "#8ff6ff", console: "#ff8fe0", deskatomic: "#c4ff8f", termatomic: "#c4ff8f", deskblack: "#ff7070", termblack: "#ff7070", chair: "#a8864f", sofa: "#d65a7a", table: "#8a6a3a",
   rug: "#8a1e2a", rugsm: "#a0442a", lamp: "#ffe27a", cooler: "#5ad6ff", plant: "#5fd068", radio: "#c77dff", tv: "#6ab8ff", atm: "#ffd700", vending: "#ff5f5f", safe: "#9aa4b0", locker: "#6aa8c0", closet: "#a8784a", stereo: "#c77dff", bar: "#b0582a", stool: "#a8864f", pooltable: "#2e8b57", arcade: "#ff4fd8", copier: "#d8d2c0", console: "#8fd3a0", fax: "#c8c2b0", payphone: "#4fc3ff",
 };
 /** A small drawing of the suite from above, the door marked; `extra` pieces glow (where the crew will put new gear). */

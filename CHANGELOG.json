@@ -4723,5 +4723,13 @@
     "changes": [
       "SALARYMAN: voice that can't connect says so and points to typing"
     ]
+  },
+  {
+    "version": "v60.0",
+    "date": "2026-12-18",
+    "commitHash": "bbf366567526793ec201be055e6ac38bf18c0e62",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

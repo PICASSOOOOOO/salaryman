@@ -34,13 +34,20 @@ export type TermModel = {
   xpBonus: number;
   /** PABLO PRIME requests from it cost this share of the usual fee */
   primeFee: number;
+  /** not in any shop: only the family sells it, for cash */
+  blackMarket?: boolean;
 };
 
 export const TERMINALS: readonly TermModel[] = [
   { piece: "terminal", desk: "deskterm", name: "BEIGE 80", price: 6500, ink: "#35ff6a", glow: "rgba(53,255,106,.35)", tagline: "GREEN PHOSPHOR · THE BASICS OF LIFE", apps: [...LIFE], payBonus: 0, xpBonus: 0, primeFee: 1 },
   { piece: "termamber", desk: "deskamber", name: "AMBERLINE 2", price: 18000, ink: "#ffb347", glow: "rgba(255,179,71,.35)", tagline: "AMBER SCREEN · LIFE AND WORK · JOBS PAY +10%", apps: [...LIFE, ...WORK], payBonus: 0.1, xpBonus: 0, primeFee: 1 },
   { piece: "termcyan", desk: "deskcyan", name: "KESTREL 9", price: 42000, ink: "#5ff2ff", glow: "rgba(95,242,255,.35)", tagline: "CYAN TRINITRON · PABLO AI ON THE LINE · +10% PAY, +15% XP", apps: [...LIFE, ...WORK, "pablo"], payBonus: 0.1, xpBonus: 0.15, primeFee: 1 },
+  // a collector's edition (user, Dec 18: "a Fallout anniversary model"; trademarked names stay out: working name)
+  { piece: "termatomic", desk: "deskatomic", name: "ATOMIC ANNIVERSARY", price: 60000, ink: "#9dff57", glow: "rgba(157,255,87,.38)", tagline: "1950s ATOMIC CASE · LIME SCREEN · COLLECTOR'S EDITION · +10% PAY, +30% XP", apps: [...LIFE, ...WORK, "pablo", "market"], payBonus: 0.1, xpBonus: 0.3, primeFee: 1 },
   { piece: "console", desk: null, name: "TERMINAL STATION", price: 95000, ink: "#ff5fd2", glow: "rgba(255,95,210,.35)", tagline: "1950s MAINFRAME · EVERYTHING · +20% PAY, +25% XP, PRIME AT HALF", apps: [...LIFE, ...WORK, "pablo", "prime", "market"], payBonus: 0.2, xpBonus: 0.25, primeFee: 0.5 },
+  // the black market model (user, Dec 18: "a black market one called the Night City Edition"; working name): only the
+  // family sells it, cash only, to associates; off the books, so jobs pay the most but nothing teaches you
+  { piece: "termblack", desk: "deskblack", name: "LOW CITY EDITION", price: 75000, ink: "#ff4040", glow: "rgba(255,64,64,.4)", tagline: "BLACK MARKET · RED SCREEN · OFF THE BOOKS · +30% PAY, PRIME AT HALF", apps: [...LIFE, ...WORK, "pablo", "prime", "market"], payBonus: 0.3, xpBonus: 0, primeFee: 0.5, blackMarket: true },
 ];
 
 /** The model behind a placed piece: a desk with its terminal, or the station. */
@@ -59,7 +66,10 @@ export function bestModel(types: string[]): TermModel | null {
 
 /** The model a world prop shows, from its sprite. */
 export function modelBySprite(sprite: string): TermModel | null {
-  if (sprite.startsWith("console-1950")) return TERMINALS[3];
-  if (sprite.startsWith("desk-terminal")) return sprite.endsWith("amber") ? TERMINALS[1] : sprite.endsWith("cyan") ? TERMINALS[2] : TERMINALS[0];
-  return null;
+  if (sprite.startsWith("console-1950")) return TERMINALS.find((m) => m.piece === "console") ?? null;
+  if (!sprite.startsWith("desk-terminal")) return null;
+  const tail = sprite.slice("desk-terminal".length).replace(/^-/, "");
+  return TERMINALS.find((m) => m.desk && (tail ? m.piece === `term${tail}` : m.piece === "terminal")) ?? null;
 }
+
+export const BLACK_MARKET_TERMINAL = TERMINALS.find((m) => m.blackMarket)!;

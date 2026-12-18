@@ -6,7 +6,7 @@ import type { StatKey } from "./stats";
  * A reply with `next: null` ends the conversation. `{shop}` is replaced with the shop's name.
  */
 /** A reply can be gated by a stat, Fallout style: it shows as [TECH 3] and is locked until you are good enough. */
-export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork" | "famloan" | "fampay" | "talkdown" | "backoff" | "engage" | "haggle" | "hire" | "hire-yes" | "fire" | "desk" | "muscle" | "doorguard" | "famcollect"; term?: number; /** a speech check: the odds show on the answer, pass and fail each say something and can act */ check?: { kind: CheckKind; base?: number; pass: string; fail: string; onPass?: DialogueReply["action"]; onFail?: DialogueReply["action"]; passDisp?: number; failDisp?: number }; /** only shows when their memory of you allows */ when?: When; /** how this answer moves their feelings (once per flag if `once`) */ disp?: number; once?: string; /** shown before the label, e.g. PERSUADE 62% */ tag?: string; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
+export type DialogueReply = { label: string; next: string | null; action?: "tip" | "dance" | "plan" | "dismiss" | "deal" | "freeheart" | "shop" | "waypoint" | "report" | "talkout" | "payfine" | "labor" | "protect" | "yakjob" | "refuse" | "stake" | "refwork" | "famloan" | "fampay" | "talkdown" | "backoff" | "engage" | "haggle" | "hire" | "hire-yes" | "fire" | "desk" | "muscle" | "doorguard" | "famcollect" | "blackterm"; term?: number; /** a speech check: the odds show on the answer, pass and fail each say something and can act */ check?: { kind: CheckKind; base?: number; pass: string; fail: string; onPass?: DialogueReply["action"]; onFail?: DialogueReply["action"]; passDisp?: number; failDisp?: number }; /** only shows when their memory of you allows */ when?: When; /** how this answer moves their feelings (once per flag if `once`) */ disp?: number; once?: string; /** shown before the label, e.g. PERSUADE 62% */ tag?: string; /** a waypoint reply: the business (trade name) to mark on the map */ target?: string; need?: { stat: StatKey; min: number } };
 import type { CheckKind, Rapport, When } from "./rapport";
 import { allowed, CHECK_LABEL, checkOdds, memoLine, tierOf } from "./rapport";
 import type { Stats } from "./stats";
@@ -223,9 +223,15 @@ export const DIALOGUES: Record<string, Dialogue> = {
           { label: "{musclelabel}", next: "muscle" },
           { label: "{doorlabel}", next: "doorguard" },
           { label: "Someone owes me and won't pay.", next: null, action: "famcollect" },
+          { label: "I hear you can get a special terminal.", next: "blackterm" },
           { label: "{payline}", next: null, action: "fampay" },
           { label: "Just passing through.", next: null },
         ],
+      },
+      blackterm: {
+        mood: "professional",
+        text: "LOW CITY EDITION. Red screen, no serial, never on anyone's books. Jobs pay better at it and nobody asks where the money came from. ƒ75,000, cash, and it goes to your warehouse on B1 tonight.",
+        replies: [{ label: "Cash it is.", next: null, action: "blackterm" }, { label: "Not today.", next: "start" }],
       },
       loan: {
         mood: "happy",
