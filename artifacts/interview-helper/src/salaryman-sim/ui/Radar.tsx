@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useDevice } from "./device";
 
-export type RadarPoi = { x: number; y: number; kind: "elevator" | "stairs" | "entrance" | "shop" | "service" | "office" | "vacant" | "machine" | "waypoint" | "bed" | "clinic" | "hostel" | "restroom" | "water" | "suite" | "radio"; label?: string; mine?: boolean };
+export type RadarPoi = { x: number; y: number; kind: "elevator" | "stairs" | "entrance" | "shop" | "service" | "office" | "vacant" | "machine" | "waypoint" | "bed" | "clinic" | "hostel" | "restroom" | "water" | "suite" | "radio" | "scooter"; label?: string; mine?: boolean };
 export type RadarPerson = { x: number; y: number; hostile?: boolean; role?: string };
 
 const COLOR: Record<RadarPoi["kind"], string> = {
   elevator: "#35ff6a", stairs: "#35ff6a", entrance: "#35ff6a",
-  shop: "#ff3df2", service: "#00e5ff", office: "#ffb347", vacant: "#6b6b6b", machine: "#9a9a9a", waypoint: "#ff3df2", bed: "#ffb347", clinic: "#7dffb0", hostel: "#ffd27a", restroom: "#9adfff", water: "#3ec8ff", suite: "#ffd700", radio: "#ff9de6",
+  shop: "#ff3df2", service: "#00e5ff", office: "#ffb347", vacant: "#6b6b6b", machine: "#9a9a9a", waypoint: "#ff3df2", bed: "#ffb347", clinic: "#7dffb0", hostel: "#ffd27a", restroom: "#9adfff", water: "#3ec8ff", suite: "#ffd700", radio: "#ff9de6", scooter: "#7ad6c0",
 };
 
 /**
@@ -70,15 +70,15 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
                 const q0 = at(p.x, p.y);
                 // places that bring your energy back: your bed, the clinic and the hostel are always shown (pinned to the
                 // rim when far off); restrooms and water show when near. Letters stay upright as the map turns.
-                if (p.kind === "bed" || p.kind === "clinic" || p.kind === "hostel" || p.kind === "restroom" || p.kind === "water" || p.kind === "suite" || p.kind === "radio") {
+                if (p.kind === "bed" || p.kind === "clinic" || p.kind === "hostel" || p.kind === "restroom" || p.kind === "water" || p.kind === "suite" || p.kind === "radio" || p.kind === "scooter") {
                   // your own suite is always marked too (user, Dec 17: "my real estate should be waypoints regardless")
-                  const pinned = p.kind === "bed" || p.kind === "clinic" || p.kind === "hostel" || p.kind === "suite" || (p.kind === "radio" && !!p.mine);
+                  const pinned = p.kind === "bed" || p.kind === "clinic" || p.kind === "hostel" || p.kind === "suite" || p.kind === "scooter" || (p.kind === "radio" && !!p.mine);
                   if (!pinned && !q0.inside) return null;
                   const dx = q0.cx - size / 2, dy = q0.cy - size / 2, d = Math.hypot(dx, dy) || 1;
                   const lim = r - 8, k = pinned && d > lim ? lim / d : 1;
                   const wx = size / 2 + dx * k, wy = size / 2 + dy * k;
                   const c = COLOR[p.kind];
-                  const glyph = p.kind === "radio" ? "♪" : p.kind === "suite" ? "★" : p.kind === "bed" ? "B" : p.kind === "clinic" ? "+" : p.kind === "hostel" ? "H" : p.kind === "restroom" ? "WC" : "~";
+                  const glyph = p.kind === "scooter" ? "V" : p.kind === "radio" ? "♪" : p.kind === "suite" ? "★" : p.kind === "bed" ? "B" : p.kind === "clinic" ? "+" : p.kind === "hostel" ? "H" : p.kind === "restroom" ? "WC" : "~";
                   return (
                     <g key={i} transform={`rotate(${turn} ${wx} ${wy})`}>
                       <circle cx={wx} cy={wy} r={p.kind === "water" ? 3.2 : 6} fill="#000" stroke={c} strokeWidth="1.4" />

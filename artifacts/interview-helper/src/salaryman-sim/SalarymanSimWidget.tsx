@@ -1989,6 +1989,11 @@ function SalarymanSimWorld() {
               setPanel({ type: "lift", title: "SERVICE ELEVATOR" });
             } else if (target?.interaction === "lift") {
               // the elevator board shows by itself at the top of the screen when you are by the banks; nothing to open
+            } else if (target?.interaction === "ride") {
+              const pk = parkedRef.current;
+              const pkt = pocketRef.current;
+              if (pk && (pkt.primary === pk.item || pkt.secondary === pk.item)) toggleRideRef.current?.(pk.item, pk.use);
+              else { sfx.deny(); flash("YOU NEED ITS KEYS IN HAND"); }
             } else if (target?.interaction === "arcade") {
               // the one floor model you can use (user, Dec 18): a coin, one game
               if (spendRef.current?.(atMarket(ARCADE_PLAY_FIAT))) { sfx.coin(); setArcadeOn(true); } else { sfx.deny(); flash("NO COIN"); }
@@ -3358,11 +3363,38 @@ function SalarymanSimWorld() {
   const scootersRef = useRef<Record<string, Scooter>>(loadScooters());
   const drivingRef = useRef(loadDriving());
   const toggleRideRef = useRef<((item: string, use: string) => void) | null>(null);
+  // parking (scooter follow-up): getting off leaves the scooter standing where you are, on that floor, for everyone to
+  // see; the keys stay in your hand, and you ride again from beside it (F on it, or use the keys within two tiles)
+  const parkedRef = useRef<{ item: string; use: string; look: string; floor: string; x: number; y: number } | null>((() => { try { return JSON.parse(localStorage.getItem("salaryman.sim.parked") ?? "null"); } catch { return null; } })());
+  const saveParked = () => { try { localStorage.setItem("salaryman.sim.parked", JSON.stringify(parkedRef.current)); } catch { /* ignore */ } };
+  const parkAt = (item: string, use: string, look: string) => {
+    const me = worldRef.current?.entities.get(PLAYER_ID);
+    if (!me) return;
+    parkedRef.current = { item, use, look, floor: floorIdRef.current, x: Math.round(me.x), y: Math.round(me.y) };
+    saveParked();
+    worldRef.current?.props.set("parked-scooter", { id: "parked-scooter", kind: "decor", sprite: `scooter-${look.replace(/\|/g, "_")}`, x: parkedRef.current.x, y: parkedRef.current.y, solid: false, interaction: "ride", plate: `${item} · PARKED` });
+  };
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current, pk = parkedRef.current;
+      if (!w) return;
+      const has = w.props.has("parked-scooter");
+      if (pk && pk.floor === floorIdRef.current && !ridingRef.current) { if (!has) w.props.set("parked-scooter", { id: "parked-scooter", kind: "decor", sprite: `scooter-${pk.look.replace(/\|/g, "_")}`, x: pk.x, y: pk.y, solid: false, interaction: "ride", plate: `${pk.item} · PARKED` }); }
+      else if (has) w.props.delete("parked-scooter");
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, []);
   toggleRideRef.current = (item, use) => {
     const me = worldRef.current?.entities.get(PLAYER_ID);
     if (!me) return;
-    if (ridingRef.current) { setRiding(null); me.pace = 1; engineStop(); sfx.click(); flash("YOU STEP OFF THE SCOOTER"); return; }
+    if (ridingRef.current) { const r = ridingRef.current; setRiding(null); me.pace = 1; engineStop(); sfx.click(); parkAt(r.item, r.use, r.look); flash("PARKED · RIDE AGAIN FROM BESIDE IT"); return; }
     if (me.sneaking || me.kneeling || (me.fightTicks ?? 0) > 0) { sfx.deny(); flash("NOT NOW"); return; }
+    const pk = parkedRef.current;
+    if (pk && pk.item === item) {
+      if (pk.floor !== floorIdRef.current) { sfx.deny(); flash(`YOUR SCOOTER IS PARKED ON FLOOR ${pk.floor}`); return; }
+      if (Math.hypot(me.x - pk.x, me.y - pk.y) > 2.5) { sfx.deny(); flash("WALK BACK TO YOUR SCOOTER · IT'S ON THE RADAR"); return; }
+      parkedRef.current = null; saveParked(); worldRef.current?.props.delete("parked-scooter");
+    }
     const sc = scooterFor(scootersRef.current, item, use);
     scootersRef.current[item] = sc; saveScooters(scootersRef.current);
     if (sc.cond <= 0) { sfx.deny(); flash(`${item} · WON'T START · TAKE IT TO ORIGINAL PAINT FOR A REPAIR`); return; }
@@ -3379,7 +3411,7 @@ function SalarymanSimWorld() {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       const pk = pocketRef.current;
       const held = pk.primary === riding.item || pk.secondary === riding.item;
-      if (!me || !held || me.sneaking || me.kneeling || me.pose === "sit" || (me.fightTicks ?? 0) > 0) { if (me) me.pace = 1; engineStop(); setRiding(null); flash("OFF THE SCOOTER"); return; }
+      if (!me || !held || me.sneaking || me.kneeling || me.pose === "sit" || (me.fightTicks ?? 0) > 0) { if (me) me.pace = 1; engineStop(); setRiding(null); parkAt(riding.item, riding.use, riding.look); flash("OFF THE SCOOTER · PARKED HERE"); return; }
       const sc = scootersRef.current[riding.item] ?? scooterFor(scootersRef.current, riding.item, riding.use);
       const moved = last ? Math.min(4, Math.hypot(me.x - last.x, me.y - last.y)) : 0;
       last = { x: me.x, y: me.y };
@@ -4566,9 +4598,12 @@ function SalarymanSimWorld() {
         radarPois={(() => {
           // the suite you hold, always on the radar on its floor (user, Dec 17: "my real estate should be waypoints regardless")
           const sl = lease ? slotById(lease.slotId) : undefined;
-          if (!sl || sl.floorId !== floorId) return [...radarPois, ...radios];
+          // your parked scooter, pinned like your bed (V)
+          const pk = parkedRef.current;
+          const park = pk && pk.floor === floorId && !riding ? [{ x: pk.x, y: pk.y, kind: "scooter" as const }] : [];
+          if (!sl || sl.floorId !== floorId) return [...radarPois, ...radios, ...park];
           const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
-          return [...radarPois, ...radios, { x: u.doorX, y: u.doorY, kind: "suite" as const }];
+          return [...radarPois, ...radios, ...park, { x: u.doorX, y: u.doorY, kind: "suite" as const }];
         })()}
         radarPeople={(snapshot?.npcs ?? []).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
         identity={{ creditScore, goldOz: goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}

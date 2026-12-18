@@ -4891,5 +4891,13 @@
     "changes": [
       "CLAUDE.md: PTU needs a manual deploy after each push"
     ]
+  },
+  {
+    "version": "v62.1",
+    "date": "2026-12-18",
+    "commitHash": "5dfdd24ba614c75162d73690c8011c5423e5b2f5",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
