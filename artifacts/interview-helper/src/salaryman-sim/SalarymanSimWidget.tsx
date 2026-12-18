@@ -2241,7 +2241,7 @@ function SalarymanSimWorld() {
                 detainRef.current = null;
                 for (const o of current.entities.values()) if (o.hostileTo === PLAYER_ID) { o.hostileTo = undefined; o.npcPath = undefined; }
                 setPanel(null);
-                breakRef.current = { startedAt: Date.now(), until: Date.now() + DETAIN_MS, kind: "held" };
+                breakRef.current = { startedAt: Date.now(), until: Date.now() + detainMs(offensesRef.current), kind: "held" };
                 setBreakTime(breakRef.current);
                 sayOver(g.id, "Hands where I can see them. You're coming with me.", 2600);
               }
@@ -5320,6 +5320,8 @@ let lastSipAt = 0;
 /** A blow lands: the screen jolts and the edges flush red for a moment. */
 /** The stall: a black screen, the minutes counting down, and the choice to cut it short. */
 const DETAIN_MS = 60_000;
+/** a minute on the first offense on file, a minute more for each after, five at most */
+const detainMs = (offenses: number) => DETAIN_MS * Math.min(5, Math.max(1, offenses));
 function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number; kind?: "toilet" | "iv" | "held" }; onEnd: (early: boolean) => void }) {
   const iv = b.kind === "iv", held = b.kind === "held";
   const [now, setNow] = useState(Date.now());
