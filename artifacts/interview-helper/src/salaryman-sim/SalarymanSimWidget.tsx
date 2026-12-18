@@ -1921,6 +1921,28 @@ function SalarymanSimWorld() {
         inputRef.current.clear();
         return;
       }
+      // H: say hello in passing (AUTOPILOT 4 quick keys): the nearest person turns to you and answers in a word or two,
+      // without opening a conversation
+      if (event.code === "KeyH" && !panelRef.current && !event.repeat) {
+        const w = worldRef.current; const me = w?.entities.get(PLAYER_ID);
+        if (w && me) {
+          let best: { e: (typeof me); d: number } | null = null;
+          for (const e of w.entities.values()) {
+            if (e.kind !== "npc" || e.dead || (e.downTicks ?? 0) > 0 || e.hostileTo === PLAYER_ID) continue;
+            const d = Math.hypot(e.x - me.x, e.y - me.y);
+            if (d <= 6 && (!best || d < best.d)) best = { e, d };
+          }
+          if (best) {
+            const t = best.e; const dx = me.x - t.x, dy = me.y - t.y;
+            if (!t.npcPath?.length && (dx || dy)) t.facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "e" : "w") : (dy > 0 ? "s" : "n");
+            const h = new Date().getHours();
+            const tod = h >= 5 && h < 12 ? "Morning." : h < 17 ? "Afternoon." : h < 22 ? "Evening." : "Late one, huh?";
+            const lines = [tod, "Hey.", "Hi there.", "How's it going?", "Busy day.", "Mm-hm.", "Oh, hello."];
+            flash(`"${lines[(t.id.length + h + Math.floor(Date.now() / 60000)) % lines.length]}"`);
+          } else flash("NOBODY CLOSE ENOUGH TO HEAR YOU");
+        }
+        return;
+      }
       // T: talk to the nearest person (walks you over if they are a few steps away)
       if (event.code === "KeyT" && !panelRef.current && !event.repeat) {
         const w = worldRef.current; const me = w?.entities.get(PLAYER_ID);

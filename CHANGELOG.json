@@ -4586,5 +4586,13 @@
     "changes": [
       "SALARYMAN: ASCII things drawn heavier at the edge, lighter inside"
     ]
+  },
+  {
+    "version": "v58.3",
+    "date": "2026-12-18",
+    "commitHash": "4f02a3f6d11c180820db20f0e8b333f4fac14f9c",
+    "changes": [
+      "SALARYMAN: staff face and work office machines"
+    ]
   }
 ]

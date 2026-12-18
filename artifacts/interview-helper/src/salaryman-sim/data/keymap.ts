@@ -14,6 +14,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "right", label: "MOVE RIGHT", code: "KeyD" },
   { id: "use", label: "USE / TALK", code: "KeyF" },
   { id: "talk", label: "WALK TO NEAREST PERSON", code: "KeyT" },
+  { id: "hail", label: "SAY HELLO IN PASSING", code: "KeyH" },
   { id: "turnL", label: "TURN VIEW LEFT", code: "KeyQ" },
   { id: "turnR", label: "TURN VIEW RIGHT", code: "KeyE" },
   { id: "run", label: "RUN", code: "ShiftLeft" },
