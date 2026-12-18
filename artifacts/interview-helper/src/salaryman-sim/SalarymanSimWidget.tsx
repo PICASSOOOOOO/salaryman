@@ -3600,6 +3600,8 @@ function SalarymanSimWorld() {
         const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
         const inside = player.x >= u.x0 - 1 && player.x <= u.x1 + 1 && player.y >= u.y0 - 1 && player.y <= u.y1 + 1;
         if (!inside && !customize) return null;
+        // never over an open panel, conversation or menu (user, Dec 18: "collision")
+        if (!customize && (panel || suiteOpen || doorSuite || menuOpen)) return null;
         if (!customize) return <button type="button" data-testid="button-suite-settings" onClick={openSuiteSettings} className="pointer-events-auto absolute bottom-36 left-1/2 z-20 -translate-x-1/2 px-3 py-1.5 font-mono text-[11px] tracking-[0.25em]" style={{ background: "#05060a", color: "#ffb347", border: "1px solid #6b5433" }}>⚙ SUITE</button>;
         return <CustomizeBar open={!!customize} tool={customize?.tool ?? null} warehouse={warehouse} onOpen={() => { setCustomize({ tool: null }); sfx.click(); }} onTool={(t) => setCustomize({ tool: t })} onClose={() => setCustomize(null)} />;
       })()}

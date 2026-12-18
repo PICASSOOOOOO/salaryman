@@ -4257,5 +4257,13 @@
     "changes": [
       "Header: icons drawn lighter (stroke 1.5) to match the thin ƒ"
     ]
+  },
+  {
+    "version": "v54.2",
+    "date": "2026-12-18",
+    "commitHash": "9910c5612f096f787dfded651e0ea22048722a5a",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
