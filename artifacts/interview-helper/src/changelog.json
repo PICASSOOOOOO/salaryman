@@ -4522,5 +4522,13 @@
     "changes": [
       "SALARYMAN: walk over cash and dropped items to pick them up"
     ]
+  },
+  {
+    "version": "v57.5",
+    "date": "2026-12-18",
+    "commitHash": "c280c69562a5b2e103b429cffdc74658f03df057",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

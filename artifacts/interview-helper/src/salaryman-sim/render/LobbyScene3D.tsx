@@ -1666,6 +1666,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         r.group.position.set(a.x + 0.5, 0, a.y + 0.5);
         r.group.userData.seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7);
+        r.group.userData.npc = !isPlayer;
         rigs.set(id, r);
         shade(r.group);
         scene.add(r.group);
@@ -1737,7 +1738,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         let dr = want - r.group.rotation.y;
         dr = Math.atan2(Math.sin(dr), Math.cos(dr));
         // turn smoothly into a new heading, and not at all on the last sliver of a tile (that made bodies twitch)
-        if (dist > 0.12) r.group.rotation.y += dr * Math.min(1, dt * 7.5);
+        // people other than you turn a little slower and ease out of it, like someone deciding where to go (AUTOPILOT 5)
+        if (dist > 0.12) r.group.rotation.y += dr * Math.min(1, dt * (r.group.userData.npc ? 4.2 : 7.5));
         // the legs turn over with the distance actually covered this frame (no gliding)
         r.phase += (step / G.stride) * Math.PI * 2;
       } else {

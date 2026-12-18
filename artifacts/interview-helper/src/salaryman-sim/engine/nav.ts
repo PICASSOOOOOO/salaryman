@@ -1,4 +1,4 @@
-import { isWalkable, isWorldWalkable, npcLingerTicks, seatAt, solidGrid } from "./world";
+import { isWalkable, isWorldWalkable, npcLingerTicks, idHash, seatAt, solidGrid } from "./world";
 import type { Entity, Floor, Intent, World } from "./types";
 
 /**
@@ -200,6 +200,14 @@ export function npcMovementIntents(world: World): Intent[] {
       entity.npcPath = [];
       entity.stuckTicks = 0;
       entity.pauseTicks = 90;
+      continue;
+    }
+    // now and then someone stops mid-walk for a moment (a glance at a sign, a phone, a second thought), the same spots
+    // for everyone; never while hostile, leaving, running an errand at pace or already paused here (AUTOPILOT 5)
+    const here = `${entity.x},${entity.y}`;
+    if (!entity.hostileTo && !entity.leaveAtEnd && (entity.pace ?? 1) < 3 && entity.glancedAt !== here && idHash(`${entity.id}:${here}`) < 0.012) {
+      entity.glancedAt = here;
+      entity.pauseTicks = 45 + Math.floor(idHash(`${here}:${entity.id}`) * 70);
       continue;
     }
     intents.push({
