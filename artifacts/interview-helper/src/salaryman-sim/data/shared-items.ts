@@ -57,3 +57,12 @@ export async function claimCash(floor: string, id: string): Promise<number | nul
     return j.ok ? j.fiat : 0;
   } catch { return null; }
 }
+/** Take any shared floor item (a parked scooter, say): true if this player got it first, false if it was gone, null offline. */
+export async function claimItem(floor: string, id: string): Promise<boolean | null> {
+  try {
+    const r = await fetch(`${base()}api/sim/world/${floor.replace(/^floor-/, "")}/claim`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    if (!r.ok) return null;
+    return ((await r.json()) as { ok: boolean }).ok;
+  } catch { return null; }
+}
+

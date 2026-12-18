@@ -67,3 +67,22 @@ export const parkedCharge = (s: Scooter, ms: number) => (s.engine === "electric"
 /** A fill-up: ƒ1.50 a point of tank, at least ƒ20. */
 export const fuelCost = (s: Scooter) => Math.max(20, Math.round((100 - chargeOf(s)) * 1.5));
 export const chargeLabel = (s: Scooter) => `${s.engine === "gas" ? "FUEL" : "BATTERY"} ${Math.round(chargeOf(s))}%`;
+
+// STEALING A PARKED RIDE (user, Dec 18: "stealing an unattended scooter"; "lockpick skill makes it harder to actually pull
+// it off"): only with a LOCKPICK in hand, and the odds are poor until TECH and HANDS grow. A gas 150's ignition is tougher,
+// a cart's easier. A slip can snap the pick.
+export function hotwireOdds(tech: number, hands: number, sprite: string): number {
+  const base = 0.03 + tech * 0.05 + hands * 0.04;
+  const kind = /_gas_/.test(sprite) ? 0.8 : /cart/.test(sprite) ? 1.15 : 1;
+  return Math.max(0.02, Math.min(0.6, base * kind));
+}
+export const PICK_BREAKS = 0.35;
+export const HOTWIRE_FINE = 750;
+/** The shop's name and use for a parked ride's sprite (scooter-<paint>_<engine>_<mods>), so a stolen ride rides like a bought one. */
+export function rideFromSprite(sprite: string): { paint: string; engine: Engine; cart: boolean; mods: string[] } | null {
+  const m = /^scooter-([a-z]+)_(electric|gas)_([a-z,]*)$/.exec(sprite);
+  if (!m) return null;
+  const mods = m[3] ? m[3].split(",").filter(Boolean) : [];
+  return { paint: m[1], engine: m[2] as Engine, cart: mods.includes("cart"), mods: mods.filter((x) => x !== "cart") };
+}
+

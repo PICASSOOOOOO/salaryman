@@ -46,7 +46,7 @@ import { setMix, sfx } from "./audio/sfx";
 import { engineSpeed, engineStart, engineStop, otherEngine } from "./audio/engine";
 import { claimEnterprise, ENTERPRISE_SHOP, loadEnterprises, sendInquiry, setEnterpriseSite, type Enterprises } from "./data/enterprises";
 import { EnterpriseBox } from "./ui/EnterpriseBox";
-import { chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
+import { HOTWIRE_FINE, PICK_BREAKS, hotwireOdds, rideFromSprite, chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
 import { PATH_SOUND, roomAt, soundPath } from "./data/rooms";
@@ -133,7 +133,7 @@ import { TALKING, VoiceNearby } from "./data/voice";
 import { holdSuite, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
-import { applyServer, claimCash, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
+import { applyServer, claimCash, claimItem, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
 import { brandFits, generateLogo, isHouseBusiness, loadBrandLogo, okImage, SITE_LOGO_URL, squareLogo, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, weaponFor } from "./engine/combat";
@@ -974,6 +974,8 @@ function SalarymanSimWorld() {
   const [breakTime, setBreakTime] = useState<{ startedAt: number; until: number; kind?: "toilet" | "iv" } | null>(null);
   const guardRef = useRef(false);
   const heldSlotRef = useRef(0);
+  const hotwireAtRef = useRef(0);
+  const markStolenRef = useRef<(() => void) | null>(null);
   const offensesRef = useRef(0);
   const [hitAt, setHitAt] = useState(0);
   const danceTimer = useRef<number | null>(null);
@@ -1599,6 +1601,15 @@ function SalarymanSimWorld() {
           // first contact: the server's floor replaces the device copy (except what only this device has, sent below)
           for (const [id, p] of [...world.props]) if (/^(litter-|lamp-|cash-)/.test(id) && !got.items.some((i) => i.id === id) && p.sprite !== "lamp-dead") world.props.delete(id);
         }
+        // your own parked ride gone from the server without you riding it off: someone stole it
+        {
+          const pk = parkedRef.current;
+          if (pk && pk.floor === world.floor.id && !ridingRef.current) {
+            const alive = got.items.some((i) => i.id === PARK_ID && !i.removed);
+            const gone = since === 0 ? !alive && !!pk.at && Date.now() - pk.at > 30_000 : got.items.some((i) => i.id === PARK_ID && i.removed);
+            if (gone) markStolenRef.current?.();
+          }
+        }
         applyServer(world.props, known, got.items);
         since = got.now;
         const c = localChanges(world.props, known);
@@ -2004,7 +2015,48 @@ function SalarymanSimWorld() {
             } else if (target?.interaction === "lift") {
               // the elevator board shows by itself at the top of the screen when you are by the banks; nothing to open
             } else if (target?.interaction === "ride" && target.id !== PARK_ID) {
-              sfx.deny(); flash("SOMEONE ELSE'S SCOOTER");
+              // someone else's parked ride: only a LOCKPICK gets you on it, and low skill rarely pulls it off
+              // (user, Dec 18). A try near security gets you caught; a slip can snap the pick.
+              const me = current.entities.get(PLAYER_ID);
+              const slotK = heldSlotRef.current === 0 ? "primary" : "secondary";
+              const held = pocketRef.current[slotK] ?? "";
+              const look = rideFromSprite(target.sprite);
+              if (held !== "LOCKPICK" || !me || !look) { sfx.deny(); flash("SOMEONE ELSE'S RIDE · LOCKED"); }
+              else if (Date.now() - hotwireAtRef.current < 4000) { sfx.deny(); flash("STEADY · GIVE IT A SECOND"); }
+              else {
+                hotwireAtRef.current = Date.now();
+                const st = statsRef.current as Record<string, number | undefined>;
+                const guard = [...current.entities.values()].find((e) => e.npcRole === "security" && Math.hypot(e.x - me.x, e.y - me.y) <= 8);
+                if (guard) {
+                  const fine = atMarket(HOTWIRE_FINE);
+                  const m = moneyRef.current;
+                  const bill = splitCharge(fine, m.cash, m.bank);
+                  setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
+                  setStanding((sd) => ({ ...sd, citizens: Math.max(-100, sd.citizens - 6), suits: Math.max(-100, sd.suits - 4) }));
+                  setPocketItems({ ...pocketRef.current, [slotK]: null });
+                  sfx.deny(); flash(`CAUGHT AT SOMEONE'S RIDE · SECURITY TOOK THE PICK · ƒ${fine} FINE${bill.toDebt > 0 ? " · THE REST ON BANCO OMBRA DEBT" : ""}`);
+                } else if (Math.random() < hotwireOdds(st.tech ?? 0, st.hands ?? 0, target.sprite)) {
+                  const floorNow = current.floor.id, pid = target.id, sprite = target.sprite;
+                  current.props.delete(pid);
+                  void claimItem(floorNow, pid).then((ok) => {
+                    if (ok === false) { sfx.deny(); flash("GONE · SOMEONE GOT THERE FIRST"); return; }
+                    const stock = tradeFor("Vehicles").stock;
+                    const use = `ride:${look.paint}${look.cart ? ":cart" : look.engine === "gas" ? ":gas" : ""}`;
+                    const name = stock.find((x) => x.use === use)?.name ?? (look.cart ? "GOLF CART" : "150");
+                    scootersRef.current[name] = { paint: look.paint, engine: look.engine, mods: look.mods, cond: 70, charge: 40, ...(look.cart ? { body: "cart" as const } : {}) };
+                    saveScooters(scootersRef.current);
+                    const pk = pocketRef.current;
+                    if (!pk.primary || !pk.secondary) setPocketItems(!pk.primary ? { ...pk, primary: name } : { ...pk, secondary: name });
+                    else setBag((b) => [...b, name]);
+                    setStanding((sd) => ({ ...sd, citizens: Math.max(-100, sd.citizens - 3), yakuza: Math.min(100, sd.yakuza + 2) }));
+                    sfx.door(); flash(`HOTWIRED · ${name} IS YOURS NOW · USE THE KEYS TO RIDE`);
+                    void sprite;
+                  });
+                } else if (Math.random() < PICK_BREAKS) {
+                  setPocketItems({ ...pocketRef.current, [slotK]: null });
+                  sfx.hit(); flash("THE PICK SNAPS IN THE IGNITION");
+                } else { sfx.deny(); flash("THE PICK SLIPS · TRY AGAIN"); }
+              }
             } else if (target?.interaction === "ride") {
               const pk = parkedRef.current;
               const pkt = pocketRef.current;
@@ -3429,6 +3481,19 @@ function SalarymanSimWorld() {
   // see; the keys stay in your hand, and you ride again from beside it (F on it, or use the keys within two tiles)
   const parkedRef = useRef<{ item: string; use: string; look: string; floor: string; x: number; y: number; at?: number } | null>((() => { try { return JSON.parse(localStorage.getItem("salaryman.sim.parked") ?? "null"); } catch { return null; } })());
   const saveParked = () => { try { localStorage.setItem("salaryman.sim.parked", JSON.stringify(parkedRef.current)); } catch { /* ignore */ } };
+  // a ride stolen while parked (user, Dec 18): the keys stop working and the parking spot clears
+  markStolenRef.current = () => {
+    const pk = parkedRef.current;
+    if (!pk) return;
+    // the ride is gone: its record and its keys go too (so a new one bought later starts fresh)
+    delete scootersRef.current[pk.item]; saveScooters(scootersRef.current);
+    const pkt = pocketRef.current;
+    if (pkt.primary === pk.item) setPocketItems({ ...pkt, primary: null });
+    else if (pkt.secondary === pk.item) setPocketItems({ ...pkt, secondary: null });
+    else setBag((b) => { const i = b.indexOf(pk.item); return i < 0 ? b : [...b.slice(0, i), ...b.slice(i + 1)]; });
+    parkedRef.current = null; saveParked(); worldRef.current?.props.delete(PARK_ID);
+    sfx.deny(); flash(`YOUR ${pk.item} WAS STOLEN FROM WHERE YOU PARKED IT`);
+  };
   const parkAt = (item: string, use: string, look: string) => {
     const me = worldRef.current?.entities.get(PLAYER_ID);
     if (!me) return;
