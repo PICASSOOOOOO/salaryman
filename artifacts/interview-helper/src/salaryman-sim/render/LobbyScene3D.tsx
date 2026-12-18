@@ -2190,9 +2190,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
         }
         // Toru dances at every stop, and copies the player's dance when they dance too
-        animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : n.dance, n.gait);
+        animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : n.dance, n.gait, 0, n.ride);
       }
-      for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); rigs.delete(id); }
+      for (const [id, r] of rigs) if (!seen.has(id)) { scene.remove(r.group); const sc = r.group.userData.scooter as THREE.Object3D | undefined; if (sc) scene.remove(sc); rigs.delete(id); }
       for (const [id, el] of playerTags) if (!seen.has(id)) { el.remove(); playerTags.delete(id); }
       {
         const nowS = Date.now();

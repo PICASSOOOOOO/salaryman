@@ -7,8 +7,6 @@ import { mix, simAudio } from "./sfx";
 import type { Engine } from "../data/vehicles";
 
 type Running = { kind: Engine; out: GainNode; osc: OscillatorNode[]; filt?: BiquadFilterNode; noiseG?: GainNode; stop: () => void };
-let cur: Running | null = null;
-let speed = 0;
 
 function noiseSource(c: AudioContext) {
   const b = c.createBuffer(1, c.sampleRate, c.sampleRate);
@@ -16,9 +14,13 @@ function noiseSource(c: AudioContext) {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const s = c.createBufferSource(); s.buffer = b; s.loop = true; return s;
 }
-const level = () => mix.master * mix.effects;
 
-export function engineStart(kind: Engine) {
+function makeEngine() {
+let cur: Running | null = null;
+let speed = 0;
+let vol = 1;
+const level = () => mix.master * mix.effects * vol;
+function engineStart(kind: Engine) {
   engineStop();
   const c = simAudio();
   if (!c) return;
@@ -60,7 +62,7 @@ export function engineStart(kind: Engine) {
 }
 
 /** 0 at idle, 1 flat out: pitch, brightness and loudness follow. */
-export function engineSpeed(v: number) {
+function engineSpeed(v: number) {
   speed += (Math.max(0, Math.min(1, v)) - speed) * 0.5;
   const c = simAudio();
   if (!c || !cur) return;
@@ -78,7 +80,7 @@ export function engineSpeed(v: number) {
   }
 }
 
-export function engineStop() {
+function engineStop() {
   const r = cur; cur = null; speed = 0;
   const c = simAudio();
   if (!r) return;
@@ -86,3 +88,19 @@ export function engineStop() {
   r.out.gain.setTargetAtTime(0, c.currentTime, r.kind === "gas" ? 0.15 : 0.08);
   window.setTimeout(() => { try { r.stop(); r.out.disconnect(); } catch { /* ignore */ } }, 900);
 }
+return {
+  start: engineStart,
+  speed: engineSpeed,
+  stop: engineStop,
+  /** Distance fade for someone else's scooter (1 = your own). */
+  volume(v: number) { vol = Math.max(0, Math.min(1, v)); engineSpeed(speed); },
+  get kind() { return cur?.kind ?? null; },
+};
+}
+
+const own = makeEngine();
+export const engineStart = own.start;
+export const engineSpeed = own.speed;
+export const engineStop = own.stop;
+/** Another player's scooter nearby: one voice, for the nearest rider. */
+export const otherEngine = makeEngine();

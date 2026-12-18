@@ -43,7 +43,7 @@ import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/do
 import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt, trucksToday, type Outsider } from "./data/shipments";
 import { ridersFor, type Rider } from "./data/elevator-riders";
 import { setMix, sfx } from "./audio/sfx";
-import { engineSpeed, engineStart, engineStop } from "./audio/engine";
+import { engineSpeed, engineStart, engineStop, otherEngine } from "./audio/engine";
 import { drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
@@ -3042,6 +3042,7 @@ function SalarymanSimWorld() {
   const [voiceState, setVoiceState] = useState("");
   const voiceRef = useRef<VoiceNearby | null>(null);
   const remotesRef = useRef<RemotePlayer[]>([]);
+  const remotePrevRef = useRef<Record<string, { x: number; y: number }>>({});
   remotesRef.current = remotes;
   const voice = useCallback((): VoiceNearby | null => {
     if (!VoiceNearby.supported()) return null;
@@ -3116,13 +3117,27 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!me || rideRef.current) return;
-      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy").then((ps) => {
+      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy", false, ridingRef.current?.look).then((ps) => {
         if (!alive || !ps) return;
         setRemotes(ps);
+        // the nearest other rider within 25 tiles: you hear their engine, fading with distance (one voice at a time)
+        {
+          let best: RemotePlayer | null = null; let bd = 25;
+          for (const r of ps) { const d = Math.hypot(r.x - me.x, r.y - me.y); if (r.ride && d < bd) { bd = d; best = r; } }
+          const kind = best?.ride?.split("|")[1] === "gas" ? "gas" : "electric";
+          if (!best) { if (otherEngine.kind) otherEngine.stop(); }
+          else {
+            if (otherEngine.kind !== kind) otherEngine.start(kind);
+            const prev = remotePrevRef.current[best.id];
+            otherEngine.volume(1 - bd / 25);
+            otherEngine.speed(prev ? Math.min(1, Math.hypot(best.x - prev.x, best.y - prev.y) / 3) : 0);
+          }
+          remotePrevRef.current = Object.fromEntries(ps.map((r) => [r.id, { x: r.x, y: r.y }]));
+        }
         voiceRef.current?.place(ps.map((r) => ({ id: r.id, d: Math.hypot(r.x - me.x, r.y - me.y) })));
       });
     }, 1000);
-    return () => { alive = false; window.clearInterval(t); setRemotes([]); void sendPresence(floorNow, 0, 0, "boy", true); };
+    return () => { alive = false; window.clearInterval(t); setRemotes([]); otherEngine.stop(); void sendPresence(floorNow, 0, 0, "boy", true); };
   }, [floorId, identity]);
   // the city's suites: who holds what (refreshed every 20 s), and this player's own suite told to the city
   const [suitesTick, setSuitesTick] = useState(0);
@@ -4488,7 +4503,7 @@ function SalarymanSimWorld() {
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: riding?.look, roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
-          npcs={remotes.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name }))] : (snapshot?.npcs ?? [])}
+          npcs={remotes.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride }))] : (snapshot?.npcs ?? [])}
           props={propFixtures}
           onZoomChange={setZoom}
           onTapToWalk={handleTapToWalk}
