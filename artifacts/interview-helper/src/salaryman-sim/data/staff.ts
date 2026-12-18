@@ -4,7 +4,7 @@
  * Moderators are approved testers on the site. The sim only reads this; THE OFFICE owns the data.
  */
 /** Testers, moderators and admins get this much cash to play with (raised from ƒ1000 by the user, Dec 16). */
-export const STAFF_GRANT_FIAT = 85000; // +ƒ50,000 (user, Dec 16), +ƒ25,000 (user, Dec 17: "another infusion of 25k"); earlier grants are topped up
+export const STAFF_GRANT_FIAT = 285000; // +ƒ200,000 (user, Dec 18: "I need more money for a grant to test, give me 200k"), +ƒ50,000 (user, Dec 16), +ƒ25,000 (user, Dec 17: "another infusion of 25k"); earlier grants are topped up
 export const PAYPHONE_CALL_FIAT = 5;
 export type Access = { staff: boolean; plan: boolean };
 
