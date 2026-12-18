@@ -133,7 +133,9 @@ const CLOSED = new Set(["05-antique", "05-phone"]);
 export const CLOSED_UNITS: ReadonlySet<string> = CLOSED;
 const ALREADY_IN_LOBBY = new Set(["02-common-table-67", "02-banco-ombra", "02-pablo-corp-real-estate", "02-furniture", "03-office-equipment"]);
 /** Lobby slots in the order they fill: the clinic and pharmacy right off the elevators, then the inner suites, then the rest. */
-const LOBBY_PINS: Record<string, number> = { "02-lumen-care-clinic": 2, "02-third-shift-pharmacy": 10 };
+// ORIGINAL PAINT (the Vespa store) takes the big unit left of the street doors as you walk in, across the doors from
+// the owner's Picasso office on the right (user, Dec 18: "they should sit opposite side of the entrance doors to Picasso")
+const LOBBY_PINS: Record<string, number> = { "02-lumen-care-clinic": 2, "02-third-shift-pharmacy": 10, "06-vehicles": 66 };
 const lobbyMoves = (() => {
   const taken = new Set<number>([...BASE_LOBBY_SHOPS.map((l) => l.index), ...Object.values(LOBBY_PINS)]);
   const order = Array.from({ length: suitesFor(LOBBY_EDGES) }, (_, i) => i).filter((i) => !taken.has(i));
