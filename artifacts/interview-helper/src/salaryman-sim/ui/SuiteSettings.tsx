@@ -213,6 +213,7 @@ function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string
       )}
       <div className="flex items-center justify-between text-[11px] text-[#e8cfa0]">
         <span>ƒ{q.total.toLocaleString()} · ABOUT {q.minutes} MIN · {q.pieces.length} PIECES</span>
+        <span data-testid="text-plan-seats" className="text-[#9be38d]">SEATS {q.pieces.filter((p) => p.type === "desk").length} STAFF</span>
       </div>
       <button type="button" className="block w-full px-2 py-1.5 text-center text-[11px] tracking-[0.15em]" style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-build-plan" onClick={() => onBuild(pick, opts)}>BUILD THIS PLAN</button>
     </div>

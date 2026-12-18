@@ -959,6 +959,8 @@ function SalarymanSimWorld() {
   const [clock, setClock] = useState(realTime);
   const [nearLabel, setNearLabel] = useState("");
   const [useHint, setUseHint] = useState("");
+  const [radios, setRadios] = useState<RadarPoi[]>([]);
+  const radioScan = useRef(0); const radioKey = useRef("");
   const [nearAt, setNearAt] = useState<{ x: number; y: number } | null>(null);
   /** Starting kit: a water bottle in the primary pocket and, from Reception, a 7-day hostel voucher. */
   const [pocketItems, setPocketItems] = useState<{ primary: string | null; secondary: string | null }>(saved?.pockets ?? { primary: "WATER BOTTLE", secondary: null });
@@ -1875,6 +1877,13 @@ function SalarymanSimWorld() {
             let talk = false;
             if (!nb.label) for (const en of current.entities.values()) { if (en.id !== PLAYER_ID && Math.abs(en.x - playerEntity.x) <= 1.5 && Math.abs(en.y - playerEntity.y) <= 1.5) { talk = true; break; } }
             setUseHint(nb.label || (talk ? "TALK" : ""));
+            // radios on the radar (user, Dec 18: "radio hard to find"): every set within reach as ♪, your own always
+            if (++radioScan.current % 40 === 0) {
+              const found: RadarPoi[] = [];
+              for (const pr of current.props.values()) if (pr.interaction === "radio" && (pr.id.startsWith("built-") || Math.hypot(pr.x - playerEntity.x, pr.y - playerEntity.y) < 60)) found.push({ x: pr.x, y: pr.y, kind: "radio", mine: pr.id.startsWith("built-") });
+              const key = found.map((f) => `${f.x},${f.y}`).join(";");
+              if (key !== radioKey.current) { radioKey.current = key; setRadios(found); }
+            }
           }
         }
       },
@@ -3875,9 +3884,9 @@ function SalarymanSimWorld() {
         radarPois={(() => {
           // the suite you hold, always on the radar on its floor (user, Dec 17: "my real estate should be waypoints regardless")
           const sl = lease ? slotById(lease.slotId) : undefined;
-          if (!sl || sl.floorId !== floorId) return radarPois;
+          if (!sl || sl.floorId !== floorId) return [...radarPois, ...radios];
           const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
-          return [...radarPois, { x: u.doorX, y: u.doorY, kind: "suite" as const }];
+          return [...radarPois, ...radios, { x: u.doorX, y: u.doorY, kind: "suite" as const }];
         })()}
         radarPeople={(snapshot?.npcs ?? []).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
         identity={{ creditScore, goldOz: goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
@@ -3994,7 +4003,12 @@ function SalarymanSimWorld() {
         onStartIv={startIv}
       />
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
-      <SimControls useHint={useHint} onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && ((me.fightTicks ?? 0) === 0 ? roll(w, me) || dodge(w, me) : dodge(w, me))) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
+      <SimControls useHint={useHint} onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={() => {
+          // a double tap only swings when someone has squared up to you; otherwise two quick taps to walk would throw a punch
+          const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+          if (!w || !me) return;
+          for (const en of w.entities.values()) if (en.hostileTo === PLAYER_ID && Math.hypot(en.x - me.x, en.y - me.y) < 8) { playerStrike(); return; }
+        }} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && ((me.fightTicks ?? 0) === 0 ? roll(w, me) || dodge(w, me) : dodge(w, me))) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
       {danceScene && (
         <div className="pointer-events-none absolute inset-0 z-30" data-testid="dance-scene">

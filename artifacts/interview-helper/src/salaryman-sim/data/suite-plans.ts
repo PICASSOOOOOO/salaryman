@@ -166,13 +166,21 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
   // every layout comes with a cash machine and a VEND KING by the door (user, Dec 18: "so we don't have to run to the bank")
   // ... and a payphone (user, Dec 18: "should come with VEND KING, ATM and payphone"), all on the front wall with a free tile
   // in front of each, so nothing blocks or hides them
-  put("atm", aisle - lw + 1, 0); put("vending", aisle - lw + 2, 0); put("payphone", aisle + lw - 1, 0);
-  // lobby: side walls with a door into each front corner, back wall open onto the hall
-  for (let v = 0; v <= L; v++) for (const u of [aisle - lw, aisle + lw]) put(v === Math.floor(L / 2) + 1 ? "door" : "wall", u, v, "v");
-  for (let u = 0; u < U; u++) if (u < aisle - 1 || u > aisle + 1) put("wall", u, L + 1, "u");
-  // waiting room: front desk, a few chairs along one side, a low table, a plant
+  const wide = U >= D;
+  if (!wide) { put("atm", aisle - lw + 1, 0); put("vending", aisle - lw + 2, 0); put("payphone", aisle + lw - 1, 0); }
+  // lobby: solid side walls; the front rooms open onto the hall behind (user, Dec 18: "front room doors should be
+  // accessible through the hallway"); deep suites have no hall there, so theirs stay on the lobby
+  for (let v = 0; v <= L; v++) for (const u of [aisle - lw, aisle + lw]) put(!wide && v === Math.floor(L / 2) + 1 ? "door" : "wall", u, v, "v");
+  for (let u = 0; u < U; u++) {
+    if (u >= aisle - 1 && u <= aisle + 1) continue;
+    const cornerDoor = wide && (u === Math.floor((aisle - lw - 1) / 2) || u === Math.floor((aisle + lw + 1 + U - 1) / 2));
+    put(cornerDoor ? "door" : "wall", u, L + 1, "u", cornerDoor ? "OPEN DESKS" : undefined);
+  }
+  // waiting room: the front desk, couches against the side walls (user, Dec 18: "let the lobby have couches against the
+  // wall"), a low table and a plant
   put("desk", aisle + 2, 2); put("chair", aisle + 2, 3);
-  put("chair", aisle - lw + 1, L); put("chair", aisle - lw + 2, L);
+  put("sofa", aisle - lw + 1, 1); put("sofa", aisle - lw + 1, 2); put("table", aisle - lw + 2, 1);
+  put("sofa", aisle + lw - 1, 1);
   put("plant", aisle + lw - 1, L);
   // front corners: open desks outside the offices (assistants, the team)
   let left = Math.max(1, staff);
@@ -200,7 +208,11 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
       furnishRoom(list[r], (a, b) => [s0 + a, front + 1 + b], a1 - a0 + 1, B, put, staffLeft, take);
       a0 = a1 + 2;
     }
-    for (let u = 2; u < U - 2 && left > 0; u += 4) if (Math.abs(u - aisle) > 2) { put("desk", u, hall0 + 1); left--; }
+    // the long wall across the hall from the offices (user, Dec 18: "machines along the hallway ... across the office
+    // entrance, there's a long wall that's empty"): cash machine, VEND KING, payphone and a cooler, each facing the doors
+    const doorsAt = new Set<number>([Math.floor((aisle - lw - 1) / 2), Math.floor((aisle + lw + 1 + U - 1) / 2)]);
+    const spots = [aisle + 3, aisle + 5, aisle - 3, aisle - 5, aisle + 7, aisle - 7].filter((u) => u > 0 && u < U - 1 && !doorsAt.has(u));
+    (["atm", "vending", "payphone", "cooler"] as const).forEach((t, i) => { if (spots[i] !== undefined) put(t, spots[i], hall0); });
   } else {
     // deep suites: a hall straight back from the lobby, rooms off both sides with their doors on the hall
     const hallL = aisle - 2, hallR = aisle + 2, top = L + 2, depth = D - top;
@@ -266,7 +278,7 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
     for (let a = 1; a < A - 1; a++) { P("bar", a, back - 1); if (a % 2 === 1) P("stool", a, back - 2); }
     P("stereo", A - 1, back); P("sofa", 0, 1); P("table", 1, 1); P("plant", A - 1, 0);
   } else {
-    for (let b = 1; b < B - 1 && staffLeft() > 0; b += 2) for (let a = 1; a < A - 1 && staffLeft() > 0; a += 3) { P("desk", a, b); P("chair", a, b + 1); take(); }
+    for (let b = 1; b < B - 1; b += 2) for (let a = 1; a < A - 1; a += 3) { P("desk", a, b); P("chair", a, b + 1); if (staffLeft() > 0) take(); }
     // every bullpen gets a copy machine in its back corner (the office's paperwork happens here)
     P("copier", A - 1, back); P("fax", A - 2, back);
   }

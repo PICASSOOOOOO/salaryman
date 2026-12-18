@@ -4514,5 +4514,13 @@
     "changes": [
       "SALARYMAN: conversation answers scroll on phones"
     ]
+  },
+  {
+    "version": "v57.4",
+    "date": "2026-12-18",
+    "commitHash": "2df33cc8525a34c405c9db1783dc8b60a25aa4e2",
+    "changes": [
+      "SALARYMAN: walk over cash and dropped items to pick them up"
+    ]
   }
 ]

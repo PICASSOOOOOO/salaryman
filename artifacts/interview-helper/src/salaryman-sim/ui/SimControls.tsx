@@ -119,6 +119,7 @@ function Joystick({ input }: { input: InputState }) {
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
+      onLostPointerCapture={end}
     >
       {/* the walk stick: a ring the same size as the weapon wheel, resting in the corner; it follows your thumb */}
       <div className="pointer-events-none absolute rounded-full" style={{ width: WHEEL, height: WHEEL, ...(base ? { left: base.x - WHEEL / 2, top: base.y - WHEEL / 2 } : { right: 18, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }), background: "rgba(0,0,0,.35)", boxShadow: `0 0 0 3px ${amber}` }}>
