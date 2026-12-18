@@ -44,6 +44,8 @@ import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt,
 import { ridersFor, type Rider } from "./data/elevator-riders";
 import { setMix, sfx } from "./audio/sfx";
 import { engineSpeed, engineStart, engineStop, otherEngine } from "./audio/engine";
+import { claimEnterprise, ENTERPRISE_SHOP, loadEnterprises, sendInquiry, setEnterpriseSite, type Enterprises } from "./data/enterprises";
+import { EnterpriseBox } from "./ui/EnterpriseBox";
 import { drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
@@ -3396,6 +3398,22 @@ function SalarymanSimWorld() {
     return () => { window.clearInterval(t); saveScooters(scootersRef.current); saveDriving(drivingRef.current); };
   }, [riding, flash]);
   useEffect(() => () => engineStop(), []);
+  // real enterprises (ORIGINAL PAINT, the owner's own company): claimed in game, NPC-run, real-sale inquiries to the owner
+  const [enterprises, setEnterprises] = useState<Enterprises | null>(null);
+  const refreshEnterprises = useCallback(() => { void loadEnterprises().then((e) => { if (e) setEnterprises(e); }); }, []);
+  useEffect(() => { refreshEnterprises(); const t = window.setInterval(refreshEnterprises, 5 * 60_000); return () => window.clearInterval(t); }, [refreshEnterprises]);
+  const shopExtra = (shop: string) => {
+    const brand = ENTERPRISE_SHOP[shop];
+    if (!brand || !enterprises) return null;
+    const ent = enterprises.enterprises.find((e) => e.brand === brand) ?? null;
+    const models = tradeFor(shop).stock.filter((s) => s.use?.startsWith("ride:")).map((s) => s.name);
+    return (
+      <EnterpriseBox key={`${brand}-${ent?.siteUrl ?? ""}`} brand={brand} ent={ent} canClaim={enterprises.canClaim} models={models}
+        onClaim={() => { void claimEnterprise(brand).then((r) => { if (r.ok) { sfx.pay(); flash(`${brand} · YOURS · NPCs KEEP RUNNING IT`); refreshEnterprises(); } else { sfx.deny(); flash(r.error.toUpperCase()); } }); }}
+        onInquire={(model, note) => { void sendInquiry(brand, model, note).then((r) => { if (r.ok) { sfx.click(); flash(`INQUIRY SENT · THE OWNER OF ${brand} ANSWERS REAL SALES BY DIRECT MESSAGE`); } else { sfx.deny(); flash(r.error.toUpperCase()); } }); }}
+        onSite={(url, on) => { void setEnterpriseSite(brand, url, on).then((r) => { if (r.ok) { sfx.click(); flash(on && url ? "REAL STORE LINK SHOWN IN THE SHOP" : "REAL STORE LINK HIDDEN"); refreshEnterprises(); } else { sfx.deny(); flash(r.error.toUpperCase()); } }); }} />
+    );
+  };
   /** The scooter in your hand (name and shop spec), for the ORIGINAL PAINT repair and customizing counter. */
   const heldScooter = () => {
     const pk = pocketRef.current;
@@ -4627,6 +4645,7 @@ function SalarymanSimWorld() {
         onOpenListings={() => setPanel({ type: "realestate", title: "SHADOW SPACE" })}
         onBuyMedicine={buyMedicine}
         onBuyShopItem={buyShopItem}
+        shopExtra={shopExtra}
         shelfCount={(shop, item, price) => onShelf(shelves, shop, item, price, isConsumable(tradeFor(shop).stock.find((x) => x.name === item) ?? {}))}
         nextDeliveryMin={minutesToDelivery(shelves, Date.now())}
         onGoTo={(n) => { goTo(n); closePanel(); }}

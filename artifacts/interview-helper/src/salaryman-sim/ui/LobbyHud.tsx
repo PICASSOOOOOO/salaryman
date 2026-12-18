@@ -149,6 +149,8 @@ type LobbyHudProps = {
   onGoTo?: (tradeName: string) => void;
   /** How many of each item are on a shop's shelf, and minutes to the next delivery from the B1 dock. */
   shelfCount?: (shop: string, item: string, price: number) => number;
+  /** Extra content under a shop's stock (a real enterprise's box). */
+  shopExtra?: (shop: string) => ReactNode;
   nextDeliveryMin?: number;
   onShowSuite?: (slotId: string) => void;
   /** The APR the player's credit earns, for the mortgage numbers in listings. */
@@ -507,6 +509,7 @@ export function LobbyHud({
   onBuyShopItem,
   onGoTo,
   shelfCount,
+  shopExtra,
   nextDeliveryMin,
   onShowSuite,
   aprBps,
@@ -753,6 +756,7 @@ export function LobbyHud({
                   </InlineAction>
                 );
               })}
+              {shopExtra?.(panel.shop)}
               {nextDeliveryMin !== undefined && <div className="text-[10px] tracking-[0.2em] text-[#a8864f]">STOCK COMES UP FROM THE B1 DOCK · NEXT DELIVERY IN {nextDeliveryMin} MIN</div>}
             </div>
           )}

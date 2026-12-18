@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
-import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
+import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simEnterprisesTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 import { getMarketIndex } from "./real-estate";
@@ -633,6 +633,64 @@ async function ownedOrgIds(userId: string): Promise<number[]> {
   const rows = await db.select({ id: organizationsTable.id }).from(organizationsTable).where(eq(organizationsTable.ownerUserId, userId));
   return rows.map((r) => r.id);
 }
+// ── Real enterprises in the tower ───────────────────────────────────────────
+// (user, Dec 18: ORIGINAL PAINT is the owner's own real company) The owner claims it in game; NPCs keep running it.
+// Players at its counter can send a real-sale inquiry, which reaches the claimant as a notification (the only messages
+// the owner answers). The real store's link shows in the shop only once the claimant turns it on.
+const ENTERPRISE_BRANDS = new Set(["ORIGINAL PAINT"]);
+const INQUIRIES = new Map<string, number[]>();
+router.get("/sim/world/enterprises", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const rows = await db.select().from(simEnterprisesTable);
+    const canClaim = isPlatformAdminEmail(req.user?.email) || (await isPicassoOrgOwner(req.user.id));
+    res.json({ canClaim, claimable: [...ENTERPRISE_BRANDS], enterprises: rows.map((r) => ({ brand: r.brand, ownerName: r.ownerName, mine: r.ownerUserId === req.user.id, siteUrl: r.siteOn || r.ownerUserId === req.user.id ? r.siteUrl : null, siteOn: r.siteOn })) });
+  } catch (err) { console.error("[sim-world] enterprises", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/enterprises/:brand/claim", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const brand = String(req.params.brand).toUpperCase();
+  if (!ENTERPRISE_BRANDS.has(brand)) { res.status(404).json({ error: "Not an enterprise" }); return; }
+  if (!(isPlatformAdminEmail(req.user?.email) || (await isPicassoOrgOwner(req.user.id)))) { res.status(403).json({ error: "Owner only" }); return; }
+  try {
+    const me = await whoAmI(req.user.id);
+    const [row] = await db.select().from(simEnterprisesTable).where(eq(simEnterprisesTable.brand, brand));
+    if (row && row.ownerUserId !== req.user.id) { res.status(409).json({ error: `Already claimed by ${row.ownerName}` }); return; }
+    if (!row) await db.insert(simEnterprisesTable).values({ brand, ownerUserId: req.user.id, ownerName: me.name });
+    res.json({ ok: true });
+  } catch (err) { console.error("[sim-world] claim", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/enterprises/:brand/site", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const brand = String(req.params.brand).toUpperCase();
+  const b = req.body as { url?: unknown; on?: unknown };
+  const url = typeof b.url === "string" ? b.url.trim().slice(0, 300) : "";
+  if (url && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(url)) { res.status(400).json({ error: "Use a full https:// address" }); return; }
+  try {
+    const [row] = await db.select().from(simEnterprisesTable).where(eq(simEnterprisesTable.brand, brand));
+    if (!row || row.ownerUserId !== req.user.id) { res.status(403).json({ error: "Claimant only" }); return; }
+    await db.update(simEnterprisesTable).set({ siteUrl: url || null, siteOn: !!url && b.on === true }).where(eq(simEnterprisesTable.brand, brand));
+    res.json({ ok: true });
+  } catch (err) { console.error("[sim-world] site", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/enterprises/:brand/inquiry", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const brand = String(req.params.brand).toUpperCase();
+  const model = typeof (req.body as { model?: unknown }).model === "string" ? String((req.body as { model: string }).model).replace(/[^A-Z0-9 .,'&-]/gi, "").slice(0, 60) : "";
+  const note = typeof (req.body as { note?: unknown }).note === "string" ? String((req.body as { note: string }).note).slice(0, 280) : "";
+  if (!model) { res.status(400).json({ error: "Which model?" }); return; }
+  const now = Date.now();
+  const recent = (INQUIRIES.get(req.user.id) ?? []).filter((t) => now - t < 3600_000);
+  if (recent.length >= 3) { res.status(429).json({ error: "Three inquiries an hour" }); return; }
+  try {
+    const [row] = await db.select().from(simEnterprisesTable).where(eq(simEnterprisesTable.brand, brand));
+    if (!row) { res.status(404).json({ error: "Not open for real sales yet" }); return; }
+    const me = await whoAmI(req.user.id);
+    recent.push(now); INQUIRIES.set(req.user.id, recent);
+    await db.insert(notificationsTable).values({ userId: row.ownerUserId, type: "sim_real_sale", title: `${brand}: real-sale inquiry from ${me.name}`, body: `${me.name} wants the real ${model}.${note ? ` "${note}"` : ""} Reply to them by direct message.`, link: "/workspace" });
+    res.json({ ok: true });
+  } catch (err) { console.error("[sim-world] inquiry", err); res.status(500).json({ error: "Failed" }); }
+});
 router.get("/sim/world/payout-requests", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   try {
