@@ -1,3 +1,4 @@
+import { NORMAL_CEILING } from "../data/floor-styles";
 import { speechFor } from "../data/speech";
 import { brandOf } from "../data/brands";
 /**
@@ -31,7 +32,7 @@ const GLYPHS = RAMP + EDGES + EXTRA;
 const gIx = (ch: string) => GLYPHS.indexOf(ch).toFixed(1);
 export const CELL = 7; // css px per ASCII cell: big enough that every cell reads as a letter (4 px read as a dot screen, user Dec 17)
 // a deeper ceiling (user, Dec 16): room for proper store signs over the doors
-const WALL_H = 4;
+let WALL_H = 4; // set per floor when the scene mounts (lobby and Mezzanine are high, see floor-styles)
 
 const NEON = { magenta: 0xff2fd0, cyan: 0x16e6ff, amber: 0xffb347, green: 0x52ff8a };
 
@@ -1381,6 +1382,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    WALL_H = propsRef.current.floorStyle?.ceiling ?? NORMAL_CEILING;
     // the same look on every device; quality comes from SETTINGS > GRAPHICS (AUTO starts at HIGH and steps down if slow)
     // AUTO draws at one pixel per screen point (sharpness 1.5 only on an explicit HIGH): on phones and retina screens 1.5
     // meant 2.25 times the letter pixels every frame, the main FPS drop since the quality setting (user, Dec 17)
@@ -1740,7 +1742,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const sourcePool: THREE.PointLight[] = [];
     let liveLights = qNow().lights;
     if (bigFloor) for (let i = 0; i < 12; i++) { const l = new THREE.PointLight(0xffcf8a, 0, 12, 1.6); scene.add(l); sourcePool.push(l); }
-    const sunHour = { v: 12, day: 0 };
+    const sunHour = { v: 12, day: 0, reach: 1 };
     const lampBoost = { v: 1 };
     const placeSources = (px: number, pz: number, now: number) => {
       if (!lightsDirty && now - lastLightAt < 250) return;
@@ -2415,7 +2417,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const sh = sunHour.v, sd = sunHour.day;
         const az = ((sh - 6) / 12) * Math.PI; // 0 east at 6 AM, PI west at 6 PM
         const elev = 4 + 14 * Math.sin(Math.max(0, Math.min(Math.PI, az)));
-        const sx = Math.cos(az) * 12, sz = 9;
+        // the sun comes in through the windows (user, Dec 19: "the sun comes from the windows"; "all the outside walls
+        // have windows and should let light in"): it slants in from the nearest outer wall, leaning with the hour, and
+        // is strongest by the glass, fading toward the core of the floor
+        const dW = pp.x, dE = W - pp.x, dN = pp.z, dS = H - pp.z;
+        const nearest = Math.min(dW, dE, dN, dS);
+        const ox = nearest === dW ? -1 : nearest === dE ? 1 : 0, oz = nearest === dN ? -1 : nearest === dS ? 1 : 0;
+        sunHour.reach = 1 - 0.65 * Math.min(1, Math.max(0, (nearest - 6) / 50));
+        const lean = Math.cos(az) * 5; // morning light leans in from the east, evening from the west
+        const sx = ox * 12 + (oz !== 0 ? lean : 0), sz = oz * 12 + (ox !== 0 ? lean * 0.5 : 0);
         keyLight.position.set(pp.x + (sx * sd + -5 * (1 - sd)), elev * sd + 11 * (1 - sd), pp.z + (sz * sd + -7 * (1 - sd)));
         keyLight.target.position.set(pp.x, 0, pp.z);
         fillLight.position.set(pp.x + 7, 14, pp.z + 4);
@@ -2546,12 +2556,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const plr = propsRef.current.player;
         const rid = plr && W === PLATE.width && H === PLATE.height ? roomAt(plr.x, plr.y, lobbyLit ? PLATE.lobbyEdges : PLATE.upperEdges).id : "walkway";
         const inSuite = !(rid === "walkway" || rid === "corridor" || rid.endsWith("-service") || rid.startsWith("back"));
-        const sun = dayAmt * (lobbyLit ? 1 : 0.65);
+        const sun = dayAmt * (lobbyLit ? 1 : 0.8) * sunHour.reach;
         const cool = Math.max(sun, inSuite ? 0.75 : 0);
         ambient.color.copy(AMB_WARM).lerp(inSuite ? AMB_OFFICE : AMB_DAY, cool);
         hemi.color.copy(SKY_WARM).lerp(SKY_DAY, cool);
         keyLight.color.copy(KEY_WARM).lerp(KEY_DAY, cool);
-        sunHour.v = hr; sunHour.day = sun;
+        sunHour.v = hr; sunHour.day = dayAmt;
         // contrast is the point (user, Dec 19: "the contrast is key"): by day a strong sun and a softer fill, so light
         // and shade are both clear; by night the opposite: the fill drops away and the lamps carry the room, dark between
         // them. Suites keep their office lights on at any hour.

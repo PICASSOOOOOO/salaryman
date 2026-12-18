@@ -12,15 +12,20 @@ export type FloorStyle = {
   /** Wall body and the neon trim along counters and edges (0xRRGGBB). */
   wall: number;
   trim: number;
+  /** Ceiling height in tiles (user, Dec 19: "the lobby has high ceilings, mezzanine too, the rest have normal heights"). */
+  ceiling?: number;
 };
+/** Normal floors are 4 tiles to the ceiling; the lobby and the Mezzanine are high. */
+export const NORMAL_CEILING = 4;
+export const HIGH_CEILING = 6.5;
 
 const S = (name: string, pattern: FloorPattern, base: string, detail: string, wall: number, trim: number): FloorStyle => ({ name, pattern, base, detail, wall, trim });
 
 // office floors (user, Dec 18: "bring it back to an office setting; offices aren't warm, they're stale; I want a mix"):
 // cool, neutral carpet tile, vinyl and polished concrete for work floors; homes and the hotel keep some warmth
 export const FLOOR_STYLES: Record<string, FloorStyle> = {
-  "01": S("Lobby polished stone", "marble", "#bdb8b0", "#d6d2ca", 0x3e3e44, 0x22e0ff),
-  "02": S("Mezzanine terrazzo", "terrazzo", "#a8a6a2", "#85837f", 0x3c3e44, 0xffb347),
+  "01": { ...S("Lobby polished stone", "marble", "#bdb8b0", "#d6d2ca", 0x3e3e44, 0x22e0ff), ceiling: HIGH_CEILING },
+  "02": { ...S("Mezzanine terrazzo", "terrazzo", "#a8a6a2", "#85837f", 0x3c3e44, 0xffb347), ceiling: HIGH_CEILING },
   "03": S("Gray carpet tile", "carpet", "#7d8288", "#6c7177", 0x34383f, 0x22e0ff),
   "04": S("Slate-blue carpet tile", "carpet", "#6f7a86", "#606a75", 0x323840, 0x7dffb0),
   "05": S("Office vinyl", "tile", "#b4b3ae", "#a3a29d", 0x3a3c40, 0xffb347),

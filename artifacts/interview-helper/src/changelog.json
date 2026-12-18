@@ -5091,5 +5091,13 @@
     "changes": [
       "Sim: hit sparks, swing arcs, camera leads the direction of travel"
     ]
+  },
+  {
+    "version": "v64.6",
+    "date": "2026-12-18",
+    "commitHash": "e3c26585fee7d414d4e1fd2774dccf5241b35798",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
