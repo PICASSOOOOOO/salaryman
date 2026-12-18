@@ -883,11 +883,13 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const ptray = box(0.36, 0.06, 0.28, mat(0x6b5433)); ptray.position.set(0.35, 0.94, -0.2);
     const sheets = box(0.3, 0.05, 0.22, mat(0xf4f1e8, 0xf4f1e8, 0.12)); sheets.position.set(0.35, 0.99, -0.2);
     g.add(phone, handset, line, ptray, sheets);
-    if (k === "desk-terminal") {
+    if (k.startsWith("desk-terminal")) {
       // an office desk with its terminal (user, Dec 18: "she has a desk at a terminal"): a beige 80s CRT, green screen, keyboard
-      const crt = box(0.6, 0.5, 0.55, mat(0xcfc4a8));
+      const crt = box(0.6, 0.5, 0.55, mat(k.endsWith("amber") ? 0x4a4640 : k.endsWith("cyan") ? 0x16181d : 0xcfc4a8));
       crt.position.set(-0.3, 1.2, -0.08);
-      const scr = box(0.46, 0.34, 0.02, mat(0x000000, 0x35ff6a, 1.6));
+      // each model has its own screen (data/terminals.ts): green BEIGE 80, amber AMBERLINE 2, cyan KESTREL 9
+      const phos = k.endsWith("amber") ? 0xffb347 : k.endsWith("cyan") ? 0x5ff2ff : 0x35ff6a;
+      const scr = box(0.46, 0.34, 0.02, mat(0x000000, phos, 1.6));
       scr.position.set(-0.3, 1.22, 0.2);
       const keys = box(0.6, 0.05, 0.2, mat(0xbdb29a));
       keys.position.set(-0.3, 0.95, 0.26);

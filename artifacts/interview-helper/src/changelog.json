@@ -4715,5 +4715,13 @@
     "changes": [
       "CLAUDE.md: sim voice stays sim-only, no relay"
     ]
+  },
+  {
+    "version": "v59.9",
+    "date": "2026-12-18",
+    "commitHash": "4a5831d950a2871fca03aeb9e395cf752c8f891d",
+    "changes": [
+      "SALARYMAN: voice that can't connect says so and points to typing"
+    ]
   }
 ]

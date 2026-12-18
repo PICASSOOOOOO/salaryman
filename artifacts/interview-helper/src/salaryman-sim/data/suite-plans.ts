@@ -247,7 +247,7 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
     // a safe in the back corner, a cooler, lamps and plants
     P("desk", mid - 1, back - 1); P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid - 1, back - 2); P("chair", mid, back - 2);
     P("rugsm", 1, 2); P("sofa", 1, 1); P("table", 2, 2); P("sofa", 1, 3);
-    P("safe", A - 1, back); P("cooler", A - 1, 1); P("console", mid + 2, back); P("lamp", 0, back); P("lamp", A - 2, back); P("plant", 0, 0); P("plant", A - 1, 0);
+    P("safe", A - 1, back); P("cooler", A - 1, 1); P("lamp", 0, back); P("lamp", A - 2, back); P("plant", 0, 0); P("plant", A - 1, 0);
   } else if (kind === "office") {
     // a private office: the desk facing the door, its chair behind, a guest chair in front, a lamp, a plant, a sofa
     P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid, back - 2);
@@ -365,7 +365,7 @@ export function suiteFrontDesk(slotId: string) {
  * people sit, a safe in the back corner, lockers and a closet along the back wall, coolers, and a terminal on every
  * desk. What waits in the B1 warehouse goes into the free spots when you tell the crew to place it.
  */
-export const GEAR_TYPES = ["terminal", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "stereo", "plant", "lamp", "sofa", "chair", "table", "desk", "rug", "rugsm"] as const;
+export const GEAR_TYPES = ["terminal", "termamber", "termcyan", "console", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "stereo", "plant", "lamp", "sofa", "chair", "table", "desk", "rug", "rugsm"] as const;
 export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partial<Record<PieceType, Array<{ x: number; y: number }>>> {
   const f = suiteFrame(slotId);
   if (!f) return {};
@@ -386,6 +386,7 @@ export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partia
     vending: list([[aisle - 5 * side, 0], [aisle + 5 * side, 0], [aisle - 6 * side, 0]]),
     tv: list([[far, Math.floor(D / 2)], [near, Math.floor(D / 2)], [far, 1]]),
     safe: list([[far, D - 1], [near, D - 1], [far, D - 2]]),
+    console: list([[far, D - 3], [near, D - 4], [far, D - 5]]),
     locker: list(range(2, Math.min(U - 3, 9)).map((u) => [side > 0 ? u : U - 1 - u, D - 1] as [number, number])),
     closet: list([[near, D - 2], [near, D - 3], [far, D - 3]]),
     cooler: list([[near, 1], [far, 2], [near, Math.floor(D / 2)]]),
@@ -407,17 +408,18 @@ export function gearPlan(slotId: string, built: ReadonlyArray<{ type: string; x:
   const occupied = new Set(built.map((p) => `${p.x},${p.y}`));
   const spots = gearSpots(slotId, occupied);
   const place: PlannedPiece[] = [];
-  const upgrade: Array<{ x: number; y: number }> = [];
-  let terminals = warehouse.terminal ?? 0;
-  for (const d of built) if (terminals > 0 && d.type === "desk") { upgrade.push({ x: d.x, y: d.y }); terminals--; }
+  const upgrade: Array<{ x: number; y: number; piece: string }> = [];
+  // the best terminals go on first, onto bare desks (the station stands on its own)
+  const desks = built.filter((d) => d.type === "desk");
+  for (const t of ["termcyan", "termamber", "terminal"]) { let n = warehouse[t] ?? 0; while (n > 0 && desks.length) { const d = desks.shift()!; upgrade.push({ x: d.x, y: d.y, piece: t }); n--; } }
   // a radio or a TV goes where people sit or work (user, Dec 18: "items require furniture"): beside a sofa, table or desk first
-  const seats = built.filter((b) => ["sofa", "table", "desk", "deskterm", "chair"].includes(b.type));
+  const seats = built.filter((b) => ["sofa", "table", "desk", "deskterm", "deskamber", "deskcyan", "chair"].includes(b.type));
   const f = suiteFrame(slotId);
   const inside = (x: number, y: number) => !!f && x > f.rect.x0 && x < f.rect.x1 && y > f.rect.y0 && y < f.rect.y1;
   const beside: Array<{ x: number; y: number }> = [];
   for (const s of seats) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = s.x + dx, y = s.y + dy; if (inside(x, y) && !occupied.has(`${x},${y}`) && !beside.some((b) => b.x === x && b.y === y)) beside.push({ x, y }); }
   for (const t of GEAR_TYPES) {
-    if (t === "terminal") continue;
+    if (t === "terminal" || t === "termamber" || t === "termcyan") continue;
     let n = warehouse[t] ?? 0;
     for (const p of [...(t === "radio" || t === "tv" || t === "stereo" ? beside : []), ...(spots[t] ?? [])]) {
       if (n <= 0) break;
@@ -431,8 +433,8 @@ export function gearPlan(slotId: string, built: ReadonlyArray<{ type: string; x:
 
 /** Where a planned piece sits, said plainly ("BESIDE THE SOFA", "BY THE DOOR", "BACK WALL"). */
 export function whereInSuite(slotId: string, built: ReadonlyArray<{ type: string; x: number; y: number }>, p: { x: number; y: number }): string {
-  const next = built.find((b) => Math.abs(b.x - p.x) + Math.abs(b.y - p.y) === 1 && ["sofa", "table", "desk", "deskterm", "chair", "bed"].includes(b.type));
-  if (next) return `BESIDE THE ${next.type === "deskterm" ? "DESK" : next.type.toUpperCase()}`;
+  const next = built.find((b) => Math.abs(b.x - p.x) + Math.abs(b.y - p.y) === 1 && ["sofa", "table", "desk", "deskterm", "deskamber", "deskcyan", "chair", "bed"].includes(b.type));
+  if (next) return `BESIDE THE ${/^desk/.test(next.type) ? "DESK" : next.type.toUpperCase()}`;
   const f = suiteFrame(slotId);
   if (!f) return "";
   const door = f.at(f.aisle, -1);
@@ -455,7 +457,7 @@ export function staffSeat(slotId: string, built: ReadonlyArray<{ type: string; x
   const front = receptionSpot(slotId, built);
   const plates = built.filter((b) => b.plate);
   const near = (d: { x: number; y: number }, kind: string) => plates.filter((p) => p.plate === kind).reduce((m, p) => Math.min(m, Math.abs(p.x - d.x) + Math.abs(p.y - d.y)), 99);
-  const desks = built.filter((b) => (b.type === "desk" || b.type === "deskterm") && !(front && b.x === front.desk.x && b.y === front.desk.y))
+  const desks = built.filter((b) => /^desk/.test(b.type) && !(front && b.x === front.desk.x && b.y === front.desk.y))
     .filter((d) => near(d, "EXECUTIVE OFFICE") > Math.min(near(d, "OFFICE"), near(d, "BULLPEN"), near(d, "OPEN DESKS")))
     .sort((a, b) => near(a, "OFFICE") - near(b, "OFFICE") || a.y - b.y || a.x - b.x);
   const d = desks[nth];
@@ -473,7 +475,7 @@ export function receptionSpot(slotId: string, built: ReadonlyArray<{ type: strin
   const f = suiteFrame(slotId);
   if (!f) return null;
   const door = f.at(f.aisle, -1);
-  const desks = built.filter((b) => b.type === "desk" || b.type === "deskterm");
+  const desks = built.filter((b) => /^desk/.test(b.type));
   if (!desks.length) return null;
   const d = desks.reduce((a, b) => (Math.abs(b.x - door.x) + Math.abs(b.y - door.y) < Math.abs(a.x - door.x) + Math.abs(a.y - door.y) ? b : a));
   const solid = new Set(built.filter((b) => b.type !== "chair" && b.type !== "rug" && b.type !== "rugsm").map((b) => `${b.x},${b.y}`));

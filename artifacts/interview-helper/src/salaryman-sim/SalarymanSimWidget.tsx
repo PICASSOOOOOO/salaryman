@@ -36,7 +36,7 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, floorLabel, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
 import { influenceOf } from "./data/influence";
 import { ambience } from "./audio/ambience";
-import { atMarket, refreshLiveBtc } from "./data/pablo-corp";
+import { atMarket, macro, refreshLiveBtc } from "./data/pablo-corp";
 import { allRapport } from "./data/rapport";
 import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
@@ -101,7 +101,7 @@ import { SuiteSettings } from "./ui/SuiteSettings";
 import { SuiteDoor } from "./ui/SuiteDoor";
 import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
-import { loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
+import { askPablo, loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, wageFor, likesYouEnough, favorFor, asksFavor, loadFavors, saveFavors, type Hire, type HireRole } from "./data/hires";
 import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
@@ -141,6 +141,8 @@ import { SimBell } from "./ui/SimBell";
 import { ARTIFICIAL_HEART_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
 import { causeOfDeath, deathDropShare, freshBody, hitBody, parseBody, poisonBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
+import { modelBySprite, modelOf, type TermApp, type TermModel } from "./data/terminals";
+import { TerminalScreen } from "./ui/TerminalScreen";
 
 const PLAYER_ID = "player-local";
 const OFFICE_LOCKS = ["none", "pin", "keycard", "fingerprint", "face"] as const;
@@ -1119,6 +1121,25 @@ function SalarymanSimWorld() {
   challengeRef.current = challenge;
   const [towerMap, setTowerMap] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // sitting at a terminal (data/terminals.ts): the model you are at, and which TERMINAL LINK view a terminal app opened
+  const [term, setTerm] = useState<TermModel | null>(null);
+  const [menuView, setMenuView] = useState<"standing" | "deals" | "money" | "skills" | undefined>(undefined);
+  const [termCal, setTermCal] = useState<Array<{ title: string; at: string }>>([]);
+  /** the best terminal within reach of you, for its work perks */
+  useEffect(() => {
+    if (!term?.apps.includes("calendar")) return;
+    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d1 = new Date(d0.getTime() + 86_400_000);
+    void fetch(`${base}api/calendar/appointments?from=${d0.toISOString()}&to=${d1.toISOString()}`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null)).then((j: { appointments?: Array<{ title: string; startAt: string }> } | null) => { if (j?.appointments) setTermCal(j.appointments.map((a) => ({ title: a.title, at: a.startAt }))); }).catch(() => {});
+  }, [term]);
+  const termNear = (): TermModel | null => {
+    const w = worldRef.current; const me = w?.entities.get(PLAYER_ID);
+    if (!w || !me) return null;
+    let best: TermModel | null = null;
+    for (const p of w.props.values()) if (p.interaction === "terminal" && Math.abs(p.x - me.x) <= 2 && Math.abs(p.y - me.y) <= 2) { const m = modelBySprite(p.sprite); if (m && (!best || m.price > best.price)) best = m; }
+    return best;
+  };
   const menuOpenRef = useRef(false);
   const [simSettings, setSimSettings] = useState<SimSettings>(() => { const l = loadSimSettings(); setPaintLevel(l.paint); setQuality(l.quality); setLook({ brightness: l.brightness, shadows: l.shadows }); setMix(l.volume); return l; });
   const toggleMenu = useCallback((open?: boolean) => {
@@ -1898,6 +1919,9 @@ function SalarymanSimWorld() {
               setPanel({ type: "lift", title: "SERVICE ELEVATOR" });
             } else if (target?.interaction === "lift") {
               // the elevator board shows by itself at the top of the screen when you are by the banks; nothing to open
+            } else if (target?.interaction === "terminal") {
+              const m = modelBySprite(target.sprite);
+              if (m) { sfx.click(); ambience.oneShot("typing", 0.6); setTerm(m); }
             } else if (target?.interaction === "dockboard") {
               setPanel({ type: "dockboard", title: "DOCK BOARD · B1" });
             } else if (target?.interaction === "atm") {
@@ -3795,9 +3819,10 @@ function SalarymanSimWorld() {
     if (g.upgrade.length) {
       let wh = warehouseRef.current;
       setBuilt((v) => v.map((p) => {
-        if (p.type !== "desk" || !g.upgrade.some((u) => u.x === p.x && u.y === p.y)) return p;
-        wh = takeOut(wh, "terminal") ?? wh;
-        const np = { ...p, type: "deskterm" as PieceType };
+        const u = p.type === "desk" ? g.upgrade.find((q) => q.x === p.x && q.y === p.y) : undefined;
+        if (!u) return p;
+        wh = takeOut(wh, u.piece as PieceType) ?? wh;
+        const np = { ...p, type: (modelOf(u.piece)?.desk ?? "deskterm") as PieceType };
         const prop = pieceToProp(np); if (prop) world.props.set(prop.id, prop);
         return np;
       }));
@@ -3936,7 +3961,8 @@ function SalarymanSimWorld() {
   }, [flash]);
   const collectJob = useCallback(() => {
     const onCrew = !!crewPostRef.current;
-    const due = crewWage(wageDue(jobRef.current, Date.now()), onCrew);
+    const tm = termNear();
+    const due = Math.round(crewWage(wageDue(jobRef.current, Date.now()), onCrew) * (1 + (tm?.payBonus ?? 0)));
     if (due <= 0) { sfx.deny(); flash("NOT DONE YET"); return; }
     // on a crew, the job's time counts against the building's backlog (filling a post the crews cannot)
     const doneJob = jobRef.current ? jobById(jobRef.current.id) : undefined;
@@ -3948,10 +3974,11 @@ function SalarymanSimWorld() {
     }
     setCashFiat((v) => v + due);
     tagFiat("earned", due);
-    setXp((x) => x + Math.round(due * (buffOn("focus") ? 1.25 : 1)));
+    const xpGain = Math.round(due * (buffOn("focus") ? 1.25 : 1) * (1 + (tm?.xpBonus ?? 0)));
+    setXp((x) => x + xpGain);
     setJob(null);
     sfx.coin();
-    flash(`PAID ƒ${due} · +${Math.round(due)} XP`);
+    flash(`PAID ƒ${due} · +${xpGain} XP${tm && (tm.payBonus || tm.xpBonus) ? ` · AT THE ${tm.name}` : ""}`);
   }, [flash]);
   const finishChallenge = useCallback((solved: boolean) => {
     const ch = challengeRef.current;
@@ -4497,7 +4524,19 @@ function SalarymanSimWorld() {
       )}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
-      {menuOpen && <SimMenu influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
+      {term && <TerminalScreen model={term}
+        info={{ cash: cashFiat, bank: bankFiat, debt: debtFiat, hearts: `${Math.floor(stamina / 4)} / ${Math.floor(capacityQuarters(lvl.level) / 4)}`, time: clock, floor: floorId ?? "", org: employment?.orgName ?? null, job: employment?.title ?? null, level: lvl.level, credit: creditScore, btcFiat: macro(Date.now()).btcFiat, priceIndex: macro(Date.now()).priceIndex }}
+        messages={errands.map((e) => ({ title: e.title, shop: e.shop, read: e.read }))} calendar={termCal} onAsk={askPablo}
+        onClose={() => setTerm(null)}
+        onOpen={(a: TermApp) => {
+          setTerm(null);
+          if (a === "case" || a === "body") { setSuitcaseTab(a); setSuitcaseOpen(true); }
+          else if (a === "map") setTowerMap(true);
+          else if (a === "jobs") setPanel({ type: "jobs", title: "CLASSIFIEDS" });
+          else if (a === "prime") setDeskOpen(true);
+          else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
+        }} />}
+      {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
         onGoPlace={(p) => { setWaypoint({ floorId: p.floorId, x: p.x, y: p.y, shop: p.name.toUpperCase() }); toggleMenu(false); flash(p.floorId === floorId ? `WAYPOINT · ${p.name.toUpperCase()}` : `WAYPOINT · ${p.name.toUpperCase()} · FLOOR ${p.floorId} (TAKE THE ELEVATOR)`); }}
         onDeletePlace={(id) => setPlaces((ps) => ps.filter((p) => p.id !== id))}

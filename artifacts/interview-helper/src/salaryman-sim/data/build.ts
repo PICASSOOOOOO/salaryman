@@ -5,7 +5,7 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan";
 export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
 
@@ -19,8 +19,13 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "desk", label: "DESK", priceFiat: 900, kind: "desk", sprite: "desk", solid: true },
   // gear (user, Dec 18: "equipment, optional gear: water cooler, ATM, VEND KING, terminals for each desk, safes, lockers,
   // closets, couches, TVs"): bought at the shops, shipped to the B1 warehouse, placed in your suite by the crew
-  { type: "deskterm", label: "DESK WITH TERMINAL", priceFiat: 2100, kind: "desk", sprite: "desk-terminal", solid: true },
-  { type: "terminal", label: "TERMINAL", priceFiat: 1200, kind: "desk", sprite: "desk-terminal", solid: true },
+  // terminals are expensive and never come with a layout (user, Dec 18); each model has its own screen and perks (data/terminals.ts)
+  { type: "deskterm", label: "DESK WITH BEIGE 80", priceFiat: 7400, kind: "desk", sprite: "desk-terminal", solid: true, interaction: "terminal" },
+  { type: "terminal", label: "BEIGE 80 TERMINAL", priceFiat: 6500, kind: "desk", sprite: "desk-terminal", solid: true },
+  { type: "deskamber", label: "DESK WITH AMBERLINE 2", priceFiat: 18900, kind: "desk", sprite: "desk-terminal-amber", solid: true, interaction: "terminal" },
+  { type: "termamber", label: "AMBERLINE 2 TERMINAL", priceFiat: 18000, kind: "desk", sprite: "desk-terminal-amber", solid: true },
+  { type: "deskcyan", label: "DESK WITH KESTREL 9", priceFiat: 42900, kind: "desk", sprite: "desk-terminal-cyan", solid: true, interaction: "terminal" },
+  { type: "termcyan", label: "KESTREL 9 TERMINAL", priceFiat: 42000, kind: "desk", sprite: "desk-terminal-cyan", solid: true },
   { type: "atm", label: "CASH MACHINE", priceFiat: 25000, kind: "atm", sprite: "atm-lobby", solid: true, interaction: "atm" },
   { type: "vending", label: "VEND KING", priceFiat: 8000, kind: "vending", sprite: "vending-lobby", solid: true, interaction: "vending" },
   { type: "payphone", label: "PAYPHONE", priceFiat: 1500, kind: "payphone", sprite: "payphone-lobby", solid: true, interaction: "payphone" },
@@ -37,7 +42,7 @@ export const CATALOG: readonly CatalogItem[] = [
   // substantial office furniture (user, Dec 18: "phones, paper and fax machines need furniture, same as a copy machine")
   { type: "copier", label: "COPY MACHINE", priceFiat: 3200, kind: "decor", sprite: "copier", solid: true },
   // a 1950s terminal station before microchips (user, Dec 18): a wall of tape reels, dials and lamps over a slanted desk
-  { type: "console", label: "TERMINAL STATION", priceFiat: 9500, kind: "decor", sprite: "console-1950", solid: true },
+  { type: "console", label: "TERMINAL STATION", priceFiat: 95000, kind: "decor", sprite: "console-1950", solid: true, interaction: "terminal" },
   { type: "fax", label: "FAX MACHINE", priceFiat: 900, kind: "decor", sprite: "fax", solid: true },
   { type: "sofa", label: "SOFA", priceFiat: 1200, kind: "seating", sprite: "sofa-south", solid: true },
   { type: "table", label: "COFFEE TABLE", priceFiat: 300, kind: "table", sprite: "table", solid: true },

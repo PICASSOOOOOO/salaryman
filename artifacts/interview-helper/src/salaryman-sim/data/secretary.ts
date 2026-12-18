@@ -28,3 +28,13 @@ export async function runDeskTask(text: string, office: string): Promise<{ ok: b
     return { ok: j.run?.status === "done", summary: j.run?.summary ?? "Done." };
   } catch { return { ok: false, summary: "The line to PABLO is down." }; }
 }
+
+/** A question typed at a terminal's PABLO AI line (the app's own PABLO, the same memory). */
+export async function askPablo(q: string): Promise<string> {
+  try {
+    const r = await fetch(`${base()}api/pablo/agent/run`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ goal: `Answer briefly, in two or three sentences, as PABLO on an office terminal: ${q}` }) });
+    if (!r.ok) return r.status === 429 ? "Swamped. Try me again in a minute." : "The line is down.";
+    const j = (await r.json()) as { run?: { summary?: string } };
+    return j.run?.summary ?? "Done.";
+  } catch { return "The line is down."; }
+}
