@@ -97,6 +97,7 @@ export const asciiShader = {
       float gy = ld(cuv + vec2(0.0, o.y)) - ld(cuv - vec2(0.0, o.y));
       float edge = length(vec2(gx, gy)) / max(d, 0.001);
       float gi; vec3 col;
+      float sil = 0.0; // a dark ring on the ground round things standing up (see below)
       // no straight outline characters (user, Dec 17: "less straight edges"): where something stands out against what
       // is behind it, the cell gets a denser letter and a rim of light in its own colour, like a lit silhouette
       float rim = (edge > 0.09 && d < far * 0.9 && !(bgBlank > 0.5 && d > far * 0.97)) ? clamp(edge * 6.0, 0.0, 1.0) : 0.0;
@@ -131,7 +132,14 @@ export const asciiShader = {
         // (: ; i ! 1) that line up into falling-code columns; only low, round and flat marks: . , - ~ = +
         gi = gi < 1.5 ? 1.0 : gi < 2.5 ? 2.0 : gi < 3.5 ? 5.0 : gi < 4.5 ? 6.0 : gi < 5.5 ? 8.0 : 7.0;
         c *= 1.0 - joint * 0.5 + (sid - 0.5) * 0.3;
-        col = c * mix(vec3(1.17, 1.16, 1.13), vec3(1.25, 1.12, 0.95), warmth) + vec3(0.03, 0.022, 0.015) * warmth; // marks a shade lighter than the ground, not neon on black // warm (user, Dec 17: "the floor feels cold")
+        // readable silhouettes (AUTOPILOT 2, the world as true ASCII): ground cells right beside something standing
+        // nearer (a person, a desk, a wall) drop to a dark, sparse ring, so every shape is cut out against the floor
+        // like an ASCII sprite instead of melting into the textured ground. Four depth reads, floor cells only.
+        float dn = max(max(d - ld(cuv + vec2(o.x, 0.0)), d - ld(cuv - vec2(o.x, 0.0))), max(d - ld(cuv + vec2(0.0, o.y)), d - ld(cuv - vec2(0.0, o.y))));
+        sil = smoothstep(0.035, 0.11, dn / max(d, 0.001)) * step(d, far * 0.97);
+        if (sil > 0.5) gi = 1.0;
+        col = c * mix(vec3(1.17, 1.16, 1.13), vec3(1.25, 1.12, 0.95), warmth) + vec3(0.03, 0.022, 0.015) * warmth;
+        col *= 1.0 - sil * 0.6; // marks a shade lighter than the ground, not neon on black // warm (user, Dec 17: "the floor feels cold")
       } else {
         // everything standing up (people, walls, counters, machines, plants): dense letters by brightness, no random
         // jitter, so a body or a counter reads as one solid shape
@@ -195,6 +203,7 @@ export const asciiShader = {
       vec2 vq = vUv - 0.5; float vig = 1.0 - dot(vq, vq) * 0.55;
       // the backing light under the letters is smooth per pixel too, so floors read as light, not as blocks
       if (detail > 0.01) wash = mix(wash, isFloor > 0.5 ? cp * mix(vec3(0.76, 0.75, 0.73), vec3(0.8, 0.72, 0.6), warmth) : cp * (paint + 0.22), detail);
+      wash *= 1.0 - sil * 0.55;
       // 8) glitter, toned down (user, Dec 17: "looks crazy, Matrix; less Matrix, more like the videos I sent"):
       //    letters keep the scene's own colour, as in the @ansenjeo game. Only the bright highlights on things
       //    standing up get a faint pearly shimmer, and now and then one catches the light in its own colour.
