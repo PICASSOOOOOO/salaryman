@@ -4634,5 +4634,13 @@
     "changes": [
       "SALARYMAN: two-finger tap says hello on phones"
     ]
+  },
+  {
+    "version": "v58.9",
+    "date": "2026-12-18",
+    "commitHash": "0ce30620e21bc0134852cb17437e502b208b34fd",
+    "changes": [
+      "SALARYMAN: proximity text chat with speech bubbles over heads"
+    ]
   }
 ]

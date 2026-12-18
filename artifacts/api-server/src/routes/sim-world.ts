@@ -55,7 +55,7 @@ const okPut = (p: unknown): p is Put => {
 // One open stream per player (server-sent events). The moment something changes in a city (a purchase, an item
 // dropped or picked up, a suite taken), every player in that city hears it at once (user, Dec 17: "it should
 // disappear instantly"). Kept in this server's memory: one instance for now (see the load note in CLAUDE.md).
-type Stream = { write: (s: string) => void };
+type Stream = { write: (s: string) => void; userId?: string };
 const STREAMS = new Map<string, Set<Stream>>();
 const STATS = { started: Date.now(), events: 0, requests: 0 };
 function broadcast(city: string, event: Record<string, unknown>): void {
@@ -64,6 +64,14 @@ function broadcast(city: string, event: Record<string, unknown>): void {
   if (!set) return;
   const line = `data: ${JSON.stringify(event)}\n\n`;
   for (const s of set) { try { s.write(line); } catch { set.delete(s); } }
+}
+/** Sends an event only to the given players' streams in a city (talking nearby, voice signals). */
+function sendTo(city: string, userIds: Set<string>, event: Record<string, unknown>): void {
+  const set = STREAMS.get(city);
+  STATS.events++;
+  if (!set || !userIds.size) return;
+  const line = `data: ${JSON.stringify(event)}\n\n`;
+  for (const s of set) if (s.userId && userIds.has(s.userId)) { try { s.write(line); } catch { set.delete(s); } }
 }
 router.use("/sim/world", (_req, _res, next) => { STATS.requests++; next(); });
 router.get("/sim/world/stream", async (req, res) => {
@@ -74,7 +82,7 @@ router.get("/sim/world/stream", async (req, res) => {
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders?.();
-  const me: Stream = { write: (s) => { res.write(s); } };
+  const me: Stream = { write: (s) => { res.write(s); }, userId: req.user.id };
   let set = STREAMS.get(city);
   if (!set) { set = new Set(); STREAMS.set(city, set); }
   set.add(me);
@@ -283,6 +291,8 @@ router.post("/sim/world/:floor/presence", async (req, res) => {
 // (user, Dec 18: proximity chat, with what is said shown over the speaker's head.) A line goes out on the city's
 // stream with where the speaker stands; each client shows it only if the speaker is on its floor and within range.
 const SAID = new Map<string, number>();
+const SAY_RANGE = 14;
+const VOICE_RANGE = 20;
 router.post("/sim/world/:floor/say", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   const floor = String(req.params.floor).replace(/^floor-/, "");
@@ -296,10 +306,44 @@ router.post("/sim/world/:floor/say", async (req, res) => {
     const me = await whoAmI(req.user.id);
     const here = PRESENCE.get(`${me.city}:${floor}`)?.get(req.user.id);
     if (!here) { res.status(409).json({ error: "not on this floor" }); return; }
-    broadcast(me.city, { type: "say", floor, from: `p${hashId(req.user.id)}`, name: me.name, text, x: here.x, y: here.y });
+    // only players on this floor within earshot hear it (and the speaker's own other tabs)
+    const ears = new Set<string>();
+    for (const [id, p] of PRESENCE.get(`${me.city}:${floor}`) ?? []) {
+      if (id !== req.user.id && Date.now() - p.at <= STALE_MS && Math.hypot(p.x - here.x, p.y - here.y) <= SAY_RANGE) ears.add(id);
+    }
+    sendTo(me.city, ears, { type: "say", floor, from: `p${hashId(req.user.id)}`, name: me.name, text, x: here.x, y: here.y });
     res.json({ ok: true });
   } catch (err) {
     console.error("[sim-world] say", err);
+    res.status(500).json({ error: "Failed" });
+  }
+});
+// ── Voice nearby ────────────────────────────────────────────────────────────
+// (user, Dec 18: proximity voice chat.) Players' browsers talk to each other directly (WebRTC); the server only passes
+// the handshake along, and only between two players standing on the same floor within range.
+const SIGNALS = new Map<string, { n: number; at: number }>();
+router.post("/sim/world/:floor/signal", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const floor = String(req.params.floor).replace(/^floor-/, "");
+  const b = req.body as { to?: unknown; data?: unknown };
+  if (!FLOOR.test(floor) || typeof b.to !== "string" || !/^p[0-9a-z]{1,12}$/.test(b.to)) { res.status(400).json({ error: "bad request" }); return; }
+  const data = JSON.stringify(b.data ?? null);
+  if (data.length > 12_000) { res.status(413).json({ error: "too big" }); return; }
+  const rate = SIGNALS.get(req.user.id);
+  const now = Date.now();
+  if (rate && now - rate.at < 10_000 && rate.n >= 60) { res.status(429).json({ error: "slow down" }); return; }
+  SIGNALS.set(req.user.id, rate && now - rate.at < 10_000 ? { n: rate.n + 1, at: rate.at } : { n: 1, at: now });
+  try {
+    const me = await whoAmI(req.user.id);
+    const room = PRESENCE.get(`${me.city}:${floor}`);
+    const here = room?.get(req.user.id);
+    const target = playerByOpaque(me.city, b.to);
+    const there = target ? room?.get(target.id) : undefined;
+    if (!here || !there || Math.hypot(here.x - there.x, here.y - there.y) > VOICE_RANGE) { res.status(409).json({ error: "not in range" }); return; }
+    sendTo(me.city, new Set([there.id]), { type: "signal", floor, from: `p${hashId(req.user.id)}`, name: me.name, data: b.data ?? null });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[sim-world] signal", err);
     res.status(500).json({ error: "Failed" });
   }
 });

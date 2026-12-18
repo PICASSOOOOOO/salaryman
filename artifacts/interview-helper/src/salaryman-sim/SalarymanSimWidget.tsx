@@ -124,6 +124,7 @@ import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
 import { SAY_RANGE, sayOver, sendSay } from "./data/speech";
 import { ChatBox } from "./ui/ChatBox";
+import { VoiceNearby } from "./data/voice";
 import { holdSuite, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
@@ -2700,6 +2701,36 @@ function SalarymanSimWorld() {
   const [chatLog, setChatLog] = useState<Array<{ name: string; text: string }>>([]);
   const chatOpenRef = useRef(setChatOpen);
   chatOpenRef.current = setChatOpen;
+  // voice nearby (user, Dec 18): hold P or the mic button to talk to players in earshot
+  const [voiceState, setVoiceState] = useState("");
+  const voiceRef = useRef<VoiceNearby | null>(null);
+  const remotesRef = useRef<RemotePlayer[]>([]);
+  remotesRef.current = remotes;
+  const voice = useCallback((): VoiceNearby | null => {
+    if (!VoiceNearby.supported()) return null;
+    if (!voiceRef.current) voiceRef.current = new VoiceNearby(() => floorIdRef.current, (t) => {
+      sayOver("me", t);
+      setChatLog((l) => [...l.slice(-30), { name: "YOU", text: t }]);
+      void sendSay(floorIdRef.current, t);
+    }, setVoiceState);
+    return voiceRef.current;
+  }, []);
+  const nearVoices = useCallback(() => {
+    const me = worldRef.current?.entities.get(PLAYER_ID);
+    return me ? remotesRef.current.map((r) => ({ id: r.id, d: Math.hypot(r.x - me.x, r.y - me.y) })) : [];
+  }, []);
+  const talkStart = useCallback(() => { const v = voice(); if (!v) { flash("VOICE ISN'T AVAILABLE IN THIS BROWSER"); return; } void v.start(nearVoices()); }, [voice, nearVoices]);
+  const talkStop = useCallback(() => { voiceRef.current?.stop(); }, []);
+  const voiceForSignal = useRef(voice);
+  voiceForSignal.current = voice;
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => { if (e.code === "KeyP" && !e.repeat && !isTyping(e) && !panelRef.current) talkStart(); };
+    const up = (e: KeyboardEvent) => { if (e.code === "KeyP") talkStop(); };
+    window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", talkStop);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", talkStop); };
+  }, [talkStart, talkStop]);
+  // a new floor means new people: hang up on the old one
+  useEffect(() => () => { voiceRef.current?.close(); voiceRef.current = null; }, [floorId]);
   // the city's live stream: purchases, floor items and suites, the moment they change
   useEffect(() => openLiveStream((e) => {
     if (e.type === "shelf") setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [`${e.shop}::${e.item}`]: e.count } }));
@@ -2714,6 +2745,10 @@ function SalarymanSimWorld() {
       sayOver(`remote-${e.from}`, e.text);
       setChatLog((l) => [...l.slice(-30), { name: e.name, text: e.text }]);
     }
+    else if (e.type === "signal") {
+      if (e.floor !== floorIdRef.current.replace(/^floor-/, "")) return;
+      void voiceForSignal.current?.()?.onSignal(e.from, e.data as Parameters<VoiceNearby["onSignal"]>[1]);
+    }
   }), []);
   useEffect(() => {
     let alive = true;
@@ -2721,7 +2756,11 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!me || rideRef.current) return;
-      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy").then((ps) => { if (alive && ps) setRemotes(ps); });
+      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy").then((ps) => {
+        if (!alive || !ps) return;
+        setRemotes(ps);
+        voiceRef.current?.place(ps.map((r) => ({ id: r.id, d: Math.hypot(r.x - me.x, r.y - me.y) })));
+      });
     }, 1000);
     return () => { alive = false; window.clearInterval(t); setRemotes([]); void sendPresence(floorNow, 0, 0, "boy", true); };
   }, [floorId, identity]);
@@ -4215,7 +4254,17 @@ function SalarymanSimWorld() {
       }} />
       {!chatOpen && !panel && (
         <button type="button" data-testid="button-chat" aria-label="Talk nearby" onClick={() => setChatOpen(true)} className="pointer-events-auto absolute z-30"
-          style={{ left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: 44, height: 44, borderRadius: 22, background: "#000", border: "1px solid #f5c542", color: "#f5c542", fontSize: 18 }}>💬</button>
+          style={{ left: "calc(50% - 26px)", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: 44, height: 44, borderRadius: 22, background: "#000", border: "1px solid #f5c542", color: "#f5c542", fontSize: 18 }}>💬</button>
+      )}
+      {!panel && (
+        <button type="button" data-testid="button-voice" aria-label="Hold to talk"
+          onPointerDown={(e) => { e.preventDefault(); (e.currentTarget as HTMLButtonElement).setPointerCapture?.(e.pointerId); talkStart(); }}
+          onPointerUp={talkStop} onPointerCancel={talkStop} onContextMenu={(e) => e.preventDefault()}
+          className="pointer-events-auto absolute z-30"
+          style={{ left: "calc(50% + 26px)", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", width: 44, height: 44, borderRadius: 22, background: voiceState.startsWith("TALKING") ? "#3a0a0a" : "#000", border: `1px solid ${voiceState.startsWith("TALKING") ? "#ff4d4d" : "#f5c542"}`, color: voiceState.startsWith("TALKING") ? "#ff4d4d" : "#f5c542", fontSize: 18, touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}>🎙</button>
+      )}
+      {voiceState && (
+        <div data-testid="text-voice-state" className="pointer-events-none absolute z-30" style={{ left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 70px)", background: "rgba(0,0,0,.85)", border: "1px solid #ff4d4d", color: "#ffb3b3", font: "600 11px ui-monospace, monospace", padding: "3px 8px", letterSpacing: ".1em" }}>{voiceState}</div>
       )}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />

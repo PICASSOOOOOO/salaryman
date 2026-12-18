@@ -1,0 +1,137 @@
+// Voice nearby (user, Dec 18: "proximity chat and voice chat ... with transcripts above heads"). Push to talk: while
+// the key or button is held your mic is live to the players within VOICE_RANGE on your floor. Browsers talk directly
+// (WebRTC); the city server only passes the handshake between two players in range. Each voice gets quieter with
+// distance and goes silent past range. Where the browser can turn speech into text, your words show over your head.
+export const VOICE_RANGE = 20;
+/** How loud a voice is at a distance: full up close, fading to nothing at the edge of range. */
+export const voiceGain = (d: number): number => (d >= VOICE_RANGE ? 0 : d <= 3 ? 1 : 1 - (d - 3) / (VOICE_RANGE - 3));
+
+type Signal = { kind: "offer" | "answer"; sdp: string } | { kind: "ice"; candidate: RTCIceCandidateInit } | { kind: "bye" };
+type Peer = { pc: RTCPeerConnection; audio: HTMLAudioElement; sender?: RTCRtpSender };
+const base = () => (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+const ICE: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
+
+export class VoiceNearby {
+  private peers = new Map<string, Peer>();
+  private mic: MediaStream | null = null;
+  private talking = false;
+  private rec: { stop: () => void } | null = null;
+  constructor(private floor: () => string, private onWords: (text: string) => void, private onState: (s: string) => void) {}
+
+  static supported(): boolean {
+    return typeof RTCPeerConnection !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+  }
+
+  private async send(to: string, data: Signal): Promise<void> {
+    try {
+      await fetch(`${base()}api/sim/world/${this.floor().replace(/^floor-/, "")}/signal`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, data }) });
+    } catch { /* offline */ }
+  }
+
+  private peer(id: string): Peer {
+    let p = this.peers.get(id);
+    if (p) return p;
+    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const audio = new Audio();
+    audio.autoplay = true;
+    pc.ontrack = (e) => { audio.srcObject = e.streams[0] ?? new MediaStream([e.track]); void audio.play().catch(() => undefined); };
+    pc.onicecandidate = (e) => { if (e.candidate) void this.send(id, { kind: "ice", candidate: e.candidate.toJSON() }); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") this.drop(id); };
+    p = { pc, audio };
+    this.peers.set(id, p);
+    return p;
+  }
+
+  private drop(id: string): void {
+    const p = this.peers.get(id);
+    if (!p) return;
+    try { p.pc.close(); } catch { /* closed */ }
+    p.audio.srcObject = null;
+    this.peers.delete(id);
+  }
+
+  /** A handshake message from another player (comes in on the city stream). */
+  async onSignal(from: string, data: Signal): Promise<void> {
+    if (!data) return;
+    if (data.kind === "bye") { this.drop(from); return; }
+    const p = this.peer(from);
+    try {
+      if (data.kind === "offer") {
+        await p.pc.setRemoteDescription({ type: "offer", sdp: data.sdp });
+        if (this.mic && !p.sender) p.sender = p.pc.addTrack(this.mic.getAudioTracks()[0], this.mic);
+        const ans = await p.pc.createAnswer();
+        await p.pc.setLocalDescription(ans);
+        void this.send(from, { kind: "answer", sdp: ans.sdp ?? "" });
+      } else if (data.kind === "answer") await p.pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
+      else if (data.kind === "ice") await p.pc.addIceCandidate(data.candidate);
+    } catch { /* a stale handshake: the next talk starts fresh */ }
+  }
+
+  /** Keeps each voice's volume to the distance, and lets go of anyone out of range. */
+  place(near: Array<{ id: string; d: number }>): void {
+    const ids = new Set(near.filter((n) => n.d <= VOICE_RANGE).map((n) => n.id));
+    for (const n of near) { const p = this.peers.get(n.id); if (p) p.audio.volume = voiceGain(n.d); }
+    for (const id of [...this.peers.keys()]) if (!ids.has(id)) this.drop(id);
+  }
+
+  /** Hold to talk: opens the mic (asked once), connects to everyone in range and sends your voice. */
+  async start(near: Array<{ id: string; d: number }>): Promise<void> {
+    if (this.talking) return;
+    this.talking = true;
+    try {
+      if (!this.mic) this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch { this.talking = false; this.onState("MIC BLOCKED · ALLOW THE MICROPHONE TO TALK"); window.setTimeout(() => { if (!this.talking) this.onState(""); }, 4000); return; }
+    const track = this.mic.getAudioTracks()[0];
+    track.enabled = true;
+    const inRange = near.filter((n) => n.d <= VOICE_RANGE);
+    this.onState(inRange.length ? `TALKING · ${inRange.length} NEARBY` : "TALKING · NOBODY IN EARSHOT");
+    for (const n of inRange) {
+      const p = this.peer(n.id);
+      if (!p.sender) {
+        p.sender = p.pc.addTrack(track, this.mic);
+        try {
+          const offer = await p.pc.createOffer();
+          await p.pc.setLocalDescription(offer);
+          void this.send(n.id, { kind: "offer", sdp: offer.sdp ?? "" });
+        } catch { this.drop(n.id); }
+      }
+    }
+    this.listen();
+  }
+
+  stop(): void {
+    if (!this.talking) return;
+    this.talking = false;
+    const track = this.mic?.getAudioTracks()[0];
+    if (track) track.enabled = false;
+    this.rec?.stop(); this.rec = null;
+    this.onState("");
+  }
+
+  /** Words to text while talking, where the browser has it (Chrome, Safari): each finished phrase goes over your head. */
+  private listen(): void {
+    const W = window as unknown as { SpeechRecognition?: new () => SpeechLike; webkitSpeechRecognition?: new () => SpeechLike };
+    const Rec = W.SpeechRecognition ?? W.webkitSpeechRecognition;
+    if (!Rec || this.rec) return;
+    try {
+      const r = new Rec();
+      r.continuous = true; r.interimResults = false; r.lang = navigator.language || "en-US";
+      r.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { const t = e.results[i][0].transcript.trim(); if (t) this.onWords(t); } };
+      r.onend = () => { if (this.talking && this.rec) { try { r.start(); } catch { /* already running */ } } };
+      r.start();
+      this.rec = { stop: () => { try { r.stop(); } catch { /* stopped */ } } };
+    } catch { /* no speech-to-text here; voice still works */ }
+  }
+
+  close(): void {
+    this.stop();
+    for (const id of [...this.peers.keys()]) { void this.send(id, { kind: "bye" }); this.drop(id); }
+    this.mic?.getTracks().forEach((t) => t.stop());
+    this.mic = null;
+  }
+}
+type SpeechLike = {
+  continuous: boolean; interimResults: boolean; lang: string;
+  onresult: (e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void;
+  onend: () => void; start: () => void; stop: () => void;
+};
