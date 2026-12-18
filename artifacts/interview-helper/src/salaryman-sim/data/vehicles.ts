@@ -15,7 +15,7 @@ export const PAINTS: Record<string, { name: string; hex: number }> = {
 };
 export const MODS: Record<string, string> = { rack: "CHROME RACK", screen: "WINDSCREEN", spare: "SPARE WHEEL", whitewall: "WHITEWALL TIRES" };
 
-export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[] };
+export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[]; charge?: number };
 const KEY = "salaryman.sim.scooters";
 const DRIVE_KEY = "salaryman.sim.driving";
 
@@ -51,3 +51,15 @@ export function ridePace(s: Scooter, level: number): number {
 export const wearPerTile = (s: Scooter, level: number) => (s.engine === "gas" ? 0.03 : 0.02) * (1 - 0.05 * level);
 /** A repair costs by the damage: ƒ8 a point (gas ƒ14), at least ƒ50. */
 export const repairCost = (s: Scooter) => Math.max(50, Math.round((100 - s.cond) * (s.engine === "gas" ? 14 : 8)));
+
+// CHARGE: the electric runs on its battery, the two-stroke on its tank, both 0-100 (a full one rides about 2,000 tiles
+// electric, 2,500 gas). The electric charges itself while parked (empty to full in 30 minutes, also while you are away);
+// the gas one is filled at ORIGINAL PAINT (FILL UP, priced by what the tank takes).
+export const chargeOf = (s: Scooter) => (typeof s.charge === "number" ? s.charge : 100);
+export const drainPerTile = (s: Scooter) => (s.engine === "gas" ? 0.04 : 0.05);
+export const CHARGE_FULL_MS = 30 * 60_000;
+/** Battery gained by an electric parked for `ms`. Gas never charges by itself. */
+export const parkedCharge = (s: Scooter, ms: number) => (s.engine === "electric" ? Math.min(100, chargeOf(s) + (Math.max(0, ms) / CHARGE_FULL_MS) * 100) : chargeOf(s));
+/** A fill-up: ƒ1.50 a point of tank, at least ƒ20. */
+export const fuelCost = (s: Scooter) => Math.max(20, Math.round((100 - chargeOf(s)) * 1.5));
+export const chargeLabel = (s: Scooter) => `${s.engine === "gas" ? "FUEL" : "BATTERY"} ${Math.round(chargeOf(s))}%`;

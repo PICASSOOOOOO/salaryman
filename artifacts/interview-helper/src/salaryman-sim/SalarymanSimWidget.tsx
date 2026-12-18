@@ -46,7 +46,7 @@ import { setMix, sfx } from "./audio/sfx";
 import { engineSpeed, engineStart, engineStop, otherEngine } from "./audio/engine";
 import { claimEnterprise, ENTERPRISE_SHOP, loadEnterprises, sendInquiry, setEnterpriseSite, type Enterprises } from "./data/enterprises";
 import { EnterpriseBox } from "./ui/EnterpriseBox";
-import { drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
+import { chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
 import { roomAt } from "./data/rooms";
@@ -3369,12 +3369,12 @@ function SalarymanSimWorld() {
   const toggleRideRef = useRef<((item: string, use: string) => void) | null>(null);
   // parking (scooter follow-up): getting off leaves the scooter standing where you are, on that floor, for everyone to
   // see; the keys stay in your hand, and you ride again from beside it (F on it, or use the keys within two tiles)
-  const parkedRef = useRef<{ item: string; use: string; look: string; floor: string; x: number; y: number } | null>((() => { try { return JSON.parse(localStorage.getItem("salaryman.sim.parked") ?? "null"); } catch { return null; } })());
+  const parkedRef = useRef<{ item: string; use: string; look: string; floor: string; x: number; y: number; at?: number } | null>((() => { try { return JSON.parse(localStorage.getItem("salaryman.sim.parked") ?? "null"); } catch { return null; } })());
   const saveParked = () => { try { localStorage.setItem("salaryman.sim.parked", JSON.stringify(parkedRef.current)); } catch { /* ignore */ } };
   const parkAt = (item: string, use: string, look: string) => {
     const me = worldRef.current?.entities.get(PLAYER_ID);
     if (!me) return;
-    parkedRef.current = { item, use, look, floor: floorIdRef.current, x: Math.round(me.x), y: Math.round(me.y) };
+    parkedRef.current = { item, use, look, floor: floorIdRef.current, x: Math.round(me.x), y: Math.round(me.y), at: Date.now() };
     saveParked();
     worldRef.current?.props.set(PARK_ID, { id: PARK_ID, kind: "decor", sprite: `scooter-${look.replace(/\|/g, "_")}`, x: parkedRef.current.x, y: parkedRef.current.y, solid: false, interaction: "ride", plate: `${item} · PARKED` });
   };
@@ -3397,14 +3397,17 @@ function SalarymanSimWorld() {
     if (pk && pk.item === item) {
       if (pk.floor !== floorIdRef.current) { sfx.deny(); flash(`YOUR SCOOTER IS PARKED ON FLOOR ${pk.floor}`); return; }
       if (Math.hypot(me.x - pk.x, me.y - pk.y) > 2.5) { sfx.deny(); flash("WALK BACK TO YOUR SCOOTER · IT'S ON THE RADAR"); return; }
+      const was = scooterFor(scootersRef.current, item, use);
+      if (pk.at) { was.charge = parkedCharge(was, Date.now() - pk.at); scootersRef.current[item] = was; }
       parkedRef.current = null; saveParked(); worldRef.current?.props.delete(PARK_ID);
     }
     const sc = scooterFor(scootersRef.current, item, use);
     scootersRef.current[item] = sc; saveScooters(scootersRef.current);
     if (sc.cond <= 0) { sfx.deny(); flash(`${item} · WON'T START · TAKE IT TO ORIGINAL PAINT FOR A REPAIR`); return; }
+    if (chargeOf(sc) <= 0) { sfx.deny(); flash(sc.engine === "gas" ? `${item} · TANK EMPTY · ORIGINAL PAINT FILLS IT UP` : `${item} · BATTERY FLAT · PARK IT A WHILE TO CHARGE`); return; }
     const lvl = drivingLevel(drivingRef.current);
     setRiding({ item, use, look: rideLook(sc) }); me.pace = ridePace(sc, lvl); engineStart(sc.engine);
-    flash(`${item} · ON · CONDITION ${Math.round(sc.cond)}% · DRIVING ${lvl}${sc.cond < 30 ? " · NEEDS A REPAIR" : ""}`);
+    flash(`${item} · ON · CONDITION ${Math.round(sc.cond)}% · ${chargeLabel(sc)} · DRIVING ${lvl}${sc.cond < 30 ? " · NEEDS A REPAIR" : ""}`);
   };
   // off the scooter if its keys leave your hands, or you sit, sneak, kneel or fight; riding wears it and trains DRIVING
   useEffect(() => {
@@ -3424,7 +3427,11 @@ function SalarymanSimWorld() {
       const lvl = drivingLevel(drivingRef.current);
       if (lvl > before) { sfx.rest(); flash(`DRIVING ${lvl} · FASTER, STEADIER, LESS WEAR`); }
       sc.cond = Math.max(0, sc.cond - moved * wearPerTile(sc, lvl));
+      const before2 = chargeOf(sc);
+      sc.charge = Math.max(0, before2 - moved * drainPerTile(sc));
+      if (before2 > 15 && sc.charge <= 15) flash(`${riding.item} · ${chargeLabel(sc)} · RUNNING LOW`);
       scootersRef.current[riding.item] = sc;
+      if (sc.charge <= 0) { me.pace = 1; engineStop(); setRiding(null); parkAt(riding.item, riding.use, riding.look); saveScooters(scootersRef.current); sfx.deny(); flash(sc.engine === "gas" ? `${riding.item} · OUT OF FUEL · PARKED · ORIGINAL PAINT FILLS IT UP` : `${riding.item} · OUT OF CHARGE · PARKED · IT CHARGES WHILE IT SITS`); return; }
       engineSpeed(moved / (0.5 / (ridePace(sc, lvl) * 0.29)));
       if (sc.cond <= 0) { me.pace = 1; engineStop(); setRiding(null); saveScooters(scootersRef.current); sfx.deny(); flash(`${riding.item} · BROKE DOWN · ORIGINAL PAINT CAN REPAIR IT`); return; }
       const pace = ridePace(sc, lvl);
@@ -3537,22 +3544,25 @@ function SalarymanSimWorld() {
       return;
     }
     // ORIGINAL PAINT works on the scooter in your hand: repair (priced by the damage), repaint, add-ons
-    if (it.use && /^v(fix|paint|mod)/.test(it.use)) {
+    if (it.use && /^v(fix|paint|mod|fuel)/.test(it.use)) {
       const h = heldScooter();
       if (!h) { sfx.deny(); flash("BRING THE SCOOTER IN · HOLD ITS KEYS"); return; }
       const [kind, arg] = it.use.split(":");
       if (kind === "vfix" && h.sc.cond >= 99.5) { flash(`${h.item} · ALREADY RUNS LIKE NEW`); return; }
+      if (kind === "vfuel" && h.sc.engine !== "gas") { flash(`${h.item} · ELECTRIC · IT CHARGES WHILE PARKED`); return; }
+      if (kind === "vfuel" && chargeOf(h.sc) >= 99.5) { flash(`${h.item} · TANK ALREADY FULL`); return; }
       if (kind === "vpaint" && h.sc.paint === arg) { flash(`${h.item} · ALREADY ${PAINTS[arg]?.name ?? arg}`); return; }
       if (kind === "vmod" && h.sc.mods.includes(arg)) { flash(`${h.item} · ALREADY HAS A ${MODS[arg]}`); return; }
-      const price = kind === "vfix" ? repairCost(h.sc) : it.price;
+      const price = kind === "vfix" ? repairCost(h.sc) : kind === "vfuel" ? fuelCost(h.sc) : it.price;
       if (!spend(Math.max(1, Math.round(shopPrice(price, standingRef.current.citizens) * haggle(shopName))))) return;
       sfx.coin(); customerRef.current[shopName] = Date.now();
       if (kind === "vfix") h.sc.cond = 100;
+      else if (kind === "vfuel") h.sc.charge = 100;
       else if (kind === "vpaint") h.sc.paint = arg;
       else h.sc.mods = [...h.sc.mods, arg];
       scootersRef.current[h.item] = h.sc; saveScooters(scootersRef.current);
       if (ridingRef.current?.item === h.item) setRiding({ ...ridingRef.current, look: rideLook(h.sc) });
-      flash(kind === "vfix" ? `${h.item} · REPAIRED · 100%` : kind === "vpaint" ? `${h.item} · REPAINTED ${PAINTS[arg]?.name ?? arg}` : `${h.item} · ${MODS[arg]} FITTED`);
+      flash(kind === "vfix" ? `${h.item} · REPAIRED · 100%` : kind === "vfuel" ? `${h.item} · TANK FULL` : kind === "vpaint" ? `${h.item} · REPAINTED ${PAINTS[arg]?.name ?? arg}` : `${h.item} · ${MODS[arg]} FITTED`);
       return;
     }
     // PIGMENT designs logos for suites (user, Dec 17: "a shop ... should be able to make logos for fiat"): no suite, no sale

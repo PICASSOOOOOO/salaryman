@@ -4907,5 +4907,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v62.3",
+    "date": "2026-12-18",
+    "commitHash": "015c1995c1dfd059ae62522a01594abf78eabc21",
+    "changes": [
+      "Sim: parked scooters are shared floor items, so other players see them"
+    ]
   }
 ]

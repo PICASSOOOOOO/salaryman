@@ -74,6 +74,7 @@ export const TRADES: Record<string, Trade> = {
     { name: "150 GIALLO", price: 36000, note: "GAS TWO-STROKE · YELLOW", use: "ride:giallo:gas" },
     { name: "150 AZZURRO", price: 36000, note: "GAS TWO-STROKE · BLUE", use: "ride:azzurro:gas" },
     svc("REPAIR & TUNE-UP", 50, "THE SCOOTER IN YOUR HAND · PRICED BY THE DAMAGE", "vfix"),
+    svc("FILL UP", 20, "GAS 150 IN YOUR HAND · PRICED BY THE TANK", "vfuel"),
     ...["bianco", "rosso", "giallo", "azzurro", "mint", "nero"].map((c) => svc(`REPAINT · ${c.toUpperCase()}`, 900, "THE SCOOTER IN YOUR HAND", `vpaint:${c}`)),
     svc("CHROME RACK", 350, "ADD-ON · THE SCOOTER IN YOUR HAND", "vmod:rack"),
     svc("WINDSCREEN", 420, "ADD-ON", "vmod:screen"),
