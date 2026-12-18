@@ -38,6 +38,12 @@ export function floorFurnishing(floorId: string): SimProp[] {
     for (const [rx, ry] of [[40, 30], [40, 75], [40, 160], [40, 200], [188, 30], [188, 75], [188, 160], [188, 200], [62, 115], [166, 115], [100, 150], [128, 80]] as const) {
       out.push(p(`radio-${rx}-${ry}`, "radio", "radio-lobby", X(rx), Y(ry), false, "radio"));
     }
+    // cash machines out along the service walkways too (user, Dec 18: "more ATMs around the outer parts of the floors;
+    // hard to get money out if I have to keep running to get it"): four a side, against the walkway's outer edge
+    for (const ay of [52, 100, 140, 182] as const) {
+      out.push(p(`atm-svc-w-${ay}`, "atm", "atm-lobby-e", X(37), Y(ay), true, "atm"));
+      out.push(p(`atm-svc-e-${ay}`, "atm", "atm-lobby-w", X(191), Y(ay), true, "atm"));
+    }
     out.push(p("tv-lounge-n", "tv", "crt-tv", X(114), Y(64), true, "radio"));
     out.push(p("tv-lounge-s", "tv", "crt-tv", X(114), Y(164), true, "radio"));
     if (floorId === "01") for (const x of [100, 128]) out.push(p(`tv-guest-${x}`, "tv", "crt-tv", X(x), Y(181), true, "radio"));

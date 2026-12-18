@@ -120,8 +120,8 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
 
 /** Floor area in tiles. */
 export const suiteArea = (slotId: string) => { const f = suiteFrame(slotId); return f ? f.U * f.D : 0; };
-/** A few hours by the space: about an hour per 80 tiles, one to six hours. */
-export const buildHours = (slotId: string) => Math.max(1, Math.min(6, Math.ceil(suiteArea(slotId) / 80)));
+/** A few hours by the work (user, Dec 18: "6H a little long; the more complex layouts 3H max"): an hour per 30 pieces, one to three hours. */
+export const buildHours = (pieces: number) => Math.max(1, Math.min(3, Math.ceil(pieces / 30)));
 /** The crew's labor, per hour of work. */
 export const CREW_HOURLY = 250;
 
@@ -134,7 +134,7 @@ export function planQuote(slotId: string, planId: PlanId, warehouse: Partial<Rec
     if ((left[p.type] ?? 0) > 0) left[p.type] = (left[p.type] ?? 0) - 1;
     else goods += catalogItem(p.type)?.priceFiat ?? 0;
   }
-  const hours = planId === "bare" ? 1 : buildHours(slotId);
+  const hours = planId === "bare" ? 1 : buildHours(pieces.length);
   return { pieces, goods, labor: hours * CREW_HOURLY, hours, total: goods + hours * CREW_HOURLY };
 }
 
