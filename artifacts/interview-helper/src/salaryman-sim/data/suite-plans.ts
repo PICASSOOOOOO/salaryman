@@ -12,7 +12,7 @@ import { catalogItem, type PieceType, type Rect } from "./build";
 import { PLATE, unitGeom } from "./tower-floors";
 
 export type PlanId = "bare" | "open-office" | "reception" | "lounge" | "team" | "executive" | "conference" | "showroom" | "hq";
-export type PlannedPiece = { type: PieceType; x: number; y: number; face?: "n" | "s" | "e" | "w" };
+export type PlannedPiece = { type: PieceType; x: number; y: number; face?: "n" | "s" | "e" | "w"; plate?: string };
 export type SuitePlan = { id: PlanId; name: string; blurb: string };
 
 export const PLANS: readonly SuitePlan[] = [
@@ -62,7 +62,7 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
   const seen = new Set<string>();
   // walls and doors run along u (across the suite) or along v (front to back); in the world that is x or y by the door's side
   const horizontalU = f.face === "n" || f.face === "s";
-  const put = (type: PieceType, u: number, v: number, along: "u" | "v" = "u") => {
+  const put = (type: PieceType, u: number, v: number, along: "u" | "v" = "u", plate?: string) => {
     if (u < 0 || u >= U || v < 0 || v >= D) return;
     if (type === "wall" || type === "door") { const h = (along === "u") === horizontalU; if (!h) type = type === "wall" ? "wallv" : "doorv"; }
     else if (Math.abs(u - aisle) <= 1 && !rooms) return; // the aisle from the door stays clear in open plans
@@ -70,13 +70,13 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
     const k = `${p.x},${p.y}`;
     if (seen.has(k)) {
       // a door cuts into a wall already drawn there
-      if (type === "door" || type === "doorv") { const i = out.findIndex((o) => o.x === p.x && o.y === p.y && (o.type === "wall" || o.type === "wallv")); if (i >= 0) out[i] = { type, ...p }; }
+      if (type === "door" || type === "doorv") { const i = out.findIndex((o) => o.x === p.x && o.y === p.y && (o.type === "wall" || o.type === "wallv")); if (i >= 0) out[i] = plate ? { type, ...p, plate } : { type, ...p }; }
       return;
     }
     seen.add(k);
     // machines on the door wall face into the room (user, Dec 18: "machines are blocked off and hidden")
     const inward = ({ e: "w", w: "e", n: "s", s: "n" } as const)[f.face];
-    out.push(type === "atm" || type === "vending" || type === "payphone" ? { type, ...p, face: inward } : { type, ...p });
+    out.push(type === "atm" || type === "vending" || type === "payphone" ? { type, ...p, face: inward } : plate ? { type, ...p, plate } : { type, ...p });
   };
   const side = aisle > U / 2 ? -1 : 1; // which way from the aisle has more room
   const far = side > 0 ? U - 1 : 0;
@@ -156,7 +156,9 @@ const ROOMED: Partial<Record<PlanId, RoomKind[]>> = {
   team: ["bullpen", "conference", "bullpen", "break", "game"],
   hq: ["bullpen", "conference", "break", "bullpen", "game", "bar", "exec"],
 };
-type Put = (type: PieceType, u: number, v: number, along?: "u" | "v") => void;
+type Put = (type: PieceType, u: number, v: number, along?: "u" | "v", plate?: string) => void;
+/** door plates (user, Dec 18: "how do I know which one is the executive office") */
+const PLATE: Record<RoomKind, string> = { exec: "EXECUTIVE OFFICE", office: "OFFICE", conference: "CONFERENCE", lounge: "LOUNGE", bullpen: "BULLPEN", break: "BREAK ROOM", game: "GAME ROOM", bar: "BAR" };
 function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number; aisle: number; put: Put; at: (u: number, v: number) => { x: number; y: number } }) {
   const { U, D, aisle, put } = g;
   const L = 3;                                                        // lobby depth: small, a doctor's waiting room (user, Dec 18: "the lobby should be small")
@@ -193,7 +195,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
       const w = Math.floor((U * weight(list[r])) / total);
       const a1 = r === n - 1 ? U - 1 : a0 + w - 2;
       if (r < n - 1) for (let v = front + 1; v < D; v++) put("wall", a1 + 1, v, "v");
-      put("door", Math.floor((a0 + a1) / 2), front, "u");
+      put("door", Math.floor((a0 + a1) / 2), front, "u", PLATE[list[r]]);
       const s0 = a0;
       furnishRoom(list[r], (a, b) => [s0 + a, front + 1 + b], a1 - a0 + 1, B, put, staffLeft, take);
       a0 = a1 + 2;
@@ -215,7 +217,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
         const h = Math.floor((depth * weight(list[r])) / total);
         const v1 = r === perSide - 1 ? D - 1 : v0 + h - 2;
         if (r < perSide - 1) for (let u = u0; u <= u1; u++) put("wall", u, v1 + 1, "u");
-        put("door", side < 0 ? hallL : hallR, Math.floor((v0 + v1) / 2), "v");
+        put("door", side < 0 ? hallL : hallR, Math.floor((v0 + v1) / 2), "v", PLATE[list[r]]);
         // in a side room, "a" runs front to back and "b" away from the hall
         const s0 = v0;
         furnishRoom(list[r], (a, b) => [side < 0 ? u1 - b : u0 + b, s0 + a], v1 - v0 + 1, u1 - u0 + 1, put, staffLeft, take);

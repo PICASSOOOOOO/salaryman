@@ -81,6 +81,8 @@ export type SimProp = {
   lock?: { method: "passcode" | "keycard" | "fingerprint" | "face"; key: string; /** the room behind the door: anyone inside can always walk out (a lock keeps people out, never in) */ exitRect?: { x0: number; y0: number; x1: number; y1: number } };
   /** Cash lying on the floor (dropped by someone who was killed). */
   fiat?: number;
+  /** A door plate: the room behind this door (EXECUTIVE, CONFERENCE...), shown when you walk up */
+  plate?: string;
 };
 
 export type Pose = "stand" | "sit";

@@ -245,6 +245,7 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
     let label = "";
     let reach = 3;
     if (prop.id === "reception") label = "RECEPTION";
+    else if (prop.plate) { label = prop.plate; reach = 3; }
     else if (prop.interaction === "street") { label = `EXIT TO ${cityName()}`; reach = 5; }
     else if (prop.interaction && FIXTURE_LABELS[prop.interaction]) label = FIXTURE_LABELS[prop.interaction];
     else if (prop.interaction && USABLE_LABELS[prop.interaction]) { label = `▾ ${USABLE_LABELS[prop.interaction]}`; reach = 2.5; }
@@ -3433,7 +3434,7 @@ function SalarymanSimWorld() {
         const fresh = j.pieces.slice(j.done, due);
         setBuilt((v) => {
           let id = nextBuiltId(v);
-          const add = fresh.filter((p) => !v.some((b) => b.x === p.x && b.y === p.y)).map((p) => ({ id: `built-${id++}`, type: p.type, x: p.x, y: p.y, ...(p.face ? { face: p.face } : {}) }));
+          const add = fresh.filter((p) => !v.some((b) => b.x === p.x && b.y === p.y)).map((p) => ({ id: `built-${id++}`, type: p.type, x: p.x, y: p.y, ...(p.face ? { face: p.face } : {}), ...(p.plate ? { plate: p.plate } : {}) }));
           if (here) for (const p of add) { world!.props.delete(`plan-crate-${p.x}-${p.y}`); const prop = pieceToProp(p); if (prop) world!.props.set(prop.id, prop); }
           return [...v, ...add];
         });
