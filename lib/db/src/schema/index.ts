@@ -65,6 +65,7 @@ export * from "./world-kv";
 export * from "./sim-floor-items";
 export * from "./sim-suites";
 export * from "./sim-deals";
+export * from "./sim-payouts";
 export * from "./business-transactions";
 export * from "./game-business-orgs";
 export * from "./business-snapshots";

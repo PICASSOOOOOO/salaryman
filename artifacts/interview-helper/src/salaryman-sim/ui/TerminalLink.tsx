@@ -133,8 +133,8 @@ export function StatusBoard({ s, compact }: { s: Status; compact?: boolean }) {
         <Group title="REAL MONEY · ƒ1,000 = $1">
           <Row testId="status-dev-in" label="DEV TOKENS IN" value={<>ƒ{fmtFiat(s.ledger?.devTokens ?? 0)} <span style={{ color: "#7ee2a0" }}>{usd(s.ledger?.devTokens ?? 0)}</span></>} />
           <Row testId="status-withdrawable" label="WITHDRAWABLE" value={(() => { const w = withdrawable({ earned: 0, house: 0, ...(s.ledger ?? {}), devTokens: s.ledger?.devTokens ?? 0 }, Math.max(0, s.cash + s.bank)); return <>ƒ{fmtFiat(w)} <span style={{ color: "#7ee2a0" }}>{usd(w)}</span></>; })()} />
-          <Row testId="status-cashout" label="CASH-OUT" value={CASH_OUT_OPEN ? "OPEN" : "NOT OPEN YET"} tone="#8a7350" />
-          <div className="pt-1 text-[9px] leading-4" style={{ color: "#7a6646" }}>ONLY ƒ BOUGHT AS DEV TOKENS CAN LEAVE AS REAL MONEY. EARNED AND HOUSE ƒ STAY IN THE GAME.</div>
+          <Row testId="status-cashout" label="CASH-OUT" value={CASH_OUT_OPEN ? "THROUGH YOUR EMPLOYER" : "NOT OPEN YET"} tone="#8a7350" />
+          <div className="pt-1 text-[9px] leading-4" style={{ color: "#7a6646" }}>ONLY ƒ YOU EARNED WORKING FOR A REAL ORG CAN LEAVE AS REAL MONEY, PAID BY THAT ORG THROUGH ITS OWN PAYROLL (1099 OR LOCAL FORMS). GRANTS AND HOUSE ƒ STAY IN THE GAME.</div>
         </Group>
       )}
       <Group title="STANDING">

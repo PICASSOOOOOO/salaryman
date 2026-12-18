@@ -49,7 +49,7 @@ export const usd = (fiat: number): string => {
   const d = fiat / FIAT_PER_USD;
   return `$${d.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
-/** real money you could take out: only ƒ that came in as dev tokens, never house or earned ƒ, and never more than you hold.
- *  Cash-out itself is not open yet (it needs the owner's go-ahead: payouts touch billing). */
-export const withdrawable = (l: FiatLedger, held: number): number => Math.max(0, Math.min(l.devTokens, held));
-export const CASH_OUT_OPEN = false;
+/** real money you could ask for (user, Dec 18: "only earned cash, not grant cash or Pablo Corp"): ƒ EARNED, never house ƒ,
+ *  and never more than you hold. It is paid by the org you earned it with, through its own payroll (data/payouts.ts). */
+export const withdrawable = (l: FiatLedger, held: number): number => Math.max(0, Math.min(l.earned, held));
+export const CASH_OUT_OPEN = true;

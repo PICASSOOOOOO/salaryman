@@ -4763,5 +4763,13 @@
     "changes": [
       "SALARYMAN: CEO office back to twice a room, trimmed furnishing"
     ]
+  },
+  {
+    "version": "v60.5",
+    "date": "2026-12-18",
+    "commitHash": "94c16e64f305eef59ef64ffb1717dd3e6f6b7101",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

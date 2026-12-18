@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { and, eq, gt, gte, lt, sql } from "drizzle-orm";
-import { appointmentsTable, db, fiatTopupsTable, notificationsTable, simDealsTable, simFloorItemsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
+import { and, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
+import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 import { getMarketIndex } from "./real-estate";
@@ -622,5 +622,73 @@ router.post("/sim/world/shelves/restock", async (req, res) => {
 
 /** Other players get an opaque id, never the account id. */
 function hashId(s: string): string { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); }
+
+// ---- payout requests (records only) ----
+// The player asks the org they worked for to pay out ƒ they EARNED with it (never grants or Pablo Corp money); the org's
+// owner exports the requests for their own payroll (which issues the 1099 or the local forms) and marks each paid or
+// declined. salaryman moves no real money. ƒ1,000 = $1, the dev-token rate.
+const FIAT_PER_USD = 1000;
+const payoutView = (p: typeof simPayoutsTable.$inferSelect) => ({ id: p.id, userName: p.userName, orgId: p.orgId, orgName: p.orgName, amount: p.amount, usd: p.amount / FIAT_PER_USD, status: p.status, createdAt: p.createdAt, decidedAt: p.decidedAt });
+async function ownedOrgIds(userId: string): Promise<number[]> {
+  const rows = await db.select({ id: organizationsTable.id }).from(organizationsTable).where(eq(organizationsTable.ownerUserId, userId));
+  return rows.map((r) => r.id);
+}
+router.get("/sim/world/payout-requests", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const mine = await db.select().from(simPayoutsTable).where(eq(simPayoutsTable.userId, req.user.id)).orderBy(desc(simPayoutsTable.createdAt)).limit(100);
+    const orgs = await ownedOrgIds(req.user.id);
+    const toPay = orgs.length ? await db.select().from(simPayoutsTable).where(inArray(simPayoutsTable.orgId, orgs)).orderBy(desc(simPayoutsTable.createdAt)).limit(200) : [];
+    res.json({ mine: mine.map(payoutView), toPay: toPay.map(payoutView) });
+  } catch { res.status(500).json({ error: "Could not load payout requests" }); }
+});
+router.post("/sim/world/payout-requests", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const b = req.body as { orgId?: unknown; amount?: unknown; earned?: unknown };
+  const orgId = Number(b.orgId), amount = Math.floor(Number(b.amount)), earned = Math.floor(Number(b.earned));
+  if (!Number.isInteger(orgId) || !(amount >= 1000) || !(earned >= amount)) { res.status(400).json({ error: "At least ƒ1,000 of what you earned there" }); return; }
+  try {
+    const [org] = await db.select({ id: organizationsTable.id, name: organizationsTable.name, ownerUserId: organizationsTable.ownerUserId }).from(organizationsTable).where(eq(organizationsTable.id, orgId));
+    if (!org) { res.status(404).json({ error: "No such org" }); return; }
+    const [member] = await db.select({ status: orgMembersTable.status }).from(orgMembersTable).where(and(eq(orgMembersTable.orgId, orgId), eq(orgMembersTable.userId, req.user.id)));
+    if (!member && org.ownerUserId !== req.user.id) { res.status(403).json({ error: "You don't work there" }); return; }
+    // what was already asked for (open or paid) comes off what the sim says you earned there
+    const [asked] = await db.select({ n: sql<number>`coalesce(sum(${simPayoutsTable.amount}), 0)::int` }).from(simPayoutsTable).where(and(eq(simPayoutsTable.userId, req.user.id), eq(simPayoutsTable.orgId, orgId), inArray(simPayoutsTable.status, ["requested", "paid"])));
+    if (amount > earned - Number(asked?.n ?? 0)) { res.status(400).json({ error: "More than you have left to ask for" }); return; }
+    const me = await whoAmI(req.user.id);
+    const [row] = await db.insert(simPayoutsTable).values({ userId: req.user.id, userName: me.name, orgId, orgName: org.name.slice(0, 120), amount }).returning();
+    await db.insert(notificationsTable).values({ userId: org.ownerUserId, type: "sim_payout_request", title: `${me.name} asked for a payout`, body: `ƒ${amount.toLocaleString()} ($${(amount / FIAT_PER_USD).toFixed(2)}) earned at ${org.name}. Pay it through your own payroll, then mark it paid in SALARYMAN (TERMINAL LINK > MONEY).`, link: "/workspace" });
+    res.json({ ok: true, request: payoutView(row) });
+  } catch { res.status(500).json({ error: "Could not file the request" }); }
+});
+router.post("/sim/world/payout-requests/:id/:step", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const id = Number(req.params.id), step = req.params.step;
+  if (!Number.isInteger(id) || (step !== "paid" && step !== "declined")) { res.status(400).json({ error: "Bad step" }); return; }
+  try {
+    const orgs = await ownedOrgIds(req.user.id);
+    if (!orgs.length) { res.status(403).json({ error: "Owners only" }); return; }
+    const [row] = await db.update(simPayoutsTable).set({ status: step, decidedAt: new Date() }).where(and(eq(simPayoutsTable.id, id), eq(simPayoutsTable.status, "requested"), inArray(simPayoutsTable.orgId, orgs))).returning();
+    if (!row) { res.status(409).json({ error: "Already decided, or not yours" }); return; }
+    await db.insert(notificationsTable).values({ userId: row.userId, type: "sim_payout_" + step, title: step === "paid" ? `${row.orgName} paid you out` : `${row.orgName} declined your payout`, body: `ƒ${row.amount.toLocaleString()} ($${(row.amount / FIAT_PER_USD).toFixed(2)})${step === "paid" ? ". It leaves your Banco Ombra account the next time you open SALARYMAN." : "."}`, link: "/workspace" });
+    res.json({ ok: true, request: payoutView(row) });
+  } catch { res.status(500).json({ error: "Could not update" }); }
+});
+/** the owner's export for their payroll: one row per request */
+router.get("/sim/world/payout-requests.csv", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const orgs = await ownedOrgIds(req.user.id);
+    const rows = orgs.length ? await db.select().from(simPayoutsTable).where(inArray(simPayoutsTable.orgId, orgs)).orderBy(desc(simPayoutsTable.createdAt)).limit(5000) : [];
+    const [users] = [rows.length ? await db.select({ id: usersTable.id, email: usersTable.email, username: usersTable.username }).from(usersTable).where(inArray(usersTable.id, [...new Set(rows.map((r) => r.userId))])) : []];
+    const who = new Map(users.map((u) => [u.id, u]));
+    const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [["request_id", "org", "player", "email", "fiat", "usd", "status", "requested_at", "decided_at"].join(",")];
+    for (const r of rows) lines.push([r.id, q(r.orgName), q(who.get(r.userId)?.username ?? r.userName), q(who.get(r.userId)?.email ?? ""), r.amount, (r.amount / FIAT_PER_USD).toFixed(2), r.status, r.createdAt.toISOString(), r.decidedAt ? r.decidedAt.toISOString() : ""].join(","));
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="salaryman-payout-requests.csv"');
+    res.send(lines.join("\n"));
+  } catch { res.status(500).json({ error: "Could not export" }); }
+});
 
 export default router;
