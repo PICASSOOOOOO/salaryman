@@ -196,7 +196,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
     for (let u = 0; u < U; u++) put("wall", u, front, "u");
     const n = Math.max(2, Math.min(5, Math.floor(U / 9)));
     const list = Array.from({ length: n }, (_, r) => kinds[(k + r) % kinds.length]); k += n;
-    const weight = (kk: RoomKind) => (kk === "exec" ? 3 : 1);
+    const weight = (kk: RoomKind) => (kk === "exec" ? 2 : 1);
     const total = list.reduce((t, kk) => t + weight(kk), 0);
     let a0 = 0;
     for (let r = 0; r < n; r++) {
@@ -222,7 +222,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
       const u0 = side < 0 ? 0 : hallR + 1, u1 = side < 0 ? hallL - 1 : U - 1;
       if (u1 - u0 < 3) continue;
       const list = Array.from({ length: perSide }, (_, r) => kinds[(k + r) % kinds.length]); k += perSide;
-      const weight = (kk: RoomKind) => (kk === "exec" ? 3 : 1);
+      const weight = (kk: RoomKind) => (kk === "exec" ? 2 : 1);
       const total = list.reduce((t, kk) => t + weight(kk), 0);
       let v0 = top;
       for (let r = 0; r < perSide; r++) {
@@ -243,22 +243,16 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
   const P = (t: PieceType, a: number, b: number) => { if (a < 0 || b < 0 || a >= A || b >= B) return; const [u, v] = at(a, b); put(t, u, v); };
   const mid = Math.floor(A / 2), back = B - 1;
   if (kind === "exec") {
-    // the owner and CEO's office (user, Dec 18: "main executive offices adjusted for the owner CEO"): three rooms wide,
-    // the big desk at the back facing the door with the chair behind it and two guest chairs, a private meeting table,
-    // a sofa set on a Persian rug, a private bar, a TV and a stereo, a safe and a wardrobe, lamps and plants. No
-    // terminal comes with it (terminals are sold separately); the spot behind the desk is left for one.
-    P("desk", mid - 1, back - 1); P("desk", mid, back - 1); P("desk", mid + 1, back - 1);
-    P("chair", mid, back); P("chair", mid - 1, back - 3); P("chair", mid + 1, back - 3);
-    // a private meeting table along one side
-    const mt = Math.max(2, mid - 5);
-    P("table", mt, 2); P("table", mt, 3); P("chair", mt - 1, 2); P("chair", mt - 1, 3); P("chair", mt + 1, 2); P("chair", mt + 1, 3); P("chair", mt, 1); P("chair", mt, 4);
-    // the sofa set on a rug on the other side, a TV facing it
-    const ss = Math.min(A - 3, mid + 5);
-    P("rug", ss - 1, 2); P("sofa", ss, 1); P("table", ss, 2); P("sofa", ss, 3); P("tv", A - 1, 2);
-    // a private bar in the back corner
-    P("bar", 1, back); P("bar", 2, back); P("stool", 1, back - 1); P("stool", 2, back - 1);
-    P("safe", A - 1, back); P("closet", A - 1, back - 1); P("stereo", A - 2, back); P("cooler", A - 1, 0);
-    P("lamp", 0, back - 2); P("lamp", A - 1, back - 3); P("plant", 0, 0); P("plant", A - 2, 0); P("plant", 0, back - 1);
+    // the owner and CEO's office (user, Dec 18: "adjusted for the owner CEO"; "doesn't have to be that big, just bigger
+    // than the rest"): twice the size of any other room. The big desk at the back facing the door, the chair behind it
+    // and two guest chairs, a small meeting table for four, a sofa set on a rug, a safe, a wardrobe, a cooler, a lamp and
+    // plants. No terminal comes with it (sold separately); the spot behind the desk is left for one.
+    P("desk", mid - 1, back - 1); P("desk", mid, back - 1);
+    P("chair", mid, back); P("chair", mid - 1, back - 3); P("chair", mid, back - 3);
+    P("table", 1, 2); P("chair", 0, 2); P("chair", 2, 2); P("chair", 1, 1); P("chair", 1, 3);
+    P("rugsm", A - 3, 2); P("sofa", A - 2, 1); P("table", A - 2, 2); P("sofa", A - 2, 3);
+    P("safe", A - 1, back); P("closet", 0, back); P("cooler", A - 1, 0);
+    P("lamp", A - 1, back - 2); P("plant", 0, 0); P("plant", A - 2, back);
   } else if (kind === "office") {
     // a private office: the desk facing the door, its chair behind, a guest chair in front, a lamp, a plant, a sofa
     P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid, back - 2);

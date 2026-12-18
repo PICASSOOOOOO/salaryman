@@ -4747,5 +4747,13 @@
     "changes": [
       "SALARYMAN: CEO office, three rooms wide with meeting table, bar, sofa set"
     ]
+  },
+  {
+    "version": "v60.3",
+    "date": "2026-12-18",
+    "commitHash": "15bef98e1159e2f13b7200c295f117a540482dbf",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
