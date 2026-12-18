@@ -5,13 +5,16 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet";
 export type Piece = { id: string; type: PieceType; x: number; y: number };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
 
 export const CATALOG: readonly CatalogItem[] = [
-  { type: "wall", label: "WALL", priceFiat: 40, kind: "glass-panel", sprite: "glass-panel-west", solid: true },
-  { type: "door", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "glass-door-left", solid: true, interaction: "door", open: false },
+  // office walls are thin partitions (user, Dec 18: "walls shouldn't be that thick"), one for each direction
+  { type: "wall", label: "WALL", priceFiat: 40, kind: "office-wall", sprite: "office-wall-h", solid: true },
+  { type: "wallv", label: "WALL", priceFiat: 40, kind: "office-wall", sprite: "office-wall-v", solid: true },
+  { type: "door", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "slidedoor-h", solid: true, interaction: "door", open: false },
+  { type: "doorv", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "slidedoor-v", solid: true, interaction: "door", open: false },
   // furniture and electronics at the shops' own prices (HAUS NOIR, VOLTAGE ALLEY): no cheaper way round the shops
   { type: "desk", label: "DESK", priceFiat: 900, kind: "desk", sprite: "desk", solid: true },
   // gear (user, Dec 18: "equipment, optional gear: water cooler, ATM, VEND KING, terminals for each desk, safes, lockers,
@@ -30,6 +33,8 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "lamp", label: "FLOOR LAMP", priceFiat: 220, kind: "lamp", sprite: "floorlamp", solid: true },
   { type: "cooler", label: "WATER COOLER", priceFiat: 3000, kind: "cooler", sprite: "cooler", solid: true, interaction: "cooler" },
   { type: "radio", label: "RADIO", priceFiat: 150, kind: "radio", sprite: "radio", solid: true },
+  { type: "rug", label: "PERSIAN RUG", priceFiat: 1800, kind: "rug", sprite: "rug-garnet-6x4", solid: false },
+  { type: "rugsm", label: "SMALL RUG", priceFiat: 600, kind: "rug", sprite: "rug-rust-3x2", solid: false },
   { type: "plant", label: "PLANT", priceFiat: 25, kind: "plant", sprite: "plant-west", solid: true },
 ];
 export const catalogItem = (type: string) => CATALOG.find((c) => c.type === type);

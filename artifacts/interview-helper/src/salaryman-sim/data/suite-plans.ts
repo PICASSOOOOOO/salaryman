@@ -54,20 +54,30 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
   const f = suiteFrame(slotId);
   if (!f || planId === "bare") return [];
   const { U, D, aisle } = f;
+  const rooms = ROOMED[planId] ?? null;
   const out: PlannedPiece[] = [];
   const seen = new Set<string>();
-  const put = (type: PieceType, u: number, v: number) => {
+  // walls and doors run along u (across the suite) or along v (front to back); in the world that is x or y by the door's side
+  const horizontalU = f.face === "n" || f.face === "s";
+  const put = (type: PieceType, u: number, v: number, along: "u" | "v" = "u") => {
     if (u < 0 || u >= U || v < 0 || v >= D) return;
-    if (Math.abs(u - aisle) <= 1 && type !== "door" && type !== "wall") return; // the aisle from the door stays clear
+    if (type === "wall" || type === "door") { const h = (along === "u") === horizontalU; if (!h) type = type === "wall" ? "wallv" : "doorv"; }
+    else if (Math.abs(u - aisle) <= 1 && !rooms) return; // the aisle from the door stays clear in open plans
     const p = f.at(u, v);
     const k = `${p.x},${p.y}`;
-    if (seen.has(k)) return;
+    if (seen.has(k)) {
+      // a door cuts into a wall already drawn there
+      if (type === "door" || type === "doorv") { const i = out.findIndex((o) => o.x === p.x && o.y === p.y && (o.type === "wall" || o.type === "wallv")); if (i >= 0) out[i] = { type, ...p }; }
+      return;
+    }
     seen.add(k);
     out.push({ type, ...p });
   };
   const side = aisle > U / 2 ? -1 : 1; // which way from the aisle has more room
   const far = side > 0 ? U - 1 : 0;
-  if (planId === "open-office") {
+  if (rooms && U >= 15 && D >= 14) {
+    buildRooms(rooms, opts.staff ?? 4, { U, D, aisle, put, at: f.at });
+  } else   if (planId === "open-office") {
     for (let v = 3; v < D - 2; v += 3) for (let u = 1; u < U - 1; u += 3) { put("desk", u, v); put("chair", u, v + 1); }
     put("plant", 0, D - 1); put("plant", U - 1, D - 1); put("cooler", aisle + 2 * side, D - 1); put("lamp", far, 0);
   } else if (planId === "reception") {
@@ -114,8 +124,95 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
     for (let v = 3; v < D - 1; v += 4) { put("sofa", aisle + 2 * side, v); put("table", aisle + 3 * side, v); put("sofa", aisle + 4 * side, v); }
     put("radio", far, D - 1); put("lamp", 0, 0); put("lamp", U - 1, 0); put("lamp", far, D - 1 - 1); put("plant", 0, D - 1); put("plant", U - 1, D - 1);
   }
-  const order = (t: PieceType) => (t === "wall" || t === "door" ? 0 : 1);
+  // every layout comes with a cash machine and a VEND KING by the door (free, like the chairs)
+  if (!out.some((o) => o.type === "atm")) { put("atm", aisle + 3, 0); put("vending", aisle + 4, 0); }
+  const order = (t: PieceType) => (t === "wall" || t === "door" || t === "wallv" || t === "doorv" ? 0 : 1);
   return out.sort((a, b) => order(a.type) - order(b.type));
+}
+
+type RoomKind = "office" | "conference" | "lounge" | "bullpen";
+/**
+ * Plans built as real offices (user, Dec 18: "offices should be quartered off: a lobby and a hallway that leads to other
+ * parts that open into lounges, conference rooms and private offices, with desks put outside as well; lobbies small like
+ * a doctor's office; there's not a lot of space"): a small waiting room at the door with the front desk, a hallway
+ * straight back, rooms off both sides of it with their doors on the hall, and open desks in the front corners outside them.
+ */
+const ROOMED: Partial<Record<PlanId, RoomKind[]>> = {
+  reception: ["office", "lounge", "office", "conference"],
+  executive: ["office", "conference", "lounge", "office"],
+  team: ["conference", "office", "bullpen", "lounge"],
+};
+type Put = (type: PieceType, u: number, v: number, along?: "u" | "v") => void;
+function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number; aisle: number; put: Put; at: (u: number, v: number) => { x: number; y: number } }) {
+  const { U, D, aisle, put } = g;
+  const L = Math.max(3, Math.min(5, Math.floor(D * 0.2)));           // lobby depth: small, a doctor's waiting room
+  const lw = 4;                                                       // lobby half width
+  // every layout comes with a cash machine and a VEND KING by the door (user, Dec 18: "so we don't have to run to the bank")
+  put("atm", aisle - lw + 1, 0); put("vending", aisle - lw + 2, 0);
+  // lobby: side walls with a door into each front corner, back wall open onto the hall
+  for (let v = 0; v <= L; v++) for (const u of [aisle - lw, aisle + lw]) put(v === Math.floor(L / 2) + 1 ? "door" : "wall", u, v, "v");
+  for (let u = 0; u < U; u++) if (u < aisle - 1 || u > aisle + 1) put("wall", u, L + 1, "u");
+  // waiting room: front desk, a few chairs along one side, a low table, a plant
+  put("desk", aisle + 2, 1); put("chair", aisle + 2, 2);
+  for (let v = 1; v < L; v++) put("chair", aisle - lw + 1, v);
+  put("plant", aisle + lw - 1, L); put("table", aisle - lw + 2, Math.max(1, L - 1));
+  // front corners: open desks outside the offices (assistants, the team)
+  let left = Math.max(1, staff);
+  for (const [u0, u1] of [[0, aisle - lw - 1], [aisle + lw + 1, U - 1]] as const) {
+    for (let v = 1; v <= L - 1 && left > 0; v += 2) for (let u = u0 + 1; u <= u1 - 1 && left > 0; u += 3) { put("desk", u, v); put("chair", u, v + 1); left--; }
+    put("plant", u0, 0); put("plant", u1, 0);
+  }
+  let k = 0;
+  const take = () => left--, staffLeft = () => left;
+  if (U >= D) {
+    // wide suites: a hall runs across behind the lobby, rooms side by side along the back, each door on the hall
+    const hall0 = L + 2, front = L + 5, B = D - front - 1;
+    for (let u = 0; u < U; u++) put("wall", u, front, "u");
+    const n = Math.max(2, Math.min(5, Math.floor(U / 9)));
+    const w = Math.floor(U / n);
+    for (let r = 0; r < n; r++) {
+      const a0 = r * w, a1 = r === n - 1 ? U - 1 : a0 + w - 2;
+      if (r < n - 1) for (let v = front + 1; v < D; v++) put("wall", a1 + 1, v, "v");
+      put("door", Math.floor((a0 + a1) / 2), front, "u");
+      furnishRoom(kinds[k++ % kinds.length], (a, b) => [a0 + a, front + 1 + b], a1 - a0 + 1, B, put, staffLeft, take);
+    }
+    for (let u = 2; u < U - 2 && left > 0; u += 4) if (Math.abs(u - aisle) > 2) { put("desk", u, hall0 + 1); left--; }
+  } else {
+    // deep suites: a hall straight back from the lobby, rooms off both sides with their doors on the hall
+    const hallL = aisle - 2, hallR = aisle + 2, top = L + 2, depth = D - top;
+    for (let v = top; v < D; v++) { put("wall", hallL, v, "v"); put("wall", hallR, v, "v"); }
+    const perSide = Math.max(1, Math.min(3, Math.floor(depth / 6)));
+    for (const side of [-1, 1]) {
+      const u0 = side < 0 ? 0 : hallR + 1, u1 = side < 0 ? hallL - 1 : U - 1;
+      if (u1 - u0 < 3) continue;
+      const h = Math.floor(depth / perSide);
+      for (let r = 0; r < perSide; r++) {
+        const v0 = top + r * h, v1 = r === perSide - 1 ? D - 1 : v0 + h - 2;
+        if (r < perSide - 1) for (let u = u0; u <= u1; u++) put("wall", u, v1 + 1, "u");
+        put("door", side < 0 ? hallL : hallR, Math.floor((v0 + v1) / 2), "v");
+        // in a side room, "a" runs front to back and "b" away from the hall
+        furnishRoom(kinds[k++ % kinds.length], (a, b) => [side < 0 ? u1 - b : u0 + b, v0 + a], v1 - v0 + 1, u1 - u0 + 1, put, staffLeft, take);
+      }
+    }
+  }
+}
+/** Furnish one room. `at(a, b)`: a runs along the wall with the door, b goes back from it (0 by the door wall). */
+function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, number], A: number, B: number, put: Put, staffLeft: () => number, take: () => void) {
+  const P = (t: PieceType, a: number, b: number) => { if (a < 0 || b < 0 || a >= A || b >= B) return; const [u, v] = at(a, b); put(t, u, v); };
+  const mid = Math.floor(A / 2), back = B - 1;
+  if (kind === "office") {
+    // a private office: the desk facing the door, its chair behind, a guest chair in front, a lamp, a plant, a sofa
+    P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid, back - 2);
+    P("lamp", 0, back); P("plant", A - 1, back); P("sofa", A - 1, 1); P("plant", 0, 0);
+  } else if (kind === "conference") {
+    const b = Math.max(2, Math.floor(B / 2));
+    for (let a = 1; a < A - 1; a++) { if (a === mid && b <= 1) continue; P("table", a, b); P("chair", a, b - 1); P("chair", a, b + 1); }
+    P("plant", 0, back); P("lamp", A - 1, back);
+  } else if (kind === "lounge") {
+    P("sofa", mid - 1, back); P("sofa", mid + 1, back); P("table", mid, back - 1); P("tv", mid, 1); P("plant", 0, back); P("radio", A - 1, back);
+  } else {
+    for (let b = 1; b < B - 1 && staffLeft() > 0; b += 2) for (let a = 1; a < A - 1 && staffLeft() > 0; a += 3) { P("desk", a, b); P("chair", a, b + 1); take(); }
+  }
 }
 
 /** Floor area in tiles. */
@@ -131,15 +228,27 @@ export function planQuote(slotId: string, planId: PlanId, warehouse: Partial<Rec
   const left = { ...warehouse };
   let goods = 0;
   for (const p of pieces) {
+    // chairs, the cash machine and the VEND KING come with every layout (user, Dec 18)
+    if (p.type === "chair" || p.type === "atm" || p.type === "vending") continue;
     if ((left[p.type] ?? 0) > 0) left[p.type] = (left[p.type] ?? 0) - 1;
     else goods += catalogItem(p.type)?.priceFiat ?? 0;
   }
   const hours = planId === "bare" ? 1 : buildHours(pieces.length);
-  return { pieces, goods, labor: hours * CREW_HOURLY, hours, total: goods + hours * CREW_HOURLY };
+  const fromStore: Partial<Record<string, number>> = {};
+  for (const [t, n] of Object.entries(warehouse)) { const used = (n ?? 0) - (left[t] ?? 0); if (used > 0) fromStore[t] = used; }
+  return { pieces, goods, labor: hours * CREW_HOURLY, hours, total: goods + hours * CREW_HOURLY, fromStore };
 }
 
 /** A plan under construction: which suite, when it started and ends, and what goes up. */
 export type PlanJob = { slotId: string; planId: PlanId; startedAt: number; endsAt: number; pieces: PlannedPiece[]; done: number };
+/** The last layout ordered, kept so it can be returned (user, Dec 18: "layouts should have refunds for a fee; some layouts may not be liked"). */
+export type PlanOrder = { slotId: string; planId: PlanId; at: number; pieces: PlannedPiece[]; paidGoods: number; fromStore: Partial<Record<string, number>> };
+/** A returned layout's goods come back less a 20% restocking fee; the crew's hours are not refunded. Pieces that came from your warehouse go back there. */
+export const RETURN_FEE = 0.2;
+export const refundOf = (o: PlanOrder) => Math.floor(o.paidGoods * (1 - RETURN_FEE));
+const ORDER_KEY = "salaryman.suite.order";
+export function loadOrder(): PlanOrder | null { try { const o = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "null") as PlanOrder | null; return o && Array.isArray(o.pieces) ? o : null; } catch { return null; } }
+export function saveOrder(o: PlanOrder | null): void { try { if (o) localStorage.setItem(ORDER_KEY, JSON.stringify(o)); else localStorage.removeItem(ORDER_KEY); } catch { /* private mode */ } }
 /** How many pieces should stand by `now`: spread evenly over the build, the last one at the end. */
 export function piecesDue(job: PlanJob, now: number): number {
   if (now >= job.endsAt) return job.pieces.length;
@@ -151,7 +260,9 @@ const JOB_KEY = "salaryman.suite.build";
 export function loadJob(): PlanJob | null {
   try {
     const j = JSON.parse(localStorage.getItem(JOB_KEY) ?? "null") as PlanJob | null;
-    return j && typeof j.slotId === "string" && Array.isArray(j.pieces) ? j : null;
+    if (!j || typeof j.slotId !== "string" || !Array.isArray(j.pieces)) return null;
+    // jobs ordered under the old six-hour rule finish within three (user, Dec 18)
+    return { ...j, endsAt: Math.min(j.endsAt, j.startedAt + 3 * 3_600_000) };
   } catch { return null; }
 }
 export function saveJob(j: PlanJob | null): void { try { if (j) localStorage.setItem(JOB_KEY, JSON.stringify(j)); else localStorage.removeItem(JOB_KEY); } catch { /* private mode */ } }
@@ -167,7 +278,7 @@ export function loadTemplates(): SuiteTemplate[] {
 export function saveTemplates(list: SuiteTemplate[]): void { try { localStorage.setItem(TPL_KEY, JSON.stringify(list.slice(0, 12))); } catch { /* private mode */ } }
 
 /** Where the front desk is in a suite: the reception desk and the chair behind it (the RECEPTION plan puts them here). */
-export function frontDesk(slotId: string) {
+export function suiteFrontDesk(slotId: string) {
   const f = suiteFrame(slotId);
   if (!f) return null;
   const side = f.aisle > f.U / 2 ? -1 : 1;
@@ -180,7 +291,7 @@ export function frontDesk(slotId: string) {
  * people sit, a safe in the back corner, lockers and a closet along the back wall, coolers, and a terminal on every
  * desk. What waits in the B1 warehouse goes into the free spots when you tell the crew to place it.
  */
-export const GEAR_TYPES = ["terminal", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "plant", "lamp", "sofa", "chair", "table", "desk"] as const;
+export const GEAR_TYPES = ["terminal", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "plant", "lamp", "sofa", "chair", "table", "desk", "rug", "rugsm"] as const;
 export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partial<Record<PieceType, Array<{ x: number; y: number }>>> {
   const f = suiteFrame(slotId);
   if (!f) return {};
@@ -207,6 +318,8 @@ export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partia
     radio: list([[far, 3], [near, 3]]),
     plant: list([[near, 0], [far, 0], [near, D - 1], [far, D - 1], ...range(1, U - 2).filter((u) => u % 6 === 0).map((u) => [u, D - 1] as [number, number])]),
     lamp: list([[near, 2], [far, 4], [near, D - 4]]),
+    rug: list([[near + 5 * side, Math.floor(D / 2)], [far - 5 * side, Math.floor(D / 2)], [near + 5 * side, D - 4]]),
+    rugsm: list([[aisle + 4, 2], [aisle - 4, 2], [far - 3 * side, D - 3], [near + 3 * side, D - 3]]),
     sofa: list(range(3, D - 3).filter((v) => v % 3 === 0).map((v) => [near, v] as [number, number])),
     table: list(range(3, D - 3).filter((v) => v % 3 === 0).map((v) => [near + side, v] as [number, number])),
     chair: list(range(4, D - 4).map((v) => [near + 2 * side, v] as [number, number])),
@@ -233,4 +346,21 @@ export function gearPlan(slotId: string, built: ReadonlyArray<{ type: string; x:
     }
   }
   return { place, upgrade, leftover: Object.entries(warehouse).reduce((s, [t, n]) => s + (n ?? 0), 0) - place.length - upgrade.length };
+}
+
+/** The receptionist's place in any layout: the desk nearest the door, and the seat behind it, away from the door. */
+export function receptionSpot(slotId: string, built: ReadonlyArray<{ type: string; x: number; y: number }>) {
+  const f = suiteFrame(slotId);
+  if (!f) return null;
+  const door = f.at(f.aisle, -1);
+  const desks = built.filter((b) => b.type === "desk" || b.type === "deskterm");
+  if (!desks.length) return null;
+  const d = desks.reduce((a, b) => (Math.abs(b.x - door.x) + Math.abs(b.y - door.y) < Math.abs(a.x - door.x) + Math.abs(a.y - door.y) ? b : a));
+  const solid = new Set(built.filter((b) => b.type !== "chair" && b.type !== "rug" && b.type !== "rugsm").map((b) => `${b.x},${b.y}`));
+  const options = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: d.x + dx, y: d.y + dy })).filter((p) => !solid.has(`${p.x},${p.y}`) && p.x >= f.rect.x0 && p.x <= f.rect.x1 && p.y >= f.rect.y0 && p.y <= f.rect.y1);
+  if (!options.length) return null;
+  const seat = options.reduce((a, b) => (Math.abs(b.x - door.x) + Math.abs(b.y - door.y) > Math.abs(a.x - door.x) + Math.abs(a.y - door.y) ? b : a));
+  // she faces the desk (and the door beyond it)
+  const facing = seat.y > d.y ? "n" : seat.y < d.y ? "s" : seat.x > d.x ? "w" : "e";
+  return { desk: d, chair: seat, facing: facing as "n" | "s" | "e" | "w" };
 }

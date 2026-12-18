@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isTyping } from "./typing";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { InputState } from "../engine/input";
 import { Icon, pocketIcon } from "./TerminalLink";
@@ -346,6 +347,7 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
   // 1 and 2 pick the primary and secondary slot, R uses what is held
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const num = /^(Digit|Numpad)([1-6])$/.exec(e.code);
       if (num && num[2] === "1") setActive(0);

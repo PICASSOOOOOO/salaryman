@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isTyping } from "./typing";
 import { useDevice } from "./device";
 import { blinkAmount, buildPortrait, MOOD_COLOR, personalityFor, PORTRAITS, PORTRAIT_H, PORTRAIT_W } from "../data/portraits";
 import type { Cell, Expression } from "../data/portraits";
@@ -124,6 +125,7 @@ export function DialogueScene({ title, portrait, mood, typedText, replies, stats
   // keyboard, like a terminal: up/down (or W/S) move, Enter picks, 1-9 pick directly, Y is the first answer and N the last, Esc closes
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
       const n = replies.length;
       const pick = (i: number) => { if (i >= 0 && i < n && meets(stats, replies[i].need)) { sfx.click(); onReply(i); } };
       let used = true;

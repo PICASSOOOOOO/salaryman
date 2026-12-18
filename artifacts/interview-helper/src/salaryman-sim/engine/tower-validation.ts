@@ -19,7 +19,7 @@ const REQUIRED_TENANT_COUNTS: Record<string, number> = {
   "03": 8,
   "04": 7,
   "05": 7,
-  "06": 8,
+  "06": 9, // + the rug store (user, Dec 18)
   "07": 0,
 };
 const SLOTS_PER_OPEN_FLOOR = 76;

@@ -83,7 +83,7 @@ type SceneDrawState = {
   tileH: number;
 };
 
-const MIN_ZOOM = 0.55;
+const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 2.4;
 const BASE_TILE_W = 34;
 const BASE_TILE_H = 21;

@@ -96,10 +96,11 @@ import { FpsMeter } from "./ui/FpsMeter";
 import { CustomizeBar } from "./ui/CustomizeBar";
 import { SuiteSettings } from "./ui/SuiteSettings";
 import { SuiteDoor } from "./ui/SuiteDoor";
+import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
 import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
-import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, frontDesk, gearPlan, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, suiteFrontDesk, receptionSpot, gearPlan, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -407,6 +408,7 @@ function SalarymanSimWorld() {
   employmentRef.current = employment;
   const [snapshot, setSnapshot] = useState<SceneSnapshot | null>(null);
   // phones start a little wider so you can see where you are (user, Dec 17)
+  const [danceScene, setDanceScene] = useState<number | null>(null);
   const [zoom, setZoom] = useState(Math.min(1.4, Math.max(0.6, liveView.current?.zoom ?? (typeof window !== "undefined" && window.matchMedia?.("(hover: none) and (pointer: coarse)").matches ? 0.75 : 1))));
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
@@ -417,6 +419,7 @@ function SalarymanSimWorld() {
     const root = rootRef.current;
     // a menu that is open owns the keyboard: Tab, the arrows and W/A/S/D walk the highlight through its buttons, Enter picks
     const onTab = (e: KeyboardEvent) => {
+      if (isTyping(e) && e.code !== "Tab") return;
       const modal = root?.querySelector<HTMLElement>("[data-ui-modal]");
       const isNav = ["Tab", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "KeyS", "KeyW", "KeyA", "KeyD"].includes(e.code);
       if (modal && isNav) {
@@ -478,7 +481,7 @@ function SalarymanSimWorld() {
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const clamp = (v: number) => Math.min(3, Math.max(0.5, v));
+    const clamp = (v: number) => Math.min(3, Math.max(0.3, v)); // zooms out further (user, Dec 18: "the camera can zoom out more")
     const inPanel = (t: EventTarget | null) => t instanceof Element && !!t.closest("[data-ui-panel]");
     const onWheel = (e: WheelEvent) => { if (inPanel(e.target)) return; e.preventDefault(); setZoom((z) => clamp(z * Math.exp(-e.deltaY * 0.001))); };
     const pts = new Map<number, { x: number; y: number }>();
@@ -621,10 +624,14 @@ function SalarymanSimWorld() {
       sfx.pay();
     }
     if (reply.action === "dance") {
-      // the player dances with him for 20 seconds; any dance in the rotation, he copies it
+      // the dance plays as a scene (user, Dec 18: "we want to see the dance sequence"): the conversation closes, the
+      // camera moves in on the two of you, warm bars close in with a title card, he copies your dance for 20 seconds
       setDanceId(toruDance(Date.now()));
+      const z0 = zoomRef.current;
+      setZoom(1.6); setDanceScene(Date.now());
       if (danceTimer.current) window.clearTimeout(danceTimer.current);
-      danceTimer.current = window.setTimeout(() => setDanceId(undefined), 20000);
+      danceTimer.current = window.setTimeout(() => { setDanceId(undefined); setDanceScene(null); setZoom(z0); }, 20000);
+      panelRef.current = null; setPanel(null); return;
     }
     if (reply.action === "deal" && reply.term) {
       // a collector's deal beats the ATM: 20% off the bank's rate, half off if you haggled
@@ -1751,6 +1758,7 @@ function SalarymanSimWorld() {
   useEffect(() => {
     if (!identity) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isTyping(event)) return;
       if (event.code === "Escape" && panelRef.current) {
         event.preventDefault();
         panelRef.current = null;
@@ -1769,7 +1777,7 @@ function SalarymanSimWorld() {
       event.preventDefault();
       inputRef.current.keyDown(event.code, event.repeat);
     };
-    const onKeyUp = (event: KeyboardEvent) => inputRef.current.keyUp(event.code);
+    const onKeyUp = (event: KeyboardEvent) => { if (!isTyping(event)) inputRef.current.keyUp(event.code); };
     const onBlur = () => { inputRef.current.clear(); guardRef.current = false; };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -2860,6 +2868,7 @@ function SalarymanSimWorld() {
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
       if (e.code === "KeyG" && !e.repeat) playerStrike();
       // V: sidestep (blows miss for a moment); costs a little breath
       if (e.code === "KeyV" && !e.repeat) {
@@ -3015,15 +3024,19 @@ function SalarymanSimWorld() {
       const f = suiteFrame(l.slotId);
       if (!f) return;
       const side = f.aisle > f.U / 2 ? -1 : 1;
-      const fd = frontDesk(l.slotId);
+      const fd = receptionSpot(l.slotId, builtRef.current);
       keep.forEach((h, i) => {
         const id = `hire:${h.rosterId}`;
         const here = onShift(new Date(now).getHours());
         if (!here) { w.entities.delete(id); return; }
         const existing = w.entities.get(id);
         // the receptionist works the front desk like a real office: seated at her terminal, facing the door
-        const atDesk = h.role === "RECEPTIONIST" && fd && builtRef.current.some((b) => (b.type === "desk" || b.type === "deskterm") && b.x === fd.desk.x && b.y === fd.desk.y);
-        if (existing) { if (atDesk && existing.x === fd!.chair.x && existing.y === fd!.chair.y) { existing.pose = "sit"; existing.activity = "working"; existing.facing = fd!.facing; } return; }
+        const atDesk = h.role === "RECEPTIONIST" && !!fd;
+        if (existing) {
+          // at her desk: seated at her station, facing it (the desk is where the office's comms happen)
+          if (atDesk) { if (existing.x !== fd!.chair.x || existing.y !== fd!.chair.y) { existing.x = fd!.chair.x; existing.y = fd!.chair.y; existing.path = []; } existing.pose = "sit"; existing.activity = "working"; existing.facing = fd!.facing; }
+          return;
+        }
         const spot = atDesk ? fd!.chair : h.role === "RECEPTIONIST" ? f.at(f.aisle + 2 * side, 3) : f.at(f.aisle - (2 + i) * side, Math.min(f.D - 2, 5 + i));
         const s0 = atDesk ? spot : nearestWalkable(w, spot.x, spot.y, 3) ?? spot;
         const p = createNpc(id, h.name, h.role === "RECEPTIONIST" ? "receptionist" : "visitor", s0.x, s0.y, [s0]);
@@ -3081,7 +3094,7 @@ function SalarymanSimWorld() {
           w.courier = `courier:${task.id}`;
           update(task.id, { status: "out" });
           const sameFloor = world && floorId === task.to.slice(0, 2) && floorId === l.slotId.slice(0, 2);
-          const fd = frontDesk(l.slotId); const tf = suiteFrame(task.to);
+          const fd = receptionSpot(l.slotId, builtRef.current) ?? suiteFrontDesk(l.slotId); const tf = suiteFrame(task.to);
           if (sameFloor && fd && tf) {
             const from = nearestWalkable(world!, fd.chair.x, fd.chair.y, 3) ?? fd.chair;
             const dest = tf.at(tf.aisle, -2);
@@ -3124,6 +3137,7 @@ function SalarymanSimWorld() {
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
+  const [planOrder, setPlanOrder] = useState<PlanOrder | null>(() => loadOrder());
   const planJobRef = useRef(planJob);
   useEffect(() => { planJobRef.current = planJob; saveJob(planJob); }, [planJob]);
   const [templates, setTemplates] = useState<SuiteTemplate[]>(() => loadTemplates());
@@ -3154,13 +3168,16 @@ function SalarymanSimWorld() {
     for (const p of q.pieces) wh = takeOut(wh, p.type) ?? wh;
     setWarehouse(wh);
     setBuilt([]);
-    const fromCash = Math.min(m.cash, q.total);
-    setCashFiat((v) => v - fromCash); setBankFiat((v) => v - (q.total - fromCash));
+    // paid from savings first (a bank transfer), then cash (user, Dec 18)
+    const fromBank = Math.min(m.bank, q.total);
+    setBankFiat((v) => v - fromBank); setCashFiat((v) => v - (q.total - fromBank));
     const now = Date.now();
     setLease((x) => (x ? { ...x, planId } : x));
+    const order: PlanOrder = { slotId: l.slotId, planId, at: Date.now(), pieces: q.pieces, paidGoods: q.goods, fromStore: q.fromStore };
+    saveOrder(order); setPlanOrder(order);
     setPlanJob(q.pieces.length ? { slotId: l.slotId, planId, startedAt: now, endsAt: now + q.hours * 3_600_000, pieces: q.pieces, done: 0 } : null);
     sfx.coin();
-    flash(q.pieces.length ? `${planById(planId)?.name} ORDERED · B1 CONSTRUCTION IS ON IT · ABOUT ${q.hours}H` : "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE");
+    flash(q.pieces.length ? `${planById(planId)?.name} ORDERED · PAID BY BANK TRANSFER · B1 CONSTRUCTION IS ON IT · ABOUT ${q.hours}H` : "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE");
   }, [flash]);
   // gear from the B1 warehouse into the plan's gear spots (user, Dec 18: "buy it at the store, it goes to the warehouse,
   // and when I come back to the office I can have it placed"); terminals go onto bare desks
@@ -3197,6 +3214,23 @@ function SalarymanSimWorld() {
     }, 2500);
     return () => window.clearInterval(t);
   }, [floorId, flash]); // eslint-disable-line react-hooks/exhaustive-deps
+  // return the last layout (user, Dec 18: "layouts should have refunds for a fee"): its pieces come out, what came from
+  // the warehouse goes back there, the goods are refunded to the bank less the restocking fee; the crew's hours are not
+  const returnLayout = useCallback(() => {
+    const o = planOrder; const world = worldRef.current; const l = leaseRef.current;
+    if (!o || !l || o.slotId !== l.slotId) return;
+    const mine = new Set(o.pieces.map((p) => `${p.type}@${p.x},${p.y}`));
+    for (const p of o.pieces) world?.props.delete(`plan-crate-${p.x}-${p.y}`);
+    setBuilt((v) => { const keep = v.filter((p) => !mine.has(`${p.type}@${p.x},${p.y}`)); for (const p of v) if (!keep.includes(p)) world?.props.delete(p.id); return keep; });
+    if (planJob?.slotId === o.slotId) setPlanJob(null);
+    let wh = warehouseRef.current;
+    for (const [t, n] of Object.entries(o.fromStore)) wh = shipIn(wh, t as PieceType, n ?? 0);
+    setWarehouse(wh);
+    const back = refundOf(o);
+    setBankFiat((v) => v + back);
+    saveOrder(null); setPlanOrder(null);
+    sfx.coin(); flash(`${planById(o.planId)?.name} RETURNED · ƒ${back.toLocaleString()} BACK TO YOUR BANK (${Math.round(RETURN_FEE * 100)}% FEE)`);
+  }, [planOrder, planJob, flash]);
   // the crew's progress, on the real clock: pieces go up one by one; crates mark what is still to come
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -3695,6 +3729,21 @@ function SalarymanSimWorld() {
       {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
       <SimControls onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={playerStrike} onGuard={(on) => { guardRef.current = on; }} onDodge={() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (w && me && staminaRef.current >= 0.08 && dodge(w, me)) { staminaRef.current = Math.max(0, staminaRef.current - 0.08 * staminaCost(originRef.current)); setStamina(staminaRef.current); } }} />
       {challenge && <TerminalChallenge challenge={challenge.c} bonus={challengeBonus(challenge.wage)} onDone={finishChallenge} />}
+      {danceScene && (
+        <div className="pointer-events-none absolute inset-0 z-30" data-testid="dance-scene">
+          <div className="absolute inset-x-0 top-0 h-[9vh] bg-black" style={{ borderBottom: "1px solid #ff2bd655", animation: "sm-bars 0.6s ease-out" }} />
+          <div className="absolute inset-x-0 bottom-0 h-[9vh] bg-black" style={{ borderTop: "1px solid #ff2bd655", animation: "sm-bars 0.6s ease-out" }} />
+          <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 180px 30px #3a0a3a88" }} />
+          {Date.now() - danceScene < 3000 && (
+            <div className="absolute inset-x-0 top-[14%] text-center font-mono" style={{ animation: "sm-card 3s ease-out forwards" }}>
+              <div className="text-[11px] tracking-[0.6em] text-[#ff7ad9]">DANCING WITH</div>
+              <div className="mt-2 text-2xl tracking-[0.25em] text-[#ffe2f4] sm:text-3xl">TORU UTSUMI</div>
+              <div className="mt-2 text-[10px] tracking-[0.3em] text-[#c9a0c0]">STAND STILL AND FEEL IT · HE COPIES YOU</div>
+            </div>
+          )}
+          <style>{"@keyframes sm-bars{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes sm-card{0%{opacity:0;letter-spacing:0.6em}15%{opacity:1}80%{opacity:1}100%{opacity:0}}"}</style>
+        </div>
+      )}
       {encounter && (
         // an encounter plays like a scene: cinema bars close in, a title card, then the fight (user, Dec 17: "more dramatic")
         <div className="pointer-events-none absolute inset-0 z-30" data-testid="encounter">
@@ -3726,7 +3775,7 @@ function SalarymanSimWorld() {
       {deskOpen && <SecretaryDesk who={(hires.find((h) => h.role === "RECEPTIONIST")?.name ?? "YOUR SECRETARY").toUpperCase()} prime={!!access.prime} tasks={deskTasks} suites={[...othersHeld.values()].map((h) => ({ slotId: h.slotId, name: (h.name ?? "A BUSINESS").toUpperCase() }))} onAdd={addDeskTask} onClose={() => setDeskOpen(false)} />}
       {doorSuite && <SuiteDoor suite={doorSuite} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
       {suiteOpen && lease && <SuiteSettings slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
-        card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} onBuild={startPlan}
+        card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} order={planOrder?.slotId === lease.slotId ? planOrder : null} onReturn={returnLayout} onBuild={startPlan}
         onPullTeam={async () => {
           // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")
           const e = employments.find((x) => x.orgName.toUpperCase() === (lease.name ?? "").toUpperCase()) ?? employments[0];
