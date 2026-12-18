@@ -138,7 +138,7 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
   return out.sort((a, b) => order(a.type) - order(b.type));
 }
 
-type RoomKind = "office" | "conference" | "lounge" | "bullpen" | "break" | "game" | "bar";
+type RoomKind = "exec" | "office" | "conference" | "lounge" | "bullpen" | "break" | "game" | "bar";
 /**
  * Plans built as real offices (user, Dec 18: "offices should be quartered off: a lobby and a hallway that leads to other
  * parts that open into lounges, conference rooms and private offices, with desks put outside as well; lobbies small like
@@ -148,10 +148,13 @@ type RoomKind = "office" | "conference" | "lounge" | "bullpen" | "break" | "game
 const ROOMED: Partial<Record<PlanId, RoomKind[]>> = {
   // work first (user, Dec 18: "layouts should prioritize space for desks/terminals and chairs, seating, conference rooms,
   // break rooms, game rooms, bars"): bullpens of desks lead, then the rooms people meet and rest in
-  reception: ["office", "bullpen", "break", "conference"],
-  executive: ["office", "conference", "bullpen", "bar", "office"],
+  // offices sized by title (user, Dec 18: "how do I know which one is the executive office; offices should be sized and
+  // proportioned based on title"): "exec" is the owner's corner office, twice the width of any other room, with its own
+  // big desk, sofa set on a rug, a safe and a cooler; other private offices are a manager's, one room wide
+  reception: ["exec", "bullpen", "break", "conference"],
+  executive: ["exec", "conference", "bullpen", "bar", "office"],
   team: ["bullpen", "conference", "bullpen", "break", "game"],
-  hq: ["bullpen", "conference", "break", "bullpen", "game", "bar", "office"],
+  hq: ["bullpen", "conference", "break", "bullpen", "game", "bar", "exec"],
 };
 type Put = (type: PieceType, u: number, v: number, along?: "u" | "v") => void;
 function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number; aisle: number; put: Put; at: (u: number, v: number) => { x: number; y: number } }) {
@@ -182,12 +185,18 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
     const hall0 = L + 2, front = L + 5, B = D - front - 1;
     for (let u = 0; u < U; u++) put("wall", u, front, "u");
     const n = Math.max(2, Math.min(5, Math.floor(U / 9)));
-    const w = Math.floor(U / n);
+    const list = Array.from({ length: n }, (_, r) => kinds[(k + r) % kinds.length]); k += n;
+    const weight = (kk: RoomKind) => (kk === "exec" ? 2 : 1);
+    const total = list.reduce((t, kk) => t + weight(kk), 0);
+    let a0 = 0;
     for (let r = 0; r < n; r++) {
-      const a0 = r * w, a1 = r === n - 1 ? U - 1 : a0 + w - 2;
+      const w = Math.floor((U * weight(list[r])) / total);
+      const a1 = r === n - 1 ? U - 1 : a0 + w - 2;
       if (r < n - 1) for (let v = front + 1; v < D; v++) put("wall", a1 + 1, v, "v");
       put("door", Math.floor((a0 + a1) / 2), front, "u");
-      furnishRoom(kinds[k++ % kinds.length], (a, b) => [a0 + a, front + 1 + b], a1 - a0 + 1, B, put, staffLeft, take);
+      const s0 = a0;
+      furnishRoom(list[r], (a, b) => [s0 + a, front + 1 + b], a1 - a0 + 1, B, put, staffLeft, take);
+      a0 = a1 + 2;
     }
     for (let u = 2; u < U - 2 && left > 0; u += 4) if (Math.abs(u - aisle) > 2) { put("desk", u, hall0 + 1); left--; }
   } else {
@@ -198,13 +207,19 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
     for (const side of [-1, 1]) {
       const u0 = side < 0 ? 0 : hallR + 1, u1 = side < 0 ? hallL - 1 : U - 1;
       if (u1 - u0 < 3) continue;
-      const h = Math.floor(depth / perSide);
+      const list = Array.from({ length: perSide }, (_, r) => kinds[(k + r) % kinds.length]); k += perSide;
+      const weight = (kk: RoomKind) => (kk === "exec" ? 2 : 1);
+      const total = list.reduce((t, kk) => t + weight(kk), 0);
+      let v0 = top;
       for (let r = 0; r < perSide; r++) {
-        const v0 = top + r * h, v1 = r === perSide - 1 ? D - 1 : v0 + h - 2;
+        const h = Math.floor((depth * weight(list[r])) / total);
+        const v1 = r === perSide - 1 ? D - 1 : v0 + h - 2;
         if (r < perSide - 1) for (let u = u0; u <= u1; u++) put("wall", u, v1 + 1, "u");
         put("door", side < 0 ? hallL : hallR, Math.floor((v0 + v1) / 2), "v");
         // in a side room, "a" runs front to back and "b" away from the hall
-        furnishRoom(kinds[k++ % kinds.length], (a, b) => [side < 0 ? u1 - b : u0 + b, v0 + a], v1 - v0 + 1, u1 - u0 + 1, put, staffLeft, take);
+        const s0 = v0;
+        furnishRoom(list[r], (a, b) => [side < 0 ? u1 - b : u0 + b, s0 + a], v1 - v0 + 1, u1 - u0 + 1, put, staffLeft, take);
+        v0 = v1 + 2;
       }
     }
   }
@@ -213,7 +228,13 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
 function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, number], A: number, B: number, put: Put, staffLeft: () => number, take: () => void) {
   const P = (t: PieceType, a: number, b: number) => { if (a < 0 || b < 0 || a >= A || b >= B) return; const [u, v] = at(a, b); put(t, u, v); };
   const mid = Math.floor(A / 2), back = B - 1;
-  if (kind === "office") {
+  if (kind === "exec") {
+    // the owner's office: a double desk facing the door, the chair behind it, two guest chairs, a sofa set on a rug,
+    // a safe in the back corner, a cooler, lamps and plants
+    P("desk", mid - 1, back - 1); P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid - 1, back - 2); P("chair", mid, back - 2);
+    P("rugsm", 1, 2); P("sofa", 1, 1); P("table", 2, 2); P("sofa", 1, 3);
+    P("safe", A - 1, back); P("cooler", A - 1, 1); P("lamp", 0, back); P("lamp", A - 2, back); P("plant", 0, 0); P("plant", A - 1, 0);
+  } else if (kind === "office") {
     // a private office: the desk facing the door, its chair behind, a guest chair in front, a lamp, a plant, a sofa
     P("desk", mid, back - 1); P("chair", mid, back); P("chair", mid, back - 2);
     P("lamp", 0, back); P("plant", A - 1, back); P("sofa", A - 1, 1); P("plant", 0, 0);
