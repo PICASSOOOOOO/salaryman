@@ -860,7 +860,7 @@ function SalarymanSimWorld() {
       if (reply.action === "talkdown") {
         // BRAINS and the media folder (public speaking) talk people down; the suits' trust helps with their own people
         const chance = Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0));
-        if (Math.random() < chance) { sfx.coin(); flash(`${foe.displayName.toUpperCase()} BACKS OFF · TALKED DOWN`); if (foe.id === YAKUZA_ID) yakuzaNextAt.current = Date.now() + 3600e3; }
+        if (Math.random() < chance) { sfx.coin(); flash(`${(foe.displayName ?? "THEY").toUpperCase()} BACKS OFF · TALKED DOWN`); if (foe.id === YAKUZA_ID) yakuzaNextAt.current = Date.now() + 3600e3; }
         else { fight = true; flash("THE TALK GOES NOWHERE"); }
       }
       if (reply.action === "backoff") { sfx.click(); flash("YOU WALK AWAY · THIS TIME"); if (foe.id === YAKUZA_ID) yakuzaNextAt.current = Date.now() + 1800e3; foe.leaving = foe.id === YAKUZA_ID ? true : foe.leaving; }
@@ -1660,8 +1660,8 @@ function SalarymanSimWorld() {
             if (Math.random() < violenceOf({ role, personality: person?.personality, disp: rapportOf(pid).disp })) { ambushRef.current.add(e.id); }
             else { e.hostileTo = undefined; e.pendingStandoff = true; e.pauseTicks = 60 * 60; }
           }
-          if (e.pendingStandoff && !panelRef.current && !standoffRef.current) { e.pendingStandoff = false; standoffRef.current = e.id; openStandoffRef.current(e); }
-          if (e.hostileTo === PLAYER_ID) { foes++; foeName = e.displayName; }
+          if (e.pendingStandoff && !panelRef.current && !standoffRef.current) { e.pendingStandoff = false; standoffRef.current = e.id; openStandoffRef.current(e as typeof e & { displayName: string }); }
+          if (e.hostileTo === PLAYER_ID) { foes++; foeName = e.displayName ?? ""; }
         }
         if ((foes > 0) !== encounterRef.current) {
           encounterRef.current = foes > 0;

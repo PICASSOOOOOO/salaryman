@@ -7,7 +7,7 @@ import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
 export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan" | "termatomic" | "deskatomic" | "termblack" | "deskblack";
 export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string; /** privacy (user, Dec 18): the room behind this door is fogged to anyone outside it */ priv?: boolean };
-export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
+export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean; auto?: boolean };
 
 export const CATALOG: readonly CatalogItem[] = [
   // office walls are thin partitions (user, Dec 18: "walls shouldn't be that thick"), one for each direction

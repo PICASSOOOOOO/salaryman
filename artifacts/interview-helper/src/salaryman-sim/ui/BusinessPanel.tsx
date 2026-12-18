@@ -1,3 +1,4 @@
+import type React from "react";
 import { ROSTER, buildUnits } from "../data/roster";
 import { dayOf, macro, pabloBooks } from "../data/pablo-corp";
 import { fmtFiat } from "../data/economy";
@@ -9,7 +10,7 @@ const UNITS = buildUnits().length;
 const short = (v: number) => { const a = Math.abs(v), s = v < 0 ? "−" : ""; return a >= 1e6 ? `${s}${(a / 1e6).toFixed(1)}M` : a >= 1e4 ? `${s}${(a / 1e3).toFixed(1)}K` : `${s}${fmtFiat(a)}`; };
 
 /** A tile: the icon and number, with a plain word underneath so anyone can read it. */
-function Row({ icon, value, label, tone = "#ffb347", testId }: { icon: JSX.Element; value: string; label: string; tone?: string; testId?: string }) {
+function Row({ icon, value, label, tone = "#ffb347", testId }: { icon: React.ReactElement; value: string; label: string; tone?: string; testId?: string }) {
   return (
     <div data-testid={testId} className="border border-[#6b5433] px-2 py-1.5 font-mono" style={{ background: "#05060a", color: tone }}>
       <div className="flex items-center gap-2 text-sm"><span className="shrink-0">{icon}</span><span className="truncate">{value}</span></div>

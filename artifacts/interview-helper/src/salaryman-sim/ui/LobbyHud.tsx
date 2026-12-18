@@ -764,7 +764,7 @@ export function LobbyHud({
             <div className="space-y-2 text-xs leading-5">
               <div data-testid="text-payphone-balance">AVAILABLE ƒ{fmtFiat(cashFiat)} CASH · ƒ{fmtFiat(bankFiat)} DEBIT</div>
               <div>{phonePlan ? "CALLL HOME PLAN · ACTIVE · CALLS FREE" : `NO PLAN · ƒ${PAYPHONE_CALL_FIAT} A CALL, PAID IN CASH`}</div>
-              <PhoneDialer phonePlan={!!phonePlan} canPay={!!phonePlan || cashFiat >= PAYPHONE_CALL_FIAT} onDial={(line) => onPlaceCall?.(line)} />
+              <PhoneDialer phonePlan={!!phonePlan} canPay={!!phonePlan || cashFiat >= PAYPHONE_CALL_FIAT} onDial={(line) => onPlaceCall?.(line) ?? null} />
               {!phonePlan && <div className="text-[#a8864f]">CALLL HOME and PABLO PRIME plans are at reception or terminals.</div>}
             </div>
           )}

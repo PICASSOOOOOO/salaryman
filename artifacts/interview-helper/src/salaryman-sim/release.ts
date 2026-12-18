@@ -4,7 +4,7 @@
  * register the widget or its route, so the sim chunk is never fetched there.
  */
 export function isSalarymanSimEnabled(
-  env: { PROD?: boolean; VITE_GAME_RELEASE_CHANNEL?: string } = import.meta.env,
+  env: { PROD?: boolean; VITE_GAME_RELEASE_CHANNEL?: string } = ((import.meta as unknown as { env?: { PROD?: boolean; VITE_GAME_RELEASE_CHANNEL?: string } }).env ?? {}),
 ): boolean {
   return !env.PROD || String(env.VITE_GAME_RELEASE_CHANNEL ?? "").toLowerCase() === "ptu";
 }

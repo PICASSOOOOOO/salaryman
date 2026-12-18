@@ -4939,5 +4939,13 @@
     "changes": [
       "Sim: busts, security takes a drug held in hand nearby and fines"
     ]
+  },
+  {
+    "version": "v62.7",
+    "date": "2026-12-18",
+    "commitHash": "5476a7e24cac1acb95b94625a147203122becf28",
+    "changes": [
+      "Sim: limping slows your walk; SPLINT at Lumen Care Clinic"
+    ]
   }
 ]

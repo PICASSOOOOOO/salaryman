@@ -101,7 +101,7 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
                 const exit = p.kind === "elevator" || p.kind === "stairs" || p.kind === "entrance";
                 return (
                   <g key={i}>
-                    {exit ? <rect x={q.cx - 2.5} y={q.cy - 2.5} width="5" height="5" fill={c} /> : p.kind === "machine" ? <circle cx={q.cx} cy={q.cy} r="1.2" fill={c} /> : <rect x={q.cx - 2} y={q.cy - 2} width="4" height="4" fill="none" stroke={c} strokeWidth="1.2" />}
+                    {exit ? <rect x={q.cx - 2.5} y={q.cy - 2.5} width="5" height="5" fill={c} /> : null}
                   </g>
                 );
               })}

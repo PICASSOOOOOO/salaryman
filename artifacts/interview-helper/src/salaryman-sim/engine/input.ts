@@ -177,7 +177,7 @@ export class InputState {
       const { dx, dy } = rotateStep(sx, sy, viewQuarter);
       // hold Shift, or push the stick all the way out, to run
       const run = this.runHeld || Math.hypot(this.stick.x, this.stick.y) >= RUN_STICK;
-      intents.push({ type: "move", entityId, dx, dy, run, sneak: this.sneakHeld || this.sneakLatched, strafe: this.strafeHeld });
+      intents.push({ type: "move", entityId, dx: dx as -1 | 0 | 1, dy: dy as -1 | 0 | 1, run, sneak: this.sneakHeld || this.sneakLatched, strafe: this.strafeHeld });
     }
     return intents;
   }

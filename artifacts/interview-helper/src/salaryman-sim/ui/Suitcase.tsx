@@ -1,3 +1,4 @@
+import type React from "react";
 import { useState } from "react";
 import { conditions, ORGAN_LABEL, type Body, type OrganId, type PartId } from "../data/body";
 import { AsciiFrame } from "./AsciiFrame";
@@ -81,7 +82,7 @@ const S = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLineca
 function ItemGlyph({ name, size = 26 }: { name: string; size?: number }) {
   const k: ItemKind = itemKind(name);
   const n = name.toLowerCase();
-  const art: Record<ItemKind, JSX.Element> = {
+  const art: Record<ItemKind, React.ReactElement> = {
     drink: /coffee|espresso|drip|tea|matcha|chamomile|jasmine/.test(n)
       ? <><path d="M6 9h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4z" /><path d="M16 11h2a2 2 0 0 1 0 4h-2M9 4c0 1.500 1 1.500 1 3M12 4c0 1.500 1 1.500 1 3" /></>
       : /cola|soda|lager|beer|juice|iced/.test(n)

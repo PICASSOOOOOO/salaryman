@@ -25,7 +25,7 @@ function useTyped(text: string) {
 function Scripted({ script, done }: { script: Dialogue; done: () => void }) {
   const [node, setNode] = useState("start");
   const n = script.nodes[node];
-  const typed = useTyped(n.text);
+  const typed = useTyped(Array.isArray(n.text) ? n.text[0] ?? "" : n.text);
   return (
     <DialogueScene
       title={script.title}

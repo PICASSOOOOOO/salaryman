@@ -72,7 +72,7 @@ export function markPerson(root: THREE.Object3D): void {
   root.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
     for (const mm of m ? (Array.isArray(m) ? m : [m]) : []) {
-      if (mm.onBeforeCompile && mm.userData.personMarked) continue;
+      if (mm.userData.personMarked) continue;
       if ((mm as THREE.Material & { transparent?: boolean }).transparent) continue;
       mm.userData.personMarked = true;
       mm.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 0.85;"); };
