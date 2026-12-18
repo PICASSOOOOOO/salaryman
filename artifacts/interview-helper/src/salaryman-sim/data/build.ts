@@ -5,7 +5,7 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade";
 export type Piece = { id: string; type: PieceType; x: number; y: number };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean };
 
@@ -27,7 +27,12 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "safe", label: "SAFE", priceFiat: 4000, kind: "safe", sprite: "safe", solid: true },
   { type: "locker", label: "LOCKERS", priceFiat: 1500, kind: "locker", sprite: "lockers", solid: true },
   { type: "closet", label: "CLOSET", priceFiat: 800, kind: "closet", sprite: "closet", solid: true },
-  { type: "chair", label: "OFFICE CHAIR", priceFiat: 400, kind: "seating", sprite: "chair-south", solid: true },
+  { type: "chair", label: "OFFICE CHAIR", priceFiat: 400, kind: "seating", sprite: "chair-office", solid: true },
+  // the fun rooms (user, Dec 18: "break rooms, game rooms, bars"): a bar counter and stools, a pool table, an arcade cabinet
+  { type: "bar", label: "BAR COUNTER", priceFiat: 1400, kind: "desk", sprite: "bar-counter", solid: true },
+  { type: "stool", label: "BAR STOOL", priceFiat: 180, kind: "seating", sprite: "chair-stool", solid: true },
+  { type: "pooltable", label: "POOL TABLE", priceFiat: 2600, kind: "table", sprite: "pool-table", solid: true },
+  { type: "arcade", label: "ARCADE CABINET", priceFiat: 1800, kind: "decor", sprite: "arcade-cabinet", solid: true },
   { type: "sofa", label: "SOFA", priceFiat: 1200, kind: "seating", sprite: "sofa-south", solid: true },
   { type: "table", label: "COFFEE TABLE", priceFiat: 300, kind: "table", sprite: "table", solid: true },
   { type: "lamp", label: "FLOOR LAMP", priceFiat: 220, kind: "lamp", sprite: "floorlamp", solid: true },

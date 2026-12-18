@@ -710,6 +710,41 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 2.2;
     g.add(ring);
+  } else if (k === "chair-office") {
+    // an office chair (user, Dec 18: "should be office chair"): five-star base on casters, a gas lift, a padded seat,
+    // a tall curved back and armrests; the sitter faces +z, and the scene turns it to face its desk
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const leg = box(0.06, 0.05, 0.36, mat(0x2a2a30)); leg.position.set(Math.sin(a) * 0.17, 0.06, Math.cos(a) * 0.17); leg.rotation.y = a; g.add(leg);
+      const wheel = box(0.08, 0.06, 0.08, mat(0x111114)); wheel.position.set(Math.sin(a) * 0.34, 0.03, Math.cos(a) * 0.34); g.add(wheel);
+    }
+    const lift = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.36, 8), mat(0x8a8f98)); lift.position.y = 0.26; g.add(lift);
+    const seat = box(0.62, 0.12, 0.58, mat(0x23252c)); seat.position.y = 0.48; g.add(seat);
+    const back = box(0.58, 0.72, 0.1, mat(0x23252c)); back.position.set(0, 0.92, -0.28); back.rotation.x = -0.12; g.add(back);
+    const lumbar = box(0.5, 0.08, 0.04, mat(0x000000, NEON.cyan, 0.5)); lumbar.position.set(0, 0.74, -0.22); g.add(lumbar);
+    for (const sx of [-0.33, 0.33]) { const arm = box(0.06, 0.06, 0.36, mat(0x3a3d46)); arm.position.set(sx, 0.7, -0.02); g.add(arm); const post = box(0.05, 0.2, 0.05, mat(0x3a3d46)); post.position.set(sx, 0.6, -0.12); g.add(post); }
+  } else if (k === "chair-stool") {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 8), mat(0xb8b0a0)); post.position.y = 0.36; g.add(post);
+    const foot = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.02, 6, 16), mat(0xb8b0a0)); foot.rotation.x = Math.PI / 2; foot.position.y = 0.3; g.add(foot);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.1, 14), mat(0x7a1e2a)); top.position.y = 0.76; g.add(top);
+  } else if (k === "bar-counter") {
+    // a bar counter: dark wood with a brass foot rail, a lit edge, bottles on the back side
+    g.add(box(1.0, 1.1, 0.7, mat(0x3a2216)));
+    const top = box(1.04, 0.06, 0.8, mat(0x6a4024)); top.position.y = 1.12; g.add(top);
+    const rail = box(1.0, 0.05, 0.05, mat(0xb08a3a)); rail.position.set(0, 0.2, 0.4); g.add(rail);
+    const glow = box(1.0, 0.03, 0.02, mat(0x000000, NEON.amber, 1.6)); glow.position.set(0, 1.08, 0.41); g.add(glow);
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.28, 8), mat(0x1a4a2a, [NEON.amber, NEON.cyan, NEON.magenta][i], 0.6)); b.position.set(-0.3 + i * 0.3, 1.29, -0.2); g.add(b); }
+  } else if (k === "pool-table") {
+    // one half of a pool table (two pieces side by side make the table): green felt, wood rails, pockets
+    g.add(box(1.0, 0.7, 1.4, mat(0x4a2a18)));
+    const felt = box(0.96, 0.04, 1.3, mat(0x1e6a3a, 0x07220f, 0.4)); felt.position.y = 0.72; g.add(felt);
+    for (const z of [-0.62, 0.62]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 8), mat(0x050505)); p.position.set(0, 0.75, z); g.add(p); }
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0xf0e8d0)); ball.position.set(0.2, 0.79, 0.1); g.add(ball);
+  } else if (k === "arcade-cabinet") {
+    g.add(box(0.8, 1.8, 0.7, mat(0x1a1030)));
+    const scr = box(0.6, 0.45, 0.04, mat(0x000000, NEON.cyan, 2.2)); scr.position.set(0, 1.35, 0.36); g.add(scr);
+    const deck = box(0.7, 0.08, 0.3, mat(0x2a1a40)); deck.position.set(0, 0.95, 0.42); g.add(deck);
+    const marquee = box(0.78, 0.18, 0.05, mat(0x000000, NEON.magenta, 2.4)); marquee.position.set(0, 1.72, 0.34); g.add(marquee);
   } else if (k.startsWith("bench") || k.startsWith("chair")) {
     const bench = k.startsWith("bench");
     g.add(box(bench ? 3 : 0.9, 0.45, 0.8, mat(0x6a2f86)));
@@ -1504,10 +1539,26 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         else if (sk.startsWith("namesign-") || sk.startsWith("shopsign")) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 3.2, c: 0xffd7a0, i: 22, d: 8 });
       }
       lightsDirty = true;
+      // what people sit at: chairs and stools turn to face the desk, table or counter beside them, and a desk turns
+      // its terminal toward its chair (user, Dec 18: the chair sat backward)
+      const workAt = new Set<string>(), seatAt = new Set<string>();
+      for (const o of list) {
+        if (/^(desk|table|bar-counter|pool-table|reception)/.test(o.spriteKey)) workAt.add(`${o.x},${o.y}`);
+        if (o.spriteKey === "chair-office" || o.spriteKey === "chair-stool") seatAt.add(`${o.x},${o.y}`);
+      }
+      const facingTo = (o: { x: number; y: number }, set: Set<string>) => {
+        for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) if (set.has(`${o.x + dx},${o.y + dy}`)) return Math.atan2(dx, dy);
+        return null;
+      };
       for (const o of list) {
         const key = o.id ?? `${o.spriteKey}@${o.x},${o.y}`;
         const existing = propMeshes.get(key);
-        if (existing && existing.userData.spriteKey === o.spriteKey) continue;
+        if (existing && existing.userData.spriteKey === o.spriteKey) {
+          // pieces go up one by one, so a chair may stand before its desk: turn them again as neighbours arrive
+          if (o.spriteKey === "chair-office" || o.spriteKey === "chair-stool") { const r = facingTo(o, workAt); if (r !== null) existing.rotation.y = r; }
+          else if (o.spriteKey.startsWith("desk")) { const r = facingTo(o, seatAt); if (r !== null) existing.rotation.y = r; }
+          continue;
+        }
         // doors keep their mesh and glide open or shut instead of jumping
         if (existing?.userData.slide && existing.userData.spriteKey.replace("-open", "") === o.spriteKey.replace("-open", "")) {
           existing.userData.spriteKey = o.spriteKey;
@@ -1516,6 +1567,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         if (existing) scene.remove(existing);
         const m = buildProp(o);
+        if (o.spriteKey === "chair-office" || o.spriteKey === "chair-stool") { const r = facingTo(o, workAt); if (r !== null) m.rotation.y = r; }
+        else if (o.spriteKey.startsWith("desk")) { const r = facingTo(o, seatAt); if (r !== null) m.rotation.y = r; }
         // only people and furniture-sized things cast; flat and wall-mounted things only receive
         shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet|floorlamp|barrel|tent)/.test(o.spriteKey));
         if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");

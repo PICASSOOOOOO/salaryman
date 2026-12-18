@@ -11,11 +11,12 @@
 import { catalogItem, type PieceType, type Rect } from "./build";
 import { PLATE, unitGeom } from "./tower-floors";
 
-export type PlanId = "bare" | "open-office" | "reception" | "lounge" | "team" | "executive" | "conference" | "showroom";
+export type PlanId = "bare" | "open-office" | "reception" | "lounge" | "team" | "executive" | "conference" | "showroom" | "hq";
 export type PlannedPiece = { type: PieceType; x: number; y: number };
 export type SuitePlan = { id: PlanId; name: string; blurb: string };
 
 export const PLANS: readonly SuitePlan[] = [
+  { id: "hq", name: "HEADQUARTERS", blurb: "Bullpens of desks first, then a conference room, a break room, a game room with a pool table and arcade, a bar, and your office" },
   { id: "team", name: "TEAM OFFICE", blurb: "A desk and chair for everyone on your team, a front desk, a meeting table and a cooler" },
   { id: "executive", name: "EXECUTIVE SUITE", blurb: "Front desk and waiting room, a glass wall, a big corner office with a sofa set and a meeting table" },
   { id: "conference", name: "CONFERENCE ROOM", blurb: "One long table with chairs down both sides, a lamp at each end, a radio" },
@@ -55,6 +56,8 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
   if (!f || planId === "bare") return [];
   const { U, D, aisle } = f;
   const rooms = ROOMED[planId] ?? null;
+  // a suite too small for headquarters gets the team office instead
+  if (planId === "hq" && !(U >= 15 && D >= 14)) return planPieces(slotId, "team", opts);
   const out: PlannedPiece[] = [];
   const seen = new Set<string>();
   // walls and doors run along u (across the suite) or along v (front to back); in the world that is x or y by the door's side
@@ -130,7 +133,7 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
   return out.sort((a, b) => order(a.type) - order(b.type));
 }
 
-type RoomKind = "office" | "conference" | "lounge" | "bullpen";
+type RoomKind = "office" | "conference" | "lounge" | "bullpen" | "break" | "game" | "bar";
 /**
  * Plans built as real offices (user, Dec 18: "offices should be quartered off: a lobby and a hallway that leads to other
  * parts that open into lounges, conference rooms and private offices, with desks put outside as well; lobbies small like
@@ -138,15 +141,18 @@ type RoomKind = "office" | "conference" | "lounge" | "bullpen";
  * straight back, rooms off both sides of it with their doors on the hall, and open desks in the front corners outside them.
  */
 const ROOMED: Partial<Record<PlanId, RoomKind[]>> = {
-  reception: ["office", "lounge", "office", "conference"],
-  executive: ["office", "conference", "lounge", "office"],
-  team: ["conference", "office", "bullpen", "lounge"],
+  // work first (user, Dec 18: "layouts should prioritize space for desks/terminals and chairs, seating, conference rooms,
+  // break rooms, game rooms, bars"): bullpens of desks lead, then the rooms people meet and rest in
+  reception: ["office", "bullpen", "break", "conference"],
+  executive: ["office", "conference", "bullpen", "bar", "office"],
+  team: ["bullpen", "conference", "bullpen", "break", "game"],
+  hq: ["bullpen", "conference", "break", "bullpen", "game", "bar", "office"],
 };
 type Put = (type: PieceType, u: number, v: number, along?: "u" | "v") => void;
 function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number; aisle: number; put: Put; at: (u: number, v: number) => { x: number; y: number } }) {
   const { U, D, aisle, put } = g;
-  const L = Math.max(3, Math.min(5, Math.floor(D * 0.2)));           // lobby depth: small, a doctor's waiting room
-  const lw = 4;                                                       // lobby half width
+  const L = 3;                                                        // lobby depth: small, a doctor's waiting room (user, Dec 18: "the lobby should be small")
+  const lw = 3;                                                       // lobby half width
   // every layout comes with a cash machine and a VEND KING by the door (user, Dec 18: "so we don't have to run to the bank")
   put("atm", aisle - lw + 1, 0); put("vending", aisle - lw + 2, 0);
   // lobby: side walls with a door into each front corner, back wall open onto the hall
@@ -155,7 +161,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
   // waiting room: front desk, a few chairs along one side, a low table, a plant
   put("desk", aisle + 2, 1); put("chair", aisle + 2, 2);
   for (let v = 1; v < L; v++) put("chair", aisle - lw + 1, v);
-  put("plant", aisle + lw - 1, L); put("table", aisle - lw + 2, Math.max(1, L - 1));
+  put("plant", aisle + lw - 1, L);
   // front corners: open desks outside the offices (assistants, the team)
   let left = Math.max(1, staff);
   for (const [u0, u1] of [[0, aisle - lw - 1], [aisle + lw + 1, U - 1]] as const) {
@@ -210,6 +216,21 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
     P("plant", 0, back); P("lamp", A - 1, back);
   } else if (kind === "lounge") {
     P("sofa", mid - 1, back); P("sofa", mid + 1, back); P("table", mid, back - 1); P("tv", mid, 1); P("plant", 0, back); P("radio", A - 1, back);
+  } else if (kind === "break") {
+    // a break room: a table with chairs round it, a cooler, a VEND KING, a TV, a plant
+    const b = Math.max(2, Math.floor(B / 2));
+    for (let a = mid - 1; a <= mid + 1; a++) { P("table", a, b); P("chair", a, b - 1); P("chair", a, b + 1); }
+    P("cooler", 0, back); P("vending", A - 1, back); P("tv", mid, back); P("plant", 0, 0);
+  } else if (kind === "game") {
+    // a game room: a pool table in the middle, arcade cabinets along the back, a sofa and a radio
+    const b = Math.max(2, Math.floor(B / 2));
+    P("pooltable", mid, b); P("pooltable", mid + 1, b);
+    for (let a = 1; a < A - 1; a += 2) P("arcade", a, back);
+    P("sofa", 0, 1); P("radio", A - 1, 1);
+  } else if (kind === "bar") {
+    // a bar: the counter along the back with stools in front, a stereo, a sofa and a low table
+    for (let a = 1; a < A - 1; a++) { P("bar", a, back - 1); if (a % 2 === 1) P("stool", a, back - 2); }
+    P("stereo", A - 1, back); P("sofa", 0, 1); P("table", 1, 1); P("plant", A - 1, 0);
   } else {
     for (let b = 1; b < B - 1 && staffLeft() > 0; b += 2) for (let a = 1; a < A - 1 && staffLeft() > 0; a += 3) { P("desk", a, b); P("chair", a, b + 1); take(); }
   }

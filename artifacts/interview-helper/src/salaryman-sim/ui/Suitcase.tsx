@@ -29,7 +29,7 @@ export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, b
             <div className="space-y-1" data-testid="panel-level">
               <div className="flex justify-between tracking-[0.2em]"><span>LEVEL {xp.level}</span><span className="text-[#a8864f]">{xp.into} / {xp.need} XP</span></div>
               <div className="h-1.5 w-full bg-[#2a1d0a]"><div className="h-full bg-[#ffb347]" style={{ width: `${Math.round((xp.into / xp.need) * 100)}%` }} /></div>
-              <div className="text-[10px] tracking-[0.15em] text-[#a8864f]">ONE HEART PER LEVEL · {hearts ? hearts.blue * 10 + hearts.red : 5} HEARTS</div>
+              <div className="text-[10px] tracking-[0.15em] text-[#a8864f]">♥ {hearts ? hearts.blue * 10 + hearts.red : 5}</div>
             </div>
           )}
           {hearts && hearts.red >= 10 && onBuyHeart && (
