@@ -4490,5 +4490,13 @@
     "changes": [
       "SALARYMAN: time-aware greetings, T to talk to the nearest person"
     ]
+  },
+  {
+    "version": "v57.1",
+    "date": "2026-12-18",
+    "commitHash": "83e2eb38f515884714bc5082d1cae6b867404074",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

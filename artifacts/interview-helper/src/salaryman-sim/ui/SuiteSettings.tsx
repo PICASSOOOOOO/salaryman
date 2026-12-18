@@ -28,7 +28,7 @@ export function SuiteSettings({ officeLock = "none", onOfficeLock, slotId, suite
   return (
     <div className="pointer-events-auto absolute inset-x-0 top-14 z-30 mx-auto w-[min(520px,calc(100vw-16px))]" data-testid="panel-suite-settings">
       <AsciiFrame title={`⚙ SUITE ${suiteLabel}`} onClose={onClose}>
-        <div className="max-h-[70vh] space-y-1 overflow-y-auto font-mono text-[#ffb347]">
+        <div className="max-h-[min(70vh,calc(100dvh-290px))] space-y-1 overflow-y-auto font-mono text-[#ffb347]">
           <p className="text-[10px] text-[#a8864f]">PRIVATE · ONLY YOU, ONLY FROM INSIDE</p>
 
           <div className={head}>FLOOR PLAN</div>

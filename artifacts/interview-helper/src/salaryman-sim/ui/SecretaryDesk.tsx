@@ -17,7 +17,7 @@ export function SecretaryDesk({ who, prime, tasks, suites, onAdd, onClose }: {
   return (
     <div className="pointer-events-auto absolute inset-x-0 top-14 z-30 mx-auto w-[min(500px,calc(100vw-16px))]" data-testid="panel-secretary">
       <AsciiFrame title={`${who} · FRONT DESK`} onClose={onClose}>
-        <div className="max-h-[70vh] space-y-1.5 overflow-y-auto font-mono text-[#ffb347]">
+        <div className="max-h-[min(70vh,calc(100dvh-290px))] space-y-1.5 overflow-y-auto font-mono text-[#ffb347]">
           <div className="flex gap-1">
             {(["task", "memo"] as const).map((t) => (
               <button key={t} type="button" className="flex-1 px-2 py-1.5 text-[11px] tracking-[0.12em]" style={{ ...dark, ...(tab === t ? { background: "#2a1d08", border: `1px solid ${amber}` } : {}) }} onClick={() => setTab(t)} data-testid={`tab-desk-${t}`}>

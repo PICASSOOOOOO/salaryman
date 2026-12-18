@@ -44,7 +44,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
   return (
     <div data-testid="panel-sim-menu" className="absolute inset-0 z-30" style={{ color: amber }} onClick={onResume}>
       {/* drops down under the terminal button like the fiat board; everything left-justified */}
-      <AsciiFrame modal title="TERMINAL LINK" className="absolute right-3 max-h-[80vh] w-[min(340px,calc(100vw-24px))] space-y-2 overflow-y-auto text-left sm:right-6" style={{ top: 62 }}>
+      <AsciiFrame modal title="TERMINAL LINK" className="absolute right-3 max-h-[min(80vh,calc(100dvh-250px))] w-[min(340px,calc(100vw-24px))] space-y-2 overflow-y-auto text-left sm:right-6" style={{ top: 62 }}>
         <div onClick={(e) => e.stopPropagation()} className="space-y-2">
         <div className="flex items-center justify-start gap-2 font-mono" aria-label="Terminal link">
           <span className="flex items-center gap-2">{Icon.link}</span>

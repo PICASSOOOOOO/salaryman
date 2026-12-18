@@ -17,7 +17,7 @@ export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, b
   const [tab, setTab] = useState<"case" | "body">(initialTab);
   return (
     // opened for BODY & STATS it is just the body (titled BODY, no tabs); from the case button it is the SUITCASE
-    <AsciiFrame modal title={initialTab === "body" ? "BODY" : "SUITCASE"} onClose={onClose} testId="panel-suitcase" className="absolute bottom-28 right-3 z-30 max-h-[60vh] w-[min(320px,calc(100vw-24px))] overflow-y-auto text-left">
+    <AsciiFrame modal title={initialTab === "body" ? "BODY" : "SUITCASE"} onClose={onClose} testId="panel-suitcase" className="absolute bottom-28 right-3 z-30 max-h-[min(60vh,calc(100dvh-340px))] w-[min(320px,calc(100vw-24px))] overflow-y-auto text-left">
       <div className="space-y-3 font-mono text-xs">
         {initialTab !== "body" && <div className="flex gap-2">
           {(["case", "body"] as const).map((t) => (

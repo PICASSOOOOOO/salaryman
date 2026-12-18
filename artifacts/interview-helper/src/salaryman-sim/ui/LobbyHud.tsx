@@ -625,7 +625,7 @@ export function LobbyHud({
           testId={`panel-${panel.type}`}
           title={panel.title ?? panel.type.toUpperCase()}
           onClose={onClosePanel}
-          className="absolute bottom-24 left-1/2 max-h-[52vh] w-[min(360px,calc(100vw-32px))] -translate-x-1/2 overflow-y-auto text-left"
+          className="absolute bottom-24 left-1/2 max-h-[min(52vh,calc(100dvh-330px))] w-[min(360px,calc(100vw-32px))] -translate-x-1/2 overflow-y-auto text-left"
         >
           {panel.type === "dialogue" && (
             <div className="flex gap-3">
