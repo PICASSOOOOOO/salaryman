@@ -308,6 +308,30 @@ function scooterModel(look: string): THREE.Group {
     const body = ({ bianco: 0xece6d6, rosso: 0xc8322e, giallo: 0xe8c23a, azzurro: 0x6fa6d4, nero: 0x1c1d20 } as Record<string, number>)[paint] ?? 0x8fd6c2;
     const chrome = mat(0xc8ccd2);
     const g = new THREE.Group();
+    if (mods.includes("cart")) {
+      // a golf cart (user, Dec 18): a low body in the paint, a bench for two, a white canopy on four posts, a steering
+      // wheel, four small wheels, and the same headlight fan and tail glow; facing +z, rider on the bench
+      const body0 = box(1.05, 0.32, 1.7, mat(body)); body0.position.set(0, 0.36, 0.05); g.add(body0);
+      const hood = box(1.0, 0.22, 0.5, mat(body)); hood.position.set(0, 0.6, 0.62); hood.rotation.x = -0.18; g.add(hood);
+      const bench = box(0.96, 0.12, 0.46, mat(0x3a2a20)); bench.position.set(0, 0.7, -0.22); g.add(bench);
+      const back = box(0.96, 0.42, 0.1, mat(0x3a2a20)); back.position.set(0, 0.95, -0.46); g.add(back);
+      const roof = box(1.15, 0.06, 1.5, mat(0xf2efe6)); roof.position.set(0, 1.75, -0.02); g.add(roof);
+      for (const [x, z] of [[-0.5, 0.55], [0.5, 0.55], [-0.5, -0.6], [0.5, -0.6]]) { const post = box(0.05, 1.05, 0.05, chrome); post.position.set(x, 1.22, z); g.add(post); }
+      const col = box(0.05, 0.4, 0.05, mat(0x222222)); col.position.set(-0.22, 0.9, 0.32); col.rotation.x = -0.5; g.add(col);
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 6, 16), mat(0x222222)); wheel.position.set(-0.22, 1.06, 0.22); wheel.rotation.x = -1.0; g.add(wheel);
+      for (const [x, z] of [[-0.5, 0.6], [0.5, 0.6], [-0.5, -0.55], [0.5, -0.55]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.14, 14), mat(0x161616)); w.rotation.z = Math.PI / 2; w.position.set(x, 0.19, z); g.add(w); }
+      if (mods.includes("whitewall")) for (const [x, z] of [[-0.5, 0.6], [0.5, 0.6], [-0.5, -0.55], [0.5, -0.55]]) { const ww = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 6, 16), mat(0xf2efe6)); ww.rotation.y = Math.PI / 2; ww.position.set(x + Math.sign(x) * 0.075, 0.19, z); g.add(ww); }
+      if (mods.includes("rack")) { const rk = box(0.9, 0.04, 0.35, chrome); rk.position.set(0, 0.62, -0.95); g.add(rk); }
+      if (mods.includes("screen")) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.7), new THREE.MeshStandardMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.3, side: THREE.DoubleSide })); sw.position.set(0, 1.35, 0.55); sw.rotation.x = -0.15; g.add(sw); }
+      for (const x of [-0.35, 0.35]) { const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 10), mat(0xfff4c8, 0xfff4c8, 3)); hl.rotation.x = Math.PI / 2; hl.position.set(x, 0.52, 0.92); g.add(hl); }
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 4.2), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 0.95 + 2.1); beam.renderOrder = 3; g.add(beam);
+      for (const x of [-0.4, 0.4]) { const tail = box(0.12, 0.07, 0.04, mat(0xff2a2a, 0xff2a2a, 2.5)); tail.position.set(x, 0.42, -0.8); g.add(tail); }
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.15); glow.renderOrder = 3; g.add(glow);
+      g.userData.color = look;
+      return g;
+    }
     const shell = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), mat(body)); shell.scale.set(0.75, 0.55, 1.25); shell.position.set(0, 0.42, -0.25); g.add(shell);
     const board = box(0.4, 0.06, 0.7, mat(0x2a2a2a)); board.position.set(0, 0.22, 0.15); g.add(board);
     const apron = box(0.42, 0.7, 0.1, mat(body)); apron.position.set(0, 0.5, 0.55); apron.rotation.x = -0.15; g.add(apron);

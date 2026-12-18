@@ -15,15 +15,18 @@ export const PAINTS: Record<string, { name: string; hex: number }> = {
 };
 export const MODS: Record<string, string> = { rack: "CHROME RACK", screen: "WINDSCREEN", spare: "SPARE WHEEL", whitewall: "WHITEWALL TIRES" };
 
-export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[]; charge?: number };
+export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[]; charge?: number; body?: "cart" };
 const KEY = "salaryman.sim.scooters";
 const DRIVE_KEY = "salaryman.sim.driving";
 
 /** From the shop's `use` string: ride:<paint>[:gas]. */
-export function parseRide(use: string): { paint: string; engine: Engine } {
+export function parseRide(use: string): { paint: string; engine: Engine; body?: "cart" } {
   const [, paint = "mint", eng] = use.split(":");
+  // golf carts (user, Dec 18: "original paint will also sell in game golf carts"): ride:<paint>:cart, always electric
+  if (eng === "cart") return { paint, engine: "electric", body: "cart" };
   return { paint, engine: eng === "gas" ? "gas" : "electric" };
 }
+export const isCart = (s: Scooter) => s.body === "cart";
 export function loadScooters(): Record<string, Scooter> {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, Scooter>; } catch { return {}; }
 }
@@ -33,7 +36,8 @@ export function scooterFor(all: Record<string, Scooter>, item: string, use: stri
   return all[item] ?? { ...parseRide(use), cond: 100, mods: [] };
 }
 /** What the scene draws: paint, engine and add-ons in one string. */
-export const rideLook = (s: Scooter) => `${s.paint}|${s.engine}|${s.mods.join(",")}`;
+// a golf cart travels as an extra "cart" mark among the add-ons, so the shared presence and parking need no change
+export const rideLook = (s: Scooter) => `${s.paint}|${s.engine}|${[...s.mods, ...(isCart(s) ? ["cart"] : [])].join(",")}`;
 
 // DRIVING: tiles ridden, levels 0-10 (each level needs more road: 150, 600, 1350 ... tiles)
 export function loadDriving(): number { try { return Number(localStorage.getItem(DRIVE_KEY) ?? 0) || 0; } catch { return 0; } }
@@ -43,14 +47,14 @@ export const tilesForLevel = (lvl: number) => 150 * lvl * lvl;
 
 /** Ride pace (lower is faster): gas is quicker, skill adds 2% a level, a worn scooter crawls. */
 export function ridePace(s: Scooter, level: number): number {
-  const base = s.engine === "gas" ? 0.38 : 0.45;
+  const base = isCart(s) ? 0.5 : s.engine === "gas" ? 0.38 : 0.45; // a cart is a little slower than a scooter
   const worn = s.cond < 30 ? 1 + (30 - s.cond) / 60 : 1;
   return base * (1 - 0.02 * level) * worn;
 }
 /** Condition lost per tile: gas wears faster, skill wears it less (5% a level). */
 export const wearPerTile = (s: Scooter, level: number) => (s.engine === "gas" ? 0.03 : 0.02) * (1 - 0.05 * level);
 /** A repair costs by the damage: ƒ8 a point (gas ƒ14), at least ƒ50. */
-export const repairCost = (s: Scooter) => Math.max(50, Math.round((100 - s.cond) * (s.engine === "gas" ? 14 : 8)));
+export const repairCost = (s: Scooter) => Math.max(50, Math.round((100 - s.cond) * (isCart(s) ? 12 : s.engine === "gas" ? 14 : 8)));
 
 // CHARGE: the electric runs on its battery, the two-stroke on its tank, both 0-100 (a full one rides about 2,000 tiles
 // electric, 2,500 gas). The electric charges itself while parked (empty to full in 30 minutes, also while you are away);

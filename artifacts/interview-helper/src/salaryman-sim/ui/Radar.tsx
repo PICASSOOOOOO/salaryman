@@ -15,7 +15,7 @@ const COLOR: Record<RadarPoi["kind"], string> = {
  * Tap it to grow it: a wider ring of the floor plus the whole tower beside it.
  */
 export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onToggle, tower, alwaysTower }: { rows?: readonly string[]; heading?: number; px: number; py: number; pois: readonly RadarPoi[]; people: readonly RadarPerson[]; expanded: boolean; onToggle?: () => void; tower?: ReactNode; /** The building map stays beside the radar even when it is small. */ alwaysTower?: boolean }) {
-  // phone: up under the terminal button, clear of the thumb stick; desktop: bottom left
+  // bottom left on every device (user, Dec 18: "maps bottom left"); the stick and wheel own the bottom right
   const phone = useDevice() === "phone";
   // starts with the building only; a tap on the corner switch cycles BUILDING → BOTH → RADAR
   const [mode, setMode] = useState<"tower" | "both" | "radar">("both");
@@ -37,7 +37,7 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
   const gold = "#ffb347";
   const frame = { background: "#000", border: `2px solid ${gold}`, boxShadow: "0 0 12px rgba(0,0,0,.8)" } as const;
   return (
-    <div data-testid="panel-radar" data-ui-panel="" className={`pointer-events-auto absolute z-10 flex gap-2 ${phone ? "right-3 flex-row-reverse items-start" : "left-3 items-end"}`} style={phone ? { top: 64 } : { bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }}>
+    <div data-testid="panel-radar" data-ui-panel="" className="pointer-events-auto absolute left-3 z-10 flex items-end gap-2" style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }}>
       {showTower && tower && (
         <div role="button" tabIndex={0} aria-label="Building map: tap to switch views" onClick={cycle} style={{ ...frame, borderRadius: 12, padding: "6px 10px", cursor: "pointer", height: size, boxSizing: "border-box", display: "flex", alignItems: "center", overflow: "hidden" }}>{tower}</div>
       )}

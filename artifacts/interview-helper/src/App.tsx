@@ -548,7 +548,10 @@ function AppShell() {
             {SALARYMAN_SIM_ENABLED && (
               <Route path={SALARYMAN_SIM_PATH}>
                 <SimStartGuard>
-                  <SalarymanSimWidget />
+                  {/* its own full-screen fallback, so the app header never pushes the loading sim down (user, Dec 18) */}
+                  <Suspense fallback={<div className="fixed inset-0 z-[70] flex items-center justify-center bg-black font-mono text-xs tracking-[0.3em] text-[#ffb347]">LOADING…</div>}>
+                    <SalarymanSimWidget />
+                  </Suspense>
                 </SimStartGuard>
               </Route>
             )}

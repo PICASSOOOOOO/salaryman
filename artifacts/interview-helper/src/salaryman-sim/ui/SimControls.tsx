@@ -109,7 +109,8 @@ function Joystick({ input }: { input: InputState }) {
   return (
     <div
       data-testid="sim-joystick"
-      className="absolute bottom-0 right-0 h-[42%] w-1/2 touch-none"
+      className="touch-none"
+      style={{ position: "absolute", right: 0, bottom: 0, width: "50%", height: "48%" }}
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         origin.current = { x: e.clientX, y: e.clientY, id: e.pointerId, left: r.left, top: r.top };
@@ -122,7 +123,7 @@ function Joystick({ input }: { input: InputState }) {
       onLostPointerCapture={end}
     >
       {/* the walk stick: a ring the same size as the weapon wheel, resting in the corner; it follows your thumb */}
-      <div className="pointer-events-none absolute rounded-full" style={{ width: WHEEL, height: WHEEL, ...(base ? { left: base.x - WHEEL / 2, top: base.y - WHEEL / 2 } : { right: 18, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)" }), background: "rgba(0,0,0,.35)", boxShadow: `0 0 0 3px ${amber}` }}>
+      <div className="pointer-events-none absolute rounded-full" style={{ width: WHEEL, height: WHEEL, ...(base ? { left: base.x - WHEEL / 2, top: base.y - WHEEL / 2 } : { right: 18, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14}px)` }), background: "rgba(0,0,0,.35)", boxShadow: `0 0 0 3px ${amber}` }}>
         <div className="absolute rounded-full" style={{ width: 40, height: 40, left: WHEEL / 2 - 20 + (base ? knob.x : 0), top: WHEEL / 2 - 20 + (base ? knob.y : 0), background: "#000", border: `2px solid ${amber}` }} />
       </div>
     </div>
@@ -394,15 +395,16 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
       >
         {Icon.link}
       </button>
-      {/* one hand on a phone (user, Dec 18): what you can use or talk to shows as a big USE button right above the walk stick */}
+      {/* one hand on a phone (user, Dec 18): what you can use or talk to shows as a USE button beside the walk stick, which
+          rests above the weapon wheel in the bottom-right corner (user, Dec 18: "weapon wheel old location, joystick above") */}
       {touch && useHint && (
         <button type="button" data-testid="button-use-context" onClick={() => input.pressInteract()}
           className="pointer-events-auto absolute z-20 font-mono text-[12px] tracking-[0.18em]"
-          style={{ right: 18, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14}px)`, minHeight: 48, maxWidth: 220, padding: "0 16px", background: "#000", color: "#fff0c6", border: `2px solid ${amber}`, borderRadius: 24, boxShadow: "0 0 14px rgba(0,0,0,.8)" }}>
+          style={{ right: 18 + WHEEL + 12, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14 + (WHEEL - 44) / 2}px)`, minHeight: 44, maxWidth: 170, padding: "0 16px", background: "#000", color: "#fff0c6", border: `2px solid ${amber}`, borderRadius: 24, boxShadow: "0 0 14px rgba(0,0,0,.8)" }}>
           ▸ {useHint}
         </button>
       )}
-      <WeaponWheel left={touch} items={pocketItems} extra={extraItems ?? [null, null, null, null]} briefcase={!!hasBriefcase} active={active} onSuitcase={onSuitcase}
+      <WeaponWheel left={false} items={pocketItems} extra={extraItems ?? [null, null, null, null]} briefcase={!!hasBriefcase} active={active} onSuitcase={onSuitcase}
         onUse={(i) => onUseItem?.(i)} onSwitch={(i) => setActive(i)} onPickExtra={(n) => { setActive(0); onQuickSlot?.(n); }} />
       {touch && (
         <div className="pointer-events-none absolute inset-0 z-10">

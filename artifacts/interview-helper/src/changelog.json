@@ -4955,5 +4955,13 @@
     "changes": [
       "Sim: type cleanup, 22 to 10 harness errors, no behavior change"
     ]
+  },
+  {
+    "version": "v62.9",
+    "date": "2026-12-18",
+    "commitHash": "0660d72de81c0e063931a143dd86ad42c22ff567",
+    "changes": [
+      "Sim: radio sound clearer through glass and open doors, muffled through walls"
+    ]
   }
 ]
