@@ -302,6 +302,32 @@ const RUG_COLORS: Record<string, [string, string, string]> = {
 const rugCache = new Map<string, THREE.Texture>();
 const pavingCache = new Map<string, THREE.Texture>();
 /** Walkway flagstone (irregular warm stones, worn) and the terrazzo round the elevators (brass border, inlaid vine). */
+const beamCache: Record<string, THREE.Texture> = {};
+/** A soft headlight fan (bright at the lamp, fading and widening away from it), or a round tail-lamp glow. */
+function beamTexture(round = false): THREE.Texture {
+  const k = round ? "round" : "fan";
+  if (beamCache[k]) return beamCache[k];
+  const S = 128, cv = document.createElement("canvas"); cv.width = S; cv.height = S;
+  const c = cv.getContext("2d")!;
+  if (round) {
+    const gr = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = gr; c.fillRect(0, 0, S, S);
+  } else {
+    // the lamp sits at the bottom edge (v = 0 is the near end once laid on the floor): a cone opening away from it
+    for (let y = 0; y < S; y++) {
+      const t = y / S; // 0 far, 1 near
+      const half = (0.12 + (1 - t) * 0.38) * S;
+      const a = Math.pow(t, 0.7) * 0.95;
+      const gr = c.createLinearGradient(S / 2 - half, 0, S / 2 + half, 0);
+      gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.5, `rgba(255,255,255,${a})`); gr.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = gr; c.fillRect(S / 2 - half, y, half * 2, 1);
+    }
+  }
+  const t = new THREE.CanvasTexture(cv);
+  beamCache[k] = t;
+  return t;
+}
 function pavingTexture(kind: string): THREE.Texture {
   const hit = pavingCache.get(kind);
   if (hit) return hit;
@@ -1788,6 +1814,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const puffs: THREE.Mesh[] = [];
         for (let i = 0; i < 5; i++) { const pf = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xd8d4cc, transparent: true, opacity: 0 })); pf.userData.t = i / 5; puffs.push(pf); g.add(pf); }
         g.userData.puffs = puffs;
+      }
+      // lights (user, Dec 18, the ascii_gaming driving clips: "don't forget the lights"): the headlight throws a warm
+      // fan of light down the floor ahead, and a red tail lamp glows behind, so a rider reads at a glance; both are
+      // additive ground decals (no real light, so FPS holds) that the ASCII pass turns into a bright pool of letters
+      {
+        const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.2), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+        beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 0.75 + 2.1); beam.renderOrder = 3; g.add(beam);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.04), mat(0xff2a2a, 0xff2a2a, 2.5)); tail.position.set(0, 0.62, -0.88); g.add(tail);
+        const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+        glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.2); glow.renderOrder = 3; g.add(glow);
       }
       g.userData.color = look;
       return g;

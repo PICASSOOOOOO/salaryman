@@ -638,6 +638,8 @@ async function ownedOrgIds(userId: string): Promise<number[]> {
 // Players at its counter can send a real-sale inquiry, which reaches the claimant as a notification (the only messages
 // the owner answers). The real store's link shows in the shop only once the claimant turns it on.
 const ENTERPRISE_BRANDS = new Set(["ORIGINAL PAINT"]);
+// the real store each enterprise links to (user, Dec 18: "original paint vespa.com"); hidden until the owner shows it
+const ENTERPRISE_SITES: Record<string, string> = { "ORIGINAL PAINT": "https://originalpaintvespa.com" };
 const INQUIRIES = new Map<string, number[]>();
 router.get("/sim/world/enterprises", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
@@ -656,7 +658,7 @@ router.post("/sim/world/enterprises/:brand/claim", async (req, res) => {
     const me = await whoAmI(req.user.id);
     const [row] = await db.select().from(simEnterprisesTable).where(eq(simEnterprisesTable.brand, brand));
     if (row && row.ownerUserId !== req.user.id) { res.status(409).json({ error: `Already claimed by ${row.ownerName}` }); return; }
-    if (!row) await db.insert(simEnterprisesTable).values({ brand, ownerUserId: req.user.id, ownerName: me.name });
+    if (!row) await db.insert(simEnterprisesTable).values({ brand, ownerUserId: req.user.id, ownerName: me.name, siteUrl: ENTERPRISE_SITES[brand] ?? null, siteOn: false });
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] claim", err); res.status(500).json({ error: "Failed" }); }
 });

@@ -11,12 +11,12 @@ export function EnterpriseBox({ brand, ent, canClaim, models, onClaim, onInquire
 }) {
   const [model, setModel] = useState(models[0] ?? "");
   const [note, setNote] = useState("");
-  const [url, setUrl] = useState(ent?.siteUrl ?? "");
+  const [url, setUrl] = useState(ent?.siteUrl ?? "https://originalpaintvespa.com");
   const btn = { background: "#0b0b0b", border: "1px solid #a8864f", color: "#f2c46d", padding: "6px 10px", fontSize: 11, letterSpacing: "0.15em", minHeight: 34 } as const;
   const field = { background: "#050505", border: "1px solid #3a3020", color: "#f2e6c8", padding: "6px 8px", fontSize: 11, width: "100%" } as const;
   return (
     <div className="mt-3 space-y-2 border-t border-[#3a3020] pt-3 text-[11px] tracking-[0.12em]" data-testid="enterprise-box">
-      <div className="text-[#f2c46d]">{brand} · A REAL BUSINESS{ent ? ` · OWNER ${ent.ownerName}` : " · UNCLAIMED"}</div>
+      <div className="text-[#f2c46d]">{brand} · A REAL VESPA STORE{ent ? ` · OWNER ${ent.ownerName}` : " · UNCLAIMED"}</div>
       {!ent && canClaim && <button type="button" style={btn} onClick={onClaim}>CLAIM THIS BUSINESS · NPCs KEEP RUNNING IT</button>}
       {ent && !ent.mine && (
         <>
