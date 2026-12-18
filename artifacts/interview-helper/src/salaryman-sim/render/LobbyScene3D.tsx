@@ -69,12 +69,13 @@ export const asciiShader = {
     paint: { value: 0.3 },
     bgBlank: { value: 0 },
     time: { value: 0 },
+    warmth: { value: 1 }, // 1 = lamp-lit amber, 0 = daylight or neutral office light
     detail: { value: 1 }, // 1 HIGH, 0.6 MEDIUM, 0 LOW: how much of the extra shading runs
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tScene; uniform sampler2D tGlyph; uniform sampler2D tDepth;
-    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank; uniform float time; uniform float detail;
+    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank; uniform float time; uniform float detail; uniform float warmth;
     varying vec2 vUv;
     float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vnoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -130,7 +131,7 @@ export const asciiShader = {
         // (: ; i ! 1) that line up into falling-code columns; only low, round and flat marks: . , - ~ = +
         gi = gi < 1.5 ? 1.0 : gi < 2.5 ? 2.0 : gi < 3.5 ? 5.0 : gi < 4.5 ? 6.0 : gi < 5.5 ? 8.0 : 7.0;
         c *= 1.0 - joint * 0.5 + (sid - 0.5) * 0.3;
-        col = c * vec3(1.25, 1.12, 0.95) + vec3(0.03, 0.022, 0.015); // marks a shade lighter than the ground, not neon on black // warm (user, Dec 17: "the floor feels cold")
+        col = c * mix(vec3(1.17, 1.16, 1.13), vec3(1.25, 1.12, 0.95), warmth) + vec3(0.03, 0.022, 0.015) * warmth; // marks a shade lighter than the ground, not neon on black // warm (user, Dec 17: "the floor feels cold")
       } else {
         // everything standing up (people, walls, counters, machines, plants): dense letters by brightness, no random
         // jitter, so a body or a counter reads as one solid shape
@@ -174,7 +175,7 @@ export const asciiShader = {
       // 5) letters cast a small shadow down and to the right, so they read as raised type, not a flat print
       float ms = detail > 0.01 ? texture2D(tGlyph, vec2((gi + clamp(f.x - 0.11, 0.0, 1.0)) / nGlyph, clamp(f.y + 0.11, 0.0, 1.0))).r : 0.0;
       // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
-      vec3 wash = isFloor > 0.5 ? c * vec3(0.8, 0.72, 0.6) : c * (paint + 0.22); // the floor sits back, things standing up come forward
+      vec3 wash = isFloor > 0.5 ? c * mix(vec3(0.76, 0.75, 0.73), vec3(0.8, 0.72, 0.6), warmth) : c * (paint + 0.22); // the floor sits back, things standing up come forward
       // glow: bright things (neon, screens, lamps, lit glyphs) spill soft light onto the cells around them
       // only things standing up glow (the floor's own brightness never blooms)
       vec3 g = vec3(0.0);
@@ -193,7 +194,7 @@ export const asciiShader = {
       // a soft vignette pulls the eye to the middle, where you are
       vec2 vq = vUv - 0.5; float vig = 1.0 - dot(vq, vq) * 0.55;
       // the backing light under the letters is smooth per pixel too, so floors read as light, not as blocks
-      if (detail > 0.01) wash = mix(wash, isFloor > 0.5 ? cp * vec3(0.8, 0.72, 0.6) : cp * (paint + 0.22), detail);
+      if (detail > 0.01) wash = mix(wash, isFloor > 0.5 ? cp * mix(vec3(0.76, 0.75, 0.73), vec3(0.8, 0.72, 0.6), warmth) : cp * (paint + 0.22), detail);
       // 8) glitter, toned down (user, Dec 17: "looks crazy, Matrix; less Matrix, more like the videos I sent"):
       //    letters keep the scene's own colour, as in the @ansenjeo game. Only the bright highlights on things
       //    standing up get a faint pearly shimmer, and now and then one catches the light in its own colour.
@@ -211,7 +212,7 @@ export const asciiShader = {
       if (mote > 0.0) outc += vec3(1.0, 0.85, 0.6) * m * 0.5;
       // 7) film grade: deep plum-indigo in the shadows, warm amber in the light, a gentle S-curve for punch
       float lo = dot(outc, vec3(0.299, 0.587, 0.114));
-      vec3 graded = outc + mix(vec3(0.018, 0.0, 0.035), vec3(0.02, 0.008, -0.02), smoothstep(0.05, 0.6, lo)) * detail;
+      vec3 graded = outc + mix(vec3(0.018, 0.0, 0.035), vec3(0.02, 0.008, -0.02) * warmth, smoothstep(0.05, 0.6, lo)) * detail;
       graded = mix(graded, graded * graded * (3.0 - 2.0 * graded), 0.25 * detail);
       gl_FragColor = vec4(clamp(graded, 0.0, 1.0) * vig, 1.0);
     }`,
@@ -1198,6 +1199,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     floor.receiveShadow = true;
     scene.add(floor);
     const keyLight = new THREE.DirectionalLight(0xffe0bb, 1.1);
+    const AMB_WARM = new THREE.Color(0x8a7462), AMB_DAY = new THREE.Color(0xd6dde6), AMB_OFFICE = new THREE.Color(0xe4e6e8);
+    const SKY_WARM = new THREE.Color(0xffd9b0), SKY_DAY = new THREE.Color(0xeef5ff);
+    const KEY_WARM = new THREE.Color(0xffe0bb), KEY_DAY = new THREE.Color(0xfff9f0);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(qNow().shadow, qNow().shadow);
     keyLight.shadow.camera.left = -16; keyLight.shadow.camera.right = 16;
@@ -1244,7 +1248,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const wallC = propsRef.current.floorStyle?.wall ?? 0x3c4150;
     const cutU = { uP: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() } };
     const wallM = mat(wallC, new THREE.Color(wallC).lerp(new THREE.Color(0xd8b89a), 0.4).getHex(), 0.75);
-    // walls between the camera and you open up in a soft, dithered window, so you are never lost behind one (like any
+    // walls between the camera and you are cut down to a low stub, so you are never lost behind one (like any
     // good top-down game); the cut follows you and turns with the camera
     const cutWall = (m: THREE.Material) => {
       m.onBeforeCompile = (sh) => {
@@ -1260,9 +1264,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     float perp = length(dv - toCam * along);
     float r = 2.2 + along * 0.22;
     if (along > 0.3 && along < 9.0 && vCutW.y > 0.35 && perp < r) {
-      float fade = smoothstep(r, r - 1.2, perp);
-      vec2 q = floor(gl_FragCoord.xy * 0.5);
-      if (fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) < fade * 0.92) discard;
+      // clean "walls down" cut, not a speckled dither (user, Dec 18: "these gaps are odd"): the wall in front of
+      // you is cut down to a low stub with a straight top, rising back to full height at the window's edge
+      float fade = smoothstep(r, r - 1.6, perp);
+      if (vCutW.y > mix(4.5, 0.4, fade)) discard;
     }
   }`);
       };
@@ -1518,10 +1523,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // strides match a real step (a full two-step cycle is two of the body's own steps) so the feet plant, not skate
       // cadence first (user, Dec 17: "walking is ridiculous"): about two steps a second walking, under four jogging;
       // short strides at this pace made the legs scissor five or six times a second
-      const G = sneak ? { stride: 1.8, sw: 0.3, arm: 0.35, bob: 0.015, lean: 0.5, slump: 0, knee: 0.7 }
-        : gait === "jog" ? { stride: 3.4, sw: 0.6, arm: 0.85, bob: 0.05, lean: 0.12, slump: 0, knee: 1.2 }
-        : gait === "tired" ? { stride: 2.0, sw: 0.28, arm: 0.22, bob: 0.015, lean: 0.12, slump: 0.18, knee: 0.45 }
-        : { stride: 2.7, sw: 0.4, arm: 0.45, bob: 0.025, lean: 0.04, slump: 0, knee: 0.55 };
+      const G = sneak ? { stride: 1.8, sw: 0.32, arm: 0.35, bob: 0.015, lean: 0.5, slump: 0, knee: 1.0 }
+        : gait === "jog" ? { stride: 3.4, sw: 0.6, arm: 0.85, bob: 0.05, lean: 0.12, slump: 0, knee: 1.7 }
+        : gait === "tired" ? { stride: 2.0, sw: 0.3, arm: 0.22, bob: 0.015, lean: 0.12, slump: 0.18, knee: 0.85 }
+        : { stride: 2.7, sw: 0.42, arm: 0.45, bob: 0.03, lean: 0.04, slump: 0, knee: 1.05 };
       const sitting = pose === "sit";
       // knocked down: flat on the floor; hurt: a flinch back
       const tipTo = pose === "down" ? -Math.PI / 2 : 0;
@@ -1656,8 +1661,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // the knee folds only while that leg swings through, then straightens for the heel strike
       // the knee folds while that leg swings forward (hip moving forward) and is nearly straight at the heel strike,
       // with a small give as the weight lands: a real gait instead of scissor legs
-      r.kneeL.rotation.x = 0.06 + crouch + (moving ? G.knee * Math.max(0, c) * Math.max(0, 0.35 - k) + 0.12 * Math.max(0, k) : 0);
-      r.kneeR.rotation.x = 0.06 + crouch + (moving ? G.knee * Math.max(0, -c) * Math.max(0, 0.35 + k) + 0.12 * Math.max(0, -k) : 0);
+      // a real knee curve (user, Dec 18: "they walk like they're sliding with straight legs"): the swinging leg folds
+      // deep, about 60 degrees at mid-swing, so the foot clears the floor; after the heel strikes the knee gives about
+      // 15 degrees as it takes the weight, then straightens through push-off
+      const swingL = Math.max(0, c), swingR = Math.max(0, -c);
+      r.kneeL.rotation.x = 0.06 + crouch + (moving ? G.knee * Math.pow(swingL, 1.3) + 0.26 * Math.max(0, -c) * Math.max(0, k) : 0);
+      r.kneeR.rotation.x = 0.06 + crouch + (moving ? G.knee * Math.pow(swingR, 1.3) + 0.26 * Math.max(0, c) * Math.max(0, -k) : 0);
       const lag = Math.sin(r.phase - 0.45);
       r.armL.rotation.x = -k * sw * G.arm + (moving ? 0 : 0.02 * shift) - (gait === "jog" && moving ? 0.2 : 0);
       r.armR.rotation.x = k * sw * G.arm * carry - (moving ? 0 : 0.02 * shift) - (gait === "jog" && moving ? 0.2 : 0);
@@ -1971,8 +1980,25 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // low fill: the lighting objects light the space, with shadow and darkness between them (user, Dec 17)
         // shadows read as soft, warm shade with the ground still visible in them, never black pits
         // (user, Dec 17: "I think our issue is shadows")
-        ambient.intensity = 1.3 * lift * dim;
-        hemi.intensity = 0.95 * lift * dim;
+        // daylight (user, Dec 18: "the amber lighting doesn't give me natural light; glass windows round the whole bottom
+        // of the lobby, plenty of natural light"): by day the lobby is lit by the sky through its glass front, upper
+        // floors a little less; suites have their own neutral office light; evening and night fall back to lamps
+        const nowD = new Date(); const hr = nowD.getHours() + nowD.getMinutes() / 60;
+        const ss = (a: number, b: number, v: number) => { const x = Math.max(0, Math.min(1, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
+        const dayAmt = ss(6, 8, hr) * (1 - ss(17.5, 19.5, hr));
+        const lobbyLit = propsRef.current.floorRows?.[H - 1]?.[Math.floor(W / 2)] === ".";
+        const plr = propsRef.current.player;
+        const rid = plr && W === PLATE.width && H === PLATE.height ? roomAt(plr.x, plr.y, lobbyLit ? PLATE.lobbyEdges : PLATE.upperEdges).id : "walkway";
+        const inSuite = !(rid === "walkway" || rid === "corridor" || rid.endsWith("-service") || rid.startsWith("back"));
+        const sun = dayAmt * (lobbyLit ? 1 : 0.65);
+        const cool = Math.max(sun, inSuite ? 0.75 : 0);
+        ambient.color.copy(AMB_WARM).lerp(inSuite ? AMB_OFFICE : AMB_DAY, cool);
+        hemi.color.copy(SKY_WARM).lerp(SKY_DAY, cool);
+        keyLight.color.copy(KEY_WARM).lerp(KEY_DAY, cool);
+        keyLight.intensity = 1.1 + 0.9 * sun;
+        shader.uniforms.warmth.value = 1 - 0.85 * cool;
+        ambient.intensity = 1.3 * lift * dim * (1 + 0.18 * sun + (inSuite ? 0.15 : 0));
+        hemi.intensity = 0.95 * lift * dim * (1 + 0.3 * sun);
         const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
         const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
         neonA.intensity = 90 * neon * flick;

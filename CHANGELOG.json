@@ -4201,5 +4201,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v53.5",
+    "date": "2026-12-18",
+    "commitHash": "6b02ac4f627fa8d314b34f8094ed3525293de681",
+    "changes": [
+      "SALARYMAN: corporate brand marks for all 39 tower brands on the shop signs"
+    ]
   }
 ]

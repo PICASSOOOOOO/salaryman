@@ -2491,6 +2491,43 @@ function SalarymanSimWorld() {
     }, 1000);
     return () => window.clearInterval(t);
   }, [flash]);
+  // construction orders waiting for a crew: the piece, the crate marking the spot, and when the builder started work
+  const buildJobsRef = useRef<{ piece: Piece; crateId: string; at: number; workFrom: number }[]>([]);
+  const finishBuild = useCallback((j: { piece: Piece; crateId: string }) => {
+    const w = worldRef.current;
+    if (w) { w.props.delete(j.crateId); const prop = pieceToProp(j.piece); if (prop) w.props.set(prop.id, prop); }
+    setBuilt((v) => [...v, j.piece]);
+  }, []);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current;
+      const jobs = buildJobsRef.current;
+      if (!w || !jobs.length) return;
+      let crew = [...w.entities.values()].find((e) => e.lifeSig === "builder-crew");
+      if (!crew) {
+        // one builder from Construction (B1) takes every open order on the floor, nearest first
+        const unit = ROSTER.filter((n) => /construct/i.test(n.unitId));
+        const who = unit.length ? unit[new Date().getHours() % unit.length] : null;
+        const start = lifeSpotsRef.current?.service ?? carExit("E1");
+        const stops = jobs.map((j) => ({ x: j.piece.x, y: j.piece.y + 1 }));
+        crew = createNpc(who ? lifeId(who.id) : "builder-crew", who?.name ?? "Builder", "builder", start.x, start.y, [...stops, start]);
+        crew.lifeSig = "builder-crew"; crew.leaveAtEnd = true; crew.yields = true;
+        w.entities.set(crew.id, crew);
+        return;
+      }
+      const now = Date.now();
+      for (const j of [...jobs]) {
+        const near = Math.abs(crew.x - j.piece.x) + Math.abs(crew.y - j.piece.y) <= 2;
+        if (near && !j.workFrom) j.workFrom = now;
+        // about eight seconds of work a piece, a wall a little less; a crew that cannot reach it still finishes in two minutes
+        const done = (j.workFrom && now - j.workFrom > (j.piece.type === "wall" ? 5000 : 8000)) || now - j.at > 120_000;
+        if (done) { buildJobsRef.current = buildJobsRef.current.filter((x) => x !== j); finishBuild(j); sfx.coin(); flash(`${j.piece.type.toUpperCase()} BUILT`); }
+      }
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [finishBuild, flash]);
+  // leaving the floor with orders open: the crew finishes them while you are away
+  useEffect(() => () => { for (const j of buildJobsRef.current) finishBuild(j); buildJobsRef.current = []; }, [floorId, finishBuild]);
   // the B1 trash crew comes up the service elevator when a floor gets messy, bins the litter and goes back down
   useEffect(() => {
     const send = window.setInterval(() => {
@@ -2858,14 +2895,17 @@ function SalarymanSimWorld() {
     const inStore = stored(warehouseRef.current, type as PieceType);
     const res = placePiece(l.slotId, type, x, y, builtRef.current, blocked, m.cash, m.bank, inStore);
     if (!res.ok) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH ƒ" : res.reason === "outside" ? "ONLY INSIDE YOUR SUITE" : "SOMETHING IS IN THE WAY"); return; }
-    const prop = pieceToProp(res.piece);
-    if (prop) world.props.set(prop.id, prop);
+    // a construction crew builds it live (user, Dec 18: "construction crews come in and fix it live, build it live"):
+    // the order is paid now, a crate of materials marks the spot, and a builder comes up the service elevator
+    if (buildJobsRef.current.some((j) => j.piece.x === x && j.piece.y === y)) { sfx.deny(); flash("A CREW IS ALREADY ON THAT SPOT"); return; }
+    const crateId = `build-${x}-${y}`;
+    world.props.set(crateId, { id: crateId, kind: "decor", sprite: "crate", x, y, solid: true });
+    buildJobsRef.current.push({ piece: res.piece, crateId, at: Date.now(), workFrom: 0 });
     setCashFiat((v) => v - res.fromCash);
     setBankFiat((v) => v - res.fromBank);
-    setBuilt((v) => [...v, res.piece]);
     if (inStore > 0) setWarehouse((w) => takeOut(w, type as PieceType) ?? w);
     sfx.coin();
-    flash(inStore > 0 ? `${type.toUpperCase()} UP FROM THE WAREHOUSE · PLACED` : `${type.toUpperCase()} BOUGHT AND PLACED`);
+    flash(inStore > 0 ? `${type.toUpperCase()} ON ITS WAY UP FROM THE WAREHOUSE · A CREW IS COMING` : `${type.toUpperCase()} ORDERED · A CREW IS COMING`);
   }, [floorId, flash]);
   const facingTile = () => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return null; const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[me.facing]; return { x: me.x + d[0], y: me.y + d[1] }; };
   const placeFacing = useCallback((type: string) => { const t = facingTile(); if (t) placeAt(type, t.x, t.y); }, [placeAt]); // eslint-disable-line react-hooks/exhaustive-deps
