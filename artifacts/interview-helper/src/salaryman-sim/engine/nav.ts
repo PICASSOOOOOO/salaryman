@@ -205,6 +205,14 @@ export function npcMovementIntents(world: World): Intent[] {
     // now and then someone stops mid-walk for a moment (a glance at a sign, a phone, a second thought), the same spots
     // for everyone; never while hostile, leaving, running an errand at pace or already paused here (AUTOPILOT 5)
     const here = `${entity.x},${entity.y}`;
+    // a weary worker stops to stretch or rub their neck now and then, the same spots for everyone
+    if (entity.weary && !entity.hostileTo && entity.glancedAt !== here && idHash(`${entity.id}:ache:${here}`) < 0.02) {
+      entity.glancedAt = here;
+      entity.pauseTicks = 70 + Math.floor(idHash(`${here}:ache`) * 50);
+      entity.stretchKind = idHash(`${here}:${entity.id}:k`) < 0.5 ? "stretch" : "neck";
+      entity.stretchUntil = Date.now() + entity.pauseTicks * 50;
+      continue;
+    }
     if (!entity.hostileTo && !entity.leaveAtEnd && (entity.pace ?? 1) < 3 && entity.glancedAt !== here && idHash(`${entity.id}:${here}`) < 0.012) {
       entity.glancedAt = here;
       entity.pauseTicks = 45 + Math.floor(idHash(`${here}:${entity.id}`) * 70);

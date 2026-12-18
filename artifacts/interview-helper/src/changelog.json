@@ -4602,5 +4602,13 @@
     "changes": [
       "SALARYMAN: H says hello in passing"
     ]
+  },
+  {
+    "version": "v58.5",
+    "date": "2026-12-18",
+    "commitHash": "f03e04a52901d6491e59cc070b9ffe80d5b86d42",
+    "changes": [
+      "SALARYMAN: people glance at you and friends say hello"
+    ]
   }
 ]

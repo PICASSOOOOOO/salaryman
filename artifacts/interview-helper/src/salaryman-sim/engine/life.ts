@@ -8,7 +8,7 @@ import { X, Y } from "../data/plate-cuts";
 import { createNpc, isWalkable, isWorldWalkable, solidGrid } from "./world";
 import type { Entity, World } from "./types";
 import { HIRED } from "../data/hires";
-import { floorLife, isLifeId, lifeId, type LifePlan } from "../data/tower-life";
+import { floorLife, isLifeId, lifeId, tiredness, type LifePlan } from "../data/tower-life";
 import { HOUSEHOLDS, homeNow } from "../data/households";
 import { patronById, patronWhere } from "../data/patrons";
 import { ROSTER } from "../data/roster";
@@ -133,6 +133,7 @@ export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number
       existing.restsAtStops = !!route.rests;
       existing.leaveAtEnd = !!route.leaves;
       existing.lifeSig = signature(plan);
+      if (weary(plan, now)) { existing.pace = Math.max(existing.pace ?? 1, 1.5); existing.weary = true; }
       continue;
     }
     // someone who already walked off this hour (home, back to B1) is not sent out again
@@ -148,9 +149,18 @@ export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number
     e.lifeSig = signature(plan);
     // tired people walk slower and slump (the renderer reads a slow pace as a tired gait)
     if (("tired" in plan && plan.tired) || plan.kind === "leaving") e.pace = Math.max(e.pace ?? 1, 1.35);
+    // six hours or more into a shift (or walking out at its end): the slumped tired gait and the odd stretch
+    if (weary(plan, now)) { e.pace = Math.max(e.pace ?? 1, 1.5); e.weary = true; }
     world.entities.set(id, e);
   }
   return [...world.entities.keys()].filter(isLifeId).length;
+}
+
+/** Six hours or more into a shift, or walking out at its end. */
+function weary(plan: LifePlan, now: Date): boolean {
+  if (plan.kind === "leaving") return true;
+  if (plan.kind !== "crew") return false;
+  return tiredness(plan.person, now.getHours(), now.getMinutes()) >= 0.75;
 }
 
 const LEFT = new WeakMap<World, Set<string>>();

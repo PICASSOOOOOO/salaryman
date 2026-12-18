@@ -1884,6 +1884,20 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       }
       // two bobs a cycle, lowest as each foot lands: the body rides up and down over the planted leg
       p.y = sneak ? -0.3 + Math.abs(Math.cos(r.phase)) * G.bob : moving ? Math.abs(Math.cos(r.phase)) * G.bob - G.slump * 0.15 : -G.slump * 0.1;
+      // a weary worker late in a long shift stops to stretch (arms up and back) or rub the back of the neck
+      if ((dance === "stretch" || dance === "neck") && !moving) {
+        const td = performance.now() / 1000, s = Math.sin(td * 1.3);
+        if (dance === "stretch") {
+          r.armL.rotation.x = r.armR.rotation.x = -2.9 + s * 0.15;
+          r.armL.rotation.z = 0.25; r.armR.rotation.z = -0.25;
+          r.elbowL.rotation.x = r.elbowR.rotation.x = -0.25;
+          r.torso.rotation.x = -0.12 + s * 0.04; r.head.rotation.x = -0.25;
+        } else {
+          r.armR.rotation.x = -2.5; r.armR.rotation.z = -0.35; r.elbowR.rotation.x = -1.9 + s * 0.25;
+          r.head.rotation.x = 0.25; r.head.rotation.z = s * 0.18;
+        }
+        dance = undefined;
+      }
       if (dance && !moving) {
         const td = performance.now() / 1000;
         const beat = dance === "sway" ? 1.1 : dance === "twist" ? 3.0 : 2.2;

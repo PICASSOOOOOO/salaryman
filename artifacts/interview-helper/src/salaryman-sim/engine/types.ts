@@ -183,6 +183,11 @@ export type Entity = {
   yields?: boolean;
   /** Dancing to a nearby radio (user, Dec 17: "NPCs like music too"): a dance id, or none. */
   groove?: string;
+  /** Late in a long shift: walks tired and now and then stops to stretch (AUTOPILOT 5). */
+  weary?: boolean;
+  /** Until when (ms) a weary worker stands stretching or rubbing their neck. */
+  stretchUntil?: number;
+  stretchKind?: "stretch" | "neck";
   /** A resident's spot beside their bed (where they go to sleep). */
   bedSide?: { x: number; y: number };
   npcWaypoints?: Array<{ x: number; y: number }>;
