@@ -154,7 +154,7 @@ import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermM
 import { TerminalScreen } from "./ui/TerminalScreen";
 import { ArcadeGame } from "./ui/ArcadeGame";
 import { privateRooms, type Rect } from "./data/privacy";
-import { BUST_FINE, DEALER_LINES, DEALER_MIN_YAKUZA, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
+import { BUST_FINE, DEALER_LINES, DEALER_MIN_YAKUZA, dealerAt, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
 import { addEarned, loadSpendEarned, saveSpendEarned, protectedFiat, splitPayment, decidePayout, loadEarned, loadPayouts, loadSettled, requestPayout, saveEarned, saveSettled, unsettled, type EarnedByOrg, type Payout } from "./data/payouts";
 import { PayoutPanel } from "./ui/PayoutPanel";
 import { ARCADE_PLAY_FIAT } from "./data/tower-floors";
@@ -1830,8 +1830,9 @@ function SalarymanSimWorld() {
               else if (target.id.startsWith("dealer-")) {
                 target.pauseTicks = 60 * 15;
                 const y = standingRef.current.yakuza;
-                if (y < DEALER_MIN_YAKUZA) openDialogue("towerlife", { who: "THE PLUG", job: "", line: "Don't know you. Keep walking.", gossip: "Do something for the family first.", portrait: "Yakuza" });
-                else { sfx.click(); flash(DEALER_LINES[Math.floor(Date.now() / 9000) % DEALER_LINES.length].toUpperCase()); setPanel({ type: "shop", title: "THE PLUG · CASH ONLY", shop: "Black Market" }); }
+                const dl = dealerAt(target.id, new Date());
+                if (y < DEALER_MIN_YAKUZA) openDialogue("towerlife", { who: dl.name, job: "THE PLUG", line: "Don't know you. Keep walking.", gossip: "Do something for the family first.", portrait: "Yakuza" });
+                else { sfx.click(); flash(`${dl.name}: ${(Math.floor(Date.now() / 9000) % 2 ? dl.line : DEALER_LINES[Math.floor(Date.now() / 9000) % DEALER_LINES.length]).toUpperCase()}`); setPanel({ type: "shop", title: `THE PLUG · ${dl.name} · CASH ONLY`, shop: "Black Market" }); }
               }
               else if (target.id.startsWith("yakuza-guard-")) {
                 target.pauseTicks = 60 * 10;
@@ -3040,13 +3041,15 @@ function SalarymanSimWorld() {
       if (!w) return;
       const out = floorId === FAMILY_FLOOR || dealerOut(new Date().getHours());
       for (const sp of spots) {
-        const has = w.entities.has(sp.id);
+        const has = w.entities.get(sp.id);
         if (!out) { if (has) w.entities.delete(sp.id); continue; }
-        if (has) continue;
+        const who = dealerAt(sp.id, new Date());
+        if (has && has.displayName === who.name) continue;
+        if (has) w.entities.delete(sp.id);
         let at: { x: number; y: number } | null = null;
         for (let r = 0; r <= 4 && !at; r++) for (let dx = -r; dx <= r && !at; dx++) for (let dy = -r; dy <= r && !at; dy++) if (isWorldWalkable(w, sp.x + dx, sp.y + dy)) at = { x: sp.x + dx, y: sp.y + dy };
         if (!at) continue;
-        w.entities.set(sp.id, createNpc(sp.id, "The Plug", "visitor", at.x, at.y, [at]));
+        w.entities.set(sp.id, createNpc(sp.id, dealerAt(sp.id, new Date()).name, "visitor", at.x, at.y, [at]));
       }
     };
     place();

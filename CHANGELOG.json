@@ -5155,5 +5155,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v65.4",
+    "date": "2026-12-18",
+    "commitHash": "c7bd784250539f83899006b4e08bd14fed90a970",
+    "changes": [
+      "Sim: detention grows a minute per offense on record, five at most"
+    ]
   }
 ]

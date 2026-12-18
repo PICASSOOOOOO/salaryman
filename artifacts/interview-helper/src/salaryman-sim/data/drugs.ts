@@ -32,3 +32,20 @@ export const DEALER_LINES = ["Keep your voice down.", "Cash. Only cash.", "You d
 
 /** busts: a drug held in hand within 3 tiles of security is taken and fined (at market price), once per 10 minutes */
 export const BUST_FINE = 500;
+
+/** the dealers by name (working names, renamable): each works set spots and hours, the same for every player */
+export type Dealer = { name: string; line: string; temper: string };
+export const DEALERS: Dealer[] = [
+  { name: "ROOK", line: "Make it quick. I don't stand still long.", temper: "stern" },
+  { name: "VESPER", line: "You look like you need something to get through the night.", temper: "warm" },
+  { name: "TALLY", line: "Everything's counted. Don't make me count you.", temper: "blunt" },
+  { name: "MOTH", line: "Lights draw people. I stay out of them.", temper: "shy" },
+];
+/** who works a spot now: the family's table has a day and a night dealer; the lobby's two corners rotate night by night */
+export function dealerAt(spot: string, at: Date): Dealer {
+  const h = at.getHours();
+  if (spot === "dealer-09") return DEALERS[h >= 4 && h < 20 ? 0 : 2];
+  const night = Math.floor((at.getTime() - (h < 4 ? 86_400_000 : 0)) / 86_400_000);
+  const pair = night % 2 === 0 ? [1, 3] : [3, 1];
+  return DEALERS[spot === "dealer-01w" ? pair[0] : pair[1]];
+}
