@@ -4554,5 +4554,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v57.9",
+    "date": "2026-12-18",
+    "commitHash": "955f80b0664e5560f04bd738587239c2da84766c",
+    "changes": [
+      "SALARYMAN: natural shop openers by hour, varied crew lines, builders talk"
+    ]
   }
 ]

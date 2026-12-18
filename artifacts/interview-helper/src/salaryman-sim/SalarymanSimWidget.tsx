@@ -3806,6 +3806,17 @@ function SalarymanSimWorld() {
   const handleTapToWalk = useCallback((destination: LobbyPoint) => {
     const c = customizeRef.current;
     if (c?.tool) { if (c.tool === "remove") removeAt(destination.x, destination.y); else placeAt(c.tool, destination.x, destination.y); return; }
+    // tap a person (one-hand play): walk over and talk, like T
+    const w = worldRef.current; const me = w?.entities.get(PLAYER_ID);
+    if (w && me && !panelRef.current) {
+      let best: { id: string; d: number } | null = null;
+      for (const e of w.entities.values()) {
+        if (e.kind !== "npc" || e.dead || (e.downTicks ?? 0) > 0 || e.hostileTo === PLAYER_ID) continue;
+        const d = Math.hypot(e.x - destination.x, e.y - destination.y);
+        if (d <= 1.2 && Math.hypot(e.x - me.x, e.y - me.y) <= 12 && (!best || d < best.d)) best = { id: e.id, d };
+      }
+      if (best) { talkToRef.current = { id: best.id, until: Date.now() + 8000 }; pathRef.current = []; return; }
+    }
     tapToWalk(destination);
   }, [tapToWalk, placeAt, removeAt]);
   const player = snapshot?.player;
