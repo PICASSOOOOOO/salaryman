@@ -4333,9 +4333,9 @@
   {
     "version": "v55.1",
     "date": "2026-12-18",
-    "commitHash": "c1665a36ec92bf52a658d4d170f5b8584605cbc6",
+    "commitHash": "fd0763b6d8f331d1135e479d5c3c9028b9e51c14",
     "changes": [
-      "New Feedback page, linked from the legal pages: tell us if you use salaryman and what to fix"
+      "Performance and stability improvements"
     ]
   }
 ]

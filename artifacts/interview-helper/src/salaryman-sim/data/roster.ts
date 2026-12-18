@@ -106,7 +106,7 @@ const ACC_COLOR = ["#26407a", "#f0b020", "#9ad8ff", "#c8c8d0", "#d86a4a"];
 /** A uniform colour per kind of post, so you can tell a guard from a clerk by the clothes. */
 const UNIFORM: Record<Unit["kind"], string> = { shop: "#7a3a8a", service: "#1a8d98", office: "#3e5068", department: "#e0782a", crew: "#e0782a", lobby: "#3558a8" };
 
-function faceFor(id: string, u: Unit, rank: Rank): PortraitSpec {
+export function faceFor(id: string, u: Unit, rank: Rank): PortraitSpec {
   // hats belong to crews (hard hats) and the lobby (caps); shops and services go bareheaded, some in glasses
   const accessory = u.kind === "department" || u.kind === "crew" ? (unit(`${id}:acc`) < 0.5 ? "hardhat" : "none")
     : u.kind === "lobby" ? pick(ACCS.filter((a) => a !== "hardhat"), `${id}:acc`)
@@ -131,7 +131,7 @@ function faceFor(id: string, u: Unit, rank: Rank): PortraitSpec {
 
 // ---------- names, personality, backstory ----------
 export const GIVEN = ["Noor", "Teo", "Ada", "Jun", "Lena", "Omar", "Priya", "Mateo", "Sana", "Kofi", "Ines", "Rafa", "Mira", "Dax", "Yuki", "Bao", "Selin", "Idris", "Wren", "Tomas", "Hana", "Lior", "Zola", "Emeka", "Petra", "Ravi", "Sol", "Anika", "Cruz", "Dara", "Elio", "Fenna", "Gus", "Hugo", "Isla", "Jovan", "Kemi", "Luca", "Mabel", "Nico", "Odile", "Pavel", "Quinn", "Rosa", "Sven", "Tala", "Uma", "Viet", "Willa", "Xavi", "Yara", "Zane"];
-const FAMILY = ["Vale", "Ruiz", "Okoye", "Lindqvist", "Tran", "Haddad", "Moreau", "Silva", "Ito", "Brandt", "Kaur", "Novak", "Adeyemi", "Fischer", "Castillo", "Nguyen", "Park", "Rossi", "Sato", "Mbeki", "Duarte", "Kovacs", "Aydin", "Larsen", "Bello", "Chen", "Dube", "Ebert", "Farah", "Greco", "Hale", "Iyer", "Jansen", "Khan", "Lopes", "Mori", "Nasser", "Orlov", "Pham", "Quist"];
+export const FAMILY = ["Vale", "Ruiz", "Okoye", "Lindqvist", "Tran", "Haddad", "Moreau", "Silva", "Ito", "Brandt", "Kaur", "Novak", "Adeyemi", "Fischer", "Castillo", "Nguyen", "Park", "Rossi", "Sato", "Mbeki", "Duarte", "Kovacs", "Aydin", "Larsen", "Bello", "Chen", "Dube", "Ebert", "Farah", "Greco", "Hale", "Iyer", "Jansen", "Khan", "Lopes", "Mori", "Nasser", "Orlov", "Pham", "Quist"];
 const TRAITS = ["patient", "blunt", "curious", "superstitious", "frugal", "vain", "loyal", "restless", "gossipy", "meticulous", "dreamy", "competitive", "kind", "suspicious", "playful", "stubborn", "nostalgic", "ambitious", "shy", "generous", "sarcastic", "orderly", "reckless", "wry"];
 const TEMPERS: Personality["temper"][] = ["calm", "warm", "brisk", "dry", "anxious", "stern"];
 const MOOD_OF: Record<Personality["temper"], Personality["voiceMood"]> = { calm: "neutral", warm: "happy", brisk: "neutral", dry: "tired", anxious: "stressed", stern: "angry" };
@@ -149,7 +149,7 @@ function uniqueName(id: string): string {
   throw new Error("out of names");
 }
 
-function personalityFor(id: string): Personality {
+export function personalityFor(id: string): Personality {
   const pool = [...TRAITS];
   const t: string[] = [];
   for (let i = 0; i < 3; i++) t.push(pool.splice(Math.floor(unit(`${id}:t${i}`) * pool.length), 1)[0]);

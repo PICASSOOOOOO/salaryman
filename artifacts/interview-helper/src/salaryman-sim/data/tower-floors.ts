@@ -101,7 +101,7 @@ export const PLATE = {
 } as const;
 
 // 11 and 12 are the first residential floors (homes are zoned from floor 11 up)
-export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07", "11", "12", "13", "14"] as const;
+export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07", "11", "12", "13", "14", "15", "16", "17"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
 
 /**
@@ -486,7 +486,7 @@ export function wallFixtures(floorId: string, edges: readonly number[]): { props
 /** A home on a residential floor: who lives there and where their sofa and the room's middle are. */
 export type HomeSuite = { householdId: string; slotId: string; rect: { x0: number; y0: number; x1: number; y1: number }; spots: Array<{ x: number; y: number }> };
 
-const LIVING_LABELS: Record<string, string> = { "11": "Apartments", "12": "Apartments", "13": "Hotel", "14": "Hostel" };
+const LIVING_LABELS: Record<string, string> = { "11": "Apartments", "12": "Apartments", "13": "Hotel", "14": "Hostel", "15": "Residences", "16": "Residences", "17": "Residences" };
 /** A floor's name: from the tower data, or what the residential floors are used for. */
 export const floorLabel = (floorId: string) => floorId === "B1" ? "The Dock" : SHADOW_TOWER.floors.find((f) => f.id === floorId)?.label ?? LIVING_LABELS[floorId] ?? `Floor ${Number(floorId)}`;
 

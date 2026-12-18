@@ -13,8 +13,8 @@ export const CATALOG: readonly CatalogItem[] = [
   // office walls are thin partitions (user, Dec 18: "walls shouldn't be that thick"), one for each direction
   { type: "wall", label: "WALL", priceFiat: 40, kind: "office-wall", sprite: "office-wall-h", solid: true },
   { type: "wallv", label: "WALL", priceFiat: 40, kind: "office-wall", sprite: "office-wall-v", solid: true },
-  { type: "door", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "slidedoor-h", solid: true, interaction: "door", open: false },
-  { type: "doorv", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "slidedoor-v", solid: true, interaction: "door", open: false },
+  { type: "door", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "slidedoor-h", solid: true, interaction: "door", open: false, auto: true },
+  { type: "doorv", label: "DOOR", priceFiat: 90, kind: "glass-door", sprite: "slidedoor-v", solid: true, interaction: "door", open: false, auto: true },
   // furniture and electronics at the shops' own prices (HAUS NOIR, VOLTAGE ALLEY): no cheaper way round the shops
   { type: "desk", label: "DESK", priceFiat: 900, kind: "desk", sprite: "desk", solid: true },
   // gear (user, Dec 18: "equipment, optional gear: water cooler, ATM, VEND KING, terminals for each desk, safes, lockers,

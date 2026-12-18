@@ -4,6 +4,7 @@
  * city trades with the tower too (shipping, ads, collections, bank spread); that is an assumption to tune.
  * Everything here is deterministic from the day number, so it can be rebuilt, tested and audited.
  */
+import { PATRON_COUNT, patronDaySpend } from "./patrons";
 import { SHADOW_TOWER } from "./shadow-tower";
 import { ROSTER } from "./roster";
 import { dailyWage, towerBooks } from "./lives";
@@ -67,11 +68,18 @@ export const OPERATING_COSTS_FIAT = 4_200;
 /** Pablo Corp's share of resident spending: the services it owns (clinic, bank, school, radio...). */
 const SERVICE_SHARE = 0.3;
 export const TARGET_MARGIN = 0.1;
+/** Pablo Corp owns the land (user, Dec 18): on top of the fixed rent it takes a cut of every till the patrons fill. */
+export const TURNOVER_RENT = 0.12;
+/** Banco Ombra's fees (user, Dec 18: "banks also need to charge fees"): a cash machine withdrawal, a loan's set-up fee. */
+export const ATM_FEE = 3;
+export const LOAN_FEE = 0.02;
+/** What the tower's people pay the bank in fees on an ordinary day, per person (machine fees, account fees, card fees). */
+const FEES_PER_PERSON = 1.6;
 
 export type Books = {
   day: number;
   priceIndex: number;
-  revenue: { residentialRent: number; commercialRent: number; services: number; outsideTrade: number };
+  revenue: { residentialRent: number; commercialRent: number; services: number; patrons: number; bankFees: number; outsideTrade: number };
   costs: { wages: number; operating: number };
   totalRevenue: number;
   totalCosts: number;
@@ -88,13 +96,17 @@ export function pabloBooks(day: number, rentFactor = 1): Books {
   const commercialRent = commercialRentBase() * idx * rentFactor;
   const services = b.spentInShops * SERVICE_SHARE * idx;
   const outsideTrade = OUTSIDE_TRADE_FIAT * idx;
+  // patrons: Pablo Corp's own services take their share of what patrons spend, and the land takes a cut of the rest
+  const spend = patronDaySpend() * idx;
+  const patrons = spend * SERVICE_SHARE + spend * (1 - SERVICE_SHARE) * TURNOVER_RENT;
+  const bankFees = (ROSTER.length + PATRON_COUNT) * FEES_PER_PERSON * idx;
   const wages = b.paidByPabloCorp * idx;
   const operating = OPERATING_COSTS_FIAT * idx;
-  const totalRevenue = residentialRent + commercialRent + services + outsideTrade;
+  const totalRevenue = residentialRent + commercialRent + services + patrons + bankFees + outsideTrade;
   const totalCosts = wages + operating;
   const net = totalRevenue - totalCosts;
   const r = (x: number) => Math.round(x);
-  return { day, priceIndex: idx, revenue: { residentialRent: r(residentialRent), commercialRent: r(commercialRent), services: r(services), outsideTrade: r(outsideTrade) }, costs: { wages: r(wages), operating: r(operating) }, totalRevenue: r(totalRevenue), totalCosts: r(totalCosts), netProfit: r(net), margin: totalRevenue ? net / totalRevenue : 0 };
+  return { day, priceIndex: idx, revenue: { residentialRent: r(residentialRent), commercialRent: r(commercialRent), services: r(services), patrons: r(patrons), bankFees: r(bankFees), outsideTrade: r(outsideTrade) }, costs: { wages: r(wages), operating: r(operating) }, totalRevenue: r(totalRevenue), totalCosts: r(totalCosts), netProfit: r(net), margin: totalRevenue ? net / totalRevenue : 0 };
 }
 /** The smallest rent factor that books the target margin, kept within what residents can afford (1.0 to 1.25). Null means the plan cannot balance without cutting wages. */
 export function balancedRentFactor(day: number): number | null {

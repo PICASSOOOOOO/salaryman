@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { gearPlan, refundOf, RETURN_FEE, type PlanOrder, PLANS, planById, planPieces, planQuote, suiteFrame, type PlanId, type PlanJob, type PlanOptions, type SuiteTemplate } from "../data/suite-plans";
+import { freeInSuite, gearPlan, jobEnds, whereInSuite, refundOf, RETURN_FEE, type PlanOrder, PLANS, planById, planPieces, planQuote, suiteFrame, type PlanId, type PlanJob, type PlanOptions, type SuiteTemplate } from "../data/suite-plans";
 import { AsciiFrame } from "./AsciiFrame";
 import type { SuiteCard } from "../data/shared-suites";
 import { catalogItem } from "../data/build";
@@ -13,9 +13,11 @@ export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, busines
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
   card?: SuiteCard; onCard: (c: SuiteCard) => void;
-  onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ type: string; x: number; y: number }>; onPlaceGear: () => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
+  onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ type: string; x: number; y: number }>; onPlaceGear: (place?: Array<{ type: string; x: number; y: number }>) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
   onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onHand: () => void; onClose: () => void;
 }) {
+  const [moves, setMoves] = useState<Record<number, { x: number; y: number }>>({});
+  const [moving, setMoving] = useState<number | null>(null);
   const amber = "#ffb347";
   const btn = "block w-full px-2 py-1.5 text-left text-[11px] tracking-[0.1em]";
   const dark = { background: "#05060a", color: amber, border: "1px solid #6b5433" };
@@ -32,11 +34,13 @@ export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, busines
           {building ? (
             <div className="space-y-1 text-[11px]" data-testid="text-build-progress">
               <p>B1 CONSTRUCTION IS BUILDING {planById(job.planId)?.name}</p>
-              <p className="text-[#e8cfa0]">{job.done} / {job.pieces.length} PIECES UP · DONE IN {hhmm(job.endsAt - now)}</p>
+              <p className="text-[#e8cfa0]">{job.done} / {job.pieces.length} PIECES UP · DONE IN {hhmm(jobEnds(job) - now)}</p>
               <div className="h-1.5 w-full" style={{ background: "#2a1d08" }}><div className="h-full" style={{ width: `${(job.done / Math.max(1, job.pieces.length)) * 100}%`, background: amber }} /></div>
               <button type="button" className={btn} style={dark} data-testid="button-build-cancel" onClick={onCancelBuild}>STOP THE CREW · KEEP WHAT IS UP</button>
+              <p className="pt-1 text-[10px] text-[#a8864f]">CHANGE YOUR MIND? PICK ANOTHER LAYOUT; WHAT IS UP GOES BACK TO THE WAREHOUSE.</p>
             </div>
-          ) : <PlanPicker slotId={slotId} warehouse={warehouse} onBuild={onBuild} onPullTeam={onPullTeam} />}
+          ) : null}
+          <PlanPicker slotId={slotId} warehouse={warehouse} onBuild={onBuild} onPullTeam={onPullTeam} />
           {order && (
             <button type="button" className={btn} style={dark} data-testid="button-return-layout" onClick={onReturn}>
               RETURN {planById(order.planId)?.name} · ƒ{refundOf(order).toLocaleString()} BACK
@@ -48,16 +52,24 @@ export function SuiteSettings({ slotId, suiteLabel, warehouse, job, now, busines
           <div className={head}>YOUR GEAR · B1 WAREHOUSE</div>
           {(() => {
             const waiting = Object.entries(warehouse).filter(([, n]) => (n ?? 0) > 0);
-            const g = gearPlan(slotId, built, warehouse);
+            const g0 = gearPlan(slotId, built, warehouse);
+            const g = { ...g0, place: g0.place.map((p, i) => ({ ...p, ...(moves[i] ?? {}) })) };
             return (
               <div className="space-y-1" data-testid="section-gear">
                 {waiting.length ? <p className="text-[11px] text-[#e8cfa0]">{waiting.map(([t, n]) => `${(catalogItem(t)?.label ?? t.toUpperCase())} ×${n}`).join(" · ")}</p>
                   : <p className="text-[10px] text-[#a8864f]">NOTHING WAITING. BUY GEAR AT HAUS NOIR (FURNITURE, CLOSETS, LOCKERS, COOLERS), VOLTAGE ALLEY (TERMINALS, TVS, VEND KING, CASH MACHINES), WEFT & WARP (RUGS) OR IRONCLAD TOOLWORKS (SAFES); IT SHIPS TO THE B1 WAREHOUSE AND WAITS FOR YOU HERE.</p>}
                 {(g.place.length > 0 || g.upgrade.length > 0) && (
                   <>
-                    <AsciiPlan slotId={slotId} pieces={[...built.filter((b) => !g.upgrade.some((u) => u.x === b.x && u.y === b.y))]} extra={[...g.place, ...g.upgrade.map((u) => ({ type: "deskterm", ...u }))]} />
-                    <p className="text-[10px] text-[#5ae8ff]">OUTLINED: WHERE THE CREW PUTS IT{g.leftover > 0 ? ` · ${g.leftover} STAY IN THE WAREHOUSE (NO ROOM)` : ""}</p>
-                    <button type="button" className={btn} style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-place-gear" onClick={onPlaceGear}>PLACE MY GEAR</button>
+                    <AsciiPlan slotId={slotId} pieces={[...built.filter((b) => !g.upgrade.some((u) => u.x === b.x && u.y === b.y))]} extra={[...g.place, ...g.upgrade.map((u) => ({ type: "deskterm", ...u }))]} selected={moving ?? undefined}
+                      onTile={moving === null ? undefined : (x, y) => { if (!freeInSuite(slotId, [...built, ...g.place.filter((_, i) => i !== moving)], x, y)) return; setMoves((m) => ({ ...m, [moving]: { x, y } })); setMoving(null); }} />
+                    {g.place.map((p, i) => (
+                      <button key={i} type="button" className="flex w-full items-center gap-2 px-2 py-1 text-left text-[11px]" style={{ background: moving === i ? "#0c2a30" : "#05060a", color: "#5ae8ff", border: "1px solid #1d4a52" }} data-testid={`gear-row-${i}`} onClick={() => setMoving(moving === i ? null : i)}>
+                        <span className="w-4">{i + 1}</span><span>{(catalogItem(p.type)?.label ?? p.type).toUpperCase()}</span><span className="ml-auto text-[10px] text-[#a8864f]">{moving === i ? "TAP A SPOT IN THE PICTURE" : `${whereInSuite(slotId, built, p)} · MOVE`}</span>
+                      </button>
+                    ))}
+                    {g.upgrade.length > 0 && <p className="text-[10px] text-[#5ae8ff]">{g.upgrade.length} TERMINAL{g.upgrade.length > 1 ? "S" : ""} GO ON YOUR DESKS</p>}
+                    <p className="text-[10px] text-[#a8864f]">NUMBERED: WHERE THE CREW PUTS EACH PIECE. RADIOS AND TVS GO BESIDE A SOFA, TABLE OR DESK. TAP A ROW, THEN A SPOT, TO MOVE IT.{g.leftover > 0 ? ` ${g.leftover} STAY IN THE WAREHOUSE (NO ROOM).` : ""}</p>
+                    <button type="button" className={btn} style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-place-gear" onClick={() => { onPlaceGear(g.place); setMoves({}); setMoving(null); }}>PLACE MY GEAR</button>
                   </>
                 )}
               </div>
@@ -130,17 +142,23 @@ const PIECE_COLOR: Record<string, string> = {
   rug: "#8a1e2a", rugsm: "#a0442a", lamp: "#ffe27a", cooler: "#5ad6ff", plant: "#5fd068", radio: "#c77dff", tv: "#6ab8ff", atm: "#ffd700", vending: "#ff5f5f", safe: "#9aa4b0", locker: "#6aa8c0", closet: "#a8784a",
 };
 /** A small drawing of the suite from above, the door marked; `extra` pieces glow (where the crew will put new gear). */
-export function AsciiPlan({ slotId, pieces, extra = [], small }: { slotId: string; pieces: ReadonlyArray<{ type: string; x: number; y: number }>; extra?: ReadonlyArray<{ type: string; x: number; y: number }>; small?: boolean }) {
+export function AsciiPlan({ slotId, pieces, extra = [], small, selected, onTile }: { slotId: string; pieces: ReadonlyArray<{ type: string; x: number; y: number }>; extra?: ReadonlyArray<{ type: string; x: number; y: number }>; small?: boolean; selected?: number; onTile?: (x: number, y: number) => void }) {
   const f = suiteFrame(slotId);
   if (!f) return null;
   const { rect } = f;
   const w = rect.x1 - rect.x0 + 1, h = rect.y1 - rect.y0 + 1;
   const door = f.at(f.aisle, -1);
   return (
-    <svg viewBox={`-1 -1 ${w + 2} ${h + 2}`} className="w-full" style={{ maxHeight: small ? 64 : 240, background: "#07080c" }} data-testid="plan-picture">
+    <svg viewBox={`-1 -1 ${w + 2} ${h + 2}`} className="w-full" style={{ maxHeight: small ? 64 : 240, background: "#07080c", cursor: onTile ? "crosshair" : undefined }} data-testid="plan-picture"
+      onClick={onTile ? (e) => { const svg = e.currentTarget; const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const m = svg.getScreenCTM(); if (!m) return; const q = pt.matrixTransform(m.inverse()); onTile(rect.x0 + Math.floor(q.x), rect.y0 + Math.floor(q.y)); } : undefined}>
       <rect x={-0.5} y={-0.5} width={w + 1} height={h + 1} fill="#0d0f14" stroke="#6b5433" strokeWidth={0.5} />
       {pieces.map((p, i) => <rect key={`p${i}`} x={p.x - rect.x0 + 0.08} y={p.y - rect.y0 + 0.08} width={0.84} height={0.84} fill={PIECE_COLOR[p.type] ?? "#888"} />)}
-      {extra.map((p, i) => <rect key={`e${i}`} x={p.x - rect.x0 - 0.05} y={p.y - rect.y0 - 0.05} width={1.1} height={1.1} fill={PIECE_COLOR[p.type] ?? "#5ae8ff"} stroke="#5ae8ff" strokeWidth={0.25} />)}
+      {extra.map((p, i) => (
+        <g key={`e${i}`}>
+          <rect x={p.x - rect.x0 - 0.05} y={p.y - rect.y0 - 0.05} width={1.1} height={1.1} fill={PIECE_COLOR[p.type] ?? "#5ae8ff"} stroke={selected === i ? "#ffffff" : "#5ae8ff"} strokeWidth={selected === i ? 0.4 : 0.25} />
+          {!small && <text x={p.x - rect.x0 + 0.5} y={p.y - rect.y0 - 0.45} fontSize={1.6} textAnchor="middle" fill="#5ae8ff" fontFamily="monospace">{i + 1}</text>}
+        </g>
+      ))}
       <rect x={door.x - rect.x0 - 1} y={door.y - rect.y0} width={3} height={1} fill="#35ff6a" opacity={0.8} />
     </svg>
   );
@@ -170,7 +188,7 @@ function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string
           {PLANS.map((p) => (
             <button key={p.id} type="button" className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-[11px]" style={{ background: p.id === pick ? "#2a1d08" : "#05060a", color: amber }} data-testid={`option-plan-${p.id}`} onClick={() => { setPick(p.id); setOpen(false); }}>
               <span className="w-28 shrink-0"><PlanPicture slotId={slotId} plan={p.id} opts={opts} small /></span>
-              <span>{p.name}<span className="block text-[10px] text-[#a8864f]">ƒ{planQuote(slotId, p.id, warehouse, opts).total.toLocaleString()} · {planQuote(slotId, p.id, warehouse, opts).hours}H</span></span>
+              <span>{p.name}<span className="block text-[10px] text-[#a8864f]">ƒ{planQuote(slotId, p.id, warehouse, opts).total.toLocaleString()} · {planQuote(slotId, p.id, warehouse, opts).minutes} MIN</span></span>
             </button>
           ))}
         </div>
@@ -190,7 +208,7 @@ function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string
         </div>
       )}
       <div className="flex items-center justify-between text-[11px] text-[#e8cfa0]">
-        <span>ƒ{q.total.toLocaleString()} · ABOUT {q.hours}H · {q.pieces.length} PIECES</span>
+        <span>ƒ{q.total.toLocaleString()} · ABOUT {q.minutes} MIN · {q.pieces.length} PIECES</span>
       </div>
       <button type="button" className="block w-full px-2 py-1.5 text-center text-[11px] tracking-[0.15em]" style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-build-plan" onClick={() => onBuild(pick, opts)}>BUILD THIS PLAN</button>
     </div>
