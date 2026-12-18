@@ -148,6 +148,11 @@ export const asciiShader = {
         float lN = dot(texture2D(tScene, cuv + vec2(o.x, 0.0)).rgb + texture2D(tScene, cuv + vec2(0.0, o.y)).rgb, vec3(0.1495, 0.2935, 0.057));
         float detail = abs(l - lN);
         float tt = t > 0.0 ? 0.35 + pow(t, 0.9) * 0.6 + detail * 1.5 + rim * 0.25 : 0.0;
+        // true ASCII shapes (AUTOPILOT 2): like a hand-drawn ASCII sprite, a thing's edge is drawn in its densest letters
+        // and its flat inside a step lighter, so a desk, a wall or a person reads by its outline first. No straight
+        // outline characters (user, Dec 17): the edge is the same letters, only heavier.
+        float plain = (1.0 - smoothstep(0.02, 0.07, detail)) * (1.0 - smoothstep(0.05, 0.3, rim));
+        tt = tt > 0.0 ? tt * (1.0 - plain * 0.16) + smoothstep(0.2, 0.8, rim) * 0.12 : 0.0;
         gi = floor(clamp(tt, 0.0, 0.999) * nRamp);
         col = c * (2.1 + rim * 0.9) + 0.03;
       }

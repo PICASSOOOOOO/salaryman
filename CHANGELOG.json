@@ -4570,5 +4570,13 @@
     "changes": [
       "SALARYMAN: tap a person to walk over and talk"
     ]
+  },
+  {
+    "version": "v58.1",
+    "date": "2026-12-18",
+    "commitHash": "8ae7a2c4751867212337c53d450d3ab3259c1e42",
+    "changes": [
+      "SALARYMAN: assistants sit at their own desks, office rooms first"
+    ]
   }
 ]
