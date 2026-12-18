@@ -122,9 +122,9 @@ import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, B
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
-import { SAY_RANGE, sayOver, sendSay } from "./data/speech";
+import { SAY_RANGE, sayOver, sendSay, speechFor } from "./data/speech";
 import { ChatBox } from "./ui/ChatBox";
-import { VoiceNearby } from "./data/voice";
+import { TALKING, VoiceNearby } from "./data/voice";
 import { holdSuite, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
@@ -2729,6 +2729,19 @@ function SalarymanSimWorld() {
     window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", talkStop);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", talkStop); };
   }, [talkStart, talkStop]);
+  // a pulsing mic over whoever is talking to you (a transcript bubble wins when there is one)
+  useEffect(() => {
+    let beat = false;
+    const t = window.setInterval(() => {
+      voiceRef.current?.meter();
+      beat = !beat;
+      for (const id of TALKING) {
+        const cur = speechFor(`remote-${id}`);
+        if (!cur || cur.startsWith("🎙")) sayOver(`remote-${id}`, beat ? "🎙 ))" : "🎙 )", 500);
+      }
+    }, 250);
+    return () => window.clearInterval(t);
+  }, []);
   // a new floor means new people: hang up on the old one
   useEffect(() => () => { voiceRef.current?.close(); voiceRef.current = null; }, [floorId]);
   // the city's live stream: purchases, floor items and suites, the moment they change
@@ -2743,6 +2756,7 @@ function SalarymanSimWorld() {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!me || e.floor !== floorIdRef.current.replace(/^floor-/, "") || Math.hypot(e.x - me.x, e.y - me.y) > SAY_RANGE) return;
       sayOver(`remote-${e.from}`, e.text);
+      murmur(e.text, voiceFor(e.from), moodFor("neutral"));
       setChatLog((l) => [...l.slice(-30), { name: e.name, text: e.text }]);
     }
     else if (e.type === "signal") {

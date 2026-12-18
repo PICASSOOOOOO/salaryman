@@ -7,12 +7,16 @@ export const VOICE_RANGE = 20;
 export const voiceGain = (d: number): number => (d >= VOICE_RANGE ? 0 : d <= 3 ? 1 : 1 - (d - 3) / (VOICE_RANGE - 3));
 
 type Signal = { kind: "offer" | "answer"; sdp: string } | { kind: "ice"; candidate: RTCIceCandidateInit } | { kind: "bye" };
-type Peer = { pc: RTCPeerConnection; audio: HTMLAudioElement; sender?: RTCRtpSender };
+type Peer = { pc: RTCPeerConnection; audio: HTMLAudioElement; sender?: RTCRtpSender; meter?: AnalyserNode };
+/** Who is talking right now (their opaque ids): the scene puts a pulsing mic over them. */
+export const TALKING = new Set<string>();
+let meterCtx: AudioContext | null = null;
 const base = () => (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
 const ICE: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
 
 export class VoiceNearby {
   private peers = new Map<string, Peer>();
+  private loud = new Map<string, number>();
   private mic: MediaStream | null = null;
   private talking = false;
   private rec: { stop: () => void } | null = null;
@@ -34,7 +38,19 @@ export class VoiceNearby {
     const pc = new RTCPeerConnection({ iceServers: ICE });
     const audio = new Audio();
     audio.autoplay = true;
-    pc.ontrack = (e) => { audio.srcObject = e.streams[0] ?? new MediaStream([e.track]); void audio.play().catch(() => undefined); };
+    pc.ontrack = (e) => {
+      const stream = e.streams[0] ?? new MediaStream([e.track]);
+      audio.srcObject = stream;
+      void audio.play().catch(() => undefined);
+      // a quiet meter on the incoming voice, only to know when they are speaking
+      try {
+        meterCtx ??= new AudioContext();
+        const an = meterCtx.createAnalyser();
+        an.fftSize = 256;
+        meterCtx.createMediaStreamSource(stream).connect(an);
+        const pp = this.peers.get(id); if (pp) pp.meter = an;
+      } catch { /* no meter: voice still plays */ }
+    };
     pc.onicecandidate = (e) => { if (e.candidate) void this.send(id, { kind: "ice", candidate: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") this.drop(id); };
     p = { pc, audio };
@@ -48,6 +64,21 @@ export class VoiceNearby {
     try { p.pc.close(); } catch { /* closed */ }
     p.audio.srcObject = null;
     this.peers.delete(id);
+    TALKING.delete(id);
+  }
+
+  /** Reads each incoming voice's level; anyone above a whisper counts as talking. */
+  meter(): void {
+    const buf = new Uint8Array(128);
+    for (const [id, p] of this.peers) {
+      if (!p.meter) continue;
+      p.meter.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) sum += (v - 128) * (v - 128);
+      // a voice counts as talking for a moment after each loud bit, so the mic doesn't flicker between words
+      if (Math.sqrt(sum / buf.length) > 3) this.loud.set(id, Date.now());
+      if (Date.now() - (this.loud.get(id) ?? 0) < 700) TALKING.add(id); else TALKING.delete(id);
+    }
   }
 
   /** A handshake message from another player (comes in on the city stream). */

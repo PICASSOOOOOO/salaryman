@@ -4642,5 +4642,13 @@
     "changes": [
       "SALARYMAN: proximity text chat with speech bubbles over heads"
     ]
+  },
+  {
+    "version": "v59.0",
+    "date": "2026-12-18",
+    "commitHash": "2ba877ab141edfa30a6fec3bbc0417b2271c8aaf",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
