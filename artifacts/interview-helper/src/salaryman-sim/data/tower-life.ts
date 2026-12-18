@@ -123,7 +123,7 @@ export function floorLife(shopIds: readonly string[], now: Date, roster: readonl
   }
   couriers(hour, minute, roster).forEach((n, i) => add({ kind: "courier", person: n, stops: courierStops(i, hour, shopIds) }));
   for (const n of jobless(hour, roster)) add({ kind: "jobless", person: n, fate: fateOf(n.id) ?? "searching" });
-  for (const n of offDuty(hour, 6, roster, new Set([...shopIds, ...CLOSED_UNITS]))) add({ kind: "offduty", person: n, tired: hash(`${n.id}:tired:${hour}`) < 0.4 });
+  for (const n of offDuty(hour, hour >= 8 && hour < 22 ? 22 : 8, roster, new Set([...shopIds, ...CLOSED_UNITS]))) add({ kind: "offduty", person: n, tired: hash(`${n.id}:tired:${hour}`) < 0.4 });
   return out;
 }
 

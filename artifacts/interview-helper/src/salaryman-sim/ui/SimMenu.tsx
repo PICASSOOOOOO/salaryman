@@ -16,6 +16,8 @@ type Props = {
   onResume: () => void;
   /** Show or hide the tower map (also the M key). */
   onMap: () => void;
+  /** SUITE SETTINGS: opens only while you stand inside your suite */
+  onSuite?: () => void;
   mapOpen: boolean;
   /** The suite the player rents or owns, if any. */
   property?: { label: string; rentPerDay: number } | null;
@@ -29,7 +31,7 @@ const amber = "#ffb347";
 type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
-export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, influence, report, onReport, deals, dealPeople, dealOffers, onOffer, onDeal }: Props & { influence?: { score: number; tier: string; next: number | null; parts: Array<{ label: string; points: number }> }; deals?: Deal[]; dealPeople?: Array<{ id: string; name: string }>; dealOffers?: string[]; onOffer?: (to: string, which: number) => void; onDeal?: (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim") => void; standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
+export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, influence, report, onReport, deals, dealPeople, dealOffers, onOffer, onDeal }: Props & { influence?: { score: number; tier: string; next: number | null; parts: Array<{ label: string; points: number }> }; deals?: Deal[]; dealPeople?: Array<{ id: string; name: string }>; dealOffers?: string[]; onOffer?: (to: string, which: number) => void; onDeal?: (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim") => void; standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
   const [view, setView] = useState<View>("main");
   // asks the server once; only the owner's account gets a report back, so only the owner sees MONEY REPORT
   useEffect(() => { onReport?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -141,6 +143,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, mapOpen, 
               {report && <button type="button" data-testid="button-menu-report" className={btn} style={dark} onClick={() => setView("report")}>{Icon.org}<span>MONEY REPORT</span></button>}
               {deals && <button type="button" data-testid="button-menu-deals" className={btn} style={dark} onClick={() => setView("deals")}>{Icon.org}<span>DEALS{deals.some((d) => !d.mine && d.status === "offered") ? " · NEW OFFER" : ""}</span></button>}
               {standing && <button type="button" data-testid="button-menu-standing" className={btn} style={dark} onClick={() => setView("standing")}>{Icon.org}<span>STANDING</span></button>}
+              {onSuite && <button type="button" data-testid="button-menu-suite" className={btn} style={dark} onClick={onSuite}><span>⚙</span><span>SUITE SETTINGS</span></button>}
               <button type="button" data-testid="button-menu-map" className={btn} style={seg(mapOpen)} onClick={onMap}>{Icon.org}<span>TOWER MAP (M)</span></button>
               <button type="button" data-testid="button-menu-settings" className={btn} style={dark} onClick={() => setView("settings")}>{Icon.gear}<span>SETTINGS</span></button>
               {onUnstick && <button type="button" data-testid="button-menu-unstick" className={btn} style={dark} onClick={onUnstick}>{Icon.play}<span>STUCK? BACK TO THE LOBBY</span></button>}

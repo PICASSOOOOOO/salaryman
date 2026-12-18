@@ -94,13 +94,17 @@ import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
 import { FpsMeter } from "./ui/FpsMeter";
 import { CustomizeBar } from "./ui/CustomizeBar";
+import { SuiteSettings } from "./ui/SuiteSettings";
+import { loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, type Hire, type HireRole } from "./data/hires";
+import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, planById, suiteFrame, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { createNpc, createWorld, invalidateCollision, isWorldWalkable, surfaceAt } from "./engine/world";
 import { floorStyle } from "./data/floor-styles";
-import { lifeSpots, syncHomeLife, syncTowerLife, type LifeSpots } from "./engine/life";
+import { lifeSpots, nearestWalkable, syncHomeLife, syncTowerLife, type LifeSpots } from "./engine/life";
+const hashSeed = (k: string) => { let h = 2166136261; for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619); return ((h >>> 0) % 10000) / 10000; };
 import type { HomeSuite } from "./data/tower-floors";
 import { householdOf } from "./data/households";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
@@ -160,7 +164,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.25 ? "tired" as const : "walk" as const, dance: entity.groove })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: entity.groove })),
     props: [...world.props.values()].map((prop) => ({
       id: prop.id,
       x: prop.x,
@@ -554,6 +558,38 @@ function SalarymanSimWorld() {
       } else {
         reply = { ...reply, action, next: "__check" };
       }
+    }
+    if (reply.action === "hire") {
+      // anyone can be asked to work for you once you hold a suite (user, Dec 18)
+      const n = ROSTER.find((x) => x.id === current.vars.portrait);
+      const hs = hiresRef.current;
+      if (!n) { current.vars = { ...current.vars, offerText: "Me? I'm spoken for. Not my call." }; reply = { ...reply, next: "declined" }; }
+      else if (!leaseRef.current) { current.vars = { ...current.vars, offerText: "Work where? Get yourself a suite first. SHADOW SPACE, in the lobby." }; reply = { ...reply, next: "declined" }; }
+      else if (hs.some((h) => h.rosterId === n.id)) { current.vars = { ...current.vars, offerText: "I already work for you, boss." }; reply = { ...reply, next: "declined" }; }
+      else if (hs.length >= MAX_HIRES) { current.vars = { ...current.vars, offerText: "Your suite is full up. Let someone go first." }; reply = { ...reply, next: "declined" }; }
+      else if (!willJoin(n, hashSeed(`${n.id}:join:${dayOf(Date.now())}`))) { current.vars = { ...current.vars, offerText: `I'm good at ${brandOf(n.unitName).name}. Ask me another day.` }; reply = { ...reply, next: "declined" }; }
+      else {
+        const wage = askingWage(n), role = roleFor(hs);
+        current.vars = { ...current.vars, wage: String(wage), role, offerText: isOutOfWork(n) ? `Yes. Please. I can start today. ${role === "RECEPTIONIST" ? "Front desk? I'll keep your door." : "Whatever you need."} ƒ${wage} a day, 8 to 8.` : `I'd have to walk out on ${brandOf(n.unitName).name}. ƒ${wage} a day and I'm yours, 8 to 8.` };
+      }
+      reply = { ...reply, action: undefined };
+    }
+    if (reply.action === "hire-yes") {
+      const n = ROSTER.find((x) => x.id === current.vars.portrait);
+      const l = leaseRef.current;
+      if (n && l) {
+        const role = (current.vars.role as HireRole) || roleFor(hiresRef.current);
+        setHires((h) => [...h.filter((x) => x.rosterId !== n.id), { rosterId: n.id, name: n.name, role, wage: Number(current.vars.wage) || askingWage(n), slotId: l.slotId, hiredAt: Date.now(), paidThrough: Date.now() }]);
+        const w = worldRef.current; if (w) w.entities.delete(lifeId(n.id));
+        sfx.coin(); flash(`${n.name.toUpperCase()} HIRED · ${role} · SUITE ${l.slotId}`);
+      }
+      reply = { ...reply, action: undefined };
+    }
+    if (reply.action === "fire") {
+      const id = current.vars.portrait;
+      setHires((h) => h.filter((x) => x.rosterId !== id));
+      const w = worldRef.current; if (w) w.entities.delete(`hire:${id}`);
+      reply = { ...reply, action: undefined };
     }
     if (reply.action === "haggle") { haggledRef.current.set(current.vars.shopName ?? "", dayOf(Date.now())); reply = { ...reply, action: undefined }; }
     let next = reply.next;
@@ -1433,6 +1469,11 @@ function SalarymanSimWorld() {
                 const r = thief ? undefined : campPeople(k).find((p) => p.id === target.id);
                 if (!thief) { openDialogue("refugee", { who: (target.displayName ?? "Someone").toUpperCase(), from: (r?.from ?? "from outside").toUpperCase(), rid: target.id, line: REFUGEE_LINES[(k * 3 + Number(target.id.split("-")[2] ?? 0)) % REFUGEE_LINES.length], workline: crewPostRef.current ? `Work? Yes. Anything. Put me with your crew for an hour and I will show you.` : "Work? Who would hire us? You would need a crew post to take anyone on.", workreply: crewPostRef.current ? "Come with me. An hour with my crew." : "I'll find a post and come back." }); }
                 else openDialogue("towerlife", { who: (target.displayName ?? "Someone").toUpperCase(), job: thief ? "WORKS THE CAMPS" : `REFUGEE · ${r?.from.toUpperCase() ?? "FROM OUTSIDE"}`, line: thief ? "Keep walking. Nice shoes, though." : REFUGEE_LINES[(k * 3 + Number(target.id.split("-")[2] ?? 0)) % REFUGEE_LINES.length], gossip: `Pablo's hold on this place: ${pabloHold(care).toLowerCase()}. ${thief ? "Guards can't be everywhere." : "Security walks past us now."}`, portrait: "Visitor" });
+              }
+              else if (target.id.startsWith("hire:")) {
+                const h = hiresRef.current.find((x) => `hire:${x.rosterId}` === target.id);
+                const lines = h?.role === "RECEPTIONIST" ? ["Front desk is covered. Nobody gets past me without an appointment.", "Quiet so far. I'll let you know who comes by.", "I keep the door. You keep the lights on, boss."] : ["Working on it.", "Busy day. Good busy.", "Need anything, I'm right here."];
+                if (h) openDialogue("staff", { who: h.name.toUpperCase(), role: h.role, line: `${lines[new Date().getMinutes() % lines.length]} ƒ${h.wage} a day.`, portrait: h.rosterId });
               }
               else if (isLifeId(target.id)) {
                 // someone on shift, on a break, off duty or on the B1 run: they tell you what they are doing
@@ -2928,6 +2969,126 @@ function SalarymanSimWorld() {
   customizeRef.current = customize;
   useEffect(() => { setCustomize(null); }, [floorId]);
 
+  // people who work for the player (user, Dec 18): the first hire keeps the suite's front desk
+  const [hires, setHires] = useState<Hire[]>(() => loadHires());
+  const hiresRef = useRef(hires);
+  useEffect(() => { hiresRef.current = hires; saveHires(hires); }, [hires]);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const now = Date.now(); const list = hiresRef.current; const l = leaseRef.current; const w = worldRef.current;
+      if (!list.length) return;
+      // payroll: on-shift hours, from the bank then cash; a missed payment and they quit
+      let changed = false; const keep: Hire[] = [];
+      for (const h of list) {
+        const owed = hoursOwed(h, now) * hourlyWage(h);
+        if (!l || l.slotId !== h.slotId) { changed = true; flash(`${h.name.toUpperCase()} LEFT · YOUR SUITE IS GONE`); continue; }
+        if (owed > 0) {
+          const m = moneyRef.current;
+          if (m.bank + m.cash < owed) { changed = true; flash(`${h.name.toUpperCase()} QUIT · UNPAID`); continue; }
+          const fromBank = Math.min(m.bank, owed); setBankFiat((v) => v - fromBank); setCashFiat((v) => v - (owed - fromBank));
+          moneyRef.current = { ...m, bank: m.bank - fromBank, cash: m.cash - (owed - fromBank) };
+          keep.push({ ...h, paidThrough: Math.floor(now / 3_600_000) * 3_600_000 }); changed = true; continue;
+        }
+        keep.push(h);
+      }
+      if (changed) setHires(keep);
+      // on shift in your suite: the receptionist stands at the front desk, the rest work further in
+      if (!w || !l || floorId !== l.slotId.slice(0, 2)) return;
+      const f = suiteFrame(l.slotId);
+      if (!f) return;
+      const side = f.aisle > f.U / 2 ? -1 : 1;
+      keep.forEach((h, i) => {
+        const id = `hire:${h.rosterId}`;
+        const here = onShift(new Date(now).getHours());
+        if (!here) { w.entities.delete(id); return; }
+        if (w.entities.has(id)) return;
+        const spot = h.role === "RECEPTIONIST" ? f.at(f.aisle + 2 * side, 3) : f.at(f.aisle - (2 + i) * side, Math.min(f.D - 2, 5 + i));
+        const s0 = nearestWalkable(w, spot.x, spot.y, 3) ?? spot;
+        const p = createNpc(id, h.name, h.role === "RECEPTIONIST" ? "receptionist" : "visitor", s0.x, s0.y, [s0]);
+        p.lifeSig = `staff:${h.role}`;
+        w.entities.set(id, p);
+      });
+    }, 3000);
+    return () => window.clearInterval(t);
+  }, [floorId, flash]);
+  // SUITE SETTINGS (user, Dec 18): private, from inside the suite; ready-made floor plans a crew builds over hours
+  const [suiteOpen, setSuiteOpen] = useState(false);
+  const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
+  const planJobRef = useRef(planJob);
+  useEffect(() => { planJobRef.current = planJob; saveJob(planJob); }, [planJob]);
+  const [templates, setTemplates] = useState<SuiteTemplate[]>(() => loadTemplates());
+  useEffect(() => { saveTemplates(templates); }, [templates]);
+  const [nowTick, setNowTick] = useState(Date.now());
+  const insideOwnSuite = () => {
+    const l = leaseRef.current; const me = worldRef.current?.entities.get(PLAYER_ID);
+    const sl = l ? slotById(l.slotId) : undefined;
+    if (!sl || !me || sl.floorId !== floorId) return false;
+    const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
+    return me.x >= u.x0 - 1 && me.x <= u.x1 + 1 && me.y >= u.y0 - 1 && me.y <= u.y1 + 1;
+  };
+  const openSuiteSettings = useCallback(() => {
+    if (!insideOwnSuite()) { sfx.deny(); flash("SUITE SETTINGS OPEN ONLY FROM INSIDE YOUR SUITE"); return; }
+    setSuiteOpen(true); setCustomize(null); sfx.click();
+  }, [floorId, flash]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSuiteOpen(false); }, [floorId]);
+  const nextBuiltId = (list: readonly Piece[]) => list.reduce((m, p) => Math.max(m, Number(p.id.replace("built-", "")) || 0), 0) + 1;
+  const startPlan = useCallback((planId: PlanId) => {
+    const l = leaseRef.current; const world = worldRef.current;
+    if (!l || !world) return;
+    const q = planQuote(l.slotId, planId, warehouseRef.current);
+    const m = moneyRef.current;
+    if (m.cash + m.bank < q.total) { sfx.deny(); flash(`NOT ENOUGH ƒ · THE PLAN COSTS ƒ${q.total.toLocaleString()}`); return; }
+    // what stands now goes back to the B1 warehouse; the plan uses stored pieces first
+    let wh = warehouseRef.current;
+    for (const p of builtRef.current) { world.props.delete(p.id); wh = shipIn(wh, p.type); }
+    for (const p of q.pieces) wh = takeOut(wh, p.type) ?? wh;
+    setWarehouse(wh);
+    setBuilt([]);
+    const fromCash = Math.min(m.cash, q.total);
+    setCashFiat((v) => v - fromCash); setBankFiat((v) => v - (q.total - fromCash));
+    const now = Date.now();
+    setLease((x) => (x ? { ...x, planId } : x));
+    setPlanJob(q.pieces.length ? { slotId: l.slotId, planId, startedAt: now, endsAt: now + q.hours * 3_600_000, pieces: q.pieces, done: 0 } : null);
+    sfx.coin();
+    flash(q.pieces.length ? `${planById(planId)?.name} ORDERED · B1 CONSTRUCTION IS ON IT · ABOUT ${q.hours}H` : "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE");
+  }, [flash]);
+  // the crew's progress, on the real clock: pieces go up one by one; crates mark what is still to come
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const now = Date.now(); setNowTick(now);
+      const j = planJobRef.current; const world = worldRef.current; const l = leaseRef.current;
+      if (!j) return;
+      if (!l || l.slotId !== j.slotId) { setPlanJob(null); return; }
+      const here = world && floorId === j.slotId.slice(0, 2);
+      const due = piecesDue(j, now);
+      if (due > j.done) {
+        const fresh = j.pieces.slice(j.done, due);
+        setBuilt((v) => {
+          let id = nextBuiltId(v);
+          const add = fresh.filter((p) => !v.some((b) => b.x === p.x && b.y === p.y)).map((p) => ({ id: `built-${id++}`, type: p.type, x: p.x, y: p.y }));
+          if (here) for (const p of add) { world!.props.delete(`plan-crate-${p.x}-${p.y}`); const prop = pieceToProp(p); if (prop) world!.props.set(prop.id, prop); }
+          return [...v, ...add];
+        });
+        const next = { ...j, done: due };
+        setPlanJob(due >= j.pieces.length ? null : next);
+        if (here) { sfx.coin(); flash(due >= j.pieces.length ? `${planById(j.planId)?.name} FINISHED` : `${fresh[fresh.length - 1].type.toUpperCase()} UP · ${due}/${j.pieces.length}`); }
+        if (due >= j.pieces.length) return;
+      }
+      if (!here) return;
+      for (const p of j.pieces.slice(due)) { const id = `plan-crate-${p.x}-${p.y}`; if (!world!.props.has(id)) world!.props.set(id, { id, kind: "decor", sprite: "crate", x: p.x, y: p.y, solid: true }); }
+      if (![...world!.entities.values()].some((e) => e.lifeSig === "builder-crew")) {
+        const unit = ROSTER.filter((n) => /construct/i.test(n.unitId));
+        const who = unit.length ? unit[new Date().getHours() % unit.length] : null;
+        const start = lifeSpotsRef.current?.service ?? carExit("E1");
+        const stops = j.pieces.slice(due, due + 6).map((p) => ({ x: p.x, y: p.y + 1 }));
+        const crew = createNpc(who ? lifeId(who.id) : "builder-crew", who?.name ?? "Builder", "builder", start.x, start.y, [...stops, start]);
+        crew.lifeSig = "builder-crew"; crew.leaveAtEnd = true; crew.yields = true;
+        world!.entities.set(crew.id, crew);
+      }
+    }, 2000);
+    return () => window.clearInterval(t);
+  }, [floorId, flash]);
+
   // a crew post (user, Dec 17): labor is finite, the crews are always hiring, and players can sign on
   const [crewPost, setCrewPost] = useState<CrewPost | null>(() => loadPost());
   const crewPostRef = useRef(crewPost);
@@ -3323,7 +3484,7 @@ function SalarymanSimWorld() {
         facing={player?.facing}
         playerX={player?.x ?? 20}
         playerY={player?.y ?? 23}
-        playerHeading={({ n: 0, e: 90, s: 180, w: 270 } as const)[player?.facing ?? "n"]}
+        playerHeading={viewQuarter * 90 /* the radar turns with the camera, partial turns included (user, Dec 18) */}
         floorWidth={floor.width}
         floorHeight={floor.height}
         currentFloorId={floorId}
@@ -3411,11 +3572,20 @@ function SalarymanSimWorld() {
         const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
         const inside = player.x >= u.x0 - 1 && player.x <= u.x1 + 1 && player.y >= u.y0 - 1 && player.y <= u.y1 + 1;
         if (!inside && !customize) return null;
+        if (!customize) return <button type="button" data-testid="button-suite-settings" onClick={openSuiteSettings} className="pointer-events-auto absolute bottom-36 left-1/2 z-20 -translate-x-1/2 px-3 py-1.5 font-mono text-[11px] tracking-[0.25em]" style={{ background: "#05060a", color: "#ffb347", border: "1px solid #6b5433" }}>⚙ SUITE</button>;
         return <CustomizeBar open={!!customize} tool={customize?.tool ?? null} warehouse={warehouse} onOpen={() => { setCustomize({ tool: null }); sfx.click(); }} onTool={(t) => setCustomize({ tool: t })} onClose={() => setCustomize(null)} />;
       })()}
+      {suiteOpen && lease && <SuiteSettings slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
+        templates={templates} onBuild={startPlan} onCancelBuild={() => { const w = worldRef.current; if (w && planJob) for (const p of planJob.pieces) w.props.delete(`plan-crate-${p.x}-${p.y}`); setPlanJob(null); flash("CREW STOPPED · WHAT IS UP STAYS"); }}
+        onName={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }), ...(!l.logoImage && brandLogo && !isHouseBusiness(n) && brandFits(brandLogo.company, n) ? { logoImage: brandLogo.image } : {}) } : l)); sfx.click(); flash(n ? `OVER THE DOOR · ${n}` : "NAME CLEARED"); }}
+        onLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
+        onSaveTemplate={() => { const last = planJob?.slotId === lease.slotId ? planJob.planId : (lease.planId as PlanId | undefined) ?? "bare"; setTemplates((t) => [...t, { id: `tpl-${Date.now()}`, name: `TEMPLATE ${t.length + 1}`, planId: last, business: lease.name, logoImage: lease.logoImage }]); sfx.click(); flash("TEMPLATE SAVED · APPLY IT IN ANY SUITE YOU HOLD"); }}
+        onApplyTemplate={(t) => { setLease((l) => (l ? { ...l, ...(t.business ? { name: t.business } : {}), ...(t.logoImage ? { logoImage: t.logoImage } : {}) } : l)); startPlan(t.planId); }}
+        onDeleteTemplate={(id) => setTemplates((t) => t.filter((x) => x.id !== id))}
+        onHand={() => { setSuiteOpen(false); setCustomize({ tool: null }); }} onClose={() => setSuiteOpen(false)} />}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
-      {menuOpen && <SimMenu influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
+      {menuOpen && <SimMenu influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
         onGoPlace={(p) => { setWaypoint({ floorId: p.floorId, x: p.x, y: p.y, shop: p.name.toUpperCase() }); toggleMenu(false); flash(p.floorId === floorId ? `WAYPOINT · ${p.name.toUpperCase()}` : `WAYPOINT · ${p.name.toUpperCase()} · FLOOR ${p.floorId} (TAKE THE ELEVATOR)`); }}
         onDeletePlace={(id) => setPlaces((ps) => ps.filter((p) => p.id !== id))}

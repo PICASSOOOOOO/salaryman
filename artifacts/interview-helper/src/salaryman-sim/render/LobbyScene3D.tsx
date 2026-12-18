@@ -1499,6 +1499,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           r.elbowL.add(pad);
         }
         r.group.position.set(a.x + 0.5, 0, a.y + 0.5);
+        r.group.userData.seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7);
         rigs.set(id, r);
         shade(r.group);
         scene.add(r.group);
@@ -1523,10 +1524,20 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // strides match a real step (a full two-step cycle is two of the body's own steps) so the feet plant, not skate
       // cadence first (user, Dec 17: "walking is ridiculous"): about two steps a second walking, under four jogging;
       // short strides at this pace made the legs scissor five or six times a second
-      const G = sneak ? { stride: 1.8, sw: 0.32, arm: 0.35, bob: 0.015, lean: 0.5, slump: 0, knee: 1.0 }
+      const G0 = sneak ? { stride: 1.8, sw: 0.32, arm: 0.35, bob: 0.015, lean: 0.5, slump: 0, knee: 1.0 }
         : gait === "jog" ? { stride: 3.4, sw: 0.6, arm: 0.85, bob: 0.05, lean: 0.12, slump: 0, knee: 1.7 }
-        : gait === "tired" ? { stride: 2.0, sw: 0.3, arm: 0.22, bob: 0.015, lean: 0.12, slump: 0.18, knee: 0.85 }
-        : { stride: 2.7, sw: 0.42, arm: 0.45, bob: 0.03, lean: 0.04, slump: 0, knee: 1.05 };
+        : gait === "tired" ? { stride: 2.2, sw: 0.33, arm: 0.28, bob: 0.018, lean: 0.03, slump: 0.07, knee: 0.9 }
+        : { stride: 2.7, sw: 0.42, arm: 0.45, bob: 0.03, lean: 0.0, slump: 0, knee: 1.05 };
+      // everyone carries themselves a little differently (user, Dec 18: "they all walk very hunched over, there needs to
+      // be variation"): upright or a touch back, longer or shorter strides, bigger or smaller arm swing, more or less bounce
+      const V = (r.group.userData.vary as { lean: number; stride: number; arm: number; bob: number; head: number } | undefined) ?? (() => {
+        const seed = (r.group.userData.seed as number) ?? Math.random() * 1000;
+        const h = (k: number) => { const x = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+        const v = { lean: (h(1) - 0.6) * 0.1, stride: 0.88 + h(2) * 0.24, arm: 0.75 + h(3) * 0.5, bob: 0.6 + h(4) * 0.8, head: (h(5) - 0.65) * 0.12 };
+        r.group.userData.vary = v;
+        return v;
+      })();
+      const G = sneak ? G0 : { ...G0, stride: G0.stride * V.stride, sw: G0.sw * V.stride, arm: G0.arm * V.arm, bob: G0.bob * V.bob, lean: G0.lean + V.lean };
       const sitting = pose === "sit";
       // knocked down: flat on the floor; hurt: a flinch back
       const tipTo = pose === "down" ? -Math.PI / 2 : 0;
@@ -1676,12 +1687,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       r.elbowR.rotation.x = -(0.14 + jogBend + (moving ? 0.22 * Math.max(0, -lag) : 0)) - (carry < 1 ? 0.3 : 0);
       r.torso.rotation.y = moving ? -k * 0.07 : 0;
       r.torso.rotation.z = moving ? k * 0.012 : 0.01 + shift * 0.015;
-      r.torso.rotation.x = sneak ? 0.55 : moving ? G.lean + G.slump : G.slump * 0.7;
+      r.torso.rotation.x = sneak ? 0.55 : moving ? G.lean + G.slump : G.slump * 0.7 + V.lean * 0.5;
       r.torso.scale.y = 1 + Math.sin(t * 1.6 + r.phase) * 0.006;
       // the head stays level and forward while walking (eyes on the destination); idle, a slow look around
       r.head.rotation.y = moving ? -r.torso.rotation.y * 0.8 : Math.sin(t * 0.5 + p.x) * 0.22;
       // tired: the head hangs a little
-      r.head.rotation.x = (moving ? -0.03 : 0) + G.slump * 0.8;
+      r.head.rotation.x = (moving ? -0.03 : 0) + G.slump * 0.8 + (sneak ? 0 : V.head);
       if (hop > 0) {
         // airborne: tuck knees, arms up, a little lean
         const a = Math.sin(hop * Math.PI);

@@ -4209,5 +4209,13 @@
     "changes": [
       "SALARYMAN: corporate brand marks for all 39 tower brands on the shop signs"
     ]
+  },
+  {
+    "version": "v53.6",
+    "date": "2026-12-18",
+    "commitHash": "3a46e93152ea0e7a3da0d276c24d4cee4be54882",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

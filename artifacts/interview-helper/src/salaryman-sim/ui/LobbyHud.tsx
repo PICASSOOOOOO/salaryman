@@ -642,31 +642,8 @@ export function LobbyHud({
                 {!s && panel.slotId === ownSlotId ? (
                   <div className="space-y-2">
                     <p className="text-xs">{suiteLabel}</p>
-                    {/* the sign carries a registered business only (user, Dec 17: "a business name that I choose that is registered only") */}
-                    <div className="block text-[11px] text-[#e8cfa0]">BUSINESS OVER THE DOOR</div>
-                    {(businesses ?? []).length ? (businesses ?? []).map((b) => (
-                      <InlineAction key={b} testId={`button-name-suite-${b}`} onClick={() => onNameSuite?.(b)}>{(ownSuiteName ?? "").toUpperCase() === b.toUpperCase() ? "● " : ""}{b.toUpperCase()}</InlineAction>
-                    )) : <p className="text-[11px] text-[#a8864f]">NO REGISTERED BUSINESS YET. REGISTER ONE AS AN ORG IN THE OFFICE.</p>}
-                    <div className="flex items-center gap-2 pt-1 text-[11px] text-[#e8cfa0]">
-                      <span>LOGO</span>
-                      {ownLogoImage && <img src={ownLogoImage} alt="" className="h-8 w-8 object-cover" />}
-                    </div>
-                    {onRerollLogo ? <InlineAction testId="button-logo-generate" onClick={() => onRerollLogo?.()}>GENERATE A NEW LOGO</InlineAction> : <p className="text-[11px] text-[#a8864f]">YOUR OWN LOGO · UPLOAD IT HERE OR IN YOUR BRAND KIT</p>}
-                    <label className="block cursor-pointer px-2 py-1 text-center text-[11px] tracking-[0.12em]" style={{ background: "#000", border: "1px solid #ffb347", color: "#ffb347" }} data-testid="button-logo-upload">
-                      UPLOAD YOUR OWN LOGO
-                      <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => {
-                        const f = e.currentTarget.files?.[0]; if (!f) return;
-                        const img = new Image(); const url = URL.createObjectURL(f);
-                        img.onload = () => {
-                          // shrink to 64 px so it fits with the save
-                          const c = document.createElement("canvas"); c.width = c.height = 64;
-                          const g = c.getContext("2d")!; const s0 = Math.min(img.width, img.height);
-                          g.drawImage(img, (img.width - s0) / 2, (img.height - s0) / 2, s0, s0, 0, 0, 64, 64);
-                          URL.revokeObjectURL(url); onUploadLogo?.(c.toDataURL("image/webp", 0.85));
-                        };
-                        img.src = url;
-                      }} />
-                    </label>
+                    <div className="flex items-center gap-2 text-[11px] text-[#e8cfa0]">{ownLogoImage && <img src={ownLogoImage} alt="" className="h-8 w-8 object-cover" />}<span>{(ownSuiteName ?? "YOUR SUITE").toUpperCase()}</span></div>
+                    <p className="text-[11px] text-[#a8864f]">YOUR SUITE'S SETTINGS ARE PRIVATE · STEP INSIDE AND TAP ⚙ SUITE</p>
                   </div>
                 ) : !s ? <p className="text-xs">{suiteLabel ? `YOU ALREADY HOLD ${suiteLabel}` : "THIS SUITE IS TAKEN"}</p> : (
                   <>

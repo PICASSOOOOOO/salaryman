@@ -33,8 +33,9 @@ export function suiteRect(slotId: string): Rect | null {
   const m = /^(\d{2})-(\d{2})$/.exec(slotId);
   if (!m) return null;
   const index = Number(m[2]) - 1;
-  if (index < 0 || index >= suitesFor(PLATE.upperEdges)) return null;
-  const u = unitGeom(index);
+  const edges = m[1] === "01" ? PLATE.lobbyEdges : PLATE.upperEdges;
+  if (index < 0 || index >= suitesFor(edges)) return null;
+  const u = unitGeom(index, edges);
   return { x0: u.x0, x1: u.x1, y0: u.y0, y1: u.y1 };
 }
 export const insideRect = (r: Rect, x: number, y: number) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;

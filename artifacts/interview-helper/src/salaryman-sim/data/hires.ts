@@ -1,0 +1,58 @@
+/**
+ * Hiring people (user, Dec 18: "people like this and all NPCs: we should have options for people to be hired"; "each
+ * suite should come with a secretary, a reception type that guards the door and keeps order in our small lobby").
+ * Anyone in the roster can be asked to work for you once you hold a suite. The out of work say yes at a modest wage;
+ * someone with a job wants half again what they earn now, and the loyal may say no. Your first hire works the front
+ * desk of your suite: RECEPTIONIST. Wages come out of the bank, then cash, every hour they are on shift (8 AM to 8 PM);
+ * miss a payment and they quit.
+ */
+import { ROSTER, type RosterNpc } from "./roster";
+import { dailyWage } from "./lives";
+import { CLOSED_UNITS } from "./tower-floors";
+
+export type HireRole = "RECEPTIONIST" | "ASSISTANT";
+export type Hire = { rosterId: string; name: string; role: HireRole; wage: number; slotId: string; hiredAt: number; paidThrough: number };
+
+export const SHIFT_FROM = 8, SHIFT_TO = 20;
+export const onShift = (hour: number) => hour >= SHIFT_FROM && hour < SHIFT_TO;
+export const MAX_HIRES = 3;
+
+export const isOutOfWork = (n: RosterNpc) => CLOSED_UNITS.has(n.unitId);
+/** What they want a day to work for you. */
+export function askingWage(n: RosterNpc): number {
+  if (isOutOfWork(n)) return 120;
+  return Math.max(150, Math.round((dailyWage(n) * 1.5) / 10) * 10);
+}
+/** Whether someone with a job leaves it for you: the stubborn and the loyal (warm temper, kind) tend to stay. */
+export function willJoin(n: RosterNpc, seed: number): boolean {
+  if (isOutOfWork(n)) return true;
+  const t = n.personality.traits;
+  let p = 0.55;
+  if (t.includes("stubborn")) p -= 0.2;
+  if (t.includes("competitive")) p += 0.15;
+  if (t.includes("reckless")) p += 0.1;
+  if (n.personality.temper === "warm") p -= 0.1;
+  return seed < p;
+}
+export const roleFor = (hires: readonly Hire[]): HireRole => (hires.some((h) => h.role === "RECEPTIONIST") ? "ASSISTANT" : "RECEPTIONIST");
+
+const KEY = "salaryman.hires";
+/** Who works for the player right now: they leave their old post and their place in tower life. */
+export const HIRED: Set<string> = new Set();
+export function loadHires(): Hire[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]") as unknown;
+    const list = Array.isArray(raw) ? (raw as Hire[]).filter((h) => h && ROSTER.some((n) => n.id === h.rosterId)).slice(0, MAX_HIRES) : [];
+    HIRED.clear(); for (const h of list) HIRED.add(h.rosterId);
+    return list;
+  } catch { return []; }
+}
+export function saveHires(h: Hire[]): void { HIRED.clear(); for (const x of h) HIRED.add(x.rosterId); try { localStorage.setItem(KEY, JSON.stringify(h)); } catch { /* private mode */ } }
+
+/** Hours of work owed since they were last paid (on-shift hours only). */
+export function hoursOwed(h: Hire, now: number): number {
+  let n = 0;
+  for (let t = Math.floor(h.paidThrough / 3_600_000) + 1; t * 3_600_000 <= now && n < 48; t += 1) if (onShift(new Date(t * 3_600_000).getHours())) n += 1;
+  return n;
+}
+export const hourlyWage = (h: Hire) => Math.ceil(h.wage / (SHIFT_TO - SHIFT_FROM));

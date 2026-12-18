@@ -7,6 +7,7 @@ import { X, Y } from "../data/plate-cuts";
  */
 import { createNpc, isWalkable, isWorldWalkable, solidGrid } from "./world";
 import type { Entity, World } from "./types";
+import { HIRED } from "../data/hires";
 import { floorLife, isLifeId, lifeId, type LifePlan } from "../data/tower-life";
 import { HOUSEHOLDS, homeNow } from "../data/households";
 import { ROSTER } from "../data/roster";
@@ -83,7 +84,11 @@ function routeFor(world: World, plan: LifePlan, spots: LifeSpots): Route | null 
   }
   if (plan.kind === "offduty") {
     if (!spots.lounge.length) return null;
-    return { start: spots.elevators, waypoints: [pick(spots.lounge, id), pick(spots.lounge, `${id}:2`), spots.elevators], rests: true, leaves: true };
+    // off duty people shop as well as rest (user, Dec 18: "the population seems small"): a shop, a lounge, another shop
+    const shops = [...spots.shops.values()];
+    const at = (seed: string) => { if (!shops.length) return null; const k = pick(shops, seed); return nearestWalkable(world, k.x, k.y, 3); };
+    const a = at(`${id}:shop1`), b = at(`${id}:shop2`);
+    return { start: spots.elevators, waypoints: [...(a ? [a] : []), pick(spots.lounge, id), ...(b ? [b] : []), pick(spots.lounge, `${id}:2`), spots.elevators], rests: true, leaves: true };
   }
   const keeper = spots.shops.get(plan.unitId);
   if (!keeper) return null;
@@ -99,7 +104,7 @@ const signature = (p: LifePlan) => (p.kind === "jobless" ? `jobless:${p.fate}` :
 
 /** Bring the world's walking roster in line with the clock. Returns how many people are out on the floor. */
 export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number {
-  const plans = floorLife([...spots.shops.keys()], now);
+  const plans = floorLife([...spots.shops.keys()], now).filter((p) => !HIRED.has(p.person.id));
   const wanted = new Map(plans.map((p) => [lifeId(p.person.id), p]));
   // people whose plan ended walk to the elevators and leave, instead of vanishing
   for (const e of world.entities.values()) {
