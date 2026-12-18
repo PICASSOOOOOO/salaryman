@@ -5179,5 +5179,13 @@
     "changes": [
       "Sim: finer ASCII letters at the widest zoom"
     ]
+  },
+  {
+    "version": "v65.7",
+    "date": "2026-12-18",
+    "commitHash": "e0cc637de7ea908f4ab8a65714711d64d73c7319",
+    "changes": [
+      "Sim: each Plug dealer has their own portrait"
+    ]
   }
 ]

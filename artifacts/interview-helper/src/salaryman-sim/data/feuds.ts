@@ -130,3 +130,8 @@ export function latestTalk(s: FeudState, today: number): string | null {
   const recent = s.log.filter((i) => today - i.day <= 3 && i.kind !== "words");
   return recent.length ? recent[recent.length - 1].story : null;
 }
+
+/** The tower's news: incidents of the last few days (no plain arguments), newest first. */
+export function towerNews(s: FeudState, today: number, days = 3, max = 8): Incident[] {
+  return s.log.filter((i) => today - i.day <= days && i.kind !== "words").slice(-max).reverse();
+}

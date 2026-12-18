@@ -12,6 +12,8 @@ import type { Place } from "../data/places";
 import { BUSINESS_INDUSTRY_GROUPS } from "../../lib/business-industries";
 import { PARTNER_INCOME, STANDING_FACTIONS, labelOf } from "../data/standing";
 import { late, type Deal } from "../data/deals";
+import { feudsNow, towerNews } from "../data/feuds";
+import { dayOf } from "../data/pablo-corp";
 
 type Props = {
   status: Status;
@@ -32,7 +34,7 @@ type Props = {
 };
 
 const amber = "#ffb347";
-type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals" | "money" | "record";
+type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals" | "money" | "record" | "news";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
 export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, mapOpen, property, onInventory, onBody, stats = {}, level, skills, onSpendStat, onSpendFolder, places, here, onSavePlace, onGoPlace, onDeletePlace, onUnstick, standing, stakes, influence, report, onReport, deals, dealPeople, dealOffers, onOffer, onDeal, initialView, moneyExtra, onChat, onMic, micOn }: Props & { onChat?: () => void; onMic?: () => void; micOn?: boolean; initialView?: View; moneyExtra?: import("react").ReactNode; influence?: { score: number; tier: string; next: number | null; parts: Array<{ label: string; points: number }> }; deals?: Deal[]; dealPeople?: Array<{ id: string; name: string }>; dealOffers?: string[]; onOffer?: (to: string, which: number) => void; onDeal?: (id: number, step: "accept" | "decline" | "cancel" | "repay" | "claim") => void; standing?: Record<string, number>; stakes?: Record<string, number>; report?: { realMoney: { fiat: number; usd: number; buyers: number }; devTokensInTower: number; players: number; took: { earned: number; house: number; devTokens: number } } | null; onReport?: () => void; skills?: { points: number; folders: Record<string, number> }; onSpendStat?: (k: StatKey) => void; onSpendFolder?: (label: string) => void; places?: Place[]; here?: string; onSavePlace?: (name: string) => void; onGoPlace?: (p: Place) => void; onDeletePlace?: (id: string) => void; onUnstick?: () => void }) {
@@ -134,6 +136,24 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
             <button type="button" className={btn} style={dark} onClick={() => setView("main")}>BACK</button>
           </div>
         )}
+        {view === "news" && (() => {
+          // what the tower is talking about: the NPC feuds of the last three days, the same for everyone
+          const today = dayOf(Date.now()), items = towerNews(feudsNow(new Date(), dayOf), today);
+          const when = (d: number, h: number) => `${today - d === 0 ? "TODAY" : today - d === 1 ? "YESTERDAY" : `${today - d} DAYS AGO`} · ${((h + 11) % 12) + 1} ${h < 12 ? "AM" : "PM"}`;
+          const tint: Record<string, string> = { killed: "#ff6b6b", wrecked: "#ff8a6b", beat: "#ffb36b", robbed: "#e8c46b" };
+          return (
+            <div data-testid="panel-news" className="space-y-2">
+              {items.length === 0 && <div className="font-mono text-xs tracking-[0.15em] text-[#a8864f]">QUIET FEW DAYS. NOTHING WORTH TALKING ABOUT.</div>}
+              {items.map((i, k) => (
+                <div key={k} className="border-b border-[#3a2e1c] pb-1.5">
+                  <div className="font-mono text-[10px] tracking-[0.2em]" style={{ color: tint[i.kind] ?? "#a8864f" }}>{i.kind.toUpperCase()} · {when(i.day, i.hour)}</div>
+                  <div className="text-xs leading-snug">{i.story}</div>
+                </div>
+              ))}
+              <button type="button" className={btn} style={dark} onClick={() => setView("main")}>BACK</button>
+            </div>
+          );
+        })()}
         {view === "record" && (() => {
           // your permanent record and any sentence on it (user, Dec 16: "jail is forced labor on the building, not a cell")
           const d = loadDetail(), rec = loadRecord(), left = sentenceLeft(d), working = onDetail(d, Date.now());
@@ -176,6 +196,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
               <button type="button" data-testid="button-menu-places" className={btn} style={dark} onClick={() => setView("places")}>{Icon.tag}<span>ADDRESS BOOK</span></button>
               {report && <button type="button" data-testid="button-menu-report" className={btn} style={dark} onClick={() => setView("report")}>{Icon.org}<span>MONEY REPORT</span></button>}
               {deals && <button type="button" data-testid="button-menu-deals" className={btn} style={dark} onClick={() => setView("deals")}>{Icon.org}<span>DEALS{deals.some((d) => !d.mine && d.status === "offered") ? " · NEW OFFER" : ""}</span></button>}
+              <button type="button" data-testid="button-menu-news" className={btn} style={dark} onClick={() => setView("news")}>{Icon.tag}<span>TOWER NEWS</span></button>
               <button type="button" data-testid="button-menu-record" className={btn} style={dark} onClick={() => setView("record")}>{Icon.tag}<span>RECORD{sentenceLeft(loadDetail()) > 0 ? " · SENTENCE" : ""}</span></button>
               {standing && <button type="button" data-testid="button-menu-standing" className={btn} style={dark} onClick={() => setView("standing")}>{Icon.org}<span>STANDING</span></button>}
               {onSuite && <button type="button" data-testid="button-menu-suite" className={btn} style={dark} onClick={onSuite}><span>⚙</span><span>SUITE SETTINGS</span></button>}
