@@ -15,7 +15,54 @@ export const PAINTS: Record<string, { name: string; hex: number }> = {
 };
 export const MODS: Record<string, string> = { rack: "CHROME RACK", screen: "WINDSCREEN", spare: "SPARE WHEEL", whitewall: "WHITEWALL TIRES" };
 
-export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[]; charge?: number; body?: "cart" };
+export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[]; charge?: number; body?: "cart"; parts?: Partial<Record<PartId, number>> };
+
+/**
+ * Parts (user, Dec 19: "these vehicles are built very well so degradation is rare; they have parts and pieces that are
+ * important, they can be repaired individually"): each scooter is six parts, 0-100. Riding wears them at their own rate
+ * (tires and brakes first, the body hardly at all); the scooter's condition is their average. It won't go with the
+ * engine or the tires at 0. ORIGINAL PAINT fixes any one part on its own (priced by that part's wear) or all of them.
+ */
+export type PartId = "engine" | "electrics" | "brakes" | "tires" | "lights" | "body";
+export const PARTS: Record<PartId, { name: string; gasName?: string; wear: number; perPoint: number }> = {
+  engine: { name: "MOTOR", gasName: "ENGINE", wear: 0.9, perPoint: 14 },
+  electrics: { name: "BATTERY & WIRING", gasName: "WIRING & CARB", wear: 0.7, perPoint: 9 },
+  brakes: { name: "BRAKES", wear: 1.4, perPoint: 6 },
+  tires: { name: "TIRES", wear: 1.8, perPoint: 4 },
+  lights: { name: "LIGHTS", wear: 0.6, perPoint: 3 },
+  body: { name: "BODY & PAINT", wear: 0.6, perPoint: 10 },
+};
+export const PART_IDS = Object.keys(PARTS) as PartId[];
+export const partName = (s: Scooter, p: PartId) => (s.engine === "gas" && PARTS[p].gasName) || PARTS[p].name;
+/** Every part's level; a scooter saved before parts existed takes its old condition for each. */
+export function partsOf(s: Scooter): Record<PartId, number> {
+  const out = {} as Record<PartId, number>;
+  for (const p of PART_IDS) out[p] = typeof s.parts?.[p] === "number" ? s.parts[p]! : s.cond;
+  return out;
+}
+const avg = (r: Record<PartId, number>) => PART_IDS.reduce((a, p) => a + r[p], 0) / PART_IDS.length;
+/** Wear the parts by `amount` points of average wear (each at its own rate) and refresh the condition. */
+export function wearParts(s: Scooter, amount: number): void {
+  const r = partsOf(s);
+  const mean = PART_IDS.reduce((a, p) => a + PARTS[p].wear, 0) / PART_IDS.length;
+  for (const p of PART_IDS) r[p] = Math.max(0, r[p] - (amount * PARTS[p].wear) / mean);
+  s.parts = r; s.cond = avg(r);
+}
+/** Set one part (a repair), or every part, and refresh the condition. */
+export function setPart(s: Scooter, p: PartId | "all", v = 100): void {
+  const r = partsOf(s);
+  for (const q of PART_IDS) if (p === "all" || q === p) r[q] = v;
+  s.parts = r; s.cond = avg(r);
+}
+/** It won't go: the engine or the tires are gone (or everything is). */
+export const broken = (s: Scooter) => { const r = partsOf(s); return s.cond <= 0 || r.engine <= 0 || r.tires <= 0; };
+/** The most worn part. */
+export function weakestPart(s: Scooter): PartId { const r = partsOf(s); return PART_IDS.reduce((a, p) => (r[p] < r[a] ? p : a), PART_IDS[0]); }
+/** One part fixed: its own price a point (gas engines a half more, carts a fifth more), at least ƒ30. */
+export function partCost(s: Scooter, p: PartId): number {
+  const k = (s.engine === "gas" && p === "engine" ? 1.5 : 1) * (isCart(s) ? 1.2 : 1);
+  return Math.max(30, Math.round((100 - partsOf(s)[p]) * PARTS[p].perPoint * k));
+}
 const KEY = "salaryman.sim.scooters";
 const DRIVE_KEY = "salaryman.sim.driving";
 
@@ -52,9 +99,10 @@ export function ridePace(s: Scooter, level: number): number {
   return base * (1 - 0.02 * level) * worn;
 }
 /** Condition lost per tile: gas wears faster, skill wears it less (5% a level). */
-export const wearPerTile = (s: Scooter, level: number) => (s.engine === "gas" ? 0.03 : 0.02) * (1 - 0.05 * level);
-/** A repair costs by the damage: ƒ8 a point (gas ƒ14), at least ƒ50. */
-export const repairCost = (s: Scooter) => Math.max(50, Math.round((100 - s.cond) * (isCart(s) ? 12 : s.engine === "gas" ? 14 : 8)));
+// built very well (user, Dec 19): a tenth of the old wear, so a full charge rides off about half a point
+export const wearPerTile = (s: Scooter, level: number) => (s.engine === "gas" ? 0.003 : 0.002) * (1 - 0.05 * level);
+/** A full service: every worn part, at a tenth off the parts one by one, at least ƒ50. */
+export const repairCost = (s: Scooter) => Math.max(50, Math.round(PART_IDS.reduce((a, p) => a + (partsOf(s)[p] < 99.5 ? partCost(s, p) : 0), 0) * 0.9));
 
 // CHARGE: the electric runs on its battery, the two-stroke on its tank, both 0-100 (a full one rides about 2,000 tiles
 // electric, 2,500 gas). The electric charges itself while parked (empty to full in 30 minutes, also while you are away);

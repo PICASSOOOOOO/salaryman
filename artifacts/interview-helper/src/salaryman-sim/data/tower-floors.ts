@@ -93,6 +93,7 @@ const SHOW_X1 = WALK_X1;
 /** Shop doorways are wide: five tiles of sliding glass, not an office door. */
 export const DOOR_HALF = 2;
 const COUNTER_DEPTH_BASE = 10;
+const VEHICLES_COUNTER_DEPTH = 6;
 const KEEPER_DEPTH = 13;
 const COUNTER_HALF = 8;
 
@@ -286,7 +287,8 @@ export type ShopFit = { wall: Array<[number, number]>; door: [number, number]; d
 export const CLINIC_NAME = "Lumen Care Clinic";
 const CLINIC_COUNTER_DEPTH = 18;
 export function shopFit(u: UnitGeom, name = ""): ShopFit {
-  const COUNTER_DEPTH = name === CLINIC_NAME ? CLINIC_COUNTER_DEPTH : COUNTER_DEPTH_BASE;
+  // ORIGINAL PAINT keeps its counter shallow so the garage behind it is large (user, Dec 19: "a show room and a large garage")
+  const COUNTER_DEPTH = name === CLINIC_NAME ? CLINIC_COUNTER_DEPTH : name === "Vehicles" ? VEHICLES_COUNTER_DEPTH : COUNTER_DEPTH_BASE;
   const [ix, iy] = inward(u);
   const hz = horizontalDoor(u);
   const at = (along: number, depth: number): [number, number] => (hz ? [along, u.doorY + iy * depth] : [u.doorX + ix * depth, along]);
@@ -412,10 +414,32 @@ function scooterShowroom(u: UnitGeom, id: string): SimProp[] {
       out.push({ id: `floormodel-${id}-${d}-${k}`, kind: "decor", sprite: `scooter-${paint}_${eng === "gas" ? "gas" : "electric"}_${eng === "cart" ? "cart" : ""}`, x, y, solid: true, plate: `FLOOR MODEL · ${r.name}` });
     });
   };
-  row(gas, 3); row(elec, 7);
-  // the golf carts stand in a third row at the back, when the showroom is deep enough
-  const depth = hz ? u.y1 - u.y0 : u.x1 - u.x0;
-  if (depth >= 14) row(carts, 11);
+  // the showroom in front of the shallow counter: gas 150s and the golf carts by the glass, the electrics behind
+  row([...gas, ...carts], 2); row(elec, 4);
+  return [...out, ...garageBays(u, id)];
+}
+/**
+ * The garage behind ORIGINAL PAINT's counter (user, Dec 19: "a large garage with motorcycle bays that hoist the bikes up
+ * to be worked on"): a row of hoists along the back wall, the aisle from the STAFF ONLY door kept clear. Each bay starts
+ * empty; the sim raises whoever's scooter is in for service that hour (data/garage.ts). Mechanics work in front of them.
+ */
+export const HOIST_PREFIX = "hoist-";
+export function garageBays(u: UnitGeom, id: string): SimProp[] {
+  const [ix, iy] = inward(u);
+  const hz = horizontalDoor(u);
+  const depth = (hz ? u.y1 - u.y0 : u.x1 - u.x0) + 1;
+  const back = depth - 2; // one tile off the back wall
+  if (back <= VEHICLES_COUNTER_DEPTH + 2) return [];
+  const at = (a: number, d: number): [number, number] => (hz ? [a, u.doorY + iy * d] : [u.doorX + ix * d, a]);
+  const lo = hz ? u.x0 : u.y0, hi = hz ? u.x1 : u.y1, mid = hz ? u.doorX : u.doorY;
+  const out: SimProp[] = [];
+  let k = 0;
+  for (let a = lo + 3; a <= hi - 3; a += 5) {
+    if (Math.abs(a - mid) <= 3) continue;
+    const [x, y] = at(a, back);
+    out.push({ id: `${HOIST_PREFIX}${id}-${k}`, kind: "decor", sprite: "hoist-empty", x, y, solid: true, plate: "SERVICE BAY", interaction: "bay" });
+    k += 1;
+  }
   return out;
 }
 /** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */

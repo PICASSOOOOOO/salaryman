@@ -998,6 +998,22 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const lit = k === "lamp-lit";
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), lit ? mat(0x553311, 0xffb347, 2.2) : mat(0x2a2a2e));
     bulb.position.y = 1.7; g.add(bulb);
+  } else if (k.startsWith("hoist-")) {
+    // ORIGINAL PAINT's service bay (user, Dec 19: "motorcycle bays that hoist the bikes up to be worked on"): two yellow
+    // posts, a steel platform raised to chest height with someone's scooter on it, a red lamp while it is up; empty, the
+    // platform sits low and a green lamp shows. A tool cart stands beside it.
+    const up = k !== "hoist-empty";
+    for (const sx of [-0.62, 0.62]) { const post = box(0.12, 1.9, 0.12, mat(0xe0b020)); post.position.set(sx, 0.95, -0.35); g.add(post); }
+    const beam = box(1.36, 0.08, 0.12, mat(0xe0b020)); beam.position.set(0, 1.9, -0.35); g.add(beam);
+    const plat = box(1.2, 0.08, 0.7, mat(0x6a7078)); plat.position.y = up ? 0.95 : 0.1; g.add(plat);
+    for (const sx of [-0.62, 0.62]) { const arm = box(0.06, 0.06, 0.7, mat(0x4a5058)); arm.position.set(sx, plat.position.y, 0); g.add(arm); }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), up ? mat(0x300000, 0xff3030, 2.2) : mat(0x003010, 0x35ff6a, 1.8)); lamp.position.set(0.62, 1.98, -0.35); g.add(lamp);
+    const cart = box(0.3, 0.5, 0.3, mat(0xb02a2a)); cart.position.set(0.95, 0.25, 0.1); g.add(cart);
+    if (up) {
+      const sc = scooterModel(k.slice(6).replace(/_/g, "|"));
+      sc.traverse((o) => { const m = o as THREE.Mesh; if (m.material && (m.material as THREE.Material).blending === THREE.AdditiveBlending) m.visible = false; });
+      sc.position.y = 1.0; sc.rotation.y = Math.PI / 2; g.add(sc);
+    }
   } else if (k === "airfilter-clogged" || k === "airfilter-ok") {
     // a tower air filtration unit (user, Dec 19): a steel cabinet with an intake grille; clogged, the grille is caked
     // brown with soot and a red lamp burns; clean, the grille is pale and a green lamp shows

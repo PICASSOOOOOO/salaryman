@@ -1,3 +1,4 @@
+import { ridingOf, npcRideLook } from "../data/garage";
 import { crewTruck } from "../data/vehicles";
 import { X, Y } from "../data/plate-cuts";
 /**
@@ -105,7 +106,9 @@ function routeFor(world: World, plan: LifePlan, spots: LifeSpots): Route | null 
   }
   const keeper = spots.shops.get(plan.unitId);
   if (!keeper) return null;
-  const work = workTiles(world, keeper);
+  // ORIGINAL PAINT's mechanics work the hoist bays in the garage, not the counter (data/tower-floors.ts garageBays)
+  const bays = [...world.props.values()].filter((p) => p.id.startsWith(`hoist-${plan.unitId}-`));
+  const work = bays.length ? bays.map((b) => nearestWalkable(world, b.x, b.y - 2, 2)).filter((q): q is { x: number; y: number } => !!q).filter((_, k, all) => k % Math.max(1, Math.floor(all.length / 3)) === 0).slice(0, 3) : workTiles(world, keeper);
   if (!work.length) return null;
   if (plan.kind === "arriving") return { start: spots.elevators, waypoints: work };
   if (plan.kind === "leaving") return { start: work[0], waypoints: [spots.elevators], leaves: true };
@@ -150,6 +153,8 @@ export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number
     const name = plan.person.name;
     const e = createNpc(id, name, plan.kind === "courier" ? "builder" : "visitor", start.x, start.y, route.waypoints);
     if (plan.kind === "courier") e.ride = crewTruck(plan.person.id);
+    // patrons who own a 150 (data/garage.ts) ride it in from the street
+    if (plan.kind === "patron" && !plan.upstairs) { const r = ridingOf(plan.person.id); if (r?.kind === "owner") e.ride = npcRideLook(r.ride); }
     e.restsAtStops = !!route.rests;
     e.leaveAtEnd = !!route.leaves;
     e.lifeSig = signature(plan);

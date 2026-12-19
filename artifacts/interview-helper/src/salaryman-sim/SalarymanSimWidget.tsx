@@ -47,7 +47,7 @@ import { setMix, sfx } from "./audio/sfx";
 import { engineSpeed, engineStart, engineStop, otherEngine } from "./audio/engine";
 import { claimEnterprise, ENTERPRISE_SHOP, loadEnterprises, sendInquiry, setEnterpriseSite, type Enterprises } from "./data/enterprises";
 import { EnterpriseBox } from "./ui/EnterpriseBox";
-import { crewTruck, HOTWIRE_FINE, PICK_BREAKS, hotwireOdds, rideFromSprite, chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
+import { crewTruck, HOTWIRE_FINE, PICK_BREAKS, hotwireOdds, rideFromSprite, chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, broken, partCost, partName, partsOf, PART_IDS, PARTS, setPart, weakestPart, wearParts, type PartId, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
 import { PATH_SOUND, roomAt, soundPath } from "./data/rooms";
@@ -167,7 +167,14 @@ import { privateRooms, type Rect } from "./data/privacy";
 import { BUST_FINE, DEALER_LINES, DEALER_MIN_YAKUZA, dealerAt, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
 import { addEarned, loadSpendEarned, saveSpendEarned, protectedFiat, splitPayment, decidePayout, loadEarned, loadPayouts, loadSettled, requestPayout, saveEarned, saveSettled, unsettled, type EarnedByOrg, type Payout } from "./data/payouts";
 import { PayoutPanel } from "./ui/PayoutPanel";
-import { ARCADE_PLAY_FIAT } from "./data/tower-floors";
+import { ARCADE_PLAY_FIAT, HOIST_PREFIX } from "./data/tower-floors";
+import { baysAt, npcRideName, rideTalk } from "./data/garage";
+// ORIGINAL PAINT's garage (user, Dec 19: "mechanics from original paint also have jobs"): sign on at the counter for a
+// four-hour shift, the STAFF ONLY door opens for you, and every scooter up on a hoist is a job (F): ƒ60 at market and 15 XP
+const VEHICLES_ID = LOBBY_SHOPS.find((l) => l.name === "Vehicles")?.id ?? "vehicles";
+const GARAGE_SHIFT_KEY = "salaryman.sim.garageShift", GARAGE_SHIFT_MS = 4 * 3_600_000, MECH_PAY = 60, MECH_XP = 15;
+const garageShiftUntil = () => { try { return Number(localStorage.getItem(GARAGE_SHIFT_KEY) ?? 0) || 0; } catch { return 0; } };
+const onGarageShift = () => garageShiftUntil() > Date.now();
 
 const PLAYER_ID = "player-local";
 const OFFICE_LOCKS = ["none", "pin", "keycard", "fingerprint", "face"] as const;
@@ -1576,6 +1583,7 @@ function SalarymanSimWorld() {
     player.keys = [
       ...(leaseRef.current ? [`card:${suiteKey(leaseRef.current.slotId)}`, `card:office:${leaseRef.current.slotId}`, `pass:office:${leaseRef.current.slotId}`] : []),
       ...(tourRef.current && tourRef.current.until > Date.now() ? [`card:${suiteKey(tourRef.current.slotId)}`] : []),
+      ...(onGarageShift() ? [`card:staff:${VEHICLES_ID}`] : []),
     ];
     const wokeInClinic = wakeAtClinicRef.current && floorId === CLINIC_FLOOR_ID;
     if (wokeInClinic) {
@@ -1917,7 +1925,7 @@ function SalarymanSimWorld() {
                   registerPortrait(pt.id, pt.face);
                   const ph = householdOf(pt.id);
                   const where = patronWhere(pt, new Date());
-                  openDialogue("towerlife", { who: pt.name.toUpperCase(), job: `${pt.job.toUpperCase()} · ${pt.workplace}`, line: `${where === "lobby" ? ["Just in for a bit after work.", "Grabbing something before I head home.", "My one hour of peace today."][new Date().getMinutes() % 3] : "Heading home."} I live at ${homeLine(pt, ph ? `${ph.surname} residence` : undefined)}`, gossip: pt.home.kind === "outside" ? "They let us in with a city pass. Essential workers. Funny what counts as essential." : "Rent goes up every month. Pablo owns the ground we stand on, you know.", portrait: pt.id });
+                  openDialogue("towerlife", { who: pt.name.toUpperCase(), job: `${pt.job.toUpperCase()} · ${pt.workplace}`, line: `${where === "lobby" ? ["Just in for a bit after work.", "Grabbing something before I head home.", "My one hour of peace today."][new Date().getMinutes() % 3] : "Heading home."} I live at ${homeLine(pt, ph ? `${ph.surname} residence` : undefined)}${rideTalk(pt.id) ? ` ${rideTalk(pt.id)}` : ""}`, gossip: pt.home.kind === "outside" ? "They let us in with a city pass. Essential workers. Funny what counts as essential." : "Rent goes up every month. Pablo owns the ground we stand on, you know.", portrait: pt.id });
                   return;
                 }
                 const kid = !who ? householdOf(target.id.slice(5)) : undefined;
@@ -1929,7 +1937,7 @@ function SalarymanSimWorld() {
                   if (fate === "begging") openDialogue("beggar", { who: who.name.toUpperCase(), line, story: `I was ${who.title.toLowerCase()} at ${brandOf(who.unitName).name}. Two of the same shop in one tower, and they closed ours. ${who.backstory}`, portrait: who.id });
                   else openDialogue("towerlife", { who: who.name.toUpperCase(), job: fate === "crook" ? "LOITERING" : "OUT OF WORK", line, gossip: fate === "crook" ? "I hear nothing. I see nothing. You should do the same." : somethingHeard(mindsRef.current, who.id) || "Nothing worth repeating. Quiet day.", portrait: who.id });
                 }
-                else if (who) openDialogue("towerlife", { who: who.name.toUpperCase(), job: who.title.toUpperCase(), line: lifeLine(target.lifeSig ?? "crew", brandOf(who.unitName).name, (target.pace ?? 1) > 1.25), gossip: somethingHeard(mindsRef.current, who.id) || "Nothing worth repeating. Quiet day.", portrait: who.id });
+                else if (who) openDialogue("towerlife", { who: who.name.toUpperCase(), job: who.title.toUpperCase(), line: `${lifeLine(target.lifeSig ?? "crew", brandOf(who.unitName).name, (target.pace ?? 1) > 1.25)}${rideTalk(who.id) ? ` ${rideTalk(who.id)}` : ""}`, gossip: somethingHeard(mindsRef.current, who.id) || "Nothing worth repeating. Quiet day.", portrait: who.id });
               }
               else {
                 // they stop to talk, and can tell you where they were going
@@ -2027,6 +2035,16 @@ function SalarymanSimWorld() {
               const note = creditWorkRef.current?.(PAINT_DEBT, "WALL PAINTED");
               if (note) flash(note);
               else { setCashFiat((c) => c + PAINT_TIP); flash(`WALL PAINTED · +ƒ${PAINT_TIP} · +${PAINT_XP} XP · THE TAG IS GONE`); }
+            } else if (target?.interaction === "bay") {
+              // a service bay in ORIGINAL PAINT's garage: on shift, whatever is up on the hoist is a job
+              if (!onGarageShift()) { sfx.deny(); flash("STAFF ONLY · SIGN ON AT THE ORIGINAL PAINT COUNTER"); return; }
+              const job = bayJobsRef.current.get(target.id);
+              if (!job) { flash("BAY EMPTY · NOTHING ON THE HOIST RIGHT NOW"); return; }
+              const pay = Math.round(atMarket(MECH_PAY));
+              bayJobsRef.current.delete(target.id); bayDoneRef.current.add(`${target.id}@${bayHourKey()}`);
+              target.sprite = "hoist-empty"; target.plate = `SERVICED · ${job.owner.toUpperCase()} COLLECTS IT`;
+              setCashFiat((c) => c + pay); tagFiat("earned", pay); setXp((x) => x + MECH_XP); sfx.coin();
+              flash(`${PARTS[job.part].name} DONE ON ${job.owner.toUpperCase()}'S ${npcRideName(job.ride)} · +ƒ${pay} · +${MECH_XP} XP`);
             } else if (target?.interaction === "airfix") {
               // a clogged air filter: cleaned out, the lamp goes green, the floor breathes again
               target.sprite = "airfilter-ok"; target.interaction = undefined;
@@ -3388,6 +3406,31 @@ function SalarymanSimWorld() {
       }
     }
   }, [floorData, care]);
+  // ORIGINAL PAINT's hoists: whose scooter is up this hour (data/garage.ts), the same for everyone; a bay you serviced stays
+  // down until the next hour
+  const bayJobsRef = useRef(new Map<string, ReturnType<typeof baysAt>[number] & object>());
+  const bayDoneRef = useRef(new Set<string>());
+  const bayHourKey = () => { const d = new Date(); return `${d.toDateString()}:${d.getHours()}`; };
+  useEffect(() => {
+    const sync = () => {
+      const w = worldRef.current;
+      if (!w) return;
+      const bays = [...w.props.values()].filter((p) => p.id.startsWith(HOIST_PREFIX)).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+      if (!bays.length) return;
+      const jobs = baysAt(new Date(), bays.length), hk = bayHourKey();
+      bayJobsRef.current.clear();
+      bays.forEach((b, k) => {
+        const j = jobs[k];
+        if (!j || bayDoneRef.current.has(`${b.id}@${hk}`)) { if (!bayDoneRef.current.has(`${b.id}@${hk}`)) { b.sprite = "hoist-empty"; b.plate = "SERVICE BAY"; } return; }
+        bayJobsRef.current.set(b.id, j);
+        b.sprite = `hoist-${j.ride.paint}_${j.ride.engine}_${j.ride.cart ? "cart" : ""}`;
+        b.plate = `IN FOR ${PARTS[j.part].name} · ${j.owner.toUpperCase()}'S ${npcRideName(j.ride)}`;
+      });
+    };
+    sync();
+    const t = window.setInterval(sync, 60_000);
+    return () => window.clearInterval(t);
+  }, [floorData]);
   // air filters (user, Dec 19): clogged by neglect and by gas engines on this floor (crews' gas cargo trucks, gas riders);
   // they stand against the walls by the lounges; three or more clogged and the air turns thick
   const airWarned = useRef("");
@@ -3826,11 +3869,11 @@ function SalarymanSimWorld() {
     }
     const sc = scooterFor(scootersRef.current, item, use);
     scootersRef.current[item] = sc; saveScooters(scootersRef.current);
-    if (sc.cond <= 0) { sfx.deny(); flash(`${item} · WON'T START · TAKE IT TO ORIGINAL PAINT FOR A REPAIR`); return; }
+    if (broken(sc)) { sfx.deny(); flash(`${item} · WON'T START · ${partName(sc, weakestPart(sc))} GONE · TAKE IT TO ORIGINAL PAINT`); return; }
     if (chargeOf(sc) <= 0) { sfx.deny(); flash(sc.engine === "gas" ? `${item} · TANK EMPTY · ORIGINAL PAINT FILLS IT UP` : `${item} · BATTERY FLAT · PARK IT A WHILE TO CHARGE`); return; }
     const lvl = drivingLevel(drivingRef.current);
     setRiding({ item, use, look: rideLook(sc) }); me.pace = ridePace(sc, lvl); engineStart(sc.engine);
-    flash(`${item} · ON · CONDITION ${Math.round(sc.cond)}% · ${chargeLabel(sc)} · DRIVING ${lvl}${sc.cond < 30 ? " · NEEDS A REPAIR" : ""}`);
+    flash(`${item} · ON · CONDITION ${Math.round(sc.cond)}% · ${chargeLabel(sc)} · DRIVING ${lvl}${partsOf(sc)[weakestPart(sc)] < 30 ? ` · ${partName(sc, weakestPart(sc))} NEEDS WORK` : ""}`);
   };
   // off the scooter if its keys leave your hands, or you sit, sneak, kneel or fight; riding wears it and trains DRIVING
   useEffect(() => {
@@ -3849,14 +3892,14 @@ function SalarymanSimWorld() {
       drivingRef.current += moved;
       const lvl = drivingLevel(drivingRef.current);
       if (lvl > before) { sfx.rest(); flash(`DRIVING ${lvl} · FASTER, STEADIER, LESS WEAR`); }
-      sc.cond = Math.max(0, sc.cond - moved * wearPerTile(sc, lvl));
+      wearParts(sc, moved * wearPerTile(sc, lvl));
       const before2 = chargeOf(sc);
       sc.charge = Math.max(0, before2 - moved * drainPerTile(sc));
       if (before2 > 15 && sc.charge <= 15) flash(`${riding.item} · ${chargeLabel(sc)} · RUNNING LOW`);
       scootersRef.current[riding.item] = sc;
       if (sc.charge <= 0) { me.pace = 1; engineStop(); setRiding(null); parkAt(riding.item, riding.use, riding.look); saveScooters(scootersRef.current); sfx.deny(); flash(sc.engine === "gas" ? `${riding.item} · OUT OF FUEL · PARKED · ORIGINAL PAINT FILLS IT UP` : `${riding.item} · OUT OF CHARGE · PARKED · IT CHARGES WHILE IT SITS`); return; }
       engineSpeed(moved / (0.5 / (ridePace(sc, lvl) * 0.29)));
-      if (sc.cond <= 0) { me.pace = 1; engineStop(); setRiding(null); saveScooters(scootersRef.current); sfx.deny(); flash(`${riding.item} · BROKE DOWN · ORIGINAL PAINT CAN REPAIR IT`); return; }
+      if (broken(sc)) { me.pace = 1; engineStop(); setRiding(null); saveScooters(scootersRef.current); sfx.deny(); flash(`${riding.item} · BROKE DOWN · ${partName(sc, weakestPart(sc))} · ORIGINAL PAINT CAN FIX IT`); return; }
       const pace = ridePace(sc, lvl);
       if (me.pace !== pace) me.pace = pace;
       if ((since += 500) >= 10_000) { since = 0; saveScooters(scootersRef.current); saveDriving(drivingRef.current); }
@@ -3966,26 +4009,39 @@ function SalarymanSimWorld() {
       });
       return;
     }
+    if (it.use === "vjob") {
+      const h = new Date().getHours();
+      if (h < 7 || h >= 21) { sfx.deny(); flash("THE GARAGE IS CLOSED · BAYS OPEN 7 AM TO 9 PM"); return; }
+      if (onGarageShift()) { flash(`ALREADY ON SHIFT · ${Math.ceil((garageShiftUntil() - Date.now()) / 60_000)} MIN LEFT · WORK THE BAYS BEHIND THE COUNTER`); return; }
+      try { localStorage.setItem(GARAGE_SHIFT_KEY, String(Date.now() + GARAGE_SHIFT_MS)); } catch { /* ignore */ }
+      const me = worldRef.current?.entities.get(PLAYER_ID);
+      if (me) me.keys = [...(me.keys ?? []), `card:staff:${VEHICLES_ID}`];
+      sfx.click(); flash("ON SHIFT IN THE GARAGE · 4 HOURS · THE STAFF DOOR OPENS FOR YOU · WORK ANY SCOOTER ON A HOIST (F)");
+      return;
+    }
     // ORIGINAL PAINT works on the scooter in your hand: repair (priced by the damage), repaint, add-ons
-    if (it.use && /^v(fix|paint|mod|fuel)/.test(it.use)) {
+    if (it.use && /^v(fix|paint|mod|fuel|part|check)/.test(it.use)) {
       const h = heldScooter();
       if (!h) { sfx.deny(); flash("BRING THE SCOOTER IN · HOLD ITS KEYS"); return; }
       const [kind, arg] = it.use.split(":");
+      if (kind === "vcheck") { const r = partsOf(h.sc); sfx.click(); flash(`${h.item} · ${PART_IDS.map((q) => `${partName(h.sc, q)} ${Math.round(r[q])}%`).join(" · ")}`); return; }
       if (kind === "vfix" && h.sc.cond >= 99.5) { flash(`${h.item} · ALREADY RUNS LIKE NEW`); return; }
+      if (kind === "vpart" && partsOf(h.sc)[arg as PartId] >= 99.5) { flash(`${h.item} · ${partName(h.sc, arg as PartId)} IS FINE`); return; }
       if (kind === "vfuel" && h.sc.engine !== "gas") { flash(`${h.item} · ELECTRIC · IT CHARGES WHILE PARKED`); return; }
       if (kind === "vfuel" && chargeOf(h.sc) >= 99.5) { flash(`${h.item} · TANK ALREADY FULL`); return; }
       if (kind === "vpaint" && h.sc.paint === arg) { flash(`${h.item} · ALREADY ${PAINTS[arg]?.name ?? arg}`); return; }
       if (kind === "vmod" && h.sc.mods.includes(arg)) { flash(`${h.item} · ALREADY HAS A ${MODS[arg]}`); return; }
-      const price = kind === "vfix" ? repairCost(h.sc) : kind === "vfuel" ? fuelCost(h.sc) : it.price;
+      const price = kind === "vfix" ? repairCost(h.sc) : kind === "vpart" ? partCost(h.sc, arg as PartId) : kind === "vfuel" ? fuelCost(h.sc) : it.price;
       if (!spend(Math.max(1, Math.round(shopPrice(price, standingRef.current.citizens) * haggle(shopName))))) return;
       sfx.coin(); customerRef.current[shopName] = Date.now();
-      if (kind === "vfix") h.sc.cond = 100;
+      if (kind === "vfix") setPart(h.sc, "all");
+      else if (kind === "vpart") setPart(h.sc, arg as PartId);
       else if (kind === "vfuel") h.sc.charge = 100;
       else if (kind === "vpaint") h.sc.paint = arg;
       else h.sc.mods = [...h.sc.mods, arg];
       scootersRef.current[h.item] = h.sc; saveScooters(scootersRef.current);
       if (ridingRef.current?.item === h.item) setRiding({ ...ridingRef.current, look: rideLook(h.sc) });
-      flash(kind === "vfix" ? `${h.item} · REPAIRED · 100%` : kind === "vfuel" ? `${h.item} · TANK FULL` : kind === "vpaint" ? `${h.item} · REPAINTED ${PAINTS[arg]?.name ?? arg}` : `${h.item} · ${MODS[arg]} FITTED`);
+      flash(kind === "vfix" ? `${h.item} · FULL SERVICE · 100%` : kind === "vpart" ? `${h.item} · ${partName(h.sc, arg as PartId)} FIXED · CONDITION ${Math.round(h.sc.cond)}%` : kind === "vfuel" ? `${h.item} · TANK FULL` : kind === "vpaint" ? `${h.item} · REPAINTED ${PAINTS[arg]?.name ?? arg}` : `${h.item} · ${MODS[arg]} FITTED`);
       return;
     }
     // PIGMENT designs logos for suites (user, Dec 17: "a shop ... should be able to make logos for fiat"): no suite, no sale

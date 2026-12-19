@@ -62,7 +62,7 @@ export const TRADES: Record<string, Trade> = {
   // classic scooters (user, Dec 18; "Vespa" is a brand, so working names): electric, or a gas two-stroke at three times
   // the price, in the classic 1960s 150 colors (white, red, yellow, blue); the shop also repairs and customizes the one in
   // your hand (data/vehicles.ts)
-  Vehicles: { hello: ["Original Paint. Classic lines, factory colors.", "Take one round the lobby. Carefully.", "Two-stroke? You'll hear it before you see it."], ask: "Can I see the scooters and carts?", stock: [
+  Vehicles: { hello: ["Original Paint. Classic lines, factory colors.", "Take one round the lobby. Carefully.", "Two-stroke? You'll hear it before you see it.", "Bring it in any time. They're built to last, but every part can be fixed on its own.", "Garage is round the back. The hoists are busy today."], ask: "Can I see the scooters and carts?", stock: [
     { name: "150 ELECTRIC BIANCO", price: 12000, note: "ELECTRIC · WHITE · TWICE AS FAST · USE TO GET ON AND OFF", use: "ride:bianco" },
     { name: "150 ELECTRIC ROSSO", price: 12000, note: "ELECTRIC · RED", use: "ride:rosso" },
     { name: "150 ELECTRIC GIALLO", price: 12000, note: "ELECTRIC · YELLOW", use: "ride:giallo" },
@@ -78,7 +78,10 @@ export const TRADES: Record<string, Trade> = {
     { name: "GOLF CART GIALLO", price: 28000, note: "ELECTRIC GOLF CART · YELLOW", use: "ride:giallo:cart" },
     { name: "GOLF CART MINT", price: 28000, note: "ELECTRIC GOLF CART · MINT", use: "ride:mint:cart" },
     { name: "GOLF CART NERO", price: 30000, note: "ELECTRIC GOLF CART · MATTE BLACK", use: "ride:nero:cart" },
-    svc("REPAIR & TUNE-UP", 50, "THE SCOOTER IN YOUR HAND · PRICED BY THE DAMAGE", "vfix"),
+    svc("WORK A SHIFT IN THE GARAGE", 0, "MECHANIC · 4 HOURS · ƒ60 A JOB ON THE HOISTS · 7 AM TO 9 PM", "vjob"),
+    svc("INSPECTION", 0, "FREE · EVERY PART'S CONDITION · THE SCOOTER IN YOUR HAND", "vcheck"),
+    svc("FULL SERVICE", 50, "EVERY WORN PART · PRICED BY THE WEAR · 10% OFF", "vfix"),
+    ...([["engine", "ENGINE / MOTOR"], ["electrics", "BATTERY & WIRING"], ["brakes", "BRAKES"], ["tires", "TIRES"], ["lights", "LIGHTS"], ["body", "BODY & PAINT"]] as const).map(([k, n]) => svc(`FIX ${n}`, 30, "ONE PART · PRICED BY ITS WEAR", `vpart:${k}`)),
     svc("FILL UP", 20, "GAS 150 IN YOUR HAND · PRICED BY THE TANK", "vfuel"),
     ...["bianco", "rosso", "giallo", "azzurro", "mint", "nero"].map((c) => svc(`REPAINT · ${c.toUpperCase()}`, 900, "THE SCOOTER IN YOUR HAND", `vpaint:${c}`)),
     svc("CHROME RACK", 350, "ADD-ON · THE SCOOTER IN YOUR HAND", "vmod:rack"),
