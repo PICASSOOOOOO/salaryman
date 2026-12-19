@@ -47,7 +47,7 @@ import { setMix, sfx } from "./audio/sfx";
 import { engineSpeed, engineStart, engineStop, otherEngine } from "./audio/engine";
 import { claimEnterprise, ENTERPRISE_SHOP, loadEnterprises, sendInquiry, setEnterpriseSite, type Enterprises } from "./data/enterprises";
 import { EnterpriseBox } from "./ui/EnterpriseBox";
-import { crewTruck, HOTWIRE_FINE, PICK_BREAKS, hotwireOdds, rideFromSprite, chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, broken, partCost, partName, partsOf, PART_IDS, PARTS, setPart, weakestPart, wearParts, type PartId, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
+import { crewTruck, HOTWIRE_FINE, PICK_BREAKS, hotwireOdds, rideFromSprite, chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, isApe, broken, partCost, partName, partsOf, PART_IDS, PARTS, setPart, weakestPart, wearParts, type PartId, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
 import { PATH_SOUND, roomAt, soundPath } from "./data/rooms";
@@ -169,6 +169,7 @@ import { addEarned, loadSpendEarned, saveSpendEarned, protectedFiat, splitPaymen
 import { PayoutPanel } from "./ui/PayoutPanel";
 import { ARCADE_PLAY_FIAT, HOIST_PREFIX } from "./data/tower-floors";
 import { baysAt, npcRideName, rideTalk } from "./data/garage";
+import { ABOARD, capacityOf, hasSeat, loadOf, riderMods, seatsOf, type Rider as Passenger } from "./data/cargo";
 // ORIGINAL PAINT's garage (user, Dec 19: "mechanics from original paint also have jobs"): sign on at the counter for a
 // four-hour shift, the STAFF ONLY door opens for you, and every scooter up on a hoist is a job (F): ƒ60 at market and 15 XP
 const VEHICLES_ID = LOBBY_SHOPS.find((l) => l.name === "Vehicles")?.id ?? "vehicles";
@@ -1199,6 +1200,8 @@ function SalarymanSimWorld() {
   const homesRef = useRef<HomeSuite[]>([]);
   const inputRef = useRef(new InputState());
   const talkToRef = useRef<{ id: string; until: number } | null>(null);
+  const offerLiftRef = useRef<((t: Entity) => void) | null>(null);
+  const rideHereRef = useRef<(() => { item: string; sc: Scooter } | null) | null>(null);
   const glanceRef = useRef(new Map<string, number>());
   const greetedRef = useRef(new Set<string>());
   const friendRef = useRef(new Map<string, number>());
@@ -1719,7 +1722,7 @@ function SalarymanSimWorld() {
           else if (Math.abs(t.x - playerEntity.x) + Math.abs(t.y - playerEntity.y) === 1) {
             playerEntity.facing = t.x > playerEntity.x ? "e" : t.x < playerEntity.x ? "w" : t.y > playerEntity.y ? "s" : "n";
             pathRef.current = []; talkToRef.current = null;
-            intents.push({ type: "interact", entityId: PLAYER_ID });
+            if (ridingRef.current) offerLiftRef.current?.(t); else intents.push({ type: "interact", entityId: PLAYER_ID });
           } else if (!pathRef.current.length) {
             const spots = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: t.x + dx, y: t.y + dy })).filter((p) => isWorldWalkable(current, p.x, p.y));
             const best = spots.sort((a, b) => Math.abs(a.x - playerEntity.x) + Math.abs(a.y - playerEntity.y) - (Math.abs(b.x - playerEntity.x) + Math.abs(b.y - playerEntity.y)))[0];
@@ -1824,6 +1827,21 @@ function SalarymanSimWorld() {
             if (target) {
               const shop = floorNpcs.find((n) => n.id === target.id);
               if (shop?.businessId.endsWith("pablo-corp-real-estate")) setPanel({ type: "realestate", title: "SHADOW SPACE" });
+              else if (shop && (rideHereRef.current?.()?.sc.cargo ?? []).some((it) => crateBrand(it) === brandOf(shop.name).name)) {
+                // crates on the ride you came in on: every crate for this shop is handed over at once
+                const rh = rideHereRef.current!()!;
+                const brand = brandOf(shop.name).name;
+                const n = rh.sc.cargo!.filter((it) => crateBrand(it) === brand).length;
+                rh.sc.cargo = rh.sc.cargo!.filter((it) => crateBrand(it) !== brand); scootersRef.current[rh.item] = rh.sc; saveScooters(scootersRef.current);
+                setShelves((s) => restockShop(s, shop.name, tradeFor(shop.name).stock));
+                void restockOnServer(shop.name);
+                const day = dayOf(Date.now());
+                crewDeed(); setCare(careAt(day, addHours(day, n * HAUL_HOURS * (crewPostRef.current ? 2 : 1))));
+                setXp((x) => x + HAUL_XP * n); sfx.coin();
+                const note = creditWorkRef.current?.(HAUL_DEBT * n, `${n} CRATE${n === 1 ? "" : "S"} DELIVERED`);
+                if (note) flash(note);
+                else { setCashFiat((c) => c + HAUL_TIP * n); flash(`${n} CRATE${n === 1 ? "" : "S"} DELIVERED · ${brand} RESTOCKED · +ƒ${HAUL_TIP * n} · +${HAUL_XP * n} XP`); }
+              }
               else if (shop && [pocketRef.current.primary, pocketRef.current.secondary].some((it) => crateBrand(it) === brandOf(shop.name).name)) {
                 // the moving crew: the crate is handed over at its shop's counter and goes on the shelves
                 const pk = pocketRef.current;
@@ -2017,6 +2035,18 @@ function SalarymanSimWorld() {
             } else if (target?.interaction === "haul") {
               // a staged crate in the dock yard: one at a time, labelled for a lobby shop
               const pk = pocketRef.current;
+              const rh = rideHereRef.current?.();
+              if (rh) {
+                // on a ride (user, Dec 19: weight capacity): crates go in the back, as many as it carries (a crate is 10 units)
+                const cargo = rh.sc.cargo ?? [];
+                if (loadOf(cargo) + 10 > capacityOf(rh.sc)) { sfx.deny(); flash(`FULL · ${loadOf(cargo)}/${capacityOf(rh.sc)} UNITS ON THE ${rh.item}`); return; }
+                const shops = LOBBY_SHOP_NPCS.filter((n) => tradeFor(n.name).stock.length);
+                const shop = shops[Math.floor(Math.random() * shops.length)];
+                if (!shop) return;
+                rh.sc.cargo = [...cargo, crateFor(brandOf(shop.name).name)]; scootersRef.current[rh.item] = rh.sc; saveScooters(scootersRef.current);
+                sfx.click(); flash(`CRATE FOR ${brandOf(shop.name).name} LOADED · ${loadOf(rh.sc.cargo)}/${capacityOf(rh.sc)} UNITS`);
+                return;
+              }
               if (crateBrand(pk.primary) || crateBrand(pk.secondary)) { sfx.deny(); flash("ONE CRATE AT A TIME"); return; }
               const slot = !pk.primary ? "primary" : !pk.secondary ? "secondary" : null;
               if (!slot) { sfx.deny(); flash("HANDS FULL · PUT SOMETHING AWAY"); return; }
@@ -2187,9 +2217,9 @@ function SalarymanSimWorld() {
                   void claimItem(floorNow, pid).then((ok) => {
                     if (ok === false) { sfx.deny(); flash("GONE · SOMEONE GOT THERE FIRST"); return; }
                     const stock = tradeFor("Vehicles").stock;
-                    const use = `ride:${look.paint}${look.cart ? ":cart" : look.engine === "gas" ? ":gas" : ""}`;
-                    const name = stock.find((x) => x.use === use)?.name ?? (look.cart ? "GOLF CART" : "150");
-                    scootersRef.current[name] = { paint: look.paint, engine: look.engine, mods: look.mods, cond: 70, charge: 40, ...(look.cart ? { body: "cart" as const } : {}) };
+                    const use = `ride:${look.paint}${look.ape ? (look.engine === "gas" ? ":apegas" : ":ape") : look.cart ? ":cart" : look.engine === "gas" ? ":gas" : ""}`;
+                    const name = stock.find((x) => x.use === use)?.name ?? (look.ape ? "CARGO TRUCK" : look.cart ? "GOLF CART" : "150");
+                    scootersRef.current[name] = { paint: look.paint, engine: look.engine, mods: look.mods, cond: 70, charge: 40, ...(look.cart ? { body: "cart" as const } : look.ape ? { body: "ape" as const } : {}) };
                     saveScooters(scootersRef.current);
                     const pk = pocketRef.current;
                     if (!pk.primary || !pk.secondary) setPocketItems(!pk.primary ? { ...pk, primary: name } : { ...pk, secondary: name });
@@ -3580,7 +3610,7 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!me || rideRef.current) return;
-      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy", false, ridingRef.current?.look).then((ps) => {
+      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy", false, withRiders(ridingRef.current?.look)).then((ps) => {
         if (!alive || !ps) return;
         setRemotes(ps);
         // the nearest other rider within 25 tiles: you hear their engine, fading with distance (one voice at a time)
@@ -3816,6 +3846,92 @@ function SalarymanSimWorld() {
   // you move at a bit over twice your walking speed; the scene draws the scooter under you, banked into each turn
   const [riding, setRiding] = useState<{ item: string; use: string; look: string } | null>(null);
   const ridingRef = useRef(riding); ridingRef.current = riding;
+  // passengers (user, Dec 19: "people can ride up to 4"; the CARGO TRUCK: 3 in the back, 2 kids on the sides of the front):
+  // while riding, T (or a tap) on someone offers them a lift; they hop on and get off where you stop, with a small tip
+  const [riders, setRiders] = useState<Array<Passenger & { e: Entity; at: number }>>([]);
+  const ridersRef = useRef(riders); ridersRef.current = riders;
+  const withRiders = (look?: string) => {
+    if (!look) return look;
+    const sc = ridingRef.current ? scootersRef.current[ridingRef.current.item] : undefined;
+    const bare = !!sc && isApe(sc) && !(sc.cargo ?? []).length;
+    if (!ridersRef.current.length && !bare) return look;
+    const [a, b, m = ""] = look.split("|");
+    return `${a}|${b}|${[...m.split(",").filter(Boolean), ...riderMods(ridersRef.current), ...(bare ? ["empty"] : [])].join(",")}`;
+  };
+  // the ride you can load right now: the one you are on, or yours parked within three tiles
+  const rideHere = (): { item: string; sc: Scooter } | null => {
+    const r = ridingRef.current;
+    if (r) return { item: r.item, sc: scooterFor(scootersRef.current, r.item, r.use) };
+    const pk = parkedRef.current, me = worldRef.current?.entities.get(PLAYER_ID);
+    if (pk && me && pk.floor === floorIdRef.current && Math.hypot(me.x - pk.x, me.y - pk.y) <= 3) return { item: pk.item, sc: scooterFor(scootersRef.current, pk.item, pk.use) };
+    return null;
+  };
+  offerLiftRef.current = (t) => offerLift(t);
+  rideHereRef.current = () => rideHere();
+  const [, setCargoTick] = useState(0);
+  const offerLift = (t: Entity) => {
+    const r = ridingRef.current, w = worldRef.current;
+    if (!r || !w) return;
+    const sc = scootersRef.current[r.item];
+    if (!sc) return;
+    const shopKeeper = floorNpcs.some((n) => n.id === t.id);
+    const name = (t.displayName ?? "SOMEONE").toUpperCase();
+    if (shopKeeper || t.npcRole === "security" || t.hostileTo || t.id === BODYGUARD_ID || t.id === DOORGUARD_ID || t.lifeSig?.startsWith("staff:")) { flash(`${name} CAN'T LEAVE THEIR POST`); return; }
+    const hh = householdOf(t.id.slice(5));
+    const kid = !!hh?.children.some((c) => lifeId(c.id) === t.id);
+    if (!hasSeat(sc, ridersRef.current, kid)) { sfx.deny(); const st = seatsOf(sc); flash(`NO ROOM · ${ridersRef.current.length} ABOARD · SEATS ${st.adults}${st.kids ? ` + ${st.kids} KIDS` : ""}`); return; }
+    const pid = t.id.startsWith("life:") ? t.id.slice(5) : t.id;
+    const yes = rapportOf(pid).disp > -15 && (t.id.length * 7 + new Date().getHours()) % 4 !== 0;
+    if (!yes) { sayOver(t.id, ["I'll walk, thanks.", "Not today.", "I'm good."][t.id.length % 3], 2500); return; }
+    w.entities.delete(t.id); ABOARD.add(t.id);
+    setRiders((rs) => [...rs, { id: t.id, name, kid, e: t, at: Date.now() }]);
+    setRiding({ ...r }); sfx.click();
+    flash(`${name} HOPS ON · ${ridersRef.current.length + 1} ABOARD`);
+  };
+  // getting off (any way): everyone aboard steps down beside you; grown-ups who rode a while leave a ƒ5 tip
+  useEffect(() => {
+    if (riding || !ridersRef.current.length) return;
+    const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+    let tips = 0;
+    const list = ridersRef.current;
+    list.forEach((rd, k) => {
+      ABOARD.delete(rd.id);
+      if (!w || !me) return;
+      let spot: { x: number; y: number } | null = null;
+      for (let d = 1; d <= 4 && !spot; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]]) { const x = Math.round(me.x) + dx, y = Math.round(me.y) + dy; if (isWorldWalkable(w, x, y) && ![...w.entities.values()].some((e) => e.x === x && e.y === y)) { spot = { x, y }; break; } }
+      const e = rd.e; e.x = spot?.x ?? me.x; e.y = spot?.y ?? me.y; e.npcPath = []; e.npcWaypointIndex = 0;
+      w.entities.set(e.id, e);
+      if (!rd.kid && Date.now() - rd.at > 20_000) tips += Math.round(atMarket(5));
+      if (k === 0) sayOver(e.id, ["Thanks for the lift.", "Much faster. Thanks.", "Appreciate it."][e.id.length % 3], 2500);
+    });
+    setRiders([]);
+    if (tips) { setCashFiat((c) => c + tips); tagFiat("earned", tips); }
+    flash(`${list.length} HOPPED OFF${tips ? ` · +ƒ${tips} IN TIPS` : ""}`);
+  }, [riding]);
+  const loadOnRide = (where: "hand" | "case", index: number) => {
+    const rh = rideHere();
+    if (!rh) return;
+    let name: string | null = null;
+    if (where === "hand") {
+      if (index < 2) { const key = index === 0 ? "primary" : "secondary"; name = pocketRef.current[key]; if (name) setPocketItems({ ...pocketRef.current, [key]: null }); }
+      else { name = extraRef.current[index - 2] ?? null; if (name) setExtra((e) => e.map((v, i) => (i === index - 2 ? null : v))); }
+    } else { name = bagRef.current[index] ?? null; if (name) setBag((b) => b.filter((_, i) => i !== index)); }
+    if (!name) return;
+    const cargo = rh.sc.cargo ?? [];
+    rh.sc.cargo = [...cargo, name]; scootersRef.current[rh.item] = rh.sc; saveScooters(scootersRef.current);
+    setCargoTick((n) => n + 1); sfx.click();
+    flash(`${name} LOADED · ${loadOf(rh.sc.cargo)}/${capacityOf(rh.sc)} UNITS`);
+  };
+  const unloadFromRide = (index: number) => {
+    const rh = rideHere();
+    const name = rh?.sc.cargo?.[index];
+    if (!rh || !name) return;
+    rh.sc.cargo = rh.sc.cargo!.filter((_, i) => i !== index); scootersRef.current[rh.item] = rh.sc; saveScooters(scootersRef.current);
+    const pk = pocketRef.current;
+    if (!pk.primary || !pk.secondary) setPocketItems(!pk.primary ? { ...pk, primary: name } : { ...pk, secondary: name });
+    else setBag((b) => [...b, name]);
+    setCargoTick((n) => n + 1); sfx.click();
+  };
   // each scooter's condition, paint and add-ons, and your DRIVING skill (tiles ridden), kept on the device (data/vehicles.ts)
   const scootersRef = useRef<Record<string, Scooter>>(loadScooters());
   const drivingRef = useRef(loadDriving());
@@ -5190,7 +5306,7 @@ function SalarymanSimWorld() {
           ownSign={ownSignAt}
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: riding?.look, crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={remotes.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride }))] : (snapshot?.npcs ?? [])}
           props={propFixtures}
           onZoomChange={setZoom}
@@ -5363,7 +5479,7 @@ function SalarymanSimWorld() {
         bankPanel={<BankPanel credit={creditScore} aprBps={aprNow(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} ledger={fiatLedger} devTokens={devAvail} onDevTokensOpen={refreshDev} onBringDevTokens={bringDev} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
         onStartIv={startIv}
       />
-      {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} heartCost={heartPrice(rapportOf("Mechanic").disp)} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
+      {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} heartCost={heartPrice(rapportOf("Mechanic").disp)} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} ride={(() => { const rh = rideHere(); return rh ? { name: rh.item, load: loadOf(rh.sc.cargo ?? []), cap: capacityOf(rh.sc), cargo: rh.sc.cargo ?? [] } : undefined; })()} onLoad={loadOnRide} onUnload={unloadFromRide} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
       {/* no collisions (user, Dec 19: "check for collisions", "suite settings is blocked"): while a panel, a conversation,
           the SUITCASE, TERMINAL LINK or SUITE SETTINGS is open, the stick, USE, the weapon wheel and the radar step aside */}
       <div style={{ display: uiBlocking ? "none" : "contents" }}>

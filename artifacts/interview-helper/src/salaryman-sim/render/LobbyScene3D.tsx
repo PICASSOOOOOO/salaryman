@@ -303,6 +303,23 @@ const RUG_COLORS: Record<string, [string, string, string]> = {
 const rugCache = new Map<string, THREE.Texture>();
 const pavingCache = new Map<string, THREE.Texture>();
 /** Walkway flagstone (irregular warm stones, worn) and the terrazzo round the elevators (brass border, inlaid vine). */
+/** Passengers on a ride (user, Dec 19): "rider" and "kid" marks in the look become seated figures at the vehicle's seats. */
+const RIDER_COATS = [0x2a3a5a, 0x6a2a2a, 0x3a5a3a, 0x5a4a2a, 0x4a2a5a, 0x2a5a5a];
+function addRiders(g: THREE.Group, mods: string[], adult: Array<[number, number, number]>, kidSpots: Array<[number, number, number]>) {
+  const adults = mods.filter((m) => m === "rider").length, kids = mods.filter((m) => m === "kid").length;
+  const kidFree = kidSpots.slice(0, kids), overflow = Math.max(0, kids - kidSpots.length);
+  const seats: Array<{ at: [number, number, number]; s: number }> = [
+    ...adult.slice(0, adults + overflow).map((at) => ({ at, s: 1 })),
+    ...kidFree.map((at) => ({ at, s: 0.68 })),
+  ];
+  seats.forEach(({ at: [x, y, z], s }, i) => {
+    const coat = mat(RIDER_COATS[i % RIDER_COATS.length]);
+    const torso = box(0.3 * s, 0.42 * s, 0.22 * s, coat); torso.position.set(x, y + 0.21 * s, z); g.add(torso);
+    const thigh = box(0.28 * s, 0.1 * s, 0.3 * s, mat(0x1c1c22)); thigh.position.set(x, y, z + 0.12 * s); g.add(thigh);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.12 * s, 10, 8), mat([0xe0b896, 0xc08a64, 0x8a5a3a, 0xf0d0b0][i % 4])); head.position.set(x, y + 0.55 * s, z); g.add(head);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.125 * s, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat([0x1a1410, 0x3a2414, 0x0e0e10, 0x6a4a2a][(i + 1) % 4])); hair.position.set(x, y + 0.57 * s, z - 0.01); g.add(hair);
+  });
+}
 function scooterModel(look: string): THREE.Group {
     const [paint, engine, modStr = ""] = look.split("|");
     const mods = modStr.split(",");
@@ -330,6 +347,8 @@ function scooterModel(look: string): THREE.Group {
       for (const x of [-0.4, 0.4]) { const tail = box(0.12, 0.07, 0.04, mat(0xff2a2a, 0xff2a2a, 2.5)); tail.position.set(x, 0.42, -0.8); g.add(tail); }
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.15); glow.renderOrder = 3; g.add(glow);
+      // four up: one beside you on the bench, two on a rear bench behind it
+      addRiders(g, mods, [[0.25, 0.76, -0.22], [-0.25, 0.62, -0.78], [0.25, 0.62, -0.78]], []);
       g.userData.color = look;
       return g;
     }
@@ -345,9 +364,13 @@ function scooterModel(look: string): THREE.Group {
       const bed = box(0.92, 0.1, 1.15, mat(0x5a4a38)); bed.position.set(0, 0.44, -0.62); g.add(bed);
       for (const x of [-0.46, 0.46]) { const side = box(0.04, 0.26, 1.15, mat(body)); side.position.set(x, 0.62, -0.62); g.add(side); }
       const gate = box(0.92, 0.26, 0.04, mat(body)); gate.position.set(0, 0.62, -1.2); g.add(gate);
-      const crateA = box(0.42, 0.34, 0.42, mat(0xa47a48)); crateA.position.set(-0.2, 0.66, -0.4); g.add(crateA);
-      const crateB = box(0.38, 0.28, 0.38, mat(0x8d6a40)); crateB.position.set(0.22, 0.63, -0.85); g.add(crateB);
-      const tarp = box(0.4, 0.06, 0.4, mat(0x3a5a3a)); tarp.position.set(-0.2, 0.86, -0.4); g.add(tarp);
+      if (!mods.includes("rider") && !mods.includes("kid") && !mods.includes("empty")) {
+        const crateA = box(0.42, 0.34, 0.42, mat(0xa47a48)); crateA.position.set(-0.2, 0.66, -0.4); g.add(crateA);
+        const crateB = box(0.38, 0.28, 0.38, mat(0x8d6a40)); crateB.position.set(0.22, 0.63, -0.85); g.add(crateB);
+        const tarp = box(0.4, 0.06, 0.4, mat(0x3a5a3a)); tarp.position.set(-0.2, 0.86, -0.4); g.add(tarp);
+      }
+      // three in the back, two kids perched on the sides of the front (user, Dec 19)
+      addRiders(g, mods, [[-0.24, 0.5, -0.45], [0.24, 0.5, -0.45], [0, 0.5, -0.92]], [[-0.5, 0.42, 0.42], [0.5, 0.42, 0.42]]);
       const wheelGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.13, 14);
       const fw = new THREE.Mesh(wheelGeo, mat(0x161616)); fw.rotation.z = Math.PI / 2; fw.position.set(0, 0.2, 0.62); g.add(fw);
       for (const x of [-0.42, 0.42]) { const w = new THREE.Mesh(wheelGeo, mat(0x161616)); w.rotation.z = Math.PI / 2; w.position.set(x, 0.2, -0.82); g.add(w); }
@@ -394,6 +417,8 @@ function scooterModel(look: string): THREE.Group {
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.2); glow.renderOrder = 3; g.add(glow);
     }
+    // four up on a 150 (user, Dec 19): two behind you on the long seat and a little one standing on the floorboard
+    addRiders(g, mods, [[0, 0.74, -0.55], [0, 0.74, -0.82], [0, 0.24, 0.18]], []);
     g.userData.color = look;
     return g;
   }

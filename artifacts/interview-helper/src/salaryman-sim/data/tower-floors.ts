@@ -399,7 +399,7 @@ export function floorModelProps(u: UnitGeom, id: string, name: string): SimProp[
  */
 function scooterShowroom(u: UnitGeom, id: string): SimProp[] {
   const rides = tradeFor("Vehicles").stock.filter((s) => s.use?.startsWith("ride:"));
-  const gas = rides.filter((r) => r.use!.endsWith(":gas")), carts = rides.filter((r) => r.use!.endsWith(":cart")), elec = rides.filter((r) => !r.use!.endsWith(":gas") && !r.use!.endsWith(":cart"));
+  const gas = rides.filter((r) => r.use!.endsWith(":gas") && !r.use!.endsWith(":apegas")), carts = rides.filter((r) => r.use!.endsWith(":cart")), elec = rides.filter((r) => !r.use!.endsWith(":gas") && !r.use!.endsWith(":cart"));
   const [ix, iy] = inward(u);
   const hz = horizontalDoor(u);
   const at = (a: number, d: number): [number, number] => (hz ? [a, u.doorY + iy * d] : [u.doorX + ix * d, a]);
@@ -411,7 +411,7 @@ function scooterShowroom(u: UnitGeom, id: string): SimProp[] {
     list.slice(0, spots.length).forEach((r, k) => {
       const [x, y] = at(spots[k], d);
       const [, paint, eng] = r.use!.split(":");
-      out.push({ id: `floormodel-${id}-${d}-${k}`, kind: "decor", sprite: `scooter-${paint}_${eng === "gas" ? "gas" : "electric"}_${eng === "cart" ? "cart" : ""}`, x, y, solid: true, plate: `FLOOR MODEL · ${r.name}` });
+      out.push({ id: `floormodel-${id}-${d}-${k}`, kind: "decor", sprite: `scooter-${paint}_${eng === "gas" || eng === "apegas" ? "gas" : "electric"}_${eng === "cart" ? "cart" : eng?.startsWith("ape") ? "ape" : ""}`, x, y, solid: true, plate: `FLOOR MODEL · ${r.name}` });
     });
   };
   // the showroom in front of the shallow counter: gas 150s and the golf carts by the glass, the electrics behind

@@ -15,7 +15,7 @@ export const PAINTS: Record<string, { name: string; hex: number }> = {
 };
 export const MODS: Record<string, string> = { rack: "CHROME RACK", screen: "WINDSCREEN", spare: "SPARE WHEEL", whitewall: "WHITEWALL TIRES" };
 
-export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[]; charge?: number; body?: "cart"; parts?: Partial<Record<PartId, number>> };
+export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[]; charge?: number; body?: "cart" | "ape"; cargo?: string[]; parts?: Partial<Record<PartId, number>> };
 
 /**
  * Parts (user, Dec 19: "these vehicles are built very well so degradation is rare; they have parts and pieces that are
@@ -67,13 +67,16 @@ const KEY = "salaryman.sim.scooters";
 const DRIVE_KEY = "salaryman.sim.driving";
 
 /** From the shop's `use` string: ride:<paint>[:gas]. */
-export function parseRide(use: string): { paint: string; engine: Engine; body?: "cart" } {
+export function parseRide(use: string): { paint: string; engine: Engine; body?: "cart" | "ape" } {
   const [, paint = "mint", eng] = use.split(":");
   // golf carts (user, Dec 18: "original paint will also sell in game golf carts"): ride:<paint>:cart, always electric
   if (eng === "cart") return { paint, engine: "electric", body: "cart" };
+  // the CARGO TRUCK (user, Dec 19): ride:<paint>:ape (electric) or ride:<paint>:apegas
+  if (eng === "ape" || eng === "apegas") return { paint, engine: eng === "apegas" ? "gas" : "electric", body: "ape" };
   return { paint, engine: eng === "gas" ? "gas" : "electric" };
 }
 export const isCart = (s: Scooter) => s.body === "cart";
+export const isApe = (s: Scooter) => s.body === "ape";
 export function loadScooters(): Record<string, Scooter> {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, Scooter>; } catch { return {}; }
 }
@@ -84,7 +87,7 @@ export function scooterFor(all: Record<string, Scooter>, item: string, use: stri
 }
 /** What the scene draws: paint, engine and add-ons in one string. */
 // a golf cart travels as an extra "cart" mark among the add-ons, so the shared presence and parking need no change
-export const rideLook = (s: Scooter) => `${s.paint}|${s.engine}|${[...s.mods, ...(isCart(s) ? ["cart"] : [])].join(",")}`;
+export const rideLook = (s: Scooter) => `${s.paint}|${s.engine}|${[...s.mods, ...(isCart(s) ? ["cart"] : []), ...(isApe(s) ? ["ape"] : [])].join(",")}`;
 
 // DRIVING: tiles ridden, levels 0-10 (each level needs more road: 150, 600, 1350 ... tiles)
 export function loadDriving(): number { try { return Number(localStorage.getItem(DRIVE_KEY) ?? 0) || 0; } catch { return 0; } }
@@ -94,7 +97,7 @@ export const tilesForLevel = (lvl: number) => 150 * lvl * lvl;
 
 /** Ride pace (lower is faster): gas is quicker, skill adds 2% a level, a worn scooter crawls. */
 export function ridePace(s: Scooter, level: number): number {
-  const base = isCart(s) ? 0.5 : s.engine === "gas" ? 0.38 : 0.45; // a cart is a little slower than a scooter
+  const base = isApe(s) ? (s.engine === "gas" ? 0.5 : 0.56) : isCart(s) ? 0.5 : s.engine === "gas" ? 0.38 : 0.45; // a cart is a little slower than a scooter
   const worn = s.cond < 30 ? 1 + (30 - s.cond) / 60 : 1;
   return base * (1 - 0.02 * level) * worn;
 }
@@ -127,11 +130,11 @@ export function hotwireOdds(tech: number, hands: number, sprite: string): number
 export const PICK_BREAKS = 0.35;
 export const HOTWIRE_FINE = 750;
 /** The shop's name and use for a parked ride's sprite (scooter-<paint>_<engine>_<mods>), so a stolen ride rides like a bought one. */
-export function rideFromSprite(sprite: string): { paint: string; engine: Engine; cart: boolean; mods: string[] } | null {
+export function rideFromSprite(sprite: string): { paint: string; engine: Engine; cart: boolean; ape: boolean; mods: string[] } | null {
   const m = /^scooter-([a-z]+)_(electric|gas)_([a-z,]*)$/.exec(sprite);
   if (!m) return null;
   const mods = m[3] ? m[3].split(",").filter(Boolean) : [];
-  return { paint: m[1], engine: m[2] as Engine, cart: mods.includes("cart"), mods: mods.filter((x) => x !== "cart") };
+  return { paint: m[1], engine: m[2] as Engine, cart: mods.includes("cart"), ape: mods.includes("ape"), mods: mods.filter((x) => !["cart", "ape", "rider", "kid"].includes(x)) };
 }
 
 

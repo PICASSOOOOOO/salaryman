@@ -74,6 +74,11 @@ export const TRADES: Record<string, Trade> = {
     { name: "150 GIALLO", price: 48000, note: "GAS TWO-STROKE · YELLOW", use: "ride:giallo:gas" },
     { name: "150 AZZURRO", price: 48000, note: "GAS TWO-STROKE · BLUE", use: "ride:azzurro:gas" },
     // golf carts (user, Dec 18): electric, a canopy and a bench for two; working names, renamable
+    // the CARGO TRUCK (user, Dec 19; working name, the Ape being Piaggio's): carries 60 units, three in the back and two
+    // kids on the sides of the front; electric or gas
+    { name: "CARGO TRUCK GIALLO", price: 22000, note: "ELECTRIC 3-WHEELER · 60 UNITS OF CARGO · 3 IN THE BACK, 2 KIDS UP FRONT", use: "ride:giallo:ape" },
+    { name: "CARGO TRUCK AZZURRO", price: 22000, note: "ELECTRIC 3-WHEELER · BLUE", use: "ride:azzurro:ape" },
+    { name: "CARGO TRUCK BIANCO GAS", price: 66000, note: "GAS 3-WHEELER · WHITE · FASTER · 3x ELECTRIC FOR THE EXHAUST", use: "ride:bianco:apegas" },
     { name: "GOLF CART BIANCO", price: 28000, note: "ELECTRIC GOLF CART · WHITE · CANOPY, BENCH FOR TWO", use: "ride:bianco:cart" },
     { name: "GOLF CART GIALLO", price: 28000, note: "ELECTRIC GOLF CART · YELLOW", use: "ride:giallo:cart" },
     { name: "GOLF CART MINT", price: 28000, note: "ELECTRIC GOLF CART · MINT", use: "ride:mint:cart" },

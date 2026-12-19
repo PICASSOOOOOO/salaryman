@@ -296,7 +296,7 @@ router.post("/sim/world/:floor/presence", async (req, res) => {
     const x = Number(b.x), y = Number(b.y);
     if (b.leave === true) room.delete(req.user.id);
     else if (Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < 400 && y < 400) {
-      room.set(req.user.id, { id: req.user.id, name: me.name, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, look: b.look === "girl" ? "girl" : "boy", ride: typeof b.ride === "string" && /^[a-z]{2,10}\|(electric|gas)\|[a-z,]{0,40}$/.test(b.ride) ? b.ride : undefined, at: now });
+      room.set(req.user.id, { id: req.user.id, name: me.name, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, look: b.look === "girl" ? "girl" : "boy", ride: typeof b.ride === "string" && /^[a-z]{2,10}\|(electric|gas)\|[a-z,]{0,90}$/.test(b.ride) ? b.ride : undefined, at: now });
     }
     const players: Array<Omit<Presence, "at">> = [];
     for (const [id, p] of room) {

@@ -37,3 +37,24 @@ describe("riders", () => {
     expect(baysAt(new Date(2026, 11, 19, 11), 6)).toEqual(day);
   });
 });
+
+import { capacityOf, hasSeat, loadOf, seatsOf, weightOf } from "./cargo";
+describe("weight and seats", () => {
+  const ape: Scooter = { paint: "giallo", engine: "electric", cond: 100, mods: [], body: "ape" };
+  const vespa: Scooter = { paint: "rosso", engine: "gas", cond: 100, mods: [] };
+  it("the cargo truck carries 60 units, six crates", () => {
+    expect(capacityOf(ape)).toBe(60);
+    expect(loadOf(Array(6).fill("CRATE FOR NEON NOODLE"))).toBe(60);
+    expect(weightOf("VOLT COLA")).toBe(1);
+    expect(capacityOf({ ...vespa, mods: ["rack"] })).toBe(16);
+  });
+  it("four up on a 150, three in the back and two kids on the truck", () => {
+    const r = (n: number, kid = false) => Array.from({ length: n }, (_, i) => ({ id: `${kid}${i}`, name: "X", kid }));
+    expect(hasSeat(vespa, r(2), false)).toBe(true);
+    expect(hasSeat(vespa, r(3), false)).toBe(false);
+    expect(seatsOf(ape)).toEqual({ adults: 3, kids: 2 });
+    expect(hasSeat(ape, [...r(3), ...r(1, true)], true)).toBe(true);
+    expect(hasSeat(ape, [...r(3), ...r(2, true)], true)).toBe(false);
+    expect(hasSeat(ape, r(3), false)).toBe(false);
+  });
+});

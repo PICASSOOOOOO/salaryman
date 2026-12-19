@@ -1,4 +1,5 @@
 import { ridingOf, npcRideLook } from "../data/garage";
+import { ABOARD } from "../data/cargo";
 import { crewTruck } from "../data/vehicles";
 import { X, Y } from "../data/plate-cuts";
 /**
@@ -121,7 +122,7 @@ const signature = (p: LifePlan) => (p.kind === "jobless" ? `jobless:${p.fate}` :
 /** Bring the world's walking roster in line with the clock. Returns how many people are out on the floor. */
 export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number {
   const feudDead = feudsNow(now, dayOf).dead;
-  const plans = floorLife([...spots.shops.keys()], now).filter((p) => !HIRED.has(p.person.id) && !DEAD.has(p.person.id) && !feudDead.has(p.person.id));
+  const plans = floorLife([...spots.shops.keys()], now).filter((p) => !HIRED.has(p.person.id) && !DEAD.has(p.person.id) && !feudDead.has(p.person.id) && !ABOARD.has(lifeId(p.person.id)));
   const wanted = new Map(plans.map((p) => [lifeId(p.person.id), p]));
   // people whose plan ended walk to the elevators and leave, instead of vanishing
   for (const e of world.entities.values()) {

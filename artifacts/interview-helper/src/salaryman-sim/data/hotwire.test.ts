@@ -10,7 +10,7 @@ describe("stealing a parked ride", () => {
     expect(hotwireOdds(4, 4, "scooter-rosso_gas_")).toBeLessThan(hotwireOdds(4, 4, "scooter-rosso_electric_"));
   });
   it("reads a parked ride's sprite", () => {
-    expect(rideFromSprite("scooter-giallo_electric_rack,cart")).toEqual({ paint: "giallo", engine: "electric", cart: true, mods: ["rack"] });
-    expect(rideFromSprite("scooter-rosso_gas_")).toEqual({ paint: "rosso", engine: "gas", cart: false, mods: [] });
+    expect(rideFromSprite("scooter-giallo_electric_rack,cart")).toEqual({ paint: "giallo", engine: "electric", cart: true, ape: false, mods: ["rack"] });
+    expect(rideFromSprite("scooter-rosso_gas_")).toEqual({ paint: "rosso", engine: "gas", cart: false, ape: false, mods: [] });
   });
 });
