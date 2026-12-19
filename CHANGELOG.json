@@ -5235,5 +5235,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v66.4",
+    "date": "2026-12-19",
+    "commitHash": "82190b5cb812115122dbf35decc2749b030bce9d",
+    "changes": [
+      "Sim: staff training at NIGHT SCHOOL, skills fade, reminders"
+    ]
   }
 ]

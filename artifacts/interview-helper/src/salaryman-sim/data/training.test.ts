@@ -10,3 +10,8 @@ describe("training", () => {
   });
   it("skills fade without a refresher", () => { expect(levelOf({ ...h, trained: 100, trainedAt: 0 }, 17 * day)).toBe(90); });
 });
+import { npcTrain, traineeOnShift } from "./training";
+describe("npcs train and trainees", () => {
+  it("an NPC trainer steps in after three days", () => { expect(levelOf(npcTrain(h, 3 * day), 3 * day)).toBe(50); expect(npcTrain(h, day)).toBe(h); });
+  it("trainees work a short shift", () => { expect(traineeOnShift(11)).toBe(true); expect(traineeOnShift(15)).toBe(false); });
+});

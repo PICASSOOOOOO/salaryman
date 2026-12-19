@@ -108,6 +108,7 @@ import { SuiteDoor } from "./ui/SuiteDoor";
 import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { askPablo, loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
+import { npcTrain, TRAINEE_WAGE } from "./data/training";
 import { levelOf, tierOf, paceFactor, nextCourse, inTraining, needsTraining, finishTraining, PRIME_START } from "./data/training";
 import { SECRETARY_PAY, secretaryFor, secretaryById, isSecretary, deskTeam, setDeskTeam, nextOnLeg, deskGreeting, deskAside } from "./data/secretaries";
 import { hireOnShift, openDeskShift, deskShiftAt, DESK_SHIFTS, loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, wageFor, likesYouEnough, favorFor, asksFavor, loadFavors, saveFavors, type Hire, type HireRole } from "./data/hires";
@@ -1887,7 +1888,7 @@ function SalarymanSimWorld() {
                   const hour = new Date().getHours();
                   const sec = isSecretary(h) ? secretaryById(h.rosterId) : null;
                   openDialogue("frontdesk", { who: `${h.name.toUpperCase()}${trainline}`, line: sec ? `${deskGreeting(sec, hour, unread.length)} ${deskAside(sec, new Date().getMinutes())}` : `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}. ${unread.length ? `You have ${unread.length} message${unread.length === 1 ? "" : "s"}.` : "Desk's in order."}`, messages: msgs, agenda, portrait: h.rosterId, trainask, line2: "" });
-                } else if (h) openDialogue("staff", { who: `${h.name.toUpperCase()}${trainline}`, role: h.role, trainask, line: `${["Working on it.", "Busy day. Good busy.", "Need anything, I'm right here."][new Date().getMinutes() % 3]} ƒ${h.wage} a day.`, portrait: h.rosterId });
+                } else if (h) { if (isSecretary(h)) secretaryById(h.rosterId); openDialogue("staff", { who: `${h.name.toUpperCase()}${trainline}`, role: h.role, trainask, line: `${["Working on it.", "Busy day. Good busy.", "Need anything, I'm right here."][new Date().getMinutes() % 3]} ƒ${h.wage} a day.`, portrait: h.rosterId }); }
               }
               else if (isLifeId(target.id)) {
                 // someone on shift, on a break, off duty or on the B1 run: they tell you what they are doing
@@ -4289,8 +4290,10 @@ function SalarymanSimWorld() {
       let changed = false; const keep: Hire[] = [];
       const prime = !!accessRef.current.prime;
       for (const h0 of list) {
-        const h = finishTraining(h0, now);
-        if (h !== h0) { changed = true; flash(`${h.name.toUpperCase()} IS BACK FROM NIGHT SCHOOL · ${tierOf(levelOf(h, now))}`); }
+        const h1 = finishTraining(h0, now);
+        if (h1 !== h0) { changed = true; flash(`${h1.name.toUpperCase()} IS BACK FROM NIGHT SCHOOL · ${tierOf(levelOf(h1, now))}`); }
+        const h = npcTrain(h1, now);
+        if (h !== h1) { changed = true; flash(`A NIGHT SCHOOL TRAINER CAME BY · ${h.name.toUpperCase()} IS ${tierOf(levelOf(h, now))}`); }
         // PABLO PRIME: the full-service desk team takes over the front desk from any receptionist taken on before
         if (prime && l && h.slotId === l.slotId && h.role === "RECEPTIONIST" && !isSecretary(h)) { changed = true; flash(`${h.name.toUpperCase()} HANDS THE DESK TO YOUR PABLO PRIME DESK TEAM`); continue; }
         const owed = hoursOwed(h, now) * hourlyWage(h);
@@ -4306,7 +4309,23 @@ function SalarymanSimWorld() {
       }
       // an office with a desk always has its secretary (user, Dec 18: "where's the secretary?"): if your suite has a desk
       // and no receptionist (a layout built before she came with it), one joins, unless you let her go here
-      const openLeg = l ? openDeskShift(keep, l.slotId) : null;
+      let openLeg = l ? openDeskShift(keep, l.slotId) : null;
+      // an emergency: a desk leg fell empty and the trainee steps in (user, Dec 19)
+      const trainee = l && openLeg !== null && keep.some((h) => h.slotId === l.slotId && h.role === "RECEPTIONIST") ? keep.find((h) => h.slotId === l.slotId && h.role === "TRAINEE") : undefined;
+      if (l && trainee && openLeg !== null) {
+        const i = keep.indexOf(trainee); const w2 = worldRef.current; if (w2) w2.entities.delete(`hire:${trainee.rosterId}`);
+        keep[i] = { ...trainee, role: "RECEPTIONIST", shift: openLeg, wage: prime ? 0 : Math.max(trainee.wage, 120) };
+        changed = true; flash(`TRAINEE ${trainee.name.toUpperCase()} STEPS ONTO YOUR FRONT DESK · ${DESK_SHIFTS[openLeg].label}`);
+        openLeg = openDeskShift(keep, l.slotId);
+      }
+      // every office with a front desk carries one trainee on a short shift
+      if (l && openLeg === null && keep.length < MAX_HIRES && !keep.some((h) => h.slotId === l.slotId && h.role === "TRAINEE") && receptionSpot(l.slotId, builtRef.current)) {
+        const g = deskTeam(l.slotId).gens.reduce((a, b) => a + b, 0);
+        const s0 = prime ? secretaryFor(deskTeam(l.slotId).team, 0, 100 + g + keep.length) : null;
+        const r0 = prime ? undefined : ROSTER.find((r) => isOutOfWork(r) && !keep.some((h) => h.rosterId === r.id));
+        const id = s0?.id ?? r0?.id; const nm = s0?.name ?? r0?.name;
+        if (id && nm) { keep.push({ rosterId: id, name: nm, role: "TRAINEE", wage: prime ? 0 : TRAINEE_WAGE, slotId: l.slotId, hiredAt: now, paidThrough: now }); changed = true; flash(`${nm.toUpperCase()} JOINS AS A TRAINEE · 10 AM TO 2 PM${prime ? " · PAID BY PABLO PRIME" : ` · ƒ${TRAINEE_WAGE} A DAY`}`); }
+      }
       if (l && openLeg !== null && keep.length < MAX_HIRES && receptionSpot(l.slotId, builtRef.current)) {
         let letGo = ""; try { letGo = localStorage.getItem("salaryman.recep.letgo") ?? ""; } catch { /* storage blocked */ }
         if (prime) {
@@ -4414,7 +4433,8 @@ function SalarymanSimWorld() {
   useEffect(() => {
     const t = window.setInterval(() => {
       const list = deskRef.current; const l = leaseRef.current; const now = Date.now();
-      const receptionist = hiresRef.current.find((h) => h.role === "RECEPTIONIST" && hireOnShift(h, new Date(now).getHours()));
+      const hr = new Date(now).getHours();
+      const receptionist = hiresRef.current.find((h) => h.role === "RECEPTIONIST" && hireOnShift(h, hr) && !inTraining(h, now)) ?? hiresRef.current.find((h) => h.role === "TRAINEE" && hireOnShift(h, hr) && !inTraining(h, now));
       if (!l || !receptionist) return;
       const w = deskWork.current;
       const update = (id: string, patch: Partial<DeskTask>) => setDeskTasks((v) => v.map((x) => (x.id === id ? { ...x, ...patch } : x)));

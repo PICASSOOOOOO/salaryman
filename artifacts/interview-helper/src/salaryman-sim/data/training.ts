@@ -35,3 +35,28 @@ export function finishTraining(h: Hire, now: number): Hire {
   const c = COURSES.find((x) => x.id === h.trainingCourse);
   return { ...h, trainingUntil: undefined, trainingCourse: undefined, trained: Math.max(levelOf(h, now), c?.to ?? 50), trainedAt: now };
 }
+
+/**
+ * NPCs train them if you don't (user, Dec 19: "training can be conducted by NPCs; players don't train their employees,
+ * NPCs will eventually do it"): three days green and a NIGHT SCHOOL trainer comes to the office and brings them to
+ * TRAINED; ten days short of the top and the next course is run on site too. Free, but slow.
+ */
+export const NPC_TRAIN_AFTER_DAYS = [3, 10] as const;
+export function npcTrain(h: Hire, now: number): Hire {
+  if (inTraining(h, now)) return h;
+  const lvl = levelOf(h, now);
+  const since = (now - (h.trainedAt ?? h.hiredAt)) / 86_400_000;
+  if (lvl < 50 && since >= NPC_TRAIN_AFTER_DAYS[0]) return { ...h, trained: 50, trainedAt: now };
+  if (lvl < 100 && lvl >= 50 && since >= NPC_TRAIN_AFTER_DAYS[1]) return { ...h, trained: 100, trainedAt: now };
+  return h;
+}
+
+/**
+ * Trainees (user, Dec 19: "the trainees will have limited assistant shifts and eventually become a replacement if an
+ * emergency takes place"): every office with a front desk carries one trainee who works a short assistant shift
+ * (10 AM to 2 PM), learns as they go, covers the desk while a receptionist is away at training, and steps onto any desk
+ * leg that falls empty (someone quits, is let go, or goes unpaid).
+ */
+export const TRAINEE_FROM = 10, TRAINEE_TO = 14;
+export const TRAINEE_WAGE = 60;
+export const traineeOnShift = (hour: number) => hour >= TRAINEE_FROM && hour < TRAINEE_TO;

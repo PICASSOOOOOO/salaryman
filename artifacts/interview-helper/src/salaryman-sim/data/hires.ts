@@ -10,7 +10,7 @@ import { ROSTER, type RosterNpc } from "./roster";
 import { dailyWage } from "./lives";
 import { CLOSED_UNITS } from "./tower-floors";
 
-export type HireRole = "RECEPTIONIST" | "ASSISTANT";
+export type HireRole = "RECEPTIONIST" | "ASSISTANT" | "TRAINEE";
 export type Hire = { rosterId: string; name: string; role: HireRole; wage: number; slotId: string; hiredAt: number; paidThrough: number; shift?: DeskShift; /** 0-100, see training.ts */ trained?: number; trainedAt?: number; trainingUntil?: number; trainingCourse?: string };
 /** The front desk runs around the clock in three eight-hour legs (user, Dec 19: "we need a 24 3 leg shift"). */
 export type DeskShift = 0 | 1 | 2;
@@ -21,11 +21,11 @@ export const DESK_SHIFTS: ReadonlyArray<{ from: number; to: number; label: strin
 ];
 export const deskShiftAt = (hour: number): DeskShift => (hour >= 6 && hour < 14 ? 0 : hour >= 14 && hour < 22 ? 1 : 2);
 /** Whether this hire works this hour: receptionists by their leg of the desk, everyone else 8 AM to 8 PM. */
-export const hireOnShift = (h: Pick<Hire, "role" | "shift">, hour: number) => (h.role === "RECEPTIONIST" ? deskShiftAt(hour) === (h.shift ?? 0) : onShift(hour));
+export const hireOnShift = (h: Pick<Hire, "role" | "shift">, hour: number) => (h.role === "RECEPTIONIST" ? deskShiftAt(hour) === (h.shift ?? 0) : h.role === "TRAINEE" ? hour >= 10 && hour < 14 : onShift(hour));
 
 export const SHIFT_FROM = 8, SHIFT_TO = 20;
 export const onShift = (hour: number) => hour >= SHIFT_FROM && hour < SHIFT_TO;
-export const MAX_HIRES = 5; // three front-desk legs plus two assistants
+export const MAX_HIRES = 6; // three front-desk legs, a trainee and two assistants
 
 export const isOutOfWork = (n: RosterNpc) => CLOSED_UNITS.has(n.unitId);
 /** What they want a day to work for you. */
