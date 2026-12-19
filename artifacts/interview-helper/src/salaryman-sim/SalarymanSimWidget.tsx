@@ -108,6 +108,7 @@ import { SuiteDoor } from "./ui/SuiteDoor";
 import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { askPablo, loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
+import { levelOf, tierOf, paceFactor, nextCourse, inTraining, needsTraining, finishTraining, PRIME_START } from "./data/training";
 import { SECRETARY_PAY, secretaryFor, secretaryById, isSecretary, deskTeam, setDeskTeam, nextOnLeg, deskGreeting, deskAside } from "./data/secretaries";
 import { hireOnShift, openDeskShift, deskShiftAt, DESK_SHIFTS, loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, wageFor, likesYouEnough, favorFor, asksFavor, loadFavors, saveFavors, type Hire, type HireRole } from "./data/hires";
 import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
@@ -691,6 +692,17 @@ function SalarymanSimWorld() {
         setHires((h) => [...h.filter((x) => x.rosterId !== n.id), { rosterId: n.id, name: n.name, role, wage: current.vars.wage === "0" ? 0 : Number(current.vars.wage) || askingWage(n), slotId: l.slotId, hiredAt: Date.now(), paidThrough: Date.now(), ...(role === "RECEPTIONIST" ? { shift: openDeskShift(h, l.slotId) ?? 0 } : {}) }]);
         const w = worldRef.current; if (w) w.entities.delete(lifeId(n.id));
         sfx.coin(); flash(`${n.name.toUpperCase()} HIRED · ${role} · SUITE ${l.slotId}`);
+      }
+      reply = { ...reply, action: undefined };
+    }
+    if (reply.action === "train") {
+      // send them to NIGHT SCHOOL for the next course (user, Dec 19: "people forget that they need to be trained")
+      const id = current.vars.portrait; const h = hiresRef.current.find((x) => x.rosterId === id); const now = Date.now();
+      const c = h ? nextCourse(levelOf(h, now)) : null;
+      if (h && c) {
+        const price = atMarket(c.price);
+        if (spendRef.current?.(price)) { sfx.coin(); setHires((hs) => hs.map((x) => (x.rosterId === id ? { ...x, trainingUntil: now + c.minutes * 60_000, trainingCourse: c.id } : x))); const w = worldRef.current; if (w) w.entities.delete(`hire:${id}`); flash(`${h.name.toUpperCase()} IS OFF TO NIGHT SCHOOL · ${c.name} · ${c.minutes} MIN · ƒ${price}`); }
+        else { sfx.deny(); flash("NOT ENOUGH ƒ FOR THE COURSE"); }
       }
       reply = { ...reply, action: undefined };
     }
@@ -1863,6 +1875,9 @@ function SalarymanSimWorld() {
               else if (target.lifeSig === "builder-crew") openDialogue("towerlife", { who: (target.displayName ?? "Builder").toUpperCase(), job: "B1 CONSTRUCTION", line: lifeLine("builder-crew", "B1 Construction", false), gossip: "Half the tower wants new walls this week. Good for us." });
               else if (target.id.startsWith("hire:")) {
                 const h = hiresRef.current.find((x) => `hire:${x.rosterId}` === target.id);
+                const tl = h ? levelOf(h, Date.now()) : 0; const tc = nextCourse(tl);
+                const trainask = tc ? `Let's get you some training. (${tc.name} · ƒ${atMarket(tc.price)})` : "You're fully trained. Keep it sharp.";
+                const trainline = ` [${tierOf(tl)} ${tl}/100]`;
                 if (h?.role === "RECEPTIONIST") {
                   // the front desk: she runs the office's business from her terminal (user, Dec 18: "think of it like a real office")
                   const unread = errandsRef.current.filter((e) => !e.read);
@@ -1871,8 +1886,8 @@ function SalarymanSimWorld() {
                   const agenda = cal === null ? "I can't reach your calendar from here right now." : cal.length ? `Today: ${cal.slice(0, 4).map((a) => `${new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, ${a.title}`).join(". ")}.` : "Nothing on your calendar today.";
                   const hour = new Date().getHours();
                   const sec = isSecretary(h) ? secretaryById(h.rosterId) : null;
-                  openDialogue("frontdesk", { who: h.name.toUpperCase(), line: sec ? `${deskGreeting(sec, hour, unread.length)} ${deskAside(sec, new Date().getMinutes())}` : `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}. ${unread.length ? `You have ${unread.length} message${unread.length === 1 ? "" : "s"}.` : "Desk's in order."}`, messages: msgs, agenda, portrait: h.rosterId });
-                } else if (h) openDialogue("staff", { who: h.name.toUpperCase(), role: h.role, line: `${["Working on it.", "Busy day. Good busy.", "Need anything, I'm right here."][new Date().getMinutes() % 3]} ƒ${h.wage} a day.`, portrait: h.rosterId });
+                  openDialogue("frontdesk", { who: `${h.name.toUpperCase()}${trainline}`, line: sec ? `${deskGreeting(sec, hour, unread.length)} ${deskAside(sec, new Date().getMinutes())}` : `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}. ${unread.length ? `You have ${unread.length} message${unread.length === 1 ? "" : "s"}.` : "Desk's in order."}`, messages: msgs, agenda, portrait: h.rosterId, trainask, line2: "" });
+                } else if (h) openDialogue("staff", { who: `${h.name.toUpperCase()}${trainline}`, role: h.role, trainask, line: `${["Working on it.", "Busy day. Good busy.", "Need anything, I'm right here."][new Date().getMinutes() % 3]} ƒ${h.wage} a day.`, portrait: h.rosterId });
               }
               else if (isLifeId(target.id)) {
                 // someone on shift, on a break, off duty or on the B1 run: they tell you what they are doing
@@ -4264,6 +4279,7 @@ function SalarymanSimWorld() {
   const calendarRef = useRef<{ at: number; today: Array<{ title: string; at: string }> | null }>({ at: 0, today: null });
   const hiresRef = useRef(hires);
   const accessRef = useRef(access); accessRef.current = access;
+  const trainNagRef = useRef<Record<string, string> & { at: number }>({ at: Date.now() } as Record<string, string> & { at: number });
   useEffect(() => { hiresRef.current = hires; saveHires(hires); }, [hires]);
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -4272,7 +4288,9 @@ function SalarymanSimWorld() {
       // payroll: on-shift hours, from the bank then cash; a missed payment and they quit
       let changed = false; const keep: Hire[] = [];
       const prime = !!accessRef.current.prime;
-      for (const h of list) {
+      for (const h0 of list) {
+        const h = finishTraining(h0, now);
+        if (h !== h0) { changed = true; flash(`${h.name.toUpperCase()} IS BACK FROM NIGHT SCHOOL · ${tierOf(levelOf(h, now))}`); }
         // PABLO PRIME: the full-service desk team takes over the front desk from any receptionist taken on before
         if (prime && l && h.slotId === l.slotId && h.role === "RECEPTIONIST" && !isSecretary(h)) { changed = true; flash(`${h.name.toUpperCase()} HANDS THE DESK TO YOUR PABLO PRIME DESK TEAM`); continue; }
         const owed = hoursOwed(h, now) * hourlyWage(h);
@@ -4294,13 +4312,16 @@ function SalarymanSimWorld() {
         if (prime) {
           // full service (user, Dec 19): their own person for this leg, a face and manner nobody else has, paid by the plan
           const s = secretaryFor(deskTeam(l.slotId).team, openLeg, deskTeam(l.slotId).gens[openLeg] ?? 0);
-          keep.push({ rosterId: s.id, name: s.name, role: "RECEPTIONIST", wage: 0, slotId: l.slotId, hiredAt: now, paidThrough: now, shift: openLeg });
+          keep.push({ rosterId: s.id, name: s.name, role: "RECEPTIONIST", wage: 0, slotId: l.slotId, hiredAt: now, paidThrough: now, shift: openLeg, trained: PRIME_START, trainedAt: now });
           changed = true; flash(`${s.name.toUpperCase()} JOINS YOUR FRONT DESK · ${DESK_SHIFTS[openLeg].label} · ƒ${SECRETARY_PAY} A DAY, PAID BY PABLO PRIME`);
         }
         const n = prime || letGo === l.slotId ? undefined : ROSTER.find((r) => isOutOfWork(r) && !keep.some((h) => h.rosterId === r.id)) ?? ROSTER.find((r) => /reception|lobby/i.test(r.unitId) && !keep.some((h) => h.rosterId === r.id));
         if (n) { keep.push({ rosterId: n.id, name: n.name, role: "RECEPTIONIST", wage: askingWage(n), slotId: l.slotId, hiredAt: now, paidThrough: now, shift: openLeg! }); changed = true; flash(`${n.name.toUpperCase()} JOINS YOUR FRONT DESK · ${DESK_SHIFTS[openLeg!].label}`); }
       }
       if (changed) setHires(keep);
+      // a reminder once a day per person who still needs training
+      const green = keep.find((h) => needsTraining(h, now) && trainNagRef.current[h.rosterId] !== new Date(now).toDateString());
+      if (green && now - trainNagRef.current.at > 120_000) { trainNagRef.current[green.rosterId] = new Date(now).toDateString(); trainNagRef.current.at = now; flash(`${green.name.toUpperCase()} IS ${tierOf(levelOf(green, now))} · TALK TO THEM ABOUT TRAINING`); }
       // on shift in your suite: the receptionist stands at the front desk, the rest work further in
       if (!w || !l || floorId !== l.slotId.slice(0, 2)) return;
       const f = suiteFrame(l.slotId);
@@ -4309,7 +4330,7 @@ function SalarymanSimWorld() {
       const fd = receptionSpot(l.slotId, builtRef.current);
       keep.forEach((h, i) => {
         const id = `hire:${h.rosterId}`;
-        const here = hireOnShift(h, new Date(now).getHours());
+        const here = hireOnShift(h, new Date(now).getHours()) && !inTraining(h, now);
         if (!here) {
           w.entities.delete(id);
           // off shift (8 PM to 8 AM): say so once a night when you are in the office, so an empty desk isn't a mystery
@@ -4410,7 +4431,7 @@ function SalarymanSimWorld() {
       }
       const task = list.find((x) => x.id === w.id);
       if (!task) { deskWork.current = null; return; }
-      if (!w.result || now - w.started < MIN_WORK_MS) return;
+      if (!w.result || now - w.started < MIN_WORK_MS * paceFactor(levelOf(receptionist, now))) return;
       if (task.kind === "memo" && task.to) {
         // the courier walks it over (on the same floor you can watch); delivered when they get there, or after two minutes
         const world = worldRef.current;

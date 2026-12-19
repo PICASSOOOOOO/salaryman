@@ -11,7 +11,7 @@ import { dailyWage } from "./lives";
 import { CLOSED_UNITS } from "./tower-floors";
 
 export type HireRole = "RECEPTIONIST" | "ASSISTANT";
-export type Hire = { rosterId: string; name: string; role: HireRole; wage: number; slotId: string; hiredAt: number; paidThrough: number; shift?: DeskShift };
+export type Hire = { rosterId: string; name: string; role: HireRole; wage: number; slotId: string; hiredAt: number; paidThrough: number; shift?: DeskShift; /** 0-100, see training.ts */ trained?: number; trainedAt?: number; trainingUntil?: number; trainingCourse?: string };
 /** The front desk runs around the clock in three eight-hour legs (user, Dec 19: "we need a 24 3 leg shift"). */
 export type DeskShift = 0 | 1 | 2;
 export const DESK_SHIFTS: ReadonlyArray<{ from: number; to: number; label: string }> = [

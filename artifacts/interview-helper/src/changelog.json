@@ -5227,5 +5227,13 @@
     "changes": [
       "Sim: suite front desk staffed 24h in three 8-hour shifts"
     ]
+  },
+  {
+    "version": "v66.3",
+    "date": "2026-12-19",
+    "commitHash": "f0aece73ebd9b167bc9e1e5ae8c9a47d504e1279",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
