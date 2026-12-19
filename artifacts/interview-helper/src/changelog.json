@@ -5211,5 +5211,13 @@
     "changes": [
       "Sim: TOWER NEWS marks NEW until read"
     ]
+  },
+  {
+    "version": "v66.1",
+    "date": "2026-12-19",
+    "commitHash": "05373c6045d386d4ec62b0abfa4101be59b7e37c",
+    "changes": [
+      "Sim: TOWER NEWS shows Pablo's hold"
+    ]
   }
 ]

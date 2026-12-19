@@ -11,11 +11,21 @@ import { dailyWage } from "./lives";
 import { CLOSED_UNITS } from "./tower-floors";
 
 export type HireRole = "RECEPTIONIST" | "ASSISTANT";
-export type Hire = { rosterId: string; name: string; role: HireRole; wage: number; slotId: string; hiredAt: number; paidThrough: number };
+export type Hire = { rosterId: string; name: string; role: HireRole; wage: number; slotId: string; hiredAt: number; paidThrough: number; shift?: DeskShift };
+/** The front desk runs around the clock in three eight-hour legs (user, Dec 19: "we need a 24 3 leg shift"). */
+export type DeskShift = 0 | 1 | 2;
+export const DESK_SHIFTS: ReadonlyArray<{ from: number; to: number; label: string }> = [
+  { from: 6, to: 14, label: "6 AM TO 2 PM" },
+  { from: 14, to: 22, label: "2 PM TO 10 PM" },
+  { from: 22, to: 6, label: "10 PM TO 6 AM" },
+];
+export const deskShiftAt = (hour: number): DeskShift => (hour >= 6 && hour < 14 ? 0 : hour >= 14 && hour < 22 ? 1 : 2);
+/** Whether this hire works this hour: receptionists by their leg of the desk, everyone else 8 AM to 8 PM. */
+export const hireOnShift = (h: Pick<Hire, "role" | "shift">, hour: number) => (h.role === "RECEPTIONIST" ? deskShiftAt(hour) === (h.shift ?? 0) : onShift(hour));
 
 export const SHIFT_FROM = 8, SHIFT_TO = 20;
 export const onShift = (hour: number) => hour >= SHIFT_FROM && hour < SHIFT_TO;
-export const MAX_HIRES = 3;
+export const MAX_HIRES = 5; // three front-desk legs plus two assistants
 
 export const isOutOfWork = (n: RosterNpc) => CLOSED_UNITS.has(n.unitId);
 /** What they want a day to work for you. */
@@ -35,6 +45,8 @@ export function willJoin(n: RosterNpc, seed: number): boolean {
   return seed < p;
 }
 export const roleFor = (hires: readonly Hire[]): HireRole => (hires.some((h) => h.role === "RECEPTIONIST") ? "ASSISTANT" : "RECEPTIONIST");
+/** The first desk leg with nobody on it, or null when the desk is covered round the clock. */
+export const openDeskShift = (hires: readonly Hire[], slotId: string): DeskShift | null => ([0, 1, 2] as DeskShift[]).find((s) => !hires.some((h) => h.slotId === slotId && h.role === "RECEPTIONIST" && (h.shift ?? 0) === s)) ?? null;
 
 const KEY = "salaryman.hires";
 /** Who works for the player right now: they leave their old post and their place in tower life. */
@@ -52,10 +64,10 @@ export function saveHires(h: Hire[]): void { HIRED.clear(); for (const x of h) H
 /** Hours of work owed since they were last paid (on-shift hours only). */
 export function hoursOwed(h: Hire, now: number): number {
   let n = 0;
-  for (let t = Math.floor(h.paidThrough / 3_600_000) + 1; t * 3_600_000 <= now && n < 48; t += 1) if (onShift(new Date(t * 3_600_000).getHours())) n += 1;
+  for (let t = Math.floor(h.paidThrough / 3_600_000) + 1; t * 3_600_000 <= now && n < 48; t += 1) if (hireOnShift(h, new Date(t * 3_600_000).getHours())) n += 1;
   return n;
 }
-export const hourlyWage = (h: Hire) => Math.ceil(h.wage / (SHIFT_TO - SHIFT_FROM));
+export const hourlyWage = (h: Hire) => Math.ceil(h.wage / (h.role === "RECEPTIONIST" ? 8 : SHIFT_TO - SHIFT_FROM));
 
 /**
  * Reputation and favors (user, Dec 18: "sometimes people need you to do something for them before you hire them, or
