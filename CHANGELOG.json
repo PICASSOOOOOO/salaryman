@@ -5219,5 +5219,13 @@
     "changes": [
       "Sim: TOWER NEWS shows Pablo's hold"
     ]
+  },
+  {
+    "version": "v66.2",
+    "date": "2026-12-19",
+    "commitHash": "929239a3f133c2978d243ac1ee5a61a3763e2926",
+    "changes": [
+      "Sim: suite front desk staffed 24h in three 8-hour shifts"
+    ]
   }
 ]

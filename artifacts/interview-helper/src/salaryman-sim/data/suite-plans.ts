@@ -348,7 +348,7 @@ export function loadJob(): PlanJob | null {
 }
 export function saveJob(j: PlanJob | null): void { try { if (j) localStorage.setItem(JOB_KEY, JSON.stringify(j)); else localStorage.removeItem(JOB_KEY); } catch { /* private mode */ } }
 
-export type SuiteTemplate = { id: string; name: string; planId: PlanId; business?: string; logoImage?: string };
+export type SuiteTemplate = { id: string; name: string; planId: PlanId; business?: string; logoImage?: string; /** the PRIME desk team it carries */ deskTeam?: string };
 const TPL_KEY = "salaryman.suite.templates";
 export function loadTemplates(): SuiteTemplate[] {
   try {

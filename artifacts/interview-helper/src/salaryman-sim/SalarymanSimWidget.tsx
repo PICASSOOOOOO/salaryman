@@ -108,6 +108,7 @@ import { SuiteDoor } from "./ui/SuiteDoor";
 import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { askPablo, loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
+import { SECRETARY_PAY, secretaryFor, secretaryById, isSecretary, deskTeam, setDeskTeam, nextOnLeg, deskGreeting, deskAside } from "./data/secretaries";
 import { hireOnShift, openDeskShift, deskShiftAt, DESK_SHIFTS, loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, wageFor, likesYouEnough, favorFor, asksFavor, loadFavors, saveFavors, type Hire, type HireRole } from "./data/hires";
 import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
@@ -696,7 +697,7 @@ function SalarymanSimWorld() {
     if (reply.action === "desk") { setDeskOpen(true); reply = { ...reply, action: undefined }; }
     if (reply.action === "fire") {
       const id = current.vars.portrait;
-      setHires((h) => { const gone = h.find((x) => x.rosterId === id); if (gone?.role === "RECEPTIONIST") { try { localStorage.setItem("salaryman.recep.letgo", gone.slotId); } catch { /* storage blocked */ } } return h.filter((x) => x.rosterId !== id); });
+      setHires((h) => { const gone = h.find((x) => x.rosterId === id); if (gone && isSecretary(gone)) { nextOnLeg(gone.slotId, gone.shift ?? 0); return h.filter((x) => x.rosterId !== id); } if (gone?.role === "RECEPTIONIST") { try { localStorage.setItem("salaryman.recep.letgo", gone.slotId); } catch { /* storage blocked */ } } return h.filter((x) => x.rosterId !== id); });
       const w = worldRef.current; if (w) w.entities.delete(`hire:${id}`);
       reply = { ...reply, action: undefined };
     }
@@ -1869,7 +1870,8 @@ function SalarymanSimWorld() {
                   const cal = calendarRef.current.today;
                   const agenda = cal === null ? "I can't reach your calendar from here right now." : cal.length ? `Today: ${cal.slice(0, 4).map((a) => `${new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, ${a.title}`).join(". ")}.` : "Nothing on your calendar today.";
                   const hour = new Date().getHours();
-                  openDialogue("frontdesk", { who: h.name.toUpperCase(), line: `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}. ${unread.length ? `You have ${unread.length} message${unread.length === 1 ? "" : "s"}.` : "Desk's in order."}`, messages: msgs, agenda, portrait: h.rosterId });
+                  const sec = isSecretary(h) ? secretaryById(h.rosterId) : null;
+                  openDialogue("frontdesk", { who: h.name.toUpperCase(), line: sec ? `${deskGreeting(sec, hour, unread.length)} ${deskAside(sec, new Date().getMinutes())}` : `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}. ${unread.length ? `You have ${unread.length} message${unread.length === 1 ? "" : "s"}.` : "Desk's in order."}`, messages: msgs, agenda, portrait: h.rosterId });
                 } else if (h) openDialogue("staff", { who: h.name.toUpperCase(), role: h.role, line: `${["Working on it.", "Busy day. Good busy.", "Need anything, I'm right here."][new Date().getMinutes() % 3]} ƒ${h.wage} a day.`, portrait: h.rosterId });
               }
               else if (isLifeId(target.id)) {
@@ -4261,6 +4263,7 @@ function SalarymanSimWorld() {
   const [hires, setHires] = useState<Hire[]>(() => loadHires());
   const calendarRef = useRef<{ at: number; today: Array<{ title: string; at: string }> | null }>({ at: 0, today: null });
   const hiresRef = useRef(hires);
+  const accessRef = useRef(access); accessRef.current = access;
   useEffect(() => { hiresRef.current = hires; saveHires(hires); }, [hires]);
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -4268,7 +4271,10 @@ function SalarymanSimWorld() {
       if (!list.length && !l) return;
       // payroll: on-shift hours, from the bank then cash; a missed payment and they quit
       let changed = false; const keep: Hire[] = [];
+      const prime = !!accessRef.current.prime;
       for (const h of list) {
+        // PABLO PRIME: the full-service desk team takes over the front desk from any receptionist taken on before
+        if (prime && l && h.slotId === l.slotId && h.role === "RECEPTIONIST" && !isSecretary(h)) { changed = true; flash(`${h.name.toUpperCase()} HANDS THE DESK TO YOUR PABLO PRIME DESK TEAM`); continue; }
         const owed = hoursOwed(h, now) * hourlyWage(h);
         if (!l || l.slotId !== h.slotId) { changed = true; flash(`${h.name.toUpperCase()} LEFT · YOUR SUITE IS GONE`); continue; }
         if (owed > 0) {
@@ -4285,7 +4291,13 @@ function SalarymanSimWorld() {
       const openLeg = l ? openDeskShift(keep, l.slotId) : null;
       if (l && openLeg !== null && keep.length < MAX_HIRES && receptionSpot(l.slotId, builtRef.current)) {
         let letGo = ""; try { letGo = localStorage.getItem("salaryman.recep.letgo") ?? ""; } catch { /* storage blocked */ }
-        const n = letGo === l.slotId ? undefined : ROSTER.find((r) => isOutOfWork(r) && !keep.some((h) => h.rosterId === r.id)) ?? ROSTER.find((r) => /reception|lobby/i.test(r.unitId) && !keep.some((h) => h.rosterId === r.id));
+        if (prime) {
+          // full service (user, Dec 19): their own person for this leg, a face and manner nobody else has, paid by the plan
+          const s = secretaryFor(deskTeam(l.slotId).team, openLeg, deskTeam(l.slotId).gens[openLeg] ?? 0);
+          keep.push({ rosterId: s.id, name: s.name, role: "RECEPTIONIST", wage: 0, slotId: l.slotId, hiredAt: now, paidThrough: now, shift: openLeg });
+          changed = true; flash(`${s.name.toUpperCase()} JOINS YOUR FRONT DESK · ${DESK_SHIFTS[openLeg].label} · ƒ${SECRETARY_PAY} A DAY, PAID BY PABLO PRIME`);
+        }
+        const n = prime || letGo === l.slotId ? undefined : ROSTER.find((r) => isOutOfWork(r) && !keep.some((h) => h.rosterId === r.id)) ?? ROSTER.find((r) => /reception|lobby/i.test(r.unitId) && !keep.some((h) => h.rosterId === r.id));
         if (n) { keep.push({ rosterId: n.id, name: n.name, role: "RECEPTIONIST", wage: askingWage(n), slotId: l.slotId, hiredAt: now, paidThrough: now, shift: openLeg! }); changed = true; flash(`${n.name.toUpperCase()} JOINS YOUR FRONT DESK · ${DESK_SHIFTS[openLeg!].label}`); }
       }
       if (changed) setHires(keep);
@@ -4508,7 +4520,7 @@ function SalarymanSimWorld() {
     if (q.pieces.some((p) => p.type === "desk") && planId !== "bare" && planId !== "lounge" && planId !== "showroom") {
       setHires((hs) => {
         const leg = openDeskShift(hs, l.slotId);
-        if (leg === null || hs.length >= MAX_HIRES) return hs;
+        if (leg === null || hs.length >= MAX_HIRES || accessRef.current.prime) return hs; // PRIME: the desk team fills itself
         const n = ROSTER.find((r) => isOutOfWork(r) && !hs.some((h) => h.rosterId === r.id)) ?? ROSTER.find((r) => /reception|lobby/i.test(r.unitId) && !hs.some((h) => h.rosterId === r.id));
         if (!n) return hs;
         window.setTimeout(() => flash(`${n.name.toUpperCase()} JOINS AS YOUR RECEPTIONIST · ƒ${askingWage(n)} A DAY · TALK TO THEM TO LET THEM GO`), 2600);
@@ -5216,8 +5228,10 @@ function SalarymanSimWorld() {
         }} onCancelBuild={() => { const w = worldRef.current; if (w && planJob) for (const p of planJob.pieces) w.props.delete(`plan-crate-${p.x}-${p.y}`); setPlanJob(null); flash("CREW STOPPED · WHAT IS UP STAYS"); }}
         onName={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }), ...(!l.logoImage && brandLogo && !isHouseBusiness(n) && brandFits(brandLogo.company, n) ? { logoImage: brandLogo.image } : {}) } : l)); sfx.click(); flash(n ? `OVER THE DOOR · ${n}` : "NAME CLEARED"); }}
         onLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
-        onSaveTemplate={() => { const last = planJob?.slotId === lease.slotId ? planJob.planId : (lease.planId as PlanId | undefined) ?? "bare"; setTemplates((t) => [...t, { id: `tpl-${Date.now()}`, name: `TEMPLATE ${t.length + 1}`, planId: last, business: lease.name, logoImage: lease.logoImage }]); sfx.click(); flash("TEMPLATE SAVED · APPLY IT IN ANY SUITE YOU HOLD"); }}
+        onSaveTemplate={() => { const last = planJob?.slotId === lease.slotId ? planJob.planId : (lease.planId as PlanId | undefined) ?? "bare"; setTemplates((t) => [...t, { id: `tpl-${Date.now()}`, name: `TEMPLATE ${t.length + 1}`, planId: last, business: lease.name, logoImage: lease.logoImage, ...(access.prime ? { deskTeam: deskTeam(lease.slotId).team } : {}) }]); sfx.click(); flash("TEMPLATE SAVED · APPLY IT IN ANY SUITE YOU HOLD"); }}
         onApplyTemplate={(t) => {
+          // the template's desk team comes with it (user, Dec 19: "they can also receive a set of secretaries too")
+          if (t.deskTeam && access.prime && deskTeam(lease.slotId).team !== t.deskTeam) { setDeskTeam(lease.slotId, t.deskTeam); setHires((hs) => hs.filter((h) => !(h.slotId === lease.slotId && isSecretary(h)))); window.setTimeout(() => flash(`${t.name} · DESK TEAM COPIED`), 1800); }
           setLease((l) => (l ? { ...l, ...(t.business ? { name: t.business } : {}), ...(t.logoImage ? { logoImage: t.logoImage } : {}) } : l));
           // the same layout already going up or standing here is never torn down and restarted (user, Dec 18)
           const current = planJob?.slotId === lease.slotId ? planJob.planId : (lease.planId as PlanId | undefined);
