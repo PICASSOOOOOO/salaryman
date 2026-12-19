@@ -15,3 +15,12 @@ describe("npcs train and trainees", () => {
   it("an NPC trainer steps in after one night", () => { expect(levelOf(npcTrain(h, day), day)).toBe(50); expect(npcTrain(h, day / 2)).toBe(h); });
   it("trainees work a short shift", () => { expect(traineeOnShift(11)).toBe(true); expect(traineeOnShift(15)).toBe(false); });
 });
+import { staffLevel, perksOf, workPace, coursePrice } from "./training";
+describe("staff levels", () => {
+  it("level from hours worked, perks unlock, work gets quicker", () => {
+    expect(staffLevel(h)).toBe(1); expect(staffLevel({ ...h, workedHours: 16 })).toBe(3);
+    expect(perksOf({ ...h, workedHours: 16 }).map((p) => p.id)).toEqual(["quick", "steady"]);
+    expect(workPace({ ...h, trained: 100, trainedAt: 0, workedHours: 16 }, 0)).toBeLessThan(workPace({ ...h, trained: 100, trainedAt: 0 }, 0));
+    expect(coursePrice({ ...h, workedHours: 64 }, 400)).toBe(200);
+  });
+});

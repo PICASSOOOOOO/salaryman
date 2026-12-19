@@ -5251,5 +5251,13 @@
     "changes": [
       "Sim: NPC trainers step in, a trainee per office covers emergencies"
     ]
+  },
+  {
+    "version": "v66.6",
+    "date": "2026-12-19",
+    "commitHash": "5c037351f6216b3c03b846a0f8bf6bddc6adcf04",
+    "changes": [
+      "Sim: NPC trainer comes after one night"
+    ]
   }
 ]

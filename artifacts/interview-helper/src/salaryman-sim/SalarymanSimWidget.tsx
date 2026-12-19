@@ -108,7 +108,7 @@ import { SuiteDoor } from "./ui/SuiteDoor";
 import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { askPablo, loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
-import { npcTrain, TRAINEE_WAGE } from "./data/training";
+import { npcTrain, TRAINEE_WAGE, staffLevel, perksOf, workPace, coursePrice, hasPerk, PERKS } from "./data/training";
 import { levelOf, tierOf, paceFactor, nextCourse, inTraining, needsTraining, finishTraining, PRIME_START } from "./data/training";
 import { SECRETARY_PAY, secretaryFor, secretaryById, isSecretary, deskTeam, setDeskTeam, nextOnLeg, deskGreeting, deskAside } from "./data/secretaries";
 import { hireOnShift, openDeskShift, deskShiftAt, DESK_SHIFTS, loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, wageFor, likesYouEnough, favorFor, asksFavor, loadFavors, saveFavors, type Hire, type HireRole } from "./data/hires";
@@ -701,7 +701,7 @@ function SalarymanSimWorld() {
       const id = current.vars.portrait; const h = hiresRef.current.find((x) => x.rosterId === id); const now = Date.now();
       const c = h ? nextCourse(levelOf(h, now)) : null;
       if (h && c) {
-        const price = atMarket(c.price);
+        const price = coursePrice(h, atMarket(c.price));
         if (spendRef.current?.(price)) { sfx.coin(); setHires((hs) => hs.map((x) => (x.rosterId === id ? { ...x, trainingUntil: now + c.minutes * 60_000, trainingCourse: c.id } : x))); const w = worldRef.current; if (w) w.entities.delete(`hire:${id}`); flash(`${h.name.toUpperCase()} IS OFF TO NIGHT SCHOOL · ${c.name} · ${c.minutes} MIN · ƒ${price}`); }
         else { sfx.deny(); flash("NOT ENOUGH ƒ FOR THE COURSE"); }
       }
@@ -1877,8 +1877,9 @@ function SalarymanSimWorld() {
               else if (target.id.startsWith("hire:")) {
                 const h = hiresRef.current.find((x) => `hire:${x.rosterId}` === target.id);
                 const tl = h ? levelOf(h, Date.now()) : 0; const tc = nextCourse(tl);
-                const trainask = tc ? `Let's get you some training. (${tc.name} · ƒ${atMarket(tc.price)})` : "You're fully trained. Keep it sharp.";
-                const trainline = ` [${tierOf(tl)} ${tl}/100]`;
+                const trainask = tc ? `Let's get you some training. (${tc.name} · ƒ${h ? coursePrice(h, atMarket(tc.price)) : atMarket(tc.price)})` : "You're fully trained. Keep it sharp.";
+                const sl = h ? staffLevel(h) : 1; const pk = h ? perksOf(h).map((p) => p.name).join(", ") : "";
+                const trainline = ` [LV ${sl} · ${tierOf(tl)} ${tl}/100${pk ? ` · ${pk}` : ""}]`;
                 if (h?.role === "RECEPTIONIST") {
                   // the front desk: she runs the office's business from her terminal (user, Dec 18: "think of it like a real office")
                   const unread = errandsRef.current.filter((e) => !e.read);
@@ -4280,6 +4281,7 @@ function SalarymanSimWorld() {
   const calendarRef = useRef<{ at: number; today: Array<{ title: string; at: string }> | null }>({ at: 0, today: null });
   const hiresRef = useRef(hires);
   const accessRef = useRef(access); accessRef.current = access;
+  const workAccRef = useRef<Record<string, number>>({});
   const trainNagRef = useRef<Record<string, string> & { at: number }>({ at: Date.now() } as Record<string, string> & { at: number });
   useEffect(() => { hiresRef.current = hires; saveHires(hires); }, [hires]);
   useEffect(() => {
@@ -4292,7 +4294,18 @@ function SalarymanSimWorld() {
       for (const h0 of list) {
         const h1 = finishTraining(h0, now);
         if (h1 !== h0) { changed = true; flash(`${h1.name.toUpperCase()} IS BACK FROM NIGHT SCHOOL · ${tierOf(levelOf(h1, now))}`); }
-        const h = npcTrain(h1, now);
+        let h = npcTrain(h1, now);
+        // experience: every quarter hour on shift (user, Dec 19: NPC levels and perks)
+        if (hireOnShift(h, new Date(now).getHours()) && !inTraining(h, now)) {
+          const acc = (workAccRef.current[h.rosterId] ?? 0) + 3;
+          if (acc >= 900) {
+            const before = staffLevel(h); h = { ...h, workedHours: (h.workedHours ?? 0) + 0.25 }; changed = true; workAccRef.current[h.rosterId] = 0;
+            const after = staffLevel(h);
+            if (after > before) { const perk = PERKS.find((p) => p.at === after); flash(`${h.name.toUpperCase()} REACHED LEVEL ${after}${perk ? ` · ${perk.name}: ${perk.what.toUpperCase()}` : " · WORKS 5% QUICKER"}`); }
+          } else workAccRef.current[h.rosterId] = acc;
+        }
+        // MENTOR: a level-9 hand teaches the trainee a point an hour
+        if (h.role === "TRAINEE" && list.some((x) => x.slotId === h.slotId && x.rosterId !== h.rosterId && hasPerk(x, "mentor")) && (workAccRef.current[h.rosterId] ?? 0) === 0 && (h.trained ?? 15) < 100) { h = { ...h, trained: Math.min(100, (h.trained ?? 15) + 0.25), trainedAt: now }; changed = true; }
         if (h !== h1) { changed = true; flash(`A NIGHT SCHOOL TRAINER CAME BY · ${h.name.toUpperCase()} IS ${tierOf(levelOf(h, now))}`); }
         // PABLO PRIME: the full-service desk team takes over the front desk from any receptionist taken on before
         if (prime && l && h.slotId === l.slotId && h.role === "RECEPTIONIST" && !isSecretary(h)) { changed = true; flash(`${h.name.toUpperCase()} HANDS THE DESK TO YOUR PABLO PRIME DESK TEAM`); continue; }
@@ -4405,7 +4418,11 @@ function SalarymanSimWorld() {
         const me = w.entities.get(PLAYER_ID);
         if (me && Math.hypot(me.x - fd.chair.x, me.y - fd.chair.y) < 22 && Math.random() < 0.04) {
           ambience.oneShot("phone", 0.9);
-          window.setTimeout(() => ambience.oneShot("typing", 0.7), 3200);
+          // a green desk lets some calls ring out; PHONE MANNER (level 7) answers every one
+          const desk = keep.find((h) => h.role === "RECEPTIONIST" && hireOnShift(h, new Date(now).getHours()));
+          const missed = desk && !hasPerk(desk, "phone") && levelOf(desk, now) < 50 && Math.random() < 0.3;
+          if (missed) window.setTimeout(() => flash(`${desk!.name.toUpperCase()} MISSED A CALL · TRAINING HELPS`), 3200);
+          else window.setTimeout(() => ambience.oneShot("typing", 0.7), 3200);
         }
       }
       // what's on your calendar today, for the front desk to read out (your real appointments, from the app)
@@ -4451,7 +4468,7 @@ function SalarymanSimWorld() {
       }
       const task = list.find((x) => x.id === w.id);
       if (!task) { deskWork.current = null; return; }
-      if (!w.result || now - w.started < MIN_WORK_MS * paceFactor(levelOf(receptionist, now))) return;
+      if (!w.result || now - w.started < MIN_WORK_MS * workPace(receptionist, now)) return;
       if (task.kind === "memo" && task.to) {
         // the courier walks it over (on the same floor you can watch); delivered when they get there, or after two minutes
         const world = worldRef.current;
