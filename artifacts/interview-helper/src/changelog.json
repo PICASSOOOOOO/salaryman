@@ -5203,5 +5203,13 @@
     "changes": [
       "Sim: TOWER NEWS shows what people say about your deeds"
     ]
+  },
+  {
+    "version": "v66.0",
+    "date": "2026-12-19",
+    "commitHash": "1ddf054fb42fa7687b60f2cbb962b066abf0db92",
+    "changes": [
+      "Sim: TOWER NEWS marks NEW until read"
+    ]
   }
 ]

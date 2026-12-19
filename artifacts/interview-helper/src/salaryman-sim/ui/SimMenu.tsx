@@ -1,4 +1,4 @@
-import { BULB_DEBT, CREW_RATE, LEAK_DEBT, PAINT_DEBT, HAUL_DEBT, LIFT_DEBT, SENTENCE_FROM_OFFENSE, loadDetail, onDetail, sentenceLeft } from "../data/labor";
+import { hoursToday, BULB_DEBT, CREW_RATE, LEAK_DEBT, PAINT_DEBT, HAUL_DEBT, LIFT_DEBT, SENTENCE_FROM_OFFENSE, loadDetail, onDetail, sentenceLeft } from "../data/labor";
 import { loadRecord } from "../data/pickpocket";
 import { keyFor, keyName } from "../data/keymap";
 import { useEffect, useState } from "react";
@@ -14,6 +14,8 @@ import { PARTNER_INCOME, STANDING_FACTIONS, labelOf } from "../data/standing";
 import { late, type Deal } from "../data/deals";
 import { feudsNow, towerNews } from "../data/feuds";
 import { deedNews, loadDeeds } from "../data/deeds";
+import { careAt } from "../data/upkeep";
+import { pabloHold } from "../data/decay";
 import { dayOf } from "../data/pablo-corp";
 
 type Props = {
@@ -155,6 +157,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
           const tint: Record<string, string> = { killed: "#ff6b6b", wrecked: "#ff8a6b", beat: "#ffb36b", robbed: "#e8c46b" };
           return (
             <div data-testid="panel-news" className="space-y-2">
+              {(() => { const h = pabloHold(careAt(today, hoursToday(today))); return <div className="flex justify-between font-mono text-xs tracking-[0.15em]"><span className="text-[#a8864f]">PABLO'S HOLD</span><span style={{ color: h === "STRONG" ? "#82db93" : h === "FADING" ? "#e8c46b" : "#ff6b6b" }}>{h}</span></div>; })()}
               {aboutYou.length > 0 && <div className="font-mono text-[10px] tracking-[0.2em] text-[#ff8a6b]">ABOUT YOU</div>}
               {aboutYou.map((a, k) => (
                 <div key={`y${k}`} className="border-b border-[#3a2e1c] pb-1.5 text-xs leading-snug">{a.story}</div>
