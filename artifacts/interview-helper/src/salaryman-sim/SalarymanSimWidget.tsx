@@ -38,7 +38,8 @@ import { influenceOf } from "./data/influence";
 import { ambience } from "./audio/ambience";
 import { atCost, atMarket, macro, refreshLiveBtc } from "./data/pablo-corp";
 import { allRapport } from "./data/rapport";
-import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
+import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan, type CarId } from "./data/transit";
+import { aboard, callElevator, cancelElevator, hasLive, liveCar, liveNow, loadElevators, myRiderId, stopsBetween } from "./data/elevators";
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
 import { BASEMENT_EXIT, BASEMENT_PLAN, isLowerBasement, unitRooms } from "./data/basements";
 import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt, trucksToday, type Outsider } from "./data/shipments";
@@ -1194,7 +1195,7 @@ function SalarymanSimWorld() {
   const [voucherDays, setVoucherDays] = useState<number | null>(saved?.voucher ?? null);
   const voucherRef = useRef<number | null>(saved?.voucher ?? null);
   const [notice, setNotice] = useState("");
-  type Ride = { label: string; to: string; stairs: boolean; startedAt: number; endAt: number; riders: Rider[] };
+  type Ride = { label: string; to: string; stairs: boolean; startedAt: number; endAt: number; riders: Rider[]; car?: CarId; from?: string };
   const [ride, setRide] = useState<Ride | null>(null);
   const rideRef = useRef<Ride | null>(null);
   const arriveRef = useRef<{ x: number; y: number } | null>(null);
@@ -2790,6 +2791,33 @@ function SalarymanSimWorld() {
       seconds = plan.seconds;
       label = `STAIRS · ${from} → ${to}`;
       sfx.step("metal");
+    } else if (hasLive()) {
+      // live (user, Dec 19): call a car from the city's server; it comes, you wait at the doors, and everyone else in
+      // the city rides the same cars, so you share it with whoever else called it and it stops on the way for them
+      closePanel();
+      if (liftWaitRef.current) { flash(`${liftWaitRef.current.car} IS ALREADY ON ITS WAY`); return; }
+      sfx.click();
+      void callElevator(from, to).then((call) => {
+        if (!call) { flash("NO ANSWER FROM THE ELEVATOR · TRY AGAIN"); return; }
+        const skew = liveNow() - Date.now();
+        const boardAt = call.board - skew, arriveAt = call.arrive - skew;
+        const secs = Math.max(0, Math.ceil((boardAt - Date.now()) / 1000));
+        flash(secs <= 1 ? `${call.car} · DOORS OPEN · STEP IN` : `${call.car} CALLED · ON ITS WAY · ${secs}S`);
+        const exitTile = carExit(call.car);
+        const wait = window.setTimeout(() => {
+          liftWaitRef.current = null;
+          const me = worldRef.current?.entities.get(PLAYER_ID);
+          const door = exitTile;
+          if (!me || floorIdRef.current !== from || Math.hypot(me.x - door.x, me.y - door.y) > 14) {
+            cancelElevator(call.car); sfx.deny(); flash(`${call.car} LEFT WITHOUT YOU`); return;
+          }
+          sfx.lift();
+          const riders = ridersFor(from, to, new Date(), ELEVATOR_CAPACITY, false);
+          beginRide({ label: `${call.car} · ${from} → ${to}`, to, stairs: false, startedAt: Date.now(), endAt: Math.max(Date.now() + 2000, arriveAt), riders, car: call.car, from }, exitTile);
+        }, Math.max(0, boardAt - Date.now()));
+        liftWaitRef.current = { car: call.car, timer: wait };
+      });
+      return;
     } else {
       const next = nextCar(from, Date.now());
       // you are already inside the car: the ride takes the same time wherever it started
@@ -2802,18 +2830,23 @@ function SalarymanSimWorld() {
     const startedAt = Date.now();
     // the people actually riding with you (residents, crews changing shift, the B1 run on the service car)
     const riders = stairs ? [] : ridersFor(from, to, new Date(), ELEVATOR_CAPACITY, /SERVICE/i.test(label));
-    const r = { label, to, stairs, startedAt, endAt: startedAt + seconds * 1000, riders };
+    beginRide({ label, to, stairs, startedAt, endAt: startedAt + seconds * 1000, riders }, exit);
+  }, [closePanel, flash]);
+  const liftWaitRef = useRef<{ car: CarId; timer: number } | null>(null);
+  // the live cars: load them on open and every 30 s as a safety net (the city stream says when they change)
+  useEffect(() => { void loadElevators(); const t = window.setInterval(() => { void loadElevators(); }, 30_000); return () => window.clearInterval(t); }, []);
+  const beginRide = (r: Ride, exit: { x: number; y: number }) => {
     rideRef.current = r;
     setRide(r);
     travelTimer.current = window.setTimeout(() => {
       arriveRef.current = exit;
       rideRef.current = null;
       setRide(null);
-      if (stairs) sfx.step("metal"); else sfx.lift();
-      setFloorId(to);
-      flash(`${to} · ${floorLabel(to)}`.toUpperCase());
-    }, seconds * 1000);
-  }, [closePanel, flash]);
+      if (r.stairs) sfx.step("metal"); else sfx.lift();
+      setFloorId(r.to);
+      flash(`${r.to} · ${floorLabel(r.to)}`.toUpperCase());
+    }, Math.max(0, r.endAt - Date.now()));
+  };
   // the regen ticker: four times a second, add what every active regen gave since the last tick
   useEffect(() => {
     let last = Date.now();
@@ -3595,6 +3628,7 @@ function SalarymanSimWorld() {
     else if (e.type === "suites") void refreshSuites().then(() => setSuitesTick((n) => n + 1));
     else if (e.type === "deals") refreshDealsRef.current?.();
     else if (e.type === "market") refreshMarketRef.current?.();
+    else if (e.type === "elevators") void loadElevators();
     else if (e.type === "say") {
       // only what is said on your floor and within earshot
       const me = worldRef.current?.entities.get(PLAYER_ID);
@@ -4211,6 +4245,9 @@ function SalarymanSimWorld() {
       });
       return;
     }
+    // the Corner Store runs the second-hand market (user, Dec 19: "the general store, whoever sells most general stuff,
+    // let them deal with the marketplace; each sale gets taxed by the marketplace company owner")
+    if (it.use === "market") { closePanel(); refreshMarketRef.current(); setMarketOpen(true); return; }
     if (it.use === "vjob") {
       const h = new Date().getHours();
       if (h < 7 || h >= 21) { sfx.deny(); flash("THE GARAGE IS CLOSED · BAYS OPEN 7 AM TO 9 PM"); return; }
@@ -5823,7 +5860,7 @@ function HitFlash() {
   );
 }
 
-function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number; riders: Rider[] }; from: string }) {
+function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number; riders: Rider[]; car?: CarId; from?: string }; from: string }) {
   // the ride as a sequence (user, Dec 19: "animations for elevator sequences"): the doors slide shut, the car moves up the
   // shaft past the floors (a counterweight going the other way, a brass 80s dial sweeping over the numbers), a ding,
   // and the doors slide open on the new floor. The stairs get flights of steps rolling past instead.
@@ -5836,23 +5873,38 @@ function TransitOverlay({ ride, from }: { ride: { label: string; to: string; sta
   }, []);
   const total = Math.max(1, ride.endAt - ride.startedAt);
   const t = Math.min(1, Math.max(0, (now - ride.startedAt) / total));
-  const a = SERVED_FLOORS.indexOf(from);
+  const start = ride.from ?? from;
+  const a = SERVED_FLOORS.indexOf(start);
   const b = SERVED_FLOORS.indexOf(ride.to);
   const CLOSE = 0.12, OPEN = 0.88;
-  const travel = Math.min(1, Math.max(0, (t - CLOSE) / (OPEN - CLOSE)));
+  // live (user, Dec 19): the city's own car, where it is, its doors and who is in it, stopping on the way for others;
+  // the clock sweep below is only the fallback when the city server can't be reached
+  const live = ride.car && !ride.stairs ? liveCar(ride.car, liveNow()) : null;
+  const liveDoors = useRef(0);
+  liveDoors.current += ((live ? (live.doorsOpen ? 0 : 1) : 0) - liveDoors.current) * 0.12;
+  const lastOpen = useRef<string | null>(start);
+  useEffect(() => {
+    if (!live) return;
+    const key = live.doorsOpen ? live.floorId : null;
+    if (key && key !== lastOpen.current) sfx.lift();
+    lastOpen.current = key ?? (lastOpen.current === start ? start : null);
+  }, [live?.doorsOpen, live?.floorId]);
+  const others = ride.car ? aboard(ride.car).filter((r) => r.id !== myRiderId()) : [];
+  const stopHere = live?.doorsOpen && ride.car && live.floorId !== ride.to && live.floorId !== start ? stopsBetween(ride.car, liveNow() - 8000, liveNow() + 1).find((x) => x.floor === live.floorId) : undefined;
+  const travel = live ? Math.min(1, Math.max(0, Math.abs(live.pos - 1 - a) / Math.max(1, Math.abs(b - a)))) : Math.min(1, Math.max(0, (t - CLOSE) / (OPEN - CLOSE)));
   // ease in and out of the run, like a real car
   const eased = travel < 0.5 ? 2 * travel * travel : 1 - Math.pow(-2 * travel + 2, 2) / 2;
-  const pos = a + (b - a) * eased;
-  const shown = SERVED_FLOORS[Math.round(pos)] ?? ride.to;
+  const pos = live ? live.pos - 1 : a + (b - a) * eased;
+  const shown = live ? live.floorId : (SERVED_FLOORS[Math.round(pos)] ?? ride.to);
   const left = Math.max(0, Math.ceil((ride.endAt - now) / 1000));
   const last = useRef(shown);
   const dinged = useRef(false);
   useEffect(() => { if (shown !== last.current) { last.current = shown; if (!ride.stairs) sfx.click(); } }, [shown, ride.stairs]);
-  useEffect(() => { if (!ride.stairs && t >= OPEN && !dinged.current) { dinged.current = true; sfx.lift(); } }, [t, ride.stairs]);
-  const up = b >= a;
+  useEffect(() => { if (!live && !ride.stairs && t >= OPEN && !dinged.current) { dinged.current = true; sfx.lift(); } }, [t, ride.stairs]);
+  const up = live ? live.direction === "up" : b >= a;
   // doors: shut by CLOSE, open again after OPEN (0 = open, 1 = shut)
-  const shut = t < CLOSE ? t / CLOSE : t > OPEN ? 1 - (t - OPEN) / (1 - OPEN) : 1;
-  const moving = t > CLOSE && t < OPEN;
+  const shut = live ? liveDoors.current : t < CLOSE ? t / CLOSE : t > OPEN ? 1 - (t - OPEN) / (1 - OPEN) : 1;
+  const moving = live ? live.moving : t > CLOSE && t < OPEN;
   const speed = moving ? Math.sin(Math.PI * travel) : 0; // fastest mid-run
   const shake = moving ? Math.sin(now / 37) * 0.8 * speed : 0;
   const scroll = (pos * 60) % 60; // floor lines passing the gap
@@ -5905,7 +5957,8 @@ function TransitOverlay({ ride, from }: { ride: { label: string; to: string; sta
         </div>
       </div>
       <div className="mt-3 text-7xl tracking-widest" data-testid="text-transit-floor">{shown}<span className="ml-3 text-4xl">{shown === ride.to ? "◆" : up ? "▲" : "▼"}</span></div>
-      <div className="mt-2 text-[11px] tracking-[0.2em] opacity-70" data-testid="text-transit-load">{t < CLOSE ? "DOORS CLOSING" : t > OPEN ? "DOORS OPENING" : up ? "GOING UP" : "GOING DOWN"} · RIDERS {ride.riders.length + 1} / {ELEVATOR_CAPACITY}</div>
+      <div className="mt-2 text-[11px] tracking-[0.2em] opacity-70" data-testid="text-transit-load">{live ? (stopHere ? `STOPPING AT ${stopHere.floor}${stopHere.on.length ? ` · ${stopHere.on.map((r) => r.name).join(", ")} GETS ON` : ""}${stopHere.off.length ? ` · ${stopHere.off.map((r) => r.name).join(", ")} GETS OFF` : ""}` : live.doorsOpen ? (live.floorId === ride.to ? "DOORS OPENING" : "DOORS OPEN") : moving ? (up ? "GOING UP" : "GOING DOWN") : "DOORS CLOSING") : t < CLOSE ? "DOORS CLOSING" : t > OPEN ? "DOORS OPENING" : up ? "GOING UP" : "GOING DOWN"} · RIDERS {ride.riders.length + others.length + 1} / {ELEVATOR_CAPACITY}</div>
+      {others.length > 0 && <div className="mt-1 text-[10px] tracking-[0.15em]" style={{ color: "#7ad6ff" }} data-testid="list-transit-players">{others.map((r) => r.name).join(" · ")} · IN THE CAR WITH YOU</div>}
       {ride.riders.length > 0 && (
         <div className="mt-2 flex flex-col items-center gap-0.5 text-[10px] tracking-[0.15em]" style={{ color: "#c9a060" }} data-testid="list-transit-riders">
           {ride.riders.slice(0, 5).map((r) => <div key={r.id}>{r.name.toUpperCase()} · {r.doing}</div>)}

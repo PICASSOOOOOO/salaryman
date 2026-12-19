@@ -4,6 +4,7 @@ import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizatio
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 import { getMarketIndex } from "./real-estate";
+import { callCar, cancelCall, carsView, CARS as LIFT_CARS, type Car as LiftCar } from "../lib/sim-elevators";
 
 /**
  * SALARYMAN's shared floors (user, Dec 17): everything lying on a floor is one world for everyone on this server.
@@ -644,6 +645,44 @@ router.post("/sim/world/shelves/restock", async (req, res) => {
     if (done) broadcast(city, { type: "restock", shop });
     res.json({ ok: true, restocked: done });
   } catch (err) { console.error("[sim-world] restock", err); res.status(500).json({ error: "Failed" }); }
+});
+
+// ── Elevators, dispatched live per city ───────────────────────────────────────
+// (user, Dec 19) a car goes where it is called and everyone in the city rides the same cars (lib/sim-elevators.ts).
+router.get("/sim/world/elevators", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const me = await whoAmI(req.user.id);
+    res.json({ now: Date.now(), me: `p${hashId(req.user.id)}`, cars: carsView(me.city) });
+  } catch (err) { console.error("[sim-world] elevators", err); res.status(500).json({ error: "Failed" }); }
+});
+const LIFT_CALLS = new Map<string, number[]>();
+router.post("/sim/world/elevators/call", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const b = req.body as { from?: unknown; to?: unknown };
+  const from = String(b.from ?? ""), to = String(b.to ?? "");
+  if (!/^\d{2}$/.test(from) || !/^\d{2}$/.test(to) || from === to) { res.status(400).json({ error: "Bad floors" }); return; }
+  const now = Date.now();
+  const recent = (LIFT_CALLS.get(req.user.id) ?? []).filter((t) => now - t < 60_000);
+  if (recent.length >= 12) { res.status(429).json({ error: "SLOW DOWN" }); return; }
+  LIFT_CALLS.set(req.user.id, [...recent, now]);
+  try {
+    const me = await whoAmI(req.user.id);
+    const r = callCar(me.city, from, to, { id: `p${hashId(req.user.id)}`, name: me.name }, now);
+    broadcast(me.city, { type: "elevators" });
+    res.json({ ok: true, now, ...r, cars: carsView(me.city, now) });
+  } catch (err) { console.error("[sim-world] call", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/elevators/cancel", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const car = String((req.body as { car?: unknown }).car ?? "") as LiftCar;
+  if (!(LIFT_CARS as readonly string[]).includes(car)) { res.status(400).json({ error: "Bad car" }); return; }
+  try {
+    const me = await whoAmI(req.user.id);
+    cancelCall(me.city, car, `p${hashId(req.user.id)}`);
+    broadcast(me.city, { type: "elevators" });
+    res.json({ ok: true });
+  } catch (err) { console.error("[sim-world] cancel", err); res.status(500).json({ error: "Failed" }); }
 });
 
 // ── Second-hand marketplace ───────────────────────────────────────────────────

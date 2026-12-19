@@ -20,7 +20,8 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { PLATE, glassFrontAt } from "../data/tower-floors";
 import { roomAt, plateRooms } from "../data/rooms";
 import { toruDance } from "../data/toru";
-import { carAt } from "../data/transit";
+import { carAt as sweepAt } from "../data/transit";
+import { hasLive, liveCar, liveNow } from "../data/elevators";
 import type { CarId } from "../data/transit";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
 
@@ -2349,7 +2350,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         scene.traverse((o) => {
           const L = o.userData.lift as { car: CarId; cv: HTMLCanvasElement; tex: THREE.CanvasTexture; last: string } | undefined;
           if (!L) return;
-          const st = carAt(L.car, Date.now());
+          const st = (hasLive() && liveCar(L.car, liveNow())) || sweepAt(L.car, Date.now());
           const text = `${st.floorId}${st.moving ? (st.direction === "up" ? "▲" : "▼") : st.doorsOpen ? "◆" : "·"}`;
           if (text === L.last) return;
           L.last = text;

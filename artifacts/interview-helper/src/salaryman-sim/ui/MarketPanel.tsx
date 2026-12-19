@@ -27,7 +27,7 @@ export function MarketPanel({ listings, sellable, available, onBuy, onList, onWi
   return (
     <div className="pointer-events-auto absolute left-1/2 top-16 z-40 w-[min(380px,94vw)] -translate-x-1/2 space-y-2 border p-3 font-mono text-xs" style={{ background: "#05060a", borderColor: "#b8862f", color: amber, maxHeight: "calc(100dvh - 160px)", overflowY: "auto" }} data-testid="panel-market">
       <div className="flex items-center justify-between"><span className="tracking-[0.3em]">SECONDHAND</span><button type="button" style={btn} onClick={onClose} data-testid="button-market-close">✕</button></div>
-      <p className="text-[9px] leading-4" style={{ color: dim }}>{`BUY AND SELL WITH PLAYERS IN YOUR CITY. NEW RIDES ARE FINITE: THREE OF EACH MODEL A CITY. ${Math.round(MARKET_FEE * 100)}% MARKET FEE ON WHAT SELLS.`}</p>
+      <p className="text-[9px] leading-4" style={{ color: dim }}>{`RUN BY ELEVEN AFTER ELEVEN (THE CORNER STORE, FLOOR 11), WHO TAKE ${Math.round(MARKET_FEE * 100)}% OF EVERY SALE. BUY AND SELL ANYTHING WITH PLAYERS IN YOUR CITY, AS OFTEN AS YOU LIKE. NEW RIDES ARE FINITE: THREE OF EACH MODEL A CITY.`}</p>
       {toCollect.length > 0 && <div className="space-y-1" data-testid="market-collect">{toCollect.map((l) => (
         <button key={l.id} type="button" style={{ ...btn, width: "100%", color: "#7dffb0", borderColor: "#2f5a40" }} onClick={() => onCollect(l)} data-testid={`button-collect-${l.id}`}>{`SOLD TO ${l.buyer ?? "A PLAYER"} · ${l.item} · COLLECT ƒ${l.collect.toLocaleString()}`}</button>
       ))}</div>}

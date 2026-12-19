@@ -22,7 +22,11 @@ import { DirectoryPanel } from "./Directory";
 import { CORE, CORE_Y1 } from "../data/core";
 import { isOpenTowerFloor } from "../data/tower-floors";
 import { dockBoard, trucksToday } from "../data/shipments";
-import { CARS, OPEN_BASEMENTS, SERVED_FLOORS, carAt, etaSeconds, nextCar, stairsPlan } from "../data/transit";
+import { CARS, OPEN_BASEMENTS, SERVED_FLOORS, carAt as sweepAt, etaSeconds as sweepEta, nextCar, stairsPlan } from "../data/transit";
+import { hasLive, liveCar, liveEta, liveNow } from "../data/elevators";
+// the live cars from the city server when we have them, the clock sweep when we don't
+const carAt = (id: (typeof CARS)[number], now: number) => { const l = hasLive() ? liveCar(id, liveNow()) : null; return l ? { car: id, floorId: l.floorId, doorsOpen: l.doorsOpen, direction: l.direction, moving: l.moving } : sweepAt(id, now); };
+const etaSeconds = (id: (typeof CARS)[number], f: string, now: number) => (hasLive() ? liveEta(id, f) : sweepEta(id, f, now));
 import { useEffect, useState, type ReactNode } from "react";
 import type { Expression } from "../data/portraits";
 import type { StatKey, Stats } from "../data/stats";
@@ -279,7 +283,7 @@ function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { curre
             <div key={id} className="border border-[#a8864f] bg-black px-1 py-1 text-center text-[#ffb347]" data-testid={`lift-car-${id}`}>
               <div>{id}</div>
               <div>{s.floorId} {s.moving ? arrow(s.direction) : "·"}</div>
-              <div className="opacity-70">{wait === 0 ? "OPEN" : `${Math.ceil(wait)}S`}</div>
+              <div className="opacity-70">{wait === 0 ? "OPEN" : (Number.isFinite(wait) ? `${Math.ceil(wait)}S` : "IDLE")}</div>
             </div>
           );
         })}
@@ -290,7 +294,7 @@ function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { curre
         const wait = here ? 0 : Math.ceil(nextCar(currentFloorId, now).wait);
         return (
           <InlineAction key={floor.id} testId={`button-floor-${floor.id}`} onClick={() => onSelectFloor(floor.id)} disabled={here}>
-            {floor.id} · {floor.label}{here ? " · YOU ARE HERE" : open ? ` · ${wait === 0 ? "CAR HERE" : `~${wait}S`}` : " · UNDER CONSTRUCTION"}
+            {floor.id} · {floor.label}{here ? " · YOU ARE HERE" : open ? (hasLive() ? " · CALL" : ` · ${wait === 0 ? "CAR HERE" : `~${wait}S`}`) : " · UNDER CONSTRUCTION"}
           </InlineAction>
         );
       })}
@@ -340,7 +344,7 @@ function LiftBoard({ currentFloorId, floors, onSelectFloor }: { currentFloorId: 
               <div key={id} data-testid={`lift-car-${id}`} style={{ backgroundColor: "#05060a" }}>
                 <div className="opacity-70">{id}</div>
                 <div>{st.floorId}{st.moving ? arrow(st.direction) : "·"}</div>
-                <div className="opacity-70">{wait === 0 ? "OPEN" : `${Math.ceil(wait)}S`}</div>
+                <div className="opacity-70">{wait === 0 ? "OPEN" : (Number.isFinite(wait) ? `${Math.ceil(wait)}S` : "IDLE")}</div>
               </div>
             );
           })}
