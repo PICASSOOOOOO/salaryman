@@ -38,10 +38,10 @@ export function finishTraining(h: Hire, now: number): Hire {
 
 /**
  * NPCs train them if you don't (user, Dec 19: "training can be conducted by NPCs; players don't train their employees,
- * NPCs will eventually do it"): three days green and a NIGHT SCHOOL trainer comes to the office and brings them to
+ * NPCs will eventually do it"): one night green (user: "try 1 night") and a NIGHT SCHOOL trainer comes to the office and brings them to
  * TRAINED; ten days short of the top and the next course is run on site too. Free, but slow.
  */
-export const NPC_TRAIN_AFTER_DAYS = [3, 10] as const;
+export const NPC_TRAIN_AFTER_DAYS = [1, 10] as const; // user, Dec 19: "try 1 night"
 export function npcTrain(h: Hire, now: number): Hire {
   if (inTraining(h, now)) return h;
   const lvl = levelOf(h, now);
