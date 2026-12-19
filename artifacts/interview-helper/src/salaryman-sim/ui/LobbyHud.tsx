@@ -1,3 +1,4 @@
+import { BASEMENT_PLAN } from "../data/basements";
 import type { DialogueReply } from "../data/dialogues";
 import { atCost, atMarket } from "../data/pablo-corp";
 import { DEVICES, STATIONS, albumById, trackAt, tuningLabel, type Album, type DeviceId, type Tuning } from "../data/stations";
@@ -302,9 +303,9 @@ function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { curre
   );
 }
 
-/** The service elevator (user, Dec 17): the lobby and the basements. B1, the dock, is open; the rest are closed for now. */
+/** The service elevator: the lobby and the basements, B1 to B6 (all open since Dec 19). */
 function ServicePanel({ currentFloorId, basements, onSelectFloor }: { currentFloorId: string; basements: readonly TowerBasement[]; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
-  const stops = [{ id: "01", label: "LOBBY" }, ...basements.map((b) => ({ id: b.id, label: b.id === "B1" ? "THE DOCK" : b.departments[0]?.toUpperCase() ?? "" }))];
+  const stops = [{ id: "01", label: "LOBBY" }, ...basements.map((b) => ({ id: b.id, label: b.id === "B1" ? "THE DOCK" : (BASEMENT_PLAN as Record<string, { label: string }>)[b.id]?.label ?? b.departments[0]?.toUpperCase() ?? "" }))];
   return (
     <div className="space-y-1" data-testid="panel-service">
       {stops.map((f) => {

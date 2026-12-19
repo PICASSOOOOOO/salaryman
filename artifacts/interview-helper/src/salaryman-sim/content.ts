@@ -4,6 +4,7 @@ import { LOBBY_FLOOR_DATA } from "./data/lobby";
 import { SHADOW_TOWER } from "./data/shadow-tower";
 import { buildTowerFloor } from "./data/tower-floors";
 import { DOCK_FLOOR, buildDockFloor } from "./data/dock";
+import { buildBasementFloor, isLowerBasement } from "./data/basements";
 import { loadFloor } from "./engine/world";
 import type { Floor, FloorData, TileSet } from "./engine/types";
 
@@ -23,6 +24,7 @@ export function loadLobbyFloor(): Floor {
 
 export function loadTowerFloor(floorId: string) {
   if (floorId === DOCK_FLOOR) { const { data } = buildDockFloor(); return { floor: loadFloor(data, TILESET), data, npcs: [], homes: [] }; }
+  if (isLowerBasement(floorId)) { const { data } = buildBasementFloor(floorId); return { floor: loadFloor(data, TILESET), data, npcs: [], homes: [] }; }
   const { data, npcs, homes } = buildTowerFloor(floorId);
   return { floor: loadFloor(data, TILESET), data, npcs, homes };
 }

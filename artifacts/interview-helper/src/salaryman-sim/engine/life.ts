@@ -122,7 +122,7 @@ export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number
   const wanted = new Map(plans.map((p) => [lifeId(p.person.id), p]));
   // people whose plan ended walk to the elevators and leave, instead of vanishing
   for (const e of world.entities.values()) {
-    if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd || e.dead) continue;
+    if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd || e.dead || e.lifeSig?.startsWith("basement")) continue;
     sendHome(e, spots);
   }
   for (const [id, plan] of wanted) {

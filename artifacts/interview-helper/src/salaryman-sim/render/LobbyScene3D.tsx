@@ -784,6 +784,23 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     for (const z of [-3.6, 2.6]) for (const x of [-1.45, 1.45]) { const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 12), mat(0x151515)); wheel.rotation.z = Math.PI / 2; wheel.position.set(x, 0.5, z); g.add(wheel); }
     for (const x of [-1.1, 1.1]) { const lamp = box(0.35, 0.2, 0.05, mat(0x000000, 0xff3a2a, 2.5)); lamp.position.set(x, 0.9, 4.72); g.add(lamp); }
     for (const x of [-1.0, 1.0]) { const head = box(0.4, 0.25, 0.05, mat(0x000000, 0xfff0c0, 2.5)); head.position.set(x, 1.0, -4.82); g.add(head); }
+  } else if (k === "generator") {
+    // a B5 backup generator: a long green steel housing on skids, louvres, an exhaust stack and a lit control panel
+    const skid = box(1.7, 0.12, 1.1, mat(0x2a2a2a)); skid.position.y = 0.06; g.add(skid);
+    const body = box(1.6, 1.15, 1.0, mat(0x3c5a3c)); body.position.y = 0.7; g.add(body);
+    for (let i = 0; i < 5; i++) { const lv = box(0.04, 0.6, 0.02, mat(0x223322)); lv.position.set(-0.6 + i * 0.12, 0.75, 0.51); g.add(lv); }
+    const panel = box(0.4, 0.3, 0.03, mat(0x111111, 0x33ff88, 0.6)); panel.position.set(0.45, 0.85, 0.52); g.add(panel);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.7, 8), mat(0x555a60)); stack.position.set(-0.55, 1.6, -0.25); g.add(stack);
+  } else if (k === "pump") {
+    // a B6 pump (also a tank): a blue drum on its side with a motor, pipes rising out of it and a red valve wheel
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.2, 14), mat(0x2f5f8a)); drum.rotation.z = Math.PI / 2; drum.position.y = 0.5; g.add(drum);
+    const motor = box(0.4, 0.4, 0.4, mat(0x444a52)); motor.position.set(0.75, 0.4, 0); g.add(motor);
+    for (const x of [-0.3, 0.3]) { const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1, 8), mat(0x6a737e)); pipe.position.set(x, 1.3, 0); g.add(pipe); }
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 6, 14), mat(0xb02a2a)); wheel.position.set(0, 1.4, 0.12); g.add(wheel);
+  } else if (k === "cell-bars") {
+    // a run of cell bars, floor to ceiling-ish, with a rail top and bottom
+    for (let i = 0; i < 4; i++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.2, 6), mat(0x777c84)); bar.position.set(-0.375 + i * 0.25, 1.1, 0); g.add(bar); }
+    for (const y of [0.05, 2.15]) { const rail = box(1.0, 0.06, 0.08, mat(0x555a60)); rail.position.set(0, y, 0); g.add(rail); }
   } else if (k === "safe") {
     // a floor safe: heavy steel box, a brass dial and handle
     const body = box(1.0, 1.1, 0.9, mat(0x3a3f46)); body.position.y = 0.55; g.add(body);

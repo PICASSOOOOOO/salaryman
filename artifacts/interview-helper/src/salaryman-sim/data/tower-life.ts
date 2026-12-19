@@ -144,6 +144,10 @@ export function lifeLine(sig: string, unitName: string, tired: boolean, now = ne
   const h = now.getHours(), late = h >= 22 || h < 5, morning = h >= 5 && h < 11;
   const pick = (xs: string[]) => xs[(now.getDate() * 7 + h + sig.length) % xs.length];
   if (kind === "jobless") return pick([`Out of work since ${unitName} closed. I check CLASSIFIEDS every hour. Nothing yet.`, `${unitName} shut its doors on us. Still looking.`, "Know anyone hiring? Asking for me."]);
+  if (kind === "basement") {
+    const room = sig.split(":")[1] ?? "the floor";
+    return pick([`On shift down here. ${room} keeps me busy.`, tired ? "Long shift. No windows down here, you lose track." : "Nobody comes down here unless something's wrong. Is something wrong?", `${unitName}. We keep the tower running so you never have to think about us.`, morning ? "Morning checks first. Everything's logged." : "Quiet hour. Logs, coffee, logs."]);
+  }
   if (kind === "visiting") return `Just visiting the ${sig.split(":")[1] ?? "neighbors"} family. They make better coffee than I do.`;
   if (kind === "home") return tired ? "Home. Off the clock, finally. Knock next time." : "This is my home. Off the clock, so keep it short.";
   if (kind === "sweeper") return pick(["B1 Trash. I come up when the floor gets messy. Bin it yourself next time and I sleep more.", "People drop it, I pick it up. Circle of life.", late ? "Night sweep. Fewer feet, cleaner floor." : "Lounges are the worst. Wrappers everywhere.", "Every can in a bin is a minute I get back."]);

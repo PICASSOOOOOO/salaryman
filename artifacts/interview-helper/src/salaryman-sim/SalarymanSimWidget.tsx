@@ -40,6 +40,7 @@ import { atCost, atMarket, macro, refreshLiveBtc } from "./data/pablo-corp";
 import { allRapport } from "./data/rapport";
 import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
+import { BASEMENT_EXIT, BASEMENT_PLAN, isLowerBasement, unitRooms } from "./data/basements";
 import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt, trucksToday, type Outsider } from "./data/shipments";
 import { ridersFor, type Rider } from "./data/elevator-riders";
 import { setMix, sfx } from "./audio/sfx";
@@ -114,6 +115,9 @@ import { npcTrain, TRAINEE_WAGE, staffLevel, perksOf, workPace, coursePrice, has
 import { levelOf, tierOf, paceFactor, nextCourse, inTraining, needsTraining, finishTraining, PRIME_START } from "./data/training";
 import { SECRETARY_PAY, secretaryFor, secretaryById, isSecretary, deskTeam, setDeskTeam, nextOnLeg, deskGreeting, deskAside } from "./data/secretaries";
 import { hireOnShift, openDeskShift, deskShiftAt, DESK_SHIFTS, loadHires, saveHires, hoursOwed, hourlyWage, onShift, askingWage, willJoin, roleFor, isOutOfWork, MAX_HIRES, wageFor, likesYouEnough, favorFor, asksFavor, loadFavors, saveFavors, type Hire, type HireRole } from "./data/hires";
+import { HIRED } from "./data/hires";
+import { DEAD } from "./data/deeds";
+import { isWorking } from "./data/lives";
 import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
@@ -3004,6 +3008,37 @@ function SalarymanSimWorld() {
   // B1, the dock (user, Dec 17): trucks back into the bays on the real clock and leave again; their drivers stand by
   // them, permitted visitors come in at the gate, show their permit at the booth and walk the yard and the hall.
   // The same trucks and faces for everyone (data/shipments.ts). When a truck pulls in, the shops' stock follows.
+  // B2 to B6 (data/basements.ts): each floor's departments are staffed by the roster people on shift now, walking
+  // between their own rooms (security on B2 patrols as security). The same people for everyone, by the real clock.
+  useEffect(() => {
+    if (!isLowerBasement(floorId)) return;
+    const base = floorId;
+    const sync = () => {
+      const w = worldRef.current;
+      if (!w) return;
+      const hour = new Date().getHours();
+      const want = new Map<string, { n: (typeof ROSTER)[number]; unit: string }>();
+      for (const unit of BASEMENT_PLAN[base].units) for (const n of ROSTER) if (n.unitId === unit && isWorking(n, hour) && !HIRED.has(n.id) && !DEAD.has(n.id) && want.size < 40) want.set(lifeId(n.id), { n, unit });
+      for (const [id, e] of [...w.entities]) if (e.lifeSig?.startsWith("basement") && !want.has(id)) w.entities.delete(id);
+      let k = 0;
+      for (const [id, { n, unit }] of want) {
+        k++;
+        if (w.entities.has(id)) continue;
+        const rooms = unitRooms(base, unit);
+        const pts = [0, 1, 2].map((j) => rooms[(k + j * 3) % rooms.length]).map((r) => ({ x: Math.floor((r.x0 + r.x1) / 2) + ((k % 5) - 2) * 2, y: Math.floor((r.y0 + r.y1) / 2) + ((k % 3) - 1) * 3 })).filter((p) => isWorldWalkable(w, p.x, p.y));
+        const start = pts[0] ?? nearestWalkable(w, BASEMENT_EXIT.x, BASEMENT_EXIT.y + 4, 8);
+        if (!start) continue;
+        const role = unit.endsWith("security") || unit.endsWith("jail") ? "security" : "builder";
+        const e = createNpc(id, n.name, role, start.x, start.y, pts.length ? pts : [start]);
+        e.restsAtStops = true;
+        e.lifeSig = `basement:${rooms[k % rooms.length].name}`;
+        w.entities.set(id, e);
+      }
+    };
+    sync();
+    const t = window.setInterval(sync, 60_000);
+    return () => window.clearInterval(t);
+  }, [floorData, floorId]);
   const dockTrucksSeen = useRef(new Set<string>());
   useEffect(() => {
     if (floorId !== DOCK_FLOOR) return;

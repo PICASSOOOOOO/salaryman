@@ -99,7 +99,7 @@ export function stairsPlan(from: string, to: string, staminaQuarters: number): S
 }
 
 /** The service elevator: anyone may ride it. It reaches the basements; B1 (the dock) is open to play. */
-export const OPEN_BASEMENTS: readonly string[] = ["B1"];
+export const OPEN_BASEMENTS: readonly string[] = ["B1", "B2", "B3", "B4", "B5", "B6"]; // all open (Dec 19)
 export const SERVICE_FLOORS: readonly string[] = ["B6", "B5", "B4", "B3", "B2", "B1", "01"];
 export const mayRideService = (_keys?: ReadonlySet<string> | readonly string[]) => true;
 

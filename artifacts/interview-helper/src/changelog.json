@@ -5307,5 +5307,13 @@
     "changes": [
       "SALARYMAN: thirst, hunger and exhaustion 20% slower"
     ]
+  },
+  {
+    "version": "v67.3",
+    "date": "2026-12-19",
+    "commitHash": "f0ea1dd8ef59728c3cc18344124ba889d1809961",
+    "changes": [
+      "SALARYMAN: B1 crews drive three-wheel cargo trucks, electric and gas"
+    ]
   }
 ]
