@@ -124,6 +124,26 @@ async function devTokensAvailable(userId: string, tx: typeof db = db): Promise<{
   const wallet = await getSpendableFiat(userId);
   return { bought, moved, available: Math.max(0, Math.min(bought - moved, wallet.spendable)) };
 }
+// ── Plan bonus (user, Dec 19: "money spent on salaryman paid features should transfer in monthly as fiat to be spent
+// as a bonus in game but can't be pulled out"): every paid plan invoice (recorded by the Stripe webhook as
+// simPlanPaidCents) becomes ƒ in the tower at the dev-token rate (ƒ1,000 = $1, so ƒ10 a cent). Bonus ƒ is in-game only:
+// it never counts as earned, so it can never be cashed out. What has been credited is kept (simPlanBonusFiat).
+const PLAN_FIAT_PER_CENT = 10;
+router.post("/sim/world/plan-bonus/claim", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const out = await db.transaction(async (tx) => {
+      const [u] = await tx.select({ gameSettings: usersTable.gameSettings }).from(usersTable).where(eq(usersTable.id, req.user.id)).for("update");
+      const gs = (u?.gameSettings ?? {}) as Record<string, unknown>;
+      const paidCents = Number(gs.simPlanPaidCents ?? 0) || 0;
+      const credited = Number(gs.simPlanBonusFiat ?? 0) || 0;
+      const due = Math.max(0, paidCents * PLAN_FIAT_PER_CENT - credited);
+      if (due > 0) await tx.update(usersTable).set({ gameSettings: { ...gs, simPlanBonusFiat: credited + due } }).where(eq(usersTable.id, req.user.id));
+      return { credited: due, total: credited + due, paidUsd: paidCents / 100 };
+    });
+    res.json(out);
+  } catch (err) { console.error("[sim-world] plan bonus", err); res.status(500).json({ error: "Could not claim plan bonus" }); }
+});
 router.get("/sim/world/dev-tokens", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   try { const d = await devTokensAvailable(req.user.id); res.json({ available: d.available, bought: d.bought, moved: d.moved }); }

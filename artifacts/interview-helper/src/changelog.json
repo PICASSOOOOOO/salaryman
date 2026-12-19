@@ -5267,5 +5267,13 @@
     "changes": [
       "Sim: staff levels from hours worked, efficiency perks"
     ]
+  },
+  {
+    "version": "v66.8",
+    "date": "2026-12-19",
+    "commitHash": "a6867cbf3d57372573cc04a07b1d5fab293e6f07",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

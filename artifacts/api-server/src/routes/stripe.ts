@@ -1317,6 +1317,30 @@ router.post(
               )
             `);
           });
+          // (user, Dec 19) what is paid for salaryman plans comes into SALARYMAN each month as bonus ƒ (in-game only,
+          // never cashable). Each paid invoice is counted once on the payer's account (simPlanPaidCents); the sim claims it.
+          try {
+            const invId = String(invoice.id ?? "");
+            const cents = Number(invoice.amount_paid ?? 0);
+            if (invId && cents > 0) {
+              await db.execute(sql`
+                UPDATE users
+                SET game_settings = coalesce(game_settings, '{}'::jsonb)
+                  || jsonb_build_object(
+                    'simPlanPaidCents', coalesce((game_settings->>'simPlanPaidCents')::bigint, 0) + ${cents},
+                    'simPlanInvoices', coalesce(game_settings->'simPlanInvoices', '[]'::jsonb) || to_jsonb(${invId}::text))
+                WHERE NOT (coalesce(game_settings->'simPlanInvoices', '[]'::jsonb) ? ${invId})
+                  AND id IN (
+                    SELECT user_id FROM user_features WHERE stripe_subscription_id = ${subId}
+                    UNION
+                    SELECT user_id FROM bot_subscriptions WHERE stripe_subscription_id = ${subId} AND user_id IS NOT NULL
+                    UNION
+                    SELECT o.owner_user_id FROM organizations o
+                      WHERE o.id IN (SELECT org_id FROM org_feature_grants WHERE stripe_subscription_id = ${subId})
+                  )
+              `);
+            }
+          } catch (e) { console.error("[Stripe] plan bonus record", e); }
           console.log(`[Stripe] Paid history recorded for subscription ${subId}`);
         }
         break;

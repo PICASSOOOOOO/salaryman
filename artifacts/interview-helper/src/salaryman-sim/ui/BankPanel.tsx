@@ -7,7 +7,7 @@ export function BankPanel({ credit, aprBps, cash, bag, pledged, plan, card, onLo
   credit: number; aprBps: number; cash: number; bag: readonly string[]; pledged: readonly string[]; plan: Plan | null; card: Card | null;
   onLoan: (amount: number, term: number, items: string[]) => void; onApplyCard: () => void; onSecuredCard: (deposit: number) => void; onPayCard: () => void; onTeller: () => void;
   /** where the player's ƒ came from, and the dev tokens (real money) waiting in the app */
-  ledger?: { earned: number; house: number; devTokens: number }; devTokens?: number | null; onDevTokensOpen?: () => void; onBringDevTokens?: (amount: number) => void;
+  ledger?: { earned: number; house: number; devTokens: number; bonus?: number }; devTokens?: number | null; onDevTokensOpen?: () => void; onBringDevTokens?: (amount: number) => void;
 }) {
   const [view, setView] = useState<"home" | "loan" | "card" | "tokens">("home");
   const [pick, setPick] = useState<string[]>([]);
@@ -36,6 +36,7 @@ export function BankPanel({ credit, aprBps, cash, bag, pledged, plan, card, onLo
               <div className="text-[#00e5ff] tracking-[0.2em]">WHERE YOUR ƒ CAME FROM</div>
               <div className={row}><span>EARNED IN THE TOWER</span><span>ƒ{Math.round(ledger.earned).toLocaleString()}</span></div>
               <div className={row}><span>DEV TOKENS (REAL MONEY)</span><span>ƒ{Math.round(ledger.devTokens).toLocaleString()}</span></div>
+              <div className={row}><span>PLAN BONUS (IN-GAME ONLY)</span><span>ƒ{Math.round(ledger.bonus ?? 0).toLocaleString()}</span></div>
               <div className={row}><span>HOUSE (GRANTS, PABLO CORP)</span><span>ƒ{Math.round(ledger.house).toLocaleString()}</span></div>
             </div>
           )}

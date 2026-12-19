@@ -10,7 +10,7 @@
  * handed to a courier, walked to that door and only then delivered (it lands in the holder's notifications).
  */
 export type DeskTask = { id: string; kind: "task" | "memo"; text: string; to?: string; toName?: string; at: number; status: "queued" | "working" | "done" | "failed" | "out"; result?: string; doneAt?: number; cost: number };
-export const TASK_FIAT = 250, MEMO_FIAT = 40;
+export const TASK_FIAT = 400, MEMO_FIAT = 60; // raised Dec 19 to cover the ElevenLabs voices
 export const MIN_WORK_MS = 90_000;
 const KEY = "salaryman.secretary";
 export function loadDesk(): DeskTask[] {

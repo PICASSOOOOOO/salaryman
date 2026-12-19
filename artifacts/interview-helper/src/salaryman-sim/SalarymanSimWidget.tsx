@@ -61,7 +61,7 @@ import { addDeed, deedDisp, deedLine, loadDeeds, markDead, newlyHeard } from "./
 import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
 import { careAt, crewOpenings } from "./data/upkeep";
-import { bringDevTokens, devTokens, moneyReport, type MoneyReport, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
+import { bringDevTokens, claimPlanBonus, devTokens, moneyReport, type MoneyReport, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
 import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
 import { ATM_FEE, LOAN_FEE, dayOf, pabloBooks } from "./data/pablo-corp";
 import { COOLER_SHOP, CUSTOMER_MS, PAY_COOLER_FIAT, WATER, isPayCooler, type WaterGrade } from "./data/water";
@@ -109,7 +109,7 @@ import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { askPablo, loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
 import { voiceFor as elevenVoiceFor } from "./data/npc-voices";
-import { speakVoiced, stopVoiced } from "./audio/voiced";
+import { speakVoiced, stopVoiced, VOICE_FIAT_PER_CHAR } from "./audio/voiced";
 import { npcTrain, TRAINEE_WAGE, staffLevel, perksOf, workPace, coursePrice, hasPerk, PERKS } from "./data/training";
 import { levelOf, tierOf, paceFactor, nextCourse, inTraining, needsTraining, finishTraining, PRIME_START } from "./data/training";
 import { SECRETARY_PAY, secretaryFor, secretaryById, isSecretary, deskTeam, setDeskTeam, nextOnLeg, deskGreeting, deskAside } from "./data/secretaries";
@@ -1541,7 +1541,7 @@ function SalarymanSimWorld() {
     // major NPCs and your office staff speak in their own ElevenLabs voice (PABLO PRIME players); everyone else murmurs
     const eleven = accessRef.current.prime ? elevenVoiceFor(panel.portrait) : null;
     let seconds = 0;
-    if (eleven) { seconds = panel.script.length * 0.06; void speakVoiced(panel.script, eleven, settingsRef.current.muted).then((ok) => { if (!ok) murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood)); }); }
+    if (eleven) { seconds = panel.script.length * 0.06; void speakVoiced(panel.script, eleven, settingsRef.current.muted).then((n) => { if (n < 0) { murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood)); return; } if (n > 0) { const fee = Math.max(1, Math.round(atMarket(n * VOICE_FIAT_PER_CHAR))); setBankFiat((v) => Math.max(0, v - fee)); } }); }
     else seconds = murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood));
     const perChar = Math.max(24, Math.min(140, seconds > 0 ? (seconds * 1000) / Math.max(1, panel.script.length) : 24));
     let tail = 0;
@@ -4741,6 +4741,23 @@ function SalarymanSimWorld() {
     flash(`DEV TOKENS · ƒ${r.moved.toLocaleString()} INTO YOUR BANCO OMBRA ACCOUNT`);
     window.setTimeout(() => saveNow(), 400);
   }, [flash, refreshDev, saveNow, tagFiat]);
+  // Plan bonus (user, Dec 19): what was paid for salaryman plans lands in the bank as bonus ƒ, each month as it is
+  // paid. Checked on open and every 10 minutes; in-game only (never earned, so never cashable).
+  useEffect(() => {
+    let off = false;
+    const go = async () => {
+      const r = await claimPlanBonus();
+      if (off || !r || r.credited <= 0) return;
+      setBankFiat((v) => v + r.credited);
+      tagFiat("bonus", r.credited);
+      sfx.coin();
+      flash(`PLAN BONUS · ƒ${r.credited.toLocaleString()} INTO YOUR BANCO OMBRA ACCOUNT · IN-GAME ONLY`);
+      window.setTimeout(() => saveNow(), 400);
+    };
+    const t0 = window.setTimeout(go, 6000);
+    const t = window.setInterval(go, 10 * 60_000);
+    return () => { off = true; window.clearTimeout(t0); window.clearInterval(t); };
+  }, [flash, saveNow, tagFiat]);
   const takeJob = useCallback((id: string) => {
     if (jobRef.current || !jobById(id)) return;
     setJob({ id, startedAt: Date.now() });

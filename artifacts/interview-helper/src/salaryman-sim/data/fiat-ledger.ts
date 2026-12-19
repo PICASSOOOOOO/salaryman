@@ -5,24 +5,25 @@
  * - EARNED: wages, jobs, tips, crew work, anything won by playing.
  * - HOUSE: ƒ the house hands out (staff grants, the owner's Pablo Corp profit): "ours".
  * - DEV TOKENS: real money (bought as dev tokens in the app's fiat menu, then brought into the tower).
+ * - BONUS: what the player paid for salaryman plans, credited monthly (user, Dec 19). In-game only, never cashable.
  */
 export const LEDGER_KEY = "salaryman.sim.fiatLedger";
-export type FiatSource = "earned" | "house" | "devTokens";
+export type FiatSource = "earned" | "house" | "devTokens" | "bonus";
 export type FiatLedger = Record<FiatSource, number>;
-export const EMPTY_LEDGER: FiatLedger = { earned: 0, house: 0, devTokens: 0 };
+export const EMPTY_LEDGER: FiatLedger = { earned: 0, house: 0, devTokens: 0, bonus: 0 };
 export function loadLedger(): FiatLedger {
   try {
     const o = JSON.parse(localStorage.getItem(LEDGER_KEY) ?? "{}") as Partial<FiatLedger>;
     const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
-    return { earned: n(o.earned), house: n(o.house), devTokens: n(o.devTokens) };
+    return { earned: n(o.earned), house: n(o.house), devTokens: n(o.devTokens), bonus: n(o.bonus) };
   } catch { return { ...EMPTY_LEDGER }; }
 }
 export function saveLedger(l: FiatLedger): void { try { localStorage.setItem(LEDGER_KEY, JSON.stringify(l)); } catch { /* private mode */ } }
 export const record = (l: FiatLedger, source: FiatSource, amount: number): FiatLedger => (amount > 0 ? { ...l, [source]: l[source] + amount } : l);
 /** Share of everything taken in that came from each source, 0-1. */
 export function shares(l: FiatLedger): FiatLedger {
-  const total = l.earned + l.house + l.devTokens;
-  return total > 0 ? { earned: l.earned / total, house: l.house / total, devTokens: l.devTokens / total } : { ...EMPTY_LEDGER };
+  const total = l.earned + l.house + l.devTokens + l.bonus;
+  return total > 0 ? { earned: l.earned / total, house: l.house / total, devTokens: l.devTokens / total, bonus: l.bonus / total } : { ...EMPTY_LEDGER };
 }
 
 /** Dev tokens: real money bought in the app, brought into the tower (server-checked). */
@@ -35,6 +36,12 @@ export async function bringDevTokens(amount: number): Promise<{ ok: boolean; mov
     const r = await fetch(`${base()}api/sim/world/dev-tokens/bring`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, requestId: `${Date.now()}-${Math.random().toString(36).slice(2)}` }) });
     return (await r.json()) as { ok: boolean; moved?: number; available?: number; error?: string };
   } catch { return { ok: false, error: "NETWORK" }; }
+}
+
+/** Plan bonus: what was paid for salaryman plans comes in as ƒ each month (ƒ10 a cent, the dev-token rate), once.
+ *  The server keeps what has been credited, so a claim never pays twice. */
+export async function claimPlanBonus(): Promise<{ credited: number; total: number; paidUsd: number } | null> {
+  try { const r = await fetch(`${base()}api/sim/world/plan-bonus/claim`, { method: "POST", credentials: "include" }); return r.ok ? ((await r.json()) as { credited: number; total: number; paidUsd: number }) : null; } catch { return null; }
 }
 
 /** The owner's money report: real money in, what crossed into the tower, and what players took in by source. */
