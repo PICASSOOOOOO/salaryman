@@ -5299,5 +5299,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v67.2",
+    "date": "2026-12-19",
+    "commitHash": "219d50defcb9c6c80e56ad7bafa61dfc82d52ea9",
+    "changes": [
+      "SALARYMAN: thirst, hunger and exhaustion 20% slower"
+    ]
   }
 ]

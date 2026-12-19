@@ -333,6 +333,39 @@ function scooterModel(look: string): THREE.Group {
       g.userData.color = look;
       return g;
     }
+    if (mods.includes("ape")) {
+      // the B1 crews' three-wheel cargo truck (user, Dec 19: "the piaggio Ape for the basement crews for deliveries,
+      // some electric some gas"): a rounded little cab over one front wheel with a windscreen, the driver inside, and a
+      // flat cargo bed behind on two wheels with crates and a tarp; facing +z
+      const cab = box(0.78, 0.82, 0.72, mat(body)); cab.position.set(0, 0.78, 0.38); g.add(cab);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), mat(body)); nose.scale.set(0.98, 0.95, 0.55); nose.position.set(0, 0.72, 0.72); g.add(nose);
+      const roofC = box(0.82, 0.08, 0.76, mat(0xf2efe6)); roofC.position.set(0, 1.22, 0.38); g.add(roofC);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.34), new THREE.MeshStandardMaterial({ color: 0xbfdcf0, transparent: true, opacity: 0.45, side: THREE.DoubleSide, emissive: 0x223344, emissiveIntensity: 0.4 }));
+      glass.position.set(0, 1.0, 0.96); glass.rotation.x = -0.12; g.add(glass);
+      const bed = box(0.92, 0.1, 1.15, mat(0x5a4a38)); bed.position.set(0, 0.44, -0.62); g.add(bed);
+      for (const x of [-0.46, 0.46]) { const side = box(0.04, 0.26, 1.15, mat(body)); side.position.set(x, 0.62, -0.62); g.add(side); }
+      const gate = box(0.92, 0.26, 0.04, mat(body)); gate.position.set(0, 0.62, -1.2); g.add(gate);
+      const crateA = box(0.42, 0.34, 0.42, mat(0xa47a48)); crateA.position.set(-0.2, 0.66, -0.4); g.add(crateA);
+      const crateB = box(0.38, 0.28, 0.38, mat(0x8d6a40)); crateB.position.set(0.22, 0.63, -0.85); g.add(crateB);
+      const tarp = box(0.4, 0.06, 0.4, mat(0x3a5a3a)); tarp.position.set(-0.2, 0.86, -0.4); g.add(tarp);
+      const wheelGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.13, 14);
+      const fw = new THREE.Mesh(wheelGeo, mat(0x161616)); fw.rotation.z = Math.PI / 2; fw.position.set(0, 0.2, 0.62); g.add(fw);
+      for (const x of [-0.42, 0.42]) { const w = new THREE.Mesh(wheelGeo, mat(0x161616)); w.rotation.z = Math.PI / 2; w.position.set(x, 0.2, -0.82); g.add(w); }
+      const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), mat(0xfff4c8, 0xfff4c8, 3)); hl.rotation.x = Math.PI / 2; hl.position.set(0, 0.62, 0.95); g.add(hl);
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.8), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+      beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 0.95 + 1.9); beam.renderOrder = 3; g.add(beam);
+      for (const x of [-0.38, 0.38]) { const tail = box(0.1, 0.07, 0.04, mat(0xff2a2a, 0xff2a2a, 2.5)); tail.position.set(x, 0.5, -1.23); g.add(tail); }
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.55); glow.renderOrder = 3; g.add(glow);
+      if (engine === "gas") {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.4, 8), chrome); pipe.rotation.x = Math.PI / 2; pipe.position.set(0.3, 0.24, -0.3); g.add(pipe);
+        const puffs: THREE.Mesh[] = [];
+        for (let i = 0; i < 5; i++) { const pf = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xd8d4cc, transparent: true, opacity: 0 })); pf.userData.t = i / 5; puffs.push(pf); g.add(pf); }
+        g.userData.puffs = puffs;
+      }
+      g.userData.color = look;
+      return g;
+    }
     const shell = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), mat(body)); shell.scale.set(0.75, 0.55, 1.25); shell.position.set(0, 0.42, -0.25); g.add(shell);
     const board = box(0.4, 0.06, 0.7, mat(0x2a2a2a)); board.position.set(0, 0.22, 0.15); g.add(board);
     const apron = box(0.42, 0.7, 0.1, mat(body)); apron.position.set(0, 0.5, 0.55); apron.rotation.x = -0.15; g.add(apron);

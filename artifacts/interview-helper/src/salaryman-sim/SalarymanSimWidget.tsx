@@ -46,7 +46,7 @@ import { setMix, sfx } from "./audio/sfx";
 import { engineSpeed, engineStart, engineStop, otherEngine } from "./audio/engine";
 import { claimEnterprise, ENTERPRISE_SHOP, loadEnterprises, sendInquiry, setEnterpriseSite, type Enterprises } from "./data/enterprises";
 import { EnterpriseBox } from "./ui/EnterpriseBox";
-import { HOTWIRE_FINE, PICK_BREAKS, hotwireOdds, rideFromSprite, chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
+import { crewTruck, HOTWIRE_FINE, PICK_BREAKS, hotwireOdds, rideFromSprite, chargeLabel, chargeOf, drainPerTile, fuelCost, parkedCharge, drivingLevel, loadDriving, loadScooters, MODS, PAINTS, rideLook, ridePace, repairCost, saveDriving, saveScooters, scooterFor, wearPerTile, type Scooter } from "./data/vehicles";
 import { elevatorsRun, floorDark, powerAt, powerLine } from "./data/power";
 import { TOILET_BREAK_MS, TOILET_QUARTERS } from "./data/furnishing";
 import { PATH_SOUND, roomAt, soundPath } from "./data/rooms";
@@ -225,7 +225,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove, ride: entity.ride })),
     props: snapshotProps(world),
     tick: world.tick,
   };
@@ -3627,6 +3627,7 @@ function SalarymanSimWorld() {
       const start = lifeSpotsRef.current?.service ?? carExit("E1");
       const route = sweepRoute(start, litter);
       const e = createNpc(lifeId(who.id), who.name, "builder", start.x, start.y, [...route, start]);
+      e.ride = crewTruck(who.id);
       e.lifeSig = "sweeper"; e.leaveAtEnd = true; e.yields = true;
       w.entities.set(e.id, e);
     }, SWEEP_CHECK_MS);

@@ -86,3 +86,16 @@ export function rideFromSprite(sprite: string): { paint: string; engine: Engine;
   return { paint: m[1], engine: m[2] as Engine, cart: mods.includes("cart"), mods: mods.filter((x) => x !== "cart") };
 }
 
+
+/** The B1 crews' three-wheel cargo trucks (user, Dec 19: "the piaggio Ape for the basement crews for deliveries,
+ *  some electric some gas"): couriers and the trash crew drive one, each person always the same truck, about half
+ *  electric and half gas, in the crew paints. Look string for the renderer: "paint|engine|ape". */
+export const CREW_TRUCK_PAINTS = ["giallo", "bianco", "azzurro", "mint", "rosso"] as const;
+export function crewTruck(personId: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < personId.length; i++) { h ^= personId.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h >>>= 0;
+  const paint = CREW_TRUCK_PAINTS[h % CREW_TRUCK_PAINTS.length];
+  const engine = (h >>> 8) % 2 === 0 ? "electric" : "gas";
+  return `${paint}|${engine}|ape`;
+}

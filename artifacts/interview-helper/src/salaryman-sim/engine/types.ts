@@ -190,6 +190,8 @@ export type Entity = {
   /** Until when (ms) a weary worker stands stretching or rubbing their neck. */
   stretchUntil?: number;
   stretchKind?: "stretch" | "neck";
+  /** riding: the look of what they ride (data/vehicles.ts), e.g. the B1 crews' cargo trucks */
+  ride?: string;
   /** A resident's spot beside their bed (where they go to sleep). */
   bedSide?: { x: number; y: number };
   npcWaypoints?: Array<{ x: number; y: number }>;

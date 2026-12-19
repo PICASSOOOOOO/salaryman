@@ -1,3 +1,4 @@
+import { crewTruck } from "../data/vehicles";
 import { X, Y } from "../data/plate-cuts";
 /**
  * Puts tower life (data/tower-life.ts) into a live world: crew behind their counters, shift changes walking
@@ -148,6 +149,7 @@ export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number
     if (!start) continue;
     const name = plan.person.name;
     const e = createNpc(id, name, plan.kind === "courier" ? "builder" : "visitor", start.x, start.y, route.waypoints);
+    if (plan.kind === "courier") e.ride = crewTruck(plan.person.id);
     e.restsAtStops = !!route.rests;
     e.leaveAtEnd = !!route.leaves;
     e.lifeSig = signature(plan);
