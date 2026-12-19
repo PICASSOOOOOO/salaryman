@@ -152,7 +152,7 @@ import { brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
 import { errandFor, isPlayerNotice, type AppNotice, type Errand } from "./data/errands";
 import { SimBell } from "./ui/SimBell";
-import { ARTIFICIAL_HEART_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
+import { heartPrice, XP_PER_FIAT, FREE_HEART_LEVEL, XP_PER_ACTIVE_MINUTE, canConvert, capacityQuarters, heartRow, levelFromXp } from "./data/progress";
 import { causeOfDeath, deathDropShare, freshBody, hitBody, legFactor, parseBody, poisonBody, strikeFactor, tickBody, REVIVE_FEE_FIAT, REVIVE_LOCK_MS, type CauseOfDeath } from "./data/body";
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermModel } from "./data/terminals";
@@ -2625,7 +2625,7 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => { if (Date.now() - lastInputAt.current < 60_000) setXp((x) => x + Math.round(XP_PER_ACTIVE_MINUTE * (buffOn("focus") ? 1.25 : 1))); }, 60_000);
     return () => window.clearInterval(t);
   }, []);
-  // a new level: one more heart, filled; at level 7 the replicant mechanic turns up with a free artificial heart
+  // a new level: one more heart, filled; the first time you carry ten hearts the mechanic finds you with a free red heart
   const lastLevel = useRef(lvl.level);
   useEffect(() => {
     if (lvl.level <= lastLevel.current) { lastLevel.current = lvl.level; return; }
@@ -2645,13 +2645,14 @@ function SalarymanSimWorld() {
     if (atWar(standingRef.current.replicants)) { sfx.deny(); flash("THE MECHANIC WILL NOT TOUCH YOU · VIOLENT COMPETITORS"); return; }
     const m = moneyRef.current;
     if (!canConvert(levelFromXp(xpRef.current).level, artificialRef.current)) { sfx.deny(); flash("YOU NEED TEN HEARTS TO PACK"); return; }
-    if (m.cash + m.bank < ARTIFICIAL_HEART_FIAT) { sfx.deny(); flash(`ƒ${ARTIFICIAL_HEART_FIAT.toLocaleString()} · NOT ENOUGH`); return; }
+    const price = heartPrice(rapportOf("Mechanic").disp);
+    if (m.cash + m.bank < price) { sfx.deny(); flash(`ƒ${price.toLocaleString()} · NOT ENOUGH`); return; }
     moveStanding(STANDING_EVENTS.artificialHeart);
-    const split = splitCharge(ARTIFICIAL_HEART_FIAT, m.cash, m.bank);
+    const split = splitCharge(price, m.cash, m.bank);
     setCashFiat(m.cash - split.fromCash); setBankFiat(m.bank - split.fromBank);
     setArtificial((a) => a + 1);
     sfx.pay();
-    flash("ARTIFICIAL HEART · TEN HEARTS IN ONE");
+    flash(`ARTIFICIAL HEART · TEN HEARTS IN ONE · ƒ${price.toLocaleString()} (HER PRICE)`);
   }, [flash]);
   useEffect(() => {
     let last = powerLine(powerRef.current);
@@ -4779,7 +4780,7 @@ function SalarymanSimWorld() {
     }
     setCashFiat((v) => v + due);
     tagFiat("earned", due);
-    const xpGain = Math.round(due * (buffOn("focus") ? 1.25 : 1) * (1 + (tm?.xpBonus ?? 0)));
+    const xpGain = Math.round(due * XP_PER_FIAT * (buffOn("focus") ? 1.25 : 1) * (1 + (tm?.xpBonus ?? 0)));
     setXp((x) => x + xpGain);
     setJob(null);
     sfx.coin();
@@ -4791,7 +4792,7 @@ function SalarymanSimWorld() {
     const pay = ch.wage + (solved ? challengeBonus(ch.wage) : 0);
     setCashFiat((v) => v + pay);
     tagFiat("earned", pay);
-    setXp((x) => x + Math.round(pay * (buffOn("focus") ? 1.25 : 1)));
+    setXp((x) => x + Math.round(pay * XP_PER_FIAT * (buffOn("focus") ? 1.25 : 1)));
     setJob(null);
     setChallenge(null);
     sfx.coin();
@@ -5224,7 +5225,7 @@ function SalarymanSimWorld() {
         bankPanel={<BankPanel credit={creditScore} aprBps={aprNow(creditScore)} cash={cashFiat} bag={bag} pledged={bank.pledged} plan={plan} card={bank.card} onLoan={takeLoan} onApplyCard={applyCard} onSecuredCard={securedCard} onPayCard={payCard} ledger={fiatLedger} devTokens={devAvail} onDevTokensOpen={refreshDev} onBringDevTokens={bringDev} onTeller={() => { panelRef.current = { type: "atm", title: "BANCO OMBRA" }; setPanel(panelRef.current); }} />}
         onStartIv={startIv}
       />
-      {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
+      {suitcaseOpen && <Suitcase key={suitcaseTab} initialTab={suitcaseTab} onUse={useFromBag} hearts={heartRow(lvl.level, artificial)} xp={lvl} onBuyHeart={buyArtificialHeart} heartCost={heartPrice(rapportOf("Mechanic").disp)} body={bodyRef.current} bodyTick={bodyTick} stamina={stamina} maxStamina={maxRef.current} bag={bag} pockets={pocketItems} extra={extra} briefcase={hasBriefcase} onEquip={equipFromBag} onStow={stowPocket} onDrop={dropItem} warehouse={Object.values(warehouse).reduce((a, b) => a + (b ?? 0), 0)} onClose={() => setSuitcaseOpen(false)} />}
       {/* no collisions (user, Dec 19: "check for collisions", "suite settings is blocked"): while a panel, a conversation,
           the SUITCASE, TERMINAL LINK or SUITE SETTINGS is open, the stick, USE, the weapon wheel and the radar step aside */}
       <div style={{ display: uiBlocking ? "none" : "contents" }}>

@@ -10,7 +10,7 @@ type Pockets = { primary: string | null; secondary: string | null };
  * SUITCASE: everything you own that isn't in your hands. Pick an item and send it to POCKETS (the two quick slots);
  * whatever was in that slot goes back into the case. Opens from the case button by the POCKETS, or the I key.
  */
-export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, body, bodyTick, stamina, maxStamina, bag, pockets, extra, briefcase, onEquip, onStow, onDrop, onClose, warehouse = 0 }: { warehouse?: number; onDrop?: (where: "hand" | "case", index: number) => void; initialTab?: "case" | "body"; onUse?: (index: number) => void; hearts?: { blue: number; red: number }; xp?: { level: number; into: number; need: number }; onBuyHeart?: () => void; body: Body; bodyTick: number; stamina: number; maxStamina: number; bag: readonly string[]; pockets: Pockets; extra: readonly (string | null)[]; briefcase: boolean; onEquip: (index: number, slot: number) => void; onStow: (slot: number) => void; onClose: () => void }) {
+export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, heartCost, body, bodyTick, stamina, maxStamina, bag, pockets, extra, briefcase, onEquip, onStow, onDrop, onClose, warehouse = 0 }: { heartCost?: number; warehouse?: number; onDrop?: (where: "hand" | "case", index: number) => void; initialTab?: "case" | "body"; onUse?: (index: number) => void; hearts?: { blue: number; red: number }; xp?: { level: number; into: number; need: number }; onBuyHeart?: () => void; body: Body; bodyTick: number; stamina: number; maxStamina: number; bag: readonly string[]; pockets: Pockets; extra: readonly (string | null)[]; briefcase: boolean; onEquip: (index: number, slot: number) => void; onStow: (slot: number) => void; onClose: () => void }) {
   const amber = "#ffb347";
   const btn = { background: "#05060a", color: amber, border: "1px solid #6b5433" } as const;
   // slots 1 and 2 are the POCKETS you see; a briefcase adds 3 to 6, hidden from the HUD and reached by number keys
@@ -34,8 +34,8 @@ export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, b
             </div>
           )}
           {hearts && hearts.red >= 10 && onBuyHeart && (
-            <button type="button" data-testid="button-buy-heart" className="w-full px-2 py-2 text-left tracking-[0.12em]" style={{ ...btn, color: "#3ec8ff", borderColor: "#3ec8ff" }} onClick={onBuyHeart}>
-              ♥ REPLICANT MECHANIC · PACK 10 HEARTS INTO 1 · ƒ100,000
+            <button type="button" data-testid="button-buy-heart" className="w-full px-2 py-2 text-left tracking-[0.12em]" style={{ ...btn, color: "#ff2a45", borderColor: "#ff2a45" }} onClick={onBuyHeart}>
+              ♥ REPLICANT MECHANIC · 10 HEARTS INTO 1 RED · <s>ƒ80,000</s> ƒ{(heartCost ?? 50_000).toLocaleString()}
             </button>
           )}
           <BodyStatus key={bodyTick} body={body} stamina={stamina} maxStamina={maxStamina} />

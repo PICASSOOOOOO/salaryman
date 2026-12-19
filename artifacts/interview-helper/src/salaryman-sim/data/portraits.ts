@@ -62,7 +62,7 @@ export const PORTRAITS: Record<string, PortraitSpec> = {
   Visitor: { skin: "#d5a585", hair: "#a8845e", hairStyle: "slick", outfit: "#8a8470", shirt: "#c9d2b8", tie: "#8a4a4a", accessory: "none" },
   Builder: { skin: "#c79a76", hair: "#9a7a5a", hairStyle: "crop", outfit: "#e0782a", shirt: "#e8d9a0", accessory: "hardhat", accessoryColor: "#f0b020" },
   // the replicant mechanic: pale cool skin, a cyan line at the throat, work goggles
-  Mechanic: { skin: "#c6ced4", hair: "#0e1216", hairStyle: "crop", outfit: "#1c2638", shirt: "#262e3a", tie: "#16c6e0", accessory: "glasses", accessoryColor: "#16c6e0" },
+  Mechanic: { skin: "#c6ced4", hair: "#0e1216", hairStyle: "bob", outfit: "#1c2638", shirt: "#262e3a", tie: "#16c6e0", accessory: "glasses", accessoryColor: "#16c6e0" },
   Engineer: { skin: "#d5a585", hair: "#7a7aa0", hairStyle: "bob", outfit: "#3e5068", shirt: "#7ad0e0", accessory: "glasses", accessoryColor: "#9ad8ff" },
   shopkeeper: { skin: "#d9a882", hair: "#a89478", hairStyle: "slick", outfit: "#7a3a8a", shirt: "#e6e0d0", tie: "#ffb347", accessory: "none" },
 };

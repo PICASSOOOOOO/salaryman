@@ -65,7 +65,7 @@ type LobbyHudProps = {
   towerMap?: boolean;
   timeLabel: string;
   stamina: number;
-  /** Hearts to draw: blue artificial ones (10 hearts each) then regular ones. */
+  /** Hearts to draw: red artificial ones (10 hearts each, `blue` in old saves) then regular amber ones. */
   hearts?: { blue: number; red: number };
   /** The floor plan (one string per tile row) drawn inside the radar. */
   planRows?: readonly string[];
@@ -542,20 +542,15 @@ export function LobbyHud({
           aria-expanded={detailOpen}
           aria-label="Show character details"
         >
-          {/* phones: a row of hearts crowds the top bar, so it becomes one heart with the count (user, Dec 17) */}
-          {phone && hearts.red + hearts.blue * 10 > 5 ? (
-            <span data-testid="text-hearts-compact" className="inline-flex items-center gap-1 whitespace-nowrap">
-              <span aria-hidden="true">♥</span>
-              <span>{(stamina / 4).toFixed(stamina % 4 ? 2 : 0).replace(/\.?0+$/, "")}/{hearts.red + hearts.blue * 10}</span>
-            </span>
-          ) : (<>
+          {/* hearts are always laid out one by one (user, Dec 19), phones too; the row wraps */}
+          <span className="inline-flex flex-wrap items-center" style={{ maxWidth: phone ? 190 : 420, rowGap: 0 }}>
           {/* the row grows to the right with every level; blue artificial hearts (ten hearts each) come first and fill first */}
           {Array.from({ length: hearts.blue }, (_, index) => {
             const fill = Math.max(0, Math.min(40, stamina - index * 40)) * 2.5;
             return (
-              <span key={`b${index}`} aria-hidden="true" className="relative inline-block" style={{ color: "#1d3550" }}>
+              <span key={`b${index}`} aria-hidden="true" data-testid="heart-artificial" className="relative inline-block" style={{ color: "#4a0d16", fontSize: "1.35em", lineHeight: 1 }}>
                 ♥
-                <span className="absolute inset-y-0 left-0 overflow-hidden whitespace-nowrap" style={{ width: `${fill}%`, color: "#3ec8ff", textShadow: "0 0 6px rgba(62,200,255,.7)" }}>♥</span>
+                <span className="absolute inset-y-0 left-0 overflow-hidden whitespace-nowrap" style={{ width: `${fill}%`, color: "#ff2a45", textShadow: "0 0 7px rgba(255,42,69,.8)" }}>♥</span>
               </span>
             );
           })}
@@ -569,7 +564,7 @@ export function LobbyHud({
               </span>
             );
           })}
-          </>)}
+          </span>
         </button>
         {detailOpen && (
           <div data-testid="panel-character-details" className="mt-2 w-full space-y-1 bg-black/75 py-1 pr-4 font-mono text-xs text-[#ffb347]">

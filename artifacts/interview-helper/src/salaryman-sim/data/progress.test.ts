@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { canConvert, capacityQuarters, heartRow, heartsFor, levelFromXp, xpToNext } from "./progress";
+import { heartPrice, canConvert, capacityQuarters, heartRow, heartsFor, levelFromXp, xpToNext } from "./progress";
 
 describe("levels and hearts", () => {
-  it("each level needs 20% more XP and gives one heart", () => {
-    expect(xpToNext(1)).toBe(100);
-    expect(xpToNext(2)).toBe(120);
+  it("each level needs 30% more XP and gives one heart", () => {
+    expect(xpToNext(1)).toBe(400);
+    expect(xpToNext(2)).toBe(520);
     expect(levelFromXp(0).level).toBe(1);
-    expect(levelFromXp(100).level).toBe(2);
-    expect(levelFromXp(219).level).toBe(2);
-    expect(levelFromXp(220).level).toBe(3);
+    expect(levelFromXp(400).level).toBe(2);
+    expect(levelFromXp(919).level).toBe(2);
+    expect(levelFromXp(920).level).toBe(3);
+    expect(heartPrice(0)).toBe(50_000);
+    expect(heartPrice(-40)).toBe(50_000);
+    expect(heartPrice(30)).toBe(40_000);
+    expect(heartPrice(90)).toBe(30_000);
     expect(heartsFor(7)).toBe(11);
     expect(capacityQuarters(7)).toBe(44);
   });

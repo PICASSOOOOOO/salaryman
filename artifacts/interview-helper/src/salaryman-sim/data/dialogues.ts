@@ -321,14 +321,14 @@ export const DIALOGUES: Record<string, Dialogue> = {
       later: { mood: "mad", text: ["Every hour costs you points on your credit. I will find you again.", "Your credit score drops while you stand there. I can wait. Can you?"], replies: [{ label: "Understood.", next: null, action: "dismiss" }, { label: "Hang on. What've you got for me?", next: "offer" }] },
     },
   },
-  // the deus ex machina at level 7: a replicant mechanic offers one artificial heart free, to show off the trade
+  // the first time you carry ten hearts, the replicant mechanic (a woman, an important character) finds you with a free red heart
   mechanic: {
     title: "REPLICANT MECHANIC",
     portrait: "Mechanic",
     nodes: {
-      start: { mood: "professional", text: "Eleven hearts and counting. Your chest must sound like a drum line. I can pack ten of them into one. Blue, quiet, built to last.", replies: [{ label: "What does it cost?", next: "cost" }, { label: "Not interested.", next: null }] },
-      cost: { mood: "happy", text: "For you, today, nothing. Tell people where you got it. After this one, ƒ100,000 each. Worth every fiat.", replies: [{ label: "Do it.", next: "done", action: "freeheart" }, { label: "Maybe later.", next: null }] },
-      done: { mood: "happy", text: "Done. Ten hearts, one beat. You will find me again when you are ready for the next.", replies: [{ label: "Thanks.", next: null }] },
+      start: { mood: "professional", text: "Ten hearts. I heard it from across the hall, your chest sounds like a drum line. I can pack all ten into one. Red, steady, built to last.", replies: [{ label: "What does it cost?", next: "cost" }, { label: "Not interested.", next: null }] },
+      cost: { mood: "happy", text: "The first one is a gift. Tell people where you got it. After this they list at ƒ80,000, but I take care of my people. Fifty, and less once I know you.", replies: [{ label: "Do it.", next: "done", action: "freeheart" }, { label: "Maybe later.", next: null }] },
+      done: { mood: "happy", text: "Done. Ten hearts, one beat. When you are ready for the next, I will find you.", replies: [{ label: "Thanks.", next: null }] },
     },
   },
   beggar: {
