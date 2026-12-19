@@ -5259,5 +5259,13 @@
     "changes": [
       "Sim: NPC trainer comes after one night"
     ]
+  },
+  {
+    "version": "v66.7",
+    "date": "2026-12-19",
+    "commitHash": "803815175b7160495e27ea99541059ed2afbab4d",
+    "changes": [
+      "Sim: staff levels from hours worked, efficiency perks"
+    ]
   }
 ]

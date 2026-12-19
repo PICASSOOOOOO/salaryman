@@ -108,6 +108,8 @@ import { SuiteDoor } from "./ui/SuiteDoor";
 import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { askPablo, loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
+import { voiceFor as elevenVoiceFor } from "./data/npc-voices";
+import { speakVoiced, stopVoiced } from "./audio/voiced";
 import { npcTrain, TRAINEE_WAGE, staffLevel, perksOf, workPace, coursePrice, hasPerk, PERKS } from "./data/training";
 import { levelOf, tierOf, paceFactor, nextCourse, inTraining, needsTraining, finishTraining, PRIME_START } from "./data/training";
 import { SECRETARY_PAY, secretaryFor, secretaryById, isSecretary, deskTeam, setDeskTeam, nextOnLeg, deskGreeting, deskAside } from "./data/secretaries";
@@ -1536,7 +1538,11 @@ function SalarymanSimWorld() {
     setTypedText("");
     // the line is murmured (voices from the murmur lab) and the text types at the same pace
     const voiceId = panel.portrait === "Reception" ? "lobby-receptionist" : panel.portrait === "Security" ? "lobby-security-west" : `portrait:${panel.portrait}`;
-    const seconds = murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood));
+    // major NPCs and your office staff speak in their own ElevenLabs voice (PABLO PRIME players); everyone else murmurs
+    const eleven = accessRef.current.prime ? elevenVoiceFor(panel.portrait) : null;
+    let seconds = 0;
+    if (eleven) { seconds = panel.script.length * 0.06; void speakVoiced(panel.script, eleven, settingsRef.current.muted).then((ok) => { if (!ok) murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood)); }); }
+    else seconds = murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood));
     const perChar = Math.max(24, Math.min(140, seconds > 0 ? (seconds * 1000) / Math.max(1, panel.script.length) : 24));
     let tail = 0;
     const timer = window.setInterval(() => {
@@ -1546,7 +1552,7 @@ function SalarymanSimWorld() {
       if (offset >= panel.script.length) { window.clearInterval(timer); tail = window.setTimeout(hush, 180); }
     }, perChar);
     skipLineRef.current = () => { offset = panel.script.length; window.clearInterval(timer); hush(); setTypedText(panel.script); };
-    return () => { window.clearInterval(timer); window.clearTimeout(tail); hush(); };
+    return () => { window.clearInterval(timer); window.clearTimeout(tail); hush(); stopVoiced(); };
   }, [panel]);
 
   useEffect(() => {
@@ -4442,9 +4448,12 @@ function SalarymanSimWorld() {
   const deskRef = useRef(deskTasks);
   useEffect(() => { deskRef.current = deskTasks; saveDesk(deskTasks); }, [deskTasks]);
   const deskWork = useRef<{ id: string; started: number; result: { ok: boolean; summary: string } | null; courier?: string; delivered?: boolean } | null>(null);
+  // automation is where staff levels matter most (user, Dec 19): a green desk charges more for PABLO PRIME work
+  // (ƒ350 at level 1) and a seasoned one less (about ƒ100 at level 10)
+  const deskFee = () => { const desk = hiresRef.current.filter((h) => h.role === "RECEPTIONIST"); const lvl = desk.length ? Math.max(...desk.map(staffLevel)) : 1; return Math.round(TASK_FIAT * (1.4 - 0.1 * (lvl - 1)) / 10) * 10; };
   const addDeskTask = useCallback((kind: "task" | "memo", text: string, to?: string) => {
     const toName = to ? (othersHeld.get(to)?.name ?? `SUITE ${to}`) : undefined;
-    setDeskTasks((t) => [...t, { id: `d${Date.now()}`, kind, text, to, toName: toName ?? undefined, at: Date.now(), status: "queued", cost: kind === "task" ? TASK_FIAT : MEMO_FIAT }]);
+    setDeskTasks((t) => [...t, { id: `d${Date.now()}`, kind, text, to, toName: toName ?? undefined, at: Date.now(), status: "queued", cost: kind === "task" ? deskFee() : MEMO_FIAT }]);
     sfx.click(); flash(kind === "task" ? "ON HER DESK · SHE'LL GET TO IT" : "SHE'S TYPING THE MEMO · A COURIER WILL CARRY IT");
   }, [flash]);
   useEffect(() => {
@@ -4498,7 +4507,7 @@ function SalarymanSimWorld() {
         return;
       }
       const r = w.result;
-      if (r.ok && !chargeOffice(TASK_FIAT)) { update(task.id, { status: "failed", result: "The office account is short. Nothing was billed." }); deskWork.current = null; return; }
+      if (r.ok && !chargeOffice(task.cost ?? TASK_FIAT)) { update(task.id, { status: "failed", result: "The office account is short. Nothing was billed." }); deskWork.current = null; return; }
       update(task.id, { status: r.ok ? "done" : "failed", doneAt: now, result: r.summary });
       flash(r.ok ? `FRONT DESK · DONE · ${r.summary.slice(0, 70).toUpperCase()}` : `FRONT DESK · ${r.summary.toUpperCase()}`);
       deskWork.current = null;
