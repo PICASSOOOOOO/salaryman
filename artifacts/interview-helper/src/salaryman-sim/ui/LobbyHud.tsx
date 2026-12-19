@@ -1,5 +1,5 @@
 import type { DialogueReply } from "../data/dialogues";
-import { atMarket } from "../data/pablo-corp";
+import { atCost, atMarket } from "../data/pablo-corp";
 import { DEVICES, STATIONS, albumById, trackAt, tuningLabel, type Album, type DeviceId, type Tuning } from "../data/stations";
 import { jobById, jobTakenBy, jobsOnBoard, msLeft, type ActiveJob } from "../data/jobs";
 import { CATALOG } from "../data/build";
@@ -732,11 +732,11 @@ export function LobbyHud({
             <div className="space-y-2 text-xs" data-testid="panel-medicine">
               <div>AVAILABLE ƒ{fmtFiat(cashFiat)} CASH · ƒ{fmtFiat(bankFiat)} DEBIT</div>
               <InlineAction testId="button-iv" onClick={() => onStartIv?.()} disabled={cashFiat + bankFiat < IV_FIAT}>
-                IV DRIP · ƒ{atMarket(IV_FIAT)} · HEARTS FULL IN {IV_SECONDS}S
+                IV DRIP · ƒ{atCost(IV_FIAT)} · HEARTS FULL IN {IV_SECONDS}S
               </InlineAction>
               {MEDICINE.map((m) => (
                 <InlineAction key={m.id} testId={`button-med-${m.id}`} onClick={() => onBuyMedicine?.(m.id)} disabled={cashFiat + bankFiat < atMarket(m.price)}>
-                  {m.name} · ƒ{atMarket(m.price)} · {m.note}
+                  {m.name} · ƒ{atCost(m.price)} · {m.note}
                 </InlineAction>
               ))}
             </div>

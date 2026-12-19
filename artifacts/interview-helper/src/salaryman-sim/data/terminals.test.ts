@@ -13,7 +13,7 @@ describe("terminal models", () => {
     expect(TERMINALS.filter((m) => m.blackMarket).map((m) => m.name)).toEqual(["LOW CITY EDITION"]);
     expect(modelBySprite("desk-terminal-atomic")?.name).toBe("ATOMIC ANNIVERSARY");
     expect(modelBySprite("desk-terminal")?.name).toBe("BEIGE 80");
-    for (const m of TERMINALS) { expect(catalogItem(m.piece)?.priceFiat).toBe(m.price); if (m.desk) expect(catalogItem(m.desk)).toBeTruthy(); }
+    for (const m of TERMINALS) { expect(catalogItem(m.piece)?.priceFiat).toBe(Math.round(m.price * 1.35)); if (m.desk) expect(catalogItem(m.desk)).toBeTruthy(); }
     expect(modelBySprite("desk-terminal-amber")?.name).toBe("AMBERLINE 2");
     expect(modelOf("deskcyan")?.name).toBe("KESTREL 9");
   });

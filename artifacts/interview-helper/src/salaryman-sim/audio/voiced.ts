@@ -25,7 +25,3 @@ export async function speakVoiced(text: string, voiceId: string, muted: boolean)
   } catch { return -1; }
 }
 
-/** (user, Dec 19: "account for the extra cost from eleven labs and raise prices in sim") ElevenLabs bills by character,
- *  about $0.30 per 1,000 characters; at the dev-token rate (ƒ1,000 = $1) that is ƒ0.3 a character, billed for every
- *  newly spoken line (replays are free). */
-export const VOICE_FIAT_PER_CHAR = 0.3;

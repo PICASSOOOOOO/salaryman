@@ -1,3 +1,4 @@
+import { COST_STRAIN } from "./strain";
 import type {
   TowerBasement,
   TowerBusiness,
@@ -180,7 +181,7 @@ const slots: TowerUnitSlot[] = OPEN_FLOOR_IDS.flatMap((floorId) => {
       unitNumber,
       sizeSqM: 30 + (floorNumber - 2) * 3 + index * 2,
       rentFiatPerDay,
-      buyPriceFiat: rentFiatPerDay * 200,
+      buyPriceFiat: Math.round(rentFiatPerDay * 200 * COST_STRAIN), // suite prices carry the cost strain (Dec 19)
       owner: business ? { kind: "npc" as const, npcId: business.ownerNpcId } : { kind: "vacant" as const },
       ...(business ? { businessId: business.id } : {}),
       hallwayAccess: {

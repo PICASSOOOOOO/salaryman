@@ -12,9 +12,9 @@ describe("building out a suite", () => {
   });
   it("places inside your suite, charges cash then bank, and refuses outside, taken or short", () => {
     const r = suiteRect("07-01")!;
-    const ok = placePiece("07-01", "desk", r.x0 + 5, r.y0 + 5, [], false, 500, 500);
-    expect(ok.ok && ok.fromCash).toBe(500);
-    expect(ok.ok && ok.fromBank).toBe(400);
+    const ok = placePiece("07-01", "desk", r.x0 + 5, r.y0 + 5, [], false, 1000, 1000);
+    expect(ok.ok && ok.fromCash).toBe(1000);
+    expect(ok.ok && ok.fromBank).toBe(215);
     expect(placePiece("07-01", "desk", 1, 1, [], false, 999, 999)).toEqual({ ok: false, reason: "outside" });
     expect(placePiece("07-01", "desk", r.x0, r.y0, [], true, 999, 999)).toEqual({ ok: false, reason: "taken" });
     expect(placePiece("07-01", "desk", r.x0, r.y0, [], false, 10, 10)).toEqual({ ok: false, reason: "short" });
@@ -22,7 +22,7 @@ describe("building out a suite", () => {
   });
   it("turns pieces into props, refunds half, and parses saves defensively", () => {
     expect(pieceToProp({ id: "built-1", type: "door", x: 5, y: 5 })?.interaction).toBe("door");
-    expect(refundFiat("desk")).toBe(450);
+    expect(refundFiat("desk")).toBe(607);
     expect(parsePieces([{ id: "built-1", type: "desk", x: 4, y: 5 }, { id: 3 }, { id: "x", type: "bomb", x: 1, y: 1 }, null])).toHaveLength(1);
     expect(parsePieces("junk")).toEqual([]);
   });

@@ -9,7 +9,8 @@ export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | 
 export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string; /** privacy (user, Dec 18): the room behind this door is fogged to anyone outside it */ priv?: boolean };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean; auto?: boolean };
 
-export const CATALOG: readonly CatalogItem[] = [
+import { COST_STRAIN } from "./strain";
+const BASE_CATALOG: readonly CatalogItem[] = [
   // office walls are thin partitions (user, Dec 18: "walls shouldn't be that thick"), one for each direction
   { type: "wall", label: "WALL", priceFiat: 40, kind: "office-wall", sprite: "office-wall-h", solid: true },
   { type: "wallv", label: "WALL", priceFiat: 40, kind: "office-wall", sprite: "office-wall-v", solid: true },
@@ -58,6 +59,8 @@ export const CATALOG: readonly CatalogItem[] = [
   { type: "rugsm", label: "SMALL RUG", priceFiat: 600, kind: "rug", sprite: "rug-rust-3x2", solid: false },
   { type: "plant", label: "PLANT", priceFiat: 25, kind: "plant", sprite: "plant-west", solid: true },
 ];
+/** furniture and gear carry the cost strain (data/strain.ts) */
+export const CATALOG: readonly CatalogItem[] = BASE_CATALOG.map((c) => ({ ...c, priceFiat: Math.round(c.priceFiat * COST_STRAIN) }));
 export const catalogItem = (type: string) => CATALOG.find((c) => c.type === type);
 /** Taking a piece back returns half its price. */
 export const refundFiat = (type: PieceType) => Math.floor((catalogItem(type)?.priceFiat ?? 0) / 2);

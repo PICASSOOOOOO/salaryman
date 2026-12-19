@@ -58,6 +58,10 @@ export const priceIndex = (day: number) => inflation(day) * (0.8 + 0.2 * Math.mi
 export const priceNow = () => priceIndex(dayOf(Date.now()));
 /** A list price, wage or fee at today's market (live bitcoin and the tower's inflation). */
 export const atMarket = (n: number) => Math.max(1, Math.round(n * priceNow()));
+import { COST_STRAIN } from "./strain";
+export { COST_STRAIN };
+export const costNow = () => priceNow() * COST_STRAIN;
+export const atCost = (n: number) => Math.max(1, Math.round(n * costNow()));
 export const macro = (now: number) => { const day = dayOf(now); return { day, btcFiat: Math.round(marketBtcFiat(day)), btcUsd: liveBtcUsd, inflation: inflation(day), priceIndex: priceIndex(day) }; };
 
 // ---------- the company's books ----------

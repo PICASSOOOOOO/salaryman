@@ -36,7 +36,7 @@ import { loadLobbyFloor, loadTowerFloor } from "./content";
 import { CLINIC_FLOOR_ID, CLINIC_SPAWN, LOBBY_SHOPS, PLATE, floorLabel, isOpenTowerFloor, shopFit, suiteKey, unitGeom } from "./data/tower-floors";
 import { influenceOf } from "./data/influence";
 import { ambience } from "./audio/ambience";
-import { atMarket, macro, refreshLiveBtc } from "./data/pablo-corp";
+import { atCost, atMarket, macro, refreshLiveBtc } from "./data/pablo-corp";
 import { allRapport } from "./data/rapport";
 import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan } from "./data/transit";
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
@@ -109,7 +109,7 @@ import { isTyping } from "./ui/typing";
 import { SecretaryDesk } from "./ui/SecretaryDesk";
 import { askPablo, loadDesk, saveDesk, runDeskTask, MEMO_FIAT, MIN_WORK_MS, TASK_FIAT, type DeskTask } from "./data/secretary";
 import { voiceFor as elevenVoiceFor } from "./data/npc-voices";
-import { speakVoiced, stopVoiced, VOICE_FIAT_PER_CHAR } from "./audio/voiced";
+import { speakVoiced, stopVoiced } from "./audio/voiced";
 import { npcTrain, TRAINEE_WAGE, staffLevel, perksOf, workPace, coursePrice, hasPerk, PERKS } from "./data/training";
 import { levelOf, tierOf, paceFactor, nextCourse, inTraining, needsTraining, finishTraining, PRIME_START } from "./data/training";
 import { SECRETARY_PAY, secretaryFor, secretaryById, isSecretary, deskTeam, setDeskTeam, nextOnLeg, deskGreeting, deskAside } from "./data/secretaries";
@@ -703,7 +703,7 @@ function SalarymanSimWorld() {
       const id = current.vars.portrait; const h = hiresRef.current.find((x) => x.rosterId === id); const now = Date.now();
       const c = h ? nextCourse(levelOf(h, now)) : null;
       if (h && c) {
-        const price = coursePrice(h, atMarket(c.price));
+        const price = coursePrice(h, atCost(c.price));
         if (spendRef.current?.(price)) { sfx.coin(); setHires((hs) => hs.map((x) => (x.rosterId === id ? { ...x, trainingUntil: now + c.minutes * 60_000, trainingCourse: c.id } : x))); const w = worldRef.current; if (w) w.entities.delete(`hire:${id}`); flash(`${h.name.toUpperCase()} IS OFF TO NIGHT SCHOOL · ${c.name} · ${c.minutes} MIN · ƒ${price}`); }
         else { sfx.deny(); flash("NOT ENOUGH ƒ FOR THE COURSE"); }
       }
@@ -1541,7 +1541,7 @@ function SalarymanSimWorld() {
     // major NPCs and your office staff speak in their own ElevenLabs voice (PABLO PRIME players); everyone else murmurs
     const eleven = accessRef.current.prime ? elevenVoiceFor(panel.portrait) : null;
     let seconds = 0;
-    if (eleven) { seconds = panel.script.length * 0.06; void speakVoiced(panel.script, eleven, settingsRef.current.muted).then((n) => { if (n < 0) { murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood)); return; } if (n > 0) { const fee = Math.max(1, Math.round(atMarket(n * VOICE_FIAT_PER_CHAR))); setBankFiat((v) => Math.max(0, v - fee)); } }); }
+    if (eleven) { seconds = panel.script.length * 0.06; void speakVoiced(panel.script, eleven, settingsRef.current.muted).then((n) => { if (n < 0) { murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood)); return; } }); }
     else seconds = murmur(panel.script, voiceFor(voiceId), moodFor(panel.mood));
     const perChar = Math.max(24, Math.min(140, seconds > 0 ? (seconds * 1000) / Math.max(1, panel.script.length) : 24));
     let tail = 0;
@@ -1883,7 +1883,7 @@ function SalarymanSimWorld() {
               else if (target.id.startsWith("hire:")) {
                 const h = hiresRef.current.find((x) => `hire:${x.rosterId}` === target.id);
                 const tl = h ? levelOf(h, Date.now()) : 0; const tc = nextCourse(tl);
-                const trainask = tc ? `Let's get you some training. (${tc.name} · ƒ${h ? coursePrice(h, atMarket(tc.price)) : atMarket(tc.price)})` : "You're fully trained. Keep it sharp.";
+                const trainask = tc ? `Let's get you some training. (${tc.name} · ƒ${h ? coursePrice(h, atCost(tc.price)) : atCost(tc.price)})` : "You're fully trained. Keep it sharp.";
                 const sl = h ? staffLevel(h) : 1; const pk = h ? perksOf(h).map((p) => p.name).join(", ") : "";
                 const trainline = ` [LV ${sl} · ${tierOf(tl)} ${tl}/100${pk ? ` · ${pk}` : ""}]`;
                 if (h?.role === "RECEPTIONIST") {
@@ -2032,7 +2032,7 @@ function SalarymanSimWorld() {
               const shopOf = COOLER_SHOP[target.id];
               const mine = target.id.startsWith("built-") && insideOwnSuite();
               const customer = shopOf ? Date.now() - (customerRef.current[shopOf] ?? 0) < CUSTOMER_MS : false;
-              const fee = mine || customer ? 0 : atMarket(PAY_COOLER_FIAT);
+              const fee = mine || customer ? 0 : atCost(PAY_COOLER_FIAT);
               if (shopOf && !customer) { sfx.deny(); flash(`FOR ${brandOf(shopOf).name} CUSTOMERS · BUY SOMETHING FIRST`); return; }
               if (!mine && !shopOf && !isPayCooler(target.id) && target.id.startsWith("built-")) { sfx.deny(); flash("SOMEONE ELSE'S COOLER"); return; }
               if (fee > 0 && moneyRef.current.cash + moneyRef.current.bank < fee) { sfx.deny(); flash(`PAY COOLER · ƒ${fee} · NOT ENOUGH IN CASH OR THE BANK`); return; }
@@ -2137,7 +2137,7 @@ function SalarymanSimWorld() {
                 const st = statsRef.current as Record<string, number | undefined>;
                 const guard = [...current.entities.values()].find((e) => e.npcRole === "security" && Math.hypot(e.x - me.x, e.y - me.y) <= 8);
                 if (guard) {
-                  const fine = atMarket(HOTWIRE_FINE);
+                  const fine = atCost(HOTWIRE_FINE);
                   const m = moneyRef.current;
                   const bill = splitCharge(fine, m.cash, m.bank);
                   setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
@@ -2173,7 +2173,7 @@ function SalarymanSimWorld() {
               else { sfx.deny(); flash("YOU NEED ITS KEYS IN HAND"); }
             } else if (target?.interaction === "arcade") {
               // the one floor model you can use (user, Dec 18): a coin, one game
-              if (spendRef.current?.(atMarket(ARCADE_PLAY_FIAT))) { sfx.coin(); setArcadeOn(true); } else { sfx.deny(); flash("NO COIN"); }
+              if (spendRef.current?.(atCost(ARCADE_PLAY_FIAT))) { sfx.coin(); setArcadeOn(true); } else { sfx.deny(); flash("NO COIN"); }
             } else if (target?.interaction === "terminal") {
               const m = modelBySprite(target.sprite);
               if (m) { sfx.click(); ambience.oneShot("typing", 0.6); setTerm(m); }
@@ -2224,7 +2224,7 @@ function SalarymanSimWorld() {
               setStamina(maxRef.current);
               pathRef.current = [];
               const m = moneyRef.current;
-              const bill = splitCharge(atMarket(CLINIC_FEE_FIAT), m.cash, m.bank);
+              const bill = splitCharge(atCost(CLINIC_FEE_FIAT), m.cash, m.bank);
               setCashFiat(m.cash - bill.fromCash);
               setBankFiat(m.bank - bill.fromBank);
               setDebtFiat(m.debt + bill.toDebt);
@@ -3119,7 +3119,7 @@ function SalarymanSimWorld() {
       lastBustRef.current = Date.now();
       const what = pk[slot] as string;
       setPocketItems({ ...pk, [slot]: null });
-      const fine = atMarket(BUST_FINE);
+      const fine = atCost(BUST_FINE);
       const m = moneyRef.current;
       const bill = splitCharge(fine, m.cash, m.bank);
       setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
@@ -3950,7 +3950,7 @@ function SalarymanSimWorld() {
   const buyMedicine = useCallback((id: string) => {
     const m = MEDICINE.find((x) => x.id === id);
     if (!m) return;
-    if (!spend(atMarket(m.price))) return;
+    if (!spend(atCost(m.price))) return;
     sfx.coin();
     customerRef.current["Lumen Care Clinic"] = Date.now();
     const pk = pocketRef.current;
@@ -3960,7 +3960,7 @@ function SalarymanSimWorld() {
   }, [flash]);
   // the IV drip: a doctor walks you to a ward bed and puts you on fluids; full hearts when the bag runs out
   const startIv = useCallback(() => {
-    if (!spend(atMarket(IV_FIAT))) return;
+    if (!spend(atCost(IV_FIAT))) return;
     const me = worldRef.current?.entities.get(PLAYER_ID);
     if (me && floorIdRef.current === CLINIC_FLOOR_ID) { me.x = CLINIC_SPAWN.x; me.y = CLINIC_SPAWN.y; }
     setPanel(null);
@@ -4021,7 +4021,7 @@ function SalarymanSimWorld() {
       w.props.set(id, { id, kind: "item", sprite: "cash-drop", x: Math.round(me.x), y: Math.round(me.y), solid: false, interaction: "pickup", fiat: dropped });
     }
     deathsRef.current += 1;
-    const bill = splitCharge(atMarket(REVIVE_FEE_FIAT), m.cash - dropped, m.bank);
+    const bill = splitCharge(atCost(REVIVE_FEE_FIAT), m.cash - dropped, m.bank);
     setCashFiat(m.cash - dropped - bill.fromCash);
     setBankFiat(m.bank - bill.fromBank);
     setDebtFiat(m.debt + bill.toDebt);
@@ -4907,7 +4907,7 @@ function SalarymanSimWorld() {
 
   const withdraw = useCallback((amount?: number) => {
     // Banco Ombra charges a machine fee on every withdrawal (user, Dec 18: "banks also need to charge fees")
-    const fee = atMarket(ATM_FEE);
+    const fee = atCost(ATM_FEE);
     const b = moneyRef.current.bank;
     const n = Math.min(b - fee, amount ?? b - fee);
     if (n <= 0) { sfx.deny(); flash(`NOT ENOUGH IN THE BANK · ƒ${fee} MACHINE FEE`); return; }
