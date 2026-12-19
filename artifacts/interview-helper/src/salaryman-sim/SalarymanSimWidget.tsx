@@ -163,6 +163,7 @@ import { causeOfDeath, deathDropShare, freshBody, hitBody, legFactor, parseBody,
 import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermModel } from "./data/terminals";
 import { TerminalScreen } from "./ui/TerminalScreen";
+import { DELIVERY_FEE } from "./data/net-sites";
 import { ArcadeGame } from "./ui/ArcadeGame";
 import { privateRooms, type Rect } from "./data/privacy";
 import { BUST_FINE, DEALER_LINES, DEALER_MIN_YAKUZA, dealerAt, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
@@ -5511,7 +5512,7 @@ function SalarymanSimWorld() {
         dayNow={dayOf(Date.now())}
         onSignOn={signOn}
         onLeavePost={leavePost}
-        priceFactor={priceFactor(standing.citizens) * (panel?.type === "shop" ? haggle(panel.shop) : 1)}
+        priceFactor={priceFactor(standing.citizens) * (panel?.type === "shop" ? haggle(panel.shop) * (panel.online ? 1 + DELIVERY_FEE : 1) : 1)}
         onCollectJob={collectJob}
         canBuild={Boolean(lease) && Boolean(floorId) && floorId === lease?.slotId.slice(0, 2)}
         onPlace={placeFacing}
@@ -5739,13 +5740,18 @@ function SalarymanSimWorld() {
         info={{ cash: cashFiat, bank: bankFiat, debt: debtFiat, hearts: `${Math.floor(stamina / 4)} / ${Math.floor(capacityQuarters(lvl.level) / 4)}`, time: clock, floor: floorId ?? "", org: employment?.orgName ?? null, job: employment?.title ?? null, level: lvl.level, credit: creditScore, btcFiat: macro(Date.now()).btcFiat, priceIndex: macro(Date.now()).priceIndex }}
         messages={errands.map((e) => ({ title: e.title, shop: e.shop, read: e.read }))} calendar={termCal} onAsk={askPablo}
         onClose={() => setTerm(null)}
+        onLink={(site) => {
+          setTerm(null); sfx.click();
+          if (site.kind === "secondhand") { refreshMarket(); setMarketOpen(true); }
+          else if (site.kind === "realestate") setPanel({ type: "realestate", title: "SHADOW SPACE" });
+          else if (site.shop) setPanel({ type: "shop", title: `${site.address} · DELIVERED`, shop: site.shop, online: true });
+        }}
         onOpen={(a: TermApp) => {
           setTerm(null);
           if (a === "case" || a === "body") { setSuitcaseTab(a); setSuitcaseOpen(true); }
           else if (a === "map") setTowerMap(true);
           else if (a === "jobs") setPanel({ type: "jobs", title: "CLASSIFIEDS" });
           else if (a === "prime") setDeskOpen(true);
-          else if (a === "secondhand") { refreshMarket(); setMarketOpen(true); }
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}

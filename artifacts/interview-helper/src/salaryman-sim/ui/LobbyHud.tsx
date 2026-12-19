@@ -48,7 +48,7 @@ export type LobbyPanel =
   | { type: "atm"; title: string }
   | { type: "vending"; title: string }
   | { type: "medicine"; title: string }
-  | { type: "shop"; title: string; shop: string }
+  | { type: "shop"; title: string; shop: string; online?: boolean }
   | { type: "bank"; title: string }
   | { type: "street"; title: string }
   | { type: "payphone"; title: string }

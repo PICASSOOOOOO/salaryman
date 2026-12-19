@@ -5371,5 +5371,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v68.1",
+    "date": "2026-12-19",
+    "commitHash": "6434ce785e1154915123aa3620b6e7caf11ad371",
+    "changes": [
+      "Sim: SECONDHAND as Eleven After Eleven's site on every terminal"
+    ]
   }
 ]

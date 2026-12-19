@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { APP_LABEL, TERMINALS, type TermApp, type TermModel } from "../data/terminals";
 import { isTyping } from "./typing";
+import { netSites, DELIVERY_FEE, type NetSite } from "../data/net-sites";
 
 /**
  * Sitting at a terminal (user, Dec 18): the desk is where people work, so the screen reaches every sim life function and
@@ -10,12 +11,13 @@ export type TermInfo = { cash: number; bank: number; debt: number; hearts: strin
 export type TermMessage = { title: string; shop: string; read?: boolean };
 export type TermEvent = { title: string; at: string };
 
-const SCREEN_APPS: TermApp[] = ["status", "messages", "calendar", "pablo", "market"];
+const SCREEN_APPS: TermApp[] = ["status", "messages", "calendar", "pablo", "market", "net"];
 
-export function TerminalScreen({ model, info, messages, calendar, onOpen, onAsk, onClose }: {
+export function TerminalScreen({ model, info, messages, calendar, onOpen, onLink, onAsk, onClose }: {
   model: TermModel; info: TermInfo; messages: TermMessage[]; calendar: TermEvent[];
   /** apps that live in their own panels (suitcase, body, skills, standing, deals, money, map, classifieds, prime) */
   onOpen: (app: TermApp) => void;
+  onLink: (site: NetSite) => void;
   onAsk: (q: string) => Promise<string>;
   onClose: () => void;
 }) {
@@ -81,6 +83,16 @@ export function TerminalScreen({ model, info, messages, calendar, onOpen, onAsk,
           {app === "market" && (<>
             {line("1 BITCOIN", f(info.btcFiat))}{line("PRICE LEVEL", `×${info.priceIndex.toFixed(3)}`)}
             <div style={{ marginTop: 8, opacity: 0.7 }}>{"> SHOP PRICES, RENT, WAGES AND FEES FOLLOW THE PRICE LEVEL."}</div>
+          </>)}
+          {app === "net" && (<>
+            <div style={{ marginBottom: 8 }}>{"> TOWER NET · QUICK LINKS"}</div>
+            {netSites().map((s) => (
+              <button key={s.address} type="button" onClick={() => onLink(s)} data-testid={`terminal-link-${s.address}`}
+                style={{ display: "block", width: "100%", textAlign: "left", padding: "3px 0", background: "#020402", color: ink, fontFamily: "inherit", fontSize: 12 }}>
+                {`» ${s.address.padEnd(26)} ${s.name}`}
+              </button>
+            ))}
+            <div style={{ marginTop: 8, opacity: 0.6 }}>{`> SHOP SITES DELIVER BY COURIER · +${Math.round(DELIVERY_FEE * 100)}%`}</div>
           </>)}
           {app === "pablo" && (<>
             {log.map((l, i) => <div key={i} style={{ marginBottom: 6 }}>{`${l.who === "you" ? ">" : "PABLO:"} ${l.text}`}</div>)}
