@@ -45,7 +45,9 @@ export const FACTIONS: Record<Faction, { name: string; backstory: string; plus: 
  */
 export const STAMINA_COST: Record<Faction, number> = { suit: 1.3, citizen: 1.0, outlander: 0.8 };
 export const REPLICANT_STAMINA_COST = 0.55;
-export const staminaCost = (o: Origin) => (o.body === "replicant" ? REPLICANT_STAMINA_COST : STAMINA_COST[o.faction]);
+/** every body tires 20% slower than first set (user, Dec 19: "slow exhaustion by 20%") */
+export const EXHAUSTION_SLOW = 0.8;
+export const staminaCost = (o: Origin) => (o.body === "replicant" ? REPLICANT_STAMINA_COST : STAMINA_COST[o.faction]) * EXHAUSTION_SLOW;
 
 export const DEFAULT_ORIGIN: Origin = { body: "man", faction: "citizen" };
 

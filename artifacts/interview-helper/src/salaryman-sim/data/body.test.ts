@@ -36,8 +36,8 @@ describe("body", () => {
   });
   it("thirst, hunger and sleep show up", () => {
     const b = freshBody(0);
-    expect(conditions(b, 7 * 3_600_000, { hour: 1 })).toEqual(expect.arrayContaining(["THIRSTY", "SLEEPY"]));
-    expect(conditions(b, 21 * 3_600_000)).toEqual(expect.arrayContaining(["PARCHED", "STARVING"]));
+    expect(conditions(b, 8 * 3_600_000, { hour: 1 })).toEqual(expect.arrayContaining(["THIRSTY", "SLEEPY"]));
+    expect(conditions(b, 26 * 3_600_000)).toEqual(expect.arrayContaining(["PARCHED", "STARVING"]));
   });
   it("cash dropped on death grows a point per death", () => {
     expect(deathDropShare(0)).toBeCloseTo(0.1);

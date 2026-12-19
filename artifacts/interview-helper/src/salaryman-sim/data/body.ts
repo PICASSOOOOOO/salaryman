@@ -130,8 +130,9 @@ export function conditions(body: Body, now = Date.now(), opts: { stamina?: numbe
   if (body.parts.neck < 60) out.push("NECK INJURED");
   for (const p of ["leftArm", "rightArm", "leftLeg", "rightLeg"] as PartId[]) if (body.parts[p] < 25) out.push(`BROKEN ${PART_LABEL[p]}`);
   if (body.parts.leftLeg < 50 || body.parts.rightLeg < 50 || body.parts.leftFoot < 40 || body.parts.rightFoot < 40) out.push("LIMPING");
-  if (now - body.lastDrinkAt > 6 * HOUR) out.push(now - body.lastDrinkAt > 16 * HOUR ? "PARCHED" : "THIRSTY");
-  if (now - body.lastMealAt > 8 * HOUR) out.push(now - body.lastMealAt > 20 * HOUR ? "STARVING" : "HUNGRY");
+  // thirst and hunger come on 20% slower (user, Dec 19): thirsty after 7.5 h, parched 20 h; hungry 10 h, starving 25 h
+  if (now - body.lastDrinkAt > 7.5 * HOUR) out.push(now - body.lastDrinkAt > 20 * HOUR ? "PARCHED" : "THIRSTY");
+  if (now - body.lastMealAt > 10 * HOUR) out.push(now - body.lastMealAt > 25 * HOUR ? "STARVING" : "HUNGRY");
   if (opts.stamina !== undefined && opts.maxStamina) { if (opts.stamina <= opts.maxStamina * 0.25) out.push("EXHAUSTED"); else if (opts.stamina <= opts.maxStamina * 0.5) out.push("TIRED"); }
   if (opts.hour !== undefined && (opts.hour >= 23 || opts.hour < 5)) out.push("SLEEPY");
   return out;
