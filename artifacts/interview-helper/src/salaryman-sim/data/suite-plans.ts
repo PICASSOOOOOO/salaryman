@@ -52,7 +52,11 @@ export function suiteFrame(slotId: string): Frame | null {
 }
 
 /** The pieces a plan puts in this suite, in the order the crew builds them (walls first). */
-export type PlanOptions = { staff?: number };
+/** parking (user, Dec 19: "some floor plan layouts for offices should have a parking area, especially if they own an ape;
+ *  it depends on their business"): one front corner room becomes a garage for your rides, its wide door off the waiting
+ *  room by the suite door, locked to your vehicles and guests with the code. */
+export type PlanOptions = { staff?: number; parking?: boolean };
+export const PARKING_PLATE = "PARKING";
 export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {}): PlannedPiece[] {
   const f = suiteFrame(slotId);
   if (!f || planId === "bare") return [];
@@ -83,7 +87,7 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
   const side = aisle > U / 2 ? -1 : 1; // which way from the aisle has more room
   const far = side > 0 ? U - 1 : 0;
   if (rooms && U >= 15 && D >= 14) {
-    buildRooms(rooms, opts.staff ?? 4, { U, D, aisle, put, at: f.at });
+    buildRooms(rooms, opts.staff ?? 4, { U, D, aisle, put, at: f.at }, !!opts.parking);
   } else   if (planId === "open-office") {
     for (let v = 3; v < D - 2; v += 3) for (let u = 1; u < U - 1; u += 3) { put("desk", u, v); put("chair", u, v + 1); }
     put("plant", 0, D - 1); put("plant", U - 1, D - 1); put("cooler", aisle + 2 * side, D - 1); put("lamp", far, 0);
@@ -134,8 +138,24 @@ export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {
     for (let v = 3; v < D - 1; v += 4) { put("sofa", aisle + 2 * side, v); put("table", aisle + 3 * side, v); put("sofa", aisle + 4 * side, v); }
     put("radio", far, D - 1); put("lamp", 0, 0); put("lamp", U - 1, 0); put("lamp", far, D - 1 - 1); put("plant", 0, D - 1); put("plant", U - 1, D - 1);
   }
+  // parking in a suite too small for rooms (user, Dec 19, Picasso's lobby office): the roomier front corner beside the
+  // aisle is walled off as a garage, its three-panel door on the aisle side, and whatever stood there moves out
+  let machineSide = 1;
+  if (opts.parking && !out.some((o) => o.plate === PARKING_PLATE) && D >= 9 && planId !== "showroom") {
+    const westRoom = aisle - 2, eastRoom = U - 1 - (aisle + 2);
+    const gWest = westRoom >= eastRoom;
+    machineSide = gWest ? 1 : -1;
+    const g0 = gWest ? 0 : aisle + 2, g1 = gWest ? aisle - 2 : U - 1, gv = 4;
+    if (g1 - g0 >= 3) {
+      const inside = (o: PlannedPiece) => { for (let u = g0; u <= g1; u++) for (let v = 0; v <= gv + 1; v++) { const q = f.at(u, v); if (q.x === o.x && q.y === o.y) return true; } return false; };
+      for (let i = out.length - 1; i >= 0; i--) if (inside(out[i])) { seen.delete(`${out[i].x},${out[i].y}`); out.splice(i, 1); }
+      for (let u = g0; u <= g1; u++) put("wall", u, gv + 1, "u");
+      const edge = gWest ? g1 + 1 : g0 - 1;
+      for (let v = 0; v <= gv + 1; v++) put(v >= 1 && v <= 3 ? "door" : "wall", edge, v, "v", v >= 1 && v <= 3 ? PARKING_PLATE : undefined);
+    }
+  }
   // every layout comes with a cash machine and a VEND KING by the door (free, like the chairs)
-  if (!out.some((o) => o.type === "atm")) { put("atm", aisle + 3, 0); put("vending", aisle + 4, 0); put("payphone", aisle + 5, 0); }
+  if (!out.some((o) => o.type === "atm")) { put("atm", aisle + 3 * machineSide, 0); put("vending", aisle + 4 * machineSide, 0); put("payphone", aisle + 5 * machineSide, 0); }
   const order = (t: PieceType) => (t === "wall" || t === "door" || t === "wallv" || t === "doorv" ? 0 : 1);
   return out.sort((a, b) => order(a.type) - order(b.type));
 }
@@ -161,7 +181,7 @@ const ROOMED: Partial<Record<PlanId, RoomKind[]>> = {
 type Put = (type: PieceType, u: number, v: number, along?: "u" | "v", plate?: string) => void;
 /** door plates (user, Dec 18: "how do I know which one is the executive office") */
 const ROOM_PLATE: Record<RoomKind, string> = { exec: "CEO · OWNER", office: "OFFICE", conference: "CONFERENCE", lounge: "LOUNGE", bullpen: "BULLPEN", break: "BREAK ROOM", game: "GAME ROOM", bar: "BAR" };
-function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number; aisle: number; put: Put; at: (u: number, v: number) => { x: number; y: number } }) {
+function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number; aisle: number; put: Put; at: (u: number, v: number) => { x: number; y: number } }, parking = false) {
   const { U, D, aisle, put } = g;
   const L = 3;                                                        // lobby depth: small, a doctor's waiting room (user, Dec 18: "the lobby should be small")
   const lw = 4;                                                       // lobby half width (room for the machines and the front desk)
@@ -172,10 +192,17 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
   if (!wide) { put("atm", aisle - lw + 1, 0); put("vending", aisle - lw + 2, 0); put("payphone", aisle + lw - 1, 0); }
   // lobby: solid side walls; the front rooms open onto the hall behind (user, Dec 18: "front room doors should be
   // accessible through the hallway"); deep suites have no hall there, so theirs stay on the lobby
-  for (let v = 0; v <= L; v++) for (const u of [aisle - lw, aisle + lw]) put(!wide && v === Math.floor(L / 2) + 1 ? "door" : "wall", u, v, "v");
+  // the garage takes the roomier front corner: its wide door (three panels) opens off the waiting room, by the suite door
+  const garageWest = parking && aisle - lw >= U - 1 - (aisle + lw);
+  const garageSide = parking ? (garageWest ? aisle - lw : aisle + lw) : -1;
+  for (let v = 0; v <= L; v++) for (const u of [aisle - lw, aisle + lw]) {
+    if (u === garageSide) { put(v >= 1 && v <= 3 ? "door" : "wall", u, v, "v", v >= 1 && v <= 3 ? PARKING_PLATE : undefined); continue; }
+    put(!wide && v === Math.floor(L / 2) + 1 ? "door" : "wall", u, v, "v");
+  }
   for (let u = 0; u < U; u++) {
     if (u >= aisle - 1 && u <= aisle + 1) continue;
-    const cornerDoor = wide && (u === Math.floor((aisle - lw - 1) / 2) || u === Math.floor((aisle + lw + 1 + U - 1) / 2));
+    const inGarage = parking && (garageWest ? u < aisle - lw : u > aisle + lw);
+    const cornerDoor = !inGarage && wide && (u === Math.floor((aisle - lw - 1) / 2) || u === Math.floor((aisle + lw + 1 + U - 1) / 2));
     put(cornerDoor ? "door" : "wall", u, L + 1, "u", cornerDoor ? "OPEN DESKS" : undefined);
   }
   // waiting room: the front desk, couches against the side walls (user, Dec 18: "let the lobby have couches against the
@@ -187,6 +214,7 @@ function buildRooms(kinds: RoomKind[], staff: number, g: { U: number; D: number;
   // front corners: open desks outside the offices (assistants, the team)
   let left = Math.max(1, staff);
   for (const [u0, u1] of [[0, aisle - lw - 1], [aisle + lw + 1, U - 1]] as const) {
+    if (parking && (garageWest ? u1 < aisle : u0 > aisle)) { put("plant", garageWest ? u0 : u1, 0); continue; } // the garage stays clear for parking
     for (let v = 1; v <= L - 1 && left > 0; v += 2) for (let u = u0 + 1; u <= u1 - 1 && left > 0; u += 3) { put("desk", u, v); put("chair", u, v + 1); left--; }
     put("plant", u0, 0); put("plant", u1, 0);
   }

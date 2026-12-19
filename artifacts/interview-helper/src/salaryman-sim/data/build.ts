@@ -6,7 +6,7 @@ import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
 export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan" | "termatomic" | "deskatomic" | "termblack" | "deskblack";
-export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string; /** privacy (user, Dec 18): the room behind this door is fogged to anyone outside it */ priv?: boolean };
+export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string; /** privacy (user, Dec 18): the room behind this door is fogged to anyone outside it */ priv?: boolean; /** a garage door's lock key (data/parking.ts) */ gate?: string };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean; auto?: boolean };
 
 import { COST_STRAIN } from "./strain";
@@ -100,7 +100,7 @@ export function pieceToProp(p: Piece): SimProp | null {
   const item = catalogItem(p.type);
   if (!item) return null;
   const sprite = p.face && /^(atm|vending|payphone)/.test(item.sprite) ? `${item.sprite}-${p.face}` : item.sprite;
-  return { ...(p.plate ? { plate: p.plate } : {}), ...(p.priv ? { priv: true } : {}), id: p.id, kind: item.kind, sprite, x: p.x, y: p.y, solid: item.solid, ...(item.interaction ? { interaction: item.interaction, open: item.open ?? false } : {}) };
+  return { ...(p.plate ? { plate: p.plate } : {}), ...(p.priv ? { priv: true } : {}), ...(p.gate ? { lock: { method: "passcode" as const, key: p.gate }, auto: true } : {}), id: p.id, kind: item.kind, sprite, x: p.x, y: p.y, solid: item.solid, ...(item.interaction ? { interaction: item.interaction, open: item.open ?? false } : {}) };
 }
 
 /** Reads saved pieces defensively. */
@@ -114,7 +114,7 @@ export function parsePieces(raw: unknown): Piece[] {
     if (!Number.isInteger(o.x) || !Number.isInteger(o.y)) continue;
     const face = o.face === "n" || o.face === "s" || o.face === "e" || o.face === "w" ? o.face : undefined;
     const plate = typeof o.plate === "string" ? o.plate.slice(0, 24) : undefined;
-    out.push({ id: o.id, type: o.type as PieceType, x: o.x as number, y: o.y as number, ...(face ? { face } : {}), ...(plate ? { plate } : {}), ...(o.priv === true ? { priv: true } : {}) });
+    out.push({ id: o.id, type: o.type as PieceType, x: o.x as number, y: o.y as number, ...(face ? { face } : {}), ...(plate ? { plate } : {}), ...(o.priv === true ? { priv: true } : {}), ...(typeof o.gate === "string" && /^garage:\d{2}-\d{2}:[0-9a-z]{1,10}$/.test(o.gate) ? { gate: o.gate } : {}) });
   }
   return out;
 }

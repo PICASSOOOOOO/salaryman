@@ -5315,5 +5315,13 @@
     "changes": [
       "SALARYMAN: B1 crews drive three-wheel cargo trucks, electric and gas"
     ]
+  },
+  {
+    "version": "v67.4",
+    "date": "2026-12-19",
+    "commitHash": "875fdc0683c6682ef116eb6987c7aec8a0368534",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

@@ -118,7 +118,7 @@ import { hireOnShift, openDeskShift, deskShiftAt, DESK_SHIFTS, loadHires, saveHi
 import { HIRED } from "./data/hires";
 import { DEAD } from "./data/deeds";
 import { isWorking } from "./data/lives";
-import { loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { PARKING_PLATE, loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -144,6 +144,7 @@ import { friendChats } from "./data/friend-chat";
 import { feudScenes } from "./data/feud-scenes";
 import { ChatBox } from "./ui/ChatBox";
 import { TALKING, VoiceNearby } from "./data/voice";
+import { addGuestKey, codeOpens, gateKey, loadGuestKeys, loadParkCode, newParkCode, saveParkCode } from "./data/parking";
 import { holdSuite, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
@@ -1064,6 +1065,10 @@ function SalarymanSimWorld() {
   const lockRef = useRef<number | null>(null);
   lockRef.current = lockUntil;
   const [lease, setLease] = useState<Lease | null>(saved?.lease ?? null);
+  // the garage's guest code (data/parking.ts): your vehicles always get in, guests with the code too
+  const [parkCode, setParkCode] = useState(() => loadParkCode());
+  const parkCodeRef = useRef(parkCode); parkCodeRef.current = parkCode;
+  const [gatePad, setGatePad] = useState<{ gate: string; code: string } | null>(null);
   ownSuite = lease ? { slotId: lease.slotId, name: lease.name } : null;
   // where your suite's door is on this floor (the middle of its sliding glass), for its lit sign
   const doorOf = useCallback((slotId: string) => {
@@ -1752,6 +1757,7 @@ function SalarymanSimWorld() {
         for (const ev of events) {
           if (ev.type === "door-toggled") { bumpProps(current); if (ev.open) sfx.door(); }
           if (ev.type === "vaulted" && ev.entityId === PLAYER_ID) sfx.click();
+          if (ev.type === "door-denied" && ev.entityId === PLAYER_ID) { const dp = current.props.get(ev.propId); if (dp?.lock?.key.startsWith("garage:")) { setGatePad({ gate: dp.lock.key, code: "" }); } }
           if (ev.type === "door-denied") { sfx.deny(); flash(ev.method === "keycard" ? "LOCKED · KEYCARD NEEDED" : ev.method === "fingerprint" ? "LOCKED · FINGERPRINT NOT RECOGNISED" : ev.method === "face" ? "LOCKED · FACE NOT RECOGNISED" : "LOCKED · PIN CODE NEEDED"); }
         }
         const knocked = events.find((event) => event.type === "knocked" && event.entityId === PLAYER_ID);
@@ -3524,14 +3530,14 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => { void refreshSuites().then(() => setSuitesTick((n) => n + 1)); }, 60_000);
     return () => window.clearInterval(t);
   }, []);
-  const heldKey = lease ? `${lease.slotId}|${JSON.stringify(lease.card ?? null)}|${lease.name ?? ""}|${JSON.stringify(lease.logo ?? null)}|${lease.logoImage?.length ?? 0}|${built.map((p) => `${p.type}${p.x},${p.y}`).join(";")}` : "";
+  const heldKey = lease ? `${lease.slotId}|${JSON.stringify(lease.card ?? null)}|${lease.name ?? ""}|${JSON.stringify(lease.logo ?? null)}|${lease.logoImage?.length ?? 0}|${parkCode}|${built.map((p) => `${p.type}${p.x},${p.y}`).join(";")}` : "";
   const hadSuite = useRef(false);
   useEffect(() => {
     const l = lease;
     // only give a suite back when the player actually lost it here, never just because this device opened without one
     if (!l) { if (hadSuite.current) void releaseSuite(); hadSuite.current = false; return; }
     hadSuite.current = true;
-    void holdSuite(l.slotId, l.name, l.logo ?? generateLogo(l.name ?? "SUITE"), l.logoImage, builtRef.current, l.card).then((ok) => {
+    void holdSuite(l.slotId, l.name, l.logo ?? generateLogo(l.name ?? "SUITE"), l.logoImage, builtRef.current.map((p) => (p.plate === PARKING_PLATE ? { ...p, gate: gateKey(l.slotId, parkCodeRef.current) } : p)), l.card).then((ok) => {
       if (ok === false) { sfx.deny(); flash(`ANOTHER PLAYER ALREADY HOLDS SUITE ${l.slotId} IN THIS CITY · SEE SHADOW SPACE`); }
     });
   }, [heldKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -4743,10 +4749,14 @@ function SalarymanSimWorld() {
       if (!f) return;
       const m = officeLockRef.current;
       let changed = false;
+      const gate = gateKey(l.slotId, parkCodeRef.current);
+      const me = w.entities.get(PLAYER_ID);
+      if (me) { const ks = [`pass:${gate}`, ...loadGuestKeys().map((k) => `pass:${k}`)]; if (!ks.every((k) => me.keys?.includes(k))) me.keys = [...(me.keys ?? []).filter((k) => !k.startsWith(`pass:garage:${l.slotId}:`)), ...ks]; }
       for (const p of w.props.values()) {
         if (!p.id.startsWith("built-") || p.interaction !== "door") continue;
         if (p.x < f.rect.x0 || p.x > f.rect.x1 || p.y < f.rect.y0 || p.y > f.rect.y1) continue;
         p.auto = true;
+        if (p.plate === PARKING_PLATE) { if (p.lock?.key !== gate) { p.lock = { method: "passcode", key: gate }; changed = true; } continue; }
         const want = m === "none" ? undefined : { method: (m === "pin" ? "passcode" : m) as "passcode" | "keycard" | "fingerprint" | "face", key: m === "pin" || m === "keycard" ? `office:${l.slotId}` : PLAYER_ID };
         if (JSON.stringify(p.lock ?? null) !== JSON.stringify(want ?? null)) { p.lock = want; changed = true; }
       }
@@ -4756,7 +4766,7 @@ function SalarymanSimWorld() {
     apply();
     const t = window.setInterval(apply, 2000);
     return () => window.clearInterval(t);
-  }, [officeLock, floorId, built]);
+  }, [officeLock, floorId, built, parkCode]);
 
   // a crew post (user, Dec 17): labor is finite, the crews are always hiring, and players can sign on
   const [crewPost, setCrewPost] = useState<CrewPost | null>(() => loadPost());
@@ -5332,7 +5342,7 @@ function SalarymanSimWorld() {
           </div>
         );
       })()}
-      {suiteOpen && lease && <SuiteSettings onPrivacy={(id, on) => { setBuilt((v) => v.map((p) => (p.id === id ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p))); sfx.click(); flash(on ? "ROOM FROSTED · NOBODY SEES IN" : "ROOM CLEAR"); }} officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
+      {suiteOpen && lease && <SuiteSettings parkCode={parkCode} onNewParkCode={() => { const c = newParkCode(); saveParkCode(c); setParkCode(c); sfx.click(); flash(`NEW GUEST CODE · ${c} · OLD GUEST PASSES STOP WORKING`); }} onPrivacy={(id, on) => { setBuilt((v) => v.map((p) => (p.id === id ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p))); sfx.click(); flash(on ? "ROOM FROSTED · NOBODY SEES IN" : "ROOM CLEAR"); }} officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
         card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} order={planOrder?.slotId === lease.slotId ? planOrder : null} onReturn={returnLayout} onBuild={startPlan}
         onPullTeam={async () => {
           // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")
@@ -5374,6 +5384,25 @@ function SalarymanSimWorld() {
       )}
       {simSettings.fps && <FpsMeter />}
       <SimBell errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
+      {gatePad && (
+        <div className="absolute left-1/2 top-1/3 z-40 w-64 -translate-x-1/2 space-y-2 bg-black p-3 font-mono text-[12px] text-[#ffb347]" style={{ border: "1px solid #ffb347" }} data-testid="panel-gate-pad">
+          <div className="tracking-[0.2em]">PARKING · GUEST CODE</div>
+          <input autoFocus inputMode="numeric" maxLength={4} value={gatePad.code} onChange={(e) => setGatePad((g) => (g ? { ...g, code: e.target.value.replace(/\D/g, "").slice(0, 4) } : g))}
+            onKeyDown={(e) => { if (e.key === "Escape") setGatePad(null); if (e.key === "Enter") (e.currentTarget.nextElementSibling?.firstElementChild as HTMLButtonElement | null)?.click(); }}
+            className="w-full bg-[#05060a] px-2 py-1.5 text-center text-[18px] tracking-[0.5em] text-[#e8cfa0] outline-none" style={{ border: "1px solid #6b5433" }} data-testid="input-gate-code" />
+          <div className="flex gap-2">
+            <button type="button" className="flex-1 px-2 py-1.5" style={{ background: "#05060a", color: "#ffb347", border: "1px solid #ffb347" }} data-testid="button-gate-enter" onClick={() => {
+              const g = gatePad; if (!g) return;
+              if (codeOpens(g.gate, g.code)) {
+                addGuestKey(g.gate);
+                const me = worldRef.current?.entities.get(PLAYER_ID); if (me) me.keys = [...(me.keys ?? []), `pass:${g.gate}`];
+                sfx.click(); flash("CODE ACCEPTED · THE GARAGE IS OPEN TO YOU"); setGatePad(null);
+              } else { sfx.deny(); flash("WRONG CODE"); setGatePad({ ...g, code: "" }); }
+            }}>ENTER</button>
+            <button type="button" className="px-2 py-1.5" style={{ background: "#05060a", color: "#ffb347", border: "1px solid #6b5433" }} onClick={() => setGatePad(null)}>CLOSE</button>
+          </div>
+        </div>
+      )}
       {arcadeOn && <ArcadeGame onClose={() => setArcadeOn(false)} onScore={(sc) => { const xp = Math.min(30, Math.round(sc / 10)); if (xp > 0) { setXp((x) => x + xp); flash(`COIN RUSH · ${sc} · +${xp} XP`); } }} />}
       {term && <TerminalScreen model={term}
         info={{ cash: cashFiat, bank: bankFiat, debt: debtFiat, hearts: `${Math.floor(stamina / 4)} / ${Math.floor(capacityQuarters(lvl.level) / 4)}`, time: clock, floor: floorId ?? "", org: employment?.orgName ?? null, job: employment?.title ?? null, level: lvl.level, credit: creditScore, btcFiat: macro(Date.now()).btcFiat, priceIndex: macro(Date.now()).priceIndex }}

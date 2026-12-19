@@ -9,12 +9,13 @@ import { catalogItem } from "../data/build";
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
+export function SuiteSettings({ parkCode, onNewParkCode, onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
   /** frost a room behind one of your doors, or clear it */ onPrivacy?: (doorId: string, on: boolean) => void;
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
   card?: SuiteCard; onCard: (c: SuiteCard) => void;
   onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ id?: string; type: string; x: number; y: number; plate?: string; priv?: boolean }>; onPlaceGear: (place?: Array<{ type: string; x: number; y: number }>) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
+  parkCode?: string; onNewParkCode?: () => void;
   officeLock?: string; onOfficeLock?: (v: "none" | "pin" | "keycard" | "fingerprint" | "face") => void;
   onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onRenameTemplate?: (id: string, name: string) => void; onHand: () => void; onClose: () => void;
 }) {
@@ -94,6 +95,14 @@ export function SuiteSettings({ onPrivacy, officeLock = "none", onOfficeLock, sl
             </>);
           })()}
 
+          {built.some((p) => p.plate === "PARKING") && parkCode && (
+            <div className="space-y-1" data-testid="section-parking">
+              <div className={head}>PARKING</div>
+              <div className="flex items-center justify-between text-[12px] text-[#e8cfa0]"><span>GUEST CODE <span className="tracking-[0.3em] text-[#ffb347]" data-testid="text-park-code">{parkCode}</span></span>
+                <button type="button" className="px-2 py-1 text-[10px] tracking-[0.1em]" style={{ background: "#05060a", color: "#ffb347", border: "1px solid #6b5433" }} data-testid="button-new-park-code" onClick={() => onNewParkCode?.()}>NEW CODE</button></div>
+              <p className="text-[10px] normal-case text-[#a8864f]">Your rides always get in. Give guests this code; they type it at the garage door once. A new code locks out old guests.</p>
+            </div>
+          )}
           <div className={head}>OFFICE DOORS</div>
           <p className="text-[10px] text-[#a8864f]">DOORS INSIDE YOUR SUITE OPEN BY THEMSELVES FOR ANYONE CLEARED. STAFF GET THE PIN AND THE KEYCARD, NEVER YOUR FACE OR FINGER.</p>
           <div className="grid grid-cols-3 gap-1" data-testid="section-office-lock">
@@ -195,8 +204,9 @@ function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string
   const [pick, setPick] = useState<PlanId>("team");
   const [open, setOpen] = useState(false);
   const [staff, setStaff] = useState(4);
+  const [parking, setParking] = useState(false);
   const [pulled, setPulled] = useState<string | null>(null);
-  const opts: PlanOptions = { staff };
+  const opts: PlanOptions = { staff, parking };
   const q = planQuote(slotId, pick, warehouse, opts);
   const plan = planById(pick)!;
   return (
@@ -227,6 +237,11 @@ function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string
           </div>
           {pulled && <p className="text-[10px] text-[#a8864f]" data-testid="text-pulled">{pulled}</p>}
         </div>
+      )}
+      {pick !== "bare" && pick !== "showroom" && (
+        <button type="button" className="block w-full px-2 py-1.5 text-left text-[11px] tracking-[0.1em]" style={{ ...dark, border: `1px solid ${parking ? amber : "#6b5433"}` }} data-testid="button-plan-parking" onClick={() => setParking((v) => !v)}>
+          {parking ? "● " : "○ "}WITH PARKING<span className="block text-[10px] normal-case text-[#a8864f]">A garage in a front corner for your scooters, carts and cargo trucks. Locked to you and guests with your code.</span>
+        </button>
       )}
       <div className="flex items-center justify-between text-[11px] text-[#e8cfa0]">
         <span>ƒ{q.total.toLocaleString()} · ABOUT {q.minutes} MIN · {q.pieces.length} PIECES</span>
