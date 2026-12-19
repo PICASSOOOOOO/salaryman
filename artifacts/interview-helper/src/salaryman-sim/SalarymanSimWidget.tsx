@@ -133,7 +133,7 @@ import { homeLine, patronById, patronWhere } from "./data/patrons";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
-import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, faultedPanels, LIFT_DEBT, LIFT_HOURS, LIFT_TIP, LIFT_XP, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
+import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, faultedPanels, cloggedFilters, AIR_DEBT, AIR_HOURS, AIR_TIP, AIR_XP, LIFT_DEBT, LIFT_HOURS, LIFT_TIP, LIFT_XP, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
 import { sendPresence, type RemotePlayer } from "./data/presence";
@@ -267,7 +267,7 @@ const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "V
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
 /** A crew job done: the tower hears you are fixing the place up (one deed a day). */
 const crewDeed = () => addDeed({ id: `crew-${dayOf(Date.now())}`, kind: "crew", at: Date.now(), seen: true });
-const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL" };
+const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL", airfix: "AIR FILTER" };
 
 /** A label shows only when the player walks up to the thing it names. */
 /** The player's own suite (set every render), so its sign reads their name instead of VACANT. */
@@ -2027,6 +2027,15 @@ function SalarymanSimWorld() {
               const note = creditWorkRef.current?.(PAINT_DEBT, "WALL PAINTED");
               if (note) flash(note);
               else { setCashFiat((c) => c + PAINT_TIP); flash(`WALL PAINTED · +ƒ${PAINT_TIP} · +${PAINT_XP} XP · THE TAG IS GONE`); }
+            } else if (target?.interaction === "airfix") {
+              // a clogged air filter: cleaned out, the lamp goes green, the floor breathes again
+              target.sprite = "airfilter-ok"; target.interaction = undefined;
+              const day = dayOf(Date.now());
+              crewDeed(); setCare(careAt(day, addHours(day, AIR_HOURS * (crewPostRef.current ? 2 : 1))));
+              setXp((x) => x + AIR_XP); sfx.click();
+              const note = creditWorkRef.current?.(AIR_DEBT, "AIR FILTER CLEANED");
+              if (note) flash(note);
+              else { setCashFiat((c) => c + AIR_TIP); flash(`AIR FILTER CLEANED · +ƒ${AIR_TIP} · +${AIR_XP} XP · THE AIR CLEARS`); }
             } else if (target?.interaction === "plumb") {
               // a leaking pipe: tightened and sealed, the puddle dries, the backlog shrinks
               target.sprite = "pipe-fixed"; target.interaction = undefined;
@@ -3379,6 +3388,33 @@ function SalarymanSimWorld() {
       }
     }
   }, [floorData, care]);
+  // air filters (user, Dec 19): clogged by neglect and by gas engines on this floor (crews' gas cargo trucks, gas riders);
+  // they stand against the walls by the lounges; three or more clogged and the air turns thick
+  const airWarned = useRef("");
+  useEffect(() => {
+    const sync = () => {
+      const w = worldRef.current;
+      const seats = floorData.restSeats ?? [];
+      if (!w || !seats.length) return;
+      const gas = [...w.entities.values()].filter((e) => e.ride?.split("|")[1] === "gas").length + (ridingRef.current?.look?.split("|")[1] === "gas" ? 1 : 0);
+      const n = cloggedFilters(careRefA.current, onDetail(loadDetail(), Date.now()), gas);
+      let made = [...w.props.values()].filter((p) => p.sprite === "airfilter-clogged").length;
+      for (let i = 0; made < n && i < n * 6; i++) {
+        const s0 = seats[(i * 7 + 3) % seats.length];
+        const x = s0.x + ((i % 2) ? 6 : -6), y = s0.y + ((i % 3) - 1) * 4;
+        if (!isWorldWalkable(w, x, y)) continue;
+        const id = `air-${w.floor.id}-${x}-${y}`;
+        const was = w.props.get(id);
+        if (was?.sprite === "airfilter-clogged") continue;
+        w.props.set(id, { id, kind: "item", sprite: "airfilter-clogged", x, y, solid: true, interaction: "airfix" });
+        made++;
+      }
+      if (made >= 3 && airWarned.current !== w.floor.id) { airWarned.current = w.floor.id; flash("THE AIR IS THICK HERE · AIR FILTERS NEED CLEANING"); }
+    };
+    sync();
+    const t = window.setInterval(sync, 60_000);
+    return () => window.clearInterval(t);
+  }, [floorData, care, flash]);
   // leaking pipes: the water crew's work, as many as neglect calls for (more on a detail)
   useEffect(() => {
     const w = worldRef.current;

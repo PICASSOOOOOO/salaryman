@@ -4,7 +4,7 @@
 import type { SimProp } from "../engine/types";
 
 export const ITEMS_KEY = "salaryman.sim.items";
-const KEPT = /^(litter-|lamp-|cash-|park-|leak-|tag-|liftpanel-)/;
+const KEPT = /^(litter-|lamp-|cash-|park-|leak-|tag-|liftpanel-|air-)/;
 export type KeptItem = Pick<SimProp, "id" | "kind" | "sprite" | "x" | "y" | "solid" | "interaction" | "fiat">;
 
 export const isKept = (p: SimProp) => KEPT.test(p.id);

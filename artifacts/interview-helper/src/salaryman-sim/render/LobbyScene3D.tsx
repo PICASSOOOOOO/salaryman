@@ -998,6 +998,14 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const lit = k === "lamp-lit";
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), lit ? mat(0x553311, 0xffb347, 2.2) : mat(0x2a2a2e));
     bulb.position.y = 1.7; g.add(bulb);
+  } else if (k === "airfilter-clogged" || k === "airfilter-ok") {
+    // a tower air filtration unit (user, Dec 19): a steel cabinet with an intake grille; clogged, the grille is caked
+    // brown with soot and a red lamp burns; clean, the grille is pale and a green lamp shows
+    const clog = k === "airfilter-clogged";
+    const body = box(0.8, 1.5, 0.5, mat(0x7a8088)); body.position.y = 0.75; g.add(body);
+    for (let i = 0; i < 6; i++) { const slat = box(0.62, 0.05, 0.04, mat(clog ? 0x4a3a28 : 0xd8dcd8)); slat.position.set(0, 0.45 + i * 0.14, 0.26); g.add(slat); }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), clog ? mat(0x300000, 0xff3030, 2.2) : mat(0x003010, 0x35ff6a, 1.8)); lamp.position.set(0.28, 1.38, 0.26); g.add(lamp);
+    const duct = box(0.4, 0.5, 0.4, mat(0x5a6068)); duct.position.set(0, 1.75, 0); g.add(duct);
   } else if (k === "liftpanel-dead" || k === "liftpanel-ok") {
     // an elevator call panel on a brass post: up and down buttons and a fault lamp (red when faulted, green once reset)
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.2, 8), mat(0x8a6a2a)); post.position.y = 0.6; g.add(post);

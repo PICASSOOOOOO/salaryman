@@ -76,3 +76,16 @@ export const LIFT_TIP = 12;
 export const LIFT_XP = 10;
 export const LIFT_HOURS = 0.75;
 export const faultedPanels = (care: number, detail: boolean) => Math.max(0, Math.round((1 - care) * 5)) + (detail ? 2 : 0);
+
+/**
+ * Air filtration (user, Dec 19: "gas vehicles are 3-5 times more expensive because of the indoor pollution, but the
+ * tower has special air filtration systems that need to be maintained, and so it takes care of the exhaust"): filter
+ * units along the floor clog as the building is neglected and as gas engines run on the floor (crews' gas cargo trucks,
+ * gas scooters). Cleaning one is crew work like the pipes and the lamps.
+ */
+export const AIR_DEBT = 45;
+export const AIR_TIP = 12;
+export const AIR_XP = 10;
+export const AIR_HOURS = 0.5;
+export const cloggedFilters = (care: number, detail: boolean, gasEngines: number) =>
+  Math.max(0, Math.round((1 - care) * 5)) + Math.min(4, Math.max(0, gasEngines)) + (detail ? 2 : 0);
