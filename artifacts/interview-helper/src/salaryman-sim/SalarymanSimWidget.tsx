@@ -605,6 +605,7 @@ function SalarymanSimWorld() {
     };
   }, [identity]);
   const [panel, setPanel] = useState<LobbyPanel | null>(null);
+  useEffect(() => { onlineShopRef.current = panel?.type === "shop" && panel.online ? panel.shop : null; }, [panel]);
   const [typedText, setTypedText] = useState("");
   const skipLineRef = useRef<() => void>(() => {});
   const openDialogue = useCallback((key: string, vars: Record<string, string> = {}, node = "start") => {
@@ -1213,6 +1214,9 @@ function SalarymanSimWorld() {
   const feudSceneRef = useRef(new Map<string, number>());
   const pathRef = useRef<LobbyPoint[]>([]);
   const panelRef = useRef<LobbyPanel | null>(null);
+  // NET orders: the shop the open panel came from, if it was opened from a terminal's quick link (delivered, +10%)
+  const onlineShopRef = useRef<string | null>(null);
+  const deliveriesRef = useRef<Array<{ id: string; give: () => void; at: number }>>([]);
   const quarterRef = useRef(liveView.current?.quarter ?? 0);
   const [viewQuarter, setViewQuarter] = useState(liveView.current?.quarter ?? 0);
   const exitSim = useCallback(() => {
@@ -4207,6 +4211,39 @@ function SalarymanSimWorld() {
     else return false;
     return true;
   }, [flash, startRegen, applyRush]);
+  // a NET order is walked to you by a B1 courier (user, Dec 19: shop sites on the terminals' quick links): from the
+  // service elevator on the lobby, otherwise from down the hall; it is yours when they reach you, or within 90 seconds
+  const dispatchCourier = useCallback((item: string, give: () => void) => {
+    const world = worldRef.current; const me = world?.entities.get(PLAYER_ID);
+    const id = `netcourier:${Date.now()}`;
+    if (world && me) {
+      const src = lifeSpotsRef.current?.service ?? nearestWalkable(world, Math.round(me.x) + 12, Math.round(me.y), 6) ?? { x: me.x, y: me.y };
+      const c = createNpc(id, "Courier", "visitor", src.x, src.y, [{ x: Math.round(me.x), y: Math.round(me.y) }]);
+      c.lifeSig = "net-courier"; c.yields = true;
+      world.entities.set(c.id, c);
+    }
+    deliveriesRef.current.push({ id, give, at: Date.now() });
+    flash(`ORDER PLACED · A COURIER IS BRINGING YOUR ${item}`);
+  }, [flash]);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const world = worldRef.current; const me = world?.entities.get(PLAYER_ID);
+      deliveriesRef.current = deliveriesRef.current.filter((d) => {
+        const c = world?.entities.get(d.id);
+        const near = !!c && !!me && Math.hypot(c.x - me.x, c.y - me.y) <= 2;
+        if (c && me && !near && Date.now() - d.at < 90_000) {
+          // keep walking toward where you stand now
+          const goal = c.npcWaypoints?.[0];
+          if (!goal || Math.hypot(goal.x - me.x, goal.y - me.y) > 3) { c.npcWaypoints = [{ x: Math.round(me.x), y: Math.round(me.y) }]; c.npcWaypointIndex = 0; c.npcPath = undefined; }
+          return true;
+        }
+        if (c) world!.entities.delete(d.id);
+        sfx.click(); d.give();
+        return false;
+      });
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, []);
   const buyShopItem = useCallback((shopName: string, itemName: string) => {
     if (shopName === "Black Market") {
       // the family's dealers: cash only, never on a shelf, and security noticing costs you (data/drugs.ts)
@@ -4236,13 +4273,15 @@ function SalarymanSimWorld() {
       // the city's shelf first: the last one goes to one player only (offline, the device shelf decides)
       if (!takeOne(shelvesRef.current, shopName, it.name, it.price, isConsumable(it))) { soldOut(); return; }
       // you can always pay: what free ƒ and the card can't cover goes on Banco Ombra debt (earned ƒ stays protected)
-      const cost = Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName)));
+      const online = onlineShopRef.current === shopName;
+      const cost = Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName) * (online ? 1 + DELIVERY_FEE : 1)));
       void buyFromShelf(shopName, it.name, capFor(it.price, isConsumable(it), it.name)).then((r) => {
         if (r && !r.ok) { setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [shelfKey]: 0 } })); soldOut(r.next ? Math.max(1, Math.ceil((r.next - Date.now()) / 60_000)) : undefined); return; }
         if (!spend(cost)) return;
         setShelves((sh) => (r ? { ...sh, counts: { ...sh.counts, [shelfKey]: r.left } } : (takeOne(sh, shopName, it.name, it.price, isConsumable(it)) ?? sh)));
         sfx.coin();
-        handOver();
+        if (online && !it.use?.startsWith("ship:")) dispatchCourier(it.name, handOver);
+        else handOver();
       });
       return;
     }
