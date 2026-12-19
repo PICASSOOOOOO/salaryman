@@ -5195,5 +5195,13 @@
     "changes": [
       "Sim: TOWER NEWS in TERMINAL LINK lists recent NPC feud incidents"
     ]
+  },
+  {
+    "version": "v65.9",
+    "date": "2026-12-19",
+    "commitHash": "5d306cf6b2a367f6a07ef000408612a00c1b1f7c",
+    "changes": [
+      "Sim: TOWER NEWS shows what people say about your deeds"
+    ]
   }
 ]

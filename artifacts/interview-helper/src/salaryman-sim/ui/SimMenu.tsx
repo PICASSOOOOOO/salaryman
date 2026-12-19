@@ -35,6 +35,17 @@ type Props = {
 };
 
 const amber = "#ffb347";
+
+const NEWS_SEEN = "salaryman.sim.newsSeen";
+/** Newest thing in TOWER NEWS (latest incident and latest deed), to mark NEW until read. */
+function newsStamp(): string {
+  const today = dayOf(Date.now()), inc = towerNews(feudsNow(new Date(), dayOf), today)[0];
+  const deed = deedNews(loadDeeds())[0];
+  return `${inc ? inc.day * 24 + inc.hour : 0}|${deed ? deed.at : 0}`;
+}
+const newsSeen = () => { try { return localStorage.getItem(NEWS_SEEN) ?? "0|0"; } catch { return "0|0"; } };
+const markNewsSeen = () => { try { localStorage.setItem(NEWS_SEEN, newsStamp()); } catch { /* private */ } };
+
 type View = "main" | "settings" | "skills" | "wardrobe" | "places" | "standing" | "report" | "deals" | "money" | "record" | "news";
 
 /** TERMINAL LINK: the sim's own menu. Settings, with a sub-group for each kind, and the business view live here and nowhere else on the site. */
@@ -201,7 +212,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
               <button type="button" data-testid="button-menu-places" className={btn} style={dark} onClick={() => setView("places")}>{Icon.tag}<span>ADDRESS BOOK</span></button>
               {report && <button type="button" data-testid="button-menu-report" className={btn} style={dark} onClick={() => setView("report")}>{Icon.org}<span>MONEY REPORT</span></button>}
               {deals && <button type="button" data-testid="button-menu-deals" className={btn} style={dark} onClick={() => setView("deals")}>{Icon.org}<span>DEALS{deals.some((d) => !d.mine && d.status === "offered") ? " · NEW OFFER" : ""}</span></button>}
-              <button type="button" data-testid="button-menu-news" className={btn} style={dark} onClick={() => setView("news")}>{Icon.tag}<span>TOWER NEWS</span></button>
+              <button type="button" data-testid="button-menu-news" className={btn} style={dark} onClick={() => { markNewsSeen(); setView("news"); }}>{Icon.tag}<span>TOWER NEWS{newsStamp() !== "0|0" && newsStamp() !== newsSeen() ? " · NEW" : ""}</span></button>
               <button type="button" data-testid="button-menu-record" className={btn} style={dark} onClick={() => setView("record")}>{Icon.tag}<span>RECORD{sentenceLeft(loadDetail()) > 0 ? " · SENTENCE" : ""}</span></button>
               {standing && <button type="button" data-testid="button-menu-standing" className={btn} style={dark} onClick={() => setView("standing")}>{Icon.org}<span>STANDING</span></button>}
               {onSuite && <button type="button" data-testid="button-menu-suite" className={btn} style={dark} onClick={onSuite}><span>⚙</span><span>SUITE SETTINGS</span></button>}
