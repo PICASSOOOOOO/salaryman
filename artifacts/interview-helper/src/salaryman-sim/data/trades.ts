@@ -138,6 +138,8 @@ export const VEND_KING_STOCK: TradeItem[] = [
   keep("USB KEY", 15, "CARRY FILES"),
 ];
 export function tradeItem(name: string): TradeItem | undefined {
+  // a second one of the same ride bought second-hand carries a number (150 ROSSO #2)
+  if (/ #\d+$/.test(name)) { const i = tradeItem(name.replace(/ #\d+$/, "")); return i ? { ...i, name } : undefined; }
   // scooters bought before they were renamed "150" (user, Dec 18) still ride: RIVIERA E-CLASSIC [color], RIVIERA 150 [color]
   if (name.startsWith("RIVIERA E-CLASSIC") || name.startsWith("RIVIERA 150")) {
     const c = (name.split(" ")[2] ?? "MINT").toLowerCase();

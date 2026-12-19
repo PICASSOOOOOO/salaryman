@@ -169,7 +169,10 @@ import { addEarned, loadSpendEarned, saveSpendEarned, protectedFiat, splitPaymen
 import { PayoutPanel } from "./ui/PayoutPanel";
 import { ARCADE_PLAY_FIAT, HOIST_PREFIX } from "./data/tower-floors";
 import { baysAt, npcRideName, rideTalk } from "./data/garage";
-import { ABOARD, capacityOf, hasSeat, loadOf, riderMods, seatsOf, type Rider as Passenger } from "./data/cargo";
+import { FINITE } from "./data/supply";
+import { freeName, isRideName, listItem, loadMarket, marketStep, type Listing } from "./data/market";
+import { MarketPanel, type Sellable } from "./ui/MarketPanel";
+import { ABOARD, capacityOf, hasSeat, loadOf, weightOf, riderMods, seatsOf, type Rider as Passenger } from "./data/cargo";
 // ORIGINAL PAINT's garage (user, Dec 19: "mechanics from original paint also have jobs"): sign on at the counter for a
 // four-hour shift, the STAFF ONLY door opens for you, and every scooter up on a hoist is a job (F): ƒ60 at market and 15 XP
 const VEHICLES_ID = LOBBY_SHOPS.find((l) => l.name === "Vehicles")?.id ?? "vehicles";
@@ -398,7 +401,7 @@ function SalarymanSimWorld() {
   shelvesRef.current = shelves;
   useEffect(() => { try { localStorage.setItem(SUPPLY_KEY, JSON.stringify(shelves)); } catch { /* storage full */ } }, [shelves]);
   useEffect(() => {
-    const capOf = (k: string) => { const [shop, item] = k.split("::"); const it = tradeFor(shop).stock.find((s) => s.name === item); return capFor(it?.price ?? 0, it ? isConsumable(it) : false); };
+    const capOf = (k: string) => { const [shop, item] = k.split("::"); const it = tradeFor(shop).stock.find((s) => s.name === item); return capFor(it?.price ?? 0, it ? isConsumable(it) : false, item); };
     const run = () => setShelves((s) => deliver(s, Date.now(), capOf));
     run();
     const t = window.setInterval(run, 60_000);
@@ -3591,6 +3594,7 @@ function SalarymanSimWorld() {
     else if (e.type === "items") shareNowRef.current?.(e.floor);
     else if (e.type === "suites") void refreshSuites().then(() => setSuitesTick((n) => n + 1));
     else if (e.type === "deals") refreshDealsRef.current?.();
+    else if (e.type === "market") refreshMarketRef.current?.();
     else if (e.type === "say") {
       // only what is said on your floor and within earshot
       const me = worldRef.current?.entities.get(PLAYER_ID);
@@ -3932,6 +3936,88 @@ function SalarymanSimWorld() {
     else setBag((b) => [...b, name]);
     setCargoTick((n) => n + 1); sfx.click();
   };
+  // SECONDHAND (user, Dec 19): the city's second-hand marketplace for rides and anything else you carry
+  const [marketOpen, setMarketOpen] = useState(false);
+  const [listings, setListings] = useState<Listing[] | null>([]);
+  const refreshMarket = useCallback(() => { void loadMarket().then(setListings); }, []);
+  const refreshMarketRef = useRef(refreshMarket); refreshMarketRef.current = refreshMarket;
+  useEffect(() => { refreshMarket(); const t = window.setInterval(refreshMarket, 120_000); return () => window.clearInterval(t); }, [refreshMarket]);
+  const takeFrom = (where: "hand" | "case", index: number): string | null => {
+    let name: string | null = null;
+    if (where === "hand") {
+      if (index < 2) { const key = index === 0 ? "primary" : "secondary"; name = pocketRef.current[key]; if (name) setPocketItems({ ...pocketRef.current, [key]: null }); }
+      else { name = extraRef.current[index - 2] ?? null; if (name) setExtra((e) => e.map((v, i) => (i === index - 2 ? null : v))); }
+    } else { name = bagRef.current[index] ?? null; if (name) setBag((b) => b.filter((_, i) => i !== index)); }
+    return name;
+  };
+  const giveItem = (name: string) => {
+    const pk = pocketRef.current;
+    if (!pk.primary || !pk.secondary) setPocketItems(!pk.primary ? { ...pk, primary: name } : { ...pk, secondary: name });
+    else setBag((b) => [...b, name]);
+  };
+  const heldNames = () => [pocketRef.current.primary, pocketRef.current.secondary, ...extraRef.current, ...bagRef.current, ...Object.keys(scootersRef.current)].filter((x): x is string => !!x);
+  // an item coming to you from the board (bought, or taken back): a ride brings its whole record with it
+  const receiveListing = (l: Listing) => {
+    const name = freeName(l.item, heldNames());
+    if (l.kind === "ride" && l.data) {
+      try {
+        const d = JSON.parse(l.data) as Scooter;
+        if (d && typeof d.paint === "string" && (d.engine === "gas" || d.engine === "electric")) {
+          scootersRef.current[name] = { paint: d.paint, engine: d.engine, cond: Math.max(0, Math.min(100, Number(d.cond) || 0)), mods: Array.isArray(d.mods) ? d.mods.filter((m) => typeof m === "string") : [], charge: Math.max(0, Math.min(100, Number(d.charge ?? 100))), ...(d.body === "cart" || d.body === "ape" ? { body: d.body } : {}), ...(d.parts ? { parts: d.parts } : {}) };
+          saveScooters(scootersRef.current);
+        }
+      } catch { /* keys without a record ride like new */ }
+    }
+    giveItem(name);
+    return name;
+  };
+  const sellable = (): Sellable[] => {
+    const out: Sellable[] = [];
+    const ridden = ridingRef.current?.item;
+    const det = (n: string) => { const sc = scootersRef.current[n]; return sc ? `CONDITION ${Math.round(sc.cond)}%` : `WEIGHT ${weightOf(n)}`; };
+    [pocketItems.primary, pocketItems.secondary, ...extra].forEach((n, i) => { if (n && n !== ridden && !crateBrand(n)) out.push({ where: "hand", index: i, name: n, detail: det(n) }); });
+    bag.forEach((n, i) => { if (n !== ridden && !crateBrand(n)) out.push({ where: "case", index: i, name: n, detail: det(n) }); });
+    return out;
+  };
+  const listOnMarket = (sel: Sellable, price: number, note: string) => {
+    if (ridingRef.current?.item === sel.name) { sfx.deny(); flash("GET OFF IT FIRST"); return; }
+    const sc = scootersRef.current[sel.name];
+    const ride = isRideName(sel.name) || !!sc;
+    if (sc?.cargo?.length) { sfx.deny(); flash("UNLOAD ITS CARGO FIRST"); return; }
+    const name = takeFrom(sel.where, sel.index);
+    if (!name) return;
+    const data = ride ? JSON.stringify({ ...(sc ?? scooterFor(scootersRef.current, name, tradeItem(name)?.use ?? "ride:mint")), cargo: [] }) : undefined;
+    void listItem(name.replace(/ #\d+$/, ""), price, note, data).then((r) => {
+      if (!r.ok) { giveItem(name); sfx.deny(); flash((r.error ?? "COULD NOT LIST IT").toUpperCase()); return; }
+      if (ride) {
+        delete scootersRef.current[name]; saveScooters(scootersRef.current);
+        if (parkedRef.current?.item === name) { parkedRef.current = null; saveParked(); worldRef.current?.props.delete(PARK_ID); }
+      }
+      sfx.coin(); flash(`LISTED ON SECONDHAND · ${name} · ƒ${price.toLocaleString()}`); refreshMarket();
+    });
+  };
+  const buyOnMarket = (l: Listing) => {
+    const m = moneyRef.current;
+    if (m.cash + m.bank < l.price) { sfx.deny(); flash("NOT ENOUGH"); return; }
+    void marketStep(l.id, "buy").then((r) => {
+      if (!r.ok) { sfx.deny(); flash((r.error ?? "ALREADY SOLD").toUpperCase()); refreshMarket(); return; }
+      if (!spend(l.price)) return;
+      const name = receiveListing(l);
+      sfx.coin(); flash(`BOUGHT FROM ${l.seller} · ${name}${l.kind === "ride" ? " · USE THE KEYS TO RIDE" : ""}`); refreshMarket();
+    });
+  };
+  const withdrawListing = (l: Listing) => {
+    void marketStep(l.id, "withdraw").then((r) => {
+      if (!r.ok) { sfx.deny(); flash((r.error ?? "ALREADY SOLD").toUpperCase()); refreshMarket(); return; }
+      receiveListing(l); sfx.click(); flash(`${l.item} · BACK IN YOUR HANDS`); refreshMarket();
+    });
+  };
+  const collectSale = (l: Listing) => {
+    void marketStep(l.id, "collect").then((r) => {
+      if (!r.ok || !r.pay) { refreshMarket(); return; }
+      setBankFiat((b) => b + r.pay!); sfx.coin(); flash(`SOLD · ${l.item} · +ƒ${r.pay.toLocaleString()} INTO YOUR BANCO OMBRA ACCOUNT`); refreshMarket();
+    });
+  };
   // each scooter's condition, paint and add-ons, and your DRIVING skill (tiles ridden), kept on the device (data/vehicles.ts)
   const scootersRef = useRef<Record<string, Scooter>>(loadScooters());
   const drivingRef = useRef(loadDriving());
@@ -4109,14 +4195,14 @@ function SalarymanSimWorld() {
     const it = tradeFor(shopName).stock.find((s) => s.name === itemName);
     if (!it) return;
     // goods come off the shelf (services never run out)
-    const soldOut = (mins?: number) => { sfx.deny(); const onFloor = [...(worldRef.current?.entities.values() ?? [])].some((e) => e.lifeSig?.startsWith("courier")); flash(onFloor ? "SOLD OUT · A B1 COURIER IS ON THE FLOOR WITH STOCK" : `SOLD OUT · NEXT DELIVERY FROM THE B1 DOCK IN ${mins ?? minutesToDelivery(shelvesRef.current, Date.now())} MIN`); };
+    const soldOut = (mins?: number) => { sfx.deny(); if (FINITE.test(it.name)) { flash(`SOLD OUT · NO MORE ${it.name} COME TO THIS CITY · LOOK ON SECONDHAND (TERMINAL LINK)`); return; } const onFloor = [...(worldRef.current?.entities.values() ?? [])].some((e) => e.lifeSig?.startsWith("courier")); flash(onFloor ? "SOLD OUT · A B1 COURIER IS ON THE FLOOR WITH STOCK" : `SOLD OUT · NEXT DELIVERY FROM THE B1 DOCK IN ${mins ?? minutesToDelivery(shelvesRef.current, Date.now())} MIN`); };
     const shelfKey = `${shopName}::${it.name}`;
     if (!it.service) {
       // the city's shelf first: the last one goes to one player only (offline, the device shelf decides)
       if (!takeOne(shelvesRef.current, shopName, it.name, it.price, isConsumable(it))) { soldOut(); return; }
       // you can always pay: what free ƒ and the card can't cover goes on Banco Ombra debt (earned ƒ stays protected)
       const cost = Math.max(1, Math.round(shopPrice(it.price, standingRef.current.citizens) * haggle(shopName)));
-      void buyFromShelf(shopName, it.name, capFor(it.price, isConsumable(it))).then((r) => {
+      void buyFromShelf(shopName, it.name, capFor(it.price, isConsumable(it), it.name)).then((r) => {
         if (r && !r.ok) { setShelves((sh) => ({ ...sh, counts: { ...sh.counts, [shelfKey]: 0 } })); soldOut(r.next ? Math.max(1, Math.ceil((r.next - Date.now()) / 60_000)) : undefined); return; }
         if (!spend(cost)) return;
         setShelves((sh) => (r ? { ...sh, counts: { ...sh.counts, [shelfKey]: r.left } } : (takeOne(sh, shopName, it.name, it.price, isConsumable(it)) ?? sh)));
@@ -5624,7 +5710,8 @@ function SalarymanSimWorld() {
           else if (a === "prime") setDeskOpen(true);
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
-      {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
+      {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
+      {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
         onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
@@ -5737,33 +5824,95 @@ function HitFlash() {
 }
 
 function TransitOverlay({ ride, from }: { ride: { label: string; to: string; stairs: boolean; startedAt: number; endAt: number; riders: Rider[] }; from: string }) {
+  // the ride as a sequence (user, Dec 19: "animations for elevator sequences"): the doors slide shut, the car moves up the
+  // shaft past the floors (a counterweight going the other way, a brass 80s dial sweeping over the numbers), a ding,
+  // and the doors slide open on the new floor. The stairs get flights of steps rolling past instead.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 200);
-    return () => window.clearInterval(timer);
+    let raf = 0;
+    const tick = () => { setNow(Date.now()); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, []);
   const total = Math.max(1, ride.endAt - ride.startedAt);
   const t = Math.min(1, Math.max(0, (now - ride.startedAt) / total));
   const a = SERVED_FLOORS.indexOf(from);
   const b = SERVED_FLOORS.indexOf(ride.to);
-  const shown = SERVED_FLOORS[Math.round(a + (b - a) * Math.min(1, Math.max(0, (t - 0.15) / 0.75)))] ?? ride.to;
+  const CLOSE = 0.12, OPEN = 0.88;
+  const travel = Math.min(1, Math.max(0, (t - CLOSE) / (OPEN - CLOSE)));
+  // ease in and out of the run, like a real car
+  const eased = travel < 0.5 ? 2 * travel * travel : 1 - Math.pow(-2 * travel + 2, 2) / 2;
+  const pos = a + (b - a) * eased;
+  const shown = SERVED_FLOORS[Math.round(pos)] ?? ride.to;
   const left = Math.max(0, Math.ceil((ride.endAt - now) / 1000));
   const last = useRef(shown);
+  const dinged = useRef(false);
   useEffect(() => { if (shown !== last.current) { last.current = shown; if (!ride.stairs) sfx.click(); } }, [shown, ride.stairs]);
+  useEffect(() => { if (!ride.stairs && t >= OPEN && !dinged.current) { dinged.current = true; sfx.lift(); } }, [t, ride.stairs]);
   const up = b >= a;
+  // doors: shut by CLOSE, open again after OPEN (0 = open, 1 = shut)
+  const shut = t < CLOSE ? t / CLOSE : t > OPEN ? 1 - (t - OPEN) / (1 - OPEN) : 1;
+  const moving = t > CLOSE && t < OPEN;
+  const speed = moving ? Math.sin(Math.PI * travel) : 0; // fastest mid-run
+  const shake = moving ? Math.sin(now / 37) * 0.8 * speed : 0;
+  const scroll = (pos * 60) % 60; // floor lines passing the gap
+  const lo = Math.min(a, b), hi = Math.max(a, b), span = Math.max(1, hi - lo);
+  const carY = 150 - ((pos - lo) / span) * 120; // shaft: higher floor, higher on screen
+  const dial = -70 + (span ? ((pos - lo) / span) * 140 : 0) * (up ? 1 : -1) + (up ? 0 : 140);
+  const amber = "#ffb347", brass = "#b8862f";
+  if (ride.stairs) {
+    const step = (now / 180) % 1;
+    return (
+      <div data-testid="overlay-transit" className="absolute inset-0 z-40 flex flex-col items-center justify-center font-mono" style={{ background: "#000", color: amber }}>
+        <div className="text-xs tracking-[0.3em] opacity-80">{ride.label}</div>
+        <svg width="220" height="150" viewBox="0 0 220 150" aria-hidden="true" className="my-3">
+          {Array.from({ length: 9 }, (_, i) => { const k = i - step; const x = 10 + k * 24, y = 140 - k * 16; return <g key={i} opacity={Math.max(0, 1 - Math.abs(k - 4) / 5)}><line x1={x} y1={y} x2={x + 24} y2={y} stroke={amber} strokeWidth="2" /><line x1={x + 24} y1={y} x2={x + 24} y2={y - 16} stroke={brass} strokeWidth="2" /></g>; })}
+          <circle cx="110" cy={68 + Math.abs(Math.sin(now / 180 * Math.PI)) * -4} r="6" fill={amber} />
+          <rect x="106" y={75} width="8" height="18" fill={amber} />
+        </svg>
+        <div className="text-7xl tracking-widest" data-testid="text-transit-floor">{shown}<span className="ml-3 text-4xl">{shown === ride.to ? "◆" : up ? "▲" : "▼"}</span></div>
+        <div className="mt-4 text-xs tracking-[0.2em] opacity-70">CLIMBING · {left}S</div>
+      </div>
+    );
+  }
   return (
-    <div data-testid="overlay-transit" className="absolute inset-0 z-40 flex flex-col items-center justify-center font-mono text-[#ffb347]" style={{ background: "#000" }}>
+    <div data-testid="overlay-transit" className="absolute inset-0 z-40 flex flex-col items-center justify-center font-mono" style={{ background: "#000", color: amber }}>
       <div className="text-xs tracking-[0.3em] opacity-80">{ride.label}</div>
-      <pre aria-hidden="true" className="my-3 text-center text-[13px] leading-[14px]" style={{ background: "#000", color: "#8a6a35" }}>{ride.stairs ? "" : cabinArt(ride.riders.length)}</pre>
-      <div className="text-7xl tracking-widest" data-testid="text-transit-floor">{shown}<span className="ml-3 text-4xl">{shown === ride.to ? "◆" : up ? "▲" : "▼"}</span></div>
-      {!ride.stairs && <div className="mt-3 text-[11px] tracking-[0.2em] opacity-70" data-testid="text-transit-load">RIDERS {ride.riders.length + 1} / {ELEVATOR_CAPACITY} · {ride.riders.length + 1 >= ELEVATOR_CAPACITY ? "FULL" : "NOT FULL"}</div>}
-      {!ride.stairs && ride.riders.length > 0 && (
-        <div className="mt-3 flex flex-col items-center gap-0.5 text-[10px] tracking-[0.15em]" style={{ color: "#c9a060" }} data-testid="list-transit-riders">
+      {/* the brass floor dial over the doors */}
+      <svg width="200" height="70" viewBox="0 0 200 70" aria-hidden="true" className="mt-2" data-testid="transit-dial">
+        <path d="M20 62 A80 80 0 0 1 180 62" fill="none" stroke={brass} strokeWidth="3" />
+        {Array.from({ length: 9 }, (_, i) => { const ang = (-70 + i * 17.5) * Math.PI / 180; return <line key={i} x1={100 + Math.sin(ang) * 72} y1={66 - Math.cos(ang) * 72} x2={100 + Math.sin(ang) * 80} y2={66 - Math.cos(ang) * 80} stroke={brass} strokeWidth="2" />; })}
+        <line x1="100" y1="66" x2={100 + Math.sin(dial * Math.PI / 180) * 66} y2={66 - Math.cos(dial * Math.PI / 180) * 66} stroke={amber} strokeWidth="3" strokeLinecap="round" />
+        <circle cx="100" cy="66" r="5" fill={brass} />
+        <circle cx="100" cy="10" r="4" fill={t >= OPEN ? "#7dffb0" : "#3a2a10"} />
+      </svg>
+      <div className="flex items-center gap-6">
+        {/* the shaft: your car climbing or dropping past the floors, the counterweight going the other way */}
+        <svg width="54" height="170" viewBox="0 0 54 170" aria-hidden="true" data-testid="transit-shaft">
+          <rect x="4" y="10" width="46" height="155" fill="none" stroke="#3a2c18" strokeWidth="2" />
+          {Array.from({ length: Math.min(span + 1, 12) }, (_, i) => { const y = 150 - (i / Math.max(1, Math.min(span, 11))) * 120 + 8; return <line key={i} x1="4" y1={y} x2="12" y2={y} stroke="#6b5433" strokeWidth="1.5" />; })}
+          <line x1="22" y1="10" x2="22" y2={carY - 8} stroke="#6b5433" strokeWidth="1" />
+          <line x1="42" y1="10" x2="42" y2={300 - carY - 140} stroke="#6b5433" strokeWidth="1" />
+          <rect x="14" y={carY - 8} width="18" height="20" fill={amber} />
+          <rect x="37" y={300 - carY - 140} width="10" height="12" fill="#6b5433" />
+        </svg>
+        {/* the doors over the cabin: two panels slide shut, the car hums, they slide open */}
+        <div className="relative overflow-hidden" style={{ width: 200, height: 170, border: `2px solid ${brass}`, background: "#0a0806" }}>
+          <div className="absolute inset-0" style={{ backgroundImage: "repeating-linear-gradient(0deg, transparent 0 58px, #2a1d0c 58px 60px)", backgroundPositionY: `${up ? scroll : -scroll}px`, opacity: moving ? 0.9 : 0 }} />
+          <pre aria-hidden="true" className="absolute inset-0 m-0 flex items-center justify-center text-[12px] leading-[13px]" style={{ color: "#8a6a35", transform: `translateY(${shake}px)` }}>{cabinArt(ride.riders.length)}</pre>
+          <div className="absolute inset-y-0 left-0" style={{ width: `${50 * shut}%`, background: "linear-gradient(90deg,#4a3a22,#8a6c3e 70%,#3a2c18)", borderRight: shut > 0.02 ? `1px solid ${brass}` : "none" }} />
+          <div className="absolute inset-y-0 right-0" style={{ width: `${50 * shut}%`, background: "linear-gradient(270deg,#4a3a22,#8a6c3e 70%,#3a2c18)", borderLeft: shut > 0.02 ? `1px solid ${brass}` : "none" }} />
+        </div>
+      </div>
+      <div className="mt-3 text-7xl tracking-widest" data-testid="text-transit-floor">{shown}<span className="ml-3 text-4xl">{shown === ride.to ? "◆" : up ? "▲" : "▼"}</span></div>
+      <div className="mt-2 text-[11px] tracking-[0.2em] opacity-70" data-testid="text-transit-load">{t < CLOSE ? "DOORS CLOSING" : t > OPEN ? "DOORS OPENING" : up ? "GOING UP" : "GOING DOWN"} · RIDERS {ride.riders.length + 1} / {ELEVATOR_CAPACITY}</div>
+      {ride.riders.length > 0 && (
+        <div className="mt-2 flex flex-col items-center gap-0.5 text-[10px] tracking-[0.15em]" style={{ color: "#c9a060" }} data-testid="list-transit-riders">
           {ride.riders.slice(0, 5).map((r) => <div key={r.id}>{r.name.toUpperCase()} · {r.doing}</div>)}
           {ride.riders.length > 5 && <div className="opacity-60">+{ride.riders.length - 5} MORE</div>}
         </div>
       )}
-      <div className="mt-4 text-xs tracking-[0.2em] opacity-70">{ride.stairs ? "CLIMBING" : "RIDING"} · {left}S</div>
+      <div className="mt-3 text-xs tracking-[0.2em] opacity-70">RIDING · {left}S</div>
     </div>
   );
 }

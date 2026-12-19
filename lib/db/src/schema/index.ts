@@ -65,6 +65,7 @@ export * from "./world-kv";
 export * from "./sim-floor-items";
 export * from "./sim-suites";
 export * from "./sim-deals";
+export * from "./sim-market";
 export * from "./sim-payouts";
 export * from "./sim-enterprises";
 export * from "./business-transactions";

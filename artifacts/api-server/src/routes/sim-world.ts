@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
-import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simEnterprisesTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, usersTable } from "@workspace/db";
+import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simEnterprisesTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, simListingsTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 import { getMarketIndex } from "./real-estate";
@@ -587,7 +587,10 @@ const RESTOCK_MS = 3_600_000, RESTOCK_PER = 6;
 const NAME = /^[\w &'.-]{1,48}$/;
 // food and drink come in big cases (user, Dec 17: consumables rarely run out): a delivery refills half the cap
 const perDelivery = (cap: number) => Math.max(RESTOCK_PER, Math.ceil(cap / 2));
-const stocked = (r: { count: number; cap: number; stockedAt: Date }, now: number) => {
+// vehicles are finite (user, Dec 19): a city gets its few of each model and no more; the rest trade second-hand
+const FINITE = /^(150 |GOLF CART|CARGO TRUCK)/;
+const stocked = (r: { count: number; cap: number; stockedAt: Date; item?: string }, now: number) => {
+  if (r.item && FINITE.test(r.item)) return { count: r.count, stockedAt: r.stockedAt };
   const runs = Math.floor((now - r.stockedAt.getTime()) / RESTOCK_MS);
   return runs > 0 ? { count: Math.min(r.cap, r.count + runs * perDelivery(r.cap)), stockedAt: new Date(r.stockedAt.getTime() + runs * RESTOCK_MS) } : { count: r.count, stockedAt: r.stockedAt };
 };
@@ -633,6 +636,7 @@ router.post("/sim/world/shelves/restock", async (req, res) => {
     let done = 0;
     for (const r of rows) {
       const s2 = stocked(r, now);
+      if (FINITE.test(r.item)) continue; // vehicles never come back on a courier
       if (now - s2.stockedAt.getTime() < 30 * 60_000) continue; // stocked within the half hour already
       await db.update(simShelvesTable).set({ count: Math.min(r.cap, s2.count + perDelivery(r.cap)), stockedAt: new Date(now) }).where(eq(simShelvesTable.id, r.id));
       done++;
@@ -640,6 +644,66 @@ router.post("/sim/world/shelves/restock", async (req, res) => {
     if (done) broadcast(city, { type: "restock", shop });
     res.json({ ok: true, restocked: done });
   } catch (err) { console.error("[sim-world] restock", err); res.status(500).json({ error: "Failed" }); }
+});
+
+// ── Second-hand marketplace ───────────────────────────────────────────────────
+// (user, Dec 19) players list anything they carry, rides included; a buyer in the same city takes it once; the seller
+// collects the price less a 5% market fee (Pablo Corp owns the board). Up to 12 open listings a player.
+const MARKET_FEE = 0.05;
+const listingView = (r: typeof simListingsTable.$inferSelect, me: string) => ({
+  id: r.id, item: r.item, kind: r.kind, data: r.data, note: r.note, price: r.price, status: r.status, seller: r.sellerName,
+  mine: r.sellerUserId === me, bought: r.buyerUserId === me, buyer: r.sellerUserId === me ? r.buyerName : null, at: r.createdAt.getTime(),
+  collect: r.sellerUserId === me && r.status === "sold" ? Math.floor(r.price * (1 - MARKET_FEE)) : 0,
+});
+router.get("/sim/world/market", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const me = await whoAmI(req.user.id);
+    const open = await db.select().from(simListingsTable).where(and(eq(simListingsTable.city, me.city), eq(simListingsTable.status, "listed"))).orderBy(desc(simListingsTable.createdAt)).limit(200);
+    const sold = await db.select().from(simListingsTable).where(and(eq(simListingsTable.sellerUserId, req.user.id), eq(simListingsTable.status, "sold")));
+    res.json({ listings: [...open, ...sold].map((r) => listingView(r, req.user.id)), fee: MARKET_FEE });
+  } catch (err) { console.error("[sim-world] market", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/market", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const b = req.body as { item?: unknown; kind?: unknown; data?: unknown; note?: unknown; price?: unknown };
+  const item = String(b.item ?? ""), kind = b.kind === "ride" ? "ride" : "item", price = Number(b.price);
+  const note = typeof b.note === "string" ? b.note.replace(/[^\w .,!?'&#ƒ$%-]/g, "").slice(0, 120) : null;
+  const data = kind === "ride" && typeof b.data === "string" && b.data.length <= 1500 ? b.data : null;
+  if (!NAME.test(item.replace(/#/g, "")) || !Number.isInteger(price) || price < 1 || price > 10_000_000) { res.status(400).json({ error: "Bad listing" }); return; }
+  try {
+    const me = await whoAmI(req.user.id);
+    const open = await db.select({ n: sql<number>`count(*)::int` }).from(simListingsTable).where(and(eq(simListingsTable.sellerUserId, req.user.id), eq(simListingsTable.status, "listed")));
+    if ((open[0]?.n ?? 0) >= 12) { res.status(429).json({ error: "TWELVE LISTINGS AT A TIME" }); return; }
+    const [r] = await db.insert(simListingsTable).values({ city: me.city, sellerUserId: req.user.id, sellerName: me.name, item, kind, data, note: note || null, price }).returning();
+    broadcast(me.city, { type: "market" });
+    res.json({ ok: true, listing: listingView(r, req.user.id) });
+  } catch (err) { console.error("[sim-world] list", err); res.status(500).json({ error: "Failed" }); }
+});
+// buy (anyone but the seller, once), withdraw (the seller, while listed), collect (the seller, once sold)
+router.post("/sim/world/market/:id/:step", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const id = Number(req.params.id), step = String(req.params.step), uid = req.user.id;
+  if (!Number.isInteger(id)) { res.status(400).json({ error: "Bad listing" }); return; }
+  try {
+    let row: typeof simListingsTable.$inferSelect | undefined;
+    if (step === "buy") {
+      const me = await whoAmI(uid);
+      [row] = await db.update(simListingsTable).set({ status: "sold", buyerUserId: uid, buyerName: me.name, soldAt: new Date() })
+        .where(and(eq(simListingsTable.id, id), eq(simListingsTable.city, me.city), eq(simListingsTable.status, "listed"), sql`${simListingsTable.sellerUserId} <> ${uid}`)).returning();
+      if (row) {
+        await db.insert(notificationsTable).values({ userId: row.sellerUserId, type: "sim_market_sold", title: `Sold: ${row.item}`, body: `${me.name} bought it for ƒ${row.price.toLocaleString()}. Collect it in SALARYMAN.`, link: "/workspace" });
+        broadcast(row.city, { type: "market" });
+      }
+    } else if (step === "withdraw") {
+      [row] = await db.update(simListingsTable).set({ status: "withdrawn" }).where(and(eq(simListingsTable.id, id), eq(simListingsTable.sellerUserId, uid), eq(simListingsTable.status, "listed"))).returning();
+      if (row) broadcast(row.city, { type: "market" });
+    } else if (step === "collect") {
+      [row] = await db.update(simListingsTable).set({ status: "paid" }).where(and(eq(simListingsTable.id, id), eq(simListingsTable.sellerUserId, uid), eq(simListingsTable.status, "sold"))).returning();
+    } else { res.status(400).json({ error: "Bad step" }); return; }
+    if (!row) { res.status(409).json({ error: step === "buy" ? "ALREADY SOLD" : "NOT YOURS OR ALREADY DONE" }); return; }
+    res.json({ ok: true, listing: listingView(row, uid), pay: step === "collect" ? Math.floor(row.price * (1 - MARKET_FEE)) : 0 });
+  } catch (err) { console.error("[sim-world] market step", err); res.status(500).json({ error: "Failed" }); }
 });
 
 /** Other players get an opaque id, never the account id. */

@@ -10,7 +10,10 @@ export const RESTOCK_PER_DELIVERY = 6;
 /** Food and drink (water, juice, soda, snacks, meals) come in big cases and rarely run out (user, Dec 17). */
 export const CONSUMABLE_CAP = 60;
 /** Office goods and valuables are big-ticket: fewer on the floor. */
-export const capFor = (price: number, consumable = false) => (consumable ? CONSUMABLE_CAP : price >= 1000 ? 2 : price >= 200 ? 5 : SHELF_CAP);
+/** Vehicles are finite (user, Dec 19): three of each model to a city, never restocked; after that, SECONDHAND. */
+export const FINITE = /^(150 |GOLF CART|CARGO TRUCK)/;
+export const VEHICLE_STOCK = 3;
+export const capFor = (price: number, consumable = false, name = "") => (FINITE.test(name) ? VEHICLE_STOCK : consumable ? CONSUMABLE_CAP : price >= 1000 ? 2 : price >= 200 ? 5 : SHELF_CAP);
 /** A delivery refills half the shelf (at least 6). */
 export const perDelivery = (cap: number) => Math.max(RESTOCK_PER_DELIVERY, Math.ceil(cap / 2));
 export const isConsumable = (it: { use?: string }) => !!it.use?.startsWith("regen:");
@@ -22,7 +25,7 @@ export function loadShelves(): Shelves {
 }
 export function onShelf(s: Shelves, shop: string, item: string, price: number, consumable = false): number {
   const v = s.counts[key(shop, item)];
-  return v === undefined ? capFor(price, consumable) : v;
+  return v === undefined ? capFor(price, consumable, item) : v;
 }
 export function takeOne(s: Shelves, shop: string, item: string, price: number, consumable = false): Shelves | null {
   const have = onShelf(s, shop, item, price, consumable);
@@ -34,7 +37,7 @@ export function deliver(s: Shelves, now: number, caps: (shopItemKey: string) => 
   const runs = Math.floor((now - s.lastDelivery) / RESTOCK_EVERY_MS);
   if (runs <= 0) return s;
   const counts: Record<string, number> = {};
-  for (const [k, v] of Object.entries(s.counts)) counts[k] = Math.min(caps(k), v + runs * perDelivery(caps(k)));
+  for (const [k, v] of Object.entries(s.counts)) counts[k] = FINITE.test(k.split("::")[1] ?? "") ? v : Math.min(caps(k), v + runs * perDelivery(caps(k)));
   return { counts, lastDelivery: s.lastDelivery + runs * RESTOCK_EVERY_MS };
 }
 export const minutesToDelivery = (s: Shelves, now: number) => Math.max(1, Math.ceil((s.lastDelivery + RESTOCK_EVERY_MS - now) / 60_000));
@@ -44,7 +47,7 @@ export const minutesToDelivery = (s: Shelves, now: number) => Math.max(1, Math.c
 export function restockShop(s: Shelves, shop: string, items: Array<{ name: string; price: number; service?: boolean; use?: string }>): Shelves {
   const counts = { ...s.counts };
   for (const it of items) {
-    if (it.service) continue;
+    if (it.service || FINITE.test(it.name)) continue;
     const k = key(shop, it.name);
     const cap = capFor(it.price, isConsumable(it));
     counts[k] = Math.min(cap, (counts[k] ?? cap) + perDelivery(cap));
