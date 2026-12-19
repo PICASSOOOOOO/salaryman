@@ -26,7 +26,7 @@ const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.locat
 import { LobbyHud } from "./ui/LobbyHud";
 import { Suitcase } from "./ui/Suitcase";
 import type { RadarPoi } from "./ui/Radar";
-import { CORE, CORE_BLOCKS, CORE_Y1, LIFT_LOBBY, carExit } from "./data/core";
+import { CORE, CORE_BLOCKS, CORE_Y1, LIFT_LOBBY, carExit, coreBlock } from "./data/core";
 import { SimControls } from "./ui/SimControls";
 import { SimMenu } from "./ui/SimMenu";
 import { loadSimSettings, saveSimSettings, setLook, setPaintLevel, setQuality } from "./settings";
@@ -38,7 +38,7 @@ import { influenceOf } from "./data/influence";
 import { ambience } from "./audio/ambience";
 import { atCost, atMarket, macro, refreshLiveBtc } from "./data/pablo-corp";
 import { allRapport } from "./data/rapport";
-import { ARRIVAL, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan, type CarId } from "./data/transit";
+import { ARRIVAL, CARS, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan, type CarId } from "./data/transit";
 import { aboard, callElevator, cancelElevator, hasLive, liveCar, liveNow, loadElevators, myRiderId, stopsBetween } from "./data/elevators";
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
 import { BASEMENT_EXIT, BASEMENT_PLAN, isLowerBasement, unitRooms } from "./data/basements";
@@ -249,6 +249,21 @@ function sceneSnapshot(world: World): SceneSnapshot {
   };
 }
 
+/** Players inside a live elevator car whose doors stand open on this floor (user, Dec 19: the elevators are live), drawn
+ *  standing in the cabin with their name tags, two to a row from the doors back. */
+function cabinRiders(floorId: string) {
+  if (!hasLive()) return [];
+  const me = myRiderId(); const out: Array<{ id: string; x: number; y: number; kind: string; tag: string }> = [];
+  for (const car of CARS) {
+    const lc = liveCar(car);
+    if (!lc?.doorsOpen || lc.floorId !== floorId) continue;
+    const b = coreBlock(car); if (!b) continue;
+    aboard(car).filter((r) => r.id !== me).slice(0, 8).forEach((r, i) => {
+      out.push({ id: `cab-${car}-${r.id}`, x: b.side === "n" ? b.doorX - 1 - (i % 2) : b.doorX + 1 + (i % 2), y: b.doorY - 1 + Math.floor(i / 2), kind: r.look ?? "boy", tag: r.name });
+    });
+  }
+  return out;
+}
 function nearestWalkablePath(world: World, destination: LobbyPoint) {
   const player = world.entities.get(PLAYER_ID);
   if (!player) return [];
@@ -2802,7 +2817,7 @@ function SalarymanSimWorld() {
       closePanel();
       if (liftWaitRef.current) { flash(`${liftWaitRef.current.car} IS ALREADY ON ITS WAY`); return; }
       sfx.click();
-      void callElevator(from, to).then((call) => {
+      void callElevator(from, to, identity === "girl" ? "girl" : "boy").then((call) => {
         if (!call) { flash("NO ANSWER FROM THE ELEVATOR · TRY AGAIN"); return; }
         const skew = liveNow() - Date.now();
         const boardAt = call.board - skew, arriveAt = call.arrive - skew;
@@ -5470,7 +5485,7 @@ function SalarymanSimWorld() {
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
-          npcs={remotes.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride }))] : (snapshot?.npcs ?? [])}
+          npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride })), ...cab] : (snapshot?.npcs ?? []); })()}
           props={propFixtures}
           onZoomChange={setZoom}
           onTapToWalk={handleTapToWalk}

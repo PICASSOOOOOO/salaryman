@@ -10,7 +10,7 @@ export const CARS = ["E1", "E2", "E3", "E4", "E5", "E6"] as const;
 export type Car = (typeof CARS)[number];
 export const DWELL_MS = 4000;   // doors open at a stop
 export const TRAVEL_MS = 2500;  // between neighbouring floors
-export type Rider = { id: string; name: string };
+export type Rider = { id: string; name: string; look?: "boy" | "girl" };
 export type Stop = { floor: string; arrive: number; depart: number; on: Rider[]; off: Rider[] };
 type CarPlan = { stops: Stop[]; rest: string; restSince: number };
 const fl = (f: string) => Number.parseInt(f, 10) || 1;

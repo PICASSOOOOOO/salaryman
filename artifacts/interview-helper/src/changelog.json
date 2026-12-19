@@ -5387,5 +5387,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v68.3",
+    "date": "2026-12-19",
+    "commitHash": "986415fdb8e3f35609f239d499fd985a51e02ae5",
+    "changes": [
+      "Sim: NET orders charged the delivery fee and walked to you by a courier"
+    ]
   }
 ]

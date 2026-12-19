@@ -6,7 +6,7 @@
  */
 import type { CarId } from "./transit";
 
-export type Rider = { id: string; name: string };
+export type Rider = { id: string; name: string; look?: "boy" | "girl" };
 export type Stop = { floor: string; arrive: number; depart: number; on: Rider[]; off: Rider[] };
 export type CarPlan = { rest: string; restSince: number; stops: Stop[] };
 export const TRAVEL_MS = 2500;
@@ -31,9 +31,9 @@ const base = () => (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_UR
 export async function loadElevators(): Promise<boolean> {
   try { const r = await fetch(`${base()}api/sim/world/elevators`, { credentials: "include" }); if (!r.ok) return false; take(await r.json()); return true; } catch { return false; }
 }
-export async function callElevator(from: string, to: string): Promise<{ car: CarId; board: number; arrive: number } | null> {
+export async function callElevator(from: string, to: string, look: "boy" | "girl" = "boy"): Promise<{ car: CarId; board: number; arrive: number } | null> {
   try {
-    const r = await fetch(`${base()}api/sim/world/elevators/call`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ from, to }) });
+    const r = await fetch(`${base()}api/sim/world/elevators/call`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ from, to, look }) });
     if (!r.ok) return null;
     const j = await r.json();
     take(j);

@@ -659,7 +659,7 @@ router.get("/sim/world/elevators", async (req, res) => {
 const LIFT_CALLS = new Map<string, number[]>();
 router.post("/sim/world/elevators/call", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
-  const b = req.body as { from?: unknown; to?: unknown };
+  const b = req.body as { from?: unknown; to?: unknown; look?: unknown };
   const from = String(b.from ?? ""), to = String(b.to ?? "");
   if (!/^\d{2}$/.test(from) || !/^\d{2}$/.test(to) || from === to) { res.status(400).json({ error: "Bad floors" }); return; }
   const now = Date.now();
@@ -668,7 +668,7 @@ router.post("/sim/world/elevators/call", async (req, res) => {
   LIFT_CALLS.set(req.user.id, [...recent, now]);
   try {
     const me = await whoAmI(req.user.id);
-    const r = callCar(me.city, from, to, { id: `p${hashId(req.user.id)}`, name: me.name }, now);
+    const r = callCar(me.city, from, to, { id: `p${hashId(req.user.id)}`, name: me.name, look: b.look === "girl" ? "girl" : "boy" }, now);
     broadcast(me.city, { type: "elevators" });
     res.json({ ok: true, now, ...r, cars: carsView(me.city, now) });
   } catch (err) { console.error("[sim-world] call", err); res.status(500).json({ error: "Failed" }); }
