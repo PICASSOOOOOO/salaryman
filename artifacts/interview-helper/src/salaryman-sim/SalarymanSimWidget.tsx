@@ -5745,6 +5745,7 @@ function SalarymanSimWorld() {
           else if (a === "map") setTowerMap(true);
           else if (a === "jobs") setPanel({ type: "jobs", title: "CLASSIFIEDS" });
           else if (a === "prime") setDeskOpen(true);
+          else if (a === "secondhand") { refreshMarket(); setMarketOpen(true); }
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
