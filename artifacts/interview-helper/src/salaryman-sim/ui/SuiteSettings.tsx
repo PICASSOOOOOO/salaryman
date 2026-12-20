@@ -204,7 +204,7 @@ function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string
   const [pick, setPick] = useState<PlanId>("team");
   const [open, setOpen] = useState(false);
   const [staff, setStaff] = useState(4);
-  const [parking, setParking] = useState(false);
+  const [parking, setParking] = useState(true); // parking on by default (user, Dec 20: "Picasso still doesn't have a parking lot")
   const [pulled, setPulled] = useState<string | null>(null);
   const opts: PlanOptions = { staff, parking };
   const q = planQuote(slotId, pick, warehouse, opts);

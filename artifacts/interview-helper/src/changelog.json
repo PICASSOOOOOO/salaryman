@@ -5483,5 +5483,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v69.5",
+    "date": "2026-12-20",
+    "commitHash": "c2553023fa181364bb904924250a2fcdca5370e9",
+    "changes": [
+      "SALARYMAN: CLEAN picks letters by the shape of the light in each cell"
+    ]
   }
 ]
