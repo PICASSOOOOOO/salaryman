@@ -135,7 +135,7 @@ import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
 import { recordHaul } from "./data/haul-rank";
-import { CREW_AT, CREW_CHECK_MS, CREW_JOBS, CREW_TRIP, DISASTER_CREW, DISASTER_SIG, DISASTER_UNIT, crewOnShift, crewSig } from "./data/crews";
+import { CREW_AT, CREW_CHECK_MS, CREW_JOBS, CREW_TRIP, DISASTER_CREW, DISASTER_SIG, DISASTER_UNIT, SUPPLY_EVERY_MIN, SUPPLY_SIG, SUPPLY_UNIT, crewOnShift, crewSig, isVitalShop } from "./data/crews";
 import { TROLLEY_CAP, isTrolley, loadTrolley, saveTrolley, unloadFor } from "./data/trolley";
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, faultedPanels, cloggedFilters, AIR_DEBT, AIR_HOURS, AIR_TIP, AIR_XP, LIFT_DEBT, LIFT_HOURS, LIFT_TIP, LIFT_XP, FUSE_DEBT, FUSE_HOURS, FUSE_TIP, FUSE_XP, blownFuses, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
@@ -3800,7 +3800,7 @@ function SalarymanSimWorld() {
           setShelves((s) => restockShop(s, shop.name, tradeFor(shop.name).stock));
           void restockOnServer(shop.name);
           const me = w.entities.get(PLAYER_ID);
-          if (me && Math.abs(me.x - e.x) + Math.abs(me.y - e.y) <= 10) flash(`B1 DELIVERY · ${brandOf(shop.name).name} RESTOCKED`);
+          if (me && Math.abs(me.x - e.x) + Math.abs(me.y - e.y) <= 10) flash(`${e.lifeSig === SUPPLY_SIG ? "B4 VITAL SUPPLIES" : "B1 DELIVERY"} · ${brandOf(shop.name).name} RESTOCKED`);
         }
       }
       if (done.size > 400) done.clear();
@@ -3901,6 +3901,27 @@ function SalarymanSimWorld() {
     const again = window.setInterval(send, 120_000);
     return () => { window.clearTimeout(first); window.clearInterval(again); };
   }, [disasterHere, floorData, flash]);
+  // B4 Vital Supplies: every 20 minutes one of the store's people carries medicine, water and food to the vital counters
+  useEffect(() => {
+    let lastSlot = -1;
+    const t = window.setInterval(() => {
+      const w = worldRef.current, spots = lifeSpotsRef.current;
+      if (!w || !spots) return;
+      const now = new Date(), slot = now.getHours() * 60 + Math.floor(now.getMinutes() / SUPPLY_EVERY_MIN) * SUPPLY_EVERY_MIN;
+      if (slot === lastSlot || [...w.entities.values()].some((e) => e.lifeSig === SUPPLY_SIG)) return;
+      const stops = [...spots.shops].filter(([biz]) => isVitalShop(LOBBY_SHOP_NPCS.find((n) => n.businessId === biz)?.name ?? "")).map(([, at]) => at);
+      if (!stops.length) return;
+      const who = crewOnShift(ROSTER.filter((n) => n.unitId === SUPPLY_UNIT), Math.floor(slot / SUPPLY_EVERY_MIN));
+      if (!who || w.entities.has(lifeId(who.id))) return;
+      lastSlot = slot;
+      const start = spots.service ?? carExit("E1");
+      const e = createNpc(lifeId(who.id), who.name, "builder", start.x, start.y, [...stops, start]);
+      e.ride = crewTruck(who.id);
+      e.lifeSig = SUPPLY_SIG; e.leaveAtEnd = true; e.yields = true;
+      w.entities.set(e.id, e);
+    }, 30_000);
+    return () => window.clearInterval(t);
+  }, []);
   // basement crews (B5 power, B6 plumbing, B6 water & air) come up when broken things pile up, fix them and go back down
   useEffect(() => {
     const send = window.setInterval(() => {

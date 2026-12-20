@@ -21,3 +21,9 @@ export const crewOnShift = <T>(people: readonly T[], hour: number): T | null => 
 export const DISASTER_UNIT = "B3-disaster-response";
 export const DISASTER_CREW = 3;
 export const DISASTER_SIG = "crew:disaster";
+
+/** B4 Vital Supplies (Dec 20): medicine, water and food run up to the clinic, the pharmacy and the food counters, every 20 minutes. */
+export const SUPPLY_UNIT = "B4-vital-supplies-storage";
+export const SUPPLY_SIG = "courier:b4";
+export const SUPPLY_EVERY_MIN = 20;
+export const isVitalShop = (name: string) => /clinic|pharmacy|restaurant|cafe|common table/i.test(name);
