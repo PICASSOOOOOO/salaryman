@@ -75,6 +75,12 @@ export const LIFT_DEBT = 50;
 export const LIFT_TIP = 12;
 export const LIFT_XP = 10;
 export const LIFT_HOURS = 0.75;
+/** Engineering (Star Citizen's 4.5, Dec 20 notes): blown fuse boxes on the power riser's branch circuits. */
+export const FUSE_DEBT = 55;
+export const FUSE_TIP = 14;
+export const FUSE_XP = 12;
+export const FUSE_HOURS = 0.75;
+export const blownFuses = (care: number, detail: boolean) => Math.max(0, Math.round((1 - care) * 6)) + (detail ? 2 : 0);
 export const faultedPanels = (care: number, detail: boolean) => Math.max(0, Math.round((1 - care) * 5)) + (detail ? 2 : 0);
 
 /**

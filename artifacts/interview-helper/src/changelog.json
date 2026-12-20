@@ -5419,5 +5419,13 @@
     "changes": [
       "SALARYMAN: hand trolley carries 4 dock crates"
     ]
+  },
+  {
+    "version": "v68.7",
+    "date": "2026-12-20",
+    "commitHash": "7db1e66eaff1d7eb0f6746f988fbf53068603672",
+    "changes": [
+      "SALARYMAN: hauling ranks"
+    ]
   }
 ]

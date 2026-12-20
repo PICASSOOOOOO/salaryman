@@ -1048,6 +1048,13 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     for (let i = 0; i < 6; i++) { const slat = box(0.62, 0.05, 0.04, mat(clog ? 0x4a3a28 : 0xd8dcd8)); slat.position.set(0, 0.45 + i * 0.14, 0.26); g.add(slat); }
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), clog ? mat(0x300000, 0xff3030, 2.2) : mat(0x003010, 0x35ff6a, 1.8)); lamp.position.set(0.28, 1.38, 0.26); g.add(lamp);
     const duct = box(0.4, 0.5, 0.4, mat(0x5a6068)); duct.position.set(0, 1.75, 0); g.add(duct);
+  } else if (k === "fusebox-blown" || k === "fusebox-ok") {
+    // a gray fuse box on the wall: a hinged door, a row of fuses, a lamp (red and smoking when blown, green once fixed)
+    const blown = k === "fusebox-blown";
+    const cab = box(0.6, 0.8, 0.18, mat(0x6a7078)); cab.position.set(0, 1.2, -0.38); g.add(cab);
+    for (let i = 0; i < 4; i++) { const f = box(0.08, 0.16, 0.05, blown && i === 1 ? mat(0x201010) : mat(0xc8b070, 0xffd27a, 0.3)); f.position.set(-0.2 + i * 0.13, 1.18, -0.28); g.add(f); }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), blown ? mat(0x300000, 0xff3030, 2.2) : mat(0x003010, 0x35ff6a, 1.8)); lamp.position.set(0.22, 1.5, -0.28); g.add(lamp);
+    if (blown) { const scorch = box(0.3, 0.2, 0.02, mat(0x0a0806)); scorch.position.set(-0.05, 1.42, -0.285); g.add(scorch); }
   } else if (k === "liftpanel-dead" || k === "liftpanel-ok") {
     // an elevator call panel on a brass post: up and down buttons and a fault lamp (red when faulted, green once reset)
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.2, 8), mat(0x8a6a2a)); post.position.y = 0.6; g.add(post);
