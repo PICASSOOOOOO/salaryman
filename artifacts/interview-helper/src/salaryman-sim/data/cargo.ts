@@ -13,6 +13,7 @@ import { isApe, isCart, type Scooter } from "./vehicles";
 const BY_KIND: Record<ItemKind, number> = { drink: 1, food: 1, medicine: 0.2, tool: 2, tech: 1, book: 1, bag: 2, valuable: 0.5, trash: 0.5, other: 1 };
 const SPECIAL: Array<[RegExp, number]> = [
   [/^crate for/i, 10],
+  [/^hand trolley/i, 6],
   [/crowbar|pipe/i, 3],
   [/\bbat\b/i, 2],
   [/water bottle|clearline/i, 1],

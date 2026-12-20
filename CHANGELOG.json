@@ -5403,5 +5403,13 @@
     "changes": [
       "Sim: players riding a live elevator show in its open cabin"
     ]
+  },
+  {
+    "version": "v68.5",
+    "date": "2026-12-20",
+    "commitHash": "8f4c676236b9987c5e91b6b993a9fd10a0e2ccb3",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

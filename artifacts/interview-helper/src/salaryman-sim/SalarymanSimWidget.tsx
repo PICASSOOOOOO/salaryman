@@ -134,6 +134,7 @@ import { homeLine, patronById, patronWhere } from "./data/patrons";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
+import { TROLLEY_CAP, isTrolley, loadTrolley, saveTrolley, unloadFor } from "./data/trolley";
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, faultedPanels, cloggedFilters, AIR_DEBT, AIR_HOURS, AIR_TIP, AIR_XP, LIFT_DEBT, LIFT_HOURS, LIFT_TIP, LIFT_XP, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
 import { pullSave, pushSave } from "./data/cloud-save";
@@ -1852,6 +1853,19 @@ function SalarymanSimWorld() {
             if (target) {
               const shop = floorNpcs.find((n) => n.id === target.id);
               if (shop?.businessId.endsWith("pablo-corp-real-estate")) setPanel({ type: "realestate", title: "SHADOW SPACE" });
+              else if (shop && [pocketRef.current.primary, pocketRef.current.secondary].some(isTrolley) && loadTrolley().some((it) => crateBrand(it) === brandOf(shop.name).name)) {
+                // the hand trolley: every crate for this shop comes off at once
+                const brand = brandOf(shop.name).name;
+                const { left, n } = unloadFor(loadTrolley(), brand); saveTrolley(left);
+                setShelves((s) => restockShop(s, shop.name, tradeFor(shop.name).stock));
+                void restockOnServer(shop.name);
+                const day = dayOf(Date.now());
+                crewDeed(); setCare(careAt(day, addHours(day, n * HAUL_HOURS * (crewPostRef.current ? 2 : 1))));
+                setXp((x) => x + HAUL_XP * n); sfx.coin();
+                const note = creditWorkRef.current?.(HAUL_DEBT * n, `${n} CRATE${n === 1 ? "" : "S"} DELIVERED`);
+                if (note) flash(note);
+                else { setCashFiat((c) => c + HAUL_TIP * n); flash(`${n} CRATE${n === 1 ? "" : "S"} OFF THE TROLLEY · ${brand} RESTOCKED · +ƒ${HAUL_TIP * n} · ${left.length}/${TROLLEY_CAP} LEFT`); }
+              }
               else if (shop && (rideHereRef.current?.()?.sc.cargo ?? []).some((it) => crateBrand(it) === brandOf(shop.name).name)) {
                 // crates on the ride you came in on: every crate for this shop is handed over at once
                 const rh = rideHereRef.current!()!;
@@ -2070,6 +2084,16 @@ function SalarymanSimWorld() {
                 if (!shop) return;
                 rh.sc.cargo = [...cargo, crateFor(brandOf(shop.name).name)]; scootersRef.current[rh.item] = rh.sc; saveScooters(scootersRef.current);
                 sfx.click(); flash(`CRATE FOR ${brandOf(shop.name).name} LOADED · ${loadOf(rh.sc.cargo)}/${capacityOf(rh.sc)} UNITS`);
+                return;
+              }
+              if (isTrolley(pk.primary) || isTrolley(pk.secondary)) {
+                const stack = loadTrolley();
+                if (stack.length >= TROLLEY_CAP) { sfx.deny(); flash(`TROLLEY FULL · ${TROLLEY_CAP}/${TROLLEY_CAP} CRATES`); return; }
+                const shops = LOBBY_SHOP_NPCS.filter((n) => tradeFor(n.name).stock.length);
+                const shop = shops[Math.floor(Math.random() * shops.length)];
+                if (!shop) return;
+                const next = [...stack, crateFor(brandOf(shop.name).name)]; saveTrolley(next); sfx.click();
+                flash(`CRATE FOR ${brandOf(shop.name).name} ON THE TROLLEY · ${next.length}/${TROLLEY_CAP}`);
                 return;
               }
               if (crateBrand(pk.primary) || crateBrand(pk.secondary)) { sfx.deny(); flash("ONE CRATE AT A TIME"); return; }
@@ -5486,7 +5510,7 @@ function SalarymanSimWorld() {
           ownSign={ownSignAt}
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary) || ((isTrolley(pocketItems.primary) || isTrolley(pocketItems.secondary)) && loadTrolley().length)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride })), ...cab] : (snapshot?.npcs ?? []); })()}
           props={propFixtures}
           onZoomChange={setZoom}
