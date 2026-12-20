@@ -5467,5 +5467,13 @@
     "changes": [
       "SALARYMAN: B2 security patrols the upper floors"
     ]
+  },
+  {
+    "version": "v69.3",
+    "date": "2026-12-20",
+    "commitHash": "bcd07d8ea7889f4b21f82644be283bd7992abf8c",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

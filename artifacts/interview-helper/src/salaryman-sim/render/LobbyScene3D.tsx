@@ -31,6 +31,7 @@ const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
 const EXTRA = "HMW*&n";
 const GLYPHS = RAMP + EDGES + EXTRA;
 const gIx = (ch: string) => GLYPHS.indexOf(ch).toFixed(1);
+export const HIFI_CELL = 0.72; // CLEAN (high fidelity) draws finer letters: 5 px cells instead of 7
 export const CELL = 7; // css px per ASCII cell: big enough that every cell reads as a letter (4 px read as a dot screen, user Dec 17)
 // a deeper ceiling (user, Dec 16): room for proper store signs over the doors
 let WALL_H = 4; // set per floor when the scene mounts (lobby and Mezzanine are high, see floor-styles)
@@ -38,7 +39,7 @@ let WALL_H = 4; // set per floor when the scene mounts (lobby and Mezzanine are 
 const NEON = { magenta: 0xff2fd0, cyan: 0x16e6ff, amber: 0xffb347, green: 0x52ff8a };
 
 export function glyphAtlas(): THREE.CanvasTexture {
-  const size = 48;
+  const size = 64; // a sharper letter atlas for the finer, high-fidelity cells
   const c = document.createElement("canvas");
   c.width = size * GLYPHS.length;
   c.height = size;
@@ -171,8 +172,7 @@ export const asciiShader = {
         // like an ASCII sprite instead of melting into the textured ground. Four depth reads, floor cells only.
         float dn = max(max(d - ld(cuv + vec2(o.x, 0.0)), d - ld(cuv - vec2(o.x, 0.0))), max(d - ld(cuv + vec2(0.0, o.y)), d - ld(cuv - vec2(0.0, o.y))));
         sil = smoothstep(0.035, 0.11, dn / max(d, 0.001)) * step(d, far * 0.97);
-        if (clean > 0.5) gi = (t < 0.03 || sil > 0.5) ? 0.0 : (grain > 0.35 ? 5.0 : 1.0);
-        if (sil > 0.5) gi = clean > 0.5 ? 0.0 : 1.0;
+        if (sil > 0.5) gi = 1.0;
         col = c * mix(vec3(1.15, 1.16, 1.17), vec3(1.2, 1.14, 1.04), warmth * 0.5) + vec3(0.015, 0.012, 0.008) * warmth; // stale office light with a little warmth left (user, Dec 18: "offices aren't warm, they're stale; I want a mix")
         col *= 1.0 - sil * 0.6; // marks a shade lighter than the ground, not neon on black // warm (user, Dec 17: "the floor feels cold")
       } else {
@@ -193,9 +193,6 @@ export const asciiShader = {
         // leaves are sprigs and curls (, * % &), so a wall, a plant and a person read apart even in the same colour
         if (isWall > 0.5 && tt > 0.0) gi = tt < 0.42 ? ${gIx("=")} : tt < 0.6 ? ${gIx("#")} : tt < 0.8 ? ${gIx("H")} : ${gIx("M")};
         if (isLeaf > 0.5 && tt > 0.0) gi = tt < 0.4 ? ${gIx(",")} : tt < 0.58 ? ${gIx("*")} : tt < 0.76 ? ${gIx("%")} : ${gIx("&")};
-        // CLEAN (user, Dec 20): one short ramp of plain symbols, no mixed letters and digits, so shapes read as solid
-        if (clean > 0.5 && tt > 0.0 && isWall < 0.5 && isLeaf < 0.5) gi = tt < 0.3 ? ${gIx(".")} : tt < 0.42 ? ${gIx(":")} : tt < 0.54 ? ${gIx("-")} : tt < 0.64 ? ${gIx("=")} : tt < 0.74 ? ${gIx("+")} : tt < 0.84 ? ${gIx("*")} : tt < 0.92 ? ${gIx("#")} : tt < 0.97 ? ${gIx("%")} : ${gIx("@")};
-        if (clean > 0.5 && isWall > 0.5 && tt > 0.0) gi = tt < 0.6 ? ${gIx("=")} : ${gIx("#")};
         col = c * (2.1 + rim * 0.9) + 0.03;
       }
       vec2 f = fract(px / cell);
@@ -216,11 +213,11 @@ export const asciiShader = {
       }
       // 3) glints: the brightest points (chrome, glass, lamps) catch the light now and then with a star
       float hb = hsh(id + floor(time * 2.5));
-      bool glint = clean < 0.5 && detail > 0.5 && isFloor < 0.5 && l > 0.55 && hb > 0.985;
+      bool glint = detail > 0.5 && isFloor < 0.5 && l > 0.55 && hb > 0.985;
       if (glint) { gi = nRamp - 1.0; col = mix(col, vec3(1.0, 0.96, 0.85), 0.6); }
       // 4) dust in the light: a few slow motes drift through bright pools on the floor
       float mote = 0.0;
-      if (clean < 0.5 && detail > 0.5 && isFloor > 0.5) {
+      if (detail > 0.5 && isFloor > 0.5) {
         vec2 drift = id + vec2(time * 0.7, -time * 0.45);
         float hm = hsh(floor(drift));
         mote = step(0.992, hm) * smoothstep(0.25, 0.6, l);
@@ -228,7 +225,7 @@ export const asciiShader = {
       }
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
       // 5) letters cast a small shadow down and to the right, so they read as raised type, not a flat print
-      float ms = (detail > 0.01 && clean < 0.5) ? texture2D(tGlyph, vec2((gi + clamp(f.x - 0.11, 0.0, 1.0)) / nGlyph, clamp(f.y + 0.11, 0.0, 1.0))).r : 0.0;
+      float ms = detail > 0.01 ? texture2D(tGlyph, vec2((gi + clamp(f.x - 0.11, 0.0, 1.0)) / nGlyph, clamp(f.y + 0.11, 0.0, 1.0))).r : 0.0;
       // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
       vec3 wash = isFloor > 0.5 ? c * mix(vec3(0.76, 0.75, 0.73), vec3(0.8, 0.72, 0.6), warmth) : c * (paint + 0.22); // the floor sits back, things standing up come forward
       // glow: bright things (neon, screens, lamps, lit glyphs) spill soft light onto the cells around them
@@ -251,6 +248,13 @@ export const asciiShader = {
       // the backing light under the letters is smooth per pixel too, so floors read as light, not as blocks
       if (detail > 0.01) wash = mix(wash, isFloor > 0.5 ? cp * mix(vec3(0.76, 0.75, 0.73), vec3(0.8, 0.72, 0.6), warmth) : cp * (paint + 0.22), detail);
       wash *= 1.0 - sil * 0.55;
+      // CLEAN = high fidelity, painted ASCII (user, Dec 20: "clean meaning high fidelity", "the painted ASCII look" of the
+      // game samples): finer letters (smaller cells, below) over the lit scene itself, so every surface reads as a
+      // painting made of type; letters carry the scene's colour pixel by pixel, a touch brighter than the paint under them
+      if (clean > 0.5) {
+        wash = mix(wash, cp * (isFloor > 0.5 ? 0.66 : 0.7), 0.75);
+        col = mix(col, max(col, cp * 1.35 + 0.02), 0.6);
+      }
       // 8) glitter, toned down (user, Dec 17: "looks crazy, Matrix; less Matrix, more like the videos I sent"):
       //    letters keep the scene's own colour, as in the @ansenjeo game. Only the bright highlights on things
       //    standing up get a faint pearly shimmer, and now and then one catches the light in its own colour.
@@ -270,7 +274,7 @@ export const asciiShader = {
         }
         float pedge = clamp(pa * 0.5, 0.0, 1.0);
         col += vec3(1.0, 0.86, 0.62) * pedge * 0.32;
-        if (pedge > 0.0) gi = clean > 0.5 ? max(gi, ${gIx("#")}) : max(gi, nRamp - 3.0);
+        if (pedge > 0.0) gi = max(gi, nRamp - 3.0);
       }
       if (isFloor < 0.5 && clean < 0.5) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
@@ -2330,7 +2334,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       shader.uniforms.paint.value = getPaintMix();
       // AUTO trims the extra detail as it steps the scene down, so action stays smooth on any device
       shader.uniforms.detail.value = getQuality().q === "low" ? 0 : getQuality().q === "medium" ? 0.6 : getQuality().q === "high" ? 1 : qScale >= 0.44 ? 1 : qScale >= 0.34 ? 0.6 : 0;
-      shader.uniforms.cell.value = CELL * pr * cellZoom;
+      shader.uniforms.cell.value = CELL * pr * cellZoom * (getLook().clean ? HIFI_CELL : 1);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
@@ -2558,7 +2562,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       zoomS += (Math.max(0.3, p.zoom) - zoomS) * (1 - Math.exp(-dt * 8));
       // the letters belong to the world (user, Dec 18, the @ansenjeo clip): zoom in and they grow into readable type,
       // zoom out and they shrink into fine texture; held between 0.8x and 2.2x of the base cell
-      { const want = Math.min(2.2, Math.max(0.65, zoomS)); if (Math.abs(want - cellZoom) > 0.01) { cellZoom = want; shader.uniforms.cell.value = CELL * renderer.getPixelRatio() * cellZoom; } }
+      { const want = Math.min(2.2, Math.max(0.65, zoomS)); if (Math.abs(want - cellZoom) > 0.01) { cellZoom = want; } }
+      { const cv = CELL * renderer.getPixelRatio() * cellZoom * (getLook().clean ? HIFI_CELL : 1); if (Math.abs(shader.uniforms.cell.value - cv) > 0.01) shader.uniforms.cell.value = cv; }
       const dist = (10.5 * Math.pow(portrait, 0.85)) / zoomS;
       const back = dist * 0.5; // high 3/4 angle, Zelda-style
       {
