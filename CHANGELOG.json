@@ -5475,5 +5475,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v69.4",
+    "date": "2026-12-20",
+    "commitHash": "9c1a613007baf6976e146728c139f2ef7a68db60",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

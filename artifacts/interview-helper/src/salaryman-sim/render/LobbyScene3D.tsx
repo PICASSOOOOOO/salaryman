@@ -28,7 +28,7 @@ import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
 const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
 // surface letters (AUTOPILOT 2, the world as true ASCII): walls are built of blocky letters, leaves of sprigs
-const EXTRA = "HMW*&n";
+const EXTRA = "HMW*&n_^\"'()<>[]"; // + shaped letters: CLEAN picks one whose shape matches the cell (Dec 20)
 const GLYPHS = RAMP + EDGES + EXTRA;
 const gIx = (ch: string) => GLYPHS.indexOf(ch).toFixed(1);
 export const HIFI_CELL = 0.72; // CLEAN (high fidelity) draws finer letters: 5 px cells instead of 7
@@ -38,6 +38,7 @@ let WALL_H = 4; // set per floor when the scene mounts (lobby and Mezzanine are 
 
 const NEON = { magenta: 0xff2fd0, cyan: 0x16e6ff, amber: 0xffb347, green: 0x52ff8a };
 
+export const GLYPH_SHAPE = Array.from({ length: GLYPHS.length }, () => new THREE.Vector4());
 export function glyphAtlas(): THREE.CanvasTexture {
   const size = 64; // a sharper letter atlas for the finer, high-fidelity cells
   const c = document.createElement("canvas");
@@ -51,6 +52,18 @@ export function glyphAtlas(): THREE.CanvasTexture {
   g.textAlign = "center";
   g.textBaseline = "middle";
   for (let i = 0; i < GLYPHS.length; i++) g.fillText(GLYPHS[i], i * size + size / 2, size / 2 + 2);
+  // shape vectors (CLEAN, Dec 20): how much of each quarter of the cell every letter covers, so the shader can pick
+  // the letter whose shape matches the light under it (a bright top half gets ^ or ", a bright left edge gets [ or ( )
+  const px = g.getImageData(0, 0, c.width, size).data;
+  let peak = 0;
+  for (let i = 0; i < GLYPHS.length; i++) {
+    const q = [0, 0, 0, 0];
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) q[(y < size / 2 ? 0 : 2) + (x < size / 2 ? 0 : 1)] += px[(y * c.width + i * size + x) * 4] / 255;
+    const n = (size * size) / 4;
+    GLYPH_SHAPE[i].set(q[0] / n, q[1] / n, q[2] / n, q[3] / n);
+    peak = Math.max(peak, (q[0] + q[1] + q[2] + q[3]) / (4 * n));
+  }
+  for (const v of GLYPH_SHAPE) v.multiplyScalar(1 / Math.max(peak, 0.01));
   const t = new THREE.CanvasTexture(c);
   t.minFilter = THREE.LinearFilter;
   t.magFilter = THREE.LinearFilter;
@@ -99,13 +112,14 @@ export const asciiShader = {
     bgBlank: { value: 0 },
     time: { value: 0 },
     warmth: { value: 1 }, // 1 = lamp-lit amber, 0 = daylight or neutral office light
+    gShape: { value: GLYPH_SHAPE },
     clean: { value: 1 }, // CLEAN look (user, Dec 20: "I want our game to be clean")
     detail: { value: 1 }, // 1 HIGH, 0.6 MEDIUM, 0 LOW: how much of the extra shading runs
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tScene; uniform sampler2D tGlyph; uniform sampler2D tDepth;
-    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank; uniform float time; uniform float detail; uniform float warmth; uniform float clean;
+    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank; uniform float time; uniform float detail; uniform float warmth; uniform float clean; uniform vec4 gShape[${GLYPHS.length}];
     varying vec2 vUv;
     float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vnoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -193,6 +207,22 @@ export const asciiShader = {
         // leaves are sprigs and curls (, * % &), so a wall, a plant and a person read apart even in the same colour
         if (isWall > 0.5 && tt > 0.0) gi = tt < 0.42 ? ${gIx("=")} : tt < 0.6 ? ${gIx("#")} : tt < 0.8 ? ${gIx("H")} : ${gIx("M")};
         if (isLeaf > 0.5 && tt > 0.0) gi = tt < 0.4 ? ${gIx(",")} : tt < 0.58 ? ${gIx("*")} : tt < 0.76 ? ${gIx("%")} : ${gIx("&")};
+        // CLEAN: letters by shape (Acerola's idea, done cheaply): read the light in the cell's four quarters and, where
+        // it changes inside the cell (an edge, a fold, a highlight), pick the letter whose shape matches it at the same
+        // density, so outlines and surfaces are drawn by the letters themselves. Flat cells keep their ramp letter.
+        if (clean > 0.5 && tt > 0.0 && isWall < 0.5 && isLeaf < 0.5) {
+          vec2 q = o * 0.25;
+          vec4 ql = vec4(dot(texture2D(tScene, cuv + vec2(-q.x, q.y)).rgb, vec3(0.299, 0.587, 0.114)), dot(texture2D(tScene, cuv + vec2(q.x, q.y)).rgb, vec3(0.299, 0.587, 0.114)),
+                         dot(texture2D(tScene, cuv + vec2(-q.x, -q.y)).rgb, vec3(0.299, 0.587, 0.114)), dot(texture2D(tScene, cuv + vec2(q.x, -q.y)).rgb, vec3(0.299, 0.587, 0.114)));
+          float qm = (ql.x + ql.y + ql.z + ql.w) * 0.25;
+          float spread = max(max(ql.x, ql.y), max(ql.z, ql.w)) - min(min(ql.x, ql.y), min(ql.z, ql.w));
+          if (spread > max(0.05, qm * 0.35)) {
+            vec4 want = clamp(tt * ql / max(qm, 0.01), 0.0, 1.2);
+            float best = 1e9; float bi = gi;
+            for (int i = 1; i < ${GLYPHS.length}; i++) { vec4 dv = gShape[i] - want; float e = dot(dv, dv); if (e < best) { best = e; bi = float(i); } }
+            gi = bi;
+          }
+        }
         col = c * (2.1 + rim * 0.9) + 0.03;
       }
       vec2 f = fract(px / cell);
