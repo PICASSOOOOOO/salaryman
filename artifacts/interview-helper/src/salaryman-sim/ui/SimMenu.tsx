@@ -297,6 +297,10 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
                   <button key={q} type="button" data-testid={`button-menu-quality-${q}`} className={btn} style={seg(settings.quality === q)} onClick={() => onChange({ ...settings, quality: q })}>{q.toUpperCase()}</button>
                 ))}
               </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button type="button" data-testid="button-menu-look-clean" className={btn} style={seg(settings.clean)} onClick={() => onChange({ ...settings, clean: true })}>CLEAN</button>
+                <button type="button" data-testid="button-menu-look-detailed" className={btn} style={seg(!settings.clean)} onClick={() => onChange({ ...settings, clean: false })}>DETAILED</button>
+              </div>
               <Slider label="BRIGHTNESS" value={(settings.brightness - 0.6) / 0.8} onChange={(v) => onChange({ ...settings, brightness: Math.round((0.6 + v * 0.8) * 100) / 100 })} testId="slider-brightness" />
               <button type="button" data-testid="button-menu-shadows" className={btn} style={seg(settings.shadows)} onClick={() => onChange({ ...settings, shadows: !settings.shadows })}><span>SHADOWS {settings.shadows ? "ON" : "OFF"}</span></button>
               <button type="button" data-testid="button-menu-fps" className={btn} style={seg(settings.fps)} onClick={() => onChange({ ...settings, fps: !settings.fps })}><span>FPS METER {settings.fps ? "ON" : "OFF"}</span></button>

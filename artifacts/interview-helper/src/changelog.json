@@ -5459,5 +5459,13 @@
     "changes": [
       "SALARYMAN: B4 Vital Supplies restocks the clinic, pharmacy and food counters"
     ]
+  },
+  {
+    "version": "v69.2",
+    "date": "2026-12-20",
+    "commitHash": "d3c1fcb5ef5e6879b3dca8e8ce1724f3f9bbe3f2",
+    "changes": [
+      "SALARYMAN: B2 security patrols the upper floors"
+    ]
   }
 ]

@@ -46,7 +46,7 @@ export function glyphAtlas(): THREE.CanvasTexture {
   g.fillStyle = "#000";
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = "#fff";
-  g.font = `900 ${Math.floor(size * 1.0)}px monospace`;
+  g.font = `800 ${Math.floor(size * 0.95)}px Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace`;
   g.textAlign = "center";
   g.textBaseline = "middle";
   for (let i = 0; i < GLYPHS.length; i++) g.fillText(GLYPHS[i], i * size + size / 2, size / 2 + 2);
@@ -98,12 +98,13 @@ export const asciiShader = {
     bgBlank: { value: 0 },
     time: { value: 0 },
     warmth: { value: 1 }, // 1 = lamp-lit amber, 0 = daylight or neutral office light
+    clean: { value: 1 }, // CLEAN look (user, Dec 20: "I want our game to be clean")
     detail: { value: 1 }, // 1 HIGH, 0.6 MEDIUM, 0 LOW: how much of the extra shading runs
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tScene; uniform sampler2D tGlyph; uniform sampler2D tDepth;
-    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank; uniform float time; uniform float detail; uniform float warmth;
+    uniform vec2 res; uniform float cell; uniform float nGlyph; uniform float nRamp; uniform float near; uniform float far; uniform float paint; uniform float bgBlank; uniform float time; uniform float detail; uniform float warmth; uniform float clean;
     varying vec2 vUv;
     float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vnoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -170,7 +171,8 @@ export const asciiShader = {
         // like an ASCII sprite instead of melting into the textured ground. Four depth reads, floor cells only.
         float dn = max(max(d - ld(cuv + vec2(o.x, 0.0)), d - ld(cuv - vec2(o.x, 0.0))), max(d - ld(cuv + vec2(0.0, o.y)), d - ld(cuv - vec2(0.0, o.y))));
         sil = smoothstep(0.035, 0.11, dn / max(d, 0.001)) * step(d, far * 0.97);
-        if (sil > 0.5) gi = 1.0;
+        if (clean > 0.5) gi = (t < 0.03 || sil > 0.5) ? 0.0 : (grain > 0.35 ? 5.0 : 1.0);
+        if (sil > 0.5) gi = clean > 0.5 ? 0.0 : 1.0;
         col = c * mix(vec3(1.15, 1.16, 1.17), vec3(1.2, 1.14, 1.04), warmth * 0.5) + vec3(0.015, 0.012, 0.008) * warmth; // stale office light with a little warmth left (user, Dec 18: "offices aren't warm, they're stale; I want a mix")
         col *= 1.0 - sil * 0.6; // marks a shade lighter than the ground, not neon on black // warm (user, Dec 17: "the floor feels cold")
       } else {
@@ -191,6 +193,9 @@ export const asciiShader = {
         // leaves are sprigs and curls (, * % &), so a wall, a plant and a person read apart even in the same colour
         if (isWall > 0.5 && tt > 0.0) gi = tt < 0.42 ? ${gIx("=")} : tt < 0.6 ? ${gIx("#")} : tt < 0.8 ? ${gIx("H")} : ${gIx("M")};
         if (isLeaf > 0.5 && tt > 0.0) gi = tt < 0.4 ? ${gIx(",")} : tt < 0.58 ? ${gIx("*")} : tt < 0.76 ? ${gIx("%")} : ${gIx("&")};
+        // CLEAN (user, Dec 20): one short ramp of plain symbols, no mixed letters and digits, so shapes read as solid
+        if (clean > 0.5 && tt > 0.0 && isWall < 0.5 && isLeaf < 0.5) gi = tt < 0.3 ? ${gIx(".")} : tt < 0.42 ? ${gIx(":")} : tt < 0.54 ? ${gIx("-")} : tt < 0.64 ? ${gIx("=")} : tt < 0.74 ? ${gIx("+")} : tt < 0.84 ? ${gIx("*")} : tt < 0.92 ? ${gIx("#")} : tt < 0.97 ? ${gIx("%")} : ${gIx("@")};
+        if (clean > 0.5 && isWall > 0.5 && tt > 0.0) gi = tt < 0.6 ? ${gIx("=")} : ${gIx("#")};
         col = c * (2.1 + rim * 0.9) + 0.03;
       }
       vec2 f = fract(px / cell);
@@ -211,11 +216,11 @@ export const asciiShader = {
       }
       // 3) glints: the brightest points (chrome, glass, lamps) catch the light now and then with a star
       float hb = hsh(id + floor(time * 2.5));
-      bool glint = detail > 0.5 && isFloor < 0.5 && l > 0.55 && hb > 0.985;
+      bool glint = clean < 0.5 && detail > 0.5 && isFloor < 0.5 && l > 0.55 && hb > 0.985;
       if (glint) { gi = nRamp - 1.0; col = mix(col, vec3(1.0, 0.96, 0.85), 0.6); }
       // 4) dust in the light: a few slow motes drift through bright pools on the floor
       float mote = 0.0;
-      if (detail > 0.5 && isFloor > 0.5) {
+      if (clean < 0.5 && detail > 0.5 && isFloor > 0.5) {
         vec2 drift = id + vec2(time * 0.7, -time * 0.45);
         float hm = hsh(floor(drift));
         mote = step(0.992, hm) * smoothstep(0.25, 0.6, l);
@@ -223,7 +228,7 @@ export const asciiShader = {
       }
       float m = texture2D(tGlyph, vec2((gi + f.x) / nGlyph, f.y)).r;
       // 5) letters cast a small shadow down and to the right, so they read as raised type, not a flat print
-      float ms = detail > 0.01 ? texture2D(tGlyph, vec2((gi + clamp(f.x - 0.11, 0.0, 1.0)) / nGlyph, clamp(f.y + 0.11, 0.0, 1.0))).r : 0.0;
+      float ms = (detail > 0.01 && clean < 0.5) ? texture2D(tGlyph, vec2((gi + clamp(f.x - 0.11, 0.0, 1.0)) / nGlyph, clamp(f.y + 0.11, 0.0, 1.0))).r : 0.0;
       // a faint wash of each cell's own colour behind the glyph keeps lit rooms readable without losing the ASCII look
       vec3 wash = isFloor > 0.5 ? c * mix(vec3(0.76, 0.75, 0.73), vec3(0.8, 0.72, 0.6), warmth) : c * (paint + 0.22); // the floor sits back, things standing up come forward
       // glow: bright things (neon, screens, lamps, lit glyphs) spill soft light onto the cells around them
@@ -265,9 +270,9 @@ export const asciiShader = {
         }
         float pedge = clamp(pa * 0.5, 0.0, 1.0);
         col += vec3(1.0, 0.86, 0.62) * pedge * 0.32;
-        if (pedge > 0.0) gi = max(gi, nRamp - 3.0);
+        if (pedge > 0.0) gi = clean > 0.5 ? max(gi, ${gIx("#")}) : max(gi, nRamp - 3.0);
       }
-      if (isFloor < 0.5) {
+      if (isFloor < 0.5 && clean < 0.5) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         float hi = smoothstep(0.55, 1.0, lum);
         float ph = hsh(id) * 6.2832 + time * 0.6;
@@ -2741,7 +2746,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         void roomPlanes;
       } else renderer.clippingPlanes = [];
-      { const lk = getLook(); renderer.toneMappingExposure = 1.6 * lk.brightness; if (keyLight.castShadow !== lk.shadows) keyLight.castShadow = lk.shadows; }
+      { const lk = getLook(); shader.uniforms.clean.value = lk.clean ? 1 : 0; renderer.toneMappingExposure = 1.6 * lk.brightness; if (keyLight.castShadow !== lk.shadows) keyLight.castShadow = lk.shadows; }
       renderer.render(scene, camera);
       renderer.clippingPlanes = [];
       renderer.setRenderTarget(null);

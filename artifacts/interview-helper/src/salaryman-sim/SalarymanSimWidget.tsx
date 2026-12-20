@@ -1294,7 +1294,7 @@ function SalarymanSimWorld() {
     return best;
   };
   const menuOpenRef = useRef(false);
-  const [simSettings, setSimSettings] = useState<SimSettings>(() => { const l = loadSimSettings(); setPaintLevel(l.paint); setQuality(l.quality); setLook({ brightness: l.brightness, shadows: l.shadows }); setMix(l.volume); return l; });
+  const [simSettings, setSimSettings] = useState<SimSettings>(() => { const l = loadSimSettings(); setPaintLevel(l.paint); setQuality(l.quality); setLook({ brightness: l.brightness, shadows: l.shadows, clean: l.clean }); setMix(l.volume); return l; });
   const toggleMenu = useCallback((open?: boolean) => {
     const next = open ?? !menuOpenRef.current;
     menuOpenRef.current = next;
@@ -1302,7 +1302,7 @@ function SalarymanSimWorld() {
     inputRef.current.clear();
     pathRef.current = [];
   }, []);
-  const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); setMix(next.volume); setLook({ brightness: next.brightness, shadows: next.shadows }); setPaintLevel(next.paint); setQuality(next.quality); if (!next.muted) sfx.click(); }, []);
+  const changeSettings = useCallback((next: SimSettings) => { setSimSettings(next); saveSimSettings(next); sfx.setMuted(next.muted); setMix(next.volume); setLook({ brightness: next.brightness, shadows: next.shadows, clean: next.clean }); setPaintLevel(next.paint); setQuality(next.quality); if (!next.muted) sfx.click(); }, []);
   // U (rebindable) mutes and unmutes the whole game (user, Dec 18)
   const settingsRef = useRef(simSettings);
   settingsRef.current = simSettings;
