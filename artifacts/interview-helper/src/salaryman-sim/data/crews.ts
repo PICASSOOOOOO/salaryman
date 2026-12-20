@@ -16,3 +16,8 @@ export const CREW_CHECK_MS = 90_000;
 export const crewSig = (key: string) => `crew:${key}`;
 /** Who of the department is sent this hour (the same person for every player). */
 export const crewOnShift = <T>(people: readonly T[], hour: number): T | null => (people.length ? people[hour % people.length] : null);
+
+/** B3 Disaster Response (Dec 20): while a disaster holds a floor, responders come out to it and work the floor. */
+export const DISASTER_UNIT = "B3-disaster-response";
+export const DISASTER_CREW = 3;
+export const DISASTER_SIG = "crew:disaster";

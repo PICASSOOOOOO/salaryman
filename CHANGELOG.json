@@ -5435,5 +5435,13 @@
     "changes": [
       "SALARYMAN: blown fuse boxes crew job; share air filters on the city server"
     ]
+  },
+  {
+    "version": "v68.9",
+    "date": "2026-12-20",
+    "commitHash": "ea7a1179347a42976a1c12d4dbe63af8822187b7",
+    "changes": [
+      "SALARYMAN: B5 and B6 basement crews come up to fix fuses, pipes and air filters"
+    ]
   }
 ]

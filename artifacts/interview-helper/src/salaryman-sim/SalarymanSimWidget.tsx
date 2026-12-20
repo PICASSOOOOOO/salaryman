@@ -135,7 +135,7 @@ import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
 import { recordHaul } from "./data/haul-rank";
-import { CREW_AT, CREW_CHECK_MS, CREW_JOBS, CREW_TRIP, crewOnShift, crewSig } from "./data/crews";
+import { CREW_AT, CREW_CHECK_MS, CREW_JOBS, CREW_TRIP, DISASTER_CREW, DISASTER_SIG, DISASTER_UNIT, crewOnShift, crewSig } from "./data/crews";
 import { TROLLEY_CAP, isTrolley, loadTrolley, saveTrolley, unloadFor } from "./data/trolley";
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, faultedPanels, cloggedFilters, AIR_DEBT, AIR_HOURS, AIR_TIP, AIR_XP, LIFT_DEBT, LIFT_HOURS, LIFT_TIP, LIFT_XP, FUSE_DEBT, FUSE_HOURS, FUSE_TIP, FUSE_XP, blownFuses, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
@@ -3877,6 +3877,30 @@ function SalarymanSimWorld() {
   }, [finishBuild, flash, crewUp, crewDone]);
   // leaving the floor with orders open: the crew finishes them while you are away
   useEffect(() => () => { for (const j of buildJobsRef.current) finishBuild(j); buildJobsRef.current = []; }, [floorId, finishBuild]);
+  // B3 Disaster Response: while a disaster holds this floor, responders come up the service elevator and work the floor
+  const disasterHere = power.disaster?.floorId === floorId ? power.disaster.startedAt : 0;
+  useEffect(() => {
+    if (!disasterHere) return;
+    const send = () => {
+      const w = worldRef.current;
+      const seats = floorData.restSeats ?? [];
+      if (!w || !seats.length || [...w.entities.values()].some((e) => e.lifeSig === DISASTER_SIG)) return;
+      const crew = ROSTER.filter((n) => n.unitId === DISASTER_UNIT);
+      const start = lifeSpotsRef.current?.service ?? carExit("E1");
+      for (let i = 0; i < Math.min(DISASTER_CREW, crew.length); i++) {
+        const who = crew[(new Date().getHours() + i) % crew.length];
+        if (w.entities.has(lifeId(who.id))) continue;
+        const stops = [0, 1, 2].map((k) => seats[(i * 7 + k * 11 + disasterHere) % seats.length]);
+        const e = createNpc(lifeId(who.id), who.name, "builder", start.x, start.y, [...stops, start]);
+        e.lifeSig = DISASTER_SIG; e.leaveAtEnd = true; e.yields = true;
+        w.entities.set(e.id, e);
+      }
+      flash("B3 DISASTER RESPONSE IS ON THE FLOOR");
+    };
+    const first = window.setTimeout(send, 4000);
+    const again = window.setInterval(send, 120_000);
+    return () => { window.clearTimeout(first); window.clearInterval(again); };
+  }, [disasterHere, floorData, flash]);
   // basement crews (B5 power, B6 plumbing, B6 water & air) come up when broken things pile up, fix them and go back down
   useEffect(() => {
     const send = window.setInterval(() => {

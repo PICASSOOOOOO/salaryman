@@ -154,6 +154,7 @@ export function lifeLine(sig: string, unitName: string, tired: boolean, now = ne
     const job = brk;
     if (job === "fuse") return pick(["B5 Power. Blown fuses on this floor, three of them. Somebody's running heaters again.", "Every fuse I swap is a circuit that stays lit.", late ? "Night call. Dark corridors make people nervous." : "Up from the generators. It's quieter up here."]);
     if (job === "pipe") return pick(["B6 Plumbing. Leaks don't fix themselves.", "Old pipes, new pressure. I'm up here more than I'd like.", "Mind the puddle. I've got it."]);
+    if (job === "disaster") return pick(["B3 Disaster Response. Stay back, we have it.", "Keep to the halls and away from the water.", late ? "Night shift is when it always happens." : "We train for this every week. Doesn't make it fun.", "Elevators stay down till we clear it. Use the stairs."]);
     if (job === "air") return pick(["B6 Water & Air. Filters clog fast with gas engines about.", "Clean air is a full-time job in a sealed tower.", "Breathe easy. That's the job."]);
   }
   if (kind === "sweeper") return pick(["B1 Trash. I come up when the floor gets messy. Bin it yourself next time and I sleep more.", "People drop it, I pick it up. Circle of life.", late ? "Night sweep. Fewer feet, cleaner floor." : "Lounges are the worst. Wrappers everywhere.", "Every can in a bin is a minute I get back."]);
