@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { freeInSuite, gearPlan, jobEnds, whereInSuite, refundOf, RETURN_FEE, type PlanOrder, PLANS, planById, planPieces, planQuote, suiteFrame, type PlanId, type PlanJob, type PlanOptions, type SuiteTemplate } from "../data/suite-plans";
+import { freeInSuite, gearPlan, jobEnds, whereInSuite, refundOf, RETURN_FEE, type PlanOrder, PLANS, planById, planPieces, planQuote, upgradeQuote, suiteFrame, type PlanId, type PlanJob, type PlanOptions, type SuiteTemplate } from "../data/suite-plans";
 import { AsciiFrame } from "./AsciiFrame";
 import type { SuiteCard } from "../data/shared-suites";
 import { catalogItem } from "../data/build";
@@ -43,7 +43,7 @@ export function SuiteSettings({ parkCode, onNewParkCode, onPrivacy, officeLock =
               <p className="pt-1 text-[10px] text-[#a8864f]">CHANGE YOUR MIND? PICK ANOTHER LAYOUT; WHAT IS UP GOES BACK TO THE WAREHOUSE.</p>
             </div>
           ) : null}
-          <PlanPicker slotId={slotId} warehouse={warehouse} onBuild={onBuild} onPullTeam={onPullTeam} />
+          <PlanPicker slotId={slotId} warehouse={warehouse} built={built} current={order?.slotId === slotId ? order.planId : undefined} onBuild={onBuild} onPullTeam={onPullTeam} />
           {order && (
             <button type="button" className={btn} style={dark} data-testid="button-return-layout" onClick={onReturn}>
               RETURN {planById(order.planId)?.name} · ƒ{refundOf(order).toLocaleString()} BACK
@@ -198,16 +198,19 @@ export function PlanPicture({ slotId, plan, opts, small }: { slotId: string; pla
 }
 
 /** FLOOR PLAN: a dropdown of the plans, a picture of the one picked, its price and time, and its questions. */
-function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string; warehouse: Partial<Record<string, number>>; onBuild: (p: PlanId, o: PlanOptions) => void; onPullTeam: () => Promise<{ count: number; org: string } | null> }) {
+function PlanPicker({ slotId, warehouse, built, current, onBuild, onPullTeam }: { slotId: string; warehouse: Partial<Record<string, number>>; built: ReadonlyArray<{ type: string; x: number; y: number }>; current?: PlanId; onBuild: (p: PlanId, o: PlanOptions) => void; onPullTeam: () => Promise<{ count: number; org: string } | null> }) {
   const amber = "#ffb347";
   const dark = { background: "#05060a", color: amber, border: "1px solid #6b5433" };
-  const [pick, setPick] = useState<PlanId>("team");
+  const [pick, setPick] = useState<PlanId>(current ?? "team");
   const [open, setOpen] = useState(false);
   const [staff, setStaff] = useState(4);
   const [parking, setParking] = useState(true); // parking on by default (user, Dec 20: "Picasso still doesn't have a parking lot")
   const [pulled, setPulled] = useState<string | null>(null);
   const opts: PlanOptions = { staff, parking };
   const q = planQuote(slotId, pick, warehouse, opts);
+  // piece by piece (user, Dec 20): with an office already standing, the price and time are only for what changes
+  const uq = built.length ? upgradeQuote(slotId, pick, built, warehouse, opts) : null;
+  const cost = (id: PlanId) => (built.length ? upgradeQuote(slotId, id, built, warehouse, opts) : planQuote(slotId, id, warehouse, opts));
   const plan = planById(pick)!;
   return (
     <div className="space-y-1.5">
@@ -219,7 +222,7 @@ function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string
           {PLANS.map((p) => (
             <button key={p.id} type="button" className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-[11px]" style={{ background: p.id === pick ? "#2a1d08" : "#05060a", color: amber }} data-testid={`option-plan-${p.id}`} onClick={() => { setPick(p.id); setOpen(false); }}>
               <span className="w-28 shrink-0"><PlanPicture slotId={slotId} plan={p.id} opts={opts} small /></span>
-              <span>{p.name}<span className="block text-[10px] text-[#a8864f]">ƒ{planQuote(slotId, p.id, warehouse, opts).total.toLocaleString()} · {planQuote(slotId, p.id, warehouse, opts).minutes} MIN</span></span>
+              <span>{p.name}<span className="block text-[10px] text-[#a8864f]">ƒ{cost(p.id).total.toLocaleString()} · {cost(p.id).minutes} MIN{p.id === current ? " · CURRENT" : ""}</span></span>
             </button>
           ))}
         </div>
@@ -244,10 +247,10 @@ function PlanPicker({ slotId, warehouse, onBuild, onPullTeam }: { slotId: string
         </button>
       )}
       <div className="flex items-center justify-between text-[11px] text-[#e8cfa0]">
-        <span>ƒ{q.total.toLocaleString()} · ABOUT {q.minutes} MIN · {q.pieces.length} PIECES</span>
+        <span data-testid="text-plan-cost">{uq ? `ƒ${uq.total.toLocaleString()} · ${uq.keep.length} STAY · ${uq.add.length} NEW${uq.removed.length ? ` · ${uq.removed.length} TO B1` : ""} · ABOUT ${uq.minutes} MIN` : `ƒ${q.total.toLocaleString()} · ABOUT ${q.minutes} MIN · ${q.pieces.length} PIECES`}</span>
         <span data-testid="text-plan-seats" className="text-[#9be38d]">SEATS {q.pieces.filter((p) => p.type === "desk").length} STAFF</span>
       </div>
-      <button type="button" className="block w-full px-2 py-1.5 text-center text-[11px] tracking-[0.15em]" style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-build-plan" onClick={() => onBuild(pick, opts)}>BUILD THIS PLAN</button>
+      <button type="button" className="block w-full px-2 py-1.5 text-center text-[11px] tracking-[0.15em]" style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-build-plan" onClick={() => onBuild(pick, opts)}>{uq ? (uq.add.length || uq.removed.length ? "UPGRADE · BUILD ONLY WHAT'S NEW" : "NOTHING TO CHANGE") : "BUILD THIS PLAN"}</button>
     </div>
   );
 }

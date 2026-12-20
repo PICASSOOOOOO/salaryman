@@ -119,7 +119,7 @@ import { hireOnShift, openDeskShift, deskShiftAt, DESK_SHIFTS, loadHires, saveHi
 import { HIRED } from "./data/hires";
 import { DEAD } from "./data/deeds";
 import { isWorking } from "./data/lives";
-import { PARKING_PLATE, loadJob, saveJob, loadTemplates, saveTemplates, planQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
+import { PARKING_PLATE, loadJob, saveJob, loadTemplates, saveTemplates, planQuote, upgradeQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
 import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
@@ -5142,30 +5142,34 @@ function SalarymanSimWorld() {
   const startPlan = useCallback((planId: PlanId, opts: PlanOptions = {}) => {
     const l = leaseRef.current; const world = worldRef.current;
     if (!l || !world) return;
-    const q = planQuote(l.slotId, planId, warehouseRef.current, opts);
+    // piece by piece (user, Dec 20): what already stands where the new plan wants it stays; only the rest is built
+    const q = upgradeQuote(l.slotId, planId, builtRef.current, warehouseRef.current, opts);
     const m = moneyRef.current;
-    if (m.cash + m.bank < q.total) { sfx.deny(); flash(`NOT ENOUGH ƒ · THE PLAN COSTS ƒ${q.total.toLocaleString()}`); return; }
-    // a layout can be changed any time (user, Dec 18): the old crates go, what stands goes back to the B1 warehouse
+    if (m.cash + m.bank < q.total) { sfx.deny(); flash(`NOT ENOUGH ƒ · THE CHANGES COST ƒ${q.total.toLocaleString()}`); return; }
     const old = planJobRef.current;
     if (old) for (const p of old.pieces) world.props.delete(`plan-crate-${p.x}-${p.y}`);
-    let wh = warehouseRef.current;
-    for (const p of builtRef.current) { world.props.delete(p.id); wh = shipIn(wh, p.type); }
-    for (const p of q.pieces) wh = takeOut(wh, p.type) ?? wh;
-    setWarehouse(wh);
-    setBuilt([]);
+    for (const p of q.removed) { const id = (p as { id?: string }).id; if (id) world.props.delete(id); }
+    setWarehouse(q.warehouse);
+    const keptIds = new Map(q.keep.map((k) => [k.built, k.plan] as const));
+    setBuilt((v) => v.filter((b) => !q.removed.includes(b)).map((b) => {
+      const pl = keptIds.get(b); if (!pl) return b;
+      const nb = { ...b, plate: pl.plate, priv: pl.priv, face: pl.face ?? b.face };
+      const prop = pieceToProp(nb); if (prop) world.props.set(prop.id, prop);
+      return nb;
+    }));
     // paid from savings first (a bank transfer), then cash (user, Dec 18)
     const fromBank = Math.min(m.bank, q.total);
     setBankFiat((v) => v - fromBank); setCashFiat((v) => v - (q.total - fromBank));
     const now = Date.now();
     setLease((x) => (x ? { ...x, planId } : x));
-    const order: PlanOrder = { slotId: l.slotId, planId, at: Date.now(), pieces: q.pieces, paidGoods: q.goods, fromStore: q.fromStore };
+    const order: PlanOrder = { slotId: l.slotId, planId, at: Date.now(), pieces: q.add, paidGoods: q.goods, fromStore: q.fromStore };
     saveOrder(order); setPlanOrder(order);
-    setPlanJob(q.pieces.length ? { slotId: l.slotId, planId, startedAt: now, endsAt: now + q.minutes * 60_000, pieces: q.pieces, done: 0 } : null);
+    setPlanJob(q.add.length ? { slotId: l.slotId, planId, startedAt: now, endsAt: now + q.minutes * 60_000, pieces: q.add, done: 0 } : null);
     sfx.coin();
-    flash(q.pieces.length ? `${planById(planId)?.name} ORDERED · PAID BY BANK TRANSFER · B1 CONSTRUCTION IS ON IT · ABOUT ${q.minutes} MIN` : "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE");
+    flash(q.add.length ? `${planById(planId)?.name} · ${q.keep.length} PIECES STAY · ${q.add.length} NEW${q.removed.length ? ` · ${q.removed.length} TO B1` : ""} · B1 CONSTRUCTION IS ON IT · ABOUT ${q.minutes} MIN` : planId === "bare" ? "SUITE CLEARED · EVERYTHING IS IN THE B1 WAREHOUSE" : "NOTHING TO CHANGE · YOUR OFFICE ALREADY MATCHES");
     // a layout with a front desk comes with the secretary (user, Dec 18): if this suite has no receptionist yet, one of the
     // out of work (or the first free hand) joins at their asking wage, paid by the hour on shift like any hire
-    if (q.pieces.some((p) => p.type === "desk") && planId !== "bare" && planId !== "lounge" && planId !== "showroom") {
+    if (q.keep.concat([]).length + q.add.length && [...q.add, ...q.keep.map((k) => k.plan)].some((p) => p.type === "desk") && planId !== "bare" && planId !== "lounge" && planId !== "showroom") {
       setHires((hs) => {
         const leg = openDeskShift(hs, l.slotId);
         if (leg === null || hs.length >= MAX_HIRES || accessRef.current.prime) return hs; // PRIME: the desk team fills itself

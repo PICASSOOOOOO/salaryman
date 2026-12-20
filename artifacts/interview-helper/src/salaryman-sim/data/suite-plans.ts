@@ -346,6 +346,38 @@ export function planQuote(slotId: string, planId: PlanId, warehouse: Partial<Rec
   return { pieces, goods, labor: hours * CREW_HOURLY, hours, minutes: planId === "bare" ? 1 : buildMinutes(pieces.length), total: goods + hours * CREW_HOURLY, fromStore };
 }
 
+/** Piece by piece (user, Dec 20: "we need to be able to enhance our offices piece by piece"): changing to a plan keeps
+ *  every piece already standing where the plan wants it (a desk with a terminal still counts as the plan's desk, and
+ *  takes the plan's door plate), keeps gear that is in nobody's way, sends only walls and doors the plan drops and
+ *  anything on a tile the plan needs back to the warehouse, and builds and charges only what is new. */
+export const sameSpot = (plan: { type: string }, built: { type: string }) => plan.type === built.type || (plan.type === "desk" && /^desk/.test(built.type));
+export function upgradeQuote(slotId: string, planId: PlanId, built: ReadonlyArray<{ id?: string; type: string; x: number; y: number }>, warehouse: Partial<Record<string, number>>, opts: PlanOptions = {}) {
+  const want = planPieces(slotId, planId, opts);
+  const keep: Array<{ built: typeof built[number]; plan: PlannedPiece }> = [];
+  const add: PlannedPiece[] = [];
+  const used = new Set<number>();
+  for (const p of want) {
+    const i = built.findIndex((b, k) => !used.has(k) && b.x === p.x && b.y === p.y && sameSpot(p, b));
+    if (i >= 0) { used.add(i); keep.push({ built: built[i], plan: p }); } else add.push(p);
+  }
+  const needed = new Set(add.map((p) => `${p.x},${p.y}`));
+  const removed = built.filter((b, k) => !used.has(k) && (b.type === "wall" || b.type === "wallv" || b.type === "door" || b.type === "doorv" || needed.has(`${b.x},${b.y}`)));
+  const stays = built.filter((b, k) => !used.has(k) && !removed.includes(b));
+  const wh: Partial<Record<string, number>> = { ...warehouse };
+  for (const b of removed) wh[b.type] = (wh[b.type] ?? 0) + 1;
+  const left = { ...wh };
+  let goods = 0;
+  for (const p of add) {
+    if (p.type === "chair" || p.type === "atm" || p.type === "vending" || p.type === "payphone") continue;
+    if ((left[p.type] ?? 0) > 0) left[p.type] = (left[p.type] ?? 0) - 1;
+    else goods += catalogItem(p.type)?.priceFiat ?? 0;
+  }
+  const fromStore: Partial<Record<string, number>> = {};
+  for (const [t, n] of Object.entries(wh)) { const u = (n ?? 0) - (left[t] ?? 0); if (u > 0) fromStore[t] = u; }
+  const hours = add.length ? (planId === "bare" ? 1 : buildHours(add.length)) : 0;
+  return { keep, add, removed, stays, goods, labor: hours * CREW_HOURLY, hours, minutes: add.length ? buildMinutes(add.length) : 0, total: goods + hours * CREW_HOURLY, fromStore, warehouse: left };
+}
+
 /** A plan under construction: which suite, when it started and ends, and what goes up. */
 export type PlanJob = { slotId: string; planId: PlanId; startedAt: number; endsAt: number; pieces: PlannedPiece[]; done: number };
 /** The last layout ordered, kept so it can be returned (user, Dec 18: "layouts should have refunds for a fee; some layouts may not be liked"). */

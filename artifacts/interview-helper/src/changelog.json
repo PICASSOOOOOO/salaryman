@@ -5491,5 +5491,13 @@
     "changes": [
       "SALARYMAN: CLEAN picks letters by the shape of the light in each cell"
     ]
+  },
+  {
+    "version": "v69.6",
+    "date": "2026-12-20",
+    "commitHash": "da845e114db4cb96914f4d09824015747ce2f6e7",
+    "changes": [
+      "SALARYMAN: WITH PARKING on by default in FLOOR PLAN"
+    ]
   }
 ]
