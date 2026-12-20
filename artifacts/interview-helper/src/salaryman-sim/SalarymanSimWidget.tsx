@@ -134,6 +134,7 @@ import { homeLine, patronById, patronWhere } from "./data/patrons";
 import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
+import { recordHaul } from "./data/haul-rank";
 import { TROLLEY_CAP, isTrolley, loadTrolley, saveTrolley, unloadFor } from "./data/trolley";
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, faultedPanels, cloggedFilters, AIR_DEBT, AIR_HOURS, AIR_TIP, AIR_XP, LIFT_DEBT, LIFT_HOURS, LIFT_TIP, LIFT_XP, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
@@ -1862,9 +1863,10 @@ function SalarymanSimWorld() {
                 const day = dayOf(Date.now());
                 crewDeed(); setCare(careAt(day, addHours(day, n * HAUL_HOURS * (crewPostRef.current ? 2 : 1))));
                 setXp((x) => x + HAUL_XP * n); sfx.coin();
-                const note = creditWorkRef.current?.(HAUL_DEBT * n, `${n} CRATE${n === 1 ? "" : "S"} DELIVERED`);
+                const hr = recordHaul(n); if (hr.up) setTimeout(() => flash(`HAULING RANK · ${hr.up}`), 2500);
+                const note = creditWorkRef.current?.(Math.round(HAUL_DEBT * n * hr.mult), `${n} CRATE${n === 1 ? "" : "S"} DELIVERED`);
                 if (note) flash(note);
-                else { setCashFiat((c) => c + HAUL_TIP * n); flash(`${n} CRATE${n === 1 ? "" : "S"} OFF THE TROLLEY · ${brand} RESTOCKED · +ƒ${HAUL_TIP * n} · ${left.length}/${TROLLEY_CAP} LEFT`); }
+                else { setCashFiat((c) => c + Math.round(HAUL_TIP * n * hr.mult)); flash(`${n} CRATE${n === 1 ? "" : "S"} OFF THE TROLLEY · ${brand} RESTOCKED · +ƒ${HAUL_TIP * n} · ${left.length}/${TROLLEY_CAP} LEFT`); }
               }
               else if (shop && (rideHereRef.current?.()?.sc.cargo ?? []).some((it) => crateBrand(it) === brandOf(shop.name).name)) {
                 // crates on the ride you came in on: every crate for this shop is handed over at once
@@ -1877,9 +1879,10 @@ function SalarymanSimWorld() {
                 const day = dayOf(Date.now());
                 crewDeed(); setCare(careAt(day, addHours(day, n * HAUL_HOURS * (crewPostRef.current ? 2 : 1))));
                 setXp((x) => x + HAUL_XP * n); sfx.coin();
-                const note = creditWorkRef.current?.(HAUL_DEBT * n, `${n} CRATE${n === 1 ? "" : "S"} DELIVERED`);
+                const hr = recordHaul(n); if (hr.up) setTimeout(() => flash(`HAULING RANK · ${hr.up}`), 2500);
+                const note = creditWorkRef.current?.(Math.round(HAUL_DEBT * n * hr.mult), `${n} CRATE${n === 1 ? "" : "S"} DELIVERED`);
                 if (note) flash(note);
-                else { setCashFiat((c) => c + HAUL_TIP * n); flash(`${n} CRATE${n === 1 ? "" : "S"} DELIVERED · ${brand} RESTOCKED · +ƒ${HAUL_TIP * n} · +${HAUL_XP * n} XP`); }
+                else { setCashFiat((c) => c + Math.round(HAUL_TIP * n * hr.mult)); flash(`${n} CRATE${n === 1 ? "" : "S"} DELIVERED · ${brand} RESTOCKED · +ƒ${HAUL_TIP * n} · +${HAUL_XP * n} XP`); }
               }
               else if (shop && [pocketRef.current.primary, pocketRef.current.secondary].some((it) => crateBrand(it) === brandOf(shop.name).name)) {
                 // the moving crew: the crate is handed over at its shop's counter and goes on the shelves
@@ -1891,9 +1894,10 @@ function SalarymanSimWorld() {
                 const day = dayOf(Date.now());
                 crewDeed(); setCare(careAt(day, addHours(day, HAUL_HOURS * (crewPostRef.current ? 2 : 1))));
                 setXp((x) => x + HAUL_XP); sfx.coin();
-                const note = creditWorkRef.current?.(HAUL_DEBT, "CRATE DELIVERED");
+                const hr = recordHaul(1); if (hr.up) setTimeout(() => flash(`HAULING RANK · ${hr.up}`), 2500);
+                const note = creditWorkRef.current?.(Math.round(HAUL_DEBT * hr.mult), "CRATE DELIVERED");
                 if (note) flash(note);
-                else { setCashFiat((c) => c + HAUL_TIP); flash(`CRATE DELIVERED · ${brandOf(shop.name).name} RESTOCKED · +ƒ${HAUL_TIP} · +${HAUL_XP} XP`); }
+                else { setCashFiat((c) => c + Math.round(HAUL_TIP * hr.mult)); flash(`CRATE DELIVERED · ${brandOf(shop.name).name} RESTOCKED · +ƒ${HAUL_TIP} · +${HAUL_XP} XP`); }
               }
               else if (shop && closure(feudsNow(new Date(), dayOf), shop.businessId, dayOf(Date.now()))) {
                 // NPCs against NPCs (user, Dec 19): a wrecked shop or a killed boss shuts it for the day, for everyone

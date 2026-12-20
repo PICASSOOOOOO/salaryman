@@ -1,3 +1,4 @@
+import { hauled, rankOf } from "../data/haul-rank";
 import { hoursToday, BULB_DEBT, CREW_RATE, LEAK_DEBT, PAINT_DEBT, HAUL_DEBT, LIFT_DEBT, SENTENCE_FROM_OFFENSE, loadDetail, onDetail, sentenceLeft } from "../data/labor";
 import { loadRecord } from "../data/pickpocket";
 import { keyFor, keyName } from "../data/keymap";
@@ -184,6 +185,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
               {row("SENTENCE LEFT", left > 0 ? `ƒ${left.toLocaleString()}` : "NONE", left > 0 ? "#ff8a6b" : "#82db93")}
               {row("ON A WORK DETAIL", working ? "YES" : "NO")}
               {d && row("WORKED OFF SO FAR", `ƒ${Math.round(d.paid).toLocaleString()}`)}
+              {row("HAULING RANK", `${rankOf(hauled()).name} · ${hauled()} CRATES${rankOf(hauled()).bonus ? ` · +${Math.round(rankOf(hauled()).bonus * 100)}% PAY` : ""}`)}
               {left > 0 && row("ELEVATOR PASS", "HELD BY SECURITY · STAIRS OPEN", "#ff8a6b")}
               <div className="pt-1 text-[10px] leading-relaxed tracking-[0.15em] text-[#a8864f]">
                 {left > 0 || working

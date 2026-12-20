@@ -5411,5 +5411,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v68.6",
+    "date": "2026-12-20",
+    "commitHash": "abc2a5c326d9666e65c4ab330f87ce720491adef",
+    "changes": [
+      "SALARYMAN: hand trolley carries 4 dock crates"
+    ]
   }
 ]
