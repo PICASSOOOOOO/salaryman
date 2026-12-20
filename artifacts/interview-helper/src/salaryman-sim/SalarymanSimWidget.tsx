@@ -135,6 +135,7 @@ import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
 import { recordHaul } from "./data/haul-rank";
+import { CREW_AT, CREW_CHECK_MS, CREW_JOBS, CREW_TRIP, crewOnShift, crewSig } from "./data/crews";
 import { TROLLEY_CAP, isTrolley, loadTrolley, saveTrolley, unloadFor } from "./data/trolley";
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, faultedPanels, cloggedFilters, AIR_DEBT, AIR_HOURS, AIR_TIP, AIR_XP, LIFT_DEBT, LIFT_HOURS, LIFT_TIP, LIFT_XP, FUSE_DEBT, FUSE_HOURS, FUSE_TIP, FUSE_XP, blownFuses, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
@@ -1687,7 +1688,7 @@ function SalarymanSimWorld() {
         if (!got || !alive) return;
         if (since === 0) {
           // first contact: the server's floor replaces the device copy (except what only this device has, sent below)
-          for (const [id, p] of [...world.props]) if (/^(litter-|lamp-|cash-|leak-|tag-|liftpanel-)/.test(id) && !got.items.some((i) => i.id === id) && !/^(lamp-dead|pipe-leak|wall-tag|liftpanel-dead)/.test(p.sprite ?? "")) world.props.delete(id);
+          for (const [id, p] of [...world.props]) if (/^(litter-|lamp-|cash-|leak-|tag-|liftpanel-|air-|fuse-)/.test(id) && !got.items.some((i) => i.id === id) && !/^(lamp-dead|pipe-leak|wall-tag|liftpanel-dead|airfilter-clogged|fusebox-blown)/.test(p.sprite ?? "")) world.props.delete(id);
         }
         // your own parked ride gone from the server without you riding it off: someone stole it
         {
@@ -3876,6 +3877,35 @@ function SalarymanSimWorld() {
   }, [finishBuild, flash, crewUp, crewDone]);
   // leaving the floor with orders open: the crew finishes them while you are away
   useEffect(() => () => { for (const j of buildJobsRef.current) finishBuild(j); buildJobsRef.current = []; }, [floorId, finishBuild]);
+  // basement crews (B5 power, B6 plumbing, B6 water & air) come up when broken things pile up, fix them and go back down
+  useEffect(() => {
+    const send = window.setInterval(() => {
+      const w = worldRef.current;
+      if (!w) return;
+      for (const job of CREW_JOBS) {
+        if ([...w.entities.values()].some((e) => e.lifeSig === crewSig(job.key))) continue;
+        const broken = [...w.props.values()].filter((p) => p.sprite === job.broken);
+        if (broken.length < CREW_AT) continue;
+        const who = crewOnShift(ROSTER.filter((n) => n.unitId === job.unit), new Date().getHours());
+        if (!who || w.entities.has(lifeId(who.id))) continue;
+        const start = lifeSpotsRef.current?.service ?? carExit("E1");
+        const route = sweepRoute(start, broken, CREW_TRIP);
+        const e = createNpc(lifeId(who.id), who.name, "builder", start.x, start.y, [...route, start]);
+        e.lifeSig = crewSig(job.key); e.leaveAtEnd = true; e.yields = true;
+        w.entities.set(e.id, e);
+      }
+    }, CREW_CHECK_MS);
+    const fix = window.setInterval(() => {
+      const w = worldRef.current;
+      if (!w) return;
+      for (const e of w.entities.values()) {
+        const job = CREW_JOBS.find((j) => e.lifeSig === crewSig(j.key));
+        if (!job) continue;
+        for (const p of w.props.values()) if (p.sprite === job.broken && Math.abs(p.x - e.x) + Math.abs(p.y - e.y) <= 1) { p.sprite = job.fixed; p.interaction = undefined; sfx.click(); }
+      }
+    }, 600);
+    return () => { window.clearInterval(send); window.clearInterval(fix); };
+  }, []);
   // the B1 trash crew comes up the service elevator when a floor gets messy, bins the litter and goes back down
   useEffect(() => {
     const send = window.setInterval(() => {

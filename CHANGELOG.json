@@ -5427,5 +5427,13 @@
     "changes": [
       "SALARYMAN: hauling ranks"
     ]
+  },
+  {
+    "version": "v68.8",
+    "date": "2026-12-20",
+    "commitHash": "debe1d184df9539de03df05944c71c9fe108b2fb",
+    "changes": [
+      "SALARYMAN: blown fuse boxes crew job; share air filters on the city server"
+    ]
   }
 ]

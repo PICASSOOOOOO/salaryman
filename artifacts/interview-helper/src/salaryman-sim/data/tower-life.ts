@@ -150,6 +150,12 @@ export function lifeLine(sig: string, unitName: string, tired: boolean, now = ne
   }
   if (kind === "visiting") return `Just visiting the ${sig.split(":")[1] ?? "neighbors"} family. They make better coffee than I do.`;
   if (kind === "home") return tired ? "Home. Off the clock, finally. Knock next time." : "This is my home. Off the clock, so keep it short.";
+  if (kind === "crew" && brk) {
+    const job = brk;
+    if (job === "fuse") return pick(["B5 Power. Blown fuses on this floor, three of them. Somebody's running heaters again.", "Every fuse I swap is a circuit that stays lit.", late ? "Night call. Dark corridors make people nervous." : "Up from the generators. It's quieter up here."]);
+    if (job === "pipe") return pick(["B6 Plumbing. Leaks don't fix themselves.", "Old pipes, new pressure. I'm up here more than I'd like.", "Mind the puddle. I've got it."]);
+    if (job === "air") return pick(["B6 Water & Air. Filters clog fast with gas engines about.", "Clean air is a full-time job in a sealed tower.", "Breathe easy. That's the job."]);
+  }
   if (kind === "sweeper") return pick(["B1 Trash. I come up when the floor gets messy. Bin it yourself next time and I sleep more.", "People drop it, I pick it up. Circle of life.", late ? "Night sweep. Fewer feet, cleaner floor." : "Lounges are the worst. Wrappers everywhere.", "Every can in a bin is a minute I get back."]);
   if (kind === "courier") return pick(["Stock up from the B1 dock. Hourly run, three shops. Mind the trolley.", morning ? "Morning trucks were heavy. Lot of water today." : "Last run's lighter. Shelves are holding up.", "Service elevator's slow again. Every single run.", "Crates up, empties down. That's the job."]);
   if (kind === "builder-crew") return pick(["B1 Construction. Mind the crates, they're heavier than they look.", "Couple more pieces and you're done.", "Measure twice, bolt once.", "Glass walls go up fast. Desks take longer.", late ? "Overtime. Somebody wanted this done tonight." : "Good space. It'll look sharp when we're through."]);
