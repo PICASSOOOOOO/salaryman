@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { collectorValue, lineOfUse, quartersRetired } from "../data/releases";
+import { tradeItem } from "../data/trades";
 import { isRideName, MARKET_FEE, type Listing } from "../data/market";
 import { weightOf } from "../data/cargo";
 
@@ -21,7 +23,7 @@ export function MarketPanel({ listings, sellable, available, onBuy, onList, onWi
   const shown = tab === "rides" ? open.filter((l) => l.kind === "ride" && !l.mine) : tab === "all" ? open.filter((l) => !l.mine) : [];
   const mine = (listings ?? []).filter((l) => l.mine);
   const toCollect = mine.filter((l) => l.status === "sold");
-  const ride = (l: Listing) => { try { const d = JSON.parse(l.data ?? "{}") as { cond?: number; charge?: number; mods?: string[] }; return `CONDITION ${Math.round(d.cond ?? 100)}% · CHARGE ${Math.round(d.charge ?? 100)}%${d.mods?.length ? ` · ${d.mods.length} ADD-ON${d.mods.length > 1 ? "S" : ""}` : ""}`; } catch { return ""; } };
+  const ride = (l: Listing) => { try { const d = JSON.parse(l.data ?? "{}") as { cond?: number; charge?: number; mods?: string[]; line?: string }; const yr = lineOfUse(d.line ? `ride:x:x:${d.line}` : undefined).year; const out = quartersRetired(d.line ? `ride:x:x:${d.line}` : undefined) > 0; return `MODEL YEAR ${yr}${out ? " · CLASSIC, NO LONGER MADE" : ""} · CONDITION ${Math.round(d.cond ?? 100)}% · CHARGE ${Math.round(d.charge ?? 100)}%${d.mods?.length ? ` · ${d.mods.length} ADD-ON${d.mods.length > 1 ? "S" : ""}` : ""}`; } catch { return ""; } };
   const sel = pick !== null ? sellable[pick] : null;
   const p = Math.floor(Number(price) || 0);
   return (
@@ -55,6 +57,7 @@ export function MarketPanel({ listings, sellable, available, onBuy, onList, onWi
           {sel && (
             <div className="space-y-1 border p-2" style={{ borderColor: "#3a2c18" }}>
               <div>{sel.name}{sel.detail ? <span className="text-[9px]" style={{ color: dim }}>{` · ${sel.detail}`}</span> : null}</div>
+              {(() => { const t = tradeItem(sel.name); if (!t?.use?.startsWith("ride:")) return null; const v = collectorValue(t.price, t.use); const out = quartersRetired(t.use) > 0; return <div className="text-[9px]" style={{ color: out ? "#82db93" : dim }}>{`MODEL YEAR ${lineOfUse(t.use).year} · ${out ? `CLASSIC · COLLECTORS PAY ABOUT ƒ${v.toLocaleString()}` : `STILL ON ORIGINAL PAINT'S FLOOR AT ƒ${t.price.toLocaleString()}`}`}</div>; })()}
               <div className="flex items-center gap-2">
                 <span className="text-[10px]">PRICE ƒ</span>
                 <input value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" placeholder="0" style={{ width: 90, background: "#05060a", color: amber, border: "1px solid #6b5433", fontSize: 11, padding: 4 }} data-testid="input-market-price" />

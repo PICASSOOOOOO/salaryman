@@ -1,3 +1,4 @@
+import { RIDE_LINES, onSale, quarterLabel, quarterOf } from "../data/releases";
 import { BASEMENT_PLAN } from "../data/basements";
 import type { DialogueReply } from "../data/dialogues";
 import { atCost, atMarket } from "../data/pablo-corp";
@@ -748,7 +749,8 @@ export function LobbyHud({
             <div className="space-y-2 text-xs" data-testid="panel-shop">
               <div>AVAILABLE ƒ{fmtFiat(cashFiat)} CASH · ƒ{fmtFiat(bankFiat)} DEBIT</div>
               {priceFactor !== undefined && priceFactor !== 1 && <div className="text-[10px] tracking-[0.2em]" style={{ color: priceFactor < 1 ? "#82db93" : "#ff9a5a" }}>{priceFactor < 1 ? `CITIZENS LIKE YOU · ${Math.round((1 - priceFactor) * 100)}% OFF` : `CITIZENS DO NOT TRUST YOU · +${Math.round((priceFactor - 1) * 100)}%`}</div>}
-              {tradeFor(panel.shop).stock.map((it) => {
+              {panel.shop === "Vehicles" && <div className="text-[10px] tracking-[0.2em]" style={{ color: "#a8864f" }}>{nextLineNote()}</div>}
+              {tradeFor(panel.shop).stock.filter((it) => onSale(it)).map((it) => {
                 const left = it.service ? null : shelfCount?.(panel.shop, it.name, it.price) ?? null;
                 return (
                   <InlineAction key={it.name} testId={`button-buy-${it.name.toLowerCase().replace(/\W+/g, "-")}`} onClick={() => onBuyShopItem?.(panel.shop, it.name)} disabled={left === 0}>
@@ -876,4 +878,11 @@ function StreetPanel() {
       </div>
     </div>
   );
+}
+
+/** ORIGINAL PAINT's floor: which classic line comes next (data/releases.ts). */
+function nextLineNote(): string {
+  const q = quarterOf();
+  const next = RIDE_LINES.find((l) => l.from > q);
+  return next ? `NEW LINES EVERY QUARTER · NEXT: ${next.label} (${next.year}) IN ${quarterLabel(next.from)} · OLDER LINES ONLY ON SECONDHAND` : "THE LAST CLASSIC LINE IS ON THE FLOOR · OLDER LINES ONLY ON SECONDHAND";
 }

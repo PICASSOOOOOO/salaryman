@@ -164,6 +164,7 @@ import type { Entity, PlayerCharacter, SimProp, World } from "./engine/types";
 import { BLACK_MARKET_TERMINAL, modelBySprite, modelOf, type TermApp, type TermModel } from "./data/terminals";
 import { TerminalScreen } from "./ui/TerminalScreen";
 import { DELIVERY_FEE } from "./data/net-sites";
+import { onSale } from "./data/releases";
 import { ArcadeGame } from "./ui/ArcadeGame";
 import { privateRooms, type Rect } from "./data/privacy";
 import { BUST_FINE, DEALER_LINES, DEALER_MIN_YAKUZA, dealerAt, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
@@ -2242,7 +2243,7 @@ function SalarymanSimWorld() {
                     if (ok === false) { sfx.deny(); flash("GONE · SOMEONE GOT THERE FIRST"); return; }
                     const stock = tradeFor("Vehicles").stock;
                     const use = `ride:${look.paint}${look.ape ? (look.engine === "gas" ? ":apegas" : ":ape") : look.cart ? ":cart" : look.engine === "gas" ? ":gas" : ""}`;
-                    const name = stock.find((x) => x.use === use)?.name ?? (look.ape ? "CARGO TRUCK" : look.cart ? "GOLF CART" : "150");
+                    const name = stock.find((x) => x.use === use)?.name ?? (look.ape ? "ACE" : look.cart ? "GOLF CART" : "150");
                     scootersRef.current[name] = { paint: look.paint, engine: look.engine, mods: look.mods, cond: 70, charge: 40, ...(look.cart ? { body: "cart" as const } : look.ape ? { body: "ape" as const } : {}) };
                     saveScooters(scootersRef.current);
                     const pk = pocketRef.current;
@@ -3904,7 +3905,7 @@ function SalarymanSimWorld() {
   // you move at a bit over twice your walking speed; the scene draws the scooter under you, banked into each turn
   const [riding, setRiding] = useState<{ item: string; use: string; look: string } | null>(null);
   const ridingRef = useRef(riding); ridingRef.current = riding;
-  // passengers (user, Dec 19: "people can ride up to 4"; the CARGO TRUCK: 3 in the back, 2 kids on the sides of the front):
+  // passengers (user, Dec 19: "people can ride up to 4"; the ACE: 3 in the back, 2 kids on the sides of the front):
   // while riding, T (or a tap) on someone offers them a lift; they hop on and get off where you stop, with a small tip
   const [riders, setRiders] = useState<Array<Passenger & { e: Entity; at: number }>>([]);
   const ridersRef = useRef(riders); ridersRef.current = riders;
@@ -4281,6 +4282,7 @@ function SalarymanSimWorld() {
     if (atWar(standingRef.current.citizens)) { sfx.deny(); flash("WE DO NOT SERVE YOU HERE · VIOLENT COMPETITORS"); return; }
     const it = tradeFor(shopName).stock.find((s) => s.name === itemName);
     if (!it) return;
+    if (!onSale(it)) { sfx.deny(); flash(`${it.name} · NO LONGER MADE · LOOK ON SECONDHAND`); return; }
     // goods come off the shelf (services never run out)
     const soldOut = (mins?: number) => { sfx.deny(); if (FINITE.test(it.name)) { flash(`SOLD OUT · NO MORE ${it.name} COME TO THIS CITY · LOOK ON SECONDHAND (TERMINAL LINK)`); return; } const onFloor = [...(worldRef.current?.entities.values() ?? [])].some((e) => e.lifeSig?.startsWith("courier")); flash(onFloor ? "SOLD OUT · A B1 COURIER IS ON THE FLOOR WITH STOCK" : `SOLD OUT · NEXT DELIVERY FROM THE B1 DOCK IN ${mins ?? minutesToDelivery(shelvesRef.current, Date.now())} MIN`); };
     const shelfKey = `${shopName}::${it.name}`;

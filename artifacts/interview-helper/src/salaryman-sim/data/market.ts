@@ -19,7 +19,7 @@ export async function loadMarket(): Promise<Listing[] | null> {
 }
 export const listItem = (item: string, price: number, note: string, ride?: string) => post("market", { item, price, note, kind: ride ? "ride" : "item", data: ride });
 export const marketStep = (id: number, step: "buy" | "withdraw" | "collect") => post(`market/${id}/${step}`, {});
-export const isRideName = (name: string) => /^(150 |GOLF CART|CARGO TRUCK|RIVIERA)/.test(name);
+export const isRideName = (name: string) => /^(\d{2,3} |GOLF CART|CARGO TRUCK|ACE |VM |VBA |GS |RIVIERA)/.test(name);
 /** A name nobody in your hands or case already uses: a second 150 ROSSO becomes 150 ROSSO #2. */
 export function freeName(name: string, taken: readonly string[]): string {
   const root = name.replace(/ #\d+$/, "");

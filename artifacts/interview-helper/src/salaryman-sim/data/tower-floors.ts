@@ -1,3 +1,4 @@
+import { onSale } from "./releases";
 import type { FloorData, SimProp } from "../engine/types";
 import { OFFICE, officeDoorId, officeOwnerId } from "./access";
 import { SHADOW_TOWER } from "./shadow-tower";
@@ -398,8 +399,9 @@ export function floorModelProps(u: UnitGeom, id: string, name: string): SimProp[
  * aisle, the gas 150s up front by the glass and the electrics behind, each with its plate. Floor models: not rideable.
  */
 function scooterShowroom(u: UnitGeom, id: string): SimProp[] {
-  const rides = tradeFor("Vehicles").stock.filter((s) => s.use?.startsWith("ride:"));
-  const gas = rides.filter((r) => r.use!.endsWith(":gas") && !r.use!.endsWith(":apegas")), carts = rides.filter((r) => r.use!.endsWith(":cart")), elec = rides.filter((r) => !r.use!.endsWith(":gas") && !r.use!.endsWith(":cart"));
+  const rides = tradeFor("Vehicles").stock.filter((s) => s.use?.startsWith("ride:") && onSale(s));
+  const eng = (r: (typeof rides)[number]) => r.use!.split(":")[2] ?? "";
+  const gas = rides.filter((r) => eng(r) === "gas"), carts = rides.filter((r) => eng(r) === "cart"), elec = rides.filter((r) => eng(r) !== "gas" && eng(r) !== "cart");
   const [ix, iy] = inward(u);
   const hz = horizontalDoor(u);
   const at = (a: number, d: number): [number, number] => (hz ? [a, u.doorY + iy * d] : [u.doorX + ix * d, a]);

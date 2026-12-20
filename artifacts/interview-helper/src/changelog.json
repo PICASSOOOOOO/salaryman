@@ -5395,5 +5395,13 @@
     "changes": [
       "Sim: NET orders charged the delivery fee and walked to you by a courier"
     ]
+  },
+  {
+    "version": "v68.4",
+    "date": "2026-12-20",
+    "commitHash": "d87d68f6926f68a998321a0726210233b5f624ec",
+    "changes": [
+      "Sim: players riding a live elevator show in its open cabin"
+    ]
   }
 ]

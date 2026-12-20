@@ -589,7 +589,7 @@ const NAME = /^[\w &'.-]{1,48}$/;
 // food and drink come in big cases (user, Dec 17: consumables rarely run out): a delivery refills half the cap
 const perDelivery = (cap: number) => Math.max(RESTOCK_PER, Math.ceil(cap / 2));
 // vehicles are finite (user, Dec 19): a city gets its few of each model and no more; the rest trade second-hand
-const FINITE = /^(150 |GOLF CART|CARGO TRUCK)/;
+const FINITE = /^(\d{2,3} |GOLF CART|CARGO TRUCK|ACE |VM |VBA |GS )/;
 const stocked = (r: { count: number; cap: number; stockedAt: Date; item?: string }, now: number) => {
   if (r.item && FINITE.test(r.item)) return { count: r.count, stockedAt: r.stockedAt };
   const runs = Math.floor((now - r.stockedAt.getTime()) / RESTOCK_MS);

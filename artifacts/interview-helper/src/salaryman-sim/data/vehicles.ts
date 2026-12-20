@@ -15,7 +15,7 @@ export const PAINTS: Record<string, { name: string; hex: number }> = {
 };
 export const MODS: Record<string, string> = { rack: "CHROME RACK", screen: "WINDSCREEN", spare: "SPARE WHEEL", whitewall: "WHITEWALL TIRES" };
 
-export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[]; charge?: number; body?: "cart" | "ape"; cargo?: string[]; parts?: Partial<Record<PartId, number>> };
+export type Scooter = { paint: string; engine: Engine; cond: number; mods: string[]; charge?: number; body?: "cart" | "ape"; cargo?: string[]; parts?: Partial<Record<PartId, number>>; line?: string };
 
 /**
  * Parts (user, Dec 19: "these vehicles are built very well so degradation is rare; they have parts and pieces that are
@@ -67,8 +67,9 @@ const KEY = "salaryman.sim.scooters";
 const DRIVE_KEY = "salaryman.sim.driving";
 
 /** From the shop's `use` string: ride:<paint>[:gas]. */
-export function parseRide(use: string): { paint: string; engine: Engine; body?: "cart" | "ape" } {
-  const [, paint = "mint", eng] = use.split(":");
+export function parseRide(use: string): { paint: string; engine: Engine; body?: "cart" | "ape"; line?: string } {
+  const [, paint = "mint", eng, line] = use.split(":");
+  if (line) return { ...parseRide(`ride:${paint}:${eng}`), line };
   // golf carts (user, Dec 18: "original paint will also sell in game golf carts"): ride:<paint>:cart, always electric
   if (eng === "cart") return { paint, engine: "electric", body: "cart" };
   // the CARGO TRUCK (user, Dec 19): ride:<paint>:ape (electric) or ride:<paint>:apegas

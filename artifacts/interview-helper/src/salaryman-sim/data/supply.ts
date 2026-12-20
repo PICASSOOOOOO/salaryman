@@ -11,7 +11,7 @@ export const RESTOCK_PER_DELIVERY = 6;
 export const CONSUMABLE_CAP = 60;
 /** Office goods and valuables are big-ticket: fewer on the floor. */
 /** Vehicles are finite (user, Dec 19): three of each model to a city, never restocked; after that, SECONDHAND. */
-export const FINITE = /^(150 |GOLF CART|CARGO TRUCK)/;
+export const FINITE = /^(\d{2,3} |GOLF CART|CARGO TRUCK|ACE |VM |VBA |GS )/;
 export const VEHICLE_STOCK = 3;
 export const capFor = (price: number, consumable = false, name = "") => (FINITE.test(name) ? VEHICLE_STOCK : consumable ? CONSUMABLE_CAP : price >= 1000 ? 2 : price >= 200 ? 5 : SHELF_CAP);
 /** A delivery refills half the shelf (at least 6). */

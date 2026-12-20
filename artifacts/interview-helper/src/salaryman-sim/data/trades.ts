@@ -1,3 +1,4 @@
+import { RIDE_LINE_ITEMS } from "./releases";
 /**
  * What every shop in Shadow Tower says and sells (user, Dec 16: each shop is its own place, and the shelves are full).
  * Keyed by trade name (the business name in data/shadow-tower.ts). The brand (data/brands.ts) is what the sign says.
@@ -74,15 +75,17 @@ export const TRADES: Record<string, Trade> = {
     { name: "150 GIALLO", price: 48000, note: "GAS TWO-STROKE · YELLOW", use: "ride:giallo:gas" },
     { name: "150 AZZURRO", price: 48000, note: "GAS TWO-STROKE · BLUE", use: "ride:azzurro:gas" },
     // golf carts (user, Dec 18): electric, a canopy and a bench for two; working names, renamable
-    // the CARGO TRUCK (user, Dec 19; working name, the Ape being Piaggio's): carries 60 units, three in the back and two
+    // the ACE (user, Dec 19-20: the three-wheel cargo truck, named ACE by the user): carries 60 units, three in the back and two
     // kids on the sides of the front; electric or gas
-    { name: "CARGO TRUCK GIALLO", price: 22000, note: "ELECTRIC 3-WHEELER · 60 UNITS OF CARGO · 3 IN THE BACK, 2 KIDS UP FRONT", use: "ride:giallo:ape" },
-    { name: "CARGO TRUCK AZZURRO", price: 22000, note: "ELECTRIC 3-WHEELER · BLUE", use: "ride:azzurro:ape" },
-    { name: "CARGO TRUCK BIANCO GAS", price: 66000, note: "GAS 3-WHEELER · WHITE · FASTER · 3x ELECTRIC FOR THE EXHAUST", use: "ride:bianco:apegas" },
+    { name: "ACE GIALLO", price: 22000, note: "ELECTRIC 3-WHEELER · 60 UNITS OF CARGO · 3 IN THE BACK, 2 KIDS UP FRONT", use: "ride:giallo:ape" },
+    { name: "ACE AZZURRO", price: 22000, note: "ELECTRIC 3-WHEELER · BLUE", use: "ride:azzurro:ape" },
+    { name: "ACE BIANCO GAS", price: 66000, note: "GAS 3-WHEELER · WHITE · FASTER · 3x ELECTRIC FOR THE EXHAUST", use: "ride:bianco:apegas" },
     { name: "GOLF CART BIANCO", price: 28000, note: "ELECTRIC GOLF CART · WHITE · CANOPY, BENCH FOR TWO", use: "ride:bianco:cart" },
     { name: "GOLF CART GIALLO", price: 28000, note: "ELECTRIC GOLF CART · YELLOW", use: "ride:giallo:cart" },
     { name: "GOLF CART MINT", price: 28000, note: "ELECTRIC GOLF CART · MINT", use: "ride:mint:cart" },
     { name: "GOLF CART NERO", price: 30000, note: "ELECTRIC GOLF CART · MATTE BLACK", use: "ride:nero:cart" },
+    // the classic lines that follow on the release calendar (data/releases.ts): only this quarter's are on the floor
+    ...RIDE_LINE_ITEMS,
     svc("WORK A SHIFT IN THE GARAGE", 0, "MECHANIC · 4 HOURS · ƒ60 A JOB ON THE HOISTS · 7 AM TO 9 PM", "vjob"),
     svc("INSPECTION", 0, "FREE · EVERY PART'S CONDITION · THE SCOOTER IN YOUR HAND", "vcheck"),
     svc("FULL SERVICE", 50, "EVERY WORN PART · PRICED BY THE WEAR · 10% OFF", "vfix"),
@@ -145,6 +148,8 @@ export function tradeItem(name: string): TradeItem | undefined {
     const c = (name.split(" ")[2] ?? "MINT").toLowerCase();
     return { name, price: 0, note: "", use: `ride:${c === "e-classic" || !c ? "mint" : c}${name.startsWith("RIVIERA 150") ? ":gas" : ""}` };
   }
+  // the cargo truck was CARGO TRUCK until the user named it ACE (Dec 20)
+  if (name.startsWith("CARGO TRUCK ")) { const i = tradeItem(name.replace(/^CARGO TRUCK /, "ACE ")); return i ? { ...i, name } : undefined; }
   for (const t of Object.values(TRADES)) { const i = t.stock.find((s) => s.name === name && !s.service); if (i) return i; }
   return VEND_KING_STOCK.find((s) => s.name === name && s.use !== undefined && !s.use.startsWith("ship:")) ?? VEND_KING_STOCK.find((s) => s.name === name);
 }
