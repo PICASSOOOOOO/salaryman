@@ -5451,5 +5451,13 @@
     "changes": [
       "SALARYMAN: B3 Disaster Response comes out to a disaster floor"
     ]
+  },
+  {
+    "version": "v69.1",
+    "date": "2026-12-20",
+    "commitHash": "67325b9a78c3bee4493396bec7fdf65bd1ff8025",
+    "changes": [
+      "SALARYMAN: B4 Vital Supplies restocks the clinic, pharmacy and food counters"
+    ]
   }
 ]

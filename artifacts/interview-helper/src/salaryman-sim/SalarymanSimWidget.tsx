@@ -135,7 +135,7 @@ import { childLine, isLifeId, lifeId, lifeLine } from "./data/tower-life";
 import { CORNER_STORE, cornerKeeper, fateLine } from "./data/jobless-fates";
 import { REACH as PICK_REACH, REPORT_REACH, SEE_ODDS, SPEAKING_FOLDER, WITNESS_SIGHT, carried, fineFor, loadRecord, noticeOdds, saveRecord, takeOf, talkOdds, type Report } from "./data/pickpocket";
 import { recordHaul } from "./data/haul-rank";
-import { CREW_AT, CREW_CHECK_MS, CREW_JOBS, CREW_TRIP, DISASTER_CREW, DISASTER_SIG, DISASTER_UNIT, SUPPLY_EVERY_MIN, SUPPLY_SIG, SUPPLY_UNIT, crewOnShift, crewSig, isVitalShop } from "./data/crews";
+import { CREW_AT, CREW_CHECK_MS, CREW_JOBS, CREW_TRIP, DISASTER_CREW, DISASTER_SIG, DISASTER_UNIT, SUPPLY_EVERY_MIN, SUPPLY_SIG, SUPPLY_UNIT, PATROL_GUARDS, PATROL_SIG, PATROL_UNIT, patrolFloor, crewOnShift, crewSig, isVitalShop } from "./data/crews";
 import { TROLLEY_CAP, isTrolley, loadTrolley, saveTrolley, unloadFor } from "./data/trolley";
 import { SENTENCE_FROM_OFFENSE, sentenceLeft, addHours, BULB_DEBT, BULB_HOURS, BULB_TIP, BULB_XP, deadLamps, leakingPipes, LEAK_DEBT, LEAK_HOURS, LEAK_TIP, LEAK_XP, taggedWalls, PAINT_DEBT, PAINT_HOURS, PAINT_TIP, PAINT_XP, HAUL_DEBT, HAUL_HOURS, HAUL_TIP, HAUL_XP, crateFor, crateBrand, faultedPanels, cloggedFilters, AIR_DEBT, AIR_HOURS, AIR_TIP, AIR_XP, LIFT_DEBT, LIFT_HOURS, LIFT_TIP, LIFT_XP, FUSE_DEBT, FUSE_HOURS, FUSE_TIP, FUSE_XP, blownFuses, hoursToday, CREW_RATE, DETAIL_LITTER_MS, loadDetail, onDetail, returnAfterMs, saveDetail, swingBonus } from "./data/labor";
 import { loadItems, saveItems } from "./data/world-items";
@@ -3901,6 +3901,27 @@ function SalarymanSimWorld() {
     const again = window.setInterval(send, 120_000);
     return () => { window.clearTimeout(first); window.clearInterval(again); };
   }, [disasterHere, floorData, flash]);
+  // B2 Corporate Security: two guards walk the halls of every upper floor without security of its own
+  useEffect(() => {
+    if (!patrolFloor(floorId)) return;
+    const put = () => {
+      const w = worldRef.current;
+      const seats = floorData.restSeats ?? [];
+      if (!w || seats.length < 2 || [...w.entities.values()].some((e) => e.npcRole === "security")) return;
+      const guards = ROSTER.filter((n) => n.unitId === PATROL_UNIT);
+      const start = lifeSpotsRef.current?.service ?? carExit("E1");
+      for (let i = 0; i < Math.min(PATROL_GUARDS, guards.length); i++) {
+        const who = guards[(new Date().getHours() * 2 + i) % guards.length];
+        if (w.entities.has(lifeId(who.id))) continue;
+        const loop = [0, 1, 2, 3].map((k) => seats[(i * 5 + k * Math.max(1, Math.floor(seats.length / 4))) % seats.length]);
+        const e = createNpc(lifeId(who.id), who.name, "security", start.x, start.y, loop);
+        e.lifeSig = PATROL_SIG; e.yields = true;
+        w.entities.set(e.id, e);
+      }
+    };
+    const first = window.setTimeout(put, 3000);
+    return () => window.clearTimeout(first);
+  }, [floorId, floorData]);
   // B4 Vital Supplies: every 20 minutes one of the store's people carries medicine, water and food to the vital counters
   useEffect(() => {
     let lastSlot = -1;

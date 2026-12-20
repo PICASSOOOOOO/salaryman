@@ -27,3 +27,9 @@ export const SUPPLY_UNIT = "B4-vital-supplies-storage";
 export const SUPPLY_SIG = "courier:b4";
 export const SUPPLY_EVERY_MIN = 20;
 export const isVitalShop = (name: string) => /clinic|pharmacy|restaurant|cafe|common table/i.test(name);
+
+/** B2 Corporate Security (Dec 20): two guards walk every upper floor that has no security of its own. */
+export const PATROL_UNIT = "B2-corporate-security";
+export const PATROL_SIG = "patrol:b2";
+export const PATROL_GUARDS = 2;
+export const patrolFloor = (floorId: string) => /^\d+$/.test(floorId) && floorId !== "01";
