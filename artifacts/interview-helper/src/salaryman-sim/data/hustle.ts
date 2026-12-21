@@ -69,6 +69,15 @@ export function settle(agents: HustleAgent[], now: number, slots: number, priceI
   return { agents: changed ? next : agents, net };
 }
 
+/** One line for the MONITOR: what an agent is doing now, and what this hour brings. */
+export function agentStatus(a: HustleAgent, index: number, slots: number, busyId: string | null, now: number, priceIndex = 1): { text: string; state: "working" | "task" | "idle" } {
+  if (busyId === a.id) return { text: "ON A REAL TASK", state: "task" };
+  if (a.paused) return { text: "PAUSED", state: "idle" };
+  if (index >= slots) return { text: "NO SANDBOX · NEEDS A BIGGER TERMINAL", state: "idle" };
+  const net = agentHour(a, Math.floor(now / 3_600_000) + 1, priceIndex);
+  return { text: `RUNNING · ${net < 0 ? "−" : "+"}ƒ${Math.abs(net).toLocaleString("en-US")} THIS HOUR`, state: "working" };
+}
+
 export function newAgent(model: string, business: string, real: boolean, now: number): HustleAgent {
   return { id: `ag-${now.toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`, model, business: business.slice(0, 40), real: real || undefined, hiredAt: now, paidHour: Math.floor(now / 3_600_000), hours: 0, earned: 0 };
 }

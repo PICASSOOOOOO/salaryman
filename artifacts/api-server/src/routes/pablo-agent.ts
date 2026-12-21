@@ -23,6 +23,8 @@ function requireAuth(req: Request, res: Response): string | null {
 
 const STAGES = ["Lead", "Pitched", "Negotiation", "Won", "Lost"];
 const MAX_STEPS = 6;
+// The text model reasons before it answers, and that counts toward this cap: too small a cap returns an empty answer.
+const STEP_TOKENS = 2500;
 
 // The autonomous Pablo agent (the claude-code idea, native): give Pablo a goal and
 // he plans, then ACTS on real backend state — your deal pipeline and his own
@@ -243,7 +245,7 @@ router.post("/pablo/agent/run", async (req, res) => {
         messages: messages as any,
         tools: activeTools,
         tool_choice: "auto",
-        max_completion_tokens: 350,
+        max_completion_tokens: STEP_TOKENS,
       });
       const choice = completion.choices[0];
       const msg = choice?.message;
@@ -251,8 +253,9 @@ router.post("/pablo/agent/run", async (req, res) => {
 
       // No tool calls — the model is just talking; treat that as the summary.
       if (toolCalls.length === 0) {
-        summary = msg?.content?.trim() || "Done.";
-        status = "done";
+        // An empty reply is a run that was cut off, never a finished job.
+        summary = msg?.content?.trim() ?? "";
+        if (summary) status = "done";
         break;
       }
 
@@ -419,7 +422,7 @@ router.post("/pablo/orchestrate", async (req, res) => {
         { role: "system", content: ORCHESTRATOR_SYSTEM_PROMPT },
         { role: "user", content: `GOAL: ${goal.slice(0, 1000)}\n\nROSTER:\n${rosterText}` },
       ],
-      max_completion_tokens: 700,
+      max_completion_tokens: 4000,
     });
     const parsed = parseJsonLoose(completion.choices[0]?.message?.content ?? "{}");
     const planIn = Array.isArray(parsed?.plan) ? parsed.plan : [];

@@ -6044,5 +6044,13 @@
     "changes": [
       "[BOTH] HUSTLE: AI agents run from any terminal, each with its own business"
     ]
+  },
+  {
+    "version": "v76.4",
+    "date": "2026-12-21",
+    "commitHash": "509ffbc73f42c4aef031dfdf0e983c918abbc436",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

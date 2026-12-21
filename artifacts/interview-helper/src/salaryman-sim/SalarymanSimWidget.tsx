@@ -6801,6 +6801,7 @@ function SalarymanSimWorld() {
         where={(() => { const sid = lease?.slotId ?? companyOffice(); const sl = sid ? slotById(sid) : undefined; return sl ? `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}` : null; })()}
         orgId={lease?.company ?? employment?.orgId ?? null}
         hires={hires} slotId={lease?.slotId ?? null}
+        agents={hustle} agentSlots={hustleSlots} agentBusy={hustleBusy} priceIndex={macro(Date.now()).priceIndex} onHustle={() => { setOfficeOpen(false); setHustleOpen(true); }}
         unread={errands.filter((e) => !e.read).length}
         onDesk={() => { setOfficeOpen(false); setDeskOpen(true); }}
         onMessages={() => { setOfficeOpen(false); setBellSignal(Date.now()); }}

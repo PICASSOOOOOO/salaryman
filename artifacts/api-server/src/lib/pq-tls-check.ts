@@ -20,6 +20,7 @@ export function pqTargets(env: Record<string, string | undefined> = process.env,
   const out: PqTarget[] = [];
   const add = (label: string, host: string) => out.push({ label, host, port: 443 });
   if (site?.startsWith("https://")) add("site", new URL(site).hostname);
+  if (!out.some((t) => t.host === "salaryman.io")) add("salaryman.io", "salaryman.io");
   if (env.DATABASE_URL) {
     try {
       const u = new URL(env.DATABASE_URL);

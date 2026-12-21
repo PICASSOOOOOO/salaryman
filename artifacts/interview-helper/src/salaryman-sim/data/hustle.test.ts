@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentHour, agentLevel, HUSTLE_MODELS, MAX_BACK_HOURS, newAgent, sandboxesFor, settle, towerAgents } from "./hustle";
+import {HUSTLE_MODELS, MAX_BACK_HOURS, agentHour, agentLevel, agentStatus, newAgent, sandboxesFor, settle, towerAgents} from "./hustle";
 
 const H = 3_600_000, T = 500_000 * H;
 describe("HUSTLE", () => {
@@ -31,5 +31,15 @@ describe("HUSTLE", () => {
     expect(sandboxesFor(6500)).toBeLessThan(sandboxesFor(95000));
     expect(towerAgents(T).length).toBeGreaterThan(20);
     expect(towerAgents(T)).toEqual(towerAgents(T));
+  });
+  it("tells the MONITOR what each agent is doing", () => {
+    const now = 1_800_000_000_000, a = newAgent("ledger", "AD AGENCY", false, now);
+    expect(agentStatus(a, 0, 2, null, now).state).toBe("working");
+    expect(agentStatus(a, 0, 2, a.id, now)).toEqual({ text: "ON A REAL TASK", state: "task" });
+    expect(agentStatus(a, 2, 2, null, now).text).toContain("NO SANDBOX");
+    expect(agentStatus({ ...a, paused: true }, 0, 2, null, now).text).toBe("PAUSED");
+    // the figure shown is exactly what the next settlement pays
+    const paid = settle([a], now + 3_600_000, 2).net;
+    expect(agentStatus(a, 0, 2, null, now).text).toContain(Math.abs(paid).toLocaleString("en-US"));
   });
 });

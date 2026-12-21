@@ -1,8 +1,19 @@
 # Post-quantum security plan
 
-Status: **in progress.** Audit of `ptu` at commit `87269c8f`, 2026-12-11. Step 1 check script added 2026-12-15 (`pnpm --filter @workspace/scripts check-pq-tls`).
-Step 3 is done (Dec 18, 2026); step 2 is done in code and waits on the owner's key; step 4 has its
-`bot-crypto` version marker. Steps 1 and 2 have not started.
+Status (Dec 22, 2026, v76.3): **code complete.** What is left is outside the code:
+
+| Step | State |
+|---|---|
+| 1. Hybrid TLS | Measured from the running test server: 8 of 9 connections use X25519MLKEM768 (site edge, file storage, OpenAI, Anthropic, Twilio, Stripe, ElevenLabs, Resend). **Not the database:** Render's Postgres refuses the group, so that link stays classical TLS until Render upgrades it. |
+| 2. Signed desktop releases | Code and CI done. Waits on the owner's one-time signing key. |
+| 3. No `SESSION_SECRET` fallback | Done. Production refuses to start without a valid key. |
+| 4. Version and key ID | Done for every new write when the keyring is set. |
+
+Live gets steps 3 and 4 and the check when this version is promoted. The hop from Render's edge
+to our container is inside Render and cannot be measured or set by us. Sign-in providers' own
+signatures depend on them.
+
+History: audit of `ptu` at commit `87269c8f`, 2026-12-11. Step 1 check script added 2026-12-15 (`pnpm --filter @workspace/scripts check-pq-tls`).
 Owner priority: #1 in `CLAUDE.md` — this work comes before all other work.
 
 ## Why, and what "post-quantum" means here
@@ -64,6 +75,14 @@ Where the exposure actually is:
 
 **Done when:** the check script reports `X25519MLKEM768` for browser→edge and
 edge→origin on both deployments.
+
+**Progress (Dec 22, 2026):** `lib/pq-tls-check.ts` runs 45 seconds after boot and daily. It offers
+only X25519MLKEM768 to each host the server talks to (Postgres included) and logs one line,
+`[PQ TLS] X25519MLKEM768: n/m | yes: … | no: …`. The app's own connections prefer the same group.
+
+- Database link: encrypted, not post-quantum, and `DATABASE_SSL_MODE=no-verify` does not check the
+  server's identity. It runs on Render's private network. Checking the identity needs Render's CA
+  certificate, a deployment setting (owner's go-ahead).
 
 ### Step 2 — Sign desktop releases with ML-DSA
 
@@ -128,6 +147,8 @@ with their own key, and the server refuses to start without the keys.
   no outside connections); any old test credentials there need reconnecting.
 - Fixed: `rotate-app-data-keys.ts` used `jsonb_object_length`, which Postgres does not
   have; it now compares against `'{}'::jsonb`.
+- Done (v76.3): production refuses to start without a valid keyring or all three keys
+  (`assertEncryptionReady`).
 - **Step 3 is done.** New data uses the app-data keyring (`app:v2`) or a dedicated key.
 
 ### Step 4 — Make stored encryption agile
@@ -135,7 +156,9 @@ with their own key, and the server refuses to start without the keys.
 - ~~Give `bot-crypto.ts` a version prefix like the other two helpers~~ — done in
   v24.7: new data is `v1:<iv>:<tag>:<data>`; unversioned data still reads and is
   flagged for re-encryption.
-- Add a key ID to all three envelopes so keys can be rotated one at a time.
+- Done (v76.3): with `APP_DATA_ENCRYPTION_KEYRING` set, all three helpers write `app:v2:<keyId>:…`.
+  Data under a helper's own key still reads and is flagged for re-encryption.
+- Done: `scripts/rotate-app-data-keys.ts` moves stored data from one key to another, with tests.
 
 **Done when:** every stored ciphertext carries a version and key ID, and a rotation
 test re-encrypts data from one key to another.

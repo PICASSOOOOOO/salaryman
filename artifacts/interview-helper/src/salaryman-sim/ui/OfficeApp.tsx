@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Hire } from "../data/hires";
 import { hireOnShift } from "../data/hires";
 import { staffLevel, tierOf } from "../data/training";
+import { agentLevel, agentStatus, modelById, type HustleAgent } from "../data/hustle";
 import { netSites, type NetSite } from "../data/net-sites";
 
 /**
@@ -23,6 +24,9 @@ export function OfficeApp(props: {
   hires: Hire[];
   slotId: string | null;
   unread: number;
+  /** your HUSTLE agents, watched like the rest of the staff */
+  agents: HustleAgent[]; agentSlots: number; agentBusy: string | null; priceIndex: number;
+  onHustle: () => void;
   onShop: (site: NetSite) => void;
   onDesk: () => void;
   onMessages: () => void;
@@ -83,6 +87,21 @@ export function OfficeApp(props: {
           </div>
         );
       })}
+
+      {props.agents.length > 0 && (() => {
+        const rows = props.agents.map((a, i) => ({ a, s: agentStatus(a, i, props.agentSlots, props.agentBusy, Date.now(), props.priceIndex) }));
+        return (
+          <div data-testid="monitor-agents">
+            <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">{`HUSTLE · YOUR AGENTS · ${rows.filter((r) => r.s.state !== "idle").length}/${rows.length} RUNNING`}</div>
+            {rows.map(({ a, s }) => (
+              <button key={a.id} type="button" onClick={props.onHustle} className="flex w-full items-center justify-between gap-2 border-b border-[#2a2216] py-1.5 text-left text-[11px]" style={{ background: "transparent", minHeight: 40 }}>
+                <span className="text-[#ffb347]">{a.business.toUpperCase()}<span className="text-[#7d6a4a]"> · {modelById(a.model).name} · LV {agentLevel(a.hours)}</span></span>
+                <span style={{ color: s.state === "working" ? "#5dff7a" : s.state === "task" ? "#5fd8e8" : "#7d6a4a", textAlign: "right" }}>{s.text}</span>
+              </button>
+            ))}
+          </div>
+        );
+      })()}
 
       {props.orgId && (
         <>
