@@ -45,6 +45,7 @@ export const BRANDS: Record<string, Brand> = {
   "Music Studio": b("RED LIGHT STUDIO", "Recording. Keep quiet.", "circle", "#ff3b3b", "#140606", "●"),
   "School": b("NIGHT SCHOOL", "Learn after hours.", "triangle", "#ffd27a", "#120f06", "N"),
   Vehicles: b("ORIGINAL PAINT", "Classic scooters. Factory colors.", "circle", "#7ad6c0", "#0a1412", "O"),
+  Industrial: b("MILLWRIGHT & CO.", "Machines for people who make things.", "hex", "#ff9a1f", "#120a02", "M"),
   Rug: b("WEFT & WARP", "Hand-knotted rugs for every floor.", "hex", "#c8323a", "#1a0a06", "W"),
   "Art Supply": b("PIGMENT", "Logos, signs and paint for the tower.", "hex", "#ff7a59", "#140a06", "P"),
   "Meeting Room": b("THE ROUND TABLE", "Every seat is the head.", "ring", "#e6e0d0", "#101010", "○"),

@@ -5819,5 +5819,14 @@
     "changes": [
       "[BOTH] sim: secretary briefs you daily and warns before appointments"
     ]
+  },
+  {
+    "version": "v73.7",
+    "date": "2026-12-21",
+    "commitHash": "f64e91b7b6447b21c2127416029474497b7a3916",
+    "changes": [
+      "Notes: recovery happens at Lumen Care Clinic",
+      "[BOTH] sim: RUNNERS (replicant mechanics), Jiro's family; design notes"
+    ]
   }
 ]

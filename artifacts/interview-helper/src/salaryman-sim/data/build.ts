@@ -5,7 +5,7 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan" | "termatomic" | "deskatomic" | "termblack" | "deskblack";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan" | "termatomic" | "deskatomic" | "termblack" | "deskblack" | "workbench" | "conveyor" | "drillpress" | "lathe" | "packer";
 export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string; /** privacy (user, Dec 18): the room behind this door is fogged to anyone outside it */ priv?: boolean; /** a garage door's lock key (data/parking.ts) */ gate?: string; /** whose office this door opens (user, Dec 21): the name only, set by the holder on the city server */ occName?: string };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean; auto?: boolean };
 
@@ -58,6 +58,12 @@ const BASE_CATALOG: readonly CatalogItem[] = [
   { type: "rug", label: "PERSIAN RUG", priceFiat: 1800, kind: "rug", sprite: "rug-garnet-6x4", solid: false },
   { type: "rugsm", label: "SMALL RUG", priceFiat: 600, kind: "rug", sprite: "rug-rust-3x2", solid: false },
   { type: "plant", label: "PLANT", priceFiat: 25, kind: "plant", sprite: "plant-west", solid: true },
+  // factory equipment (user, Dec 21: "factory equipment stores that sell equipment to any manufacturers who start businesses")
+  { type: "workbench", label: "WORKBENCH", priceFiat: 1600, kind: "factory", sprite: "workbench", solid: true },
+  { type: "packer", label: "PACKING STATION", priceFiat: 3500, kind: "factory", sprite: "packer", solid: true },
+  { type: "conveyor", label: "CONVEYOR", priceFiat: 4800, kind: "factory", sprite: "conveyor", solid: true },
+  { type: "drillpress", label: "DRILL PRESS", priceFiat: 7500, kind: "factory", sprite: "drillpress", solid: true },
+  { type: "lathe", label: "INDUSTRIAL LATHE", priceFiat: 18000, kind: "factory", sprite: "lathe", solid: true },
 ];
 /** furniture and gear carry the cost strain (data/strain.ts) */
 export const CATALOG: readonly CatalogItem[] = BASE_CATALOG.map((c) => ({ ...c, priceFiat: Math.round(c.priceFiat * COST_STRAIN) }));

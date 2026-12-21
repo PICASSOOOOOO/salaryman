@@ -80,6 +80,8 @@ const FLOOR_SEEDS: FloorSeed[] = [
       { id: "mattress", name: "Mattress", type: "shop" },
       { id: "salon", name: "Salon", type: "service" },
       { id: "barber", name: "Barber", type: "service" },
+      // factory equipment for manufacturers, business to business (user, Dec 21)
+      { id: "industrial", name: "Industrial", type: "shop" },
     ],
   },
   {

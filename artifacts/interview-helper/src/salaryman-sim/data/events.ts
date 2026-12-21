@@ -6,7 +6,7 @@ import { brandOf } from "./brands";
 export type TowerEvent = { kind: "happy" | "sale" | "rush"; title: string; shop?: string; off?: number; boost?: number; start: number; end: number };
 
 const FOOD = ["Cafe", "Restaurant", "Fish", "Tea", "Corner Store"];
-const GOODS = ["Electronics", "Furniture", "Tools", "Record", "Book", "Shoes", "Formal Clothing", "Lighting", "Rug"];
+const GOODS = ["Electronics", "Furniture", "Tools", "Record", "Book", "Shoes", "Formal Clothing", "Lighting", "Rug", "Industrial"];
 const BLOCK = 3 * 3_600_000;
 const hash = (n: number) => { let h = n | 0; h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 

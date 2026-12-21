@@ -1203,6 +1203,42 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const pad = box(0.18, 0.02, 0.14, mat(0x000000, 0x35ff6a, 1.2)); pad.position.set(0.15, 0.91, 0.1);
     const sheet = box(0.34, 0.02, 0.2, mat(0xf4f1e8, 0xf4f1e8, 0.15)); sheet.position.set(-0.05, 0.92, -0.12); sheet.rotation.x = 0.4;
     g.add(stand, fax, pad, sheet);
+  } else if (k === "workbench") {
+    // a steel-legged workbench with a butcher-block top, a vise and a pegboard of tools
+    const top = box(2.0, 0.1, 0.9, mat(0xb07a3a)); top.position.y = 0.9; g.add(top);
+    for (const [lx, lz] of [[-0.9, -0.38], [0.9, -0.38], [-0.9, 0.38], [0.9, 0.38]]) { const l = box(0.08, 0.86, 0.08, mat(0x3a3f46)); l.position.set(lx, 0.43, lz); g.add(l); }
+    const shelf = box(1.9, 0.05, 0.8, mat(0x5a4a3a)); shelf.position.y = 0.25; g.add(shelf);
+    const vise = box(0.22, 0.18, 0.2, mat(0x2a6a9a)); vise.position.set(0.75, 1.03, 0.3); g.add(vise);
+    const peg = box(1.8, 0.8, 0.05, mat(0x8a7a5a)); peg.position.set(0, 1.45, -0.44); g.add(peg);
+  } else if (k === "packer") {
+    // a packing station: a table with a tape gun, stacked flat boxes and a roll of wrap
+    const top = box(1.6, 0.08, 0.9, mat(0xc8c2b0)); top.position.y = 0.88; g.add(top);
+    const base = box(1.5, 0.84, 0.8, mat(0x4a5058)); base.position.y = 0.42; g.add(base);
+    const boxes = box(0.6, 0.3, 0.5, mat(0xc8a060)); boxes.position.set(-0.4, 1.07, 0); g.add(boxes);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 12), mat(0xdfe6ea)); roll.rotation.z = Math.PI / 2; roll.position.set(0.35, 1.04, -0.2); g.add(roll);
+  } else if (k === "conveyor") {
+    // a belt conveyor on steel legs, rollers at each end, a crate riding it
+    const belt = box(2.4, 0.08, 0.7, mat(0x22262c)); belt.position.y = 0.82; g.add(belt);
+    const frame = box(2.5, 0.12, 0.8, mat(0x5a6270)); frame.position.y = 0.74; g.add(frame);
+    for (const lx of [-1.1, 1.1]) for (const lz of [-0.32, 0.32]) { const l = box(0.07, 0.7, 0.07, mat(0x3a3f46)); l.position.set(lx, 0.35, lz); g.add(l); }
+    for (const rx of [-1.2, 1.2]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.72, 10), mat(0x9aa4b0)); r.rotation.x = Math.PI / 2; r.position.set(rx, 0.82, 0); g.add(r); }
+    const crate = box(0.45, 0.35, 0.45, mat(0xa87a4a)); crate.position.set(0.3, 1.04, 0); g.add(crate);
+  } else if (k === "drillpress") {
+    // a floor drill press: a heavy base, a column, the head with its motor and a lit switch
+    const foot = box(0.7, 0.12, 0.6, mat(0x2a2f36)); foot.position.y = 0.06; g.add(foot);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 10), mat(0x9aa4b0)); col.position.set(0, 0.95, -0.18); g.add(col);
+    const table = box(0.45, 0.05, 0.45, mat(0x5a6270)); table.position.set(0, 0.8, 0.05); g.add(table);
+    const head = box(0.4, 0.38, 0.55, mat(0xff9a1f)); head.position.set(0, 1.62, 0); g.add(head);
+    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 12), mat(0x3a3f46)); motor.position.set(0, 1.95, -0.15); g.add(motor);
+    const lamp = box(0.06, 0.04, 0.06, mat(0x000000, 0x35ff6a, 2)); lamp.position.set(0.18, 1.7, 0.28); g.add(lamp);
+  } else if (k === "lathe") {
+    // an industrial lathe: a long bed on two cabinets, the headstock, the chuck and tailstock, an orange guard
+    const bed = box(2.6, 0.18, 0.5, mat(0x3a4048)); bed.position.y = 0.95; g.add(bed);
+    for (const cx of [-0.95, 0.95]) { const c = box(0.6, 0.86, 0.6, mat(0x5a6270)); c.position.set(cx, 0.43, 0); g.add(c); }
+    const hs = box(0.6, 0.55, 0.55, mat(0xe0702a)); hs.position.set(-1.0, 1.32, 0); g.add(hs);
+    const chuck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 14), mat(0x9aa4b0)); chuck.rotation.z = Math.PI / 2; chuck.position.set(-0.64, 1.25, 0); g.add(chuck);
+    const ts = box(0.3, 0.32, 0.35, mat(0x4a5058)); ts.position.set(1.05, 1.2, 0); g.add(ts);
+    const lamp = box(0.08, 0.05, 0.05, mat(0x000000, 0xff3b3b, 2)); lamp.position.set(-1.0, 1.62, 0.25); g.add(lamp);
   } else if (k === "copier") {
     // an 80s office copy machine: a beige cabinet on casters, the glass lid and control panel on top, output trays, paper
     const body = box(1.0, 0.95, 0.75, mat(0xd8d2c0)); body.position.y = 0.48;

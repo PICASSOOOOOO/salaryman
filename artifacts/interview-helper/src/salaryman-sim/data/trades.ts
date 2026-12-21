@@ -98,6 +98,7 @@ export const TRADES: Record<string, Trade> = {
     svc("WHITEWALL TIRES", 300, "ADD-ON", "vmod:whitewall"),
     keep("HELMET", 180, "FOR THE RIDE"),
   ] },
+  Industrial: { hello: ["Millwright & Co. We sell to anyone who makes things.", "Starting a line? Start with a bench and a conveyor.", "Business accounts welcome. It all ships to B1."], ask: "Can I see the machines?", stock: [ship("WORKBENCH", 1600, "workbench"), ship("PACKING STATION", 3500, "packer"), ship("CONVEYOR", 4800, "conveyor"), ship("DRILL PRESS", 7500, "drillpress"), ship("INDUSTRIAL LATHE", 18000, "lathe")] },
   Rug: { hello: ["Weft & Warp. Every one knotted by hand.", "A floor without a rug is a hallway."], ask: "Can I see the rugs?", stock: [ship("PERSIAN RUG", 1800, "rug"), ship("SMALL RUG", 600, "rugsm")] },
   "Art Supply": { hello: ["Pigment. Every color Pablo ever used.", "Paint, ink, canvas."], ask: "What do you carry?", stock: [keep("SKETCHBOOK", 14, "DRAW (SOON)"), keep("PAINT SET", 55, "PAINT (SOON)"), keep("SPRAY CAN", 9, "TAG A WALL (SOON)")] },
   "Meeting Room": { hello: ["The Round Table. Book it, use it, leave it clean.", "Nobody leaves a meeting happy."], ask: "Is the room free?", stock: [svc("ROOM HOUR", 35, "FOCUS · 60 MIN", "focus:60")] },

@@ -81,6 +81,7 @@ export const BRAND_ICONS: Record<string, BrandIcon> = {
   // the vehicle store: a classic step-through scooter, round headlight, two small wheels
   "ORIGINAL PAINT": { main: ["M24 66C24 50 36 44 50 46H62L70 30H78", "M62 46C70 46 76 54 76 66H24"], accent: ["M30 70A6 6 0 1 0 30.1 70Z", "M70 70A6 6 0 1 0 70.1 70Z", "M78 26A4 4 0 1 0 78.1 26Z"], accentColor: "#ffd86b" },
   // the rug store: a rug with its fringe and a medallion
+  "MILLWRIGHT & CO.": { main: ["M50 22L57 30L67 27L68 37L78 41L73 50L78 59L68 63L67 73L57 70L50 78L43 70L33 73L32 63L22 59L27 50L22 41L32 37L33 27L43 30Z"], accent: ["M50 40A10 10 0 1 1 49.9 40Z"], accentColor: "#e8e4d8" },
   "WEFT & WARP": { main: ["M22 24H78V76H22Z", "M30 32H70V68H30Z"], accent: ["M50 38L62 50L50 62L38 50Z", "M22 18V24M32 18V24M42 18V24M52 18V24M62 18V24M72 18V24M22 76V82M32 76V82M42 76V82M52 76V82M62 76V82M72 76V82"], accentColor: "#ffb02e" },
   "PIGMENT": { main: ["M74 14L44 52", "M44 52Q30 52 30 66Q30 74 22 78Q46 82 50 64Z"], accent: ["M14 90Q40 80 60 88T92 84"], accentColor: "#22e6ff" },
   // the meeting room: a round table and its chairs

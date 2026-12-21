@@ -2699,7 +2699,10 @@ function SalarymanSimWorld() {
   const standoffRef = useRef<string | null>(null);
   // a haggle that worked: 10% off at that shop for the rest of the day
   const haggledRef = useRef(new Map<string, number>());
-  const haggle = (shopName: string) => (haggledRef.current.get(shopName) === dayOf(Date.now()) ? 0.9 : 1) * eventPrice(shopName);
+  // B2B (user, Dec 21: equipment for any manufacturer who starts a business, "b2b solutions to promote competitors"):
+  // anyone playing as a business (an org) gets the business-account price at MILLWRIGHT & CO., 15% off
+  const b2b = (shopName: string) => (/industrial|millwright/i.test(shopName) && (employmentRef.current || employmentsRef.current.length) ? 0.85 : 1);
+  const haggle = (shopName: string) => (haggledRef.current.get(shopName) === dayOf(Date.now()) ? 0.9 : 1) * eventPrice(shopName) * b2b(shopName);
   const encounterRef = useRef(false);
   const [encounter, setEncounter] = useState<{ at: number; foe: string; ambush?: boolean } | null>(null);
   const ambushRef = useRef(new Set<string>());
