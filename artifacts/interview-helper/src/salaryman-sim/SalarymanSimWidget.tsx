@@ -11,6 +11,8 @@ import { InputState, isSimKey } from "./engine/input";
 import { createLoop } from "./engine/loop";
 import type { LobbyPoint } from "./render/ascii";
 import { LobbyCanvas } from "./render/LobbyCanvas";
+import { SimpleCanvas } from "./render/SimpleCanvas";
+import { detectDevice } from "./ui/device";
 import { LobbyScene3D } from "./render/LobbyScene3D";
 
 // The lit 3D scene through the ASCII shader is the main view. ?r=2d, or a device without WebGL, uses the 2D renderer.
@@ -22,7 +24,16 @@ function canUseWebGL(): boolean {
     return false;
   }
 }
-const USE_3D = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
+/** SIMPLE view: shapes, letters and numbers, one per tile (phones by default); FULL: the 3D look (desktop, Steam) */
+const SIMPLE_VIEW = (() => {
+  if (typeof window === "undefined") return false;
+  const q = new URLSearchParams(window.location.search).get("view");
+  if (q === "simple") return true;
+  if (q === "full") return false;
+  const v = loadSimSettings().view;
+  return v === "simple" || (v === "auto" && detectDevice() === "phone");
+})();
+const USE_3D = typeof window !== "undefined" && !SIMPLE_VIEW && new URLSearchParams(window.location.search).get("r") !== "2d" && canUseWebGL();
 import { LobbyHud } from "./ui/LobbyHud";
 import { Suitcase } from "./ui/Suitcase";
 import type { RadarPoi } from "./ui/Radar";
@@ -343,7 +354,7 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
   return { label: best, ...at };
 }
 
-const SceneRenderer = USE_3D ? LobbyScene3D : LobbyCanvas;
+const SceneRenderer = SIMPLE_VIEW ? SimpleCanvas : USE_3D ? LobbyScene3D : LobbyCanvas;
 
 /** Bring in the account's save first (another device may be ahead), then open the world; keep sending this one back. */
 export default function SalarymanSimWidget() {
@@ -6062,7 +6073,7 @@ function SalarymanSimWorld() {
         floorHeight={floor.height}
         currentFloorId={floorId}
         detailOpen={detailsOpen}
-        nearLabel={USE_3D ? "" : nearLabel}
+        nearLabel={USE_3D || SIMPLE_VIEW ? "" : nearLabel}
         voucherDays={voucherDays}
         panel={panel}
         typedText={typedText}

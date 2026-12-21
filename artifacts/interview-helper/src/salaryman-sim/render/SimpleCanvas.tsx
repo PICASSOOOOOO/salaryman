@@ -1,0 +1,236 @@
+import { useEffect, useRef } from "react";
+import type { LobbyCanvasProps } from "./LobbyCanvas";
+
+/**
+ * SIMPLE view (user, Dec 21: "the asc demo early on that was just shapes and letters and numbers ... interesting for a mobile version"):
+ * the same world drawn straight down as one character per tile, like a terminal roguelike. Walls #, doors +, things by
+ * their shape, people by a letter, you as @. Lamps throw warm pools of light into a cool dark room (lighting is the key).
+ * Cheap enough for any phone; the full 3D view stays the desktop and Steam look.
+ */
+
+type Glyph = { ch: string; color: string; light?: string };
+
+const G = (ch: string, color: string, light?: string): Glyph => ({ ch, color, light });
+
+/** what each thing looks like, by the start of its sprite key */
+const PROPS: Array<[RegExp, Glyph]> = [
+  [/^(glass-door|door|doorv)/, G("¦", "#5fd8e8")],
+  [/^(counter|bar-counter)/, G("=", "#b48a5a")],
+  [/^(desk-terminal|terminal|console)/, G("▣", "#7dff9b", "rgba(80,255,140,0.18)")],
+  [/^desk/, G("π", "#c99a62")],
+  [/^(chair|stool|seating|bench|sofa|couch)/, G("h", "#9a7b58")],
+  [/^(table|pool)/, G("Ŧ", "#b08a60")],
+  [/^bed/, G("≡", "#8fa3c8")],
+  [/^(atm|cash)/, G("$", "#ffd166", "rgba(255,210,110,0.16)")],
+  [/^(vending|vend)/, G("V", "#ff5fd2", "rgba(255,90,210,0.18)")],
+  [/^payphone/, G("☏", "#5fd8e8")],
+  [/^elevator/, G("E", "#ffb347")],
+  [/^service/, G("S", "#ffb347")],
+  [/^stair/, G("≣", "#9fd3ff")],
+  [/^(plant|planter|tree|leaf)/, G("♣", "#5fcf6a")],
+  [/^(radio|boombox|stereo)/, G("♪", "#ff7ad9")],
+  [/^(tv|crt)/, G("▤", "#6fa8ff", "rgba(90,140,255,0.2)")],
+  [/^(pendant|light|lamp|floorlamp|hall-lamp)/, G("*", "#ffd28a", "rgba(255,190,110,0.32)")],
+  [/^(fire|barrel|campfire)/, G("▲", "#ff7a3a", "rgba(255,120,50,0.42)")],
+  [/^(bin|trash)/, G("u", "#7c8a70")],
+  [/^(cooler|water)/, G("o", "#7fd4ff")],
+  [/^(toilet|sink|stall)/, G("o", "#c8d2dc")],
+  [/^(safe|locker|closet|wardrobe)/, G("■", "#8c8c96")],
+  [/^(directory|jobboard|classifieds)/, G("i", "#ffd166")],
+  [/^exit/, G("x", "#5dff7a", "rgba(80,255,120,0.14)")],
+  [/^(item|cash-drop|fiat)/, G("•", "#ffd166")],
+  [/^(crate)/, G("▫", "#c79a5c")],
+  [/^(scooter|parked|cart|ape)/, G("ő", "#7cf2d0")],
+  [/^(generator|pump|tank)/, G("Ω", "#7cdd8a")],
+  [/^(curtain)/, G(":", "#6c7a8c")],
+];
+const SKIP = /^(rug|paving|sign|shopsign|namesign|decor|art|ceiling|floor-model)/;
+
+/** people by what they do: the first letter of their role, in their role's color */
+const PEOPLE: Array<[RegExp, string, string]> = [
+  [/security|guard/, "G", "#6fa8ff"],
+  [/collector|banker|suit|boss|realtor/, "B", "#c0c8d8"],
+  [/yakuza|family|lieutenant|plug|dealer/, "Y", "#ff4d5a"],
+  [/medic|doctor|nurse|clinic/, "M", "#e8f6ff"],
+  [/crew|builder|courier|trash|shipping/, "C", "#ffcf4a"],
+  [/refugee|beggar/, "R", "#a08a6a"],
+  [/thief/, "T", "#8a6aff"],
+  [/child|kid/, "k", "#ffd9a8"],
+  [/shop|keeper|clerk/, "K", "#d9a066"],
+];
+
+function propGlyph(key: string): Glyph | null {
+  if (SKIP.test(key)) return null;
+  for (const [re, g] of PROPS) if (re.test(key)) return g;
+  return null;
+}
+
+function personGlyph(kind = "", id = ""): [string, string] {
+  const s = `${kind} ${id}`.toLowerCase();
+  for (const [re, ch, color] of PEOPLE) if (re.test(s)) return [ch, color];
+  return ["p", "#e6d3b0"];
+}
+
+export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ariaLabel?: string }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const live = useRef(props);
+  live.current = props;
+  const cam = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    let raf = 0;
+    // props don't move each frame: index them by tile once per change of list
+    let lastProps: unknown = null;
+    let grid = new Map<number, Glyph>();
+    let lights: Array<{ x: number; y: number; c: string }> = [];
+
+    const draw = (t: number) => {
+      raf = requestAnimationFrame(draw);
+      const p = live.current;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (p.props !== lastProps) {
+        lastProps = p.props;
+        grid = new Map(); lights = [];
+        for (const o of p.props ?? []) {
+          const g = propGlyph(o.spriteKey);
+          if (!g) continue;
+          const k = Math.round(o.y) * 4096 + Math.round(o.x);
+          if (!grid.has(k) || g.ch !== "¦") grid.set(k, g);
+          if (g.light) lights.push({ x: o.x, y: o.y, c: g.light });
+        }
+      }
+      const cw = Math.max(6, Math.round(11 * p.zoom)), ch = Math.round(cw * 1.35);
+      const focus = p.watch ?? p.cameraFocus;
+      const c0 = cam.current ?? { ...focus };
+      c0.x += (focus.x - c0.x) * 0.18; c0.y += (focus.y - c0.y) * 0.18;
+      cam.current = c0;
+      const ox = w / 2 - (c0.x + 0.5) * cw, oy = h / 2 - (c0.y + 0.5) * ch;
+      const tx0 = Math.max(0, Math.floor(-ox / cw)), tx1 = Math.min(p.floorWidth - 1, Math.ceil((w - ox) / cw));
+      const ty0 = Math.max(0, Math.floor(-oy / ch)), ty1 = Math.min(p.floorHeight - 1, Math.ceil((h - oy) / ch));
+      const care = p.care ?? 1;
+
+      // a cool, dark room
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#05060c"; ctx.fillRect(0, 0, w, h);
+      // warm pools of light from every lamp, machine and fire, laid under the letters
+      ctx.globalCompositeOperation = "lighter";
+      const flick = 0.92 + 0.08 * Math.sin(t / 90);
+      for (const L of lights) {
+        const sx = ox + (L.x + 0.5) * cw, sy = oy + (L.y + 0.5) * ch;
+        const r = cw * 7;
+        if (sx < -r || sy < -r || sx > w + r || sy > h + r) continue;
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+        g.addColorStop(0, L.c); g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = (L.c.includes("255,120") ? flick : 1) * (0.55 + 0.45 * care);
+        ctx.fillStyle = g; ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+
+      ctx.font = `${Math.round(ch * 0.78)}px "IBM Plex Mono", "Cascadia Mono", Menlo, Consolas, monospace`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const rows = p.floorRows;
+      for (let ty = ty0; ty <= ty1; ty++) {
+        const row = rows[ty] ?? "";
+        const cy = oy + (ty + 0.5) * ch;
+        for (let tx = tx0; tx <= tx1; tx++) {
+          const cx = ox + (tx + 0.5) * cw;
+          const g = grid.get(ty * 4096 + tx);
+          if (g) { ctx.fillStyle = g.color; ctx.fillText(g.ch, cx, cy); continue; }
+          const c = row[tx];
+          if (c === "#") { ctx.fillStyle = "#4a4f5e"; ctx.fillText("#", cx, cy); }
+          else if (c === "+") { ctx.fillStyle = "#5fd8e8"; ctx.fillText("+", cx, cy); }
+          else if (((tx * 7 + ty * 13) & 3) === 0) { ctx.fillStyle = "#1c2130"; ctx.fillText("·", cx, cy); }
+        }
+      }
+
+      // people
+      const put = (x: number, y: number, chr: string, color: string, glow = 0) => {
+        const sx = ox + (x + 0.5) * cw, sy = oy + (y + 0.5) * ch;
+        if (sx < -cw || sy < -ch || sx > w + cw || sy > h + ch) return null;
+        ctx.fillStyle = "#05060c"; ctx.fillRect(sx - cw / 2, sy - ch / 2, cw, ch);
+        if (glow) { ctx.shadowColor = color; ctx.shadowBlur = glow; }
+        ctx.fillStyle = color; ctx.fillText(chr, sx, sy);
+        ctx.shadowBlur = 0;
+        return [sx, sy] as const;
+      };
+      for (const n of p.npcs ?? []) {
+        if (n.tag) {
+          const at = put(n.x, n.y, "@", "#5fe8ff", cw);
+          if (at) { ctx.font = `${Math.max(9, Math.round(ch * 0.5))}px monospace`; ctx.fillStyle = "#5fe8ff"; ctx.fillText(n.tag, at[0], at[1] - ch); ctx.font = `${Math.round(ch * 0.78)}px "IBM Plex Mono", Menlo, monospace`; }
+          continue;
+        }
+        const [chr, color] = personGlyph(n.kind, n.id);
+        put(n.x, n.y, n.pose === "sit" ? chr.toLowerCase() : chr, color);
+      }
+      const me = p.player;
+      put(me.x, me.y, me.ride ? "Ö" : "@", "#fff3d6", cw * 1.2);
+
+      // the thing you stand by, and the marked destination
+      ctx.font = `${Math.max(10, Math.round(ch * 0.55))}px monospace`;
+      if (p.labelAt) {
+        const sx = ox + (p.labelAt.x + 0.5) * cw, sy = oy + (p.labelAt.y - 0.6) * ch;
+        ctx.fillStyle = "#ffd166"; ctx.fillText(`▾ ${p.labelAt.text}`, sx, sy);
+      }
+      if (p.waypoint) {
+        let sx = ox + (p.waypoint.x + 0.5) * cw, sy = oy + (p.waypoint.y + 0.5) * ch;
+        sx = Math.max(20, Math.min(w - 20, sx)); sy = Math.max(20, Math.min(h - 20, sy));
+        ctx.fillStyle = "#ff4fd8"; ctx.fillText(`◆ ${p.waypoint.label}`, sx, sy);
+      }
+      // soft vignette pulls the eye to the middle
+      const v = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
+      v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(2,3,10,0.7)");
+      ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // tap to walk, pinch and wheel to zoom
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const pts = new Map<number, { x: number; y: number; t: number; sx: number; sy: number }>();
+    let pinch0 = 0, zoom0 = 1;
+    const tile = (cx: number, cy: number) => {
+      const p = live.current, r = canvas.getBoundingClientRect();
+      const cw = Math.max(6, Math.round(11 * p.zoom)), ch = Math.round(cw * 1.35);
+      const c0 = cam.current ?? p.cameraFocus;
+      return { x: Math.floor((cx - r.left - r.width / 2) / cw + c0.x + 0.5), y: Math.floor((cy - r.top - r.height / 2) / ch + c0.y + 0.5) };
+    };
+    const down = (e: PointerEvent) => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); zoom0 = live.current.zoom; }
+    };
+    const move = (e: PointerEvent) => {
+      const q = pts.get(e.pointerId); if (!q) return;
+      q.x = e.clientX; q.y = e.clientY;
+      if (pts.size === 2 && pinch0 > 0) {
+        const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (Math.abs(d / pinch0 - 1) > 0.12) live.current.onZoomChange(Math.max(0.5, Math.min(2.6, zoom0 * d / pinch0)));
+      }
+    };
+    const up = (e: PointerEvent) => {
+      const q = pts.get(e.pointerId); pts.delete(e.pointerId);
+      if (!q || pts.size) return;
+      if (performance.now() - q.t < 300 && Math.hypot(q.x - q.sx, q.y - q.sy) < 10) live.current.onTapToWalk(tile(e.clientX, e.clientY));
+      pinch0 = 0;
+    };
+    const wheel = (e: WheelEvent) => { e.preventDefault(); live.current.onZoomChange(Math.max(0.5, Math.min(2.6, live.current.zoom * (e.deltaY > 0 ? 0.9 : 1.1)))); };
+    canvas.addEventListener("pointerdown", down); canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
+    canvas.addEventListener("wheel", wheel, { passive: false });
+    return () => { canvas.removeEventListener("pointerdown", down); canvas.removeEventListener("pointermove", move); canvas.removeEventListener("pointerup", up); canvas.removeEventListener("pointercancel", up); canvas.removeEventListener("wheel", wheel); };
+  }, []);
+
+  return <canvas ref={canvasRef} className={props.className} aria-label={props.ariaLabel} data-testid="simple-canvas" style={{ width: "100%", height: "100%", touchAction: "none", display: "block" }} />;
+}
+
+export default SimpleCanvas;

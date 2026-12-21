@@ -305,6 +305,12 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
                 <button type="button" data-testid="button-menu-look-clean" className={btn} style={seg(settings.clean)} onClick={() => onChange({ ...settings, clean: true })}>CLEAN</button>
                 <button type="button" data-testid="button-menu-look-detailed" className={btn} style={seg(!settings.clean)} onClick={() => onChange({ ...settings, clean: false })}>DETAILED</button>
               </div>
+              <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">VIEW · RELOADS THE GAME</div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([["auto", "AUTO"], ["simple", "SIMPLE"], ["full", "FULL 3D"]] as const).map(([v, label]) => (
+                  <button key={v} type="button" data-testid={`button-menu-view-${v}`} className={btn} style={seg(settings.view === v)} onClick={() => { if (settings.view === v) return; onChange({ ...settings, view: v }); setTimeout(() => window.location.reload(), 150); }}>{label}</button>
+                ))}
+              </div>
               <Slider label="BRIGHTNESS" value={(settings.brightness - 0.6) / 0.8} onChange={(v) => onChange({ ...settings, brightness: Math.round((0.6 + v * 0.8) * 100) / 100 })} testId="slider-brightness" />
               <button type="button" data-testid="button-menu-shadows" className={btn} style={seg(settings.shadows)} onClick={() => onChange({ ...settings, shadows: !settings.shadows })}><span>SHADOWS {settings.shadows ? "ON" : "OFF"}</span></button>
               <button type="button" data-testid="button-menu-fps" className={btn} style={seg(settings.fps)} onClick={() => onChange({ ...settings, fps: !settings.fps })}><span>FPS METER {settings.fps ? "ON" : "OFF"}</span></button>

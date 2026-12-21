@@ -5659,5 +5659,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v71.7",
+    "date": "2026-12-21",
+    "commitHash": "3f9af81b7590810e58e3a41edeeffd4500b6ed5c",
+    "changes": [
+      "SALARYMAN: lamp-lit split tone (cool shadows, warm pools)"
+    ]
   }
 ]
