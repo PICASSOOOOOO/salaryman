@@ -5795,5 +5795,13 @@
     "changes": [
       "[FULL] sim: knockdown push-in, wide establishing shot on arrival"
     ]
+  },
+  {
+    "version": "v73.4",
+    "date": "2026-12-21",
+    "commitHash": "3e4eb7b319efdf3a4983043448870ab041bdb1c9",
+    "changes": [
+      "[FULL] sim: pixel-art backing under the letters (pixel/ASCII mix)"
+    ]
   }
 ]

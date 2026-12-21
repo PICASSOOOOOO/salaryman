@@ -6488,6 +6488,8 @@ function SalarymanSimWorld() {
           else if (a === "map") setTowerMap(true);
           else if (a === "jobs") setPanel({ type: "jobs", title: "CLASSIFIEDS" });
           else if (a === "prime") setDeskOpen(true);
+          else if (a === "office") setOfficeOpen(true); // the phone's office app, on any terminal (user, Dec 21)
+          else if (a === "comms") setContactOpen(true);
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
       {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} suites={[...companyHeld].map(([slotId, c]) => ({ slotId, ...c }))} activeSlot={lease?.company ? lease.slotId : undefined} onWorkFrom={(sl) => { setCompanyOpen(false); workFromCompany(sl); }} onGiveUp={(sl, o) => void giveUpCompany(sl, o)} onBackToOwn={() => { setCompanyOpen(false); backToOwn(); }} />}
