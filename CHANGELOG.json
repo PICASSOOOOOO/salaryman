@@ -5635,5 +5635,13 @@
     "changes": [
       "sim: room echo follows where you stand (grand lobby, halls, shops, dry offices)"
     ]
+  },
+  {
+    "version": "v71.4",
+    "date": "2026-12-21",
+    "commitHash": "e7e976d0996915519a2588e569aaeca26bd9a8c8",
+    "changes": [
+      "sim: timed tower events (happy hour, flash sale, dock rush) on the real clock"
+    ]
   }
 ]
