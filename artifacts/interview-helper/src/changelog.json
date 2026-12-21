@@ -5787,5 +5787,13 @@
     "changes": [
       "[SIMPLE] sim: turn-based stealing on phones (lift, distract, walk away)"
     ]
+  },
+  {
+    "version": "v73.3",
+    "date": "2026-12-21",
+    "commitHash": "5b4e1bcf71a00ef65d1923540991fceca76e70df",
+    "changes": [
+      "[FULL] sim: knockdown push-in, wide establishing shot on arrival"
+    ]
   }
 ]

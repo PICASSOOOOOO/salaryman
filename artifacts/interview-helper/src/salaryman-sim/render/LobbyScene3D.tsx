@@ -302,6 +302,12 @@ export const asciiShader = {
       // painting made of type; letters carry the scene's colour pixel by pixel, a touch brighter than the paint under them
       if (clean > 0.5) {
         wash = mix(wash, cp * (isFloor > 0.5 ? 0.66 : 0.7), 0.75);
+        // the pixel half of the mix (user, Dec 21, the pixel-art clip: "a mix of pixel and ASCII"): under the letters the
+        // scene is painted in chunky pixels, two to a letter cell, in a limited palette, so the backing reads as pixel art
+        float pxs = max(2.0, cell * 0.5);
+        vec2 pc = (floor(px / pxs) + 0.5) * pxs / res;
+        vec3 pcol = floor(texture2D(tScene, pc).rgb * 7.0 + 0.5) / 7.0;
+        wash = mix(wash, pcol * (isFloor > 0.5 ? 0.62 : 0.72), 0.55);
         col = mix(col, max(col, cp * 1.35 + 0.02), 0.6);
       }
       // 8) glitter, toned down (user, Dec 17: "looks crazy, Matrix; less Matrix, more like the videos I sent"):
