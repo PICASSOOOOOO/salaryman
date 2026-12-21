@@ -3,7 +3,7 @@ import type React from "react";
 import { useState } from "react";
 import { conditions, ORGAN_LABEL, type Body, type OrganId, type PartId } from "../data/body";
 import { AsciiFrame } from "./AsciiFrame";
-import { CASE_COLS, CASE_ROWS, packCase, shapeOf, loadPins, savePins, type CasePin } from "../data/item-shapes";
+import { boardsFor, packCarry, shapeOf, loadPins, savePins, type Board, type CarryPin } from "../data/item-shapes";
 import { ItemSprite, hasSprite } from "./ItemSprite";
 import { KIND_COLOR, consumable, itemKind, stacksOf, type ItemKind } from "../data/item-kinds";
 
@@ -17,7 +17,8 @@ export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, h
   const amber = "#ffb347";
   const btn = { background: "#05060a", color: amber, border: "1px solid #6b5433" } as const;
   // slots 1 and 2 are the POCKETS you see; a briefcase adds 3 to 6, hidden from the HUD and reached by number keys
-  const slots: (string | null)[] = [pockets.primary, pockets.secondary, ...(briefcase ? extra : [])];
+  // three hands (user, Dec 22: "hands should be 1-3 items"): POCKETS 1-2 and a third
+  const slots: (string | null)[] = [pockets.primary, pockets.secondary, extra[0] ?? null];
   const [tab, setTab] = useState<"case" | "body">(initialTab);
   return (
     // opened for BODY & STATS it is just the body (titled BODY, no tabs); from the case button it is the SUITCASE
@@ -118,11 +119,13 @@ function CaseGrid({ bag, slots, warehouse, onUse, onEquip, onStow, onDrop, brief
   const amber = "#ffb347";
   const btn = { background: "#05060a", color: amber, border: "1px solid #6b5433" } as const;
   const [pick, setPick] = useState<{ where: "hand" | "case"; i: number } | null>(null);
-  const [pins, setPins] = useState<Record<string, CasePin>>(() => loadPins());
-  const pack = packCase(bag, CASE_COLS, CASE_ROWS, pins);
-  const pinTo = (name: string, pin: CasePin | null) => setPins((old) => { const next = { ...old }; if (pin) next[name] = pin; else delete next[name]; savePins(next); return next; });
-  // Room for the picked item at x,y (w by h), ignoring the item itself.
-  const roomAt = (skip: number, x: number, y: number, w: number, h: number) => x >= 0 && y >= 0 && x + w <= CASE_COLS && y + h <= CASE_ROWS && pack.placed.every((q, k) => k === skip || q.x >= x + w || q.x + q.w <= x || q.y >= y + h || q.y + q.h <= y);
+  const [pins, setPins] = useState<Record<string, CarryPin>>(() => loadPins() as Record<string, CarryPin>);
+  const boards = boardsFor([...bag, ...slots]);
+  const carry = packCarry(bag, boards, pins);
+  const pack = { placed: carry.boards.flatMap((bp) => bp.placed.map((p) => ({ ...p, board: bp.board }))), over: carry.over, used: carry.used };
+  const pinTo = (name: string, pin: CarryPin | null) => setPins((old) => { const next = { ...old }; if (pin) next[name] = pin; else delete next[name]; savePins(next); return next; });
+  // Room on a board for the picked item at x,y (w by h), ignoring the item itself.
+  const roomAt = (bd: Board, skip: number, x: number, y: number, w: number, h: number) => !(bd.smallOnly && (w > 1 || h > 1)) && x >= 0 && y >= 0 && x + w <= bd.cols && y + h <= bd.rows && pack.placed.every((q, k) => k === skip || q.board.id !== bd.id || q.x >= x + w || q.x + q.w <= x || q.y >= y + h || q.y + q.h <= y);
   const stacks = [...pack.placed, ...pack.over];
   const cell = (name: string | null, selected: boolean, onClick: () => void, key: string, count = 1, hand?: number) => (
     <button key={key} type="button" data-testid={`slot-${key}`} onClick={onClick} className="relative grid aspect-square place-items-center" style={{ background: "#05060a", border: `1px solid ${selected ? amber : name ? "#6b5433" : "#2a2014"}` }} aria-label={name ?? "empty slot"}>
@@ -136,40 +139,46 @@ function CaseGrid({ bag, slots, warehouse, onUse, onEquip, onStow, onDrop, brief
   return (
     <div className="space-y-2">
       <div className="text-[10px] tracking-[0.3em] text-[#a8864f]">IN YOUR HANDS</div>
-      <div className="grid grid-cols-6 gap-1">
+      <div className="grid grid-cols-6 gap-1" style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 4 }}>
         {slots.map((item, n) => cell(item, pick?.where === "hand" && pick.i === n, () => setPick(item ? { where: "hand", i: n } : null), `hand-${n}`, 1, n))}
       </div>
-      {!briefcase && <div className="text-[10px] text-[#a8864f]">CARRY A BRIEFCASE FOR FOUR MORE (KEYS 3-6).</div>}
-      <div className="flex justify-between text-[10px] tracking-[0.3em] text-[#a8864f]"><span>CASE</span><span data-testid="text-case-weight">{pack.used}/{CASE_COLS * CASE_ROWS} · {loadOf([...bag, ...slots.filter((x): x is string => !!x)])} UNITS</span></div>
-      <div className="relative w-full" data-testid="case-grid" style={{ position: "relative", width: "100%", aspectRatio: `${CASE_COLS} / ${CASE_ROWS}`, background: "#07080b", border: "1px solid #3a2e1c", boxShadow: "inset 0 0 0 3px #07080b, inset 0 0 18px rgba(0,0,0,.8)", borderRadius: 3 }}>
-        {Array.from({ length: CASE_COLS * CASE_ROWS }, (_, c) => (
-          <div key={`cell-${c}`} aria-hidden className="pointer-events-none absolute" style={{ position: "absolute", pointerEvents: "none", left: `calc(${((c % CASE_COLS) / CASE_COLS) * 100}% + 1.5px)`, top: `calc(${(Math.floor(c / CASE_COLS) / CASE_ROWS) * 100}% + 1.5px)`, width: `calc(${100 / CASE_COLS}% - 3px)`, height: `calc(${100 / CASE_ROWS}% - 3px)`, background: "linear-gradient(180deg, #11141b, #0c0e13)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.04), inset 0 -1px 0 rgba(0,0,0,.6)", borderRadius: 2 }} />
+      <div className="flex justify-between text-[10px] tracking-[0.3em] text-[#a8864f]"><span>CARRYING</span><span data-testid="text-case-weight">{pack.used}/{carry.total} · {loadOf([...bag, ...slots.filter((x): x is string => !!x)])} UNITS</span></div>
+      {boards.map((bd) => (
+      <div key={bd.id} className="space-y-1">
+      <div className="flex justify-between text-[10px] tracking-[0.3em] text-[#a8864f]"><span>{bd.label}{bd.smallOnly ? " · SMALL THINGS" : ""}</span><span>{pack.placed.filter((q) => q.board.id === bd.id).reduce((a2, q) => a2 + q.w * q.h, 0)}/{bd.cols * bd.rows}</span></div>
+      <div className="relative w-full" data-testid={bd.id === "pockets" ? "case-pockets" : `case-grid-${bd.id}`} style={{ position: "relative", width: bd.cols <= 5 ? "60%" : "100%", aspectRatio: `${bd.cols} / ${bd.rows}`, background: "#07080b", border: "1px solid #3a2e1c", boxShadow: "inset 0 0 0 3px #07080b, inset 0 0 18px rgba(0,0,0,.8)", borderRadius: 3 }}>
+        {Array.from({ length: bd.cols * bd.rows }, (_, c) => (
+          <div key={`cell-${c}`} aria-hidden className="pointer-events-none absolute" style={{ position: "absolute", pointerEvents: "none", left: `calc(${((c % bd.cols) / bd.cols) * 100}% + 1.5px)`, top: `calc(${(Math.floor(c / bd.cols) / bd.rows) * 100}% + 1.5px)`, width: `calc(${100 / bd.cols}% - 3px)`, height: `calc(${100 / bd.rows}% - 3px)`, background: "linear-gradient(180deg, #11141b, #0c0e13)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.04), inset 0 -1px 0 rgba(0,0,0,.6)", borderRadius: 2 }} />
         ))}
-        {pick?.where === "case" && Array.from({ length: CASE_COLS * CASE_ROWS }, (_, c) => {
-          const x = c % CASE_COLS, y = Math.floor(c / CASE_COLS);
+        {pick?.where === "case" && Array.from({ length: bd.cols * bd.rows }, (_, c) => {
+          const x = c % bd.cols, y = Math.floor(c / bd.cols);
           const it = stacks[pick.i]; if (!it) return null;
           const sh = shapeOf(it.name); const placedNow = pick.i < pack.placed.length ? pack.placed[pick.i] : null;
           const turn = placedNow ? placedNow.w !== sh.w : false;
           const [w, h] = turn ? [sh.h, sh.w] : [sh.w, sh.h];
-          if (!roomAt(pick.i, x, y, w, h)) return null;
-          return <button key={`t-${c}`} type="button" data-testid={`case-target-${x}-${y}`} aria-label={`move here ${x + 1},${y + 1}`} onClick={() => { pinTo(it.name, { x, y, turn }); setPick(null); }}
-            className="absolute" style={{ position: "absolute", left: `${(x / CASE_COLS) * 100}%`, top: `${(y / CASE_ROWS) * 100}%`, width: `${100 / CASE_COLS}%`, height: `${100 / CASE_ROWS}%`, background: "rgba(122,214,192,.07)", outline: "1px dashed rgba(122,214,192,.25)", outlineOffset: -2 }} />;
+          if (!roomAt(bd, pick.i, x, y, w, h)) return null;
+          return <button key={`t-${c}`} type="button" data-testid={`case-target-${bd.id}-${x}-${y}`} aria-label={`move here ${x + 1},${y + 1}`} onClick={() => { pinTo(it.name, { board: bd.id, x, y, turn }); setPick(null); }}
+            className="absolute" style={{ position: "absolute", left: `${(x / bd.cols) * 100}%`, top: `${(y / bd.rows) * 100}%`, width: `${100 / bd.cols}%`, height: `${100 / bd.rows}%`, background: "rgba(122,214,192,.07)", outline: "1px dashed rgba(122,214,192,.25)", outlineOffset: -2 }} />;
         })}
         {pack.placed.map((p, i) => {
+          if (p.board.id !== bd.id) return null;
           const on = pick?.where === "case" && pick.i === i;
           const turned = shapeOf(p.name).w !== p.w;
           return (
             <button key={`case-${i}`} type="button" data-testid={`slot-case-${i}`} aria-label={p.name} onClick={() => setPick(on ? null : { where: "case", i })}
-              className="absolute grid place-items-center" style={{ position: "absolute", display: "grid", placeItems: "center", left: `${(p.x / CASE_COLS) * 100}%`, top: `${(p.y / CASE_ROWS) * 100}%`, width: `${(p.w / CASE_COLS) * 100}%`, height: `${(p.h / CASE_ROWS) * 100}%`, padding: 4, background: on ? "linear-gradient(180deg, #4a3a22, #2e2416)" : "linear-gradient(180deg, #2c261d, #1a1712)", boxShadow: on ? `inset 0 0 0 1px ${amber}, 0 0 8px rgba(255,179,71,.35)` : "inset 0 0 0 1px #4a3e2c, inset 0 1px 0 rgba(255,255,255,.06)", borderRadius: 3, boxSizing: "border-box", clipPath: "inset(1.5px round 3px)" }}>
+              className="absolute grid place-items-center" style={{ position: "absolute", display: "grid", placeItems: "center", left: `${(p.x / bd.cols) * 100}%`, top: `${(p.y / bd.rows) * 100}%`, width: `${(p.w / bd.cols) * 100}%`, height: `${(p.h / bd.rows) * 100}%`, padding: 4, background: on ? "linear-gradient(180deg, #4a3a22, #2e2416)" : "linear-gradient(180deg, #2c261d, #1a1712)", boxShadow: on ? `inset 0 0 0 1px ${amber}, 0 0 8px rgba(255,179,71,.35)` : "inset 0 0 0 1px #4a3e2c, inset 0 1px 0 rgba(255,255,255,.06)", borderRadius: 3, boxSizing: "border-box", clipPath: "inset(1.5px round 3px)" }}>
               {hasSprite(p.sprite) ? <ItemSprite sprite={p.sprite} width="100%" height="100%" turned={turned} /> : <ItemGlyph name={p.name} />}
               {p.count > 1 && <span className="absolute bottom-0 right-0.5 text-[9px]" style={{ color: amber, textShadow: "0 0 2px #000" }}>×{p.count}</span>}
             </button>
           );
         })}
       </div>
+      </div>
+      ))}
+      {boards.length < 3 && <div className="text-[10px] text-[#a8864f]" data-testid="text-carry-more">{boards.length === 1 ? "BUY A BRIEFCASE (+25) OR A SUITCASE (+50) AT LAST & LEATHER TO CARRY MORE." : boards.some((x) => x.id === "suitcase") ? "A BRIEFCASE (+25) FROM LAST & LEATHER CARRIES MORE." : "A SUITCASE (+50) FROM LAST & LEATHER CARRIES MORE."}</div>}
       {pack.over.length > 0 && (
         <div className="space-y-1" data-testid="case-over">
-          <div className="text-[10px] tracking-[0.2em] text-[#ff6b5a]">NO ROOM IN THE CASE · {pack.over.length} MORE</div>
+          <div className="text-[10px] tracking-[0.2em] text-[#ff6b5a]">TOO MUCH TO CARRY · {pack.over.length} MORE · YOU WALK SLOWER</div>
           <div className="flex flex-wrap gap-1">{pack.over.map((st, j) => { const i = pack.placed.length + j; return <div key={`ov-${j}`} className="w-9">{cell(st.name, pick?.where === "case" && pick.i === i, () => setPick({ where: "case", i }), `over-${j}`, st.count)}</div>; })}</div>
         </div>
       )}
@@ -181,7 +190,7 @@ function CaseGrid({ bag, slots, warehouse, onUse, onEquip, onStow, onDrop, brief
             {pick?.where === "case" && consumable(sel) && onUse && <button type="button" data-testid="button-use" className="px-2 py-1" style={btn} onClick={() => { onUse(selIndex); setPick(null); }}>USE</button>}
             {pick?.where === "case" && slots.map((_, n) => <button key={n} type="button" className="px-2 py-1" style={btn} onClick={() => { onEquip(selIndex, n); setPick(null); }}>HAND {n + 1}</button>)}
             {pick?.where === "hand" && <button type="button" className="px-2 py-1" style={btn} onClick={() => { onStow(pick.i); setPick(null); }}>PUT AWAY</button>}
-            {pick?.where === "case" && pick.i < pack.placed.length && (() => { const p = pack.placed[pick.i]; const turnNow = p.w !== shapeOf(p.name).w; const ok = p.w !== p.h && roomAt(pick.i, p.x, p.y, p.h, p.w); return ok ? <button type="button" data-testid="button-turn" className="px-2 py-1" style={btn} onClick={() => pinTo(p.name, { x: p.x, y: p.y, turn: !turnNow })}>TURN</button> : null; })()}
+            {pick?.where === "case" && pick.i < pack.placed.length && (() => { const p = pack.placed[pick.i]; const turnNow = p.w !== shapeOf(p.name).w; const ok = p.w !== p.h && roomAt(p.board, pick.i, p.x, p.y, p.h, p.w); return ok ? <button type="button" data-testid="button-turn" className="px-2 py-1" style={btn} onClick={() => pinTo(p.name, { board: p.board.id, x: p.x, y: p.y, turn: !turnNow })}>TURN</button> : null; })()}
             {pick?.where === "case" && pins[sel] && <button type="button" data-testid="button-unpin" className="px-2 py-1" style={btn} onClick={() => { pinTo(sel, null); setPick(null); }}>AUTO-PACK</button>}
             {ride && onLoad && !/^(150|golf cart|cargo truck)/i.test(sel) && <button type="button" data-testid="button-load" className="px-2 py-1" style={{ ...btn, color: "#7ad6c0" }} disabled={ride.load + weightOf(sel) > ride.cap} onClick={() => { onLoad(pick!.where, pick!.where === "hand" ? pick!.i : selIndex); setPick(null); }}>LOAD ON {ride.name}</button>}
             {onDrop && <button type="button" data-testid="button-drop" className="px-2 py-1" style={{ ...btn, color: "#ff6b5a" }} onClick={() => { onDrop(pick!.where, pick!.where === "hand" ? pick!.i : selIndex); setPick(null); }}>DROP</button>}

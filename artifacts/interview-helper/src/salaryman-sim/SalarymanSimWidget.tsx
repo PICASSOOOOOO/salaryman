@@ -140,6 +140,7 @@ import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { CompanyPanel } from "./ui/CompanyPanel";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
+import { boardsFor, packCarry } from "./data/item-shapes";
 import { BREEDS as PET_BREEDS, COMPANION_ID, PET_LIFT_MS, PET_LINES, breedOf, isPetFood, loadCompanion, nameFor, petKind, saveCompanion, straysToday } from "./data/pets";
 import { createNpc, createWorld, invalidateCollision, isWorldWalkable, surfaceAt } from "./engine/world";
 import { floorStyle } from "./data/floor-styles";
@@ -3476,10 +3477,14 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!me || ridingRef.current) return;
-      const want = Math.round((1 / legFactor(bodyRef.current)) * 100) / 100;
+      // carrying more than you have room for (user, Dec 22: hands, pockets, a briefcase and a suitcase) slows you too
+      const pk = pocketRef.current;
+      const over = packCarry(bagRef.current, boardsFor([pk.primary, pk.secondary, ...extraRef.current, ...bagRef.current])).over.length;
+      const leg = 1 / legFactor(bodyRef.current);
+      const want = Math.round(leg * (over > 0 ? 1.4 : 1) * 100) / 100;
       const limping = want > 1.02;
       if (limping && (me.pace === 1 || me.pace === limpPaceRef.current)) {
-        if (me.pace !== want) { if (!limpPaceRef.current) flash("LIMPING · YOUR LEG SLOWS YOU DOWN · A SPLINT FROM THE CLINIC HELPS"); me.pace = want; }
+        if (me.pace !== want) { if (!limpPaceRef.current) flash(over > 0 && leg <= 1.02 ? "OVERLOADED · TOO MUCH TO CARRY · DROP SOMETHING OR BUY A BAG AT LAST & LEATHER" : "LIMPING · YOUR LEG SLOWS YOU DOWN · A SPLINT FROM THE CLINIC HELPS"); me.pace = want; }
         limpPaceRef.current = want;
       } else if (!limping && limpPaceRef.current && me.pace === limpPaceRef.current) { me.pace = 1; limpPaceRef.current = 0; }
     }, 1000);
@@ -5056,7 +5061,7 @@ function SalarymanSimWorld() {
       sfx.rest();
       flash(`YOU DRINK THE WATER · +${r.pointsPerSec} PTS/S · ${r.seconds}S`);
     } else if (item === "EMPTY BOTTLE") { sfx.deny(); flash("EMPTY · REFILL AT A COOLER"); }
-    else if (item === "BRIEFCASE") { sfx.click(); flash("BRIEFCASE · SLOTS 3-6 OPEN (KEYS 3-6)"); }
+    else if (item === "BRIEFCASE" || item === "PURSE" || item === "BACKPACK" || item === "SUITCASE") { sfx.click(); flash(`${item} · ${item === "SUITCASE" ? "+50" : "+25"} SPACES TO CARRY · OPEN WITH I`); }
     else if (item) { sfx.click(); flash(`${item} · RIGHT CLICK OR G TO SWING IT`); }
     else { sfx.deny(); flash("EMPTY HAND · OPEN THE SUITCASE (I)"); }
   }, [flash]);
@@ -6361,17 +6366,23 @@ function SalarymanSimWorld() {
     setSlot(slot, null);
     sfx.click();
   }, []);
-  /** Keys 3-6 (or the keypad): swap that hidden briefcase slot into your hand (slot 1). */
+  /** Key 3 (or the keypad): swap your third hand into slot 1 (user, Dec 22: hands hold 1-3 items). */
   const quickSlot = useCallback((n: number) => {
-    const briefcase = bagRef.current.includes("BRIEFCASE") || pocketRef.current.primary === "BRIEFCASE" || pocketRef.current.secondary === "BRIEFCASE";
-    if (!briefcase) { sfx.deny(); flash("CARRY A BRIEFCASE FOR SLOTS 3-6"); return; }
-    const item = extraRef.current[n - 3] ?? null;
+    if (n !== 3) { sfx.deny(); flash("THREE HANDS · KEYS 1-3"); return; }
+    const item = extraRef.current[0] ?? null;
     const hand = pocketRef.current.primary;
-    setExtra((e) => e.map((v, i) => (i === n - 3 ? hand : v)));
+    setExtra((e) => e.map((v, i) => (i === 0 ? hand : v)));
     setPocketItems({ ...pocketRef.current, primary: item });
     sfx.click();
-    flash(item ? `${item} · IN HAND` : `SLOT ${n} IS EMPTY`);
+    flash(item ? `${item} · IN HAND` : "HAND 3 IS EMPTY");
   }, [flash]);
+  // the old briefcase slots 4-6 are gone: anything left there goes into what you carry
+  useEffect(() => {
+    const spill = extraRef.current.slice(1).filter((x): x is string => !!x);
+    if (!spill.length) return;
+    setExtra((e) => e.map((v, i) => (i === 0 ? v : null)));
+    setBag((b) => [...b, ...spill]);
+  }, []);
 
   const handleTapToWalk = useCallback((destination: LobbyPoint) => {
     const c = customizeRef.current;
@@ -6644,7 +6655,7 @@ function SalarymanSimWorld() {
       {/* no collisions (user, Dec 19: "check for collisions", "suite settings is blocked"): while a panel, a conversation,
           the SUITCASE, TERMINAL LINK or SUITE SETTINGS is open, the stick, USE, the weapon wheel and the radar step aside */}
       <div style={{ display: uiBlocking ? "none" : "contents" }}>
-      <SimControls minimal={SIMPLE_VIEW} useHint={useHint} onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={() => {
+      <SimControls minimal={SIMPLE_VIEW} useHint={useHint} onQuickSlot={quickSlot} extraItems={extra.slice(0, 1)} hasBriefcase={true} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={() => {
           // a double tap only swings when someone has squared up to you; otherwise two quick taps to walk would throw a punch
           const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
           if (!w || !me) return;

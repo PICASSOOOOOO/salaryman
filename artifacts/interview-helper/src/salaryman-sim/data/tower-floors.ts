@@ -662,7 +662,6 @@ export function buildTowerFloor(floorId: string): { data: FloorData; npcs: Tower
         // on the public side of the hostel's STAFF ONLY wall
         props.push({ id: `bed-${u.slotId}-${dy}`, kind: "bed", sprite: "bed-hostel", x: u.doorX + inward(u)[0] * 5, y: u.doorY + dy, solid: true, interaction: "sleep" });
         // your briefcase waits beside the bed (pick it up and it goes in a POCKETS slot)
-        if (dy < 0) props.push({ id: `briefcase-${u.slotId}`, kind: "item", sprite: "briefcase-floor", x: u.doorX + inward(u)[0] * 3, y: u.doorY + dy, solid: true, interaction: "pickup" });
       }
     }
     if (u.business && (u.face === "n" || u.face === "s")) {

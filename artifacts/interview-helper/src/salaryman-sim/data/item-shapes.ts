@@ -96,3 +96,72 @@ export function packCase(bag: readonly string[], cols = CASE_COLS, rows = CASE_R
   }
   return { placed, over, used };
 }
+
+
+/**
+ * What you can carry (user, Dec 22: "hands should be 1-3 items; body = pockets, maybe 7 more small items; the briefcase
+ * gives you 25 extra and the suitcase 50 extra; all need to be bought; expensive"). Hands are three slots (POCKETS 1-2
+ * and a third), the body's own pockets hold seven small (1x1) things, and containers you buy add boards: a BRIEFCASE
+ * (or PURSE or BACKPACK) 5x5, a SUITCASE 10x5. The containers themselves are carried, not packed.
+ */
+export const HANDS = 3;
+export type Board = { id: "pockets" | "briefcase" | "suitcase"; label: string; cols: number; rows: number; smallOnly?: boolean };
+export const BOARDS: Record<Board["id"], Board> = {
+  pockets: { id: "pockets", label: "POCKETS", cols: 7, rows: 1, smallOnly: true },
+  briefcase: { id: "briefcase", label: "BRIEFCASE", cols: 5, rows: 5 },
+  suitcase: { id: "suitcase", label: "SUITCASE", cols: 10, rows: 5 },
+};
+export const isContainer = (name: string) => /^(BRIEFCASE|PURSE|BACKPACK|SUITCASE)$/.test(name);
+export function boardsFor(carried: readonly (string | null)[]): Board[] {
+  const has = (re: RegExp) => carried.some((x) => !!x && re.test(x));
+  return [BOARDS.pockets, ...(has(/^(BRIEFCASE|PURSE|BACKPACK)$/) ? [BOARDS.briefcase] : []), ...(has(/^SUITCASE$/) ? [BOARDS.suitcase] : [])];
+}
+export type CarryPin = CasePin & { board: Board["id"] };
+export type BoardPack = { board: Board; placed: Placed[] };
+
+/** Packs what you carry into the boards you have: small things go to your pockets first, the rest into the briefcase,
+ *  then the suitcase, biggest first. What fits nowhere is over (too much to carry). */
+export function packCarry(bag: readonly string[], boards: readonly Board[], pins: Record<string, CarryPin> = {}): { boards: BoardPack[]; over: Stack[]; used: number; total: number } {
+  const stacks = stacksOf(bag.filter((x) => !isContainer(x)));
+  const order = stacks.map((s, i) => ({ s, i, sh: shapeOf(s.name) })).sort((a, b) => b.sh.w * b.sh.h - a.sh.w * a.sh.h || a.i - b.i);
+  const grids = new Map(boards.map((b) => [b.id, Array.from({ length: b.rows }, () => new Array<boolean>(b.cols).fill(false))]));
+  const out: BoardPack[] = boards.map((b) => ({ board: b, placed: [] }));
+  const over: Stack[] = [];
+  let used = 0;
+  const fits = (b: Board, x: number, y: number, w: number, h: number) => {
+    if (b.smallOnly && (w > 1 || h > 1)) return false;
+    if (x < 0 || y < 0 || x + w > b.cols || y + h > b.rows) return false;
+    const g = grids.get(b.id)!;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (g[j][i]) return false;
+    return true;
+  };
+  const put = (bi: number, s: Stack, x: number, y: number, w: number, h: number, sprite: string) => {
+    const g = grids.get(boards[bi].id)!;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = true;
+    used += w * h;
+    out[bi].placed.push({ ...s, x, y, w, h, sprite });
+  };
+  const rest: typeof order = [];
+  for (const o of order) {
+    const pin = pins[o.s.name];
+    const bi = pin ? boards.findIndex((b) => b.id === pin.board) : -1;
+    const [w, h] = pin?.turn ? [o.sh.h, o.sh.w] : [o.sh.w, o.sh.h];
+    if (pin && bi >= 0 && fits(boards[bi], pin.x, pin.y, w, h)) put(bi, o.s, pin.x, pin.y, w, h, o.sh.sprite);
+    else rest.push(o);
+  }
+  const small = (sh: Shape) => sh.w === 1 && sh.h === 1;
+  for (const { s, sh } of rest) {
+    const tryOrder = boards.map((_, i) => i).sort((a, b) => (small(sh) ? 0 : 1) * ((boards[a].smallOnly ? 1 : 0) - (boards[b].smallOnly ? 1 : 0)));
+    let done = false;
+    for (const bi of tryOrder) {
+      const b = boards[bi];
+      for (const [w, h] of sh.w === sh.h ? [[sh.w, sh.h]] : [[sh.w, sh.h], [sh.h, sh.w]]) {
+        for (let y = 0; y < b.rows && !done; y++) for (let x = 0; x < b.cols && !done; x++) if (fits(b, x, y, w, h)) { put(bi, s, x, y, w, h, sh.sprite); done = true; }
+        if (done) break;
+      }
+      if (done) break;
+    }
+    if (!done) over.push(s);
+  }
+  return { boards: out, over, used, total: boards.reduce((a, b) => a + b.cols * b.rows, 0) };
+}

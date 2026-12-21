@@ -56,7 +56,6 @@ const LOBBY_SIGNS: SimProp[] = Array.from({ length: suitesFor(PLATE.lobbyEdges) 
     // the Hostel's free-trial beds, and your briefcase waiting beside the first one (public side of its STAFF ONLY wall)
     ...(shop?.name === "Hostel" ? [-6, 6].flatMap((dy): SimProp[] => [
       { id: `bed-01-hostel-${dy}`, kind: "bed", sprite: "bed-hostel", x: u.doorX + inward(u)[0] * 5, y: u.doorY + dy + inward(u)[1] * 5, solid: true, interaction: "sleep" },
-      ...(dy < 0 ? [{ id: "briefcase-01-hostel", kind: "item", sprite: "briefcase-floor", x: u.doorX + inward(u)[0] * 3, y: u.doorY + dy + inward(u)[1] * 3, solid: true, interaction: "pickup" } as SimProp] : []),
     ]) : []),
   ];
 }).flat();
