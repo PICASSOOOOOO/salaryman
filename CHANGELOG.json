@@ -5539,5 +5539,13 @@
     "changes": [
       "sim: watch SPELUNKR on the tower's CRT TVs"
     ]
+  },
+  {
+    "version": "v70.2",
+    "date": "2026-12-21",
+    "commitHash": "ad714a6472e09dba4dc66c39378f5c90c91cb3b7",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

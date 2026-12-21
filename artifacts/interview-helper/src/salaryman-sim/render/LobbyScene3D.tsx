@@ -2841,9 +2841,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           privKey = pk;
           for (const l of privLids) { scene.remove(l.mesh); l.mesh.geometry.dispose(); l.mat.dispose(); }
           privLids = pr.map((r) => {
-            const mat = new THREE.MeshBasicMaterial({ color: 0x23262c, transparent: true, opacity: 1, depthWrite: true });
-            // a sealed frosted box, not just a lid (user, Dec 21: "protected from all sides of a cube"): top and all four
-            // sides, so no camera turn or zoom ever sees into the room from outside
+            const mat = new THREE.MeshBasicMaterial({ color: 0xc3ccd3, transparent: true, opacity: 1, depthWrite: true });
+            // privacy fog on the glass (user, Dec 21: "protected from all sides of a cube"; "most of them have glass
+            // walls, I mean the privacy fog"): the room's glass turns to milky frosted glass on every side and over the
+            // top, so no camera turn or zoom sees in. Only a look: doors and walls work exactly as before
             const h = WALL_H + 0.15;
             const mesh = new THREE.Mesh(new THREE.BoxGeometry(r.x1 - r.x0 + 1.6, h, r.y1 - r.y0 + 1.6), mat);
             mesh.position.set((r.x0 + r.x1 + 1) / 2, h / 2 - 0.02, (r.y0 + r.y1 + 1) / 2);
