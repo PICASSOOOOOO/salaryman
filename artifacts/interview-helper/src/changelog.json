@@ -5731,5 +5731,13 @@
     "changes": [
       "[BOTH] Shop addresses (?shop=); sign-in keeps the address"
     ]
+  },
+  {
+    "version": "v72.6",
+    "date": "2026-12-21",
+    "commitHash": "5b01936c2a88b738507609bd6cb217b8133cdea1",
+    "changes": [
+      "[SIMPLE] Owner star, staff and NPC shapes, guest @; radar shows only the office"
+    ]
   }
 ]

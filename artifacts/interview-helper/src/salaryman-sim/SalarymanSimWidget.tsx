@@ -14,6 +14,7 @@ import { LobbyCanvas } from "./render/LobbyCanvas";
 import { SimpleCanvas } from "./render/SimpleCanvas";
 import { detectDevice } from "./ui/device";
 import { OfficeApp } from "./ui/OfficeApp";
+import { ContactPanel, type ContactRing } from "./ui/ContactPanel";
 import { LobbyScene3D } from "./render/LobbyScene3D";
 
 // The lit 3D scene through the ASCII shader is the main view. ?r=2d, or a device without WebGL, uses the 2D renderer.
@@ -1216,6 +1217,14 @@ function SalarymanSimWorld() {
   const letInKeys = useRef(new Set<string>());
   const [officeTeamList, setOfficeTeamList] = useState<Array<{ pick: string; name: string }> | null>(null);
   const [ringAt, setRingAt] = useState<{ slot: string; door: string; from: string; name: string } | null>(null);
+  const [ringLog, setRingLog] = useState<ContactRing[]>([]);
+  const [contactOpen, setContactOpen] = useState(false);
+  const answerRing = (ok: boolean) => {
+    const r = ringAt; if (!r) return;
+    setRingAt(null); sfx.click();
+    setRingLog((l) => [{ name: r.name, at: Date.now(), answered: ok ? "in" as const : "no" as const }, ...l].slice(0, 12));
+    void officeCall(r.slot, "letin", { door: r.door, to: r.from, ok }).then((x) => flash(!x.ok ? (x.error ?? "COULDN'T ANSWER").toUpperCase() : ok ? `LET ${r.name} IN` : `TOLD ${r.name} NOT NOW`));
+  };
   // how your office's inner doors are protected (user, Dec 18: "doors should be automatic, even locked ones, if you have
   // the clearance; you choose how you protect your personal office: pin code, face scan, fingerprint"): every door
   // inside your suite stays automatic; a lock only decides who it opens for. You always do; staff you hire carry the
@@ -5419,7 +5428,7 @@ function SalarymanSimWorld() {
   const offShiftToldRef = useRef(-1);
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
-  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen;
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || contactOpen;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
@@ -6242,6 +6251,7 @@ function SalarymanSimWorld() {
         onMessages={() => { setOfficeOpen(false); setBellSignal(Date.now()); }}
         onShop={(site) => { setOfficeOpen(false); sfx.click(); if (site.kind === "secondhand") { refreshMarket(); setMarketOpen(true); } else if (site.kind === "realestate") setPanel({ type: "realestate", title: "SHADOW SPACE" }); else if (site.shop) setPanel({ type: "shop", title: `${site.address} · DELIVERED`, shop: site.shop, online: true }); }}
         address={(() => { const sid = lease?.slotId ?? companyOffice(); return sid ? `${window.location.origin}/salaryman?at=${encodeURIComponent(sid)}` : null; })()}
+        onContact={() => { setOfficeOpen(false); setContactOpen(true); }}
         onMachine={(kind) => {
           const w = worldRef.current; const me = w?.entities.get(PLAYER_ID); if (!w || !me) return;
           const label = kind === "atm" ? "CASH MACHINE" : kind === "vending" ? "VEND KING" : "TERMINAL";
@@ -6324,7 +6334,7 @@ function SalarymanSimWorld() {
           <div className="mt-2 grid grid-cols-2 gap-2">
             {[true, false].map((ok) => (
               <button key={String(ok)} type="button" data-testid={ok ? "button-let-in" : "button-not-now"} className="px-2 py-1.5 tracking-[0.12em]" style={{ background: ok ? "#2a1d08" : "#05060a", color: "#f2b84b", border: "1px solid #6b5433" }}
-                onClick={() => { const r = ringAt; setRingAt(null); sfx.click(); void officeCall(r.slot, "letin", { door: r.door, to: r.from, ok }).then((x) => flash(!x.ok ? (x.error ?? "COULDN'T ANSWER").toUpperCase() : ok ? `LET ${r.name} IN` : `TOLD ${r.name} NOT NOW`)); }}>{ok ? "LET IN" : "NOT NOW"}</button>
+                onClick={() => answerRing(ok)}>{ok ? "LET IN" : "NOT NOW"}</button>
             ))}
           </div>
         </div>
@@ -6369,7 +6379,8 @@ function SalarymanSimWorld() {
         }} />}
       {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} suites={[...companyHeld].map(([slotId, c]) => ({ slotId, ...c }))} activeSlot={lease?.company ? lease.slotId : undefined} onWorkFrom={(sl) => { setCompanyOpen(false); workFromCompany(sl); }} onGiveUp={(sl, o) => void giveUpCompany(sl, o)} onBackToOwn={() => { setCompanyOpen(false); backToOwn(); }} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
-      {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} onOffice={() => { toggleMenu(false); setOfficeOpen(true); }} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
+      {contactOpen && <ContactPanel ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
+      {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} onOffice={() => { toggleMenu(false); setOfficeOpen(true); }} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
         onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}

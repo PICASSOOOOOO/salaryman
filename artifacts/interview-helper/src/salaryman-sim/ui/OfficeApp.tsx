@@ -28,6 +28,7 @@ export function OfficeApp(props: {
   onMessages: () => void;
   onGoToOffice: (() => void) | null;
   address: string | null;
+  onContact: () => void;
   onMachine: (kind: "atm" | "vending" | "terminal") => void;
   /** other businesses' offices in the city: on the phone you go straight to their door, no walk (user, Dec 21) */
   visits: Array<{ slotId: string; name: string }>;
@@ -95,6 +96,7 @@ export function OfficeApp(props: {
 
       <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">FROM THE OFFICE</div>
       <div className="grid gap-1.5">
+        <button type="button" data-testid="button-office-contact" className={btn} style={dark} onClick={props.onContact}>CONTACT · EVERYONE TRYING TO REACH YOU</button>
         <button type="button" data-testid="button-office-desk" className={btn} style={dark} onClick={props.onDesk}>FRONT DESK · PABLO PRIME AND MEMOS</button>
         <button type="button" data-testid="button-office-messages" className={btn} style={dark} onClick={props.onMessages}>MESSAGES{props.unread ? ` · ${props.unread} NEW` : ""}</button>
         <button type="button" data-testid="button-office-shops" className={btn} style={dark} onClick={() => setShops((v) => !v)}>ORDER FROM THE SHOPS {shops ? "▴" : "▾"}</button>
