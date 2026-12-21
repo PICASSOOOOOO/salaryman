@@ -2819,21 +2819,24 @@ function SalarymanSimWorld() {
 
   /** Moving between floors takes real time: wait for a car (or climb), then the overlay runs until you step out. */
   const travelTimer = useRef<number | null>(null);
-  const selectFloor = useCallback((to: string, stairs = false) => {
+  const selectFloor = useCallback((to: string, stairs = false, viaService = false) => {
     if (rideRef.current) return;
     const from = floorIdRef.current;
     if (to === from) return;
     if (!stairs && sentenceLeft(loadDetail()) > 0) { sfx.deny(); flash(`SECURITY HAS YOUR ELEVATOR PASS · ƒ${Math.ceil(sentenceLeft(loadDetail()))} OF CREW WORK LEFT · BINS AND DEAD LAMPS`); return; }
     if (!stairs && (!elevatorsRun(powerRef.current, from) || !elevatorsRun(powerRef.current, to))) { sfx.deny(); flash("ELEVATORS DOWN · NO POWER · TAKE THE STAIRS"); return; }
     // the basements: the service elevator only, between the lobby and the open basements (B1, the dock)
-    const service = to.startsWith("B") || from.startsWith("B");
+    const service = viaService || to.startsWith("B") || from.startsWith("B");
     if (service) {
-      const base = to.startsWith("B") ? to : from;
-      if (!OPEN_BASEMENTS.includes(base)) { flash(`${base} · CLOSED`); return; }
+      const base = to.startsWith("B") ? to : from.startsWith("B") ? from : "";
+      if (base && !OPEN_BASEMENTS.includes(base)) { flash(`${base} · CLOSED`); return; }
       if (stairs) { sfx.deny(); flash("THE STAIRS TO THE BASEMENTS ARE LOCKED · TAKE THE SERVICE ELEVATOR"); return; }
-      if (to !== "01" && !OPEN_BASEMENTS.includes(to)) { sfx.deny(); flash("THE SERVICE ELEVATOR STOPS AT THE LOBBY · CHANGE THERE"); return; }
+      if (to !== "01" && !OPEN_BASEMENTS.includes(to) && !SERVED_FLOORS.includes(to)) { sfx.deny(); flash(`${to} · UNDER CONSTRUCTION`); return; }
     }
     if (!service && !SERVED_FLOORS.includes(to)) { flash(`${to} · UNDER CONSTRUCTION`); return; }
+    // rides take the service elevator (user, Dec 21: "vehicles are not allowed in regular elevator, they must take service"):
+    // the public cars and the stairs turn a scooter, cart or cargo truck away
+    if (!service && ridingRef.current) { sfx.deny(); flash("NO VEHICLES IN THE PUBLIC ELEVATORS · TAKE THE SERVICE ELEVATOR AT THE BACK"); return; }
     let seconds: number;
     let label: string;
     let exit: { x: number; y: number } = ARRIVAL.stairs;

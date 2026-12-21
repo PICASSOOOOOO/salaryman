@@ -5507,5 +5507,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v69.8",
+    "date": "2026-12-21",
+    "commitHash": "78e9e10301d4d74d0b7d909ec5b8e9246158dbbc",
+    "changes": [
+      "SALARYMAN: window-shaped daylight on the floor, following the sun"
+    ]
   }
 ]

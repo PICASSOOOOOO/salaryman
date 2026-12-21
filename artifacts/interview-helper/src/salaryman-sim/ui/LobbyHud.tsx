@@ -142,7 +142,7 @@ type LobbyHudProps = {
   basements: readonly TowerBasement[];
   onToggleDetails: () => void;
   onClosePanel: () => void;
-  onSelectFloor: (floorId: string, stairs?: boolean) => void;
+  onSelectFloor: (floorId: string, stairs?: boolean, service?: boolean) => void;
   onDeposit: (amount?: number) => void;
   onWithdraw: (amount?: number) => void;
   onBuyVendingItem: (itemId: string, price: number) => void;
@@ -267,7 +267,7 @@ function RadioPanel({ on: radioOn, onToggle, title, tuning, startedAt, owned, on
     </div>
   );
 }
-function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; basements: readonly TowerBasement[]; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
+function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; basements: readonly TowerBasement[]; onSelectFloor: (floorId: string, stairs?: boolean, service?: boolean) => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 500);
@@ -309,15 +309,17 @@ function LiftPanel({ currentFloorId, floors, basements, onSelectFloor }: { curre
 }
 
 /** The service elevator: the lobby and the basements, B1 to B6 (all open since Dec 19). */
-function ServicePanel({ currentFloorId, basements, onSelectFloor }: { currentFloorId: string; basements: readonly TowerBasement[]; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
-  const stops = [{ id: "01", label: "LOBBY" }, ...basements.map((b) => ({ id: b.id, label: b.id === "B1" ? "THE DOCK" : (BASEMENT_PLAN as Record<string, { label: string }>)[b.id]?.label ?? b.departments[0]?.toUpperCase() ?? "" }))];
+function ServicePanel({ currentFloorId, floors, basements, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; basements: readonly TowerBasement[]; onSelectFloor: (floorId: string, stairs?: boolean, service?: boolean) => void }) {
+  // the freight car stops at every open floor (user, Dec 21: rides must take the service elevator), lobby and basements
+  const upper = floors.filter((f) => f.id !== "01" && !f.id.startsWith("B") && SERVED_FLOORS.includes(f.id)).map((f) => ({ id: f.id, label: (f.label ?? "").toUpperCase() })).reverse();
+  const stops = [...upper, { id: "01", label: "LOBBY" }, ...basements.map((b) => ({ id: b.id, label: b.id === "B1" ? "THE DOCK" : (BASEMENT_PLAN as Record<string, { label: string }>)[b.id]?.label ?? b.departments[0]?.toUpperCase() ?? "" }))];
   return (
     <div className="space-y-1" data-testid="panel-service">
       {stops.map((f) => {
         const here = f.id === currentFloorId;
-        const open = f.id === "01" || OPEN_BASEMENTS.includes(f.id);
+        const open = f.id === "01" || OPEN_BASEMENTS.includes(f.id) || SERVED_FLOORS.includes(f.id);
         return (
-          <InlineAction key={f.id} testId={`button-service-${f.id}`} onClick={() => onSelectFloor(f.id)} disabled={here || !open}>
+          <InlineAction key={f.id} testId={`button-service-${f.id}`} onClick={() => onSelectFloor(f.id, false, true)} disabled={here || !open}>
             {f.id} · {f.label}{here ? " · YOU ARE HERE" : open ? "" : " · CLOSED"}
           </InlineAction>
         );
@@ -327,7 +329,7 @@ function ServicePanel({ currentFloorId, basements, onSelectFloor }: { currentFlo
 }
 
 /** The elevators, always on show at the top of the screen while you are by the elevator banks: no click needed to see them. */
-function LiftBoard({ currentFloorId, floors, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
+function LiftBoard({ currentFloorId, floors, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; onSelectFloor: (floorId: string, stairs?: boolean, service?: boolean) => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 500);
@@ -368,7 +370,7 @@ function LiftBoard({ currentFloorId, floors, onSelectFloor }: { currentFloorId: 
   );
 }
 
-function StairsPanel({ currentFloorId, floors, stamina, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; stamina: number; onSelectFloor: (floorId: string, stairs?: boolean) => void }) {
+function StairsPanel({ currentFloorId, floors, stamina, onSelectFloor }: { currentFloorId: string; floors: readonly TowerFloor[]; stamina: number; onSelectFloor: (floorId: string, stairs?: boolean, service?: boolean) => void }) {
   const options = floors.map((f) => ({ f, plan: stairsPlan(currentFloorId, f.id, stamina) })).filter(({ f, plan }) => f.id !== currentFloorId && (plan.ok || plan.reason !== "NOT OPEN"));
   return (
     <div className="space-y-2" data-testid="panel-stairs">
@@ -706,7 +708,7 @@ export function LobbyHud({
             );
           })()}
           {panel.type === "stairs" && <StairsPanel currentFloorId={currentFloorId} floors={floors} stamina={stamina} onSelectFloor={onSelectFloor} />}
-          {panel.type === "lift" && panel.title === "SERVICE ELEVATOR" && <ServicePanel currentFloorId={currentFloorId} basements={basements} onSelectFloor={onSelectFloor} />}
+          {panel.type === "lift" && panel.title === "SERVICE ELEVATOR" && <ServicePanel currentFloorId={currentFloorId} floors={floors} basements={basements} onSelectFloor={onSelectFloor} />}
           {panel.type === "lift" && panel.title !== "SERVICE ELEVATOR" && <LiftPanel currentFloorId={currentFloorId} floors={floors} basements={basements} onSelectFloor={onSelectFloor} />}
           {panel.type === "atm" && (
             <AtmPanel cash={cashFiat} bank={bankFiat} debt={debtFiat} plan={plan} planQuotes={planQuotes}
