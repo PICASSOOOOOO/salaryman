@@ -5852,5 +5852,13 @@
     "changes": [
       "[SIMPLE] sim: phone view opens only with an office"
     ]
+  },
+  {
+    "version": "v74.1",
+    "date": "2026-12-21",
+    "commitHash": "18f72f2ea2b816e537bc5f1e4fa22ca4fd3fa1fe",
+    "changes": [
+      "[SIMPLE] sim: rent a suite, ATM and VEND KING from the phone gate"
+    ]
   }
 ]
