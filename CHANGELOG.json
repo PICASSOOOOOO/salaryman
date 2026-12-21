@@ -5739,5 +5739,13 @@
     "changes": [
       "[SIMPLE] Owner star, staff and NPC shapes, guest @; radar shows only the office"
     ]
+  },
+  {
+    "version": "v72.7",
+    "date": "2026-12-21",
+    "commitHash": "9054835b0d3c645642aea7e21357de77ec7a143a",
+    "changes": [
+      "[BOTH] CONTACT: door, messages, deals and nearby talk in one menu"
+    ]
   }
 ]
