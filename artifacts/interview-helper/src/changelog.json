@@ -5900,5 +5900,13 @@
     "changes": [
       "[SIMPLE] sim: MY OFFICE monitor for owners and supervisors"
     ]
+  },
+  {
+    "version": "v74.7",
+    "date": "2026-12-21",
+    "commitHash": "77ec6811c5091b8404a4eb81c746587621c086f4",
+    "changes": [
+      "[SIMPLE] sim: phone opens into the game; MONITOR is a terminal app"
+    ]
   }
 ]

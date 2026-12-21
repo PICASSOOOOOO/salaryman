@@ -116,6 +116,7 @@ import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, floorCam
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
+import { OfficeBreak } from "./ui/OfficeBreak";
 import { FpsMeter } from "./ui/FpsMeter";
 import "./data/keymap";
 import { CustomizeBar } from "./ui/CustomizeBar";
@@ -1064,6 +1065,9 @@ function SalarymanSimWorld() {
     regenRef.current = [...regenRef.current, { ...r, until: Date.now() + r.seconds * 1000 }];
     setRegenCount(regenRef.current.length);
   }, []);
+  // out of hearts inside your own office: a break where you sit, no clinic (user, Dec 22)
+  const [officeBreak, setOfficeBreak] = useState<number | null>(() => { try { const v = Number(localStorage.getItem("salaryman.sim.officeBreak")); return v > Date.now() ? v : null; } catch { return null; } });
+  useEffect(() => { try { if (officeBreak) localStorage.setItem("salaryman.sim.officeBreak", String(officeBreak)); else localStorage.removeItem("salaryman.sim.officeBreak"); } catch { /* storage off */ } }, [officeBreak]);
   const [breakTime, setBreakTime] = useState<{ startedAt: number; until: number; kind?: "toilet" | "iv" | "held" } | null>(null);
   const guardRef = useRef(false);
   const heldSlotRef = useRef(0);
@@ -1419,7 +1423,7 @@ function SalarymanSimWorld() {
     return () => window.clearInterval(timer);
   }, []);
   const waitingRef = useRef(false);
-  waitingRef.current = !!ride || !!breakTime || (lockUntil !== null && lockUntil > Date.now());
+  waitingRef.current = !!ride || !!breakTime || (lockUntil !== null && lockUntil > Date.now()) || (officeBreak !== null && officeBreak > Date.now());
   // what you are listening to (user, Dec 18: stations you change, tapes and CDs you own, devices of different quality)
   const [tuning, setTuningState] = useState<Tuning>(() => loadTuning());
   const tuningRef = useRef(tuning);
@@ -2436,6 +2440,16 @@ function SalarymanSimWorld() {
             lastStaminaChangeTick.current = current.tick;
             setStamina(staminaRef.current);
             if (staminaRef.current <= 0) {
+              // out of hearts inside your own office: a forced break where you are; no clinic, no bill (user, Dec 22)
+              const obSid = officeSlotRef.current, obSl = obSid ? slotById(obSid) : undefined, obR = obSid ? suiteRect(obSid) : null;
+              if (obSid && obSl && obR && obSl.floorId === floorIdRef.current && insideRect(obR, Math.round(playerEntity.x), Math.round(playerEntity.y))) {
+                sfx.collapse();
+                setOfficeBreak(Date.now() + PASS_OUT_LOCK_MS);
+                staminaRef.current = maxRef.current;
+                setStamina(maxRef.current);
+                pathRef.current = [];
+                flash("OUT OF HEARTS · TAKE A BREAK · THE OFFICE KEEPS WORKING");
+              } else {
               // out of hearts: you collapse and wake at Lumen Care Clinic, fully rested, and the clinic bills you
               sfx.collapse();
               setLockUntil(Date.now() + PASS_OUT_LOCK_MS);
@@ -2456,6 +2470,7 @@ function SalarymanSimWorld() {
               } else {
                 wakeAtClinicRef.current = true;
                 setFloorId(CLINIC_FLOOR_ID);
+              }
               }
             }
           }
@@ -6214,6 +6229,8 @@ function SalarymanSimWorld() {
         flash(q >= TOILET_QUARTERS ? "BREAK OVER · +1 HEART" : q > 0 ? `CUT SHORT · +${q}/4 HEART` : early ? "TOO SOON · NO REST" : "BREAK OVER");
         sfx.door();
       }} />}
+      {officeBreak && officeBreak > Date.now() && <OfficeBreak until={officeBreak} total={PASS_OUT_LOCK_MS} onDone={() => { setOfficeBreak(null); flash("BREAK OVER · BACK TO WORK"); }}
+        onMonitor={() => { sfx.click(); setOfficeOpen(true); }} onDesk={() => { sfx.click(); setDeskOpen(true); }} onComms={() => { sfx.click(); setContactOpen(true); }} />}
       {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); setDeathCause(null); flash("BACK ON YOUR FEET"); }} />}
       {deathCause && lockUntil && lockUntil > Date.now() && (
         <div data-testid="text-death-cause" className="pointer-events-none absolute inset-x-0 top-[18%] z-[95] text-center font-mono tracking-[0.3em]" style={{ color: "#ff3b6b" }}>
