@@ -5485,8 +5485,21 @@ function SalarymanSimWorld() {
         void sendPresence(floorIdRef.current, me.x, me.y, identity === "girl" ? "girl" : "boy", false, undefined, myRoleRef.current, true);
         warpUntilRef.current = Date.now() + 4000;
       }
-      if (floorIdRef.current !== sl.floorId) { arriveRef.current = inside; setFloorId(sl.floorId); return; }
-      me.x = inside.x; me.y = inside.y; me.npcPath = []; pathRef.current = [];
+      // you beam in at your terminal (user, Dec 22: "like Star Trek; should spawn at your assigned terminal"): the
+      // terminal desk deepest in the office (the owner's room sits at the back), on a free tile beside it
+      const land = (() => {
+        const dx0 = d?.x ?? (r.x0 + r.x1) / 2, dy0 = d?.y ?? (r.y0 + r.y1) / 2;
+        const terms = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && catalogItem(p.type)?.interaction === "terminal")
+          .sort((a, b) => Math.hypot(b.x - dx0, b.y - dy0) - Math.hypot(a.x - dx0, a.y - dy0));
+        for (const t of terms) for (const [ox, oy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          const q = { x: t.x + ox, y: t.y + oy };
+          if (!insideRect(r, q.x, q.y)) continue;
+          if (floorIdRef.current !== sl.floorId || isWorldWalkable(w, q.x, q.y, PLAYER_ID)) return q;
+        }
+        return inside;
+      })();
+      if (floorIdRef.current !== sl.floorId) { arriveRef.current = land; setFloorId(sl.floorId); return; }
+      me.x = land.x; me.y = land.y; me.npcPath = []; pathRef.current = [];
     }, 500);
     return () => window.clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

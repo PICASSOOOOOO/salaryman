@@ -5924,5 +5924,13 @@
     "changes": [
       "[SIMPLE] sim: phone follows the avatar, one-minute trip back to the office"
     ]
+  },
+  {
+    "version": "v75.0",
+    "date": "2026-12-21",
+    "commitHash": "5b55d5f5853aca239d3fc1fe94ca97558f89bc53",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

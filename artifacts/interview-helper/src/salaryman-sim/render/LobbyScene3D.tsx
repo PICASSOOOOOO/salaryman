@@ -2170,7 +2170,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const camLead = { x: 0, z: 0, px: 0, pz: 0, ready: false };
     let cineS = 0; const cineAt = { x: 0, z: 0, ready: false };
     const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number; g?: number }>, prev: new Map<string, string>(), warped: new Map<string, { x: number; z: number; at: number }>() };
-    const SPARK_MAT = mat(0xffd34a, 0xffe58a, 5), STATIC_CYAN = mat(0x30f0ff, 0x80ffff, 6), STATIC_MAG = mat(0xff3ad0, 0xff90ee, 6);
+    const SPARK_MAT = mat(0xffd34a, 0xffe58a, 5), STATIC_CYAN = mat(0xa8ecff, 0xd8f8ff, 7), STATIC_MAG = mat(0xffe39a, 0xfff2c8, 7);
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string) => {
       const tl = r.group.userData.tail as THREE.Object3D | undefined;
       if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;
@@ -2630,18 +2630,18 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
             fx.live.push({ m, vx: Math.cos(a) * sp, vy: up, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.2, t: 0 });
           }
         };
-        // a player pulled to their office from the phone (user, Dec 22: "an animation, static or a portal jump"): a column of
-        // cyan and magenta static that rises and flickers out where they leave and where they land
+        // a player pulled to their office from the phone (user, Dec 22: "a portal jump", "like Star Trek"): a transporter
+        // shimmer, a column of pale blue and gold sparkles that hang in the shape of a body, twinkle and fade out
         const portal = (x: number, z: number) => {
-          for (let i = 0; i < 34; i++) {
+          for (let i = 0; i < 46; i++) {
             let m = fx.pool.pop();
             if (!m) { m = box(0.06, 0.06, 0.06, SPARK_MAT); scene.add(m); }
-            m.material = i % 2 ? STATIC_CYAN : STATIC_MAG;
-            const a = Math.random() * Math.PI * 2, rr = 0.15 + Math.random() * 0.45;
+            m.material = i % 3 ? STATIC_CYAN : STATIC_MAG;
+            const a = Math.random() * Math.PI * 2, rr = 0.08 + Math.random() * 0.32;
             m.visible = true;
-            m.position.set(x + Math.cos(a) * rr, 0.05 + Math.random() * 2.1, z + Math.sin(a) * rr);
-            m.scale.setScalar(0.8 + Math.random() * 0.9);
-            fx.live.push({ m, vx: Math.cos(a + 1.6) * 0.9, vy: 0.6 + Math.random() * 1.2, vz: Math.sin(a + 1.6) * 0.9, life: 0.7 + Math.random() * 0.6, t: 0, g: -0.8 });
+            m.position.set(x + Math.cos(a) * rr, 0.05 + Math.random() * 1.9, z + Math.sin(a) * rr);
+            m.scale.setScalar(0.5 + Math.random() * 0.7);
+            fx.live.push({ m, vx: Math.cos(a + 1.6) * 0.15, vy: (Math.random() - 0.3) * 0.5, vz: Math.sin(a + 1.6) * 0.15, life: 1.1 + Math.random() * 0.9, t: 0, g: 0 });
           }
         };
         const arc = (r: Rig) => {
@@ -2672,8 +2672,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           const s = fx.live[i];
           s.t += dt; s.vy -= (s.g ?? 5.5) * dt;
           s.m.position.x += s.vx * dt; s.m.position.y = Math.max(0.03, s.m.position.y + s.vy * dt); s.m.position.z += s.vz * dt;
-          s.vx *= 0.92; s.vz *= 0.92;
-          s.m.scale.setScalar(Math.max(0.01, 1 - s.t / s.life) * 1.2 * (s.g !== undefined && Math.random() < 0.3 ? 0.2 : 1)); // static flickers
+          if (s.g === undefined) { s.vx *= 0.92; s.vz *= 0.92; }
+          s.m.scale.setScalar(Math.max(0.01, 1 - s.t / s.life) * 1.2 * (s.g !== undefined && Math.random() < 0.35 ? 0.15 : 1)); // the shimmer twinkles
           if (s.t >= s.life) { s.m.visible = false; fx.pool.push(s.m); fx.live.splice(i, 1); }
         }
       }
