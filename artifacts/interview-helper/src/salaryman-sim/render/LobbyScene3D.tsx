@@ -463,6 +463,25 @@ function scooterModel(look: string): THREE.Group {
     return g;
   }
 const beamCache: Record<string, THREE.Texture> = {};
+/** Daylight through a window, laid on the floor: two panes split by a mullion and a transom, bright at the wall and
+ *  fading into the room (v = 1 is the wall end once the plane is laid down). */
+let winTex: THREE.Texture | null = null;
+function windowLightTexture(): THREE.Texture {
+  if (winTex) return winTex;
+  const Wd = 64, Ht = 192, cv = document.createElement("canvas"); cv.width = Wd; cv.height = Ht;
+  const c = cv.getContext("2d")!;
+  const gr = c.createLinearGradient(0, 0, 0, Ht);
+  gr.addColorStop(0, "rgba(255,255,255,0.95)"); gr.addColorStop(0.55, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = gr; c.fillRect(6, 0, Wd - 12, Ht);
+  c.globalCompositeOperation = "destination-out";
+  c.fillStyle = "rgba(0,0,0,0.85)";
+  c.fillRect(Wd / 2 - 3, 0, 6, Ht); // mullion
+  c.fillRect(0, Ht * 0.38, Wd, 7); // transom
+  c.globalCompositeOperation = "source-over";
+  winTex = new THREE.CanvasTexture(cv); winTex.colorSpace = THREE.SRGBColorSpace;
+  return winTex;
+}
+
 /** A soft headlight fan (bright at the lamp, fading and widening away from it), or a round tail-lamp glow. */
 function beamTexture(round = false): THREE.Texture {
   const k = round ? "round" : "fan";
@@ -1799,6 +1818,49 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         scene.add(inst);
       }
     }
+    // window light on the floor (user, Dec 20, the @ansenjeo chapel clip: light painted on the floor in the window's shape):
+    // every outer window throws a pool of daylight onto the floor inside it, the panes and mullions showing in the light,
+    // longer when the sun is low and leaning with the hour; additive decals, no lights, so FPS holds. The ASCII pass turns
+    // them into bright, window-shaped patches of letters. Faded out at night.
+    const winPools: Array<{ mesh: THREE.InstancedMesh; side: "n" | "s" | "w" | "e" }> = [];
+    {
+      const spots: Record<"n" | "s" | "w" | "e", number[]> = { n: [], s: [], w: [], e: [] };
+      floorRows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          if (row[x] !== "#") continue;
+          const outer = x === 0 || y === 0 || x === row.length - 1 || y === H - 1;
+          if (!outer) continue;
+          const win = ((y === 0 || y === H - 1) ? x : y) % 5 < 3 && ((y === 0 || y === H - 1) ? x > 0 && x < row.length - 1 : y > 0 && y < H - 1);
+          if (!win) continue;
+          const side = y === 0 ? "n" : y === H - 1 ? "s" : x === 0 ? "w" : "e";
+          const ix = side === "w" ? x + 1 : side === "e" ? x - 1 : x, iy = side === "n" ? y + 1 : side === "s" ? y - 1 : y;
+          if (floorRows[iy]?.[ix] === "#" || floorRows[iy]?.[ix] === undefined) continue; // only where floor lies inside
+          spots[side].push(x, y);
+        }
+      });
+      const tex = windowLightTexture();
+      const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      (["n", "s", "w", "e"] as const).forEach((side) => {
+        const at = spots[side]; const n = at.length / 2; if (!n) return;
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xfff1d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+        const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 3.4), mat, n);
+        const yaw = side === "n" ? 0 : side === "s" ? Math.PI : side === "w" ? -Math.PI / 2 : Math.PI / 2;
+        e.set(-Math.PI / 2, 0, 0); rot.makeRotationFromEuler(e);
+        for (let i = 0; i < n; i++) {
+          const x = at[i * 2], y = at[i * 2 + 1];
+          // the pool starts at the inner face of the wall and runs 3.4 tiles into the room
+          const dx = side === "w" ? 1 : side === "e" ? -1 : 0, dz = side === "n" ? 1 : side === "s" ? -1 : 0;
+          q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, yaw, "YXZ"));
+          m4.compose(new THREE.Vector3(x + 0.5 + dx * 2.2, 0.025, y + 0.5 + dz * 2.2), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)), new THREE.Vector3(1, 1, 1));
+          mesh.setMatrixAt(i, m4);
+        }
+        void rot;
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.renderOrder = 1;
+        scene.add(mesh);
+        winPools.push({ mesh, side });
+      });
+    }
     // ---- ceilings: the camera looks down through the ceiling of the room you are in, and nowhere else ----
     // every other room on the plate has a black lid at wall height, so what is inside stays unseen; the lid over the
     // room you walk into fades away like lifting fog
@@ -2574,6 +2636,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const sx = ox * 12 + (oz !== 0 ? lean : 0), sz = oz * 12 + (ox !== 0 ? lean * 0.5 : 0);
         keyLight.position.set(pp.x + (sx * sd + -5 * (1 - sd)), elev * sd + 11 * (1 - sd), pp.z + (sz * sd + -7 * (1 - sd)));
         keyLight.target.position.set(pp.x, 0, pp.z);
+        // window pools follow the sun: bright by day, gone at night; the morning sun leans them west, the evening east
+        for (const w of winPools) {
+          (w.mesh.material as THREE.MeshBasicMaterial).opacity = sd * 0.45;
+          w.mesh.visible = sd > 0.02;
+          const shift = -Math.cos(az) * 0.6;
+          if (w.side === "n" || w.side === "s") w.mesh.position.x = shift; else w.mesh.position.z = shift * 0.5;
+        }
         fillLight.position.set(pp.x + 7, 14, pp.z + 4);
         fillLight.target.position.set(pp.x, 0, pp.z);
       }

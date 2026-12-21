@@ -5499,5 +5499,13 @@
     "changes": [
       "SALARYMAN: WITH PARKING on by default in FLOOR PLAN"
     ]
+  },
+  {
+    "version": "v69.7",
+    "date": "2026-12-21",
+    "commitHash": "116535b1098af92dafbe58cb80a8b7057a834483",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
