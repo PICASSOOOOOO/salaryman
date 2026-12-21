@@ -116,7 +116,7 @@ import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, floorCam
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
-import { OfficeBreak } from "./ui/OfficeBreak";
+import { OfficeBreak, CommuteBanner } from "./ui/OfficeBreak";
 import { FpsMeter } from "./ui/FpsMeter";
 import "./data/keymap";
 import { CustomizeBar } from "./ui/CustomizeBar";
@@ -5445,6 +5445,10 @@ function SalarymanSimWorld() {
   const officeSlotRef = useRef<string | null>(null);
   officeSlotRef.current = lease?.slotId ?? companyOffice();
   const lockNoteRef = useRef(0);
+  // the phone follows the avatar: away from the office, you arrive back in one minute (user, Dec 22)
+  const commuteRef = useRef<number | null>(null);
+  const commuteGraceRef = useRef(0);
+  const [commuteUntil, setCommuteUntil] = useState<number | null>(null);
   useEffect(() => {
     if (!SIMPLE_VIEW) return;
     const t = window.setInterval(() => {
@@ -5466,8 +5470,17 @@ function SalarymanSimWorld() {
         }
         return c;
       })();
-      if (floorIdRef.current !== sl.floorId) { arriveRef.current = inside; setFloorId(sl.floorId); note("YOUR OFFICE · THE PHONE STAYS HERE"); return; }
-      if (!insideRect(r, Math.round(me.x), Math.round(me.y))) { me.x = inside.x; me.y = inside.y; me.npcPath = []; note("THE PHONE STAYS IN YOUR OFFICE · THE REST OF THE TOWER IS ON THE DESKTOP"); }
+      const away = floorIdRef.current !== sl.floorId || !insideRect(r, Math.round(me.x), Math.round(me.y));
+      if (!away) { if (commuteRef.current) { commuteRef.current = null; setCommuteUntil(null); } return; }
+      const grace = Date.now() < commuteGraceRef.current; // just arrived: settle in without another trip
+      if (!grace) {
+        if (commuteRef.current === null) { commuteRef.current = Date.now() + 60_000; setCommuteUntil(commuteRef.current); flash("HEADING BACK TO YOUR OFFICE · ARRIVING IN 1 MINUTE"); return; }
+        if (Date.now() < commuteRef.current) return;
+        commuteRef.current = null; setCommuteUntil(null); commuteGraceRef.current = Date.now() + 4000;
+        note("YOU'RE AT YOUR OFFICE");
+      }
+      if (floorIdRef.current !== sl.floorId) { arriveRef.current = inside; setFloorId(sl.floorId); return; }
+      me.x = inside.x; me.y = inside.y; me.npcPath = []; pathRef.current = [];
     }, 500);
     return () => window.clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -6229,6 +6242,7 @@ function SalarymanSimWorld() {
         flash(q >= TOILET_QUARTERS ? "BREAK OVER · +1 HEART" : q > 0 ? `CUT SHORT · +${q}/4 HEART` : early ? "TOO SOON · NO REST" : "BREAK OVER");
         sfx.door();
       }} />}
+      {SIMPLE_VIEW && commuteUntil && <CommuteBanner until={commuteUntil} />}
       {officeBreak && officeBreak > Date.now() && <OfficeBreak until={officeBreak} total={PASS_OUT_LOCK_MS} onDone={() => { setOfficeBreak(null); flash("BREAK OVER · BACK TO WORK"); }}
         onMonitor={() => { sfx.click(); setOfficeOpen(true); }} onDesk={() => { sfx.click(); setDeskOpen(true); }} onComms={() => { sfx.click(); setContactOpen(true); }} />}
       {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); setDeathCause(null); flash("BACK ON YOUR FEET"); }} />}

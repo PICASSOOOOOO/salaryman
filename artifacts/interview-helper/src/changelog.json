@@ -5908,5 +5908,13 @@
     "changes": [
       "[SIMPLE] sim: phone opens into the game; MONITOR is a terminal app"
     ]
+  },
+  {
+    "version": "v74.8",
+    "date": "2026-12-21",
+    "commitHash": "a38c11df70a0c6588dfae47e37abe15364692ace",
+    "changes": [
+      "[BOTH] sim: out of hearts in your office is a break popup, not the clinic"
+    ]
   }
 ]
