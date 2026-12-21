@@ -3840,6 +3840,10 @@ function SalarymanSimWorld() {
     return () => window.clearInterval(t);
   }, []);
   useEffect(() => { setActiveSuite(lease?.slotId ?? ""); }, [lease?.slotId]);
+  // when this device last changed the suite's layout itself (an adopted city layout doesn't count)
+  const localBuiltAt = useRef(0);
+  const adoptingBuilt = useRef(false);
+  useEffect(() => { if (adoptingBuilt.current) adoptingBuilt.current = false; else localBuiltAt.current = Date.now(); }, [built]);
   // the company gave up the suite you were working from: back to your own (user, Dec 21)
   useEffect(() => {
     const l = leaseRef.current;
@@ -3879,6 +3883,11 @@ function SalarymanSimWorld() {
     if (mine && Date.now() - localFogAt.current > 6000) {
       const srv = new Map(mine.map((p) => [p.id, !!p.priv]));
       if (builtRef.current.some((p) => srv.has(p.id) && srv.get(p.id) !== !!p.priv)) setBuilt((v) => v.map((p) => (!srv.has(p.id) || srv.get(p.id) === !!p.priv ? p : srv.get(p.id) ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p))));
+    }
+    // a company suite another manager changed (user, Dec 21): take the city's layout, unless you changed it just now
+    if (mine && leaseRef.current?.company !== undefined && Date.now() - localBuiltAt.current > 15000 && buildJobsRef.current.length === 0 && !planJobRef.current) {
+      const key = (ps: Piece[]) => ps.map((p) => `${p.type}${p.x},${p.y}`).sort().join(";");
+      if (key(mine) !== key(builtRef.current)) { adoptingBuilt.current = true; setBuilt(mine.map(({ ...p }) => p)); flash("SOMEONE ELSE CHANGED THIS SUITE · YOUR VIEW IS UP TO DATE"); }
     }
     // whose office each of your doors is (the city keeps it): the name goes on the door plate
     if (mine) {
@@ -4985,12 +4994,30 @@ function SalarymanSimWorld() {
     const blocked = !isWorldWalkable(world, x, y) || [...world.entities.values()].some((e) => e.x === x && e.y === y);
     const m = moneyRef.current;
     const inStore = stored(warehouseRef.current, type as PieceType);
-    const res = placePiece(l.slotId, type, x, y, builtRef.current, blocked, m.cash, m.bank, inStore);
+    // (user, Dec 21) in a suite that bills the company, pieces bought by hand come out of the company account
+    const co = companyBillRef.current;
+    const billCo = !!co?.on && (l.company === undefined || l.company === co.orgId);
+    const res = placePiece(l.slotId, type, x, y, builtRef.current, blocked, billCo ? 1e12 : m.cash, billCo ? 0 : m.bank, inStore);
     if (!res.ok) { if (!quiet) { sfx.deny(); flash(res.reason === "short" ? "NOT ENOUGH ƒ" : res.reason === "outside" ? "ONLY INSIDE YOUR SUITE" : "SOMETHING IS IN THE WAY"); } return false; }
     // a construction crew builds it live (user, Dec 18: "construction crews come in and fix it live, build it live"):
     // the order is paid now, a crate of materials marks the spot, and a builder comes up the service elevator
     if (buildJobsRef.current.some((j) => j.piece.x === x && j.piece.y === y)) { if (!quiet) { sfx.deny(); flash("A CREW IS ALREADY ON THAT SPOT"); } return false; }
     const crateId = `build-${x}-${y}`;
+    const cost = res.fromCash + res.fromBank;
+    if (billCo && co && cost > 0) {
+      void fetch(`${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}api/sim/world/org/${co.orgId}/account/spend`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: Math.ceil(cost), note: `${pieceLabel(type)} · ${l.slotId}` }) })
+        .then(async (r) => {
+          const j = (await r.json().catch(() => ({}))) as { balance?: number; error?: string };
+          if (!r.ok) { sfx.deny(); flash((j.error ?? "THE COMPANY ACCOUNT SAID NO").toUpperCase()); return; }
+          setCompanyBill((c) => (c ? { ...c, balance: j.balance ?? c.balance } : c));
+          if (buildJobsRef.current.some((q) => q.piece.x === x && q.piece.y === y)) return;
+          world.props.set(crateId, { id: crateId, kind: "decor", sprite: "crate", x, y, solid: true });
+          buildJobsRef.current.push({ piece: res.piece, crateId, at: Date.now(), workFrom: 0 });
+          if (!quiet) { sfx.coin(); flash(`${pieceLabel(type)} ORDERED · BILLED TO THE COMPANY · ƒ${Math.ceil(cost).toLocaleString()}`); }
+        })
+        .catch(() => { sfx.deny(); flash("NO CONNECTION TO BANCO OMBRA"); });
+      return true;
+    }
     world.props.set(crateId, { id: crateId, kind: "decor", sprite: "crate", x, y, solid: true });
     buildJobsRef.current.push({ piece: res.piece, crateId, at: Date.now(), workFrom: 0 });
     setCashFiat((v) => v - res.fromCash);
@@ -5272,12 +5299,13 @@ function SalarymanSimWorld() {
   companyBillRef.current = companyBill;
   useEffect(() => {
     if (!suiteOpen || !leaseRef.current) return;
-    const org = employmentsRef.current.find((e) => e.orgName.toUpperCase() === (leaseRef.current?.name ?? "").toUpperCase());
+    const co = leaseRef.current.company;
+    const org = co !== undefined ? { orgId: co } : employmentsRef.current.find((e) => e.orgName.toUpperCase() === (leaseRef.current?.name ?? "").toUpperCase());
     if (!org) { setCompanyBill(null); return; }
     let alive = true;
     void fetch(`${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}api/sim/world/org/${org.orgId}/account`, { credentials: "include" })
       .then(async (r) => (r.ok ? ((await r.json()) as { balance: number; canSpend: boolean }) : null)).catch(() => null)
-      .then((a) => { if (!alive) return; setCompanyBill(a?.canSpend ? { orgId: org.orgId, balance: a.balance, on: (() => { try { return localStorage.getItem("salaryman.suite.billCompany") === "1"; } catch { return false; } })() } : null); });
+      .then((a) => { if (!alive) return; setCompanyBill(a?.canSpend ? { orgId: org.orgId, balance: a.balance, on: (() => { try { const v = localStorage.getItem("salaryman.suite.billCompany"); return co !== undefined ? v !== "0" : v === "1"; } catch { return co !== undefined; } })() } : null); });
     return () => { alive = false; };
   }, [suiteOpen]);
   // your team, loaded when SUITE SETTINGS opens, to hand offices to (user, Dec 21)

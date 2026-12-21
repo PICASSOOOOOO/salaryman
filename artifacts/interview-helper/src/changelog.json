@@ -5603,5 +5603,13 @@
     "changes": [
       "sim: company suites can bill layouts to the company account"
     ]
+  },
+  {
+    "version": "v71.0",
+    "date": "2026-12-21",
+    "commitHash": "459333982792f845a5062f0347ebb4c36876407e",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
