@@ -34,6 +34,8 @@ export type LobbyActorPosition = LobbyPoint & {
   tag?: string;
   /** A real player's standing in the tower: owner, staff or guest ([SIMPLE] glyph). */
   role?: string;
+  /** A real player just pulled to their office from the phone: drawn with a portal of static. */
+  warp?: boolean;
 };
 
 export type LobbyCanvasObject = LobbyPoint & {

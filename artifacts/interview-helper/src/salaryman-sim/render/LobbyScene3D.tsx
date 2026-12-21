@@ -2169,7 +2169,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const makeScooter = scooterModel;
     const camLead = { x: 0, z: 0, px: 0, pz: 0, ready: false };
     let cineS = 0; const cineAt = { x: 0, z: 0, ready: false };
-    const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number }>, prev: new Map<string, string>() };
+    const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number; g?: number }>, prev: new Map<string, string>(), warped: new Map<string, { x: number; z: number; at: number }>() };
+    const SPARK_MAT = mat(0xffd34a, 0xffe58a, 5), STATIC_CYAN = mat(0x30f0ff, 0x80ffff, 6), STATIC_MAG = mat(0xff3ad0, 0xff90ee, 6);
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string) => {
       const tl = r.group.userData.tail as THREE.Object3D | undefined;
       if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;
@@ -2620,12 +2621,27 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           const n = big ? 16 : 10;
           for (let i = 0; i < n; i++) {
             let m = fx.pool.pop();
-            if (!m) { m = box(0.06, 0.06, 0.06, mat(0xffd34a, 0xffe58a, 5)); scene.add(m); }
+            if (!m) { m = box(0.06, 0.06, 0.06, SPARK_MAT); scene.add(m); }
+            m.material = SPARK_MAT;
             const a = Math.random() * Math.PI * 2, up = 0.6 + Math.random() * 1.6, sp = 1.6 + Math.random() * 2.4;
             m.visible = true;
             m.position.set(r.group.position.x, r.group.position.y + 1.05 + Math.random() * 0.3, r.group.position.z);
             m.scale.setScalar(big ? 1.4 : 1);
             fx.live.push({ m, vx: Math.cos(a) * sp, vy: up, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.2, t: 0 });
+          }
+        };
+        // a player pulled to their office from the phone (user, Dec 22: "an animation, static or a portal jump"): a column of
+        // cyan and magenta static that rises and flickers out where they leave and where they land
+        const portal = (x: number, z: number) => {
+          for (let i = 0; i < 34; i++) {
+            let m = fx.pool.pop();
+            if (!m) { m = box(0.06, 0.06, 0.06, SPARK_MAT); scene.add(m); }
+            m.material = i % 2 ? STATIC_CYAN : STATIC_MAG;
+            const a = Math.random() * Math.PI * 2, rr = 0.15 + Math.random() * 0.45;
+            m.visible = true;
+            m.position.set(x + Math.cos(a) * rr, 0.05 + Math.random() * 2.1, z + Math.sin(a) * rr);
+            m.scale.setScalar(0.8 + Math.random() * 0.9);
+            fx.live.push({ m, vx: Math.cos(a + 1.6) * 0.9, vy: 0.6 + Math.random() * 1.2, vz: Math.sin(a + 1.6) * 0.9, life: 0.7 + Math.random() * 0.6, t: 0, g: -0.8 });
           }
         };
         const arc = (r: Rig) => {
@@ -2647,12 +2663,17 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         };
         watch("__player", rigFor(p.player, true), p.player.pose, p.player.punch ?? 0);
         for (const n of p.npcs ?? []) watch(n.id ?? n.kind ?? "", rigFor(n, false), n.pose, n.punch ?? 0);
+        for (const n of p.npcs ?? []) {
+          if (!n.warp || !n.id) continue;
+          const r = rigFor(n, false), x = r.group.position.x, z = r.group.position.z, was = fx.warped.get(n.id), now = performance.now();
+          if (!was || now - was.at > 5000 || Math.hypot(was.x - x, was.z - z) > 3) { portal(x, z); fx.warped.set(n.id, { x, z, at: now }); }
+        }
         for (let i = fx.live.length - 1; i >= 0; i--) {
           const s = fx.live[i];
-          s.t += dt; s.vy -= 5.5 * dt;
+          s.t += dt; s.vy -= (s.g ?? 5.5) * dt;
           s.m.position.x += s.vx * dt; s.m.position.y = Math.max(0.03, s.m.position.y + s.vy * dt); s.m.position.z += s.vz * dt;
           s.vx *= 0.92; s.vz *= 0.92;
-          s.m.scale.setScalar(Math.max(0.01, 1 - s.t / s.life) * 1.2);
+          s.m.scale.setScalar(Math.max(0.01, 1 - s.t / s.life) * 1.2 * (s.g !== undefined && Math.random() < 0.3 ? 0.2 : 1)); // static flickers
           if (s.t >= s.life) { s.m.visible = false; fx.pool.push(s.m); fx.live.splice(i, 1); }
         }
       }

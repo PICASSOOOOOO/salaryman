@@ -3872,7 +3872,7 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!me || rideRef.current) return;
-      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy", false, withRiders(ridingRef.current?.look), myRoleRef.current).then((ps) => {
+      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy", false, withRiders(ridingRef.current?.look), myRoleRef.current, Date.now() < warpUntilRef.current).then((ps) => {
         if (!alive || !ps) return;
         setRemotes(ps);
         // the nearest other rider within 25 tiles: you hear their engine, fading with distance (one voice at a time)
@@ -5448,7 +5448,10 @@ function SalarymanSimWorld() {
   // the phone follows the avatar: away from the office, you arrive back in one minute (user, Dec 22)
   const commuteRef = useRef<number | null>(null);
   const commuteGraceRef = useRef(0);
+  const warpUntilRef = useRef(0);
   const [commuteUntil, setCommuteUntil] = useState<number | null>(null);
+  const [commuteFrom, setCommuteFrom] = useState("");
+  if (SIMPLE_VIEW && commuteUntil && commuteUntil > Date.now()) waitingRef.current = true;
   useEffect(() => {
     if (!SIMPLE_VIEW) return;
     const t = window.setInterval(() => {
@@ -5470,14 +5473,17 @@ function SalarymanSimWorld() {
         }
         return c;
       })();
+      if (commuteRef.current !== null && Date.now() >= commuteRef.current) { commuteRef.current = null; setCommuteUntil(null); setCommuteFrom(""); }
       const away = floorIdRef.current !== sl.floorId || !insideRect(r, Math.round(me.x), Math.round(me.y));
-      if (!away) { if (commuteRef.current) { commuteRef.current = null; setCommuteUntil(null); } return; }
-      const grace = Date.now() < commuteGraceRef.current; // just arrived: settle in without another trip
-      if (!grace) {
-        if (commuteRef.current === null) { commuteRef.current = Date.now() + 60_000; setCommuteUntil(commuteRef.current); flash("HEADING BACK TO YOUR OFFICE · ARRIVING IN 1 MINUTE"); return; }
-        if (Date.now() < commuteRef.current) return;
-        commuteRef.current = null; setCommuteUntil(null); commuteGraceRef.current = Date.now() + 4000;
-        note("YOU'RE AT YOUR OFFICE");
+      if (!away) return;
+      // the phone is fixed to the office: you are put there at once, with a minute's "on your way" (user, Dec 22)
+      if (Date.now() >= commuteGraceRef.current) {
+        const from = floorIdRef.current === sl.floorId ? "DOWN THE HALL" : floorLabel(floorIdRef.current).toUpperCase();
+        commuteRef.current = Date.now() + 60_000; setCommuteUntil(commuteRef.current); setCommuteFrom(from);
+        commuteGraceRef.current = Date.now() + 4000;
+        // anyone watching on the desktop sees you go in a portal of static, then land in the office the same way
+        void sendPresence(floorIdRef.current, me.x, me.y, identity === "girl" ? "girl" : "boy", false, undefined, myRoleRef.current, true);
+        warpUntilRef.current = Date.now() + 4000;
       }
       if (floorIdRef.current !== sl.floorId) { arriveRef.current = inside; setFloorId(sl.floorId); return; }
       me.x = inside.x; me.y = inside.y; me.npcPath = []; pathRef.current = [];
@@ -6205,7 +6211,7 @@ function SalarymanSimWorld() {
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary) || ((isTrolley(pocketItems.primary) || isTrolley(pocketItems.secondary)) && loadTrolley().length)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
-          npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride, role: r.role })), ...cab] : (snapshot?.npcs ?? []); })()}
+          npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride, role: r.role, warp: r.warp })), ...cab] : (snapshot?.npcs ?? []); })()}
           props={propFixtures}
           onZoomChange={setZoom}
           onTapToWalk={handleTapToWalk}
@@ -6242,7 +6248,7 @@ function SalarymanSimWorld() {
         flash(q >= TOILET_QUARTERS ? "BREAK OVER · +1 HEART" : q > 0 ? `CUT SHORT · +${q}/4 HEART` : early ? "TOO SOON · NO REST" : "BREAK OVER");
         sfx.door();
       }} />}
-      {SIMPLE_VIEW && commuteUntil && <CommuteBanner until={commuteUntil} />}
+      {SIMPLE_VIEW && commuteUntil && <CommuteBanner until={commuteUntil} from={commuteFrom} />}
       {officeBreak && officeBreak > Date.now() && <OfficeBreak until={officeBreak} total={PASS_OUT_LOCK_MS} onDone={() => { setOfficeBreak(null); flash("BREAK OVER · BACK TO WORK"); }}
         onMonitor={() => { sfx.click(); setOfficeOpen(true); }} onDesk={() => { sfx.click(); setDeskOpen(true); }} onComms={() => { sfx.click(); setContactOpen(true); }} />}
       {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); setDeathCause(null); flash("BACK ON YOUR FEET"); }} />}
