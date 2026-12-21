@@ -103,7 +103,7 @@ import { angleDelta, twistStep } from "./engine/gesture";
 import { hush, moodFor, murmur, voiceFor } from "./audio/murmur";
 import { STATION, radioLoudness, radioMuffle } from "./data/radio";
 import type { PhoneLine } from "./data/phonebook";
-import { catalogItem, pieceToProp, placePiece, suiteRect, type Piece, type PieceType } from "./data/build";
+import { catalogItem, insideRect, pieceToProp, placePiece, suiteRect, type Piece, type PieceType } from "./data/build";
 import { migratePlate, X, Y } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
 import { checkOdds, rapportOf, updateRapport } from "./data/rapport";
@@ -2915,6 +2915,7 @@ function SalarymanSimWorld() {
   const travelTimer = useRef<number | null>(null);
   const selectFloor = useCallback((to: string, stairs = false, viaService = false) => {
     if (rideRef.current) return;
+    if (SIMPLE_VIEW) { sfx.deny(); flash("THE PHONE STAYS IN YOUR OFFICE · RIDE THE ELEVATORS ON THE DESKTOP"); return; }
     const from = floorIdRef.current;
     if (to === from) return;
     if (!stairs && sentenceLeft(loadDetail()) > 0) { sfx.deny(); flash(`SECURITY HAS YOUR ELEVATOR PASS · ƒ${Math.ceil(sentenceLeft(loadDetail()))} OF CREW WORK LEFT · BINS AND DEAD LAMPS`); return; }
@@ -5419,6 +5420,39 @@ function SalarymanSimWorld() {
   const myRoleRef = useRef(myRole); myRoleRef.current = myRole;
   // [SIMPLE] the HUD map is just the office (user, Dec 21): your suite (or your company's) on its floor, nothing else
   const officeMap = (): Rect | null => { if (!SIMPLE_VIEW) return null; const sid = lease?.slotId ?? companyOffice(); const sl = sid ? slotById(sid) : undefined; return sid && sl && sl.floorId === floorId ? suiteRect(sid) : null; };
+  // [SIMPLE] the phone is locked to the office (user, Dec 21: "the mobile version should be locked to the office; the rest
+  // of the world continues live but there is no use for the whole world to be accessible; focus on details in the office").
+  // With an office (your suite or your company's) you stay inside it; a guest with none stays in the lobby.
+  const officeSlotRef = useRef<string | null>(null);
+  officeSlotRef.current = lease?.slotId ?? companyOffice();
+  const lockNoteRef = useRef(0);
+  useEffect(() => {
+    if (!SIMPLE_VIEW) return;
+    const t = window.setInterval(() => {
+      if (rideRef.current || (lockUntil && lockUntil > Date.now())) return;
+      const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (!w || !me) return;
+      const sid = officeSlotRef.current, sl = sid ? slotById(sid) : undefined, r = sid ? suiteRect(sid) : null;
+      const note = (m: string) => { if (Date.now() - lockNoteRef.current > 6000) { lockNoteRef.current = Date.now(); flash(m); } };
+      if (!sid || !sl || !r) {
+        if (floorIdRef.current !== "01") { setFloorId("01"); note("ON THE PHONE YOU STAY IN THE LOBBY · THE WHOLE TOWER IS ON THE DESKTOP"); }
+        return;
+      }
+      const d = doorOf(sid);
+      const clamp = (x: number, y: number) => ({ x: Math.min(r.x1, Math.max(r.x0, Math.round(x))), y: Math.min(r.y1, Math.max(r.y0, Math.round(y))) });
+      const inside = (() => {
+        const c = clamp(d?.x ?? (r.x0 + r.x1) / 2, d?.y ?? (r.y0 + r.y1) / 2);
+        for (let k = 0; k < 6; k++) for (let dx = -k; dx <= k; dx++) for (let dy = -k; dy <= k; dy++) {
+          const q = clamp(c.x + dx, c.y + dy);
+          if (floorIdRef.current !== sl.floorId || isWorldWalkable(w, q.x, q.y, PLAYER_ID)) return q;
+        }
+        return c;
+      })();
+      if (floorIdRef.current !== sl.floorId) { arriveRef.current = inside; setFloorId(sl.floorId); note("YOUR OFFICE · THE PHONE STAYS HERE"); return; }
+      if (!insideRect(r, Math.round(me.x), Math.round(me.y))) { me.x = inside.x; me.y = inside.y; me.npcPath = []; note("THE PHONE STAYS IN YOUR OFFICE · THE REST OF THE TOWER IS ON THE DESKTOP"); }
+    }, 500);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lockUntil, doorOf]);
   const inOffice = (q: Rect | null, x: number, y: number) => !q || (x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1);
   const [bellSignal, setBellSignal] = useState(0);
   const officeShown = useRef(false);

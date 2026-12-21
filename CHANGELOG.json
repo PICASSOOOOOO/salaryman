@@ -5828,5 +5828,13 @@
       "Notes: recovery happens at Lumen Care Clinic",
       "[BOTH] sim: RUNNERS (replicant mechanics), Jiro's family; design notes"
     ]
+  },
+  {
+    "version": "v73.8",
+    "date": "2026-12-21",
+    "commitHash": "f4008c6007f39eca0d7912625e6495f64623d1b8",
+    "changes": [
+      "[BOTH] sim: MILLWRIGHT & CO. factory equipment store with B2B pricing"
+    ]
   }
 ]
