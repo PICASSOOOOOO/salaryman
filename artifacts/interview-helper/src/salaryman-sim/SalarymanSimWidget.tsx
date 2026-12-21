@@ -172,6 +172,7 @@ import { brandFits, generateLogo, isHouseBusiness, loadBrandLogo, okImage, SITE_
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, targetInReach, weaponFor, TURN_BASED, hpOf, HP_BY_ROLE } from "./engine/combat";
 import { foeDamage, foeMove, runOdds, windAfter } from "./data/turn-battle";
+import { LiftPanel, type LiftMove } from "./ui/LiftPanel";
 import { TurnBattle, type BattleMove } from "./ui/TurnBattle";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
 import { BRANDS, brandOf } from "./data/brands";
@@ -1941,7 +1942,7 @@ function SalarymanSimWorld() {
           if (interaction.targetKind === "npc") {
             const target = current.entities.get(interaction.targetId);
             const me0 = current.entities.get(PLAYER_ID);
-            if (target && me0?.sneaking && target.npcRole !== "security" && !floorNpcs.some((n) => n.id === target.id)) { pickPocket(target.id); return; }
+            if (target && me0?.sneaking && target.npcRole !== "security" && !floorNpcs.some((n) => n.id === target.id)) { if (SIMPLE_VIEW) openLiftRef.current?.(target.id); else pickPocket(target.id); return; }
             if (target) {
               const shop = floorNpcs.find((n) => n.id === target.id);
               if (shop?.businessId.endsWith("pablo-corp-real-estate")) setPanel({ type: "realestate", title: "SHADOW SPACE" });
@@ -3124,7 +3125,7 @@ function SalarymanSimWorld() {
   // picking pockets: sneak up and press F on anyone who is not behind a counter or in uniform
   const reportRef = useRef<Report | null>(null);
   const pickedRef = useRef<Set<string>>(new Set());
-  const pickPocket = useCallback((targetId: string) => {
+  const pickPocket = useCallback((targetId: string, bonus = 0) => {
     const w = worldRef.current, me = w?.entities.get(PLAYER_ID), t = w?.entities.get(targetId);
     if (!w || !me || !t) return;
     if (Math.hypot(t.x - me.x, t.y - me.y) > PICK_REACH) { flash("GET CLOSER"); return; }
@@ -3134,7 +3135,7 @@ function SalarymanSimWorld() {
     const amount = takeOf(carried(targetId), st.hands ?? 0);
     setCashFiat((v) => v + amount);
     const victimName = ROSTER.find((n) => lifeId(n.id) === targetId)?.name ?? t.displayName ?? "someone";
-    if (Math.random() >= noticeOdds(st.stealth ?? 0, st.hands ?? 0)) { sfx.click(); flash(`ƒ${amount} · CLEAN`); return; }
+    if (Math.random() >= Math.max(0.05, noticeOdds(st.stealth ?? 0, st.hands ?? 0) - bonus)) { sfx.click(); flash(`ƒ${amount} · CLEAN`); return; }
     // felt it: they turn round; anyone who saw may go and find security
     t.pauseTicks = 60 * 4; t.hostileTo = undefined;
     sfx.deny(); flash(`ƒ${amount} · ${victimName.split(" ")[0].toUpperCase()} FELT THAT`);
@@ -3147,6 +3148,23 @@ function SalarymanSimWorld() {
     reportRef.current = { witnessId: seen.id, witnessName, victimName, amount, floor: w.floor.id, at: Date.now(), stage: "walking" };
   }, [flash]);
 
+  // [SIMPLE] stealing as a turn: the choice and its odds laid out (LiftPanel)
+  const [lift, setLift] = useState<{ id: string; name: string; distracted: boolean; log: string | null } | null>(null);
+  const openLiftRef = useRef<((id: string) => void) | null>(null);
+  openLiftRef.current = (id: string) => {
+    const t = worldRef.current?.entities.get(id); if (!t) return;
+    if (pickedRef.current.has(id)) { flash("NOTHING LEFT IN THAT POCKET"); return; }
+    const name = ROSTER.find((n) => lifeId(n.id) === id)?.name ?? t.displayName ?? "someone";
+    setLift({ id, name, distracted: false, log: null });
+  };
+  const liftMove = useCallback((m: LiftMove) => {
+    const l = lift; if (!l) return;
+    if (m === "leave") { setLift(null); return; }
+    if (m === "lift") { setLift(null); pickPocket(l.id, l.distracted ? 0.2 : 0); return; }
+    // distract: most of the time they glance away (+20% clean); otherwise they clock you and the moment is gone
+    if (Math.random() < 0.7) { sfx.click(); setLift({ ...l, distracted: true, log: `${l.name.split(" ")[0]} glances away.` }); }
+    else { pickedRef.current.add(l.id); sfx.deny(); setLift(null); flash(`${l.name.split(" ")[0].toUpperCase()} IS WATCHING YOU NOW`); }
+  }, [lift, pickPocket, flash]);
   // the witness walks to the nearest guard; the guard then walks to you
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -5512,7 +5530,7 @@ function SalarymanSimWorld() {
   const offShiftToldRef = useRef(-1);
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
-  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || contactOpen || !!battle;
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || contactOpen || !!battle || !!lift;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
@@ -6472,6 +6490,7 @@ function SalarymanSimWorld() {
       {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} suites={[...companyHeld].map(([slotId, c]) => ({ slotId, ...c }))} activeSlot={lease?.company ? lease.slotId : undefined} onWorkFrom={(sl) => { setCompanyOpen(false); workFromCompany(sl); }} onGiveUp={(sl, o) => void giveUpCompany(sl, o)} onBackToOwn={() => { setCompanyOpen(false); backToOwn(); }} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
       {contactOpen && <ContactPanel ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
+      {lift && (() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); const st = statsRef.current; const clean = 1 - Math.max(0.05, noticeOdds(st.stealth ?? 0, st.hands ?? 0) - (lift.distracted ? 0.2 : 0)); const wit = w && me ? [...w.entities.values()].filter((e) => e.id !== lift.id && e.id !== PLAYER_ID && (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) <= WITNESS_SIGHT).length : 0; return <LiftPanel name={lift.name} cleanPct={Math.round(clean * 100)} witnesses={wit} distracted={lift.distracted} log={lift.log} onMove={liftMove} />; })()}
       {battle && (() => { const w = worldRef.current, foe = w?.entities.get(battle.foeId); const item = heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary; return foe ? <TurnBattle foe={foe.displayName ?? "SOMEONE"} foeHp={foe.dead ? 0 : hpOf(foe)} foeMax={HP_BY_ROLE[foe.npcRole ?? "visitor"] ?? 10} foeWind={foe.wind ?? 0} you={stamina / QUARTERS_PER_HEART} youMax={maxRef.current / QUARTERS_PER_HEART} log={battle.log} theirTurn={battle.theirTurn} talkPct={Math.round(Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0)) * 100)} runPct={Math.round(runOdds(statsRef.current.energy ?? 0, stamina / QUARTERS_PER_HEART, foe) * 100)} item={item ?? null} onMove={battleMove} /> : null; })()}
       {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} onOffice={() => { toggleMenu(false); setOfficeOpen(true); }} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
