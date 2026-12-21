@@ -11,7 +11,7 @@ import { costNow } from "./pablo-corp";
 
 export type StandingFaction = "yakuza" | "suits" | "citizens" | "replicants";
 export const STANDING_FACTIONS: ReadonlyArray<{ id: StandingFaction; name: string; who: string }> = [
-  { id: "yakuza", name: "YAKUZA", who: "Pablo's half brother's family: extortion, collections, blackmail, muscle" },
+  { id: "yakuza", name: "YAKUZA", who: "Jiro's family (Pablo's half brother): extortion, collections, blackmail, muscle" },
   { id: "suits", name: "SUITS", who: "management, the bank, the money upstairs" },
   { id: "citizens", name: "CITIZENS", who: "the shops, the crews, the families who live here" },
   { id: "replicants", name: "REPLICANTS", who: "the made, few in the building, slow to trust" },
@@ -57,7 +57,7 @@ export const PARTNER_INCOME: Record<StandingFaction, { perHour: number; from: st
   yakuza: { perHour: 90, from: "A CUT OF THE FAMILY'S PROTECTION AND COLLECTIONS" },
   suits: { perHour: 120, from: "A SHARE OF BANCO OMBRA'S INTEREST" },
   citizens: { perHour: 70, from: "A SHARE OF THE LOBBY SHOPS' TAKINGS" },
-  replicants: { perHour: 60, from: "A SHARE OF THE REPLICANT MECHANICS' TRADE" },
+  replicants: { perHour: 60, from: "A SHARE OF RUNNERS' TRADE" },
 };
 
 /** What moves standing. */

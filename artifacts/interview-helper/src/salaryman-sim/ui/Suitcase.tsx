@@ -36,7 +36,7 @@ export function Suitcase({ initialTab = "case", onUse, hearts, xp, onBuyHeart, h
           )}
           {hearts && hearts.red >= 10 && onBuyHeart && (
             <button type="button" data-testid="button-buy-heart" className="w-full px-2 py-2 text-left tracking-[0.12em]" style={{ ...btn, color: "#ff2a45", borderColor: "#ff2a45" }} onClick={onBuyHeart}>
-              ♥ REPLICANT MECHANIC · 10 HEARTS INTO 1 RED · <s>ƒ80,000</s> ƒ{(heartCost ?? 50_000).toLocaleString()}
+              ♥ RUNNERS · 10 HEARTS INTO 1 RED · <s>ƒ80,000</s> ƒ{(heartCost ?? 50_000).toLocaleString()}
             </button>
           )}
           <BodyStatus key={bodyTick} body={body} stamina={stamina} maxStamina={maxStamina} />

@@ -5811,5 +5811,13 @@
     "changes": [
       "[BOTH] sim: MY OFFICE and COMMS on every terminal"
     ]
+  },
+  {
+    "version": "v73.6",
+    "date": "2026-12-21",
+    "commitHash": "d14db9f0a5ef7896c2c0a52a7fcd5a3f020c513d",
+    "changes": [
+      "[BOTH] sim: secretary briefs you daily and warns before appointments"
+    ]
   }
 ]

@@ -211,7 +211,7 @@ export const DIALOGUES: Record<string, Dialogue> = {
   },
   // the lieutenant at the family's table on floor 09 (data/family.ts): back-room deals
   family: {
-    title: "THE FAMILY · THE LIEUTENANT",
+    title: "JIRO'S FAMILY · THE LIEUTENANT",
     portrait: "Yakuza",
     nodes: {
       start: {
@@ -323,10 +323,10 @@ export const DIALOGUES: Record<string, Dialogue> = {
   },
   // the first time you carry ten hearts, the replicant mechanic (a woman, an important character) finds you with a free red heart
   mechanic: {
-    title: "REPLICANT MECHANIC",
+    title: "RUNNERS · REPLICANT MECHANIC",
     portrait: "Mechanic",
     nodes: {
-      start: { mood: "professional", text: "Ten hearts. I heard it from across the hall, your chest sounds like a drum line. I can pack all ten into one. Red, steady, built to last.", replies: [{ label: "What does it cost?", next: "cost" }, { label: "Not interested.", next: null }] },
+      start: { mood: "professional", text: "Ten hearts. I heard it from across the hall, your chest sounds like a drum line. I'm with Runners. I can pack all ten into one. Red, steady, built to last.", replies: [{ label: "What does it cost?", next: "cost" }, { label: "Not interested.", next: null }] },
       cost: { mood: "happy", text: "The first one is a gift. Tell people where you got it. After this they list at ƒ80,000, but I take care of my people. Fifty, and less once I know you.", replies: [{ label: "Do it.", next: "done", action: "freeheart" }, { label: "Maybe later.", next: null }] },
       done: { mood: "happy", text: "Done. Ten hearts, one beat. When you are ready for the next, I will find you.", replies: [{ label: "Thanks.", next: null }] },
     },
