@@ -21,6 +21,7 @@ export function lookForUnit(unitId: string): RoleLook {
 }
 /** The look for anyone in the world, by id and role. */
 export function lookFor(id: string, role: string | undefined, unitOf: (id: string) => string | undefined): string {
+  if (id.startsWith("guard-")) return "security";
   if (id.startsWith("refugee-")) return "refugee";
   if (id.startsWith("thief-")) return "thief";
   if (id.startsWith("yakuza-")) return "yakuza";

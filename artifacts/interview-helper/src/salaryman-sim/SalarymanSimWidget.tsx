@@ -175,6 +175,7 @@ import { combatTick, dodge, strike, targetInReach, weaponFor, TURN_BASED, hpOf, 
 import { foeDamage, foeMove, runOdds, windAfter } from "./data/turn-battle";
 import { LiftPanel, type LiftMove } from "./ui/LiftPanel";
 import { TurnBattle, type BattleMove } from "./ui/TurnBattle";
+import { SUITE_GUARD_LINES, GUARD_WATCH, SECURITY_FIRM, SUITE_GUARD_FEE, SUITE_GUARD_HP, SUITE_GUARD_ID, guardAnswer, isThreat, loadSuiteGuard, saveSuiteGuard } from "./data/suite-security";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
 import { BRANDS, brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
@@ -770,6 +771,23 @@ function SalarymanSimWorld() {
       reply = { ...reply, action: undefined };
     }
     if (reply.action === "desk") { setDeskOpen(true); reply = { ...reply, action: undefined }; }
+    if (reply.action === "security") {
+      // the front desk books a guard from the security firm, or sends ours home (user, Dec 22)
+      const g = loadSuiteGuard(), l = leaseRef.current;
+      if (g) { saveSuiteGuard(null); const e = worldRef.current?.entities.get(SUITE_GUARD_ID); if (e) { e.leaving = true; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; } sfx.click(); flash(`${SECURITY_FIRM} · YOUR GUARD GOES HOME`); }
+      else if (!l) { sfx.deny(); flash("NO SUITE TO GUARD"); }
+      else {
+        const m = moneyRef.current;
+        if (m.cash + m.bank < SUITE_GUARD_FEE) { sfx.deny(); flash(`ƒ${SUITE_GUARD_FEE.toLocaleString()} · NOT ENOUGH FOR THE FIRST DAY`); }
+        else {
+          const fromBank = Math.min(m.bank, SUITE_GUARD_FEE);
+          setBankFiat(m.bank - fromBank); setCashFiat(m.cash - (SUITE_GUARD_FEE - fromBank));
+          saveSuiteGuard({ slotId: l.slotId, hiredAt: Date.now(), paidThrough: Date.now() + DAY_MS });
+          sfx.pay(); flash(`${SECURITY_FIRM} · A GUARD IS ON THE WAY · ƒ${SUITE_GUARD_FEE.toLocaleString()} A DAY`);
+        }
+      }
+      reply = { ...reply, action: undefined };
+    }
     if (reply.action === "fire") {
       const id = current.vars.portrait;
       setHires((h) => { const gone = h.find((x) => x.rosterId === id); if (gone && isSecretary(gone)) { nextOnLeg(gone.slotId, gone.shift ?? 0); return h.filter((x) => x.rosterId !== id); } if (gone?.role === "RECEPTIONIST") { try { localStorage.setItem("salaryman.recep.letgo", gone.slotId); } catch { /* storage blocked */ } } return h.filter((x) => x.rosterId !== id); });
@@ -2010,6 +2028,7 @@ function SalarymanSimWorld() {
                 const job = errands.find((e) => e.shop === shop.name);
                 openDialogue("shopkeeper", { stakeline: stakesRef.current[shop.name] ? `You already hold ƒ${stakesRef.current[shop.name].toLocaleString()} of us.` : "Nobody has asked us that in years.", ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || latestTalk(F, today) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: helloLine, ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
+              else if (target.id === SUITE_GUARD_ID) sayOver(SUITE_GUARD_ID, SUITE_GUARD_LINES[Math.floor(Date.now() / 7000) % SUITE_GUARD_LINES.length], 3000);
               else if (target.id === DOORGUARD_ID) sayOver(DOORGUARD_ID, ["Quiet so far.", "Nobody gets in without you.", "I watch. You work."][Math.floor(Date.now() / 7000) % 3], 3000);
               else if (target.id === BODYGUARD_ID) {
                 target.facing = Math.abs(playerEntity.x - target.x) >= Math.abs(playerEntity.y - target.y) ? (playerEntity.x > target.x ? "e" : "w") : (playerEntity.y > target.y ? "s" : "n");
@@ -2069,7 +2088,7 @@ function SalarymanSimWorld() {
                   const agenda = cal === null ? "I can't reach your calendar from here right now." : cal.length ? `Today: ${cal.slice(0, 4).map((a) => `${new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, ${a.title}`).join(". ")}.` : "Nothing on your calendar today.";
                   const hour = new Date().getHours();
                   const sec = isSecretary(h) ? secretaryById(h.rosterId) : null;
-                  openDialogue("frontdesk", { who: `${h.name.toUpperCase()}${trainline}`, line: sec ? `${deskGreeting(sec, hour, unread.length)} ${deskAside(sec, new Date().getMinutes())}` : `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}. ${unread.length ? `You have ${unread.length} message${unread.length === 1 ? "" : "s"}.` : "Desk's in order."}`, messages: msgs, agenda, portrait: h.rosterId, trainask, line2: "" });
+                  openDialogue("frontdesk", { who: `${h.name.toUpperCase()}${trainline}`, line: sec ? `${deskGreeting(sec, hour, unread.length)} ${deskAside(sec, new Date().getMinutes())}` : `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}. ${unread.length ? `You have ${unread.length} message${unread.length === 1 ? "" : "s"}.` : "Desk's in order."}`, messages: msgs, agenda, portrait: h.rosterId, trainask, line2: "", seclabel: loadSuiteGuard() ? `Send our ${SECURITY_FIRM} guard home.` : `Book us a guard from ${SECURITY_FIRM}. (ƒ${SUITE_GUARD_FEE.toLocaleString()} a day)` });
                 } else if (h) { if (isSecretary(h)) secretaryById(h.rosterId); openDialogue("staff", { who: `${h.name.toUpperCase()}${trainline}`, role: h.role, trainask, line: `${["Working on it.", "Busy day. Good busy.", "Need anything, I'm right here."][new Date().getMinutes() % 3]} ƒ${h.wage} a day.`, portrait: h.rosterId }); }
               }
               else if (isLifeId(target.id)) {
@@ -3609,6 +3628,62 @@ function SalarymanSimWorld() {
     }, 1500);
     return () => window.clearInterval(t);
   }, [flash, floorId]);
+  // the security firm's guard: just inside your suite door, day and night. Trouble near the door is turned away;
+  // trouble inside the suite, or anyone squaring up to you near it, gets a fight (user, Dec 22).
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current;
+      if (!w) return;
+      let g = w.entities.get(SUITE_GUARD_ID);
+      if (g?.leaving) { const exit = carExit("E1"); if (Math.abs(g.x - exit.x) + Math.abs(g.y - exit.y) <= 1) w.entities.delete(SUITE_GUARD_ID); return; }
+      const b = loadSuiteGuard(), l = leaseRef.current;
+      if (!b) return;
+      const send = (why: string) => { saveSuiteGuard(null); if (g) { g.leaving = true; g.npcWaypoints = [carExit("E1")]; g.npcWaypointIndex = 0; g.npcPath = []; } sfx.deny(); flash(why); };
+      if (!l || l.slotId !== b.slotId) { send(`NO SUITE · ${SECURITY_FIRM} TAKES ITS GUARD BACK`); return; }
+      const due = daysDue(b, Date.now());
+      if (due > 0) {
+        const m = moneyRef.current, fee = SUITE_GUARD_FEE * due;
+        if (m.cash + m.bank < fee) { send(`YOU MISSED ${SECURITY_FIRM}'S FEE · YOUR SUITE IS UNGUARDED`); return; }
+        const fromBank = Math.min(m.bank, fee);
+        setBankFiat(m.bank - fromBank); setCashFiat(m.cash - (fee - fromBank));
+        saveSuiteGuard({ ...b, paidThrough: b.paidThrough + DAY_MS * due });
+        flash(`${SECURITY_FIRM} · ƒ${fee.toLocaleString()} FOR YOUR GUARD`);
+      }
+      const sl = slotById(l.slotId), r = suiteRect(l.slotId);
+      if (!sl || !r || sl.floorId !== w.floor.id) return;
+      const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
+      // his post: a step inside the door, toward the middle of the suite
+      const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+      let post = { x: Math.min(r.x1, Math.max(r.x0, u.doorX + Math.sign(cx - u.doorX))), y: Math.min(r.y1, Math.max(r.y0, u.doorY + Math.sign(cy - u.doorY))) };
+      for (let k = 0; k < 4 && !isWorldWalkable(w, post.x, post.y, SUITE_GUARD_ID); k++) post = { x: post.x + Math.sign(cx - post.x), y: post.y + Math.sign(cy - post.y) + (k === 2 ? 1 : 0) };
+      if (!g || g.dead) {
+        if (g?.dead) { w.entities.delete(SUITE_GUARD_ID); flash(`YOUR ${SECURITY_FIRM} GUARD IS DOWN · A NEW ONE IS ON THE WAY`); }
+        const s0 = carExit("E1");
+        g = createNpc(SUITE_GUARD_ID, `${SECURITY_FIRM} Guard`, "visitor", s0.x, s0.y, [post]);
+        g.hp = SUITE_GUARD_HP; g.standoffDone = true;
+        w.entities.set(SUITE_GUARD_ID, g);
+      }
+      if ((g.downTicks ?? 0) > 0) return;
+      // already in a fight: keep at it while the other one is up and still at it
+      if (g.hostileTo) { const f = w.entities.get(g.hostileTo); if (!f || f.dead || (f.downTicks ?? 0) > 0) { g.hostileTo = undefined; sayOver(SUITE_GUARD_ID, "Handled.", 2000); } else return; }
+      for (const e of w.entities.values()) {
+        if (e.kind !== "npc" || e.dead || e.id === SUITE_GUARD_ID || (e.downTicks ?? 0) > 0 || !isThreat(e, PLAYER_ID)) continue;
+        const inside = insideRect(r, Math.round(e.x), Math.round(e.y));
+        if (!inside && Math.abs(e.x - u.doorX) + Math.abs(e.y - u.doorY) > GUARD_WATCH) continue;
+        if (guardAnswer(inside, e.hostileTo === PLAYER_ID) === "fight") {
+          g.hostileTo = e.id; g.fightTicks = 240; e.hostileTo = SUITE_GUARD_ID; e.fightTicks = 240; e.pendingStandoff = false;
+          sayOver(SUITE_GUARD_ID, inside ? "Security. You're done here." : "Security! Back off.", 2500);
+          return;
+        }
+        const away = { x: e.x + Math.sign(e.x - u.doorX) * 12, y: e.y + Math.sign(e.y - u.doorY) * 12 };
+        e.npcWaypoints = [isWorldWalkable(w, away.x, away.y) ? away : carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 0;
+        sayOver(SUITE_GUARD_ID, "Keep moving.", 2500);
+      }
+      if (Math.abs(g.x - post.x) + Math.abs(g.y - post.y) > 0) { g.npcWaypoints = [post]; g.npcWaypointIndex = 0; g.pauseTicks = 0; }
+      else g.facing = u.face === "n" ? "s" : u.face === "s" ? "n" : u.face === "e" ? "w" : "e";
+    }, 1200);
+    return () => window.clearInterval(t);
+  }, [flash, floorId]);
   // dead hall lamps: as many as the building's neglect calls for (more while you are on a detail)
   useEffect(() => {
     const w = worldRef.current;
@@ -4317,7 +4392,7 @@ function SalarymanSimWorld() {
     if (!sc) return;
     const shopKeeper = floorNpcs.some((n) => n.id === t.id);
     const name = (t.displayName ?? "SOMEONE").toUpperCase();
-    if (shopKeeper || t.npcRole === "security" || t.hostileTo || t.id === BODYGUARD_ID || t.id === DOORGUARD_ID || t.lifeSig?.startsWith("staff:")) { flash(`${name} CAN'T LEAVE THEIR POST`); return; }
+    if (shopKeeper || t.npcRole === "security" || t.hostileTo || t.id === BODYGUARD_ID || t.id === DOORGUARD_ID || t.id === SUITE_GUARD_ID || t.lifeSig?.startsWith("staff:")) { flash(`${name} CAN'T LEAVE THEIR POST`); return; }
     const hh = householdOf(t.id.slice(5));
     const kid = !!hh?.children.some((c) => lifeId(c.id) === t.id);
     if (!hasSeat(sc, ridersRef.current, kid)) { sfx.deny(); const st = seatsOf(sc); flash(`NO ROOM · ${ridersRef.current.length} ABOARD · SEATS ${st.adults}${st.kids ? ` + ${st.kids} KIDS` : ""}`); return; }
@@ -4923,7 +4998,7 @@ function SalarymanSimWorld() {
     let assault: Entity | null = null;
     if (![...w.entities.values()].some(inFight)) {
       const pkw = weaponFor(heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary);
-      const near = targetInReach(w, me, pkw.reach, (e) => e.kind === "npc" && !e.dead && (e.downTicks ?? 0) === 0 && e.id !== BODYGUARD_ID && e.id !== DOORGUARD_ID);
+      const near = targetInReach(w, me, pkw.reach, (e) => e.kind === "npc" && !e.dead && (e.downTicks ?? 0) === 0 && e.id !== BODYGUARD_ID && e.id !== DOORGUARD_ID && e.id !== SUITE_GUARD_ID);
       if (!near) { sfx.deny(); flash("NO FIGHTING IN THE TOWER · TAKE IT OUTSIDE"); return; }
       const p = assaultArmRef.current;
       if (!p || p.id !== near.id || Date.now() - p.at > ASSAULT_CONFIRM_MS) {
