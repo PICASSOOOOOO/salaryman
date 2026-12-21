@@ -105,12 +105,17 @@ export function packCase(bag: readonly string[], cols = CASE_COLS, rows = CASE_R
  * (or PURSE or BACKPACK) 5x5, a SUITCASE 10x5. The containers themselves are carried, not packed.
  */
 export const HANDS = 3;
-export type Board = { id: "pockets" | "briefcase" | "suitcase"; label: string; cols: number; rows: number; smallOnly?: boolean };
+/** More room on every board (user, Dec 22: "hands and pockets can hold a decent weapon, add more squares for each and
+ *  for all"): pockets 6x3 and take anything up to a pistol (3x2; a knife, a lockpick, a flashlight), never a bat, pipe
+ *  or crowbar; a briefcase 7x5; a suitcase 12x6. */
+export type Board = { id: "pockets" | "briefcase" | "suitcase"; label: string; cols: number; rows: number; smallOnly?: boolean; maxSide?: number };
 export const BOARDS: Record<Board["id"], Board> = {
-  pockets: { id: "pockets", label: "POCKETS", cols: 7, rows: 1, smallOnly: true },
-  briefcase: { id: "briefcase", label: "BRIEFCASE", cols: 5, rows: 5 },
-  suitcase: { id: "suitcase", label: "SUITCASE", cols: 10, rows: 5 },
+  pockets: { id: "pockets", label: "POCKETS", cols: 6, rows: 3, maxSide: 3 },
+  briefcase: { id: "briefcase", label: "BRIEFCASE", cols: 7, rows: 5 },
+  suitcase: { id: "suitcase", label: "SUITCASE", cols: 12, rows: 6 },
 };
+/** Fits the board's size limit (pockets: nothing longer than 3, nothing bigger than 3x2). */
+export const fitsBoard = (b: Board, w: number, h: number) => !(b.smallOnly && (w > 1 || h > 1)) && !(b.maxSide && (Math.max(w, h) > b.maxSide || w * h > 6));
 export const isContainer = (name: string) => /^(BRIEFCASE|PURSE|BACKPACK|SUITCASE)$/.test(name);
 export function boardsFor(carried: readonly (string | null)[]): Board[] {
   const has = (re: RegExp) => carried.some((x) => !!x && re.test(x));
@@ -129,7 +134,7 @@ export function packCarry(bag: readonly string[], boards: readonly Board[], pins
   const over: Stack[] = [];
   let used = 0;
   const fits = (b: Board, x: number, y: number, w: number, h: number) => {
-    if (b.smallOnly && (w > 1 || h > 1)) return false;
+    if (!fitsBoard(b, w, h)) return false;
     if (x < 0 || y < 0 || x + w > b.cols || y + h > b.rows) return false;
     const g = grids.get(b.id)!;
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (g[j][i]) return false;
@@ -149,9 +154,9 @@ export function packCarry(bag: readonly string[], boards: readonly Board[], pins
     if (pin && bi >= 0 && fits(boards[bi], pin.x, pin.y, w, h)) put(bi, o.s, pin.x, pin.y, w, h, o.sh.sprite);
     else rest.push(o);
   }
-  const small = (sh: Shape) => sh.w === 1 && sh.h === 1;
+  // things that fit the pockets go there first (a pistol, a knife, a can), the rest into the bags
   for (const { s, sh } of rest) {
-    const tryOrder = boards.map((_, i) => i).sort((a, b) => (small(sh) ? 0 : 1) * ((boards[a].smallOnly ? 1 : 0) - (boards[b].smallOnly ? 1 : 0)));
+    const tryOrder = boards.map((_, i) => i);
     let done = false;
     for (const bi of tryOrder) {
       const b = boards[bi];

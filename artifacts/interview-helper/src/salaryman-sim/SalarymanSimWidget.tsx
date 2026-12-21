@@ -5061,7 +5061,7 @@ function SalarymanSimWorld() {
       sfx.rest();
       flash(`YOU DRINK THE WATER · +${r.pointsPerSec} PTS/S · ${r.seconds}S`);
     } else if (item === "EMPTY BOTTLE") { sfx.deny(); flash("EMPTY · REFILL AT A COOLER"); }
-    else if (item === "BRIEFCASE" || item === "PURSE" || item === "BACKPACK" || item === "SUITCASE") { sfx.click(); flash(`${item} · ${item === "SUITCASE" ? "+50" : "+25"} SPACES TO CARRY · OPEN WITH I`); }
+    else if (item === "BRIEFCASE" || item === "PURSE" || item === "BACKPACK" || item === "SUITCASE") { sfx.click(); flash(`${item} · ${item === "SUITCASE" ? "+72" : "+35"} SPACES TO CARRY · OPEN WITH I`); }
     else if (item) { sfx.click(); flash(`${item} · RIGHT CLICK OR G TO SWING IT`); }
     else { sfx.deny(); flash("EMPTY HAND · OPEN THE SUITCASE (I)"); }
   }, [flash]);

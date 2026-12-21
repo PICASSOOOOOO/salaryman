@@ -42,15 +42,15 @@ d2("case pins", () => {
 
 import { boardsFor, packCarry } from "./item-shapes";
 d2("what you can carry", () => {
-  i2("only pockets without a bag: small things fit, big ones don't", () => {
-    const r = packCarry(["VOLT COLA", "BAT"], boardsFor([]));
-    e2(r.boards[0].placed.map((p) => p.name)).toEqual(["VOLT COLA"]);
+  i2("only pockets without a bag: a pistol fits, a bat doesn't", () => {
+    const r = packCarry(["VOLT COLA", "BAT", "PISTOL"], boardsFor([]));
+    e2(r.boards[0].placed.map((p) => p.name).sort()).toEqual(["PISTOL", "VOLT COLA"]);
     e2(r.over.map((s) => s.name)).toEqual(["BAT"]);
   });
   i2("a briefcase adds 25 and a suitcase 50, and the bags take no space", () => {
     const b = boardsFor(["BRIEFCASE", "SUITCASE"]);
     const r = packCarry(["BRIEFCASE", "SUITCASE", "BAT", "PISTOL"], b);
-    e2(r.total).toBe(7 + 25 + 50);
+    e2(r.total).toBe(18 + 35 + 72);
     e2(r.over.length).toBe(0);
     e2(r.boards.flatMap((x) => x.placed).some((p) => p.name === "BRIEFCASE")).toBe(false);
   });

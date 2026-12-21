@@ -3,7 +3,7 @@ import type React from "react";
 import { useState } from "react";
 import { conditions, ORGAN_LABEL, type Body, type OrganId, type PartId } from "../data/body";
 import { AsciiFrame } from "./AsciiFrame";
-import { boardsFor, packCarry, shapeOf, loadPins, savePins, type Board, type CarryPin } from "../data/item-shapes";
+import { boardsFor, fitsBoard, packCarry, shapeOf, loadPins, savePins, type Board, type CarryPin } from "../data/item-shapes";
 import { ItemSprite, hasSprite } from "./ItemSprite";
 import { KIND_COLOR, consumable, itemKind, stacksOf, type ItemKind } from "../data/item-kinds";
 
@@ -125,7 +125,7 @@ function CaseGrid({ bag, slots, warehouse, onUse, onEquip, onStow, onDrop, brief
   const pack = { placed: carry.boards.flatMap((bp) => bp.placed.map((p) => ({ ...p, board: bp.board }))), over: carry.over, used: carry.used };
   const pinTo = (name: string, pin: CarryPin | null) => setPins((old) => { const next = { ...old }; if (pin) next[name] = pin; else delete next[name]; savePins(next); return next; });
   // Room on a board for the picked item at x,y (w by h), ignoring the item itself.
-  const roomAt = (bd: Board, skip: number, x: number, y: number, w: number, h: number) => !(bd.smallOnly && (w > 1 || h > 1)) && x >= 0 && y >= 0 && x + w <= bd.cols && y + h <= bd.rows && pack.placed.every((q, k) => k === skip || q.board.id !== bd.id || q.x >= x + w || q.x + q.w <= x || q.y >= y + h || q.y + q.h <= y);
+  const roomAt = (bd: Board, skip: number, x: number, y: number, w: number, h: number) => fitsBoard(bd, w, h) && x >= 0 && y >= 0 && x + w <= bd.cols && y + h <= bd.rows && pack.placed.every((q, k) => k === skip || q.board.id !== bd.id || q.x >= x + w || q.x + q.w <= x || q.y >= y + h || q.y + q.h <= y);
   const stacks = [...pack.placed, ...pack.over];
   const cell = (name: string | null, selected: boolean, onClick: () => void, key: string, count = 1, hand?: number) => (
     <button key={key} type="button" data-testid={`slot-${key}`} onClick={onClick} className="relative grid aspect-square place-items-center" style={{ background: "#05060a", border: `1px solid ${selected ? amber : name ? "#6b5433" : "#2a2014"}` }} aria-label={name ?? "empty slot"}>
@@ -145,8 +145,8 @@ function CaseGrid({ bag, slots, warehouse, onUse, onEquip, onStow, onDrop, brief
       <div className="flex justify-between text-[10px] tracking-[0.3em] text-[#a8864f]"><span>CARRYING</span><span data-testid="text-case-weight">{pack.used}/{carry.total} · {loadOf([...bag, ...slots.filter((x): x is string => !!x)])} UNITS</span></div>
       {boards.map((bd) => (
       <div key={bd.id} className="space-y-1">
-      <div className="flex justify-between text-[10px] tracking-[0.3em] text-[#a8864f]"><span>{bd.label}{bd.smallOnly ? " · SMALL THINGS" : ""}</span><span>{pack.placed.filter((q) => q.board.id === bd.id).reduce((a2, q) => a2 + q.w * q.h, 0)}/{bd.cols * bd.rows}</span></div>
-      <div className="relative w-full" data-testid={bd.id === "pockets" ? "case-pockets" : `case-grid-${bd.id}`} style={{ position: "relative", width: bd.cols <= 5 ? "60%" : "100%", aspectRatio: `${bd.cols} / ${bd.rows}`, background: "#07080b", border: "1px solid #3a2e1c", boxShadow: "inset 0 0 0 3px #07080b, inset 0 0 18px rgba(0,0,0,.8)", borderRadius: 3 }}>
+      <div className="flex justify-between text-[10px] tracking-[0.3em] text-[#a8864f]"><span>{bd.label}{bd.maxSide ? " · UP TO A PISTOL" : ""}</span><span>{pack.placed.filter((q) => q.board.id === bd.id).reduce((a2, q) => a2 + q.w * q.h, 0)}/{bd.cols * bd.rows}</span></div>
+      <div className="relative w-full" data-testid={bd.id === "pockets" ? "case-pockets" : `case-grid-${bd.id}`} style={{ position: "relative", width: `${Math.min(100, (bd.cols / 12) * 100)}%`, aspectRatio: `${bd.cols} / ${bd.rows}`, background: "#07080b", border: "1px solid #3a2e1c", boxShadow: "inset 0 0 0 3px #07080b, inset 0 0 18px rgba(0,0,0,.8)", borderRadius: 3 }}>
         {Array.from({ length: bd.cols * bd.rows }, (_, c) => (
           <div key={`cell-${c}`} aria-hidden className="pointer-events-none absolute" style={{ position: "absolute", pointerEvents: "none", left: `calc(${((c % bd.cols) / bd.cols) * 100}% + 1.5px)`, top: `calc(${(Math.floor(c / bd.cols) / bd.rows) * 100}% + 1.5px)`, width: `calc(${100 / bd.cols}% - 3px)`, height: `calc(${100 / bd.rows}% - 3px)`, background: "linear-gradient(180deg, #11141b, #0c0e13)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.04), inset 0 -1px 0 rgba(0,0,0,.6)", borderRadius: 2 }} />
         ))}
@@ -175,7 +175,7 @@ function CaseGrid({ bag, slots, warehouse, onUse, onEquip, onStow, onDrop, brief
       </div>
       </div>
       ))}
-      {boards.length < 3 && <div className="text-[10px] text-[#a8864f]" data-testid="text-carry-more">{boards.length === 1 ? "BUY A BRIEFCASE (+25) OR A SUITCASE (+50) AT LAST & LEATHER TO CARRY MORE." : boards.some((x) => x.id === "suitcase") ? "A BRIEFCASE (+25) FROM LAST & LEATHER CARRIES MORE." : "A SUITCASE (+50) FROM LAST & LEATHER CARRIES MORE."}</div>}
+      {boards.length < 3 && <div className="text-[10px] text-[#a8864f]" data-testid="text-carry-more">{boards.length === 1 ? "BUY A BRIEFCASE (+35) OR A SUITCASE (+72) AT LAST & LEATHER TO CARRY MORE." : boards.some((x) => x.id === "suitcase") ? "A BRIEFCASE (+35) FROM LAST & LEATHER CARRIES MORE." : "A SUITCASE (+72) FROM LAST & LEATHER CARRIES MORE."}</div>}
       {pack.over.length > 0 && (
         <div className="space-y-1" data-testid="case-over">
           <div className="text-[10px] tracking-[0.2em] text-[#ff6b5a]">TOO MUCH TO CARRY · {pack.over.length} MORE · YOU WALK SLOWER</div>

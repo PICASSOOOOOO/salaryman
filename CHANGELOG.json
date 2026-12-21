@@ -6008,5 +6008,13 @@
     "changes": [
       "[BOTH] Pets: lobby strays, feed one to adopt a companion that follows you"
     ]
+  },
+  {
+    "version": "v76.0",
+    "date": "2026-12-21",
+    "commitHash": "ecaf840fa9a340ae5a86e5b420bc8c69e3f6aa51",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
