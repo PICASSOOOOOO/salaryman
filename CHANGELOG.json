@@ -5844,5 +5844,13 @@
     "changes": [
       "[SIMPLE] sim: phone view locked to the office"
     ]
+  },
+  {
+    "version": "v74.0",
+    "date": "2026-12-21",
+    "commitHash": "c1bc8f37d94e12f0ee2fb943afaaabc8141cc27f",
+    "changes": [
+      "[SIMPLE] sim: phone view opens only with an office"
+    ]
   }
 ]

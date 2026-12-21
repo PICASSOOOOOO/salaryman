@@ -5428,6 +5428,7 @@ function SalarymanSimWorld() {
   const [gateTick, setGateTick] = useState(0);
   useEffect(() => { if (!SIMPLE_VIEW) return; const t0 = Date.now(); const t = window.setInterval(() => setGateTick(Date.now() - t0), 1000); return () => window.clearInterval(t); }, []);
   const phoneGated = SIMPLE_VIEW && suitesLoaded() && gateTick > 2500 && !lease && !companyOffice();
+  const gateOpen = phoneGated && !panel;
   const officeSlotRef = useRef<string | null>(null);
   officeSlotRef.current = lease?.slotId ?? companyOffice();
   const lockNoteRef = useRef(0);
@@ -6151,11 +6152,14 @@ function SalarymanSimWorld() {
 
   return (
     <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" data-ui-blocking={uiBlocking ? "1" : undefined} style={{ touchAction: "none", overscrollBehavior: "none", outline: "none", height: "100%", width: "100%" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} onPointerLeave={() => { guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
-      {phoneGated && (
+      {gateOpen && (
         <div data-testid="phone-office-gate" className="absolute inset-0 z-[90] flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: "#05060a" }}>
           <div className="text-sm tracking-[0.3em] text-[#ffb347]">SALARYMAN · ON THE PHONE</div>
-          <div className="max-w-xs text-xs leading-6 tracking-[0.15em] text-[#ffb347]/80">THE PHONE OPENS ONCE YOU HOLD AN OFFICE. RENT OR BUY A SUITE AT SHADOW SPACE IN THE TOWER, OR JOIN A COMPANY THAT HOLDS ONE.</div>
-          <button type="button" data-testid="button-gate-full" className="min-h-[44px] px-5 text-xs tracking-[0.2em]" style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, color: "#ffb347" }} onClick={() => { saveSimSettings({ ...loadSimSettings(), view: "full" }); window.location.reload(); }}>OPEN THE FULL TOWER</button>
+          <div className="max-w-xs text-xs leading-6 tracking-[0.15em] text-[#ffb347]/80">THE PHONE OPENS ONCE YOU HOLD AN OFFICE. RENT OR BUY A SUITE RIGHT HERE, OR JOIN A COMPANY THAT HOLDS ONE.</div>
+          {([["SHADOW SPACE · RENT A SUITE", () => setPanel({ type: "realestate", title: "SHADOW SPACE" }), "realestate"], ["BANCO OMBRA · CASH MACHINE", () => setPanel({ type: "atm", title: "BANCO OMBRA" }), "atm"], ["VEND KING", () => setPanel({ type: "vending", title: "VEND KING" }), "vending"]] as const).map(([label, go, id]) => (
+            <button key={id} type="button" data-testid={`button-gate-${id}`} className="min-h-[44px] w-64 px-5 text-xs tracking-[0.2em]" style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, color: "#ffb347" }} onClick={() => { sfx.click(); go(); }}>{label}</button>
+          ))}
+          <button type="button" data-testid="button-gate-full" className="min-h-[40px] w-64 px-5 text-[10px] tracking-[0.2em]" style={{ background: "#05060a", border: "1px solid rgba(255,179,71,.45)", borderRadius: 10, color: "rgba(255,179,71,.75)" }} onClick={() => { saveSimSettings({ ...loadSimSettings(), view: "full" }); window.location.reload(); }}>OPEN THE FULL TOWER</button>
         </div>
       )}
       {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
