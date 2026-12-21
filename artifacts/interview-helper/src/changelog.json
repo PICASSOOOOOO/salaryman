@@ -5884,5 +5884,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v74.5",
+    "date": "2026-12-21",
+    "commitHash": "9097c2bfe6b1a1216fb66728961ecfd98fe13fbc",
+    "changes": [
+      "docs: who each sim version is for"
+    ]
   }
 ]

@@ -35,7 +35,7 @@ export function OfficeApp(props: {
   onVisit: (slotId: string) => void;
   onClose: () => void;
 }) {
-  const [live, setLive] = useState<{ names: string[]; people: LivePerson[] } | null>(null);
+  const [live, setLive] = useState<{ names: string[]; monitor?: boolean; people: LivePerson[] } | null>(null);
   const [denied, setDenied] = useState(false);
   const [copied, setCopied] = useState(false);
   const [shops, setShops] = useState(false);
@@ -55,7 +55,11 @@ export function OfficeApp(props: {
 
   const hour = new Date().getHours();
   const staff = props.hires.filter((h) => !props.slotId || h.slotId === props.slotId);
-  const status = (h: Hire) => (h.trainingUntil && h.trainingUntil > Date.now() ? "AT NIGHT SCHOOL" : hireOnShift(h, hour) ? "ON SHIFT" : "OFF");
+  // the monitor (user, Dec 22): each person's state at a glance, with when it changes
+  const clock = (hh: number) => `${hh % 12 || 12} ${hh % 24 < 12 ? "AM" : "PM"}`;
+  const nextFlip = (h: Hire) => { const on = hireOnShift(h, hour); for (let d = 1; d <= 24; d++) if (hireOnShift(h, (hour + d) % 24) !== on) return (hour + d) % 24; return hour; };
+  const status = (h: Hire) => (h.trainingUntil && h.trainingUntil > Date.now() ? "AT NIGHT SCHOOL" : hireOnShift(h, hour) ? `ON SHIFT · TILL ${clock(nextFlip(h))}` : `OFF · BACK ${clock(nextFlip(h))}`);
+  const onCount = staff.filter((h) => hireOnShift(h, hour) && !(h.trainingUntil && h.trainingUntil > Date.now())).length;
   const inTower = live?.people.filter((p) => (p.online || p.floor) && !p.me).length ?? 0;
 
   return (
@@ -68,21 +72,21 @@ export function OfficeApp(props: {
         <button type="button" data-testid="button-office-close" onClick={props.onClose} className="rounded-lg px-3 py-1.5 text-[11px] text-[#ffb347]" style={dark}>✕</button>
       </div>
 
-      {(props.where || staff.length > 0) && <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR STAFF</div>}
+      {(props.where || staff.length > 0) && <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">MONITOR · YOUR STAFF{staff.length ? ` · ${onCount}/${staff.length} ON` : ""}</div>}
       {props.where && staff.length === 0 && <div className="text-[11px] text-[#7d6a4a]">NOBODY HIRED YET</div>}
       {staff.map((h) => {
         const s = status(h);
         return (
           <div key={h.rosterId} className="flex items-center justify-between gap-2 border-b border-[#2a2216] py-1.5 text-[11px]">
             <span className="text-[#ffb347]">{h.name.toUpperCase()}<span className="text-[#7d6a4a]"> · {h.role} · LV {staffLevel(h)} · {tierOf(h.trained ?? 15)}</span></span>
-            <span style={{ color: s === "ON SHIFT" ? "#5dff7a" : s === "OFF" ? "#7d6a4a" : "#5fd8e8" }}>{s}</span>
+            <span style={{ color: s.startsWith("ON SHIFT") ? "#5dff7a" : s.startsWith("OFF") ? "#7d6a4a" : "#5fd8e8" }}>{s}</span>
           </div>
         );
       })}
 
       {props.orgId && (
         <>
-          <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR TEAM{live ? ` · ${inTower} IN THE TOWER` : ""}</div>
+          <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">{live?.monitor ? "MONITOR · YOUR TEAM" : "YOUR TEAM"}{live ? ` · ${inTower} IN THE TOWER` : ""}</div>
           {denied && <div className="text-[11px] text-[#7d6a4a]">NOT IN THIS COMPANY</div>}
           {!denied && !live && <div className="text-[11px] text-[#7d6a4a]">LOOKING…</div>}
           {live?.people.map((p, i) => (

@@ -664,7 +664,8 @@ router.get("/sim/world/org/:orgId/live", async (req, res) => {
     const mine = Number.isInteger(orgId) ? await rankIn(orgId, req.user.id) : null;
     if (mine === null) { res.status(403).json({ error: "Not your company" }); return; }
     // every member sees who is in the tower; only MANAGER and up see which floor (user, Dec 21: employees can use it too)
-    const seesFloor = mine <= MANAGES;
+    // owners and supervisors watch their people (user, Dec 22: "a simple monitor of each of their employees")
+    const seesFloor = mine <= MANAGES + 1;
     const me = await whoAmI(req.user.id);
     const now = Date.now();
     const where = new Map<string, string>();
@@ -674,7 +675,7 @@ router.get("/sim/world/org/:orgId/live", async (req, res) => {
       for (const [id, p] of room) if (now - p.at < STALE_MS) where.set(id, floor);
     }
     const people = await orgPeople(orgId);
-    res.json({ names: RANKS, people: people.sort((a, b) => a.rank - b.rank).map((p) => ({ name: p.name, rank: p.rank, me: p.id === req.user.id, online: where.has(p.id), floor: seesFloor ? where.get(p.id) ?? null : null })) });
+    res.json({ names: RANKS, monitor: seesFloor, people: people.sort((a, b) => a.rank - b.rank).map((p) => ({ name: p.name, rank: p.rank, me: p.id === req.user.id, online: where.has(p.id), floor: seesFloor ? where.get(p.id) ?? null : null })) });
   } catch (err) { console.error("[sim-world] live", err); res.status(500).json({ error: "Failed" }); }
 });
 router.post("/sim/world/org/:orgId/rank", async (req, res) => {
