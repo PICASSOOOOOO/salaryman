@@ -1,0 +1,103 @@
+import { useEffect, useState } from "react";
+import type { Hire } from "../data/hires";
+import { hireOnShift } from "../data/hires";
+import { staffLevel, tierOf } from "../data/training";
+import { netSites, type NetSite } from "../data/net-sites";
+
+/**
+ * MY OFFICE: the owner's office app on a phone (user, Dec 21: "just for office org owners; all the commerce within the
+ * office; an easy live and connected way to monitor workers via phone"). One panel: who is working (your NPC staff and
+ * your company's real people in the tower now), the office's commerce (order from the shops, SECONDHAND, the front
+ * desk) and a way back to the office.
+ */
+type LivePerson = { name: string; rank: number; me: boolean; floor: string | null };
+
+const box = { background: "#05060a", border: "1px solid #6b5433", borderRadius: 10 } as const;
+const btn = "w-full rounded-lg px-3 py-2.5 text-left font-mono text-[11px] tracking-[0.18em] text-[#ffb347]";
+const dark = { background: "#0b0c12", border: "1px solid #6b5433" } as const;
+
+export function OfficeApp(props: {
+  title: string;
+  where: string | null;
+  orgId: number | null;
+  hires: Hire[];
+  slotId: string | null;
+  unread: number;
+  onShop: (site: NetSite) => void;
+  onDesk: () => void;
+  onMessages: () => void;
+  onGoToOffice: (() => void) | null;
+  onClose: () => void;
+}) {
+  const [live, setLive] = useState<{ names: string[]; people: LivePerson[] } | null>(null);
+  const [denied, setDenied] = useState(false);
+  const [shops, setShops] = useState(false);
+
+  useEffect(() => {
+    if (!props.orgId) return;
+    let off = false;
+    const pull = () => fetch(`/api/sim/world/org/${props.orgId}/live`, { credentials: "include" })
+      .then((r) => { if (r.status === 403) { setDenied(true); return null; } return r.ok ? r.json() : null; })
+      .then((j) => { if (!off && j) setLive(j); })
+      .catch(() => {});
+    pull();
+    const t = window.setInterval(pull, 10_000); // live enough to watch, light on the server
+    return () => { off = true; window.clearInterval(t); };
+  }, [props.orgId]);
+
+  const hour = new Date().getHours();
+  const staff = props.hires.filter((h) => !props.slotId || h.slotId === props.slotId);
+  const status = (h: Hire) => (h.trainingUntil && h.trainingUntil > Date.now() ? "AT NIGHT SCHOOL" : hireOnShift(h, hour) ? "ON SHIFT" : "OFF");
+  const inTower = live?.people.filter((p) => p.floor && !p.me).length ?? 0;
+
+  return (
+    <div data-testid="panel-office-app" className="absolute inset-x-2 top-14 z-50 overflow-y-auto p-3 font-mono" style={{ ...box, maxHeight: "calc(100dvh - 140px)" }}>
+      <div className="mb-2 flex items-center justify-between">
+        <div>
+          <div className="text-[13px] tracking-[0.25em] text-[#ffd28a]">MY OFFICE</div>
+          <div className="text-[10px] tracking-[0.18em] text-[#a8864f]">{props.title}{props.where ? ` · ${props.where}` : ""}</div>
+        </div>
+        <button type="button" data-testid="button-office-close" onClick={props.onClose} className="rounded-lg px-3 py-1.5 text-[11px] text-[#ffb347]" style={dark}>✕</button>
+      </div>
+
+      <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR STAFF</div>
+      {staff.length === 0 && <div className="text-[11px] text-[#7d6a4a]">NOBODY HIRED YET</div>}
+      {staff.map((h) => {
+        const s = status(h);
+        return (
+          <div key={h.rosterId} className="flex items-center justify-between gap-2 border-b border-[#2a2216] py-1.5 text-[11px]">
+            <span className="text-[#ffb347]">{h.name.toUpperCase()}<span className="text-[#7d6a4a]"> · {h.role} · LV {staffLevel(h)} · {tierOf(h.trained ?? 15)}</span></span>
+            <span style={{ color: s === "ON SHIFT" ? "#5dff7a" : s === "OFF" ? "#7d6a4a" : "#5fd8e8" }}>{s}</span>
+          </div>
+        );
+      })}
+
+      {props.orgId && (
+        <>
+          <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR TEAM{live ? ` · ${inTower} IN THE TOWER` : ""}</div>
+          {denied && <div className="text-[11px] text-[#7d6a4a]">MANAGERS AND UP SEE THE TEAM LIVE</div>}
+          {!denied && !live && <div className="text-[11px] text-[#7d6a4a]">LOOKING…</div>}
+          {live?.people.map((p, i) => (
+            <div key={i} className="flex items-center justify-between gap-2 border-b border-[#2a2216] py-1.5 text-[11px]">
+              <span className="text-[#ffb347]">{p.name}{p.me ? " (YOU)" : ""}<span className="text-[#7d6a4a]"> · {live.names[p.rank] ?? ""}</span></span>
+              <span style={{ color: p.floor ? "#5dff7a" : "#7d6a4a" }}>{p.floor ? `FLOOR ${p.floor}` : "AWAY"}</span>
+            </div>
+          ))}
+        </>
+      )}
+
+      <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">FROM THE OFFICE</div>
+      <div className="grid gap-1.5">
+        <button type="button" data-testid="button-office-desk" className={btn} style={dark} onClick={props.onDesk}>FRONT DESK · PABLO PRIME AND MEMOS</button>
+        <button type="button" data-testid="button-office-messages" className={btn} style={dark} onClick={props.onMessages}>MESSAGES{props.unread ? ` · ${props.unread} NEW` : ""}</button>
+        <button type="button" data-testid="button-office-shops" className={btn} style={dark} onClick={() => setShops((v) => !v)}>ORDER FROM THE SHOPS {shops ? "▴" : "▾"}</button>
+        {shops && netSites().map((site) => (
+          <button key={site.address} type="button" className={`${btn} pl-6`} style={dark} onClick={() => props.onShop(site)}>{site.name}<span className="text-[#7d6a4a]"> · {site.address}</span></button>
+        ))}
+        {props.onGoToOffice && <button type="button" data-testid="button-office-go" className={btn} style={dark} onClick={props.onGoToOffice}>MARK THE WAY TO MY OFFICE</button>}
+      </div>
+    </div>
+  );
+}
+
+export default OfficeApp;

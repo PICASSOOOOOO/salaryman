@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState , useEffect} from "react";
 import type { Errand } from "../data/errands";
 import { AsciiFrame } from "./AsciiFrame";
 import { brandOf } from "../data/brands";
@@ -12,8 +12,9 @@ const ago = (t: number) => { const m = Math.max(0, Math.round((Date.now() - t) /
  * The sim's bell: work done for you by the tower's shops (what you asked for in the widgets, run by the same people).
  * Open one to read the story, watch the crew at work, or set a waypoint and walk over.
  */
-export function SimBell({ errands, onRead, onWatch, onWaypoint }: { errands: readonly Errand[]; onRead: (id: number) => void; onWatch: (e: Errand) => void; onWaypoint: (e: Errand) => void }) {
+export function SimBell({ errands, onRead, onWatch, onWaypoint, openSignal = 0 }: { errands: readonly Errand[]; onRead: (id: number) => void; onWatch: (e: Errand) => void; onWaypoint: (e: Errand) => void; openSignal?: number }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (openSignal) setOpen(true); }, [openSignal]);
   const phone = useCoarsePointer();
   const [pick, setPick] = useState<Errand | null>(null);
   const unread = errands.filter((e) => !e.read).length;

@@ -5667,5 +5667,13 @@
     "changes": [
       "SALARYMAN: lamp-lit split tone (cool shadows, warm pools)"
     ]
+  },
+  {
+    "version": "v71.8",
+    "date": "2026-12-21",
+    "commitHash": "026c47cf36e86619fba77bff69d0f6ece8c96032",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
