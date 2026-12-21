@@ -120,7 +120,7 @@ import { HIRED } from "./data/hires";
 import { DEAD } from "./data/deeds";
 import { isWorking } from "./data/lives";
 import { PARKING_PLATE, loadJob, saveJob, loadTemplates, saveTemplates, planQuote, upgradeQuote, piecesDue, jobEnds, planById, suiteFrame, suiteFrontDesk, receptionSpot, staffSeat, gearPlan, freeInSuite, loadOrder, saveOrder, refundOf, RETURN_FEE, type PlanOrder, type PlanOptions, type PlanId, type PlanJob, type SuiteTemplate } from "./data/suite-plans";
-import { suiteName, buySuite, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
+import { suiteName, buySuite, parseLease, MONTH_MS, mortgageDown, rentableSlots, slotById, startLease, tickLease, type Lease } from "./data/lease";
 import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { CompanyPanel } from "./ui/CompanyPanel";
@@ -150,7 +150,7 @@ import { feudScenes } from "./data/feud-scenes";
 import { ChatBox } from "./ui/ChatBox";
 import { TALKING, VoiceNearby } from "./data/voice";
 import { addGuestKey, codeOpens, gateKey, loadGuestKeys, loadParkCode, newParkCode, saveParkCode } from "./data/parking";
-import { assignOffice, holdSuite, mineHeld, myOffices, officeCall, officeTeam, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
+import { assignOffice, companyHeld, companySuite, holdSuite, mineHeld, setActiveSuite, suitesLoaded, myOffices, officeCall, officeTeam, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
 import { applyServer, claimCash, claimItem, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
@@ -3839,6 +3839,12 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => { void refreshSuites().then(() => setSuitesTick((n) => n + 1)); }, 60_000);
     return () => window.clearInterval(t);
   }, []);
+  useEffect(() => { setActiveSuite(lease?.slotId ?? ""); }, [lease?.slotId]);
+  // the company gave up the suite you were working from: back to your own (user, Dec 21)
+  useEffect(() => {
+    const l = leaseRef.current;
+    if (suitesLoaded() && l?.company && !companyHeld.get(l.slotId)?.canRun) backToOwnRef.current?.("THE COMPANY NO LONGER RUNS SUITE " + l.slotId);
+  }, [suitesTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const heldKey = lease ? `${lease.slotId}|${JSON.stringify(lease.card ?? null)}|${lease.name ?? ""}|${JSON.stringify(lease.logo ?? null)}|${lease.logoImage?.length ?? 0}|${parkCode}|${built.map((p) => `${p.type}${p.x},${p.y}`).join(";")}` : "";
   const hadSuite = useRef(false);
   useEffect(() => {
@@ -3857,6 +3863,7 @@ function SalarymanSimWorld() {
     for (const id of [...w.props.keys()]) if (id.startsWith("held-")) w.props.delete(id);
     for (const h of othersHeld.values()) {
       if (h.slotId.slice(0, 2) !== w.floor.id) continue;
+      if (h.slotId === leaseRef.current?.slotId) continue; // the company suite you work from: the game draws it
       for (const piece of h.layout) {
         const prop = pieceToProp(piece);
         if (!prop) continue;
@@ -3883,6 +3890,9 @@ function SalarymanSimWorld() {
     if (me) {
       const ks = [...myOffices].map((k) => `pass:fog:${k}`);
       me.keys = [...(me.keys ?? []).filter((k) => !k.startsWith("pass:fog:") || ks.includes(k) || letInKeys.current.has(k)), ...ks.filter((k) => !me.keys?.includes(k))];
+      // the company's suites open for MANAGER and up (user, Dec 21)
+      const cs = [...companyHeld].filter(([, c]) => c.canRun).map(([slot]) => `card:${suiteKey(slot)}`);
+      me.keys = [...(me.keys ?? []), ...cs.filter((k) => !me.keys?.includes(k))];
     }
   }, [suitesTick, floorId]);
   // the city's shelves, pulled every 30 s: what other players bought is gone here too
@@ -5354,6 +5364,45 @@ function SalarymanSimWorld() {
     }
   }, [flash]);
   const startPlanRef = useRef(startPlan);
+  // ── Company suites (user, Dec 21: offices belong to the company; a proxy buys them, no limit) ──
+  // Your own suite is kept aside on the device while you work from one of the company's, and comes back after.
+  const STASH = "salaryman.suite.stash";
+  const workFromCompany = (slotId: string) => {
+    const c = companyHeld.get(slotId);
+    if (!c?.canRun) { sfx.deny(); flash("ONLY MANAGER AND UP RUN THE COMPANY'S SUITES"); return; }
+    const cur = leaseRef.current;
+    if (cur && !cur.company) { try { localStorage.setItem(STASH, JSON.stringify({ lease: cur, built: builtRef.current })); } catch { /* full */ } }
+    const h = othersHeld.get(slotId);
+    setBuilt(h?.layout ?? []);
+    setLease({ slotId, startedAt: Date.now(), paidThrough: Date.now(), arrears: 0, owned: true, company: c.orgId, ...(h?.name ? { name: h.name } : {}) });
+    sfx.coin(); flash(`YOU WORK FROM SUITE ${slotId} NOW · YOUR OWN SUITE IS KEPT`);
+  };
+  const backToOwn = (why?: string) => {
+    let st: { lease?: Lease; built?: Piece[] } | null = null;
+    try { st = JSON.parse(localStorage.getItem(STASH) ?? "null"); } catch { st = null; }
+    try { localStorage.removeItem(STASH); } catch { /* none */ }
+    const own = st?.lease && parseLease(st.lease) ? st.lease : null; // checked, kept whole (card, plan)
+    setBuilt(own ? st?.built ?? [] : []);
+    setLease(own);
+    flash(why ? `${why} · BACK TO ${own ? `SUITE ${own.slotId}` : "NO SUITE"}` : own ? `BACK TO YOUR SUITE ${own.slotId}` : "YOU HAVE NO SUITE OF YOUR OWN");
+  };
+  const backToOwnRef = useRef(backToOwn);
+  backToOwnRef.current = backToOwn;
+  const buyForCompany = async (slotId: string, orgId: number) => {
+    const sl = slotById(slotId);
+    if (!sl) return;
+    const r = await companySuite(orgId, "take", slotId, Math.ceil(sl.buyPriceFiat));
+    if (!r.ok) { sfx.deny(); flash((r.error ?? "THE BANK SAID NO").toUpperCase()); return; }
+    sfx.coin(); flash(`SUITE ${slotId} BELONGS TO THE COMPANY · TERMINAL LINK › COMPANY › WORK FROM HERE`);
+    setPanel(null); panelRef.current = null;
+    await refreshSuites(); setSuitesTick((n) => n + 1);
+  };
+  const giveUpCompany = async (slotId: string, orgId: number) => {
+    const r = await companySuite(orgId, "give", slotId);
+    if (!r.ok) { sfx.deny(); flash((r.error ?? "COULDN'T").toUpperCase()); return; }
+    flash(`THE COMPANY GAVE UP SUITE ${slotId}`);
+    await refreshSuites(); setSuitesTick((n) => n + 1);
+  };
   startPlanRef.current = startPlan;
   // gear from the B1 warehouse into the plan's gear spots (user, Dec 18: "buy it at the store, it goes to the warehouse,
   // and when I come back to the office I can have it placed"); terminals go onto bare desks
@@ -5885,7 +5934,9 @@ function SalarymanSimWorld() {
         ownLogoImage={lease?.logoImage}
         onUploadLogo={(url) => { if (!okImage(url)) { sfx.deny(); flash("LOGO TOO BIG OR NOT AN IMAGE · TRY A SMALLER ONE"); return; } setLease((l) => (l ? { ...l, logoImage: url } : l)); sfx.click(); flash("LOGO UP OVER THE DOOR"); }}
         onNameSuite={(raw) => { const n = suiteName(raw); setLease((l) => (l ? { ...l, ...(n ? { name: n } : { name: undefined }), ...(!l.logoImage && brandLogo && !isHouseBusiness(n) && brandFits(brandLogo.company, n) ? { logoImage: brandLogo.image } : {}) } : l)); sfx.click(); flash(n ? `SUITE NAMED · ${n}` : "NAME CLEARED"); }}
-        rentable={lease ? [] : rentableSlots(null, othersHeld).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
+        companies={[...new Map(employmentsRef.current.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]}
+        onBuyForCompany={(sl, o) => void buyForCompany(sl, o)}
+        rentable={rentableSlots(lease?.slotId ?? null, othersHeld).map((s) => ({ id: s.id, floorId: s.floorId, sizeSqM: s.sizeSqM, rentFiatPerDay: s.rentFiatPerDay, buyPriceFiat: s.buyPriceFiat }))}
         onBuySuite={buySuiteNow}
         onTourSuite={tourSuite}
         onRentSuite={rentSuite}
@@ -6151,7 +6202,7 @@ function SalarymanSimWorld() {
           else if (a === "prime") setDeskOpen(true);
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
-      {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} />}
+      {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} suites={[...companyHeld].map(([slotId, c]) => ({ slotId, ...c }))} activeSlot={lease?.company ? lease.slotId : undefined} onWorkFrom={(sl) => { setCompanyOpen(false); workFromCompany(sl); }} onGiveUp={(sl, o) => void giveUpCompany(sl, o)} onBackToOwn={() => { setCompanyOpen(false); backToOwn(); }} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
       {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}

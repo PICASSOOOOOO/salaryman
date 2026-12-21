@@ -119,6 +119,9 @@ type LobbyHudProps = {
   onRerollLogo?: () => void;
   onUploadLogo?: (dataUrl: string) => void;
   rentable?: Array<{ id: string; floorId: string; sizeSqM: number; rentFiatPerDay: number; buyPriceFiat: number }>;
+  /** companies the player can buy suites for (user, Dec 21: a proxy buys offices for the company, no limit) */
+  companies?: Array<{ orgId: number; orgName: string }>;
+  onBuyForCompany?: (slotId: string, orgId: number) => void;
   onBuySuite?: (slotId: string) => void;
   /** A SHADOW SPACE agent meets you at the suite and lets you look around for ten minutes. */
   onTourSuite?: (slotId: string) => void;
@@ -487,6 +490,8 @@ export function LobbyHud({
   onRerollLogo,
   onUploadLogo,
   rentable = [],
+  companies = [],
+  onBuyForCompany,
   onBuySuite,
   onTourSuite,
   onRentSuite,
@@ -699,12 +704,15 @@ export function LobbyHud({
                       {(() => { const sl = slotById(s.id); return sl ? listingFor(sl, aprBps).map((line, i) => <p key={i} className={i === 0 ? "tracking-[0.12em]" : "text-[#e8cfa0]"}>{line}</p>) : null; })()}
                       <p className="text-[#a8864f]">FROM SHADOW SPACE. TAKE IT ON THE SPOT, OR TOUR IT FIRST.</p>
                     </div>
+                    {companies.map((c) => <InlineAction key={c.orgId} testId={`button-forrent-company-${c.orgId}`} onClick={() => onBuyForCompany?.(s.id, c.orgId)}>FOR {c.orgName.toUpperCase()} · ƒ{s.buyPriceFiat.toLocaleString()} FROM THE COMPANY ACCOUNT</InlineAction>)}
+                    {ownSlotId ? <p className="text-[11px] text-[#a8864f]">YOU HOLD SUITE {ownSlotId} · ONE OF YOUR OWN AT A TIME · THE COMPANY CAN TAKE MORE</p> : <>
                     <InlineAction testId="button-forrent-buy" onClick={() => onBuySuite?.(s.id)}>TO OWN · ƒ{s.buyPriceFiat.toLocaleString()} CASH · NO RENT, EVER</InlineAction>
                     {[12, 24].map((t) => {
                       const down = mortgageDown(s), q = quotePlan(s.buyPriceFiat - down, aprBps ?? 1800, t);
                       return <InlineAction key={t} testId={`button-forrent-mortgage-${t}`} onClick={() => onMortgage?.(s.id, t)}>TO OWN · ƒ{down.toLocaleString()} DOWN · {t} × ƒ{q.installment.toLocaleString()}/MONTH · BANCO OMBRA</InlineAction>;
                     })}
                     <InlineAction testId="button-forrent-rent" onClick={() => onRentSuite?.(s.id, "lease")}>RENT · ƒ{monthlyRent(s).toLocaleString()}/MONTH · FIRST MONTH UP FRONT</InlineAction>
+                    </>}
                     <InlineAction testId="button-forrent-tour" onClick={() => onTourSuite?.(s.id)}>TOUR · FREE · AN AGENT LETS YOU IN</InlineAction>
                     <InlineAction testId="button-forrent-show" onClick={() => onShowSuite?.(s.id)}>SHOW ME · MARK IT ON MY MAP</InlineAction>
                   </>

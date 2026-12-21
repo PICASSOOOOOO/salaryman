@@ -17,6 +17,8 @@ export const simSuitesTable = pgTable(
     card: text("card"),
     /** the company (org) the suite belongs to, if any (user, Dec 21: offices belong to the company) */
     orgId: integer("org_id"),
+    /** 1 when the company took the suite itself (paid from its account), not a player's own lease (user, Dec 21) */
+    companyHeld: integer("company_held"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("sim_suites_city_slot").on(t.city, t.slotId)],

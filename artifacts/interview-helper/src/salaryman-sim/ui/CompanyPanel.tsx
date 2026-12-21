@@ -10,7 +10,8 @@ type Ranks = { names: string[]; myRank: number; people: Person[] };
 type Account = { balance: number; canSpend: boolean; ledger: Array<{ name: string; amount: number; note: string }> };
 const ƒ = (n: number) => `ƒ${Math.round(n).toLocaleString("en-US")}`;
 
-export function CompanyPanel({ orgs, onClose, onNote, bank, takeFromBank, giveToBank }: { orgs: Array<{ orgId: number; orgName: string }>; onClose: () => void; onNote: (s: string) => void; bank: number; takeFromBank: (n: number) => boolean; giveToBank: (n: number) => void }) {
+export type CompanySuite = { slotId: string; orgId: number; canRun: boolean; canGive: boolean };
+export function CompanyPanel({ orgs, onClose, onNote, bank, takeFromBank, giveToBank, suites = [], activeSlot, onWorkFrom, onGiveUp, onBackToOwn }: { suites?: CompanySuite[]; activeSlot?: string; onWorkFrom?: (slotId: string) => void; onGiveUp?: (slotId: string, orgId: number) => void; onBackToOwn?: () => void;  orgs: Array<{ orgId: number; orgName: string }>; onClose: () => void; onNote: (s: string) => void; bank: number; takeFromBank: (n: number) => boolean; giveToBank: (n: number) => void }) {
   const [acct, setAcct] = useState<Account | null>(null);
   const [amt, setAmt] = useState("1000");
   const [busy, setBusy] = useState(false);
@@ -62,6 +63,20 @@ export function CompanyPanel({ orgs, onClose, onNote, bank, takeFromBank, giveTo
       )}
       {data === null && orgs.length > 0 && <p className="mt-2 text-[#a8864f]">LOADING…</p>}
       {data === "none" && <p className="mt-2 text-[#a8864f]">COULDN'T LOAD THIS COMPANY.</p>}
+      {orgId !== null && (
+        <div className="mt-2 space-y-1 border border-[#3a2f1a] p-2" data-testid="section-company-suites">
+          <div className="tracking-[0.15em]">THE COMPANY'S SUITES</div>
+          {suites.filter((c) => c.orgId === orgId).length === 0 && <p className="text-[#a8864f]">NONE YET · THE CEO OR DIGITAL MANAGER BUYS ONE FROM ANY FOR RENT SIGN OR SHADOW SPACE, PAID FROM THE COMPANY ACCOUNT</p>}
+          {suites.filter((c) => c.orgId === orgId).map((c) => (
+            <div key={c.slotId} className="flex flex-wrap items-center gap-1">
+              <span className="mr-auto">SUITE {c.slotId}{c.slotId === activeSlot ? " · YOU WORK HERE" : ""}</span>
+              {c.canRun && c.slotId !== activeSlot && <button type="button" data-testid={`button-work-${c.slotId}`} className="border border-[#3a2f1a] bg-black px-2 py-1" onClick={() => onWorkFrom?.(c.slotId)}>WORK FROM HERE</button>}
+              {c.canGive && <button type="button" data-testid={`button-giveup-${c.slotId}`} className="border border-[#3a2f1a] bg-black px-2 py-1 text-[#ff9a5a]" onClick={() => onGiveUp?.(c.slotId, c.orgId)}>GIVE UP</button>}
+            </div>
+          ))}
+          {activeSlot && suites.some((c) => c.slotId === activeSlot) && <button type="button" data-testid="button-back-to-own" className="w-full border border-[#3a2f1a] bg-black px-2 py-1" onClick={() => onBackToOwn?.()}>BACK TO MY OWN SUITE</button>}
+        </div>
+      )}
       {acct && (
         <div className="mt-2 space-y-1 border border-[#3a2f1a] p-2" data-testid="section-company-account">
           <div className="flex justify-between tracking-[0.15em]"><span>BANCO OMBRA · BUSINESS</span><span data-testid="text-company-balance">{ƒ(acct.balance)}</span></div>

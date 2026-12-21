@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simEnterprisesTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, simOrgRanksTable, simOrgAccountsTable, simOrgLedgerTable, simListingsTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
@@ -465,12 +465,17 @@ router.get("/sim/world/suites", async (req, res) => {
   try {
     const city = await cityOf(req.user.id, req.query.tz);
     const rows = await db.select().from(simSuitesTable).where(eq(simSuitesTable.city, city));
+    // company suites (user, Dec 21): MANAGER and up in the company can work from them
+    const ranks = new Map<number, number | null>();
+    for (const r of rows) if (r.companyHeld && r.orgId && !ranks.has(r.orgId)) ranks.set(r.orgId, await rankIn(r.orgId, req.user.id));
     res.json({ suites: rows.map((r) => {
+      const rk = r.companyHeld && r.orgId ? ranks.get(r.orgId) ?? null : null;
+      const company = r.companyHeld ? { orgId: r.orgId, canRun: rk !== null && rk <= MANAGES, canGive: rk !== null && rk <= ACCOUNT_SPENDS } : null;
       let pieces: Array<Record<string, unknown>> = [];
       try { pieces = JSON.parse(r.layout ?? "[]"); } catch { pieces = []; }
       const myOffices = pieces.filter((p) => p.occ === req.user.id).map((p) => p.id as string);
       const layout = JSON.stringify(pieces.map(({ occ: _o, ...rest }) => rest));
-      return { slotId: r.slotId, name: r.name, logo: r.logo, image: r.image, layout, card: parseCard(r.card), mine: r.ownerUserId === req.user.id, myOffices };
+      return { slotId: r.slotId, name: r.name, logo: r.logo, image: r.image, layout, card: parseCard(r.card), mine: r.ownerUserId === req.user.id && !r.companyHeld, myOffices, company };
     }) });
   } catch (err) { console.error("[sim-world] suites", err); res.status(500).json({ error: "Failed" }); }
 });
@@ -758,16 +763,19 @@ router.post("/sim/world/suites/hold", async (req, res) => {
   try {
     const city = await cityOf(req.user.id, null);
     const [held] = await db.select().from(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.slotId, slotId)));
-    if (held && held.ownerUserId !== req.user.id) { res.status(409).json({ error: "held by someone else" }); return; }
+    // a company suite is run by MANAGER and up in its company, whoever took it
+    const companyRun = held?.companyHeld ? await canManage(held, req.user.id) : false;
+    if (held && held.ownerUserId !== req.user.id && !companyRun) { res.status(409).json({ error: "held by someone else" }); return; }
+    if (held?.companyHeld && !companyRun) { res.status(409).json({ error: "held by someone else" }); return; }
     // whose office each door is (set with /assign) stays with the door when the holder sends the layout again
     const occ = new Map<string, { occ: string; occName: string }>();
     try { for (const p of JSON.parse(held?.layout ?? "[]") as Array<{ id: string; occ?: string; occName?: string }>) if (p.occ && p.occName) occ.set(p.id, { occ: p.occ, occName: p.occName }); } catch { /* none */ }
     const layout = JSON.stringify(pieces.map((p) => ({ ...p, ...(occ.get(p.id as string) ?? {}) })));
     // the company the suite belongs to: only one the holder is in
     const wantOrg = Number(b.orgId);
-    const orgId = Number.isInteger(wantOrg) && (await rankIn(wantOrg, req.user.id)) !== null ? wantOrg : null;
-    // one suite per player for now: holding a new one lets go of the old one
-    await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id), sql`${simSuitesTable.slotId} <> ${slotId}`));
+    const orgId = held?.companyHeld ? held.orgId : Number.isInteger(wantOrg) && (await rankIn(wantOrg, req.user.id)) !== null ? wantOrg : null;
+    // one suite of their own per player: holding a new one lets go of the old one (company suites are the company's)
+    if (!held?.companyHeld) await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id), isNull(simSuitesTable.companyHeld), sql`${simSuitesTable.slotId} <> ${slotId}`));
     if (held) await db.update(simSuitesTable).set({ name, logo, image, layout, card, orgId, updatedAt: new Date() }).where(eq(simSuitesTable.id, held.id));
     else await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name, logo, image, layout, card, orgId });
     broadcast(city, { type: "suites" });
@@ -778,10 +786,52 @@ router.post("/sim/world/suites/release", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   try {
     const city = await cityOf(req.user.id, null);
-    await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id)));
+    await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id), isNull(simSuitesTable.companyHeld)));
     broadcast(city, { type: "suites" });
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] release", err); res.status(500).json({ error: "Failed" }); }
+});
+// ── Suites the company takes itself (user, Dec 21: offices belong to the company; a proxy buys them, no limit) ──
+// The CEO or the DIGITAL MANAGER takes a free suite for the company, paid from the company account (the price the
+// game quotes, at least ƒ5,000). The row belongs to the company: MANAGER and up work from it; CEO or DIGITAL MANAGER
+// gives it up (nothing is refunded).
+router.post("/sim/world/org/:orgId/suites/:step", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const orgId = Number(req.params.orgId), step = String(req.params.step);
+  const b = req.body as { slotId?: unknown; price?: unknown; name?: unknown };
+  const slotId = String(b.slotId ?? "");
+  const price = Math.floor(Number(b.price));
+  if (!Number.isInteger(orgId) || !SLOT.test(slotId) || !["take", "give"].includes(step)) { res.status(400).json({ error: "Bad suite" }); return; }
+  try {
+    const mine = await rankIn(orgId, req.user.id);
+    if (mine === null || mine > ACCOUNT_SPENDS) { res.status(403).json({ error: "Only the CEO or the digital manager can do that" }); return; }
+    const city = await cityOf(req.user.id, null);
+    const me = await whoAmI(req.user.id);
+    if (step === "give") {
+      const gone = await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.slotId, slotId), eq(simSuitesTable.orgId, orgId), eq(simSuitesTable.companyHeld, 1))).returning();
+      if (!gone.length) { res.status(404).json({ error: "Not the company's suite" }); return; }
+      await db.insert(simOrgLedgerTable).values({ orgId, userName: me.name, amount: 0, note: `GAVE UP SUITE ${slotId}` });
+      broadcast(city, { type: "suites" });
+      res.json({ ok: true }); return;
+    }
+    if (!(price >= 5_000 && price <= 50_000_000)) { res.status(400).json({ error: "Bad price" }); return; }
+    const [held] = await db.select().from(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.slotId, slotId)));
+    if (held) { res.status(409).json({ error: "Someone already holds that suite" }); return; }
+    const [org] = await db.select({ name: organizationsTable.name }).from(organizationsTable).where(eq(organizationsTable.id, orgId));
+    await db.insert(simOrgAccountsTable).values({ orgId, balance: 0 }).onConflictDoNothing();
+    const paid = (await db.update(simOrgAccountsTable).set({ balance: sql`${simOrgAccountsTable.balance} - ${price}`, updatedAt: new Date() }).where(and(eq(simOrgAccountsTable.orgId, orgId), sql`${simOrgAccountsTable.balance} >= ${price}`)).returning()).length > 0;
+    if (!paid) { res.status(409).json({ error: "Not enough in the company account" }); return; }
+    try {
+      await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name: (org?.name ?? "COMPANY").toUpperCase().slice(0, 24), layout: "[]", orgId, companyHeld: 1 });
+    } catch {
+      // someone took it in the same moment: the money goes back
+      await db.update(simOrgAccountsTable).set({ balance: sql`${simOrgAccountsTable.balance} + ${price}` }).where(eq(simOrgAccountsTable.orgId, orgId));
+      res.status(409).json({ error: "Someone already holds that suite" }); return;
+    }
+    await db.insert(simOrgLedgerTable).values({ orgId, userName: me.name, amount: -price, note: `BOUGHT SUITE ${slotId}` });
+    broadcast(city, { type: "suites" });
+    res.json({ ok: true, ...(await accountView(orgId)) });
+  } catch (err) { console.error("[sim-world] company suite", err); res.status(500).json({ error: "Failed" }); }
 });
 
 // ── Shop shelves ────────────────────────────────────────────────────────────
