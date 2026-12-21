@@ -1840,8 +1840,6 @@ function SalarymanSimWorld() {
         let foes = 0, foeName = "";
         for (const e of current.entities.values()) {
           if ((e.downTicks ?? 0) > 0 || e.dead) continue;
-          // the phone view is the economy and work (user, Dec 21: "fighting and story escape the mobile version"): nobody turns on you there
-          if (SIMPLE_VIEW && (e.hostileTo === PLAYER_ID || e.pendingStandoff)) { e.hostileTo = undefined; e.pendingStandoff = false; e.standoffDone = true; continue; }
           if (e.hostileTo === PLAYER_ID && !e.standoffDone) {
             e.standoffDone = true;
             // the violent ones do not talk first: an ambush (user, Dec 17), by trade, temper and how they feel about you
@@ -4867,7 +4865,6 @@ function SalarymanSimWorld() {
   const playerStrike = useCallback(() => {
     const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
     if (!w || !me || panelRef.current || (lockRef.current ?? 0) > Date.now()) return;
-    if (SIMPLE_VIEW) { sfx.deny(); flash("NO FIGHTING IN THE OFFICE VIEW · PLAY FULL 3D ON A COMPUTER"); return; }
     // no free-roam violence (user, Dec 17: "players would be killing everyone"): you can only strike someone in an
     // encounter with you, opened by a standoff that talk could not settle
     const inFight = (e: { hostileTo?: string; downTicks?: number }) => e.hostileTo === PLAYER_ID && (e.downTicks ?? 0) === 0;
@@ -6150,7 +6147,7 @@ function SalarymanSimWorld() {
       {/* no collisions (user, Dec 19: "check for collisions", "suite settings is blocked"): while a panel, a conversation,
           the SUITCASE, TERMINAL LINK or SUITE SETTINGS is open, the stick, USE, the weapon wheel and the radar step aside */}
       <div style={{ display: uiBlocking ? "none" : "contents" }}>
-      <SimControls useHint={useHint} onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={() => {
+      <SimControls minimal={SIMPLE_VIEW} useHint={useHint} onQuickSlot={quickSlot} extraItems={extra} hasBriefcase={hasBriefcase} onSuitcase={() => setSuitcaseOpen((v) => !v)} input={inputRef.current} canTurn={USE_3D} onExit={() => toggleMenu()} pocketItems={pocketItems} onUseItem={useHeldItem} onActiveSlot={(i) => { heldSlotRef.current = i; }} onStrike={() => {
           // a double tap only swings when someone has squared up to you; otherwise two quick taps to walk would throw a punch
           const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
           if (!w || !me) return;

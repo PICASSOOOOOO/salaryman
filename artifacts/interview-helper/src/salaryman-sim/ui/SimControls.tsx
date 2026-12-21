@@ -362,7 +362,7 @@ function PocketSlots({ items, active, onPick, onSuitcase }: { items: { primary: 
 }
 
 export { useCoarsePointer };
-export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard, onSuitcase, onQuickSlot, onDodge, extraItems, hasBriefcase, useHint }: Props & { useHint?: string }) {
+export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onUseItem, onActiveSlot, onStrike, onGuard, onSuitcase, onQuickSlot, onDodge, extraItems, hasBriefcase, useHint, minimal }: Props & { useHint?: string; /** SIMPLE view on a phone: no walk stick, tap to walk (user, Dec 21: fewer controls, nothing else nerfed) */ minimal?: boolean }) {
   const quickRef = useRef(onQuickSlot);
   quickRef.current = onQuickSlot;
   const suitRef = useRef(onSuitcase);
@@ -410,13 +410,13 @@ export function SimControls({ input, canTurn: _canTurn, onExit, pocketItems, onU
       {touch && useHint && (
         <button type="button" data-testid="button-use-context" onClick={() => input.pressInteract()}
           className="pointer-events-auto absolute z-20 font-mono text-[12px] tracking-[0.18em]"
-          style={{ ...(short ? { right: 18, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 12}px)` } : { right: 18 + WHEEL + 12, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14 + (WHEEL - 44) / 2}px)` }), minHeight: 44, maxWidth: 170, padding: "0 14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "#000", color: "#fff0c6", border: `2px solid ${amber}`, borderRadius: 24, boxShadow: "0 0 14px rgba(0,0,0,.8)" }}>
+          style={{ ...(short || minimal ? { right: 18, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 12}px)` } : { right: 18 + WHEEL + 12, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${18 + WHEEL + 14 + (WHEEL - 44) / 2}px)` }), minHeight: 44, maxWidth: 170, padding: "0 14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "#000", color: "#fff0c6", border: `2px solid ${amber}`, borderRadius: 24, boxShadow: "0 0 14px rgba(0,0,0,.8)" }}>
           ▸ {useHint}
         </button>
       )}
       <WeaponWheel left={false} items={pocketItems} extra={extraItems ?? [null, null, null, null]} briefcase={!!hasBriefcase} active={active} onSuitcase={onSuitcase}
         onUse={(i) => onUseItem?.(i)} onSwitch={(i) => setActive(i)} onPickExtra={(n) => { setActive(0); onQuickSlot?.(n); }} />
-      {touch && (
+      {touch && !minimal && (
         <div className="pointer-events-none absolute inset-0 z-10">
           <div className="pointer-events-auto">
             <Joystick input={input} />

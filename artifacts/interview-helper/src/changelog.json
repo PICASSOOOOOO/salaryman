@@ -5691,5 +5691,13 @@
     "changes": [
       "SALARYMAN: visit other offices from MY OFFICE straight to their door card"
     ]
+  },
+  {
+    "version": "v72.1",
+    "date": "2026-12-21",
+    "commitHash": "6747b43872c27652b8637b2f017f0576ecb06a83",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
