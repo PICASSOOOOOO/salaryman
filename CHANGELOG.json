@@ -5651,5 +5651,13 @@
     "changes": [
       "sim: room echo toned way down"
     ]
+  },
+  {
+    "version": "v71.6",
+    "date": "2026-12-21",
+    "commitHash": "129c917a4cf277c73c01f0465459e3967b106447",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

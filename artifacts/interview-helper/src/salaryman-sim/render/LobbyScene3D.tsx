@@ -321,6 +321,12 @@ export const asciiShader = {
       float lo = dot(outc, vec3(0.299, 0.587, 0.114));
       vec3 graded = outc + mix(vec3(0.018, 0.0, 0.035), vec3(0.02, 0.008, -0.02) * warmth, smoothstep(0.05, 0.6, lo)) * detail;
       graded = mix(graded, graded * graded * (3.0 - 2.0 * graded), 0.25 * detail);
+      // 8) lamp-lit split tone (user, Dec 21, a pixel-art RPG clip: "lighting is key"): away from a lamp the room sinks into
+      // cool moonlit indigo, inside a lamp's pool it glows warm amber, so every light reads as a pool in the dark
+      float pool = smoothstep(0.12, 0.55, lo);
+      vec3 cool = graded * vec3(0.62, 0.72, 1.05) * 0.82 + vec3(0.006, 0.01, 0.03);
+      vec3 warm = graded * vec3(1.12, 0.98, 0.78) + vec3(0.02, 0.01, 0.0) * pool;
+      graded = mix(graded, mix(cool, warm, pool), 0.75 * warmth);
       gl_FragColor = vec4(clamp(graded, 0.0, 1.0) * vig, 1.0);
     }`,
 };
