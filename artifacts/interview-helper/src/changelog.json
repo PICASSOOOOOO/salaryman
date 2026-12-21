@@ -5579,5 +5579,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v70.7",
+    "date": "2026-12-21",
+    "commitHash": "e6597f4b252bf6c593d1e6ad06daf513bff7589d",
+    "changes": [
+      "sim: COMPANY ranks; suites belong to a company; managers hand out its offices"
+    ]
   }
 ]

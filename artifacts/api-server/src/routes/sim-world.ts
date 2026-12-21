@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
-import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simEnterprisesTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, simOrgRanksTable, simListingsTable, usersTable } from "@workspace/db";
+import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simEnterprisesTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, simOrgRanksTable, simOrgAccountsTable, simOrgLedgerTable, simListingsTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 import { getMarketIndex } from "./real-estate";
@@ -667,6 +667,44 @@ router.post("/sim/world/org/:orgId/rank", async (req, res) => {
     await db.insert(notificationsTable).values({ userId: target.id, type: "sim_rank", title: `You are ${RANKS[rank]} now`, body: `${me.name} set your rank in the company in SALARYMAN.`, link: "/workspace" });
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] rank", err); res.status(500).json({ error: "Failed" }); }
+});
+// ── The company account (user, Dec 21) ──────────────────────────────────────
+// One Banco Ombra business account per company. Anyone in it can pay in; the CEO and the DIGITAL MANAGER take out
+// and spend. Every movement is guarded on the balance, so money moves once.
+const ACCOUNT_SPENDS = 1;
+async function accountView(orgId: number) {
+  const [a] = await db.select().from(simOrgAccountsTable).where(eq(simOrgAccountsTable.orgId, orgId));
+  const ledger = await db.select().from(simOrgLedgerTable).where(eq(simOrgLedgerTable.orgId, orgId)).orderBy(desc(simOrgLedgerTable.createdAt)).limit(12);
+  return { balance: a?.balance ?? 0, ledger: ledger.map((l) => ({ name: l.userName, amount: l.amount, note: l.note, at: l.createdAt })) };
+}
+router.get("/sim/world/org/:orgId/account", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const orgId = Number(req.params.orgId);
+  try {
+    const mine = Number.isInteger(orgId) ? await rankIn(orgId, req.user.id) : null;
+    if (mine === null) { res.status(403).json({ error: "Not your company" }); return; }
+    res.json({ ...(await accountView(orgId)), canSpend: mine <= ACCOUNT_SPENDS });
+  } catch (err) { console.error("[sim-world] account", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/org/:orgId/account/:step", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const orgId = Number(req.params.orgId), step = String(req.params.step);
+  const amount = Math.floor(Number((req.body as { amount?: unknown })?.amount));
+  const note = String((req.body as { note?: unknown })?.note ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, 60);
+  if (!Number.isInteger(orgId) || !(amount >= 1 && amount <= 10_000_000) || !["deposit", "withdraw", "spend"].includes(step)) { res.status(400).json({ error: "Bad amount" }); return; }
+  try {
+    const mine = await rankIn(orgId, req.user.id);
+    if (mine === null) { res.status(403).json({ error: "Not your company" }); return; }
+    if (step !== "deposit" && mine > ACCOUNT_SPENDS) { res.status(403).json({ error: "Only the CEO or the digital manager can take money out" }); return; }
+    const me = await whoAmI(req.user.id);
+    await db.insert(simOrgAccountsTable).values({ orgId, balance: 0 }).onConflictDoNothing();
+    let ok: boolean;
+    if (step === "deposit") ok = (await db.update(simOrgAccountsTable).set({ balance: sql`${simOrgAccountsTable.balance} + ${amount}`, updatedAt: new Date() }).where(eq(simOrgAccountsTable.orgId, orgId)).returning()).length > 0;
+    else ok = (await db.update(simOrgAccountsTable).set({ balance: sql`${simOrgAccountsTable.balance} - ${amount}`, updatedAt: new Date() }).where(and(eq(simOrgAccountsTable.orgId, orgId), sql`${simOrgAccountsTable.balance} >= ${amount}`)).returning()).length > 0;
+    if (!ok) { res.status(409).json({ error: "Not enough in the company account" }); return; }
+    await db.insert(simOrgLedgerTable).values({ orgId, userName: me.name, amount: step === "deposit" ? amount : -amount, note: note || (step === "deposit" ? "PAID IN" : step === "withdraw" ? "TAKEN OUT" : "SPENT") });
+    res.json({ ok: true, ...(await accountView(orgId)) });
+  } catch (err) { console.error("[sim-world] account step", err); res.status(500).json({ error: "Failed" }); }
 });
 async function teamOf(userId: string): Promise<Array<{ id: string; name: string }>> {
   const owned = await db.select({ id: organizationsTable.id, owner: organizationsTable.ownerUserId }).from(organizationsTable).where(eq(organizationsTable.ownerUserId, userId));

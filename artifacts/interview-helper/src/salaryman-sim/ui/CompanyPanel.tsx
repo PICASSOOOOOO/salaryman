@@ -7,7 +7,13 @@ const base = () => (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_UR
 type Person = { pick: string; name: string; rank: number; me: boolean };
 type Ranks = { names: string[]; myRank: number; people: Person[] };
 
-export function CompanyPanel({ orgs, onClose, onNote }: { orgs: Array<{ orgId: number; orgName: string }>; onClose: () => void; onNote: (s: string) => void }) {
+type Account = { balance: number; canSpend: boolean; ledger: Array<{ name: string; amount: number; note: string }> };
+const ƒ = (n: number) => `ƒ${Math.round(n).toLocaleString("en-US")}`;
+
+export function CompanyPanel({ orgs, onClose, onNote, bank, takeFromBank, giveToBank }: { orgs: Array<{ orgId: number; orgName: string }>; onClose: () => void; onNote: (s: string) => void; bank: number; takeFromBank: (n: number) => boolean; giveToBank: (n: number) => void }) {
+  const [acct, setAcct] = useState<Account | null>(null);
+  const [amt, setAmt] = useState("1000");
+  const [busy, setBusy] = useState(false);
   const [orgId, setOrgId] = useState<number | null>(orgs[0]?.orgId ?? null);
   const [data, setData] = useState<Ranks | null | "none">(null);
   const load = (id: number) => {
@@ -17,7 +23,22 @@ export function CompanyPanel({ orgs, onClose, onNote }: { orgs: Array<{ orgId: n
       .catch(() => "none" as const)
       .then(setData);
   };
-  useEffect(() => { if (orgId !== null) load(orgId); }, [orgId]);
+  const loadAcct = (id: number) => { setAcct(null); void fetch(`${base()}api/sim/world/org/${id}/account`, { credentials: "include" }).then(async (r) => (r.ok ? setAcct((await r.json()) as Account) : null)).catch(() => null); };
+  useEffect(() => { if (orgId !== null) { load(orgId); loadAcct(orgId); } }, [orgId]);
+  // money moves through the city server, guarded on the balance; your own bank is charged first and refunded if it fails
+  const move = async (step: "deposit" | "withdraw") => {
+    const n = Math.floor(Number(amt));
+    if (orgId === null || !(n >= 1) || busy) return;
+    if (step === "deposit" && !takeFromBank(n)) { onNote("NOT ENOUGH IN YOUR BANK"); return; }
+    setBusy(true);
+    const r = await fetch(`${base()}api/sim/world/org/${orgId}/account/${step}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: n }) }).catch(() => null);
+    const j = r ? ((await r.json().catch(() => ({}))) as Partial<Account> & { error?: string }) : { error: "No connection" };
+    setBusy(false);
+    if (!r?.ok) { if (step === "deposit") giveToBank(n); onNote((j.error ?? "THE BANK SAID NO").toUpperCase()); return; }
+    if (step === "withdraw") giveToBank(n);
+    setAcct((a) => (a ? { ...a, balance: j.balance ?? a.balance, ledger: j.ledger ?? a.ledger } : a));
+    onNote(step === "deposit" ? `PAID ${ƒ(n)} INTO THE COMPANY ACCOUNT` : `TOOK ${ƒ(n)} FROM THE COMPANY ACCOUNT`);
+  };
   const setRank = async (p: Person, rank: number) => {
     if (orgId === null) return;
     const r = await fetch(`${base()}api/sim/world/org/${orgId}/rank`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pick: p.pick, rank }) }).catch(() => null);
@@ -41,6 +62,18 @@ export function CompanyPanel({ orgs, onClose, onNote }: { orgs: Array<{ orgId: n
       )}
       {data === null && orgs.length > 0 && <p className="mt-2 text-[#a8864f]">LOADING…</p>}
       {data === "none" && <p className="mt-2 text-[#a8864f]">COULDN'T LOAD THIS COMPANY.</p>}
+      {acct && (
+        <div className="mt-2 space-y-1 border border-[#3a2f1a] p-2" data-testid="section-company-account">
+          <div className="flex justify-between tracking-[0.15em]"><span>BANCO OMBRA · BUSINESS</span><span data-testid="text-company-balance">{ƒ(acct.balance)}</span></div>
+          <div className="flex items-center gap-1">
+            <input inputMode="numeric" value={amt} onChange={(e) => setAmt(e.target.value.replace(/\D/g, "").slice(0, 8))} className="w-24 px-1 py-1" style={{ background: "#05060a", color: amber, border: "1px solid #6b5433" }} data-testid="input-company-amount" />
+            <button type="button" disabled={busy} className={btn} style={{ background: "#2a1d08", color: amber, border: "1px solid #6b5433" }} onClick={() => void move("deposit")} data-testid="button-company-deposit">PAY IN</button>
+            {acct.canSpend && <button type="button" disabled={busy} className={btn} style={{ background: "#05060a", color: amber, border: "1px solid #6b5433" }} onClick={() => void move("withdraw")} data-testid="button-company-withdraw">TAKE OUT</button>}
+          </div>
+          <p className="text-[10px] text-[#a8864f]">YOUR BANK {ƒ(bank)}. {acct.canSpend ? "YOU CAN SPEND FROM IT." : "ONLY THE CEO OR DIGITAL MANAGER TAKES MONEY OUT."}</p>
+          {acct.ledger.slice(0, 5).map((l, i) => <div key={i} className="flex justify-between text-[10px] text-[#a8864f]"><span className="truncate">{l.name} · {l.note}</span><span style={{ color: l.amount >= 0 ? "#8fd18f" : "#e88" }}>{l.amount >= 0 ? "+" : "−"}{ƒ(Math.abs(l.amount))}</span></div>)}
+        </div>
+      )}
       {data && data !== "none" && (
         <div className="mt-2 space-y-1">
           <p className="text-[10px] text-[#a8864f]">YOU ARE {data.names[data.myRank]}. YOU SET ANYONE BELOW YOU. MANAGER AND UP HAND OUT OFFICES.</p>

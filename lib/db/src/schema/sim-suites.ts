@@ -51,3 +51,24 @@ export const simOrgRanksTable = pgTable(
   },
   (t) => [uniqueIndex("sim_org_ranks_org_user").on(t.orgId, t.userId)],
 );
+
+/** SALARYMAN: a company's Banco Ombra business account (user, Dec 21: "a company account" pays for the company's suites). */
+export const simOrgAccountsTable = pgTable(
+  "sim_org_accounts",
+  {
+    id: serial("id").primaryKey(),
+    orgId: integer("org_id").notNull(),
+    balance: integer("balance").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("sim_org_accounts_org").on(t.orgId)],
+);
+/** Every movement in or out of a company account, newest kept for the statement. */
+export const simOrgLedgerTable = pgTable("sim_org_ledger", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull(),
+  userName: varchar("user_name", { length: 40 }).notNull(),
+  amount: integer("amount").notNull(),
+  note: varchar("note", { length: 80 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
