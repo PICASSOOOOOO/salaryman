@@ -6,7 +6,7 @@ import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
 export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan" | "termatomic" | "deskatomic" | "termblack" | "deskblack";
-export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string; /** privacy (user, Dec 18): the room behind this door is fogged to anyone outside it */ priv?: boolean; /** a garage door's lock key (data/parking.ts) */ gate?: string };
+export type Piece = { id: string; type: PieceType; x: number; y: number; /** machines placed by a layout face into the room */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string; /** privacy (user, Dec 18): the room behind this door is fogged to anyone outside it */ priv?: boolean; /** a garage door's lock key (data/parking.ts) */ gate?: string; /** whose office this door opens (user, Dec 21): the name only, set by the holder on the city server */ occName?: string };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean; auto?: boolean };
 
 import { COST_STRAIN } from "./strain";
@@ -100,7 +100,7 @@ export function pieceToProp(p: Piece): SimProp | null {
   const item = catalogItem(p.type);
   if (!item) return null;
   const sprite = p.face && /^(atm|vending|payphone)/.test(item.sprite) ? `${item.sprite}-${p.face}` : item.sprite;
-  return { ...(p.plate ? { plate: p.plate } : {}), ...(p.priv ? { priv: true } : {}), ...(p.gate ? { lock: { method: "passcode" as const, key: p.gate }, auto: true } : {}), id: p.id, kind: item.kind, sprite, x: p.x, y: p.y, solid: item.solid, ...(item.interaction ? { interaction: item.interaction, open: item.open ?? false } : {}) };
+  return { ...(p.plate ? { plate: p.occName ? `${p.plate} · ${p.occName}` : p.plate } : {}), ...(p.priv ? { priv: true } : {}), ...(p.gate ? { lock: { method: "passcode" as const, key: p.gate }, auto: true } : {}), id: p.id, kind: item.kind, sprite, x: p.x, y: p.y, solid: item.solid, ...(item.interaction ? { interaction: item.interaction, open: item.open ?? false } : {}) };
 }
 
 /** Reads saved pieces defensively. */

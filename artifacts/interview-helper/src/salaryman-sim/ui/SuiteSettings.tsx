@@ -9,13 +9,14 @@ import { catalogItem } from "../data/build";
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ parkCode, onNewParkCode, onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
+export function SuiteSettings({ team, onAssign, parkCode, onNewParkCode, onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
   /** frost a room behind one of your doors, or clear it */ onPrivacy?: (doorId: string, on: boolean) => void;
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
   card?: SuiteCard; onCard: (c: SuiteCard) => void;
-  onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ id?: string; type: string; x: number; y: number; plate?: string; priv?: boolean }>; onPlaceGear: (place?: Array<{ type: string; x: number; y: number }>) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
+  onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ id?: string; type: string; x: number; y: number; plate?: string; priv?: boolean; occName?: string }>; onPlaceGear: (place?: Array<{ type: string; x: number; y: number }>) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
   parkCode?: string; onNewParkCode?: () => void;
+  team?: Array<{ pick: string; name: string }> | null; onAssign?: (doorId: string, pick: string | null) => void;
   officeLock?: string; onOfficeLock?: (v: "none" | "pin" | "keycard" | "fingerprint" | "face") => void;
   onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onRenameTemplate?: (id: string, name: string) => void; onHand: () => void; onClose: () => void;
 }) {
@@ -93,6 +94,28 @@ export function SuiteSettings({ parkCode, onNewParkCode, onPrivacy, officeLock =
                 ))}
               </div>
             </>);
+          })()}
+
+          {(() => {
+            // (user, Dec 21) whose office each one is: it opens for them, and the bell reaches them
+            const offices = built.filter((b) => (b.type === "door" || b.type === "doorv") && b.plate && /OFFICE|CEO/.test(b.plate));
+            if (!offices.length || !onAssign) return null;
+            return (<div className="space-y-1" data-testid="section-offices">
+              <div className={head}>WHOSE OFFICE</div>
+              <p className="text-[10px] text-[#a8864f]">GIVE AN OFFICE TO SOMEONE IN YOUR COMPANY. ITS DOOR OPENS FOR THEM AND THEIR NAME GOES ON IT.</p>
+              {team === null && <p className="text-[10px] text-[#a8864f]">LOADING YOUR TEAM…</p>}
+              {offices.map((d) => (
+                <label key={d.id} className="flex items-center justify-between gap-2 text-[10px] tracking-[0.06em]" style={{ color: amber }}>
+                  <span className="truncate">{d.plate}</span>
+                  <select data-testid={`select-office-${d.id}`} className="max-w-[55%] px-1 py-1 text-[10px]" style={{ background: "#05060a", color: amber, border: "1px solid #6b5433" }}
+                    value={(team ?? []).find((t) => t.name === d.occName)?.pick ?? ""}
+                    onChange={(e) => d.id && onAssign(d.id, e.target.value || null)}>
+                    <option value="">{d.occName && !(team ?? []).some((t) => t.name === d.occName) ? d.occName : "NOBODY"}</option>
+                    {(team ?? []).map((t) => <option key={t.pick} value={t.pick}>{t.name}</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>);
           })()}
 
           {built.some((p) => p.plate === "PARKING") && parkCode && (

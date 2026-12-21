@@ -10,14 +10,18 @@ const tz = () => -new Date().getTimezoneOffset();
 export const othersHeld = new Map<string, HeldSuite>();
 /** Your own suites as the city stores them (a guest may have set an office's fog there). */
 export const mineHeld = new Map<string, Piece[]>();
+/** Offices assigned to you in anyone's suite ("slot:doorId"): their doors open for you. */
+export const myOffices = new Set<string>();
 
 export async function refreshSuites(): Promise<boolean> {
   try {
     const r = await fetch(`${base()}api/sim/world/suites?tz=${tz()}`, { credentials: "include" });
     if (!r.ok) return false;
-    const j = (await r.json()) as { suites: Array<{ slotId: string; name: string | null; logo: string | null; image: string | null; layout: string | null; mine: boolean; card: SuiteCard | null }> };
+    const j = (await r.json()) as { suites: Array<{ slotId: string; name: string | null; logo: string | null; image: string | null; layout: string | null; mine: boolean; card: SuiteCard | null; myOffices?: string[] }> };
     othersHeld.clear();
     mineHeld.clear();
+    myOffices.clear();
+    for (const s of j.suites) for (const d of s.myOffices ?? []) myOffices.add(`${s.slotId}:${d}`);
     for (const s of j.suites) if (s.mine) { try { mineHeld.set(s.slotId, s.layout ? (JSON.parse(s.layout) as Piece[]) : []); } catch { /* skip */ } }
     for (const s of j.suites) if (!s.mine) {
       let layout: Piece[] = [];
@@ -53,10 +57,17 @@ export async function visitSuite(slotId: string, kind: "message" | "appointment"
   } catch { return { ok: false, error: "No connection" }; }
 }
 /** Private offices (user, Dec 21): ring a fogged office's bell, answer it from inside, or set the fog of the room you stand in. */
-export async function officeCall(slotId: string, step: "ring" | "letin" | "fog", body: Record<string, unknown>): Promise<{ ok: boolean; error?: string; heard?: number }> {
+export async function officeCall(slotId: string, step: "ring" | "letin" | "fog" | "assign", body: Record<string, unknown>): Promise<{ ok: boolean; error?: string; heard?: number }> {
   try {
     const r = await fetch(`${base()}api/sim/world/suites/${slotId}/${step}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = (await r.json().catch(() => ({}))) as { error?: string; heard?: number };
     return r.ok ? { ok: true, heard: j.heard } : { ok: false, error: j.error ?? "No answer" };
   } catch { return { ok: false, error: "No connection" }; }
+}
+/** Your team (everyone in your orgs), to hand offices to; and handing one over (null takes it back). */
+export async function officeTeam(slotId: string): Promise<Array<{ pick: string; name: string }> | null> {
+  try { const r = await fetch(`${base()}api/sim/world/suites/${slotId}/team?tz=${tz()}`, { credentials: "include" }); return r.ok ? ((await r.json()) as { team: Array<{ pick: string; name: string }> }).team : null; } catch { return null; }
+}
+export async function assignOffice(slotId: string, door: string, pick: string | null): Promise<{ ok: boolean; error?: string }> {
+  return officeCall(slotId, "assign", { door, pick });
 }

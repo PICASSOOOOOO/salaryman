@@ -149,7 +149,7 @@ import { feudScenes } from "./data/feud-scenes";
 import { ChatBox } from "./ui/ChatBox";
 import { TALKING, VoiceNearby } from "./data/voice";
 import { addGuestKey, codeOpens, gateKey, loadGuestKeys, loadParkCode, newParkCode, saveParkCode } from "./data/parking";
-import { holdSuite, mineHeld, officeCall, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
+import { assignOffice, holdSuite, mineHeld, myOffices, officeCall, officeTeam, othersHeld, refreshSuites, releaseSuite, visitSuite, type HeldSuite } from "./data/shared-suites";
 import { buyFromShelf, fetchShelves, restockOnServer } from "./data/shared-shelves";
 import { openLiveStream } from "./data/live-stream";
 import { applyServer, claimCash, claimItem, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
@@ -1196,6 +1196,8 @@ function SalarymanSimWorld() {
   };
   const ringRef = useRef(ringDoor);
   ringRef.current = ringDoor;
+  const letInKeys = useRef(new Set<string>());
+  const [officeTeamList, setOfficeTeamList] = useState<Array<{ pick: string; name: string }> | null>(null);
   const [ringAt, setRingAt] = useState<{ slot: string; door: string; from: string; name: string } | null>(null);
   // how your office's inner doors are protected (user, Dec 18: "doors should be automatic, even locked ones, if you have
   // the clearance; you choose how you protect your personal office: pin code, face scan, fingerprint"): every door
@@ -3787,6 +3789,8 @@ function SalarymanSimWorld() {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!e.ok) { sfx.deny(); flash(`${e.name}: NOT NOW · BUSY`); return; }
       const k = `pass:fog:${e.slot}:${e.door}`;
+      letInKeys.current.add(k);
+      window.setTimeout(() => letInKeys.current.delete(k), 10 * 60_000);
       if (me && !me.keys?.includes(k)) me.keys = [...(me.keys ?? []), k];
       window.setTimeout(() => { const m = worldRef.current?.entities.get(PLAYER_ID); if (m) m.keys = (m.keys ?? []).filter((x) => x !== k); }, 10 * 60_000);
       sfx.click(); flash(`${e.name} LET YOU IN · COME IN`);
@@ -3864,6 +3868,17 @@ function SalarymanSimWorld() {
     if (mine && Date.now() - localFogAt.current > 6000) {
       const srv = new Map(mine.map((p) => [p.id, !!p.priv]));
       if (builtRef.current.some((p) => srv.has(p.id) && srv.get(p.id) !== !!p.priv)) setBuilt((v) => v.map((p) => (!srv.has(p.id) || srv.get(p.id) === !!p.priv ? p : srv.get(p.id) ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p))));
+    }
+    // whose office each of your doors is (the city keeps it): the name goes on the door plate
+    if (mine) {
+      const names = new Map(mine.filter((p) => p.occName).map((p) => [p.id, p.occName as string]));
+      if (builtRef.current.some((p) => (names.get(p.id) ?? undefined) !== p.occName)) setBuilt((v) => v.map((p) => (names.get(p.id) === p.occName ? p : names.has(p.id) ? { ...p, occName: names.get(p.id) } : (({ occName: _o, ...rest }) => rest)(p))));
+    }
+    // offices given to you in anyone's suite open for you
+    const me = w.entities.get(PLAYER_ID);
+    if (me) {
+      const ks = [...myOffices].map((k) => `pass:fog:${k}`);
+      me.keys = [...(me.keys ?? []).filter((k) => !k.startsWith("pass:fog:") || ks.includes(k) || letInKeys.current.has(k)), ...ks.filter((k) => !me.keys?.includes(k))];
     }
   }, [suitesTick, floorId]);
   // the city's shelves, pulled every 30 s: what other players bought is gone here too
@@ -5237,6 +5252,8 @@ function SalarymanSimWorld() {
   };
   // SUITE SETTINGS (user, Dec 18): private, from inside the suite; ready-made floor plans a crew builds over hours
   const [suiteOpen, setSuiteOpen] = useState(false);
+  // your team, loaded when SUITE SETTINGS opens, to hand offices to (user, Dec 21)
+  useEffect(() => { if (!suiteOpen || !leaseRef.current) return; let alive = true; setOfficeTeamList(null); void officeTeam(leaseRef.current.slotId).then((t) => { if (alive) setOfficeTeamList(t ?? []); }); return () => { alive = false; }; }, [suiteOpen]);
   const offShiftToldRef = useRef(-1);
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
@@ -6015,7 +6032,7 @@ function SalarymanSimWorld() {
           </div>
         );
       })()}
-      {suiteOpen && lease && <SuiteSettings parkCode={parkCode} onNewParkCode={() => { const c = newParkCode(); saveParkCode(c); setParkCode(c); sfx.click(); flash(`NEW GUEST CODE · ${c} · OLD GUEST PASSES STOP WORKING`); }} onPrivacy={(id, on) => { localFogAt.current = Date.now(); setBuilt((v) => v.map((p) => (p.id === id ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p))); sfx.click(); flash(on ? "ROOM FROSTED · NOBODY SEES IN" : "ROOM CLEAR"); }} officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
+      {suiteOpen && lease && <SuiteSettings team={officeTeamList} onAssign={(door, pick) => { sfx.click(); void assignOffice(lease.slotId, door, pick).then((r) => { if (!r.ok) flash((r.error ?? "COULDN'T ASSIGN THE OFFICE").toUpperCase()); else { flash(pick ? `OFFICE GIVEN · ${(officeTeamList ?? []).find((t) => t.pick === pick)?.name ?? ""}` : "OFFICE IS NOBODY'S NOW"); void refreshSuites().then(() => setSuitesTick((n) => n + 1)); } }); }} parkCode={parkCode} onNewParkCode={() => { const c = newParkCode(); saveParkCode(c); setParkCode(c); sfx.click(); flash(`NEW GUEST CODE · ${c} · OLD GUEST PASSES STOP WORKING`); }} onPrivacy={(id, on) => { localFogAt.current = Date.now(); setBuilt((v) => v.map((p) => (p.id === id ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p))); sfx.click(); flash(on ? "ROOM FROSTED · NOBODY SEES IN" : "ROOM CLEAR"); }} officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
         card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} order={planOrder?.slotId === lease.slotId ? planOrder : null} onReturn={returnLayout} onBuild={startPlan}
         onPullTeam={async () => {
           // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")

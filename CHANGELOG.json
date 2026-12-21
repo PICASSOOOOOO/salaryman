@@ -5563,5 +5563,13 @@
     "changes": [
       "sim: walls block talk; only a murmur reaches the other side"
     ]
+  },
+  {
+    "version": "v70.5",
+    "date": "2026-12-21",
+    "commitHash": "2e41e404df88bbb8e8a2199383cb148d5c18f7e3",
+    "changes": [
+      "sim: private offices: fog from inside, a bell at the door, let in or not now"
+    ]
   }
 ]
