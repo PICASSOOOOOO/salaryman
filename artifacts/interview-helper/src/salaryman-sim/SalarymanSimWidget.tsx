@@ -3840,6 +3840,22 @@ function SalarymanSimWorld() {
     return () => window.clearInterval(t);
   }, []);
   useEffect(() => { setActiveSuite(lease?.slotId ?? ""); }, [lease?.slotId]);
+  // your own suite while you work from a company one (kept on the device)
+  const stashedSlot = (): string | null => { try { return (JSON.parse(localStorage.getItem("salaryman.suite.stash") ?? "null") as { lease?: { slotId?: string } } | null)?.lease?.slotId ?? null; } catch { return null; } };
+  // a company suite's wages: the company account pays; someone who can't spend from it (a MANAGER) covers it themselves;
+  // an account too short to pay and they quit
+  const payFromCompany = async (orgId: number, amount: number, ids: string[]) => {
+    const amt = Math.ceil(amount);
+    if (amt <= 0) return;
+    const r = await fetch(`${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}api/sim/world/org/${orgId}/account/spend`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: amt, note: `WAGES · ${ids.length} STAFF` }) }).catch(() => null);
+    if (r?.ok) return;
+    const m = moneyRef.current;
+    if (r?.status === 403 || !r) {
+      if (m.bank + m.cash >= amt) { const fb = Math.min(m.bank, amt); setBankFiat((v) => v - fb); setCashFiat((v) => v - (amt - fb)); moneyRef.current = { ...m, bank: m.bank - fb, cash: m.cash - (amt - fb) }; return; }
+    }
+    setHires((hs) => hs.filter((h) => !ids.includes(h.rosterId)));
+    flash(`THE COMPANY ACCOUNT COULDN'T PAY · ${ids.length} STAFF QUIT · PAY IN AT TERMINAL LINK › COMPANY`);
+  };
   // when this device last changed the suite's layout itself (an adopted city layout doesn't count)
   const localBuiltAt = useRef(0);
   const adoptingBuilt = useRef(false);
@@ -5064,6 +5080,7 @@ function SalarymanSimWorld() {
       if (!list.length && !l) return;
       // payroll: on-shift hours, from the bank then cash; a missed payment and they quit
       let changed = false; const keep: Hire[] = [];
+      const coOwed = new Map<number, { amount: number; ids: string[] }>();
       const prime = !!accessRef.current.prime;
       for (const h0 of list) {
         const h1 = finishTraining(h0, now);
@@ -5084,7 +5101,14 @@ function SalarymanSimWorld() {
         // PABLO PRIME: the full-service desk team takes over the front desk from any receptionist taken on before
         if (prime && l && h.slotId === l.slotId && h.role === "RECEPTIONIST" && !isSecretary(h)) { changed = true; flash(`${h.name.toUpperCase()} HANDS THE DESK TO YOUR PABLO PRIME DESK TEAM`); continue; }
         const owed = hoursOwed(h, now) * hourlyWage(h);
-        if (!l || l.slotId !== h.slotId) { changed = true; flash(`${h.name.toUpperCase()} LEFT · YOUR SUITE IS GONE`); continue; }
+        // staff stay with any suite you still run: the one you work from, your own kept aside, the company's (user, Dec 21)
+        const coOrg = l && l.slotId === h.slotId && l.company !== undefined ? l.company : companyHeld.get(h.slotId)?.canRun ? companyHeld.get(h.slotId)?.orgId : undefined;
+        if (!l || (l.slotId !== h.slotId && stashedSlot() !== h.slotId && coOrg === undefined)) { changed = true; flash(`${h.name.toUpperCase()} LEFT · YOUR SUITE IS GONE`); continue; }
+        if (owed > 0 && coOrg !== undefined) {
+          // a company suite's staff are paid from the company account
+          const c = coOwed.get(coOrg) ?? { amount: 0, ids: [] as string[] }; c.amount += owed; c.ids.push(h.rosterId); coOwed.set(coOrg, c);
+          keep.push({ ...h, paidThrough: Math.floor(now / 3_600_000) * 3_600_000 }); changed = true; continue;
+        }
         if (owed > 0) {
           const m = moneyRef.current;
           if (m.bank + m.cash < owed) { changed = true; flash(`${h.name.toUpperCase()} QUIT · UNPAID`); continue; }
@@ -5094,6 +5118,7 @@ function SalarymanSimWorld() {
         }
         keep.push(h);
       }
+      for (const [orgId, c] of coOwed) void payFromCompany(orgId, c.amount, c.ids);
       // an office with a desk always has its secretary (user, Dec 18: "where's the secretary?"): if your suite has a desk
       // and no receptionist (a layout built before she came with it), one joins, unless you let her go here
       let openLeg = l ? openDeskShift(keep, l.slotId) : null;
