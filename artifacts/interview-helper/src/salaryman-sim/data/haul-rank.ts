@@ -1,3 +1,4 @@
+import { haulBoost } from "./events";
 /** Hauling ranks (Star Citizen's hauling career, Dec 20 notes): crates delivered build a rank that pays more. Working names. */
 const KEY = "salaryman.sim.hauled";
 export const HAUL_RANKS = [
@@ -13,5 +14,5 @@ export function recordHaul(n: number): { mult: number; up?: string } {
   const before = hauled(), after = before + n;
   try { localStorage.setItem(KEY, String(after)); } catch { /* storage off */ }
   const r0 = rankOf(before), r1 = rankOf(after);
-  return { mult: 1 + r0.bonus, up: r1.name !== r0.name ? r1.name : undefined };
+  return { mult: (1 + r0.bonus) * haulBoost(), up: r1.name !== r0.name ? r1.name : undefined };
 }

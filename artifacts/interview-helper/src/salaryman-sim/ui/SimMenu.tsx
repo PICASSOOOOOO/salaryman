@@ -1,3 +1,4 @@
+import { eventNow, nextEvent } from "../data/events";
 import { hauled, rankOf } from "../data/haul-rank";
 import { hoursToday, BULB_DEBT, CREW_RATE, LEAK_DEBT, PAINT_DEBT, HAUL_DEBT, LIFT_DEBT, FUSE_DEBT, SENTENCE_FROM_OFFENSE, loadDetail, onDetail, sentenceLeft } from "../data/labor";
 import { loadRecord } from "../data/pickpocket";
@@ -159,6 +160,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
           return (
             <div data-testid="panel-news" className="space-y-2">
               {(() => { const h = pabloHold(careAt(today, hoursToday(today))); return <div className="flex justify-between font-mono text-xs tracking-[0.15em]"><span className="text-[#a8864f]">PABLO'S HOLD</span><span style={{ color: h === "STRONG" ? "#82db93" : h === "FADING" ? "#e8c46b" : "#ff6b6b" }}>{h}</span></div>; })()}
+              {(() => { const now = Date.now(), e = eventNow(now), n = e ? null : nextEvent(now); const at = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); return e ? <div className="font-mono text-xs tracking-[0.12em]" style={{ color: "#82db93" }}>NOW · {e.title} · UNTIL {at(e.end)}</div> : n ? <div className="font-mono text-xs tracking-[0.12em] text-[#a8864f]">NEXT · {n.title} · {at(n.start)}</div> : null; })()}
               {aboutYou.length > 0 && <div className="font-mono text-[10px] tracking-[0.2em] text-[#ff8a6b]">ABOUT YOU</div>}
               {aboutYou.map((a, k) => (
                 <div key={`y${k}`} className="border-b border-[#3a2e1c] pb-1.5 text-xs leading-snug">{a.story}</div>

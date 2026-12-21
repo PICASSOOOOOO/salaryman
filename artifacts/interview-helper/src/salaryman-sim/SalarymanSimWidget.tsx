@@ -45,6 +45,7 @@ import { BASEMENT_EXIT, BASEMENT_PLAN, isLowerBasement, unitRooms } from "./data
 import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt, trucksToday, type Outsider } from "./data/shipments";
 import { ridersFor, type Rider } from "./data/elevator-riders";
 import { setMix, setRoom, sfx } from "./audio/sfx";
+import { eventNow, eventPrice, nextEvent } from "./data/events";
 import { engineSpeed, engineStart, engineStop, otherEngine } from "./audio/engine";
 import { claimEnterprise, ENTERPRISE_SHOP, loadEnterprises, sendInquiry, setEnterpriseSite, type Enterprises } from "./data/enterprises";
 import { EnterpriseBox } from "./ui/EnterpriseBox";
@@ -2674,7 +2675,7 @@ function SalarymanSimWorld() {
   const standoffRef = useRef<string | null>(null);
   // a haggle that worked: 10% off at that shop for the rest of the day
   const haggledRef = useRef(new Map<string, number>());
-  const haggle = (shopName: string) => (haggledRef.current.get(shopName) === dayOf(Date.now()) ? 0.9 : 1);
+  const haggle = (shopName: string) => (haggledRef.current.get(shopName) === dayOf(Date.now()) ? 0.9 : 1) * eventPrice(shopName);
   const encounterRef = useRef(false);
   const [encounter, setEncounter] = useState<{ at: number; foe: string; ambush?: boolean } | null>(null);
   const ambushRef = useRef(new Set<string>());
@@ -3840,6 +3841,17 @@ function SalarymanSimWorld() {
     return () => window.clearInterval(t);
   }, []);
   useEffect(() => { setActiveSuite(lease?.slotId ?? ""); }, [lease?.slotId]);
+  // timed tower events (Star Citizen in mind): say so when one starts, and once when you arrive during one
+  const eventToldRef = useRef(0);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const e = eventNow();
+      if (!e || eventToldRef.current === e.start) return;
+      eventToldRef.current = e.start;
+      sfx.pay(); flash(`TOWER EVENT · ${e.title} · UNTIL ${new Date(e.end).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`);
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // room echo follows where you stand (user, Dec 20: reverb by room): the lobby and Mezzanine ring, offices are dry
   useEffect(() => {
     const t = window.setInterval(() => {

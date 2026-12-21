@@ -5627,5 +5627,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v71.3",
+    "date": "2026-12-21",
+    "commitHash": "8956ad55f96f60268fffc7cce2794ff04c1c39cf",
+    "changes": [
+      "sim: room echo follows where you stand (grand lobby, halls, shops, dry offices)"
+    ]
   }
 ]
