@@ -3150,6 +3150,7 @@ function SalarymanSimWorld() {
 
   // [SIMPLE] stealing as a turn: the choice and its odds laid out (LiftPanel)
   const [lift, setLift] = useState<{ id: string; name: string; distracted: boolean; log: string | null } | null>(null);
+  const cineFoeRef = useRef<{ id: string; until: number } | null>(null);
   const openLiftRef = useRef<((id: string) => void) | null>(null);
   openLiftRef.current = (id: string) => {
     const t = worldRef.current?.entities.get(id); if (!t) return;
@@ -6097,7 +6098,9 @@ function SalarymanSimWorld() {
             // [FULL] film camera: a fight frames you and your foe low and close; a conversation frames you and who you talk to
             const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (!w || !me) return null;
             let best: Entity | null = null, bd = Infinity;
-            if (encounter) { for (const e of w.entities.values()) if (e.hostileTo === PLAYER_ID && !e.dead) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } } if (best && bd < 14) return { x: best.x, y: best.y, strength: 1 }; }
+            if (encounter) { for (const e of w.entities.values()) if (e.hostileTo === PLAYER_ID && !e.dead) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } } if (best && bd < 14) { cineFoeRef.current = { id: best.id, until: Date.now() + 3000 }; return { x: best.x, y: best.y, strength: (best.downTicks ?? 0) > 0 ? 1.5 : 1 }; } }
+            // a knockdown gets a slow push-in on the one on the floor, held a moment after the fight ends
+            { const cf = cineFoeRef.current, f = cf && Date.now() < cf.until ? w.entities.get(cf.id) : null; if (f && ((f.downTicks ?? 0) > 0 || f.dead) && Math.hypot(f.x - me.x, f.y - me.y) < 14) return { x: f.x, y: f.y, strength: 1.45 }; }
             if (panel?.type === "dialogue") { for (const e of w.entities.values()) if (e.kind === "npc" && !e.dead) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } } if (best && bd <= 3) return { x: best.x, y: best.y, strength: 0.45 }; }
             return null;
           })()}

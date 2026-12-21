@@ -2472,6 +2472,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     let camReady = false;
     let fpsFrames = 0, fpsAt = performance.now(), liftAt = 0;
     let zoomS = Math.max(0.3, propsRef.current.zoom ?? 1);
+    let arrive = 0.5; // a wide establishing shot when you arrive on a floor, easing in over a few seconds
     const loop = (now: number) => {
       fpsFrames++;
       if (now - fpsAt >= 500) {
@@ -2709,6 +2710,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       const portrait = Math.max(1, host.clientHeight / Math.max(1, host.clientWidth));
       // zoom glides too (a pinch or the wheel used to jump the camera in one frame)
       zoomS += (Math.max(0.3, p.zoom) - zoomS) * (1 - Math.exp(-dt * 8));
+      arrive += (1 - arrive) * (1 - Math.exp(-dt * 0.9));
       // the letters belong to the world (user, Dec 18, the @ansenjeo clip): zoom in and they grow into readable type,
       // zoom out and they shrink into fine texture; held between 0.8x and 2.2x of the base cell
       { const want = Math.min(2.2, Math.max(0.65, zoomS)); if (Math.abs(want - cellZoom) > 0.01) { cellZoom = want; } }
@@ -2730,8 +2732,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         cineYaw = Math.abs(near(a1)) < Math.abs(near(a2)) ? near(a1) : near(a2);
         cineYaw += Math.sin(performance.now() / 1000 * 0.27) * 0.05; // handheld drift
       }
-      const dist = (10.5 * Math.pow(portrait, 0.85)) / zoomS / (1 + 1.1 * cineS);
-      const back = dist * (0.5 + 1.1 * cineS); // high 3/4 angle, Zelda-style; low and side-on in a scene
+      const dist = (10.5 * Math.pow(portrait, 0.85)) / (zoomS * arrive) / (1 + 1.1 * cineS);
+      const cs1 = Math.min(1, cineS); // past 1 is a push-in (a knockdown): closer, not lower
+      const back = dist * (0.5 + 1.1 * cs1); // high 3/4 angle, Zelda-style; low and side-on in a scene
       {
         const w = propsRef.current.watch;
         // the camera leads where you are going (user, Dec 19, the clip: "that camera scroll with the detail"): it eases a
@@ -2745,14 +2748,14 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         camLead.px = pp.x; camLead.pz = pp.z; camLead.ready = true;
         let tx = w ? w.x + 0.5 : pp.x + camLead.x, tz = w ? w.y + 0.5 : pp.z + camLead.z;
-        if (cineS > 0.001 && cineAt.ready) { tx += ((pp.x + cineAt.x) / 2 - tx) * cineS; tz += ((pp.z + cineAt.z) / 2 - tz) * cineS; }
+        if (cineS > 0.001 && cineAt.ready) { tx += ((pp.x + cineAt.x) / 2 - tx) * cs1; tz += ((pp.z + cineAt.z) / 2 - tz) * cs1; }
         if (!camReady) { camC.set(tx, 0, tz); camReady = true; }
         // critically damped follow (exponential, frame-rate independent): no shudder when a frame runs long
         const k = 1 - Math.exp(-dt * (w ? 1.6 : 5));
         camC.x += (tx - camC.x) * k; camC.z += (tz - camC.z) * k;
       }
-      { const cy = yaw + cineYaw * cineS; camera.position.set(camC.x - Math.sin(cy) * back, dist * (1 - 0.55 * cineS), camC.z + Math.cos(cy) * back); }
-      camera.lookAt(camC.x, 0.6 + 0.6 * cineS, camC.z);
+      { const cy = yaw + cineYaw * cs1; camera.position.set(camC.x - Math.sin(cy) * back, dist * (1 - 0.55 * cs1), camC.z + Math.cos(cy) * back); }
+      camera.lookAt(camC.x, 0.6 + 0.6 * cs1, camC.z);
       {
         const la = propsRef.current.labelAt;
         if (la) {

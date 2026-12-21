@@ -5779,5 +5779,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v73.2",
+    "date": "2026-12-21",
+    "commitHash": "0c74219ca8a910738aa2ff7fff4c6c441ce2af8e",
+    "changes": [
+      "[SIMPLE] sim: turn-based stealing on phones (lift, distract, walk away)"
+    ]
   }
 ]
