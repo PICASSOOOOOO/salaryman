@@ -5699,5 +5699,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v72.2",
+    "date": "2026-12-21",
+    "commitHash": "47d273ab01cd67611db202ec5911b36bcce1471b",
+    "changes": [
+      "[BOTH] notes: one standard for both views, label every change by view"
+    ]
   }
 ]

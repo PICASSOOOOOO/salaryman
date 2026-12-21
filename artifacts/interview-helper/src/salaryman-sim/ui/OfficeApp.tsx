@@ -27,6 +27,7 @@ export function OfficeApp(props: {
   onDesk: () => void;
   onMessages: () => void;
   onGoToOffice: (() => void) | null;
+  onMachine: (kind: "atm" | "vending" | "terminal") => void;
   /** other businesses' offices in the city: on the phone you go straight to their door, no walk (user, Dec 21) */
   visits: Array<{ slotId: string; name: string }>;
   onVisit: (slotId: string) => void;
@@ -64,8 +65,8 @@ export function OfficeApp(props: {
         <button type="button" data-testid="button-office-close" onClick={props.onClose} className="rounded-lg px-3 py-1.5 text-[11px] text-[#ffb347]" style={dark}>✕</button>
       </div>
 
-      <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR STAFF</div>
-      {staff.length === 0 && <div className="text-[11px] text-[#7d6a4a]">NOBODY HIRED YET</div>}
+      {(props.where || staff.length > 0) && <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR STAFF</div>}
+      {props.where && staff.length === 0 && <div className="text-[11px] text-[#7d6a4a]">NOBODY HIRED YET</div>}
       {staff.map((h) => {
         const s = status(h);
         return (
@@ -103,6 +104,8 @@ export function OfficeApp(props: {
         {visit && props.visits.map((v) => (
           <button key={v.slotId} type="button" className={`${btn} pl-6`} style={dark} onClick={() => props.onVisit(v.slotId)}>{v.name}<span className="text-[#7d6a4a]"> · SUITE {v.slotId}</span></button>
         ))}
+        <div className="text-[#7d6a4a] text-[11px] mt-2">MACHINES · USE ONE WHEN YOU'RE AT IT, OR MARK THE NEAREST</div>
+        {(["terminal", "atm", "vending"] as const).map((k) => <button key={k} type="button" data-testid={`button-office-${k}`} className={btn} style={dark} onClick={() => props.onMachine(k)}>{k === "atm" ? "CASH MACHINE" : k === "vending" ? "VEND KING" : "TERMINAL"}</button>)}
         {props.onGoToOffice && <button type="button" data-testid="button-office-go" className={btn} style={dark} onClick={props.onGoToOffice}>MARK THE WAY TO MY OFFICE</button>}
       </div>
     </div>
