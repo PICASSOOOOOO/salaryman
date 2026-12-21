@@ -1052,6 +1052,7 @@ function SalarymanSimWorld() {
   const assaultArmRef = useRef<{ id: string; at: number } | null>(null);
   const assaultedRef = useRef(new Set<string>());
   const [hitAt, setHitAt] = useState(0);
+  const runOverAtRef = useRef(new Map<string, number>()); // who you ran over and when (one hit per person per 8 s)
   const danceTimer = useRef<number | null>(null);
   const [stamina, setStamina] = useState(saved?.stamina ?? MAX_STAMINA);
   const [cashFiat, setCashRaw] = useState(floorCents(saved?.cash ?? 0));
@@ -4309,6 +4310,46 @@ function SalarymanSimWorld() {
       scootersRef.current[riding.item] = sc;
       if (sc.charge <= 0) { me.pace = 1; engineStop(); setRiding(null); parkAt(riding.item, riding.use, riding.look); saveScooters(scootersRef.current); sfx.deny(); flash(sc.engine === "gas" ? `${riding.item} · OUT OF FUEL · PARKED · ORIGINAL PAINT FILLS IT UP` : `${riding.item} · OUT OF CHARGE · PARKED · IT CHARGES WHILE IT SITS`); return; }
       engineSpeed(moved / (0.5 / (ridePace(sc, lvl) * 0.29)));
+      // running people over (user, Dec 21: "players and vehicles can run over NPCs with consequences"): ride into
+      // someone at speed and they go down, hurt; a heavy ride (a gas 150 or a cargo truck) can kill. It counts as an
+      // assault: their people turn on you, the citizens turn, word spreads, and security fines and holds you if they see it
+      const w = worldRef.current;
+      if (w && moved >= 0.6) {
+        const now = Date.now();
+        const hit = [...w.entities.values()].find((e) => e.kind === "npc" && !e.dead && (e.downTicks ?? 0) === 0 && e.pose !== "sit" && !ridersRef.current.some((r) => r.e.id === e.id) && Math.hypot(e.x - me.x, e.y - me.y) <= 0.9 && (runOverAtRef.current.get(e.id) ?? 0) < now - 8000);
+        if (hit) {
+          runOverAtRef.current.set(hit.id, now);
+          const heavy = sc.engine === "gas" || isApe(sc);
+          const killed = heavy && Math.random() < 0.06;
+          hit.downTicks = killed ? Number.MAX_SAFE_INTEGER : 60 * 10; hit.hurtTicks = 18;
+          if (killed) hit.dead = true;
+          sfx.hit(); setHitAt(now);
+          wearParts(sc, 2);
+          const victimId = isLifeId(hit.id) ? hit.id.slice(5) : undefined;
+          const victimName = victimId ? ROSTER.find((n) => n.id === victimId)?.name : hit.displayName;
+          const witnesses = [...w.entities.values()].filter((e) => e.kind === "npc" && e.id !== hit.id && !e.dead && Math.max(Math.abs(e.x - me.x), Math.abs(e.y - me.y)) <= 10);
+          if (killed) { if (victimId) markDead(victimId); addDeed({ id: `killed-${victimId ?? hit.id}-${now}`, kind: "killed", victim: victimId, victimName, at: now, seen: witnesses.length > 0 }); moveStanding(KILL_STANDING); flash(`YOU RAN DOWN ${(hit.displayName ?? "SOMEONE").toUpperCase()} · THEY ARE DEAD`); }
+          else { if (victimId) addDeed({ id: `assault-${victimId}-${dayOf(now)}`, kind: "assault", victim: victimId, victimName, at: now, seen: witnesses.length > 0 }); flash(`YOU RAN DOWN ${(hit.displayName ?? "SOMEONE").toUpperCase()}`); }
+          if (!assaultedRef.current.has(hit.id)) { assaultedRef.current.add(hit.id); moveStanding(ASSAULT_STANDING); }
+          if (victimId) {
+            const bodies = [...w.entities.values()].filter((e) => isLifeId(e.id)).map((e) => ({ id: e.id.slice(5), x: e.x, y: e.y, down: (e.downTicks ?? 0) > 0, dead: e.dead }));
+            defenders(victimId, bodies, me.x, me.y).forEach((id, i) => {
+              const d = w.entities.get(`life:${id}`); if (!d) return;
+              d.hostileTo = PLAYER_ID; d.standoffDone = true; d.npcPath = undefined;
+              window.setTimeout(() => sayOver(d.id, i === 0 ? "You ran them down!" : DEFEND_LINES[(i + id.length) % DEFEND_LINES.length], 2600), 300 + i * 700);
+            });
+          }
+          const guard = [...w.entities.values()].find((e) => e.npcRole === "security" && (e.downTicks ?? 0) === 0 && !e.dead && Math.max(Math.abs(e.x - me.x), Math.abs(e.y - me.y)) <= 25);
+          if (guard) {
+            offensesRef.current += 1;
+            const fine = assaultFine(offensesRef.current) + (killed ? 5000 : 0);
+            const m = moneyRef.current; const bill = splitCharge(fine, m.cash, m.bank);
+            setCashFiat(m.cash - bill.fromCash); setBankFiat(m.bank - bill.fromBank); setDebtFiat(m.debt + bill.toDebt);
+            guard.hostileTo = PLAYER_ID; guard.standoffDone = true; detainRef.current = guard.id;
+            window.setTimeout(() => { flash(`SECURITY SAW THAT · RECKLESS DRIVING · FINED ƒ${fine.toLocaleString()} · ON YOUR RECORD`); sayOver(guard.id, "Off the scooter! Now!", 3000); }, 900);
+          }
+        }
+      }
       if (broken(sc)) { me.pace = 1; engineStop(); setRiding(null); saveScooters(scootersRef.current); sfx.deny(); flash(`${riding.item} · BROKE DOWN · ${partName(sc, weakestPart(sc))} · ORIGINAL PAINT CAN FIX IT`); return; }
       const pace = ridePace(sc, lvl);
       if (me.pace !== pace) me.pace = pace;
