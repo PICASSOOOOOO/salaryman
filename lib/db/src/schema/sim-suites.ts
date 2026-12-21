@@ -15,6 +15,8 @@ export const simSuitesTable = pgTable(
     layout: text("layout"),
     /** the public card at the door (JSON: about, phone, access open | appointment | invite) */
     card: text("card"),
+    /** the company (org) the suite belongs to, if any (user, Dec 21: offices belong to the company) */
+    orgId: integer("org_id"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("sim_suites_city_slot").on(t.city, t.slotId)],
@@ -34,4 +36,18 @@ export const simShelvesTable = pgTable(
     stockedAt: timestamp("stocked_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("sim_shelves_city_shop_item").on(t.city, t.shop, t.item)],
+);
+
+/** SALARYMAN: ranks in a company's chain of command (user, Dec 21). 0 CEO is the org owner and is never stored;
+ *  1 DIGITAL MANAGER, 2 DIRECTOR, 3 MANAGER, 4 SUPERVISOR, 5 EMPLOYEE (members without a row). */
+export const simOrgRanksTable = pgTable(
+  "sim_org_ranks",
+  {
+    id: serial("id").primaryKey(),
+    orgId: integer("org_id").notNull(),
+    userId: varchar("user_id", { length: 256 }).notNull(),
+    rank: integer("rank").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("sim_org_ranks_org_user").on(t.orgId, t.userId)],
 );

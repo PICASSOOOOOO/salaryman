@@ -32,9 +32,9 @@ export async function refreshSuites(): Promise<boolean> {
   } catch { return false; }
 }
 /** Tell the city this player holds a suite (name and logo for its sign). False if someone else already holds it. */
-export async function holdSuite(slotId: string, name?: string, logo?: DrawnLogo, image?: string, layout: Piece[] = [], card?: SuiteCard): Promise<boolean | null> {
+export async function holdSuite(slotId: string, name?: string, logo?: DrawnLogo, image?: string, layout: Piece[] = [], card?: SuiteCard, orgId?: number): Promise<boolean | null> {
   try {
-    const r = await fetch(`${base()}api/sim/world/suites/hold`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slotId, name, logo: logo ? JSON.stringify(logo) : null, image, layout, card }) });
+    const r = await fetch(`${base()}api/sim/world/suites/hold`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slotId, name, logo: logo ? JSON.stringify(logo) : null, image, layout, card, orgId }) });
     if (r.status === 409) return false;
     return r.ok ? true : null;
   } catch { return null; }

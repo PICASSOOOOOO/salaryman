@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
-import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simEnterprisesTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, simListingsTable, usersTable } from "@workspace/db";
+import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizationsTable, orgMembersTable, simDealsTable, simEnterprisesTable, simFloorItemsTable, simPayoutsTable, simShelvesTable, simSuitesTable, simOrgRanksTable, simListingsTable, usersTable } from "@workspace/db";
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 import { getMarketIndex } from "./real-estate";
@@ -567,7 +567,7 @@ async function officeDoor(req: { user: { id: string }; params: Record<string, st
   const floor = slotId.slice(0, 2);
   const here = PRESENCE.get(`${me.city}:${floor}`)?.get(req.user.id);
   const near = (p?: Presence) => !!p && Date.now() - p.at <= STALE_MS && Math.hypot(p.x - door.x, p.y - door.y) <= 12;
-  const inCharge = row.ownerUserId === req.user.id || door.occ === req.user.id;
+  const inCharge = door.occ === req.user.id || (await canManage(row, req.user.id));
   return { me, row, layout, door, floor, here, near, slotId, doorId, inCharge };
 }
 router.post("/sim/world/suites/:slot/ring", async (req, res) => {
@@ -613,6 +613,61 @@ router.post("/sim/world/suites/:slot/fog", async (req, res) => {
 });
 // (user, Dec 21: offices belong to the company and are handed to people in it) the holder's team: everyone in an org
 // the holder owns or belongs to. Each gets an opaque pick, never the account id.
+// ── The company's chain of command (user, Dec 21) ────────────────────────────
+const RANKS = ["CEO", "DIGITAL MANAGER", "DIRECTOR", "MANAGER", "SUPERVISOR", "EMPLOYEE"] as const;
+const MANAGES = 3; // MANAGER and up hand out the company's offices
+async function rankIn(orgId: number, userId: string): Promise<number | null> {
+  const [org] = await db.select({ owner: organizationsTable.ownerUserId }).from(organizationsTable).where(eq(organizationsTable.id, orgId));
+  if (!org) return null;
+  if (org.owner === userId) return 0;
+  const [r] = await db.select({ rank: simOrgRanksTable.rank }).from(simOrgRanksTable).where(and(eq(simOrgRanksTable.orgId, orgId), eq(simOrgRanksTable.userId, userId)));
+  const [m] = await db.select({ status: orgMembersTable.status }).from(orgMembersTable).where(and(eq(orgMembersTable.orgId, orgId), eq(orgMembersTable.userId, userId)));
+  if (!m || (m.status && !/active|accepted|joined/i.test(m.status))) return null;
+  return r ? r.rank : 5;
+}
+async function orgPeople(orgId: number): Promise<Array<{ id: string; name: string; rank: number }>> {
+  const [org] = await db.select({ owner: organizationsTable.ownerUserId }).from(organizationsTable).where(eq(organizationsTable.id, orgId));
+  if (!org) return [];
+  const members = await db.select({ userId: orgMembersTable.userId, status: orgMembersTable.status }).from(orgMembersTable).where(eq(orgMembersTable.orgId, orgId));
+  const ranks = new Map((await db.select().from(simOrgRanksTable).where(eq(simOrgRanksTable.orgId, orgId))).map((r) => [r.userId, r.rank]));
+  const ids = [...new Set([org.owner, ...members.filter((m) => !m.status || /active|accepted|joined/i.test(m.status)).map((m) => m.userId)])].filter(Boolean).slice(0, 80);
+  return Promise.all(ids.map(async (id) => ({ id, name: (await whoAmI(id)).name, rank: id === org.owner ? 0 : ranks.get(id) ?? 5 })));
+}
+/** Who runs a suite: its holder, or MANAGER and up in the company it belongs to. */
+async function canManage(row: { ownerUserId: string; orgId: number | null }, userId: string): Promise<boolean> {
+  if (row.ownerUserId === userId) return true;
+  if (!row.orgId) return false;
+  const r = await rankIn(row.orgId, userId);
+  return r !== null && r <= MANAGES;
+}
+router.get("/sim/world/org/:orgId/ranks", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const orgId = Number(req.params.orgId);
+  try {
+    const mine = Number.isInteger(orgId) ? await rankIn(orgId, req.user.id) : null;
+    if (mine === null) { res.status(403).json({ error: "Not your company" }); return; }
+    const people = await orgPeople(orgId);
+    res.json({ names: RANKS, myRank: mine, people: people.sort((a, b) => a.rank - b.rank).map((p) => ({ pick: `m${hashId(p.id)}`, name: p.name, rank: p.rank, me: p.id === req.user.id })) });
+  } catch (err) { console.error("[sim-world] ranks", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/org/:orgId/rank", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const orgId = Number(req.params.orgId);
+  const b = req.body as { pick?: unknown; rank?: unknown };
+  const rank = Number(b.rank);
+  if (!Number.isInteger(orgId) || !Number.isInteger(rank) || rank < 1 || rank > 5) { res.status(400).json({ error: "Bad rank" }); return; }
+  try {
+    const mine = await rankIn(orgId, req.user.id);
+    const target = (await orgPeople(orgId)).find((p) => `m${hashId(p.id)}` === b.pick);
+    if (mine === null || !target) { res.status(404).json({ error: "Not in this company" }); return; }
+    // each rank sets only the people below it, and only to ranks below its own
+    if (!(mine < target.rank && mine < rank)) { res.status(403).json({ error: "Only someone above them can change that" }); return; }
+    await db.insert(simOrgRanksTable).values({ orgId, userId: target.id, rank }).onConflictDoUpdate({ target: [simOrgRanksTable.orgId, simOrgRanksTable.userId], set: { rank, updatedAt: new Date() } });
+    const me = await whoAmI(req.user.id);
+    await db.insert(notificationsTable).values({ userId: target.id, type: "sim_rank", title: `You are ${RANKS[rank]} now`, body: `${me.name} set your rank in the company in SALARYMAN.`, link: "/workspace" });
+    res.json({ ok: true });
+  } catch (err) { console.error("[sim-world] rank", err); res.status(500).json({ error: "Failed" }); }
+});
 async function teamOf(userId: string): Promise<Array<{ id: string; name: string }>> {
   const owned = await db.select({ id: organizationsTable.id, owner: organizationsTable.ownerUserId }).from(organizationsTable).where(eq(organizationsTable.ownerUserId, userId));
   const joined = await db.select({ orgId: orgMembersTable.orgId }).from(orgMembersTable).where(eq(orgMembersTable.userId, userId));
@@ -628,18 +683,19 @@ router.get("/sim/world/suites/:slot/team", async (req, res) => {
   try {
     const me = await whoAmI(req.user.id);
     const [row] = await db.select().from(simSuitesTable).where(and(eq(simSuitesTable.city, me.city), eq(simSuitesTable.slotId, String(req.params.slot))));
-    if (!row || row.ownerUserId !== req.user.id) { res.status(403).json({ error: "Not your suite" }); return; }
-    res.json({ team: (await teamOf(req.user.id)).map((t) => ({ pick: `m${hashId(t.id)}`, name: t.name })) });
+    if (!row || !(await canManage(row, req.user.id))) { res.status(403).json({ error: "Not your suite" }); return; }
+    const team = row.orgId ? await orgPeople(row.orgId) : await teamOf(req.user.id);
+    res.json({ team: team.map((t) => ({ pick: `m${hashId(t.id)}`, name: t.name })) });
   } catch (err) { console.error("[sim-world] team", err); res.status(500).json({ error: "Failed" }); }
 });
 router.post("/sim/world/suites/:slot/assign", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   try {
     const o = await officeDoor(req as never);
-    if (!o || o.row.ownerUserId !== req.user.id) { res.status(403).json({ error: "Only the holder assigns offices" }); return; }
+    if (!o || !(await canManage(o.row, req.user.id))) { res.status(403).json({ error: "Only the holder or a manager assigns offices" }); return; }
     const pick = (req.body as { pick?: unknown })?.pick;
     let who: { id: string; name: string } | null = null;
-    if (typeof pick === "string") { who = (await teamOf(req.user.id)).find((t) => `m${hashId(t.id)}` === pick) ?? null; if (!who) { res.status(404).json({ error: "Not on your team" }); return; } }
+    if (typeof pick === "string") { who = (o.row.orgId ? await orgPeople(o.row.orgId) : await teamOf(req.user.id)).find((t) => `m${hashId(t.id)}` === pick) ?? null; if (!who) { res.status(404).json({ error: "Not on your team" }); return; } }
     const layout = o.layout.map((p) => (p.id !== o.doorId ? p : who ? { ...p, occ: who.id, occName: who.name.slice(0, 16) } : (({ occ: _a, occName: _b, ...rest }) => rest)(p)));
     await db.update(simSuitesTable).set({ layout: JSON.stringify(layout), updatedAt: new Date() }).where(eq(simSuitesTable.id, o.row.id));
     broadcast(o.me.city, { type: "suites" });
@@ -649,7 +705,7 @@ router.post("/sim/world/suites/:slot/assign", async (req, res) => {
 });
 router.post("/sim/world/suites/hold", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
-  const b = req.body as { slotId?: unknown; name?: unknown; logo?: unknown; image?: unknown; layout?: unknown; card?: unknown };
+  const b = req.body as { slotId?: unknown; name?: unknown; logo?: unknown; image?: unknown; layout?: unknown; card?: unknown; orgId?: unknown };
   const slotId = String(b.slotId ?? "");
   const card = cleanCard(b.card);
   if (!SLOT.test(slotId)) { res.status(400).json({ error: "bad suite" }); return; }
@@ -669,10 +725,13 @@ router.post("/sim/world/suites/hold", async (req, res) => {
     const occ = new Map<string, { occ: string; occName: string }>();
     try { for (const p of JSON.parse(held?.layout ?? "[]") as Array<{ id: string; occ?: string; occName?: string }>) if (p.occ && p.occName) occ.set(p.id, { occ: p.occ, occName: p.occName }); } catch { /* none */ }
     const layout = JSON.stringify(pieces.map((p) => ({ ...p, ...(occ.get(p.id as string) ?? {}) })));
+    // the company the suite belongs to: only one the holder is in
+    const wantOrg = Number(b.orgId);
+    const orgId = Number.isInteger(wantOrg) && (await rankIn(wantOrg, req.user.id)) !== null ? wantOrg : null;
     // one suite per player for now: holding a new one lets go of the old one
     await db.delete(simSuitesTable).where(and(eq(simSuitesTable.city, city), eq(simSuitesTable.ownerUserId, req.user.id), sql`${simSuitesTable.slotId} <> ${slotId}`));
-    if (held) await db.update(simSuitesTable).set({ name, logo, image, layout, card, updatedAt: new Date() }).where(eq(simSuitesTable.id, held.id));
-    else await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name, logo, image, layout, card });
+    if (held) await db.update(simSuitesTable).set({ name, logo, image, layout, card, orgId, updatedAt: new Date() }).where(eq(simSuitesTable.id, held.id));
+    else await db.insert(simSuitesTable).values({ city, slotId, ownerUserId: req.user.id, name, logo, image, layout, card, orgId });
     broadcast(city, { type: "suites" });
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] hold", err); res.status(409).json({ error: "held by someone else" }); }

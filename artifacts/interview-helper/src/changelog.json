@@ -5571,5 +5571,13 @@
     "changes": [
       "sim: private offices: fog from inside, a bell at the door, let in or not now"
     ]
+  },
+  {
+    "version": "v70.6",
+    "date": "2026-12-21",
+    "commitHash": "85dc98e99c4f401f5e7b10e48bdf4b78add18c85",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
