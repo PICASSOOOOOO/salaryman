@@ -27,6 +27,7 @@ export function OfficeApp(props: {
   onDesk: () => void;
   onMessages: () => void;
   onGoToOffice: (() => void) | null;
+  address: string | null;
   onMachine: (kind: "atm" | "vending" | "terminal") => void;
   /** other businesses' offices in the city: on the phone you go straight to their door, no walk (user, Dec 21) */
   visits: Array<{ slotId: string; name: string }>;
@@ -35,6 +36,7 @@ export function OfficeApp(props: {
 }) {
   const [live, setLive] = useState<{ names: string[]; people: LivePerson[] } | null>(null);
   const [denied, setDenied] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [shops, setShops] = useState(false);
   const [visit, setVisit] = useState(false);
 
@@ -104,6 +106,7 @@ export function OfficeApp(props: {
         {visit && props.visits.map((v) => (
           <button key={v.slotId} type="button" className={`${btn} pl-6`} style={dark} onClick={() => props.onVisit(v.slotId)}>{v.name}<span className="text-[#7d6a4a]"> · SUITE {v.slotId}</span></button>
         ))}
+        {props.address && <button type="button" data-testid="button-office-address" className={btn} style={dark} onClick={() => { const a = props.address!; const nav = navigator as Navigator & { share?: (d: { url: string; title: string }) => Promise<void> }; if (nav.share) nav.share({ url: a, title: props.title }).catch(() => {}); else navigator.clipboard?.writeText(a).then(() => setCopied(true)).catch(() => {}); }}>{copied ? "ADDRESS COPIED" : "SHARE MY ADDRESS"}<span className="text-[#7d6a4a]"> · OPENS AT YOUR DOOR</span></button>}
         <div className="text-[#7d6a4a] text-[11px] mt-2">MACHINES · USE ONE WHEN YOU'RE AT IT, OR MARK THE NEAREST</div>
         {(["terminal", "atm", "vending"] as const).map((k) => <button key={k} type="button" data-testid={`button-office-${k}`} className={btn} style={dark} onClick={() => props.onMachine(k)}>{k === "atm" ? "CASH MACHINE" : k === "vending" ? "VEND KING" : "TERMINAL"}</button>)}
         {props.onGoToOffice && <button type="button" data-testid="button-office-go" className={btn} style={dark} onClick={props.onGoToOffice}>MARK THE WAY TO MY OFFICE</button>}

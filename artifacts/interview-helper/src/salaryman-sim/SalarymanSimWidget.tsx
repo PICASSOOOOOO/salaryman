@@ -5281,6 +5281,23 @@ function SalarymanSimWorld() {
   const companyOffice = (): string | null => { const org = employment?.orgId; if (!org) return null; for (const [slot, c] of companyHeld) if (c.orgId === org) return slot; return null; };
   const [bellSignal, setBellSignal] = useState(0);
   const officeShown = useRef(false);
+  // addresses: /salaryman?at=<suite> opens that suite's door (or MY OFFICE if it is yours)
+  useEffect(() => {
+    if (!identity) return;
+    const at = new URLSearchParams(window.location.search).get("at"); if (!at) return;
+    let tries = 0;
+    const id = window.setInterval(() => {
+      tries++;
+      const h = othersHeld.get(at) ?? [...othersHeld.values()].find((x) => x.slotId === at);
+      const mine = lease?.slotId === at || (h && h.mine);
+      if (mine) { officeShown.current = true; setOfficeOpen(true); window.clearInterval(id); }
+      else if (h) { officeShown.current = true; setDoorSuite(h); window.clearInterval(id); }
+      else if (tries > 20) { flash("THAT ADDRESS HAS NOBODY IN IT"); window.clearInterval(id); }
+    }, 1000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identity]);
+
   useEffect(() => {
     if (!SIMPLE_VIEW || officeShown.current || !identity) return;
     officeShown.current = true;
@@ -6206,6 +6223,7 @@ function SalarymanSimWorld() {
         onDesk={() => { setOfficeOpen(false); setDeskOpen(true); }}
         onMessages={() => { setOfficeOpen(false); setBellSignal(Date.now()); }}
         onShop={(site) => { setOfficeOpen(false); sfx.click(); if (site.kind === "secondhand") { refreshMarket(); setMarketOpen(true); } else if (site.kind === "realestate") setPanel({ type: "realestate", title: "SHADOW SPACE" }); else if (site.shop) setPanel({ type: "shop", title: `${site.address} · DELIVERED`, shop: site.shop, online: true }); }}
+        address={(() => { const sid = lease?.slotId ?? companyOffice(); return sid ? `${window.location.origin}/salaryman?at=${encodeURIComponent(sid)}` : null; })()}
         onMachine={(kind) => {
           const w = worldRef.current; const me = w?.entities.get(PLAYER_ID); if (!w || !me) return;
           const label = kind === "atm" ? "CASH MACHINE" : kind === "vending" ? "VEND KING" : "TERMINAL";

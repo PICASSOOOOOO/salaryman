@@ -5707,5 +5707,13 @@
     "changes": [
       "[BOTH] notes: one standard for both views, label every change by view"
     ]
+  },
+  {
+    "version": "v72.3",
+    "date": "2026-12-21",
+    "commitHash": "e580047d6bd39565e60396c9fa6dedf9e3803b3b",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
