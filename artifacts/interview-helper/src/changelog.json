@@ -5984,5 +5984,13 @@
     "changes": [
       "[BOTH] SUITCASE packing board with item footprints and pixel-art item sprites"
     ]
+  },
+  {
+    "version": "v75.7",
+    "date": "2026-12-21",
+    "commitHash": "4f26981baad7a72d6c1e2812a4f4414d33b19655",
+    "changes": [
+      "[BOTH] Pixel-art sprites in shop stock lists"
+    ]
   }
 ]

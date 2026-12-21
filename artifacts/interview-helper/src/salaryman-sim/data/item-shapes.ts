@@ -48,7 +48,17 @@ export function shapeOf(name: string): Shape {
 export type Placed = Stack & { x: number; y: number; w: number; h: number; sprite: string };
 
 /** Packs the case's stacks onto the board, biggest first, top-left first fit. What doesn't fit comes back in `over`. */
-export function packCase(bag: readonly string[], cols = CASE_COLS, rows = CASE_ROWS): { placed: Placed[]; over: Stack[]; used: number } {
+/** Where the player put an item and whether it is turned, by item name. */
+export type CasePin = { x: number; y: number; turn: boolean };
+const PIN_KEY = "salaryman.sim.casePins";
+export function loadPins(): Record<string, CasePin> {
+  try { return JSON.parse(localStorage.getItem(PIN_KEY) ?? "{}") ?? {}; } catch { return {}; }
+}
+export function savePins(p: Record<string, CasePin>): void {
+  try { localStorage.setItem(PIN_KEY, JSON.stringify(p)); } catch { /* ignore */ }
+}
+
+export function packCase(bag: readonly string[], cols = CASE_COLS, rows = CASE_ROWS, pins: Record<string, CasePin> = {}): { placed: Placed[]; over: Stack[]; used: number } {
   const stacks = stacksOf(bag);
   const order = stacks.map((s, i) => ({ s, i, sh: shapeOf(s.name) })).sort((a, b) => b.sh.w * b.sh.h - a.sh.w * a.sh.h || a.i - b.i);
   const grid = Array.from({ length: rows }, () => new Array<boolean>(cols).fill(false));
@@ -60,7 +70,18 @@ export function packCase(bag: readonly string[], cols = CASE_COLS, rows = CASE_R
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (grid[j][i]) return false;
     return true;
   };
-  for (const { s, sh } of order) {
+  // Pinned items go first, where the player put them, if that spot is still free.
+  const rest: typeof order = [];
+  for (const o of order) {
+    const pin = pins[o.s.name];
+    const [w, h] = pin?.turn ? [o.sh.h, o.sh.w] : [o.sh.w, o.sh.h];
+    if (pin && fits(pin.x, pin.y, w, h)) {
+      for (let j = pin.y; j < pin.y + h; j++) for (let i = pin.x; i < pin.x + w; i++) grid[j][i] = true;
+      used += w * h;
+      placed.push({ ...o.s, x: pin.x, y: pin.y, w, h, sprite: o.sh.sprite });
+    } else rest.push(o);
+  }
+  for (const { s, sh } of rest) {
     let spot: [number, number, number, number] | null = null;
     // Try as drawn, then turned on its side, so a long bat can stand up in a narrow gap.
     for (const [w, h] of sh.w === sh.h ? [[sh.w, sh.h]] : [[sh.w, sh.h], [sh.h, sh.w]]) {

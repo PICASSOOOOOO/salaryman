@@ -25,3 +25,17 @@ describe("case board", () => {
     expect(over.length).toBeGreaterThan(0);
   });
 });
+
+import { describe as d2, it as i2, expect as e2 } from "vitest";
+import { packCase as pk } from "./item-shapes";
+d2("case pins", () => {
+  i2("puts a pinned item where it was put, turned", () => {
+    const r = pk(["BAT", "PISTOL"], 10, 6, { BAT: { x: 9, y: 0, turn: true } });
+    const bat = r.placed.find((p) => p.name === "BAT")!;
+    e2([bat.x, bat.y, bat.w, bat.h]).toEqual([9, 0, 1, 5]);
+  });
+  i2("ignores a pin that no longer fits", () => {
+    const r = pk(["BAT"], 10, 6, { BAT: { x: 8, y: 0, turn: false } });
+    e2(r.placed[0].x).toBe(0);
+  });
+});
