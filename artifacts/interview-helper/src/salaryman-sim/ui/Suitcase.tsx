@@ -3,7 +3,9 @@ import type React from "react";
 import { useState } from "react";
 import { conditions, ORGAN_LABEL, type Body, type OrganId, type PartId } from "../data/body";
 import { AsciiFrame } from "./AsciiFrame";
-import { CASE_SLOTS, KIND_COLOR, consumable, itemKind, stacksOf, type ItemKind } from "../data/item-kinds";
+import { CASE_COLS, CASE_ROWS, packCase, shapeOf } from "../data/item-shapes";
+import { ItemSprite, hasSprite } from "./ItemSprite";
+import { KIND_COLOR, consumable, itemKind, stacksOf, type ItemKind } from "../data/item-kinds";
 
 type Pockets = { primary: string | null; secondary: string | null };
 
@@ -81,6 +83,8 @@ function BodyStatus({ body, stamina, maxStamina }: { body: Body; stamina: number
 const S = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 /** A small picture of the item, by kind (user, Dec 17: "a visualization of the item placed in those slots"). */
 function ItemGlyph({ name, size = 26 }: { name: string; size?: number }) {
+  const sp = shapeOf(name).sprite;
+  if (hasSprite(sp)) return <ItemSprite sprite={sp} width={size} height={size} />;
   const k: ItemKind = itemKind(name);
   const n = name.toLowerCase();
   const art: Record<ItemKind, React.ReactElement> = {
@@ -114,7 +118,8 @@ function CaseGrid({ bag, slots, warehouse, onUse, onEquip, onStow, onDrop, brief
   const amber = "#ffb347";
   const btn = { background: "#05060a", color: amber, border: "1px solid #6b5433" } as const;
   const [pick, setPick] = useState<{ where: "hand" | "case"; i: number } | null>(null);
-  const stacks = stacksOf(bag).slice(0, CASE_SLOTS);
+  const pack = packCase(bag);
+  const stacks = [...pack.placed, ...pack.over];
   const cell = (name: string | null, selected: boolean, onClick: () => void, key: string, count = 1, hand?: number) => (
     <button key={key} type="button" data-testid={`slot-${key}`} onClick={onClick} className="relative grid aspect-square place-items-center" style={{ background: "#05060a", border: `1px solid ${selected ? amber : name ? "#6b5433" : "#2a2014"}` }} aria-label={name ?? "empty slot"}>
       {name ? <ItemGlyph name={name} /> : null}
@@ -131,10 +136,26 @@ function CaseGrid({ bag, slots, warehouse, onUse, onEquip, onStow, onDrop, brief
         {slots.map((item, n) => cell(item, pick?.where === "hand" && pick.i === n, () => setPick(item ? { where: "hand", i: n } : null), `hand-${n}`, 1, n))}
       </div>
       {!briefcase && <div className="text-[10px] text-[#a8864f]">CARRY A BRIEFCASE FOR FOUR MORE (KEYS 3-6).</div>}
-      <div className="flex justify-between text-[10px] tracking-[0.3em] text-[#a8864f]"><span>CASE</span><span data-testid="text-case-weight">{stacks.length}/{CASE_SLOTS} · {loadOf([...bag, ...slots.filter((x): x is string => !!x)])} UNITS</span></div>
-      <div className="grid grid-cols-6 gap-1" data-testid="case-grid">
-        {Array.from({ length: CASE_SLOTS }, (_, i) => { const st = stacks[i]; return cell(st?.name ?? null, pick?.where === "case" && pick.i === i, () => setPick(st ? { where: "case", i } : null), `case-${i}`, st?.count ?? 1); })}
+      <div className="flex justify-between text-[10px] tracking-[0.3em] text-[#a8864f]"><span>CASE</span><span data-testid="text-case-weight">{pack.used}/{CASE_COLS * CASE_ROWS} · {loadOf([...bag, ...slots.filter((x): x is string => !!x)])} UNITS</span></div>
+      <div className="relative w-full" data-testid="case-grid" style={{ aspectRatio: `${CASE_COLS} / ${CASE_ROWS}`, background: "#0b0d12", border: "1px solid #2a2014", backgroundImage: "linear-gradient(#1c1f28 1px, transparent 1px), linear-gradient(90deg, #1c1f28 1px, transparent 1px)", backgroundSize: `${100 / CASE_COLS}% ${100 / CASE_ROWS}%` }}>
+        {pack.placed.map((p, i) => {
+          const on = pick?.where === "case" && pick.i === i;
+          const turned = shapeOf(p.name).w !== p.w;
+          return (
+            <button key={`case-${i}`} type="button" data-testid={`slot-case-${i}`} aria-label={p.name} onClick={() => setPick(on ? null : { where: "case", i })}
+              className="absolute grid place-items-center" style={{ left: `${(p.x / CASE_COLS) * 100}%`, top: `${(p.y / CASE_ROWS) * 100}%`, width: `${(p.w / CASE_COLS) * 100}%`, height: `${(p.h / CASE_ROWS) * 100}%`, padding: 2, background: on ? "rgba(255,179,71,.14)" : "rgba(255,255,255,.03)", outline: `1px solid ${on ? amber : "#3a3226"}`, outlineOffset: -1 }}>
+              {hasSprite(p.sprite) ? <ItemSprite sprite={p.sprite} width="100%" height="100%" turned={turned} /> : <ItemGlyph name={p.name} />}
+              {p.count > 1 && <span className="absolute bottom-0 right-0.5 text-[9px]" style={{ color: amber, textShadow: "0 0 2px #000" }}>×{p.count}</span>}
+            </button>
+          );
+        })}
       </div>
+      {pack.over.length > 0 && (
+        <div className="space-y-1" data-testid="case-over">
+          <div className="text-[10px] tracking-[0.2em] text-[#ff6b5a]">NO ROOM IN THE CASE · {pack.over.length} MORE</div>
+          <div className="flex flex-wrap gap-1">{pack.over.map((st, j) => { const i = pack.placed.length + j; return <div key={`ov-${j}`} className="w-9">{cell(st.name, pick?.where === "case" && pick.i === i, () => setPick({ where: "case", i }), `over-${j}`, st.count)}</div>; })}</div>
+        </div>
+      )}
       {sel && (
         <div className="space-y-1 border p-2" style={{ borderColor: "#6b5433" }} data-testid="slot-actions">
           <div className="flex items-center gap-2"><ItemGlyph name={sel} size={20} /><span className="tracking-[0.12em]">{sel}</span><span className="ml-auto text-[10px] text-[#a8864f]">WEIGHT {weightOf(sel)}</span></div>

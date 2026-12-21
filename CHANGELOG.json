@@ -5964,5 +5964,17 @@
     "changes": [
       "[BOTH] sim: MUSCLE security firm guards your suite, booked at the front desk"
     ]
+  },
+  {
+    "version": "v75.5",
+    "date": "2026-12-21",
+    "commitHash": "89d86f946e2afa029c5a93efdb2e42339a49b80f",
+    "changes": [
+      "notes: witnesses, kidnapping, missing persons in OFFICE POLITICS",
+      "notes: OFFICE POLITICS names the one rival/conflict system",
+      "notes: rival system covers scams, theft, IP, heists, mafia",
+      "notes: lawyers or guns is one rival system",
+      "notes: court is SHADOW COURT"
+    ]
   }
 ]
