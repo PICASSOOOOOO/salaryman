@@ -5860,5 +5860,13 @@
     "changes": [
       "[SIMPLE] sim: rent a suite, ATM and VEND KING from the phone gate"
     ]
+  },
+  {
+    "version": "v74.2",
+    "date": "2026-12-21",
+    "commitHash": "2d912a968db5ccc0dd11d1940a70f17d442472e8",
+    "changes": [
+      "[SIMPLE] sim: phone setup gate with business registration"
+    ]
   }
 ]
