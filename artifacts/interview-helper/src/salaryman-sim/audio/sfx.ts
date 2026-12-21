@@ -121,7 +121,7 @@ export function simAudio(): AudioContext | null { return audio(); }
 // One shared send: every sound also feeds a convolver whose tail follows the room you stand in. The lobby and the
 // Mezzanine (high ceilings, stone) ring long; halls and basements a little; a suite's office is nearly dry.
 export type RoomSize = "dry" | "small" | "hall" | "grand";
-const ROOM: Record<RoomSize, { secs: number; wet: number }> = { dry: { secs: 0.2, wet: 0 }, small: { secs: 0.4, wet: 0.03 }, hall: { secs: 0.8, wet: 0.05 }, grand: { secs: 1.4, wet: 0.08 } };
+const ROOM: Record<RoomSize, { secs: number; wet: number }> = { dry: { secs: 0.2, wet: 0 }, small: { secs: 0.3, wet: 0 }, hall: { secs: 0.6, wet: 0.03 }, grand: { secs: 1.0, wet: 0.05 } };
 let send: GainNode | null = null, conv: ConvolverNode | null = null, room: RoomSize = "hall";
 const impulses = new Map<RoomSize, AudioBuffer>();
 function impulse(c: BaseAudioContext, size: RoomSize): AudioBuffer {

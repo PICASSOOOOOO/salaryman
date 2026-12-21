@@ -5643,5 +5643,13 @@
     "changes": [
       "sim: timed tower events (happy hour, flash sale, dock rush) on the real clock"
     ]
+  },
+  {
+    "version": "v71.5",
+    "date": "2026-12-21",
+    "commitHash": "a7fc6d11171e6e2938433bbfe2bf7895a7bb8351",
+    "changes": [
+      "sim: room echo toned way down"
+    ]
   }
 ]

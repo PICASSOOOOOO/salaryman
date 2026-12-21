@@ -3859,9 +3859,10 @@ function SalarymanSimWorld() {
       if (!w || !me) return;
       const f = w.floor.id;
       if (f.startsWith("B")) { setRoom("hall"); return; }
-      if (officeHere()) { setRoom("dry"); return; }
-      const id = roomAt(me.x, me.y, f === "01" ? PLATE.lobbyEdges : PLATE.upperEdges).id;
-      setRoom(id === "walkway" ? (f === "01" || f === "02" ? "grand" : "hall") : id.endsWith("-service") || id === "corridor" ? "hall" : "small");
+      // carpet, rugs, paintings and furniture soak it up everywhere else (user, Dec 21): only the lobby's marble walkway
+      // and the bare concrete basements keep a faint tail
+      const id = f === "01" ? roomAt(me.x, me.y, PLATE.lobbyEdges).id : "";
+      setRoom(id === "walkway" ? "grand" : "dry");
     }, 1000);
     return () => window.clearInterval(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
