@@ -5547,5 +5547,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v70.3",
+    "date": "2026-12-21",
+    "commitHash": "28e1ef26feff2ea40589f078aef74583b8934067",
+    "changes": [
+      "sim: privacy fog is milky frosted glass on every side"
+    ]
   }
 ]

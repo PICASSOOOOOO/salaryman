@@ -42,3 +42,12 @@ export function roomBehind(slotId: string, pieces: ReadonlyArray<Pick<Piece, "ty
 export function privateRooms(slotId: string, pieces: ReadonlyArray<Piece>): Rect[] {
   return pieces.filter((p) => p.priv && (p.type === "door" || p.type === "doorv")).map((d) => roomBehind(slotId, pieces, d)).filter((b): b is Rect => !!b);
 }
+
+/** Every walled room a layout builds (any door with a plate), fogged or not: talk does not carry out of them. */
+export function builtRooms(slotId: string, pieces: ReadonlyArray<Piece>): Rect[] {
+  return pieces.filter((p) => p.plate && (p.type === "door" || p.type === "doorv")).map((d) => roomBehind(slotId, pieces, d)).filter((b): b is Rect => !!b);
+}
+const inRect = (r: Rect, x: number, y: number) => x >= r.x0 - 0.5 && x <= r.x1 + 0.5 && y >= r.y0 - 0.5 && y <= r.y1 + 0.5;
+/** (user, Dec 21: "walls block that; some low murmured sound but nothing you can hear or translate") which built room
+ *  a spot is in (-1 for none); two people in different rooms are behind a wall from each other. */
+export const roomIndex = (rooms: readonly Rect[], x: number, y: number): number => rooms.findIndex((r) => inRect(r, x, y));

@@ -113,9 +113,9 @@ export class VoiceNearby {
   }
 
   /** Keeps each voice's volume to the distance, and lets go of anyone out of range. */
-  place(near: Array<{ id: string; d: number }>): void {
+  place(near: Array<{ id: string; d: number; walled?: boolean }>): void {
     const ids = new Set(near.filter((n) => n.d <= VOICE_RANGE).map((n) => n.id));
-    for (const n of near) { const p = this.peers.get(n.id); if (p) p.audio.volume = voiceGain(n.d); }
+    for (const n of near) { const p = this.peers.get(n.id); if (p) p.audio.volume = voiceGain(n.d) * (n.walled ? 0.06 : 1); }
     for (const id of [...this.peers.keys()]) if (!ids.has(id)) this.drop(id);
     if (this.talking) { void this.connect(near); this.onState(ids.size ? `MIC ON · ${ids.size} NEARBY` : "MIC ON"); }
   }

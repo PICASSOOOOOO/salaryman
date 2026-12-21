@@ -169,7 +169,7 @@ import { TerminalScreen } from "./ui/TerminalScreen";
 import { DELIVERY_FEE } from "./data/net-sites";
 import { onSale } from "./data/releases";
 import { ArcadeGame } from "./ui/ArcadeGame";
-import { privateRooms, type Rect } from "./data/privacy";
+import { builtRooms, privateRooms, roomIndex, type Rect } from "./data/privacy";
 import { BUST_FINE, DEALER_LINES, DEALER_MIN_YAKUZA, dealerAt, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
 import { addEarned, loadSpendEarned, saveSpendEarned, protectedFiat, splitPayment, decidePayout, loadEarned, loadPayouts, loadSettled, requestPayout, saveEarned, saveSettled, unsettled, type EarnedByOrg, type Payout } from "./data/payouts";
 import { PayoutPanel } from "./ui/PayoutPanel";
@@ -1141,6 +1141,21 @@ function SalarymanSimWorld() {
     const key = `${f}|${all.map((a) => `${a.slotId}:${a.layout.length}:${a.layout.filter((p) => p.priv).length}`).join(",")}`;
     if (key !== privCache.current.key) privCache.current = { key, rects: all.flatMap((a) => privateRooms(a.slotId, a.layout)) };
     return privCache.current.rects;
+  };
+  // every walled room built in a suite on this floor: talk through those walls is only a murmur
+  const roomCache = useRef<{ key: string; rects: Rect[] }>({ key: "", rects: [] });
+  const officeRooms = (): Rect[] => {
+    const f = floorIdRef.current.replace(/^floor-/, "").slice(0, 2);
+    const mine = leaseRef.current && leaseRef.current.slotId.slice(0, 2) === f ? [{ slotId: leaseRef.current.slotId, layout: builtRef.current }] : [];
+    const all = [...mine, ...[...othersHeld.values()].filter((h) => !h.mine && h.slotId.slice(0, 2) === f).map((h) => ({ slotId: h.slotId, layout: h.layout }))];
+    const key = `${f}|${all.map((a) => `${a.slotId}:${a.layout.length}`).join(",")}`;
+    if (key !== roomCache.current.key) roomCache.current = { key, rects: all.flatMap((a) => builtRooms(a.slotId, a.layout)) };
+    return roomCache.current.rects;
+  };
+  const walled = (a: { x: number; y: number }, b: { x: number; y: number }): boolean => {
+    if (soundPath(a, b) === "wall") return true;
+    const rs = officeRooms();
+    return roomIndex(rs, a.x, a.y) !== roomIndex(rs, b.x, b.y);
   };
   // how your office's inner doors are protected (user, Dec 18: "doors should be automatic, even locked ones, if you have
   // the clearance; you choose how you protect your personal office: pin code, face scan, fingerprint"): every door
@@ -3713,6 +3728,8 @@ function SalarymanSimWorld() {
       // only what is said on your floor and within earshot
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!me || e.floor !== floorIdRef.current.replace(/^floor-/, "") || Math.hypot(e.x - me.x, e.y - me.y) > SAY_RANGE) return;
+      // behind a wall you hear someone talking, not what they say
+      if (walled(me, e)) { sayOver(`remote-${e.from}`, "· · ·"); murmur("mm hm mm", voiceFor(e.from), moodFor("neutral")); return; }
       sayOver(`remote-${e.from}`, e.text);
       murmur(e.text, voiceFor(e.from), moodFor("neutral"));
       setChatLog((l) => [...l.slice(-30), { name: e.name, text: e.text }]);
@@ -3745,7 +3762,7 @@ function SalarymanSimWorld() {
           }
           remotePrevRef.current = Object.fromEntries(ps.map((r) => [r.id, { x: r.x, y: r.y }]));
         }
-        voiceRef.current?.place(ps.map((r) => ({ id: r.id, d: Math.hypot(r.x - me.x, r.y - me.y) })));
+        voiceRef.current?.place(ps.map((r) => ({ id: r.id, d: Math.hypot(r.x - me.x, r.y - me.y), walled: walled(me, r) })));
       });
     }, 1000);
     return () => { alive = false; window.clearInterval(t); setRemotes([]); otherEngine.stop(); void sendPresence(floorNow, 0, 0, "boy", true); };
