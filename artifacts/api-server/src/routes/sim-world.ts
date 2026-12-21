@@ -268,7 +268,7 @@ router.post("/sim/world/:floor/claim", async (req, res) => {
 // Players in the same city and on the same floor see each other (user, Dec 17: one world). Positions live in memory
 // only (they are gone a few seconds after someone stops sending), keyed by city and floor; the name shown is the
 // player's username, never their real name.
-type Presence = { id: string; name: string; x: number; y: number; look: string; ride?: string; at: number };
+type Presence = { id: string; name: string; x: number; y: number; look: string; ride?: string; role?: string; at: number };
 const PRESENCE = new Map<string, Map<string, Presence>>();
 const NAME_CACHE = new Map<string, { name: string; city: string; at: number }>();
 const STALE_MS = 6000;
@@ -284,7 +284,7 @@ async function whoAmI(userId: string): Promise<{ name: string; city: string }> {
 router.post("/sim/world/:floor/presence", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   const floor = String(req.params.floor).replace(/^floor-/, ""); // the world's own ids read floor-01
-  const b = req.body as { x?: unknown; y?: unknown; look?: unknown; leave?: unknown; ride?: unknown };
+  const b = req.body as { x?: unknown; y?: unknown; look?: unknown; leave?: unknown; ride?: unknown; role?: unknown };
   if (!FLOOR.test(floor)) { res.status(400).json({ error: "bad floor" }); return; }
   try {
     const me = await whoAmI(req.user.id);
@@ -297,12 +297,12 @@ router.post("/sim/world/:floor/presence", async (req, res) => {
     const x = Number(b.x), y = Number(b.y);
     if (b.leave === true) room.delete(req.user.id);
     else if (Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < 400 && y < 400) {
-      room.set(req.user.id, { id: req.user.id, name: me.name, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, look: b.look === "girl" ? "girl" : "boy", ride: typeof b.ride === "string" && /^[a-z]{2,10}\|(electric|gas)\|[a-z,]{0,90}$/.test(b.ride) ? b.ride : undefined, at: now });
+      room.set(req.user.id, { id: req.user.id, name: me.name, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, look: b.look === "girl" ? "girl" : "boy", ride: typeof b.ride === "string" && /^[a-z]{2,10}\|(electric|gas)\|[a-z,]{0,90}$/.test(b.ride) ? b.ride : undefined, role: b.role === "owner" || b.role === "staff" ? b.role : "guest", at: now });
     }
     const players: Array<Omit<Presence, "at">> = [];
     for (const [id, p] of room) {
       if (now - p.at > STALE_MS) { room.delete(id); continue; }
-      if (id !== req.user.id) players.push({ id: `p${hashId(id)}`, name: p.name, x: p.x, y: p.y, look: p.look, ride: p.ride });
+      if (id !== req.user.id) players.push({ id: `p${hashId(id)}`, name: p.name, x: p.x, y: p.y, look: p.look, ride: p.ride, role: p.role });
     }
     res.json({ players: players.slice(0, 60) });
   } catch (err) {

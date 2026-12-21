@@ -102,7 +102,7 @@ import { angleDelta, twistStep } from "./engine/gesture";
 import { hush, moodFor, murmur, voiceFor } from "./audio/murmur";
 import { STATION, radioLoudness, radioMuffle } from "./data/radio";
 import type { PhoneLine } from "./data/phonebook";
-import { catalogItem, pieceToProp, placePiece, type Piece, type PieceType } from "./data/build";
+import { catalogItem, pieceToProp, placePiece, suiteRect, type Piece, type PieceType } from "./data/build";
 import { migratePlate, X, Y } from "./data/plate-cuts";
 import { lookFor } from "./data/role-looks";
 import { checkOdds, rapportOf, updateRapport } from "./data/rapport";
@@ -3823,7 +3823,7 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!me || rideRef.current) return;
-      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy", false, withRiders(ridingRef.current?.look)).then((ps) => {
+      void sendPresence(floorNow, me.x, me.y, identity === "girl" ? "girl" : "boy", false, withRiders(ridingRef.current?.look), myRoleRef.current).then((ps) => {
         if (!alive || !ps) return;
         setRemotes(ps);
         // the nearest other rider within 25 tiles: you hear their engine, fading with distance (one voice at a time)
@@ -5279,6 +5279,12 @@ function SalarymanSimWorld() {
   const [officeOpen, setOfficeOpen] = useState(false);
   // an employee's office is their company's suite (user, Dec 21: "employees, org members, can use it as well")
   const companyOffice = (): string | null => { const org = employment?.orgId; if (!org) return null; for (const [slot, c] of companyHeld) if (c.orgId === org) return slot; return null; };
+  // owner, staff or guest: how other players see you in the phone view (user, Dec 21: owner a star, staff shapes, guests special characters)
+  const myRole: "owner" | "staff" | "guest" = lease || /OWNER/i.test(employment?.title ?? "") ? "owner" : employment ? "staff" : "guest";
+  const myRoleRef = useRef(myRole); myRoleRef.current = myRole;
+  // [SIMPLE] the HUD map is just the office (user, Dec 21): your suite (or your company's) on its floor, nothing else
+  const officeMap = (): Rect | null => { if (!SIMPLE_VIEW) return null; const sid = lease?.slotId ?? companyOffice(); const sl = sid ? slotById(sid) : undefined; return sid && sl && sl.floorId === floorId ? suiteRect(sid) : null; };
+  const inOffice = (q: Rect | null, x: number, y: number) => !q || (x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1);
   const [bellSignal, setBellSignal] = useState(0);
   const officeShown = useRef(false);
   // addresses: /salaryman?at=<suite> opens that suite's door (or MY OFFICE if it is yours)
@@ -5975,6 +5981,7 @@ function SalarymanSimWorld() {
       <style>{".salaryman-sim button:not([class*=\"bg-\"]):not([style*=\"background\"]){background-color:transparent;-webkit-appearance:none;appearance:none;color:inherit}"}</style>
       {player && (
         <SceneRenderer
+          myRole={myRole}
           floorWidth={floor.width}
           floorHeight={floor.height}
           key={floorData.id}
@@ -5993,7 +6000,7 @@ function SalarymanSimWorld() {
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary) || ((isTrolley(pocketItems.primary) || isTrolley(pocketItems.secondary)) && loadTrolley().length)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
-          npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride })), ...cab] : (snapshot?.npcs ?? []); })()}
+          npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride, role: r.role })), ...cab] : (snapshot?.npcs ?? []); })()}
           props={propFixtures}
           onZoomChange={setZoom}
           onTapToWalk={handleTapToWalk}
@@ -6049,11 +6056,13 @@ function SalarymanSimWorld() {
           // your parked scooter, pinned like your bed (V)
           const pk = parkedRef.current;
           const park = pk && pk.floor === floorId && !riding ? [{ x: pk.x, y: pk.y, kind: "scooter" as const }] : [];
+          const om = officeMap();
+          if (om) return [...radarPois, ...radios, ...park].filter((p) => inOffice(om, p.x, p.y));
           if (!sl || sl.floorId !== floorId) return [...radarPois, ...radios, ...park];
           const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
           return [...radarPois, ...radios, ...park, { x: u.doorX, y: u.doorY, kind: "suite" as const }];
         })()}
-        radarPeople={(snapshot?.npcs ?? []).filter((n) => { const me = worldRef.current?.entities.get(PLAYER_ID); const inR = (q: Rect, x: number, y: number) => x >= q.x0 - 0.5 && x <= q.x1 + 0.5 && y >= q.y0 - 0.5 && y <= q.y1 + 0.5; return !privacyRects().some((q) => inR(q, n.x, n.y) && !(me && inR(q, me.x, me.y))); }).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
+        radarPeople={(snapshot?.npcs ?? []).filter((n) => inOffice(officeMap(), n.x, n.y)).filter((n) => { const me = worldRef.current?.entities.get(PLAYER_ID); const inR = (q: Rect, x: number, y: number) => x >= q.x0 - 0.5 && x <= q.x1 + 0.5 && y >= q.y0 - 0.5 && y <= q.y1 + 0.5; return !privacyRects().some((q) => inR(q, n.x, n.y) && !(me && inR(q, me.x, me.y))); }).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
         identity={{ creditScore, goldOz: goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId}${lease.name ? ` · ${lease.name}` : ""} · ${lease.owned ? (plan?.mortgageSlot === lease.slotId ? "MORTGAGED" : "OWNED") : `ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY`}${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         ownSlotId={lease?.slotId}
@@ -6092,7 +6101,7 @@ function SalarymanSimWorld() {
         timeLabel={clock}
         stamina={stamina}
         hearts={heartRow(lvl.level, artificial)}
-        planRows={floorData.rows}
+        planRows={(() => { const q = officeMap(); return q ? floorData.rows.map((r, y) => [...r].map((c, x) => (inOffice(q, x, y) ? c : " ")).join("")) : floorData.rows; })()}
         cashFiat={cashFiat}
         bankFiat={bankFiat}
         netWorthFiat={cashFiat + bankFiat - debtFiat}
@@ -6106,6 +6115,7 @@ function SalarymanSimWorld() {
         facing={player?.facing}
         playerX={player?.x ?? 20}
         playerY={player?.y ?? 23}
+        radarCenter={(() => { const q = officeMap(); return q && player && !inOffice(q, player.x, player.y) ? { x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2 } : null; })()}
         playerHeading={viewQuarter * 90 /* the radar turns with the camera, partial turns included (user, Dec 18) */}
         floorWidth={floor.width}
         floorHeight={floor.height}

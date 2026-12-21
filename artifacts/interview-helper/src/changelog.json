@@ -5723,5 +5723,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v72.5",
+    "date": "2026-12-21",
+    "commitHash": "0cc55ec75bb786d2641ae4cf0cd5c2aba8e22366",
+    "changes": [
+      "[BOTH] Shop addresses (?shop=); sign-in keeps the address"
+    ]
   }
 ]

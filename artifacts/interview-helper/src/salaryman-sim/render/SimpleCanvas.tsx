@@ -46,18 +46,22 @@ const PROPS: Array<[RegExp, Glyph]> = [
 ];
 const SKIP = /^(rug|paving|sign|shopsign|namesign|decor|art|ceiling|floor-model)/;
 
-/** people by what they do: the first letter of their role, in their role's color */
+/** NPCs are shapes, by what they do, in their role's color (user, Dec 21: "employees and NPCs are shapes") */
 const PEOPLE: Array<[RegExp, string, string]> = [
-  [/security|guard/, "G", "#6fa8ff"],
-  [/collector|banker|suit|boss|realtor/, "B", "#c0c8d8"],
-  [/yakuza|family|lieutenant|plug|dealer/, "Y", "#ff4d5a"],
-  [/medic|doctor|nurse|clinic/, "M", "#e8f6ff"],
-  [/crew|builder|courier|trash|shipping/, "C", "#ffcf4a"],
-  [/refugee|beggar/, "R", "#a08a6a"],
-  [/thief/, "T", "#8a6aff"],
-  [/child|kid/, "k", "#ffd9a8"],
-  [/shop|keeper|clerk/, "K", "#d9a066"],
+  [/security|guard/, "■", "#6fa8ff"],
+  [/collector|banker|suit|boss|realtor/, "◆", "#c0c8d8"],
+  [/yakuza|family|lieutenant|plug|dealer/, "▼", "#ff4d5a"],
+  [/medic|doctor|nurse|clinic/, "✚", "#e8f6ff"],
+  [/crew|builder|courier|trash|shipping/, "▲", "#ffcf4a"],
+  [/refugee|beggar/, "●", "#a08a6a"],
+  [/thief/, "◇", "#8a6aff"],
+  [/child|kid/, "•", "#ffd9a8"],
+  [/shop|keeper|clerk/, "▪", "#d9a066"],
 ];
+/** sitting: the hollow form of the same shape */
+const HOLLOW: Record<string, string> = { "■": "□", "◆": "◇", "▼": "▽", "▲": "△", "●": "○", "▪": "▫", "•": "∘", "✚": "+" };
+/** real players by standing (user, Dec 21): the owner a star, staff a shape, guests a special character */
+const PLAYER_GLYPH: Record<string, string> = { owner: "★", staff: "◆", guest: "@" };
 
 function propGlyph(key: string): Glyph | null {
   if (SKIP.test(key)) return null;
@@ -68,7 +72,7 @@ function propGlyph(key: string): Glyph | null {
 function personGlyph(kind = "", id = ""): [string, string] {
   const s = `${kind} ${id}`.toLowerCase();
   for (const [re, ch, color] of PEOPLE) if (re.test(s)) return [ch, color];
-  return ["p", "#e6d3b0"];
+  return ["●", "#e6d3b0"];
 }
 
 export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ariaLabel?: string }) {
@@ -163,15 +167,15 @@ export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ari
       };
       for (const n of p.npcs ?? []) {
         if (n.tag) {
-          const at = put(n.x, n.y, "@", "#5fe8ff", cw);
+          const at = put(n.x, n.y, PLAYER_GLYPH[n.role ?? "guest"] ?? "@", n.role === "owner" ? "#ffd24a" : "#5fe8ff", cw);
           if (at) { ctx.font = `${Math.max(9, Math.round(ch * 0.5))}px monospace`; ctx.fillStyle = "#5fe8ff"; ctx.fillText(n.tag, at[0], at[1] - ch); ctx.font = `${Math.round(ch * 0.78)}px "IBM Plex Mono", Menlo, monospace`; }
           continue;
         }
         const [chr, color] = personGlyph(n.kind, n.id);
-        put(n.x, n.y, n.pose === "sit" ? chr.toLowerCase() : chr, color);
+        put(n.x, n.y, n.pose === "sit" ? HOLLOW[chr] ?? chr : chr, color);
       }
       const me = p.player;
-      put(me.x, me.y, me.ride ? "Ö" : "@", "#fff3d6", cw * 1.2);
+      put(me.x, me.y, me.ride ? "Ö" : PLAYER_GLYPH[p.myRole ?? "guest"], p.myRole === "owner" ? "#ffd24a" : "#fff3d6", cw * 1.2);
 
       // the thing you stand by, and the marked destination
       ctx.font = `${Math.max(10, Math.round(ch * 0.55))}px monospace`;

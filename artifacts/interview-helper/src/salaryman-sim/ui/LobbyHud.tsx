@@ -129,6 +129,8 @@ type LobbyHudProps = {
   jobTitle?: string;
   playerX: number;
   playerY: number;
+  /** [SIMPLE] where the radar centers when it is not on you (the office map) */
+  radarCenter?: { x: number; y: number } | null;
   /** Which way the player faces, in degrees clockwise from north; the radar turns with it. */
   playerHeading?: number;
   floorWidth: number;
@@ -500,6 +502,7 @@ export function LobbyHud({
   viewQuarter = 0,
   facing,
   playerY,
+  radarCenter,
   playerHeading = 0,
   floorWidth,
   floorHeight,
@@ -629,7 +632,7 @@ export function LobbyHud({
       {/^\d/.test(currentFloorId) && playerX >= CORE.west.back - 2 && playerX <= CORE.east.back + 2 && playerY >= CORE.y0 - 3 && playerY <= CORE_Y1 + 3 && (!panel || panel.type === "lift") && <LiftBoard currentFloorId={currentFloorId} floors={floors} onSelectFloor={onSelectFloor} />}
       {!fiatOpen && !(panel && panel.type === "dialogue") && (
 
-        <Radar rows={planRows} px={playerX} py={playerY} heading={playerHeading} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower={!phone || towerMap} onToggle={() => onToggleMap?.()}
+        <Radar rows={planRows} px={radarCenter?.x ?? playerX} py={radarCenter?.y ?? playerY} heading={playerHeading} pois={radarPois} people={radarPeople} expanded={towerMap} alwaysTower={!phone || towerMap} onToggle={() => onToggleMap?.()}
           tower={<TowerSide floors={floors} basements={basements} currentFloorId={currentFloorId} people={people} />} />
       )}
 

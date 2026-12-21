@@ -32,6 +32,8 @@ export type LobbyActorPosition = LobbyPoint & {
   dance?: string;
   /** A real player's name: drawn as a tag over them (NPCs never get one). */
   tag?: string;
+  /** A real player's standing in the tower: owner, staff or guest ([SIMPLE] glyph). */
+  role?: string;
 };
 
 export type LobbyCanvasObject = LobbyPoint & {
@@ -41,6 +43,8 @@ export type LobbyCanvasObject = LobbyPoint & {
 };
 
 export type LobbyCanvasProps = {
+  /** [SIMPLE] your own standing: owner (★), staff (a shape) or guest (a special character). */
+  myRole?: "owner" | "staff" | "guest";
   floorWidth: number;
   floorHeight: number;
   floorRows: readonly string[];
