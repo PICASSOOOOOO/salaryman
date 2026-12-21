@@ -140,6 +140,8 @@ function fleeFrom(world: World, t: Entity, a: Entity) {
  * Per tick: timers run down, knocked-down people get back up (sore, half health, no longer angry),
  * and hostile NPCs close in and swing at whoever they are angry with. Returns the blows that landed on the player.
  */
+/** [SIMPLE] Turn-based fights: while on, people fighting the player wait for their turn instead of swinging live. */
+export const TURN_BASED = { on: false };
 export function combatTick(world: World, playerId: string, playerGuard: boolean): Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean }> {
   const blows: Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean }> = [];
   const player = world.entities.get(playerId);
@@ -158,6 +160,7 @@ export function combatTick(world: World, playerId: string, playerGuard: boolean)
     if (e.wind) e.wind = Math.max(0, e.wind - ((e.breatherTicks ?? 0) > 0 ? 0.004 : 0.0012));
     if ((e.breatherTicks ?? 0) > 0) e.breatherTicks! -= 1;
     if (e.kind !== "npc" || !e.hostileTo) continue;
+    if (TURN_BASED.on && e.hostileTo === playerId) { e.pauseTicks = Math.max(e.pauseTicks ?? 0, 30); continue; }
     const foe = world.entities.get(e.hostileTo);
     if (!foe || (foe.downTicks ?? 0) > 0) { e.hostileTo = undefined; continue; }
     const d = Math.max(Math.abs(foe.x - e.x), Math.abs(foe.y - e.y));

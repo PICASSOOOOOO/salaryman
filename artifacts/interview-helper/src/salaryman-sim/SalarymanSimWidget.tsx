@@ -170,7 +170,9 @@ import { openLiveStream } from "./data/live-stream";
 import { applyServer, claimCash, claimItem, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
 import { brandFits, generateLogo, isHouseBusiness, loadBrandLogo, okImage, SITE_LOGO_URL, squareLogo, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
-import { combatTick, dodge, strike, targetInReach, weaponFor } from "./engine/combat";
+import { combatTick, dodge, strike, targetInReach, weaponFor, TURN_BASED, hpOf, HP_BY_ROLE } from "./engine/combat";
+import { foeDamage, foeMove, runOdds, windAfter } from "./data/turn-battle";
+import { TurnBattle, type BattleMove } from "./ui/TurnBattle";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
 import { BRANDS, brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
@@ -4963,6 +4965,88 @@ function SalarymanSimWorld() {
     }
   }, [flash, moveStanding]);
 
+  // [SIMPLE] turn-based fights (user, Dec 21): on phones an encounter opens a classic battle menu; the other side waits
+  // its turn. Desktop stays live. The player's swing is the same playerStrike as the live fight.
+  const [battle, setBattle] = useState<{ foeId: string; log: string[]; theirTurn: boolean; guarding: boolean } | null>(null);
+  const battleRef = useRef(battle); battleRef.current = battle;
+  const nextFoe = (): Entity | null => {
+    const w = worldRef.current; if (!w) return null;
+    return [...w.entities.values()].find((e) => e.hostileTo === PLAYER_ID && !e.dead && (e.downTicks ?? 0) === 0) ?? null;
+  };
+  const snapFoe = (foe: Entity) => {
+    const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (!w || !me) return;
+    if (Math.max(Math.abs(foe.x - me.x), Math.abs(foe.y - me.y)) <= 1) return;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const x = me.x + dx, y = me.y + dy;
+      if (isWorldWalkable(w, x, y, foe.id)) { foe.x = x; foe.y = y; foe.npcPath = []; break; }
+    }
+  };
+  useEffect(() => {
+    if (!SIMPLE_VIEW) return;
+    if (encounter && !battleRef.current) {
+      const foe = nextFoe(); if (!foe) return;
+      TURN_BASED.on = true; snapFoe(foe);
+      setBattle({ foeId: foe.id, log: [encounter.ambush ? `${(foe.displayName ?? "SOMEONE").toUpperCase()} JUMPS YOU` : `${(foe.displayName ?? "SOMEONE").toUpperCase()} SQUARES UP`], theirTurn: !!encounter.ambush, guarding: false });
+      if (encounter.ambush) window.setTimeout(() => foeTurnRef.current(), 700);
+    }
+    if (!encounter && battleRef.current) { setBattle(null); TURN_BASED.on = false; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [encounter]);
+  useEffect(() => () => { TURN_BASED.on = false; }, []);
+  const battleLog = (line: string, patch: Partial<{ theirTurn: boolean; guarding: boolean; foeId: string }> = {}) =>
+    setBattle((b) => (b ? { ...b, ...patch, log: [...b.log, line].slice(-6) } : b));
+  const foeTurnRef = useRef<() => void>(() => {});
+  foeTurnRef.current = () => {
+    const w = worldRef.current, b = battleRef.current; if (!w || !b) return;
+    let foe = w.entities.get(b.foeId) ?? null;
+    if (!foe || foe.dead || (foe.downTicks ?? 0) > 0 || foe.hostileTo !== PLAYER_ID) {
+      foe = nextFoe();
+      if (!foe) { setBattle(null); TURN_BASED.on = false; return; }
+      snapFoe(foe); battleLog(`${(foe.displayName ?? "SOMEONE").toUpperCase()} STEPS IN`, { foeId: foe.id, theirTurn: false, guarding: false }); return;
+    }
+    const name = (foe.displayName ?? "THEY").toUpperCase();
+    const move = foeMove(foe, Math.random());
+    if (move === "attack") {
+      const dmg = foeDamage(foe, b.guarding);
+      if (dmg > 0) {
+        staminaRef.current = Math.max(0, staminaRef.current - (buffOn("iron") ? Math.ceil(dmg / 2) : dmg));
+        setStamina(staminaRef.current); sfx.hit(); setHitAt(Date.now()); woundRef.current?.(dmg, "blunt");
+        battleLog(`${name} HITS YOU${b.guarding ? " THROUGH YOUR GUARD" : ""} · −${(dmg / 4).toFixed(2).replace(/\.?0+$/, "")} ♥`);
+      } else { sfx.click(); battleLog(`${name} SWINGS · YOU BLOCK IT`); }
+    } else battleLog(move === "guard" ? `${name} COVERS UP` : `${name} CATCHES THEIR BREATH`);
+    foe.wind = windAfter(foe, move);
+    foe.guardTicks = move === "guard" ? 400 : 0;
+    setBattle((x) => (x ? { ...x, theirTurn: false, guarding: false } : x));
+  };
+  const battleMove = (m: BattleMove) => {
+    const w = worldRef.current, me = w?.entities.get(PLAYER_ID), b = battleRef.current; if (!w || !me || !b || b.theirTurn) return;
+    const foe = w.entities.get(b.foeId); if (!foe) { foeTurnRef.current(); return; }
+    const name = (foe.displayName ?? "THEY").toUpperCase();
+    let guarding = false;
+    if (m === "fight") {
+      snapFoe(foe); me.attackCooldown = 0; me.staggerTicks = 0;
+      const before = hpOf(foe);
+      playerStrike();
+      const after = foe.dead ? 0 : hpOf(foe);
+      foe.guardTicks = 0;
+      battleLog(foe.dead ? `${name} IS DEAD` : (foe.downTicks ?? 0) > 0 ? `${name} GOES DOWN` : after < before ? `YOU HIT ${name} · −${before - after}` : `YOU MISS`);
+    } else if (m === "guard") {
+      staminaRef.current = Math.max(0, staminaRef.current - 0.2); setStamina(staminaRef.current);
+      guarding = true; battleLog("YOU RAISE YOUR GUARD");
+    } else if (m === "talk") {
+      const chance = Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0));
+      if (Math.random() < chance) { foe.hostileTo = undefined; foe.standoffDone = true; foe.pauseTicks = 60 * 30; sfx.coin(); battleLog(`${name} BACKS OFF · TALKED DOWN`); }
+      else battleLog("THE TALK GOES NOWHERE");
+    } else if (m === "item") {
+      useHeldItem(heldSlotRef.current); battleLog("YOU USE WHAT'S IN YOUR HAND");
+    } else if (m === "run") {
+      if (Math.random() < runOdds(statsRef.current.energy ?? 0, staminaRef.current / QUARTERS_PER_HEART, foe)) { foe.hostileTo = undefined; foe.standoffDone = true; foe.pauseTicks = 60 * 30; sfx.click(); battleLog("YOU GET AWAY"); }
+      else battleLog("YOU CAN'T SHAKE THEM");
+    }
+    setBattle((x) => (x ? { ...x, theirTurn: true, guarding } : x));
+    window.setTimeout(() => foeTurnRef.current(), 750);
+  };
+
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (isTyping(e)) return;
@@ -5428,7 +5512,7 @@ function SalarymanSimWorld() {
   const offShiftToldRef = useRef(-1);
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
-  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || contactOpen;
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || contactOpen || !!battle;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
@@ -6380,6 +6464,7 @@ function SalarymanSimWorld() {
       {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} suites={[...companyHeld].map(([slotId, c]) => ({ slotId, ...c }))} activeSlot={lease?.company ? lease.slotId : undefined} onWorkFrom={(sl) => { setCompanyOpen(false); workFromCompany(sl); }} onGiveUp={(sl, o) => void giveUpCompany(sl, o)} onBackToOwn={() => { setCompanyOpen(false); backToOwn(); }} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
       {contactOpen && <ContactPanel ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
+      {battle && (() => { const w = worldRef.current, foe = w?.entities.get(battle.foeId); const item = heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary; return foe ? <TurnBattle foe={foe.displayName ?? "SOMEONE"} foeHp={foe.dead ? 0 : hpOf(foe)} foeMax={HP_BY_ROLE[foe.npcRole ?? "visitor"] ?? 10} foeWind={foe.wind ?? 0} you={stamina / QUARTERS_PER_HEART} youMax={maxRef.current / QUARTERS_PER_HEART} log={battle.log} theirTurn={battle.theirTurn} talkPct={Math.round(Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0)) * 100)} runPct={Math.round(runOdds(statsRef.current.energy ?? 0, stamina / QUARTERS_PER_HEART, foe) * 100)} item={item ?? null} onMove={battleMove} /> : null; })()}
       {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} onOffice={() => { toggleMenu(false); setOfficeOpen(true); }} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
         onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}

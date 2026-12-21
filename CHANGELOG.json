@@ -5747,5 +5747,13 @@
     "changes": [
       "[BOTH] CONTACT: door, messages, deals and nearby talk in one menu"
     ]
+  },
+  {
+    "version": "v72.8",
+    "date": "2026-12-21",
+    "commitHash": "3e6881409d1d5786b3189be54bc892fa7e66231f",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
