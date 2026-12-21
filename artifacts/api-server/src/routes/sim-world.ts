@@ -543,6 +543,67 @@ router.post("/sim/world/suites/:slot/visit", async (req, res) => {
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] visit", err); res.status(500).json({ error: "Failed" }); }
 });
+// ── Private offices: the bell, letting someone in, and the fog from inside ────
+// (user, Dec 21: "each private office is like the front door of the plot; if you're not authorized you ring the bell;
+// even a guest in the office can toggle the privacy; same rank or not, they follow that office's rules")
+const RANG = new Map<string, number>();
+async function officeDoor(req: { user: { id: string }; params: Record<string, string>; body: unknown }) {
+  const slotId = String(req.params.slot);
+  const doorId = String((req.body as { door?: unknown })?.door ?? "");
+  if (!SLOT.test(slotId) || !/^[\w-]{1,64}$/.test(doorId)) return null;
+  const me = await whoAmI(req.user.id);
+  const [row] = await db.select().from(simSuitesTable).where(and(eq(simSuitesTable.city, me.city), eq(simSuitesTable.slotId, slotId)));
+  if (!row) return null;
+  let layout: Array<{ id: string; type: string; x: number; y: number; priv?: boolean }> = [];
+  try { layout = JSON.parse(row.layout ?? "[]"); } catch { layout = []; }
+  const door = layout.find((p) => p.id === doorId && (p.type === "door" || p.type === "doorv"));
+  if (!door) return null;
+  const floor = slotId.slice(0, 2);
+  const here = PRESENCE.get(`${me.city}:${floor}`)?.get(req.user.id);
+  const near = (p?: Presence) => !!p && Date.now() - p.at <= STALE_MS && Math.hypot(p.x - door.x, p.y - door.y) <= 12;
+  return { me, row, layout, door, floor, here, near, slotId, doorId };
+}
+router.post("/sim/world/suites/:slot/ring", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const last = RANG.get(req.user.id) ?? 0;
+  if (Date.now() - last < 8000) { res.status(429).json({ error: "You just rang" }); return; }
+  RANG.set(req.user.id, Date.now());
+  try {
+    const o = await officeDoor(req as never);
+    if (!o || !o.near(o.here)) { res.status(404).json({ error: "No such door" }); return; }
+    // the bell reaches the suite's holder and anyone near the door (the people inside)
+    const ears = new Set<string>([o.row.ownerUserId]);
+    for (const [id, p] of PRESENCE.get(`${o.me.city}:${o.floor}`) ?? []) if (id !== req.user.id && o.near(p)) ears.add(id);
+    ears.delete(req.user.id);
+    sendTo(o.me.city, ears, { type: "ring", slot: o.slotId, door: o.doorId, from: `p${hashId(req.user.id)}`, name: o.me.name });
+    res.json({ ok: true, heard: ears.size });
+  } catch (err) { console.error("[sim-world] ring", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/suites/:slot/letin", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const o = await officeDoor(req as never);
+    if (!o || (o.row.ownerUserId !== req.user.id && !o.near(o.here))) { res.status(403).json({ error: "Only someone inside can answer" }); return; }
+    const to = playerByOpaque(o.me.city, String((req.body as { to?: unknown })?.to ?? ""));
+    if (!to) { res.status(404).json({ error: "They left" }); return; }
+    const ok = (req.body as { ok?: unknown })?.ok === true;
+    sendTo(o.me.city, new Set([to.id]), { type: "letin", slot: o.slotId, door: o.doorId, ok, name: o.me.name });
+    res.json({ ok: true });
+  } catch (err) { console.error("[sim-world] letin", err); res.status(500).json({ error: "Failed" }); }
+});
+router.post("/sim/world/suites/:slot/fog", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const o = await officeDoor(req as never);
+    // the holder, or anyone standing in the office (a guest too), sets that room's fog
+    if (!o || (o.row.ownerUserId !== req.user.id && !o.near(o.here))) { res.status(403).json({ error: "Only from inside" }); return; }
+    const on = (req.body as { on?: unknown })?.on === true;
+    const layout = o.layout.map((p) => (p.id === o.doorId ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p));
+    await db.update(simSuitesTable).set({ layout: JSON.stringify(layout), updatedAt: new Date() }).where(eq(simSuitesTable.id, o.row.id));
+    broadcast(o.me.city, { type: "suites" });
+    res.json({ ok: true, on });
+  } catch (err) { console.error("[sim-world] fog", err); res.status(500).json({ error: "Failed" }); }
+});
 router.post("/sim/world/suites/hold", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   const b = req.body as { slotId?: unknown; name?: unknown; logo?: unknown; image?: unknown; layout?: unknown; card?: unknown };

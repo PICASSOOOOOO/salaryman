@@ -5555,5 +5555,13 @@
     "changes": [
       "sim: privacy fog is milky frosted glass on every side"
     ]
+  },
+  {
+    "version": "v70.4",
+    "date": "2026-12-21",
+    "commitHash": "50d19e59a6c7b5b2199fcaf1a1e5dc641f1dc660",
+    "changes": [
+      "sim: walls block talk; only a murmur reaches the other side"
+    ]
   }
 ]

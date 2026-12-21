@@ -8,6 +8,8 @@ const base = () => (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_UR
 const tz = () => -new Date().getTimezoneOffset();
 /** Suites held by other players, refreshed from the server. */
 export const othersHeld = new Map<string, HeldSuite>();
+/** Your own suites as the city stores them (a guest may have set an office's fog there). */
+export const mineHeld = new Map<string, Piece[]>();
 
 export async function refreshSuites(): Promise<boolean> {
   try {
@@ -15,6 +17,8 @@ export async function refreshSuites(): Promise<boolean> {
     if (!r.ok) return false;
     const j = (await r.json()) as { suites: Array<{ slotId: string; name: string | null; logo: string | null; image: string | null; layout: string | null; mine: boolean; card: SuiteCard | null }> };
     othersHeld.clear();
+    mineHeld.clear();
+    for (const s of j.suites) if (s.mine) { try { mineHeld.set(s.slotId, s.layout ? (JSON.parse(s.layout) as Piece[]) : []); } catch { /* skip */ } }
     for (const s of j.suites) if (!s.mine) {
       let layout: Piece[] = [];
       try { layout = s.layout ? (JSON.parse(s.layout) as Piece[]) : []; } catch { layout = []; }
@@ -46,5 +50,13 @@ export async function visitSuite(slotId: string, kind: "message" | "appointment"
     if (r.ok) return { ok: true };
     const j = (await r.json().catch(() => ({}))) as { error?: string };
     return { ok: false, error: j.error ?? "The desk couldn't take it" };
+  } catch { return { ok: false, error: "No connection" }; }
+}
+/** Private offices (user, Dec 21): ring a fogged office's bell, answer it from inside, or set the fog of the room you stand in. */
+export async function officeCall(slotId: string, step: "ring" | "letin" | "fog", body: Record<string, unknown>): Promise<{ ok: boolean; error?: string; heard?: number }> {
+  try {
+    const r = await fetch(`${base()}api/sim/world/suites/${slotId}/${step}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = (await r.json().catch(() => ({}))) as { error?: string; heard?: number };
+    return r.ok ? { ok: true, heard: j.heard } : { ok: false, error: j.error ?? "No answer" };
   } catch { return { ok: false, error: "No connection" }; }
 }
