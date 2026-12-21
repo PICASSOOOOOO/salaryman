@@ -50,4 +50,4 @@ export function doorPost(door: { x: number; y: number }, face: "n" | "s" | "e" |
 /** Who he turns away: thieves and anyone squaring up to you, within this many tiles of your door. */
 export const DOOR_WATCH = 6;
 export const turnsAway = (e: { lifeSig?: string; hostileTo?: string }, playerId: string) =>
-  e.hostileTo === playerId || e.lifeSig === "camp:thief" || e.lifeSig === "jobless:crook";
+  e.hostileTo === playerId || e.lifeSig === "camp:thief" || e.lifeSig === "jobless:crook" || !!e.lifeSig?.startsWith("raid:");

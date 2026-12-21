@@ -175,6 +175,7 @@ import { combatTick, dodge, strike, targetInReach, weaponFor, TURN_BASED, hpOf, 
 import { foeDamage, foeMove, runOdds, windAfter } from "./data/turn-battle";
 import { LiftPanel, type LiftMove } from "./ui/LiftPanel";
 import { TurnBattle, type BattleMove } from "./ui/TurnBattle";
+import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, raidThreat } from "./data/raids";
 import { SUITE_GUARD_LINES, GUARD_WATCH, SECURITY_FIRM, SUITE_GUARD_FEE, SUITE_GUARD_HP, SUITE_GUARD_ID, guardAnswer, isThreat, loadSuiteGuard, saveSuiteGuard } from "./data/suite-security";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
 import { BRANDS, brandOf } from "./data/brands";
@@ -2172,6 +2173,9 @@ function SalarymanSimWorld() {
                 flash(`RESTED · SAVED · ${voucherRef.current} FREE DAYS LEFT`);
                 saveNow();
               }
+            } else if (target?.interaction === "douse") {
+              // a firebomb's fire in your suite: smother it before it takes the piece under it
+              current.props.delete(target.id); sfx.click(); flash("FIRE OUT");
             } else if (target?.interaction === "repair") {
               // a dead hall lamp: a new bulb in, the light comes back, the building's backlog shrinks
               target.sprite = "lamp-lit"; target.interaction = undefined;
@@ -3670,7 +3674,7 @@ function SalarymanSimWorld() {
         if (e.kind !== "npc" || e.dead || e.id === SUITE_GUARD_ID || (e.downTicks ?? 0) > 0 || !isThreat(e, PLAYER_ID)) continue;
         const inside = insideRect(r, Math.round(e.x), Math.round(e.y));
         if (!inside && Math.abs(e.x - u.doorX) + Math.abs(e.y - u.doorY) > GUARD_WATCH) continue;
-        if (guardAnswer(inside, e.hostileTo === PLAYER_ID) === "fight") {
+        if (guardAnswer(inside, e.hostileTo === PLAYER_ID, !!e.lifeSig?.startsWith("raid:")) === "fight") {
           g.hostileTo = e.id; g.fightTicks = 240; e.hostileTo = SUITE_GUARD_ID; e.fightTicks = 240; e.pendingStandoff = false;
           sayOver(SUITE_GUARD_ID, inside ? "Security. You're done here." : "Security! Back off.", 2500);
           return;
@@ -3684,6 +3688,69 @@ function SalarymanSimWorld() {
     }, 1200);
     return () => window.clearInterval(t);
   }, [flash, floorId]);
+  // firebombs (user, Dec 22): your enemies come for your suite; a guard on the door stops them, without one a fire
+  // takes pieces of your office. Decided by the hour, the same on every device.
+  const raidRef = useRef<{ id: string; by: string; slotId: string } | null>(null);
+  const burnPiece = useCallback((x: number, y: number, by: string) => {
+    let gone: string | null = null;
+    setBuilt((v) => { const hit = v.find((p) => p.x === x && p.y === y && !/^(wall|door)/.test(p.type)); if (!hit) return v; gone = catalogItem(hit.type)?.label ?? hit.type; return v.filter((p) => p !== hit); });
+    window.setTimeout(() => { if (gone) { sfx.deny(); flash(`THE FIRE TOOK YOUR ${String(gone).toUpperCase()} · ${by}`); } }, 0);
+  }, [flash]);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current, l = leaseRef.current;
+      if (!w || !l) return;
+      const now = Date.now(), hour = Math.floor(now / 3_600_000);
+      let last = -1e9; try { last = Number(localStorage.getItem("salaryman.sim.raidAt") ?? -1e9); } catch { /* blocked */ }
+      const sl = slotById(l.slotId), r = suiteRect(l.slotId);
+      if (!sl || !r) return;
+      const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
+      const here = sl.floorId === w.floor.id;
+      // a raider on the way: at the door he throws; put down or turned away, it's foiled
+      const rr = raidRef.current;
+      if (rr) {
+        const e = w.entities.get(rr.id);
+        if (!e || e.dead || (e.downTicks ?? 0) > 0) { raidRef.current = null; if (e) e.leaving = true; sfx.click(); flash(`FIREBOMB STOPPED AT YOUR DOOR · ${rr.by}`); return; }
+        if (Math.abs(e.x - u.doorX) + Math.abs(e.y - u.doorY) <= 2) {
+          raidRef.current = null;
+          e.leaving = true; e.lifeSig = undefined; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pace = 0.5;
+          const spots = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && !/^(wall|door)/.test(p.type)).sort(() => Math.random() - 0.5).slice(0, RAID_FIRES);
+          sfx.hit(); flash(`FIREBOMB · ${rr.by} HIT YOUR SUITE · PUT THE FIRES OUT (F)`);
+          for (const s0 of spots) {
+            const id = `raidfire-${s0.x}-${s0.y}`;
+            w.props.set(id, { id, kind: "fire", sprite: "campfire", x: s0.x, y: s0.y, solid: false, interaction: "douse" });
+            window.setTimeout(() => { const w2 = worldRef.current; if (w2?.props.delete(id)) burnPiece(s0.x, s0.y, rr.by); }, FIRE_MS);
+          }
+          return;
+        }
+        return;
+      }
+      if (hour - last < RAID_GAP_H) return;
+      const rs = Object.values(allRapport());
+      const tier = influenceOf({ netWorth: moneyRef.current.cash + moneyRef.current.bank - moneyRef.current.debt, credit: creditRef.current, level: levelFromXp(xpRef.current).level, holdsSuite: true, ownsSuite: !!l.owned, title: employmentRef.current?.title, stakes: Object.values(stakesRef.current ?? {}).reduce((a, v) => a + v, 0), standing: standingRef.current ?? {}, warm: rs.filter((x) => x.disp >= 20 && x.disp < 55).length, close: rs.filter((x) => x.disp >= 55).length, record: loadRecord().offenses }).tier;
+      const threat = raidThreat({ yakuza: standingRef.current?.yakuza ?? 0, citizens: standingRef.current?.citizens ?? 0, tier, offenses: loadRecord().offenses });
+      if (!threat || !raidThisHour(l.slotId, hour, threat.chance) || new Date(now).getMinutes() < raidMinute(l.slotId, hour)) return;
+      try { localStorage.setItem("salaryman.sim.raidAt", String(hour)); } catch { /* blocked */ }
+      const by = RAID_BY[threat.by];
+      const guarded = loadSuiteGuard()?.slotId === l.slotId || !!loadDoorGuard();
+      if (here) {
+        // he walks up from the elevators to your door; your guard (if any) meets him
+        const s0 = carExit("E1"), id = `thief-raid-${hour}`;
+        const e = createNpc(id, "A Firebomber", "visitor", s0.x, s0.y, [{ x: u.doorX, y: u.doorY }]);
+        e.lifeSig = `raid:${threat.by}`; e.standoffDone = true; e.hp = 10; e.pace = 0.7;
+        w.entities.set(id, e);
+        raidRef.current = { id, by, slotId: l.slotId };
+        return;
+      }
+      // away from your floor: it's settled without you
+      if (guarded) { flash(`YOUR GUARD STOPPED A FIREBOMB AT SUITE ${l.slotId} · ${by}`); return; }
+      const spots = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && !/^(wall|door)/.test(p.type)).sort(() => Math.random() - 0.5).slice(0, 2);
+      for (const p of spots) burnPiece(p.x, p.y, by);
+      if (!spots.length) flash(`SOMEONE FIREBOMBED SUITE ${l.slotId} · NOTHING TO BURN · ${by}`);
+    }, 10_000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floorId, burnPiece]);
   // dead hall lamps: as many as the building's neglect calls for (more while you are on a detail)
   useEffect(() => {
     const w = worldRef.current;

@@ -25,9 +25,9 @@ export function saveSuiteGuard(g: SuiteGuard | null): void {
 }
 /** Trouble the guard answers: thieves, and anyone turning on you. */
 export const isThreat = (e: { lifeSig?: string; hostileTo?: string }, playerId: string) =>
-  e.hostileTo === playerId || e.lifeSig === "camp:thief" || e.lifeSig === "jobless:crook";
+  e.hostileTo === playerId || e.lifeSig === "camp:thief" || e.lifeSig === "jobless:crook" || !!e.lifeSig?.startsWith("raid:");
 /** Inside the suite the guard fights; near the door he turns them away. */
-export function guardAnswer(inside: boolean, hostile: boolean): "fight" | "turn" {
-  return inside || hostile ? "fight" : "turn";
+export function guardAnswer(inside: boolean, hostile: boolean, raider = false): "fight" | "turn" {
+  return inside || hostile || raider ? "fight" : "turn";
 }
 export const SUITE_GUARD_LINES = ["All quiet.", "Door's covered.", "Nobody gets past me.", "I've got the door. You work."];
