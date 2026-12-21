@@ -27,11 +27,15 @@ export function OfficeApp(props: {
   onDesk: () => void;
   onMessages: () => void;
   onGoToOffice: (() => void) | null;
+  /** other businesses' offices in the city: on the phone you go straight to their door, no walk (user, Dec 21) */
+  visits: Array<{ slotId: string; name: string }>;
+  onVisit: (slotId: string) => void;
   onClose: () => void;
 }) {
   const [live, setLive] = useState<{ names: string[]; people: LivePerson[] } | null>(null);
   const [denied, setDenied] = useState(false);
   const [shops, setShops] = useState(false);
+  const [visit, setVisit] = useState(false);
 
   useEffect(() => {
     if (!props.orgId) return;
@@ -93,6 +97,11 @@ export function OfficeApp(props: {
         <button type="button" data-testid="button-office-shops" className={btn} style={dark} onClick={() => setShops((v) => !v)}>ORDER FROM THE SHOPS {shops ? "▴" : "▾"}</button>
         {shops && netSites().map((site) => (
           <button key={site.address} type="button" className={`${btn} pl-6`} style={dark} onClick={() => props.onShop(site)}>{site.name}<span className="text-[#7d6a4a]"> · {site.address}</span></button>
+        ))}
+        <button type="button" data-testid="button-office-visit" className={btn} style={dark} onClick={() => setVisit((v) => !v)}>VISIT ANOTHER OFFICE {visit ? "▴" : "▾"}</button>
+        {visit && props.visits.length === 0 && <div className="pl-6 text-[11px] text-[#7d6a4a]">NO OTHER OFFICES IN YOUR CITY YET</div>}
+        {visit && props.visits.map((v) => (
+          <button key={v.slotId} type="button" className={`${btn} pl-6`} style={dark} onClick={() => props.onVisit(v.slotId)}>{v.name}<span className="text-[#7d6a4a]"> · SUITE {v.slotId}</span></button>
         ))}
         {props.onGoToOffice && <button type="button" data-testid="button-office-go" className={btn} style={dark} onClick={props.onGoToOffice}>MARK THE WAY TO MY OFFICE</button>}
       </div>
