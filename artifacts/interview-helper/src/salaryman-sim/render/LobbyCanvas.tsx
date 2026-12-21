@@ -79,6 +79,9 @@ export type LobbyCanvasProps = {
   privacyRects?: Array<{ x0: number; y0: number; x1: number; y1: number }>;
   /** When set, the camera travels here to watch (a shop at work) instead of following the player. */
   watch?: { x: number; y: number } | null;
+  /** [FULL] Film camera (user, Dec 21, the game REPLACED as the reference): while set, the camera eases in low and close,
+   *  turns side-on to the line between you and this person, and frames you both. strength 1 a fight, ~0.45 a conversation. */
+  cinema?: { x: number; y: number; strength: number } | null;
   /** The marked destination on this floor: a magenta beacon over it, pinned to the screen edge when it is off screen. */
   waypoint?: { x: number; y: number; label: string } | null;
   /** the player's own suite: a lit sign with the name they gave it, over its door */

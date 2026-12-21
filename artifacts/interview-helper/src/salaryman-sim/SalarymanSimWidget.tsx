@@ -6075,6 +6075,14 @@ function SalarymanSimWorld() {
       {player && (
         <SceneRenderer
           myRole={myRole}
+          cinema={SIMPLE_VIEW ? null : (() => {
+            // [FULL] film camera: a fight frames you and your foe low and close; a conversation frames you and who you talk to
+            const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (!w || !me) return null;
+            let best: Entity | null = null, bd = Infinity;
+            if (encounter) { for (const e of w.entities.values()) if (e.hostileTo === PLAYER_ID && !e.dead) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } } if (best && bd < 14) return { x: best.x, y: best.y, strength: 1 }; }
+            if (panel?.type === "dialogue") { for (const e of w.entities.values()) if (e.kind === "npc" && !e.dead) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } } if (best && bd <= 3) return { x: best.x, y: best.y, strength: 0.45 }; }
+            return null;
+          })()}
           floorWidth={floor.width}
           floorHeight={floor.height}
           key={floorData.id}

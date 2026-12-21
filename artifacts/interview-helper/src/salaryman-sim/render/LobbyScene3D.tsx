@@ -2103,6 +2103,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // add-ons (chrome rack, windscreen, spare wheel, whitewall tires) are fitted at ORIGINAL PAINT
     const makeScooter = scooterModel;
     const camLead = { x: 0, z: 0, px: 0, pz: 0, ready: false };
+    let cineS = 0; const cineAt = { x: 0, z: 0, ready: false };
     const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number }>, prev: new Map<string, string>() };
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string) => {
       const tl = r.group.userData.tail as THREE.Object3D | undefined;
@@ -2677,8 +2678,25 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // zoom out and they shrink into fine texture; held between 0.8x and 2.2x of the base cell
       { const want = Math.min(2.2, Math.max(0.65, zoomS)); if (Math.abs(want - cellZoom) > 0.01) { cellZoom = want; } }
       { const cv = CELL * renderer.getPixelRatio() * cellZoom * (getLook().clean ? HIFI_CELL : 1); if (Math.abs(shader.uniforms.cell.value - cv) > 0.01) shader.uniforms.cell.value = cv; }
-      const dist = (10.5 * Math.pow(portrait, 0.85)) / zoomS;
-      const back = dist * 0.5; // high 3/4 angle, Zelda-style
+      // [FULL] film camera (user, Dec 21: "fights on desktop zoomed in and cinematic"; "cameras shift based on dramatic
+      // experiences, switching automatically and smoothly like a film"): ease toward a low, close, side-on frame of you and
+      // the other person; slow to come in, slow to leave, with a faint handheld drift
+      const cin = propsRef.current.cinema;
+      cineS += ((cin ? cin.strength : 0) - cineS) * (1 - Math.exp(-dt * (cin ? 1.1 : 0.7)));
+      if (cin) { cineAt.x += (cin.x + 0.5 - cineAt.x) * Math.min(1, dt * 3); cineAt.z += (cin.y + 0.5 - cineAt.z) * Math.min(1, dt * 3); if (!cineAt.ready) { cineAt.x = cin.x + 0.5; cineAt.z = cin.y + 0.5; cineAt.ready = true; } }
+      else if (cineS < 0.01) cineAt.ready = false;
+      let cineYaw = 0;
+      if (cineS > 0.001 && cineAt.ready) {
+        // side-on: the camera looks across the line between the two, from whichever side is nearer to where it already is
+        const ax = cineAt.x - pp.x, az2 = cineAt.z - pp.z;
+        const axis = Math.atan2(ax, -az2);
+        const a1 = axis + Math.PI / 2, a2 = axis - Math.PI / 2;
+        const near = (a: number) => { let d = a - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); return d; };
+        cineYaw = Math.abs(near(a1)) < Math.abs(near(a2)) ? near(a1) : near(a2);
+        cineYaw += Math.sin(performance.now() / 1000 * 0.27) * 0.05; // handheld drift
+      }
+      const dist = (10.5 * Math.pow(portrait, 0.85)) / zoomS / (1 + 1.1 * cineS);
+      const back = dist * (0.5 + 1.1 * cineS); // high 3/4 angle, Zelda-style; low and side-on in a scene
       {
         const w = propsRef.current.watch;
         // the camera leads where you are going (user, Dec 19, the clip: "that camera scroll with the detail"): it eases a
@@ -2691,14 +2709,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           camLead.x += (vx * want - camLead.x) * kl; camLead.z += (vz * want - camLead.z) * kl;
         }
         camLead.px = pp.x; camLead.pz = pp.z; camLead.ready = true;
-        const tx = w ? w.x + 0.5 : pp.x + camLead.x, tz = w ? w.y + 0.5 : pp.z + camLead.z;
+        let tx = w ? w.x + 0.5 : pp.x + camLead.x, tz = w ? w.y + 0.5 : pp.z + camLead.z;
+        if (cineS > 0.001 && cineAt.ready) { tx += ((pp.x + cineAt.x) / 2 - tx) * cineS; tz += ((pp.z + cineAt.z) / 2 - tz) * cineS; }
         if (!camReady) { camC.set(tx, 0, tz); camReady = true; }
         // critically damped follow (exponential, frame-rate independent): no shudder when a frame runs long
         const k = 1 - Math.exp(-dt * (w ? 1.6 : 5));
         camC.x += (tx - camC.x) * k; camC.z += (tz - camC.z) * k;
       }
-      camera.position.set(camC.x - Math.sin(yaw) * back, dist * 1.0, camC.z + Math.cos(yaw) * back);
-      camera.lookAt(camC.x, 0.6, camC.z);
+      { const cy = yaw + cineYaw * cineS; camera.position.set(camC.x - Math.sin(cy) * back, dist * (1 - 0.55 * cineS), camC.z + Math.cos(cy) * back); }
+      camera.lookAt(camC.x, 0.6 + 0.6 * cineS, camC.z);
       {
         const la = propsRef.current.labelAt;
         if (la) {
