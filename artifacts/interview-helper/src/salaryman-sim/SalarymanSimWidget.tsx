@@ -141,6 +141,7 @@ import { loadEmployments, type Employment } from "./data/employment";
 import { CompanyPanel } from "./ui/CompanyPanel";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
 import { boardsFor, packCarry } from "./data/item-shapes";
+import { RESCUE_KNEEL_MS, RESCUE_LINES, pickRescuer, type Bond } from "./data/rescue";
 import { BREEDS as PET_BREEDS, COMPANION_ID, PET_LIFT_MS, PET_LINES, breedOf, isPetFood, loadCompanion, nameFor, petKind, saveCompanion, straysToday } from "./data/pets";
 import { createNpc, createWorld, invalidateCollision, isWorldWalkable, surfaceAt } from "./engine/world";
 import { floorStyle } from "./data/floor-styles";
@@ -3578,6 +3579,55 @@ function SalarymanSimWorld() {
     }, 1500);
     return () => window.clearInterval(t);
   }, [flash, moveStanding, openDialogue]);
+  // NPCs look after their own (user, Dec 22, the Defilade clip; data/rescue.ts): someone knocked down is reached by
+  // the person who cares most nearby, who kneels and gets them up; their own errand resumes afterwards
+  const rescueRef = useRef(new Map<string, { by: string; bond: Exclude<Bond, null>; kneelAt?: number; saved?: { wp: Array<{ x: number; y: number }>; i: number } }>());
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current;
+      if (!w) return;
+      const all = [...w.entities.values()];
+      const R = rescueRef.current;
+      const bond = (a: string, b: string): Bond => {
+        const tie = a.startsWith("life:") && b.startsWith("life:") ? tieBetween(a.slice(5), b.slice(5)) : null;
+        if (tie === "family" || tie === "friend") return tie;
+        const ua = unitOfId(a), ub = unitOfId(b);
+        return ua && ua === ub ? "coworker" : null;
+      };
+      const release = (downId: string) => {
+        const job = R.get(downId); R.delete(downId);
+        const r = job && w.entities.get(job.by);
+        if (r && job?.saved) { r.npcWaypoints = job.saved.wp; r.npcWaypointIndex = job.saved.i; r.npcPath = []; r.pace = undefined; }
+      };
+      for (const [downId, job] of R) {
+        const v = w.entities.get(downId), r = w.entities.get(job.by);
+        if (!v || !r || v.dead || r.dead || (r.downTicks ?? 0) > 0 || r.hostileTo || (v.downTicks ?? 0) === 0) { release(downId); continue; }
+        const near = Math.max(Math.abs(r.x - v.x), Math.abs(r.y - v.y)) <= 1;
+        if (!near) { if (!r.npcPath?.length) { r.npcWaypoints = [{ x: v.x + (r.x < v.x ? -1 : 1), y: v.y }]; r.npcWaypointIndex = 0; r.npcPath = []; r.pauseTicks = 0; } continue; }
+        if (!job.kneelAt) {
+          job.kneelAt = Date.now(); r.workUntil = Date.now() + RESCUE_KNEEL_MS; r.pauseTicks = 60 * 5;
+          r.facing = Math.abs(v.x - r.x) >= Math.abs(v.y - r.y) ? (v.x > r.x ? "e" : "w") : (v.y > r.y ? "s" : "n");
+        } else if (Date.now() - job.kneelAt >= RESCUE_KNEEL_MS) {
+          v.downTicks = 0; v.hp = Math.max(v.hp ?? 0, 6);
+          sayOver(v.id, RESCUE_LINES[job.bond][1], 3000);
+          release(downId);
+        }
+      }
+      const busyIds = new Set([...R.values()].map((j) => j.by));
+      for (const v of all) {
+        if (v.kind !== "npc" || v.dead || (v.downTicks ?? 0) <= 0 || R.has(v.id) || v.petKind) continue;
+        if (all.some((e) => e.hostileTo === v.id && !e.dead && (e.downTicks ?? 0) === 0)) continue; // not while the fight goes on
+        const pick = pickRescuer(v, all.filter((e) => e.kind === "npc" && !e.petKind).map((e) => ({ id: e.id, x: e.x, y: e.y, security: e.npcRole === "security", busy: busyIds.has(e.id) || !!e.dead || (e.downTicks ?? 0) > 0 || !!e.hostileTo || !!e.leaving || e.pose === "sit" })), bond);
+        if (!pick) continue;
+        const r = w.entities.get(pick.id)!;
+        R.set(v.id, { by: r.id, bond: pick.bond, saved: { wp: r.npcWaypoints ?? [], i: r.npcWaypointIndex ?? 0 } });
+        busyIds.add(r.id);
+        r.npcWaypoints = [{ x: v.x + (r.x < v.x ? -1 : 1), y: v.y }]; r.npcWaypointIndex = 0; r.npcPath = []; r.pauseTicks = 0; r.pace = 0.6;
+        sayOver(r.id, RESCUE_LINES[pick.bond][0], 3000);
+      }
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [floorId]);
   // pets (user, Dec 22): today's strays wait in the lobby's quiet corners, and your companion trots at your heel on
   // every floor (data/pets.ts)
   useEffect(() => {
