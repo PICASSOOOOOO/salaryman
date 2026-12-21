@@ -171,7 +171,7 @@ import { brandFits, generateLogo, isHouseBusiness, loadBrandLogo, okImage, SITE_
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
 import { combatTick, dodge, strike, targetInReach, weaponFor } from "./engine/combat";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
-import { brandOf } from "./data/brands";
+import { BRANDS, brandOf } from "./data/brands";
 import { LEASE_CREDIT_MIN } from "./data/listing";
 import { errandFor, isPlayerNotice, type AppNotice, type Errand } from "./data/errands";
 import { SimBell } from "./ui/SimBell";
@@ -5284,7 +5284,15 @@ function SalarymanSimWorld() {
   // addresses: /salaryman?at=<suite> opens that suite's door (or MY OFFICE if it is yours)
   useEffect(() => {
     if (!identity) return;
-    const at = new URLSearchParams(window.location.search).get("at"); if (!at) return;
+    const q = new URLSearchParams(window.location.search);
+    const shopQ = q.get("shop");
+    if (shopQ) {
+      const slug = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const trade = Object.keys(BRANDS).find((k) => slug(BRANDS[k].name) === slug(shopQ) || slug(k) === slug(shopQ));
+      const t = window.setTimeout(() => { if (trade) goToRef.current?.(trade); else flash("THAT SHOP IS NOT IN THE TOWER"); }, 2500);
+      return () => window.clearTimeout(t);
+    }
+    const at = q.get("at"); if (!at) return;
     let tries = 0;
     const id = window.setInterval(() => {
       tries++;

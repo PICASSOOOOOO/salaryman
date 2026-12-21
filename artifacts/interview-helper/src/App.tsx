@@ -527,7 +527,7 @@ function AppShell() {
       )}
       {isConsoleTerminal && (
         signInRequired && (isLoading || !isAuthenticated)
-          ? <FeatureRouteAccessFallback isLoading={isLoading} isEmbed={isEmbed} returnTo={location} />
+          ? <FeatureRouteAccessFallback isLoading={isLoading} isEmbed={isEmbed} returnTo={location + (typeof window !== "undefined" ? window.location.search : "")} />
           : (
             <ErrorBoundary>
               <Suspense fallback={<LoadingFallback />}>
@@ -539,7 +539,7 @@ function AppShell() {
       {/* Other routes — lazy-loaded */}
       {!isPrimarySurfaceActive && (
         signInRequired && (isLoading || !isAuthenticated)
-          ? <FeatureRouteAccessFallback isLoading={isLoading} isEmbed={isEmbed} returnTo={location} />
+          ? <FeatureRouteAccessFallback isLoading={isLoading} isEmbed={isEmbed} returnTo={location + (typeof window !== "undefined" ? window.location.search : "")} />
           : (
         <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
