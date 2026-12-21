@@ -5683,5 +5683,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v72.0",
+    "date": "2026-12-21",
+    "commitHash": "098681b3672cf644ae7f0dd1c7f4086e2921e3fe",
+    "changes": [
+      "SALARYMAN: visit other offices from MY OFFICE straight to their door card"
+    ]
   }
 ]

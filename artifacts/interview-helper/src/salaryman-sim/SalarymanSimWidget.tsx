@@ -5280,6 +5280,8 @@ function SalarymanSimWorld() {
   const [deskOpen, setDeskOpen] = useState(false);
   // MY OFFICE: the owner's office app; phones in the SIMPLE view open straight into it (user, Dec 21)
   const [officeOpen, setOfficeOpen] = useState(false);
+  // an employee's office is their company's suite (user, Dec 21: "employees, org members, can use it as well")
+  const companyOffice = (): string | null => { const org = employment?.orgId; if (!org) return null; for (const [slot, c] of companyHeld) if (c.orgId === org) return slot; return null; };
   const [bellSignal, setBellSignal] = useState(0);
   const officeShown = useRef(false);
   useEffect(() => {
@@ -6201,14 +6203,14 @@ function SalarymanSimWorld() {
       })()}
       {officeOpen && <OfficeApp
         title={(lease?.name || employment?.orgName || "YOUR OFFICE").toUpperCase()}
-        where={(() => { const sl = lease ? slotById(lease.slotId) : undefined; return sl ? `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}` : null; })()}
+        where={(() => { const sid = lease?.slotId ?? companyOffice(); const sl = sid ? slotById(sid) : undefined; return sl ? `FLOOR ${sl.floorId} · SUITE ${sl.unitNumber}` : null; })()}
         orgId={lease?.company ?? employment?.orgId ?? null}
         hires={hires} slotId={lease?.slotId ?? null}
         unread={errands.filter((e) => !e.read).length}
         onDesk={() => { setOfficeOpen(false); setDeskOpen(true); }}
         onMessages={() => { setOfficeOpen(false); setBellSignal(Date.now()); }}
         onShop={(site) => { setOfficeOpen(false); sfx.click(); if (site.kind === "secondhand") { refreshMarket(); setMarketOpen(true); } else if (site.kind === "realestate") setPanel({ type: "realestate", title: "SHADOW SPACE" }); else if (site.shop) setPanel({ type: "shop", title: `${site.address} · DELIVERED`, shop: site.shop, online: true }); }}
-        onGoToOffice={lease ? () => { const sl = slotById(lease.slotId); const d = doorOf(lease.slotId) ?? (sl ? (() => { const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges); return { x: u.doorX, y: u.doorY }; })() : null); if (d && sl) { setWaypoint({ floorId: sl.floorId, x: d.x, y: d.y, shop: "MY OFFICE" }); flash(sl.floorId === floorIdRef.current ? "MY OFFICE · MARKED" : `MY OFFICE · FLOOR ${sl.floorId} · TAKE THE ELEVATOR`); } setOfficeOpen(false); } : null}
+        onGoToOffice={(lease || companyOffice()) ? () => { const slot = lease?.slotId ?? companyOffice()!; const sl = slotById(slot); const d = doorOf(slot) ?? (sl ? (() => { const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges); return { x: u.doorX, y: u.doorY }; })() : null); if (d && sl) { setWaypoint({ floorId: sl.floorId, x: d.x, y: d.y, shop: "MY OFFICE" }); flash(sl.floorId === floorIdRef.current ? "MY OFFICE · MARKED" : `MY OFFICE · FLOOR ${sl.floorId} · TAKE THE ELEVATOR`); } setOfficeOpen(false); } : null}
         visits={[...othersHeld.values()].filter((h) => !h.mine).map((h) => ({ slotId: h.slotId, name: (h.name ?? "A BUSINESS").toUpperCase() }))}
         onVisit={(slotId) => { const h = othersHeld.get(slotId) ?? [...othersHeld.values()].find((x) => x.slotId === slotId); if (h) { setOfficeOpen(false); setDoorSuite(h); sfx.click(); } }}
         onClose={() => setOfficeOpen(false)} />}

@@ -10,7 +10,7 @@ import { netSites, type NetSite } from "../data/net-sites";
  * your company's real people in the tower now), the office's commerce (order from the shops, SECONDHAND, the front
  * desk) and a way back to the office.
  */
-type LivePerson = { name: string; rank: number; me: boolean; floor: string | null };
+type LivePerson = { name: string; rank: number; me: boolean; online?: boolean; floor: string | null };
 
 const box = { background: "#05060a", border: "1px solid #6b5433", borderRadius: 10 } as const;
 const btn = "w-full rounded-lg px-3 py-2.5 text-left font-mono text-[11px] tracking-[0.18em] text-[#ffb347]";
@@ -52,7 +52,7 @@ export function OfficeApp(props: {
   const hour = new Date().getHours();
   const staff = props.hires.filter((h) => !props.slotId || h.slotId === props.slotId);
   const status = (h: Hire) => (h.trainingUntil && h.trainingUntil > Date.now() ? "AT NIGHT SCHOOL" : hireOnShift(h, hour) ? "ON SHIFT" : "OFF");
-  const inTower = live?.people.filter((p) => p.floor && !p.me).length ?? 0;
+  const inTower = live?.people.filter((p) => (p.online || p.floor) && !p.me).length ?? 0;
 
   return (
     <div data-testid="panel-office-app" className="absolute inset-x-2 top-14 z-50 overflow-y-auto p-3 font-mono" style={{ ...box, maxHeight: "calc(100dvh - 140px)" }}>
@@ -79,12 +79,12 @@ export function OfficeApp(props: {
       {props.orgId && (
         <>
           <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR TEAM{live ? ` · ${inTower} IN THE TOWER` : ""}</div>
-          {denied && <div className="text-[11px] text-[#7d6a4a]">MANAGERS AND UP SEE THE TEAM LIVE</div>}
+          {denied && <div className="text-[11px] text-[#7d6a4a]">NOT IN THIS COMPANY</div>}
           {!denied && !live && <div className="text-[11px] text-[#7d6a4a]">LOOKING…</div>}
           {live?.people.map((p, i) => (
             <div key={i} className="flex items-center justify-between gap-2 border-b border-[#2a2216] py-1.5 text-[11px]">
               <span className="text-[#ffb347]">{p.name}{p.me ? " (YOU)" : ""}<span className="text-[#7d6a4a]"> · {live.names[p.rank] ?? ""}</span></span>
-              <span style={{ color: p.floor ? "#5dff7a" : "#7d6a4a" }}>{p.floor ? `FLOOR ${p.floor}` : "AWAY"}</span>
+              <span style={{ color: p.floor || p.online ? "#5dff7a" : "#7d6a4a" }}>{p.floor ? `FLOOR ${p.floor}` : p.online ? "IN THE TOWER" : "AWAY"}</span>
             </div>
           ))}
         </>

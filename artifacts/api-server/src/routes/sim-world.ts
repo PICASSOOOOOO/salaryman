@@ -656,13 +656,15 @@ router.get("/sim/world/org/:orgId/ranks", async (req, res) => {
   } catch (err) { console.error("[sim-world] ranks", err); res.status(500).json({ error: "Failed" }); }
 });
 // The owner's office app on a phone (user, Dec 21: "an easy live and connected way to monitor workers via phone"):
-// MANAGER and up see which of the company's people are in the tower right now and on which floor (never where on it).
+// any member sees which of the company's people are in the tower; MANAGER and up also see the floor (never where on it).
 router.get("/sim/world/org/:orgId/live", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   const orgId = Number(req.params.orgId);
   try {
     const mine = Number.isInteger(orgId) ? await rankIn(orgId, req.user.id) : null;
-    if (mine === null || mine > MANAGES) { res.status(403).json({ error: "Managers only" }); return; }
+    if (mine === null) { res.status(403).json({ error: "Not your company" }); return; }
+    // every member sees who is in the tower; only MANAGER and up see which floor (user, Dec 21: employees can use it too)
+    const seesFloor = mine <= MANAGES;
     const me = await whoAmI(req.user.id);
     const now = Date.now();
     const where = new Map<string, string>();
@@ -672,7 +674,7 @@ router.get("/sim/world/org/:orgId/live", async (req, res) => {
       for (const [id, p] of room) if (now - p.at < STALE_MS) where.set(id, floor);
     }
     const people = await orgPeople(orgId);
-    res.json({ names: RANKS, people: people.sort((a, b) => a.rank - b.rank).map((p) => ({ name: p.name, rank: p.rank, me: p.id === req.user.id, floor: where.get(p.id) ?? null })) });
+    res.json({ names: RANKS, people: people.sort((a, b) => a.rank - b.rank).map((p) => ({ name: p.name, rank: p.rank, me: p.id === req.user.id, online: where.has(p.id), floor: seesFloor ? where.get(p.id) ?? null : null })) });
   } catch (err) { console.error("[sim-world] live", err); res.status(500).json({ error: "Failed" }); }
 });
 router.post("/sim/world/org/:orgId/rank", async (req, res) => {
