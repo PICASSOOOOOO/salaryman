@@ -34,8 +34,10 @@ describe("organization protected-record encryption", () => {
     expect(() => decryptProtectedRecord(encrypted, 43)).toThrow();
   });
 
-  it("uses the dedicated helper key when configured", () => {
+  it("writes with the helper key only without a keyring, then moves that data to the keyring", () => {
     process.env.ORG_RECORDS_ENCRYPTION_KEY = "test-only-org-records-key";
+    const keyring = process.env.APP_DATA_ENCRYPTION_KEYRING;
+    delete process.env.APP_DATA_ENCRYPTION_KEYRING;
     const encrypted = encryptProtectedRecord("dedicated-tax-id", 42);
     expect(encrypted).toMatch(/^v1:/);
     expect(decryptProtectedRecordWithStatus(encrypted, 42)).toEqual({
@@ -43,6 +45,9 @@ describe("organization protected-record encryption", () => {
       needsReencryption: false,
     });
     expect(() => decryptProtectedRecord(encrypted, 43)).toThrow();
+    process.env.APP_DATA_ENCRYPTION_KEYRING = keyring;
+    expect(decryptProtectedRecordWithStatus(encrypted, 42)).toEqual({ value: "dedicated-tax-id", needsReencryption: true });
+    expect(encryptProtectedRecord("dedicated-tax-id", 42)).toMatch(/^app:v2:/);
   });
 
   it("fails closed for malformed and tampered payloads", () => {

@@ -6036,5 +6036,13 @@
       "Notes: Steam build moves to Unreal Engine 5; SpriteCast set aside",
       "Notes: no Unreal; SpriteCast set up"
     ]
+  },
+  {
+    "version": "v76.3",
+    "date": "2026-12-21",
+    "commitHash": "648b1a80282e4aa801b968cf092f62d148eb6c38",
+    "changes": [
+      "[BOTH] HUSTLE: AI agents run from any terminal, each with its own business"
+    ]
   }
 ]

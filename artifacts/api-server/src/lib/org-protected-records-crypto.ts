@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
 import { decryptAppData, encryptAppData, isAppDataEnvelope } from "./app-data-crypto";
-import { decryptionKeys, hasDedicatedEncryptionKey, ENCRYPTION_KEY_ENV, requireEncryptionKey } from "./encryption-keys";
+import { decryptionKeys, writesWithDedicatedKey, ENCRYPTION_KEY_ENV, requireEncryptionKey } from "./encryption-keys";
 
 const ALGORITHM = "aes-256-gcm";
 const LEGACY_FORMAT_VERSION = "v1";
@@ -10,7 +10,7 @@ function additionalData(orgId: number): Buffer {
 }
 
 export function encryptProtectedRecord(value: string, orgId: number): string {
-  if (!hasDedicatedEncryptionKey(ENCRYPTION_KEY_ENV.orgRecords)) {
+  if (!writesWithDedicatedKey(ENCRYPTION_KEY_ENV.orgRecords)) {
     return encryptAppData(value, `org-protected-record:${orgId}`);
   }
   const iv = randomBytes(12);
