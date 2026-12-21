@@ -5763,5 +5763,13 @@
     "changes": [
       "[SIMPLE] Turn-based battle menu for fights on phones; desktop stays live"
     ]
+  },
+  {
+    "version": "v73.0",
+    "date": "2026-12-21",
+    "commitHash": "20a90abdbfb5522a43062726ed615049e1db66ba",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

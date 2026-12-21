@@ -83,6 +83,25 @@ export function markAlpha(m: THREE.Material, a: number): void {
   m.needsUpdate = true;
 }
 
+/** A soft shaft of light from a lamp down to the floor (user, Dec 21, the pixel-art clip: light beams). Additive, never
+ *  touches the scene alpha the ASCII pass reads; one shared material whose strength follows the night. */
+export const BEAM_MAT = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+BEAM_MAT.blending = THREE.CustomBlending;
+BEAM_MAT.blendSrc = THREE.SrcAlphaFactor; BEAM_MAT.blendDst = THREE.OneFactor;
+BEAM_MAT.blendSrcAlpha = THREE.ZeroFactor; BEAM_MAT.blendDstAlpha = THREE.OneFactor;
+let beamTex: THREE.Texture | null = null;
+function lightBeam(top: number, r: number): THREE.Mesh {
+  if (!beamTex && typeof document !== "undefined") {
+    const c = document.createElement("canvas"); c.width = 4; c.height = 64;
+    const x = c.getContext("2d");
+    if (x) { const gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.5, "rgba(255,255,255,0.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 4, 64); }
+    beamTex = new THREE.CanvasTexture(c); BEAM_MAT.alphaMap = beamTex; BEAM_MAT.needsUpdate = true;
+  }
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, r, top, 16, 1, true), BEAM_MAT);
+  m.position.y = top / 2; m.renderOrder = 2; m.castShadow = false; m.receiveShadow = false;
+  return m;
+}
+
 /** People write alpha 0.85 so the ASCII pass can give them richer letters than the furniture around them. */
 export function markPerson(root: THREE.Object3D): void {
   root.traverse((o) => {
@@ -959,11 +978,14 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   } else if (k === "pendant") {
     // a ceiling pendant: a cord from the ceiling and a warm glowing shade, the light you walk under
     const cord = box(0.03, 0.9, 0.03, mat(0x1a1a1a)); cord.position.y = WALL_H - 0.45; g.add(cord);
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.4, 14, 1, true), mat(0xb8863a, 0x6a4214, 0.6)); // brass, so from above it reads as a lamp, not a black hole shade.position.y = WALL_H - 1.05; g.add(shade);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.4, 14, 1, true), mat(0xb8863a, 0x6a4214, 0.6)); // brass, so from above it reads as a lamp, not a black hole
+    shade.position.y = WALL_H - 1.05; g.add(shade);
+    g.add(lightBeam(WALL_H - 1.25, 1.7));
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(0xfff0d0, 0xffc870, 3)); bulb.position.y = WALL_H - 1.2; g.add(bulb);
   } else if (k === "floorlamp") {
     // a tall floor lamp: thin pole, warm glowing shade
     const pole = box(0.06, 1.9, 0.06, mat(0x2a2d3a)); pole.position.y = 0.95; g.add(pole);
+    g.add(lightBeam(1.85, 0.9));
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.35, 12), mat(0xf2e2c0, 0xffc870, 1.6)); shade.position.y = 2.0; g.add(shade);
     const foot = box(0.35, 0.05, 0.35, mat(0x2a2d3a)); foot.position.y = 0.03; g.add(foot);
   } else if (k.startsWith("wallart-")) {
@@ -1716,7 +1738,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     fillLight.castShadow = false; // a second shadow pass cost too many frames; the fill still lights from the other side
     scene.add(fillLight, fillLight.target);
     /** Everything solid casts a shadow under the lights; flat things (rugs, inlays) only take them. */
-    const shade = (o: THREE.Object3D, cast = true) => o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.castShadow = cast; c.receiveShadow = true; } });
+    const shade = (o: THREE.Object3D, cast = true) => o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { const beam = (c as THREE.Mesh).material === BEAM_MAT; c.castShadow = cast && !beam; c.receiveShadow = !beam; } });
 
     if (!propsRef.current.bright) {
       // lobby identity: a lit runner from the entrance to reception, floor inlay at the lifts, wall sconces
@@ -1958,6 +1980,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     if (bigFloor) for (let i = 0; i < 12; i++) { const l = new THREE.PointLight(0xffcf8a, 0, 12, 1.6); scene.add(l); sourcePool.push(l); }
     const sunHour = { v: 12, day: 0, reach: 1 };
     const lampBoost = { v: 1 };
+    const lampDir = { x: -5, z: -7, on: 0 };
     const placeSources = (px: number, pz: number, now: number) => {
       if (!lightsDirty && now - lastLightAt < 250) return;
       lightsDirty = false; lastLightAt = now;
@@ -2649,7 +2672,19 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         sunHour.reach = 1 - 0.65 * Math.min(1, Math.max(0, (nearest - 6) / 50));
         const lean = Math.cos(az) * 5; // morning light leans in from the east, evening from the west
         const sx = ox * 12 + (oz !== 0 ? lean : 0), sz = oz * 12 + (ox !== 0 ? lean * 0.5 : 0);
-        keyLight.position.set(pp.x + (sx * sd + -5 * (1 - sd)), elev * sd + 11 * (1 - sd), pp.z + (sz * sd + -7 * (1 - sd)));
+        // long lamp shadows at night (user, Dec 21, the pixel-art clip): once the sun is down the key light comes from the
+        // lamp nearest you, low, so people and furniture throw long shadows away from it; it eases between lamps
+        let nx = -5, nz = -7, ny = 11;
+        {
+          let best: { x: number; z: number } | null = null, bd = 144;
+          for (const s2 of lightSources) { if (s2.d < 8) continue; const d = (s2.x - pp.x) ** 2 + (s2.z - pp.z) ** 2; if (d < bd) { bd = d; best = s2; } }
+          if (best) { lampDir.x += ((best.x - pp.x) - lampDir.x) * 0.04; lampDir.z += ((best.z - pp.z) - lampDir.z) * 0.04; lampDir.on += (1 - lampDir.on) * 0.04; }
+          else lampDir.on += (0 - lampDir.on) * 0.04;
+          const len = Math.hypot(lampDir.x, lampDir.z) || 1;
+          const k = lampDir.on;
+          nx = -5 * (1 - k) + (lampDir.x / len) * 9 * k; nz = -7 * (1 - k) + (lampDir.z / len) * 9 * k; ny = 11 * (1 - k) + 3.2 * k;
+        }
+        keyLight.position.set(pp.x + (sx * sd + nx * (1 - sd)), elev * sd + ny * (1 - sd), pp.z + (sz * sd + nz * (1 - sd)));
         keyLight.target.position.set(pp.x, 0, pp.z);
         // window pools follow the sun: bright by day, gone at night; the morning sun leans them west, the evening east
         for (const w of winPools) {
@@ -2815,11 +2850,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // and shade are both clear; by night the opposite: the fill drops away and the lamps carry the room, dark between
         // them. Suites keep their office lights on at any hour.
         const night = inSuite ? 0 : 1 - dayAmt;
-        keyLight.intensity = 0.7 + 3.1 * sun + (inSuite ? 0.4 : 0);
+        keyLight.intensity = 0.7 + 3.1 * sun + (inSuite ? 0.4 : 0) + 0.6 * night * lampDir.on;
         shader.uniforms.warmth.value = 1 - 0.85 * cool;
         ambient.intensity = 1.3 * lift * dim * (1 - 0.5 * night) * (1 - 0.12 * sun + (inSuite ? 0.15 : 0));
         hemi.intensity = 0.95 * lift * dim * (1 - 0.6 * night) * (1 + 0.15 * sun);
         lampBoost.v = 1 + 0.7 * night;
+        BEAM_MAT.opacity = 0.11 * night; BEAM_MAT.visible = night > 0.05;
         const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
         const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
         neonA.intensity = 90 * neon * flick;
