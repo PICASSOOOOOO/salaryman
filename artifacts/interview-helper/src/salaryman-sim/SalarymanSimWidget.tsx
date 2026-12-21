@@ -5218,6 +5218,7 @@ function SalarymanSimWorld() {
   errandsRef.current = errands;
   // people who work for the player (user, Dec 18): the first hire keeps the suite's front desk
   const [hires, setHires] = useState<Hire[]>(() => loadHires());
+  const paRef = useRef<{ briefed: string; warned: Set<string> }>({ briefed: "", warned: new Set() });
   const calendarRef = useRef<{ at: number; today: Array<{ title: string; at: string }> | null }>({ at: 0, today: null });
   const hiresRef = useRef(hires);
   const accessRef = useRef(access); accessRef.current = access;
@@ -5372,6 +5373,25 @@ function SalarymanSimWorld() {
           const missed = desk && !hasPerk(desk, "phone") && levelOf(desk, now) < 50 && Math.random() < 0.3;
           if (missed) window.setTimeout(() => flash(`${desk!.name.toUpperCase()} MISSED A CALL · TRAINING HELPS`), 3200);
           else window.setTimeout(() => ambience.oneShot("typing", 0.7), 3200);
+        }
+      }
+      // the secretary as the owner's personal assistant (user, Dec 21): the first time each day you come near the desk she
+      // gives you the day (unread messages, the next appointment), and wherever you are in the tower she warns you ten
+      // minutes before each appointment on your real calendar
+      {
+        const desk = keep.find((h) => h.role === "RECEPTIONIST" && hireOnShift(h, new Date(now).getHours()));
+        const me = w.entities.get(PLAYER_ID); const pa = paRef.current; const day = new Date(now).toDateString();
+        const cal = calendarRef.current.today ?? [];
+        const hhmm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        if (desk && fd && me && pa.briefed !== day && Math.hypot(me.x - fd.chair.x, me.y - fd.chair.y) < 10) {
+          pa.briefed = day;
+          const unread = errandsRef.current.filter((e) => !e.read).length;
+          const next = cal.find((a) => new Date(a.at).getTime() > now);
+          flash(`${desk.name.split(" ")[0].toUpperCase()}: ${unread ? `${unread} MESSAGE${unread === 1 ? "" : "S"}` : "NO NEW MESSAGES"} · ${next ? `NEXT ${hhmm(next.at)} ${next.title.toUpperCase()}` : "NOTHING ELSE TODAY"}`);
+        }
+        if (desk) for (const a of cal) {
+          const t0 = new Date(a.at).getTime(), key = `${a.at}|${a.title}`;
+          if (t0 - now <= 10 * 60_000 && t0 > now && !pa.warned.has(key)) { pa.warned.add(key); sfx.coin(); flash(`${desk.name.split(" ")[0].toUpperCase()}: ${a.title.toUpperCase()} AT ${hhmm(a.at)} · IN ${Math.max(1, Math.round((t0 - now) / 60_000))} MIN`); }
         }
       }
       // what's on your calendar today, for the front desk to read out (your real appointments, from the app)

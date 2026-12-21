@@ -5803,5 +5803,13 @@
     "changes": [
       "[FULL] sim: pixel-art backing under the letters (pixel/ASCII mix)"
     ]
+  },
+  {
+    "version": "v73.5",
+    "date": "2026-12-21",
+    "commitHash": "63ddbbeaee1966e5fa4749494c083917675f49cc",
+    "changes": [
+      "[BOTH] sim: MY OFFICE and COMMS on every terminal"
+    ]
   }
 ]
