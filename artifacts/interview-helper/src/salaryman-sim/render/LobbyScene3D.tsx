@@ -2511,6 +2511,14 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           pr.armL.rotation.z = 0.18; pr.armR.rotation.z = -0.18;
         }
       }
+      // anyone inside a private room you are not in is sealed off: no name tag or speech bubble leaks over the frosted box
+      const sealedAt = (x: number, z: number) => {
+        const me = propsRef.current.player;
+        return (propsRef.current.privacyRects ?? []).some((q) => {
+          const inR = (px: number, py: number) => px >= q.x0 - 0.5 && px <= q.x1 + 0.5 && py >= q.y0 - 0.5 && py <= q.y1 + 0.5;
+          return inR(x, z) && !(me && inR(me.x, me.y));
+        });
+      };
       for (const n of p.npcs ?? []) {
         const r = rigFor(n, false);
         seen.add(n.id ?? `${n.kind}`);
@@ -2524,7 +2532,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           }
           el.textContent = n.tag;
           tagV.set(r.group.position.x, 2.6, r.group.position.z).project(camera);
-          el.style.display = tagV.z < 1 ? "block" : "none";
+          el.style.display = tagV.z < 1 && !sealedAt(r.group.position.x, r.group.position.z) ? "block" : "none";
           el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
         }
         // Toru dances at every stop, and copies the player's dance when they dance too
@@ -2593,7 +2601,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           }
           if (el.textContent !== text) el.textContent = text;
           bubbleV.set(r.group.position.x, r.group.userData.npc && playerTags.has(id) ? 3.3 : 2.9, r.group.position.z).project(camera);
-          el.style.display = bubbleV.z < 1 ? "block" : "none";
+          el.style.display = bubbleV.z < 1 && !sealedAt(r.group.position.x, r.group.position.z) ? "block" : "none";
           el.style.transform = `translate(${((bubbleV.x + 1) / 2) * host.clientWidth}px, ${((1 - bubbleV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
         }
         for (const [id, el] of bubbles) if (!live.has(id)) { el.remove(); bubbles.delete(id); }
@@ -2833,10 +2841,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           privKey = pk;
           for (const l of privLids) { scene.remove(l.mesh); l.mesh.geometry.dispose(); l.mat.dispose(); }
           privLids = pr.map((r) => {
-            const mat = new THREE.MeshBasicMaterial({ color: 0x23262c, transparent: true, opacity: 0.97, depthWrite: false });
-            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0 + 1.6, r.y1 - r.y0 + 1.6), mat);
-            mesh.rotation.x = -Math.PI / 2;
-            mesh.position.set((r.x0 + r.x1 + 1) / 2, WALL_H + 0.1, (r.y0 + r.y1 + 1) / 2);
+            const mat = new THREE.MeshBasicMaterial({ color: 0x23262c, transparent: true, opacity: 1, depthWrite: true });
+            // a sealed frosted box, not just a lid (user, Dec 21: "protected from all sides of a cube"): top and all four
+            // sides, so no camera turn or zoom ever sees into the room from outside
+            const h = WALL_H + 0.15;
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(r.x1 - r.x0 + 1.6, h, r.y1 - r.y0 + 1.6), mat);
+            mesh.position.set((r.x0 + r.x1 + 1) / 2, h / 2 - 0.02, (r.y0 + r.y1 + 1) / 2);
             mesh.renderOrder = 6;
             scene.add(mesh);
             return { mesh, mat, r };
@@ -2844,7 +2854,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         for (const l of privLids) {
           const inside = pl.x >= l.r.x0 - 0.5 && pl.x <= l.r.x1 + 0.5 && pl.y >= l.r.y0 - 0.5 && pl.y <= l.r.y1 + 0.5;
-          const want = inside ? 0 : 0.97;
+          const want = inside ? 0 : 1;
           l.mat.opacity += (want - l.mat.opacity) * Math.min(1, dt * 3);
           l.mesh.visible = l.mat.opacity > 0.02;
         }

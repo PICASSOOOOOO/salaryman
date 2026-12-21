@@ -5531,5 +5531,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v70.1",
+    "date": "2026-12-21",
+    "commitHash": "ad3bed3881ae5131840633b846868131b282c95a",
+    "changes": [
+      "sim: watch SPELUNKR on the tower's CRT TVs"
+    ]
   }
 ]

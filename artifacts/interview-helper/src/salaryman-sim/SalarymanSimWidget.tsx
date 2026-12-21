@@ -5745,7 +5745,7 @@ function SalarymanSimWorld() {
           const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
           return [...radarPois, ...radios, ...park, { x: u.doorX, y: u.doorY, kind: "suite" as const }];
         })()}
-        radarPeople={(snapshot?.npcs ?? []).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
+        radarPeople={(snapshot?.npcs ?? []).filter((n) => { const me = worldRef.current?.entities.get(PLAYER_ID); const inR = (q: Rect, x: number, y: number) => x >= q.x0 - 0.5 && x <= q.x1 + 0.5 && y >= q.y0 - 0.5 && y <= q.y1 + 0.5; return !privacyRects().some((q) => inR(q, n.x, n.y) && !(me && inR(q, me.x, me.y))); }).map((n) => { const e = worldRef.current?.entities.get(n.id); return { x: n.x, y: n.y, role: n.kind, hostile: e?.hostileTo === PLAYER_ID }; })}
         identity={{ creditScore, goldOz: goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }}
         suiteLabel={lease ? `SUITE ${lease.slotId}${lease.name ? ` · ${lease.name}` : ""} · ${lease.owned ? (plan?.mortgageSlot === lease.slotId ? "MORTGAGED" : "OWNED") : `ƒ${slotById(lease.slotId)?.rentFiatPerDay ?? 0}/DAY`}${lease.arrears > 0 ? " · BEHIND" : ""}` : undefined}
         ownSlotId={lease?.slotId}
