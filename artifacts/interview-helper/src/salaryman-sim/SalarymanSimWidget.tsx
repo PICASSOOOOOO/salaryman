@@ -5256,6 +5256,20 @@ function SalarymanSimWorld() {
   };
   // SUITE SETTINGS (user, Dec 18): private, from inside the suite; ready-made floor plans a crew builds over hours
   const [suiteOpen, setSuiteOpen] = useState(false);
+  // bill the company (user, Dec 21): offered in SUITE SETTINGS when the suite carries a company whose account you can spend
+  const [companyBill, setCompanyBill] = useState<{ orgId: number; balance: number; on: boolean } | null>(null);
+  const companyBillRef = useRef(companyBill);
+  companyBillRef.current = companyBill;
+  useEffect(() => {
+    if (!suiteOpen || !leaseRef.current) return;
+    const org = employmentsRef.current.find((e) => e.orgName.toUpperCase() === (leaseRef.current?.name ?? "").toUpperCase());
+    if (!org) { setCompanyBill(null); return; }
+    let alive = true;
+    void fetch(`${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}api/sim/world/org/${org.orgId}/account`, { credentials: "include" })
+      .then(async (r) => (r.ok ? ((await r.json()) as { balance: number; canSpend: boolean }) : null)).catch(() => null)
+      .then((a) => { if (!alive) return; setCompanyBill(a?.canSpend ? { orgId: org.orgId, balance: a.balance, on: (() => { try { return localStorage.getItem("salaryman.suite.billCompany") === "1"; } catch { return false; } })() } : null); });
+    return () => { alive = false; };
+  }, [suiteOpen]);
   // your team, loaded when SUITE SETTINGS opens, to hand offices to (user, Dec 21)
   useEffect(() => { if (!suiteOpen || !leaseRef.current) return; let alive = true; setOfficeTeamList(null); void officeTeam(leaseRef.current.slotId).then((t) => { if (alive) setOfficeTeamList(t ?? []); }); return () => { alive = false; }; }, [suiteOpen]);
   const offShiftToldRef = useRef(-1);
@@ -5291,13 +5305,21 @@ function SalarymanSimWorld() {
     window.addEventListener("sm-overlay", on); return () => window.removeEventListener("sm-overlay", on);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const nextBuiltId = (list: readonly Piece[]) => list.reduce((m, p) => Math.max(m, Number(p.id.replace("built-", "")) || 0), 0) + 1;
-  const startPlan = useCallback((planId: PlanId, opts: PlanOptions = {}) => {
+  const startPlan = useCallback((planId: PlanId, opts: PlanOptions = {}, paidByCompany = false) => {
     const l = leaseRef.current; const world = worldRef.current;
     if (!l || !world) return;
     // piece by piece (user, Dec 20): what already stands where the new plan wants it stays; only the rest is built
     const q = upgradeQuote(l.slotId, planId, builtRef.current, warehouseRef.current, opts);
     const m = moneyRef.current;
-    if (m.cash + m.bank < q.total) { sfx.deny(); flash(`NOT ENOUGH ƒ · THE CHANGES COST ƒ${q.total.toLocaleString()}`); return; }
+    // (user, Dec 21) a company suite can bill the company account: the city server takes it first, then the crew starts
+    const co = companyBillRef.current;
+    if (!paidByCompany && co?.on && q.total > 0) {
+      void fetch(`${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}api/sim/world/org/${co.orgId}/account/spend`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: Math.ceil(q.total), note: `LAYOUT · ${planById(planId)?.name ?? planId} · ${l.slotId}` }) })
+        .then(async (r) => { const j = (await r.json().catch(() => ({}))) as { balance?: number; error?: string }; if (!r.ok) { sfx.deny(); flash((j.error ?? "THE COMPANY ACCOUNT SAID NO").toUpperCase()); return; } setCompanyBill((c) => (c ? { ...c, balance: j.balance ?? c.balance } : c)); flash(`BILLED TO THE COMPANY · ƒ${Math.ceil(q.total).toLocaleString()}`); startPlanRef.current(planId, opts, true); })
+        .catch(() => { sfx.deny(); flash("NO CONNECTION TO BANCO OMBRA"); });
+      return;
+    }
+    if (!paidByCompany && m.cash + m.bank < q.total) { sfx.deny(); flash(`NOT ENOUGH ƒ · THE CHANGES COST ƒ${q.total.toLocaleString()}`); return; }
     const old = planJobRef.current;
     if (old) for (const p of old.pieces) world.props.delete(`plan-crate-${p.x}-${p.y}`);
     for (const p of q.removed) { const id = (p as { id?: string }).id; if (id) world.props.delete(id); }
@@ -5310,8 +5332,7 @@ function SalarymanSimWorld() {
       return nb;
     }));
     // paid from savings first (a bank transfer), then cash (user, Dec 18)
-    const fromBank = Math.min(m.bank, q.total);
-    setBankFiat((v) => v - fromBank); setCashFiat((v) => v - (q.total - fromBank));
+    if (!paidByCompany) { const fromBank = Math.min(m.bank, q.total); setBankFiat((v) => v - fromBank); setCashFiat((v) => v - (q.total - fromBank)); }
     const now = Date.now();
     setLease((x) => (x ? { ...x, planId } : x));
     const order: PlanOrder = { slotId: l.slotId, planId, at: Date.now(), pieces: q.add, paidGoods: q.goods, fromStore: q.fromStore };
@@ -5332,6 +5353,8 @@ function SalarymanSimWorld() {
       });
     }
   }, [flash]);
+  const startPlanRef = useRef(startPlan);
+  startPlanRef.current = startPlan;
   // gear from the B1 warehouse into the plan's gear spots (user, Dec 18: "buy it at the store, it goes to the warehouse,
   // and when I come back to the office I can have it placed"); terminals go onto bare desks
   const placeGear = useCallback((chosen?: Array<{ type: string; x: number; y: number }>) => {
@@ -6036,7 +6059,7 @@ function SalarymanSimWorld() {
           </div>
         );
       })()}
-      {suiteOpen && lease && <SuiteSettings team={officeTeamList} onAssign={(door, pick) => { sfx.click(); void assignOffice(lease.slotId, door, pick).then((r) => { if (!r.ok) flash((r.error ?? "COULDN'T ASSIGN THE OFFICE").toUpperCase()); else { flash(pick ? `OFFICE GIVEN · ${(officeTeamList ?? []).find((t) => t.pick === pick)?.name ?? ""}` : "OFFICE IS NOBODY'S NOW"); void refreshSuites().then(() => setSuitesTick((n) => n + 1)); } }); }} parkCode={parkCode} onNewParkCode={() => { const c = newParkCode(); saveParkCode(c); setParkCode(c); sfx.click(); flash(`NEW GUEST CODE · ${c} · OLD GUEST PASSES STOP WORKING`); }} onPrivacy={(id, on) => { localFogAt.current = Date.now(); setBuilt((v) => v.map((p) => (p.id === id ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p))); sfx.click(); flash(on ? "ROOM FROSTED · NOBODY SEES IN" : "ROOM CLEAR"); }} officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
+      {suiteOpen && lease && <SuiteSettings companyBill={companyBill} onCompanyBill={(on) => { try { localStorage.setItem("salaryman.suite.billCompany", on ? "1" : "0"); } catch { /* full */ } setCompanyBill((c) => (c ? { ...c, on } : c)); sfx.click(); }} team={officeTeamList} onAssign={(door, pick) => { sfx.click(); void assignOffice(lease.slotId, door, pick).then((r) => { if (!r.ok) flash((r.error ?? "COULDN'T ASSIGN THE OFFICE").toUpperCase()); else { flash(pick ? `OFFICE GIVEN · ${(officeTeamList ?? []).find((t) => t.pick === pick)?.name ?? ""}` : "OFFICE IS NOBODY'S NOW"); void refreshSuites().then(() => setSuitesTick((n) => n + 1)); } }); }} parkCode={parkCode} onNewParkCode={() => { const c = newParkCode(); saveParkCode(c); setParkCode(c); sfx.click(); flash(`NEW GUEST CODE · ${c} · OLD GUEST PASSES STOP WORKING`); }} onPrivacy={(id, on) => { localFogAt.current = Date.now(); setBuilt((v) => v.map((p) => (p.id === id ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p))); sfx.click(); flash(on ? "ROOM FROSTED · NOBODY SEES IN" : "ROOM CLEAR"); }} officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
         card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} order={planOrder?.slotId === lease.slotId ? planOrder : null} onReturn={returnLayout} onBuild={startPlan}
         onPullTeam={async () => {
           // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")

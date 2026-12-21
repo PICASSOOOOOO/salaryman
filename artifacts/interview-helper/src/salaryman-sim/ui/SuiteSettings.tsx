@@ -9,13 +9,14 @@ import { catalogItem } from "../data/build";
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ team, onAssign, parkCode, onNewParkCode, onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
+export function SuiteSettings({ companyBill, onCompanyBill, team, onAssign, parkCode, onNewParkCode, onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
   /** frost a room behind one of your doors, or clear it */ onPrivacy?: (doorId: string, on: boolean) => void;
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
   card?: SuiteCard; onCard: (c: SuiteCard) => void;
   onBuild: (plan: PlanId, opts: PlanOptions) => void; order: PlanOrder | null; onReturn: () => void; built: ReadonlyArray<{ id?: string; type: string; x: number; y: number; plate?: string; priv?: boolean; occName?: string }>; onPlaceGear: (place?: Array<{ type: string; x: number; y: number }>) => void; onPullTeam: () => Promise<{ count: number; org: string } | null>; onCancelBuild: () => void; onName: (b: string) => void; onLogo: (dataUrl: string) => void;
   parkCode?: string; onNewParkCode?: () => void;
+  companyBill?: { balance: number; on: boolean } | null; onCompanyBill?: (on: boolean) => void;
   team?: Array<{ pick: string; name: string }> | null; onAssign?: (doorId: string, pick: string | null) => void;
   officeLock?: string; onOfficeLock?: (v: "none" | "pin" | "keycard" | "fingerprint" | "face") => void;
   onSaveTemplate: () => void; onApplyTemplate: (t: SuiteTemplate) => void; onDeleteTemplate: (id: string) => void; onRenameTemplate?: (id: string, name: string) => void; onHand: () => void; onClose: () => void;
@@ -35,6 +36,15 @@ export function SuiteSettings({ team, onAssign, parkCode, onNewParkCode, onPriva
           <p className="text-[10px] text-[#a8864f]">PRIVATE · ONLY YOU, ONLY FROM INSIDE</p>
 
           <div className={head}>FLOOR PLAN</div>
+          {companyBill && onCompanyBill && (
+            <div className="grid grid-cols-2 gap-1" data-testid="section-company-bill">
+              {[false, true].map((on) => (
+                <button key={String(on)} type="button" className="px-1 py-1.5 text-[10px] tracking-[0.06em]" style={{ background: companyBill.on === on ? "#2a1d08" : "#05060a", color: amber, border: `1px solid ${companyBill.on === on ? amber : "#6b5433"}` }} data-testid={on ? "button-bill-company" : "button-bill-me"} onClick={() => onCompanyBill(on)}>
+                  {on ? `BILL THE COMPANY · ƒ${Math.round(companyBill.balance).toLocaleString("en-US")}` : "PAY MYSELF"}
+                </button>
+              ))}
+            </div>
+          )}
           {building ? (
             <div className="space-y-1 text-[11px]" data-testid="text-build-progress">
               <p>B1 CONSTRUCTION IS BUILDING {planById(job.planId)?.name}</p>

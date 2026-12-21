@@ -5587,5 +5587,13 @@
     "changes": [
       "sim: COMPANY ranks; suites belong to a company; managers hand out its offices"
     ]
+  },
+  {
+    "version": "v70.8",
+    "date": "2026-12-21",
+    "commitHash": "07236752999adc7926046fe8c71544170fd8bcc6",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]
