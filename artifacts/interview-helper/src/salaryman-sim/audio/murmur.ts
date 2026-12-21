@@ -3,7 +3,7 @@
  * Each letter becomes a short vowel-shaped syllable: pitch, speed, timbre and mood make a voice.
  * Generated live, zero asset cost.
  */
-import { mix, simAudio } from "./sfx";
+import { mix, roomIn, simAudio } from "./sfx";
 
 export type Mood = "neutral" | "happy" | "stressed" | "tired" | "angry";
 export type Voice = { pitch: number; speed: number; wave: OscillatorType; mood: Mood };
@@ -116,6 +116,7 @@ export function murmur(text: string, voice: Voice, moodName?: Mood): number {
   const out = ctx.createGain();
   out.gain.value = 0.7;
   out.connect(ctx.destination);
+  out.connect(roomIn(ctx));
   const chars = [...text];
   const step = 0.075 / (voice.speed * m.rate);
   const letters = chars.filter((c) => /[a-z0-9]/i.test(c)).length || 1;

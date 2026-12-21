@@ -44,6 +44,7 @@ function audio(gesture = false): AudioContext | null {
     master = ctx.createGain();
     master.gain.value = 0.6 * mix.master;
     master.connect(ctx.destination);
+    master.connect(roomIn(ctx));
   }
   if (ctx.state === "suspended") void ctx.resume();
   return ctx;
@@ -115,3 +116,42 @@ export const sfx = {
 
 /** The shared audio context for the sim's music (created on demand, null when muted). */
 export function simAudio(): AudioContext | null { return audio(); }
+
+// ── Room echo (user, Dec 20, the @ansenjeo chapel clip: reverb by room) ─────────────────────────────
+// One shared send: every sound also feeds a convolver whose tail follows the room you stand in. The lobby and the
+// Mezzanine (high ceilings, stone) ring long; halls and basements a little; a suite's office is nearly dry.
+export type RoomSize = "dry" | "small" | "hall" | "grand";
+const ROOM: Record<RoomSize, { secs: number; wet: number }> = { dry: { secs: 0.25, wet: 0.04 }, small: { secs: 0.6, wet: 0.1 }, hall: { secs: 1.4, wet: 0.16 }, grand: { secs: 2.6, wet: 0.24 } };
+let send: GainNode | null = null, conv: ConvolverNode | null = null, room: RoomSize = "hall";
+const impulses = new Map<RoomSize, AudioBuffer>();
+function impulse(c: BaseAudioContext, size: RoomSize): AudioBuffer {
+  const hit = impulses.get(size);
+  if (hit) return hit;
+  const secs = ROOM[size].secs, len = Math.max(1, Math.floor(c.sampleRate * secs));
+  const b = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    // decaying noise, darker as it fades (a soft room, not a metal plate)
+    let lp = 0;
+    for (let i = 0; i < len; i++) { const t = i / len; lp += ((Math.random() * 2 - 1) - lp) * (0.6 - 0.45 * t); d[i] = lp * Math.pow(1 - t, 2.4); }
+  }
+  impulses.set(size, b);
+  return b;
+}
+/** The room echo's input: connect any sound here as well as to the speakers. */
+export function roomIn(c: AudioContext): AudioNode {
+  if (!send) {
+    send = c.createGain(); send.gain.value = ROOM[room].wet;
+    conv = c.createConvolver(); conv.buffer = impulse(c, room);
+    send.connect(conv).connect(c.destination);
+  }
+  return send;
+}
+/** Tell the echo which room the player is in. */
+export function setRoom(size: RoomSize) {
+  if (size === room) return;
+  room = size;
+  if (!send || !conv || !ctx) return;
+  send.gain.setTargetAtTime(ROOM[size].wet, ctx.currentTime, 0.4);
+  conv.buffer = impulse(ctx, size);
+}

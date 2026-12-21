@@ -6,7 +6,7 @@
 import { vaEngine } from "../../pages/1999/engines/va";
 import type { EngineRuntime } from "../../pages/1999/engines/types";
 import { kit808Engine } from "../../pages/1999/engines/drums";
-import { mix, simAudio } from "./sfx";
+import { mix, roomIn, simAudio } from "./sfx";
 import { STYLES, type Style } from "../data/stations";
 
 const MINOR = [0, 2, 3, 5, 7, 8, 10];
@@ -45,6 +45,7 @@ async function build(ctx: AudioContext): Promise<Voices> {
   muffle.frequency.value = 18000;
   bus.connect(muffle);
   muffle.connect(ctx.destination);
+  { const g = ctx.createGain(); g.gain.value = 0.5; muffle.connect(g).connect(roomIn(ctx)); }
   const make = (id: string) => vaEngine.create({ context: ctx, output: bus!, patch: { presetId: id, params: preset(id).params } });
   const drums = style.drums ? await kit808Engine.create({ context: ctx, output: bus!, patch: { presetId: kit808Engine.presets[1].id, params: kit808Engine.presets[1].params } }) : null;
   return { pad: await make(style.pad), bass: await make(style.bass), pluck: await make(style.lead), drums };

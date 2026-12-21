@@ -44,7 +44,7 @@ import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/do
 import { BASEMENT_EXIT, BASEMENT_PLAN, isLowerBasement, unitRooms } from "./data/basements";
 import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt, trucksToday, type Outsider } from "./data/shipments";
 import { ridersFor, type Rider } from "./data/elevator-riders";
-import { setMix, sfx } from "./audio/sfx";
+import { setMix, setRoom, sfx } from "./audio/sfx";
 import { engineSpeed, engineStart, engineStop, otherEngine } from "./audio/engine";
 import { claimEnterprise, ENTERPRISE_SHOP, loadEnterprises, sendInquiry, setEnterpriseSite, type Enterprises } from "./data/enterprises";
 import { EnterpriseBox } from "./ui/EnterpriseBox";
@@ -3840,6 +3840,19 @@ function SalarymanSimWorld() {
     return () => window.clearInterval(t);
   }, []);
   useEffect(() => { setActiveSuite(lease?.slotId ?? ""); }, [lease?.slotId]);
+  // room echo follows where you stand (user, Dec 20: reverb by room): the lobby and Mezzanine ring, offices are dry
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current; const me = w?.entities.get(PLAYER_ID);
+      if (!w || !me) return;
+      const f = w.floor.id;
+      if (f.startsWith("B")) { setRoom("hall"); return; }
+      if (officeHere()) { setRoom("dry"); return; }
+      const id = roomAt(me.x, me.y, f === "01" ? PLATE.lobbyEdges : PLATE.upperEdges).id;
+      setRoom(id === "walkway" ? (f === "01" || f === "02" ? "grand" : "hall") : id.endsWith("-service") || id === "corridor" ? "hall" : "small");
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // your own suite while you work from a company one (kept on the device)
   const stashedSlot = (): string | null => { try { return (JSON.parse(localStorage.getItem("salaryman.suite.stash") ?? "null") as { lease?: { slotId?: string } } | null)?.lease?.slotId ?? null; } catch { return null; } };
   // a company suite's wages: the company account pays; someone who can't spend from it (a MANAGER) covers it themselves;
