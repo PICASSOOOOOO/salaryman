@@ -275,7 +275,7 @@ export default function BusinessHub() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [showCreateOrg, setShowCreateOrg] = useState(() => typeof window !== 'undefined' && /[?&]register=1/.test(window.location.search));
+  const [showCreateOrg, setShowCreateOrg] = useState(false);
   const [createForm, setCreateForm] = useState({ name: '', industry: '', size: '' });
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);

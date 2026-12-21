@@ -5868,5 +5868,13 @@
     "changes": [
       "[SIMPLE] sim: phone setup gate with business registration"
     ]
+  },
+  {
+    "version": "v74.3",
+    "date": "2026-12-21",
+    "commitHash": "a05228f2f69bbe6466148ee21f41c57a6a996593",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

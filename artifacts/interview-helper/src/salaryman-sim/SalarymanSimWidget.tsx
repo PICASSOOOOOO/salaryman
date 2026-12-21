@@ -42,6 +42,7 @@ import type { RadarPoi } from "./ui/Radar";
 import { CORE, CORE_BLOCKS, CORE_Y1, LIFT_LOBBY, carExit, coreBlock } from "./data/core";
 import { SimControls } from "./ui/SimControls";
 import { SimMenu } from "./ui/SimMenu";
+import { RegisterOrg } from "./ui/RegisterOrg";
 import { loadSimSettings, saveSimSettings, setLook, setPaintLevel, setQuality } from "./settings";
 import type { SimSettings } from "./settings";
 import type { LobbyPanel } from "./ui/LobbyHud";
@@ -5430,6 +5431,7 @@ function SalarymanSimWorld() {
   // set up = playing as a business (an org) or holding an office (user, Dec 21: "they don't have to rent or buy, but to access
   // the mobile version they need to be set up"; a new org registers in the phone the same way as on the desktop)
   const phoneGated = SIMPLE_VIEW && suitesLoaded() && gateTick > 2500 && !lease && !companyOffice() && !employment;
+  const [gateRegister, setGateRegister] = useState(false);
   const gateOpen = phoneGated && !panel;
   const officeSlotRef = useRef<string | null>(null);
   officeSlotRef.current = lease?.slotId ?? companyOffice();
@@ -6157,19 +6159,25 @@ function SalarymanSimWorld() {
       {gateOpen && (
         <div data-testid="phone-office-gate" className="absolute inset-0 z-[90] flex flex-col items-center gap-4 overflow-y-auto px-6 py-10 text-center [&>*:first-child]:mt-auto [&>*:last-child]:mb-auto" style={{ background: "#05060a" }}>
           <div className="text-sm tracking-[0.3em] text-[#ffb347]">SALARYMAN · ON THE PHONE</div>
-          <>
+          {gateRegister ? (
+            <RegisterOrg onCancel={() => setGateRegister(false)} onDone={(org) => {
+              const e = { orgId: org.id, orgName: org.name, title: "Owner" };
+              setEmployments((es) => [e, ...es.filter((x) => x.orgId !== org.id)]); setEmployment(e); setGateRegister(false);
+              sfx.coin(); flash(`${org.name.toUpperCase()} · REGISTERED · YOU ARE THE OWNER`);
+            }} />
+          ) : (<>
           <div className="max-w-xs text-xs leading-6 tracking-[0.15em] text-[#ffb347]/80">THE PHONE OPENS ONCE YOU ARE SET UP: PLAY AS ONE OF YOUR BUSINESSES, OR REGISTER A NEW ONE. AN OFFICE IS OPTIONAL.</div>
           {employments.length > 0 && <div className="text-[10px] tracking-[0.25em] text-[#ffb347]/70">WHO ARE YOU WITH?</div>}
           {employments.map((e) => (
             <button key={e.orgId} type="button" data-testid={`button-gate-org-${e.orgId}`} className="min-h-[44px] w-64 px-4 text-left text-xs tracking-[0.15em]" style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, color: "#ffb347" }} onClick={() => { sfx.click(); setEmployment(e); }}>{e.orgName.toUpperCase()}<span className="block text-[10px] opacity-70">{e.title.toUpperCase()}</span></button>
           ))}
-          <button type="button" data-testid="button-gate-register" className="min-h-[44px] w-64 px-5 text-xs tracking-[0.2em]" style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, color: "#ffb347" }} onClick={() => { sfx.click(); const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"; window.location.assign(`${base}business?register=1`); }}>+ REGISTER A NEW BUSINESS</button>
+          <button type="button" data-testid="button-gate-register" className="min-h-[44px] w-64 px-5 text-xs tracking-[0.2em]" style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, color: "#ffb347" }} onClick={() => { sfx.click(); setGateRegister(true); }}>+ REGISTER A NEW BUSINESS</button>
           <div className="text-[10px] tracking-[0.25em] text-[#ffb347]/60">OR</div>
           {([["SHADOW SPACE · RENT A SUITE", () => setPanel({ type: "realestate", title: "SHADOW SPACE" }), "realestate"], ["BANCO OMBRA · CASH MACHINE", () => setPanel({ type: "atm", title: "BANCO OMBRA" }), "atm"], ["VEND KING", () => setPanel({ type: "vending", title: "VEND KING" }), "vending"]] as const).map(([label, go, id]) => (
             <button key={id} type="button" data-testid={`button-gate-${id}`} className="min-h-[44px] w-64 px-5 text-xs tracking-[0.2em]" style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, color: "#ffb347" }} onClick={() => { sfx.click(); go(); }}>{label}</button>
           ))}
           <button type="button" data-testid="button-gate-full" className="min-h-[40px] w-64 px-5 text-[10px] tracking-[0.2em]" style={{ background: "#05060a", border: "1px solid rgba(255,179,71,.45)", borderRadius: 10, color: "rgba(255,179,71,.75)" }} onClick={() => { saveSimSettings({ ...loadSimSettings(), view: "full" }); window.location.reload(); }}>OPEN THE FULL TOWER</button>
-          </>
+          </>)}
         </div>
       )}
       {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
