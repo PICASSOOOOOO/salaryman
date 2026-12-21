@@ -5992,5 +5992,13 @@
     "changes": [
       "[BOTH] Pixel-art sprites in shop stock lists"
     ]
+  },
+  {
+    "version": "v75.8",
+    "date": "2026-12-21",
+    "commitHash": "3d69bead55df6c3ff15983481a77537ce197de6b",
+    "changes": [
+      "[BOTH] SUITCASE board refined: beveled cells, move and turn items"
+    ]
   }
 ]

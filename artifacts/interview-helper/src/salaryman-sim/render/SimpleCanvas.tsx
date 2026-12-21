@@ -48,6 +48,8 @@ const SKIP = /^(rug|paving|sign|shopsign|namesign|decor|art|ceiling|floor-model)
 
 /** NPCs are shapes, by what they do, in their role's color (user, Dec 21: "employees and NPCs are shapes") */
 const PEOPLE: Array<[RegExp, string, string]> = [
+  [/pet-dog/, "d", "#e0b070"],
+  [/pet-cat/, "c", "#e0b070"],
   [/security|guard/, "■", "#6fa8ff"],
   [/collector|banker|suit|boss|realtor/, "◆", "#c0c8d8"],
   [/yakuza|family|lieutenant|plug|dealer/, "▼", "#ff4d5a"],

@@ -140,6 +140,7 @@ import { PUBLIC_EMPLOYER, incumbentName, jobFor } from "./data/npc-jobs";
 import { loadEmployments, type Employment } from "./data/employment";
 import { CompanyPanel } from "./ui/CompanyPanel";
 import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from "./data/staff";
+import { BREEDS as PET_BREEDS, COMPANION_ID, PET_LIFT_MS, PET_LINES, breedOf, isPetFood, loadCompanion, nameFor, petKind, saveCompanion, straysToday } from "./data/pets";
 import { createNpc, createWorld, invalidateCollision, isWorldWalkable, surfaceAt } from "./engine/world";
 import { floorStyle } from "./data/floor-styles";
 import { lifeSpots, nearestWalkable, syncHomeLife, syncTowerLife, type LifeSpots } from "./engine/life";
@@ -268,7 +269,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove, ride: entity.ride })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.petKind ? entity.petKind : entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove, ride: entity.ride })),
     props: snapshotProps(world),
     tick: world.tick,
   };
@@ -2029,6 +2030,37 @@ function SalarymanSimWorld() {
                 const job = errands.find((e) => e.shop === shop.name);
                 openDialogue("shopkeeper", { stakeline: stakesRef.current[shop.name] ? `You already hold ƒ${stakesRef.current[shop.name].toLocaleString()} of us.` : "Nobody has asked us that in years.", ...(job ? { errand: `Of course I remember you. ${job.title}: done. ${job.story[0]} Anything else you need, you know where we are.` } : {}), manner: manner(originRef.current), gossip: (who && somethingHeard(mindsRef.current, who.id)) || latestTalk(F, today) || "Nothing worth repeating. Quiet day.", shop: brandOf(shop.name).name, shopName: shop.name, hello: helloLine, ask: tradeFor(shop.name).ask, who: who ? who.name.split(" ")[0] : "Counter", ...(who ? { portrait: who.id } : {}) });
               }
+              else if (target.id.startsWith("stray-")) {
+                // a stray takes food from your hands or case and follows you home (user, Dec 22: pets can be found)
+                const b = PET_BREEDS.find((x) => petKind(x) === target.petKind) ?? breedOf("STREET MUTT");
+                const pk = pocketRef.current;
+                const held = [pk.primary, pk.secondary, ...extraRef.current, ...bagRef.current];
+                const food = held.find((x): x is string => !!x && isPetFood(x));
+                if (loadCompanion()) sayOver(target.id, `The ${b.breed.toLowerCase()} sniffs you, then your pet, and keeps its distance.`, 3000);
+                else if (!food) { sayOver(target.id, `The ${b.breed.toLowerCase()} sniffs your hands. Nothing to eat.`, 3000); flash("A STRAY · SHARE SOME FOOD AND IT MAY FOLLOW YOU"); }
+                else {
+                  if (pk.primary === food) setPocketItems({ ...pk, primary: null });
+                  else if (pk.secondary === food) setPocketItems({ ...pk, secondary: null });
+                  else if (extraRef.current.includes(food)) setExtra((e) => { const i = e.indexOf(food); return e.map((x, j) => (j === i ? null : x)); });
+                  else setBag((bg) => { const i = bg.indexOf(food); return bg.filter((_, j) => j !== i); });
+                  const name = nameFor(b, target.id);
+                  saveCompanion({ breed: b.breed, name, since: Date.now(), stray: target.id } as never);
+                  const w = worldRef.current; w?.entities.delete(target.id);
+                  sfx.pay(); flash(`${b.breed} · ATE YOUR ${food} · ${name} FOLLOWS YOU NOW`);
+                }
+              }
+              else if (target.id === COMPANION_ID) {
+                const c = loadCompanion();
+                if (c) {
+                  const b = breedOf(c.breed), line = PET_LINES[b.species][Math.floor(Date.now() / 5000) % 4];
+                  sayOver(COMPANION_ID, `${c.name} ${line}`, 3000);
+                  if (Date.now() - (c.pettedAt ?? 0) > PET_LIFT_MS) {
+                    saveCompanion({ ...c, pettedAt: Date.now() });
+                    staminaRef.current = Math.min(maxRef.current, staminaRef.current + 1); setStamina(staminaRef.current);
+                    flash(`YOU PET ${c.name} · A LITTLE LIGHTER`);
+                  }
+                }
+              }
               else if (target.id === SUITE_GUARD_ID) sayOver(SUITE_GUARD_ID, SUITE_GUARD_LINES[Math.floor(Date.now() / 7000) % SUITE_GUARD_LINES.length], 3000);
               else if (target.id === DOORGUARD_ID) sayOver(DOORGUARD_ID, ["Quiet so far.", "Nobody gets in without you.", "I watch. You work."][Math.floor(Date.now() / 7000) % 3], 3000);
               else if (target.id === BODYGUARD_ID) {
@@ -3541,6 +3573,37 @@ function SalarymanSimWorld() {
     }, 1500);
     return () => window.clearInterval(t);
   }, [flash, moveStanding, openDialogue]);
+  // pets (user, Dec 22): today's strays wait in the lobby's quiet corners, and your companion trots at your heel on
+  // every floor (data/pets.ts)
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current, me = w?.entities.get(PLAYER_ID);
+      if (!w || !me) return;
+      const c = loadCompanion() as (ReturnType<typeof loadCompanion> & { stray?: string }) | null;
+      if (floorId === "01") {
+        const spots = [[40, 60], [40, 100], [40, 150], [188, 60], [188, 100], [188, 150], [60, 200], [168, 200]].map(([x, y]) => ({ x: X(x), y: Y(y) })).filter((q) => isWorldWalkable(w, q.x, q.y));
+        for (const st of straysToday(dayOf(Date.now()), spots)) {
+          if (w.entities.has(st.id) || c?.stray === st.id) continue;
+          const pts = [{ x: st.x, y: st.y }, { x: st.x + 2, y: st.y }, { x: st.x, y: st.y + 2 }].filter((q) => isWorldWalkable(w, q.x, q.y));
+          const e = createNpc(st.id, "A Stray", "visitor", st.x, st.y, pts.length ? pts : [{ x: st.x, y: st.y }]);
+          e.petKind = petKind(st.breed); e.standoffDone = true; e.pace = 1.3;
+          w.entities.set(st.id, e);
+        }
+      }
+      let p = w.entities.get(COMPANION_ID);
+      if (!c) { if (p) w.entities.delete(COMPANION_ID); return; }
+      const s = heelSpot(me), ok = isWorldWalkable(w, s.x, s.y);
+      if (!p) {
+        p = createNpc(COMPANION_ID, c.name, "visitor", ok ? s.x : me.x, ok ? s.y : me.y, [{ x: me.x, y: me.y }]);
+        p.petKind = petKind(breedOf(c.breed)); p.standoffDone = true;
+        w.entities.set(COMPANION_ID, p);
+      }
+      const far = Math.max(Math.abs(p.x - me.x), Math.abs(p.y - me.y));
+      if (far > 20) { p.x = ok ? s.x : me.x; p.y = ok ? s.y : me.y; p.npcPath = []; return; }
+      if (far > 2) { p.npcWaypoints = [ok ? s : { x: me.x, y: me.y }]; p.npcWaypointIndex = 0; p.npcPath = []; p.pauseTicks = 0; p.pace = 0.75; }
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [flash, floorId]);
   // the family's man walks with you (user, Dec 18: "the family works for you"): he keeps a step behind you on every
   // floor, steps in when anyone turns on you, and is paid by the day (bank, then cash; miss a day and he goes home)
   useEffect(() => {
@@ -5065,7 +5128,7 @@ function SalarymanSimWorld() {
     let assault: Entity | null = null;
     if (![...w.entities.values()].some(inFight)) {
       const pkw = weaponFor(heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary);
-      const near = targetInReach(w, me, pkw.reach, (e) => e.kind === "npc" && !e.dead && (e.downTicks ?? 0) === 0 && e.id !== BODYGUARD_ID && e.id !== DOORGUARD_ID && e.id !== SUITE_GUARD_ID);
+      const near = targetInReach(w, me, pkw.reach, (e) => e.kind === "npc" && !e.dead && (e.downTicks ?? 0) === 0 && e.id !== BODYGUARD_ID && e.id !== DOORGUARD_ID && e.id !== SUITE_GUARD_ID && !e.petKind);
       if (!near) { sfx.deny(); flash("NO FIGHTING IN THE TOWER · TAKE IT OUTSIDE"); return; }
       const p = assaultArmRef.current;
       if (!p || p.id !== near.id || Date.now() - p.at > ASSAULT_CONFIRM_MS) {

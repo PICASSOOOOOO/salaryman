@@ -23,6 +23,7 @@ import { toruDance } from "../data/toru";
 import { carAt as sweepAt } from "../data/transit";
 import { hasLive, liveCar, liveNow } from "../data/elevators";
 import type { CarId } from "../data/transit";
+import { parsePetKind } from "../data/pets";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
 
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
@@ -1427,6 +1428,32 @@ function attachAvatar(r: Rig) {
   });
 }
 
+/** A dog or a cat (data/pets.ts), low-poly and facing +z like the bodies: a body, a head with ears and a snout, four
+ *  legs and a tail; legs and tail are kept in userData so they can trot and wag. */
+export function petModel(species: "dog" | "cat", color: number, size: number): THREE.Group {
+  const g = new THREE.Group(), c = mat(color), d = mat(new THREE.Color(color).multiplyScalar(0.55).getHex()), nose = mat(0x161214);
+  const k = size, cat = species === "cat";
+  const L = cat ? 0.42 : 0.55, H = cat ? 0.2 : 0.26, W = cat ? 0.16 : 0.22, leg = cat ? 0.16 : 0.22;
+  const body = box(W * k, H * k, L * k, c); body.position.y = (leg + H / 2) * k; g.add(body);
+  const head = box(W * 1.05 * k, H * 0.95 * k, (cat ? 0.17 : 0.2) * k, c); head.position.set(0, (leg + H * 1.05) * k, (L / 2 + 0.06) * k); g.add(head);
+  if (!cat) { const sn = box(W * 0.5 * k, H * 0.45 * k, 0.12 * k, d); sn.position.set(0, (leg + H * 0.85) * k, (L / 2 + 0.2) * k); g.add(sn); }
+  const tip = box(0.04 * k, 0.04 * k, 0.03 * k, nose); tip.position.set(0, (leg + H * (cat ? 1.0 : 0.95)) * k, (L / 2 + (cat ? 0.15 : 0.26)) * k); g.add(tip);
+  for (const sx of [-1, 1]) {
+    const ear = box(0.06 * k, (cat ? 0.1 : 0.09) * k, 0.04 * k, cat ? c : d);
+    ear.position.set(sx * W * 0.32 * k, (leg + H * 1.55) * k, (L / 2 + 0.03) * k); if (cat) ear.rotation.z = sx * 0.2; g.add(ear);
+  }
+  const legs: THREE.Object3D[] = [];
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    const pivot = new THREE.Group(); pivot.position.set(sx * W * 0.32 * k, leg * k, sz * L * 0.38 * k);
+    const m = box(0.06 * k, leg * k, 0.06 * k, d); m.position.y = -leg * k / 2; pivot.add(m); g.add(pivot); legs.push(pivot);
+  }
+  const tail = new THREE.Group(); tail.position.set(0, (leg + H * 0.8) * k, -L / 2 * k);
+  const tm = box(0.045 * k, 0.045 * k, (cat ? 0.32 : 0.2) * k, c); tm.position.z = -(cat ? 0.16 : 0.1) * k; tail.add(tm);
+  tail.rotation.x = cat ? -0.9 : -0.6; g.add(tail);
+  g.userData.legs = legs; g.userData.petTail = tail;
+  return g;
+}
+
 export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const g = new THREE.Group();
   const suitC = visitorTint ? new THREE.Color().setHSL(visitorTint, 0.3, 0.34).getHex() : look.suit;
@@ -2133,6 +2160,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // the imported hero model reads as a hunched monster through the ASCII pass; the hero uses the same slender
         // hand-built body as everyone else until a proper model is made
         if (USE_HERO_MODEL && isPlayer && role === "boy") attachAvatar(r);
+        const pk = parsePetKind(role);
+        if (pk) {
+          // a pet keeps a hidden body (so every person system still has its rig) and shows the animal instead
+          const rg = r.group;
+          rg.traverse((o) => { if (o !== rg) o.visible = false; });
+          const pm = petModel(pk.species, pk.color, pk.size);
+          pm.traverse((o) => { o.visible = true; });
+          r.group.add(pm); r.group.userData.pet = pm;
+        }
         if (role === "collector") {
           // the Banco Ombra notepad: always in hand, and it doubles as a weapon
           const pad = new THREE.Group();
@@ -2172,6 +2208,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number; g?: number }>, prev: new Map<string, string>(), warped: new Map<string, { x: number; z: number; at: number }>() };
     const SPARK_MAT = mat(0xffd34a, 0xffe58a, 5), STATIC_CYAN = mat(0xa8ecff, 0xd8f8ff, 7), STATIC_MAG = mat(0xffe39a, 0xfff2c8, 7);
     const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string) => {
+      const pet = r.group.userData.pet as THREE.Group | undefined;
+      if (pet) {
+        // a trot while it moves (legs in diagonal pairs), a wagging tail, and nothing of the person's walk
+        const moving = Math.hypot(r.target.x - r.group.position.x, r.target.z - r.group.position.z) > 0.03;
+        const tt = performance.now() / 1000;
+        (pet.userData.legs as THREE.Object3D[]).forEach((l, i) => { l.rotation.x = moving ? Math.sin(tt * 11 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.55 : 0; });
+        (pet.userData.petTail as THREE.Object3D).rotation.y = Math.sin(tt * (moving ? 9 : 4) + r.phase) * 0.6;
+        pet.position.y = moving ? Math.abs(Math.sin(tt * 11)) * 0.02 : 0;
+      }
       const tl = r.group.userData.tail as THREE.Object3D | undefined;
       if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;
       // each gait has its own stride (tiles per full two-step cycle) and swing: the legs move with the ground covered,

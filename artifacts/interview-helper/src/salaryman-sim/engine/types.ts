@@ -192,6 +192,8 @@ export type Entity = {
   stretchKind?: "stretch" | "neck";
   /** riding: the look of what they ride (data/vehicles.ts), e.g. the B1 crews' cargo trucks */
   ride?: string;
+  /** A pet (data/pets.ts): the renderer draws this animal instead of a person. */
+  petKind?: string;
   /** A resident's spot beside their bed (where they go to sleep). */
   bedSide?: { x: number; y: number };
   npcWaypoints?: Array<{ x: number; y: number }>;
