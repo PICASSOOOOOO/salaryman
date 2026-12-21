@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { suiteSlots, visitSuite, type HeldSuite } from "../data/shared-suites";
+import { suiteSlots, visitSuite, waitAtSuite, type HeldSuite } from "../data/shared-suites";
 import { AsciiFrame } from "./AsciiFrame";
 
 /**
@@ -7,7 +7,7 @@ import { AsciiFrame } from "./AsciiFrame";
  * card at their door, with their logo, what they do, a phone number and how they take visitors. Leave a message or
  * book a free half hour; both go to the holder's own notifications and calendar.
  */
-export function SuiteDoor({ suite, onClose, onDone }: { suite: HeldSuite; onClose: () => void; onDone: (msg: string, ok: boolean) => void }) {
+export function SuiteDoor({ suite, onClose, onDone, onIn }: { suite: HeldSuite; onClose: () => void; onDone: (msg: string, ok: boolean) => void; onIn: (line: string) => void }) {
   const amber = "#ffb347";
   const dark = { background: "#05060a", color: amber, border: "1px solid #6b5433" };
   const btn = "block w-full px-2 py-1.5 text-left text-[11px] tracking-[0.1em]";
@@ -16,6 +16,18 @@ export function SuiteDoor({ suite, onClose, onDone }: { suite: HeldSuite; onClos
   const [text, setText] = useState("");
   const [slots, setSlots] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deskLine, setDeskLine] = useState<string | null>(null);
+  // waiting at the door: the front desk handles it (user, Dec 22)
+  const wait = async () => {
+    setBusy(true); setDeskLine("THE FRONT DESK IS COMING TO THE DOOR…");
+    const r = await waitAtSuite(suite.slotId);
+    setBusy(false);
+    if (r.in) { onIn(r.by === "team" ? "FRONT DESK: YOU'RE ON THE TEAM · COME IN" : r.by === "appointment" ? "FRONT DESK: YOU'RE EXPECTED · COME IN" : "FRONT DESK: COME ON IN"); return; }
+    if (r.error) { setDeskLine(r.error.toUpperCase()); return; }
+    if (r.ringing) { setDeskLine(r.desk ? "FRONT DESK: ONE MOMENT, I'LL LET THEM KNOW YOU'RE HERE." : "THEY'VE BEEN TOLD YOU'RE AT THE DOOR · WAIT HERE"); return; }
+    setDeskLine(r.desk ? "FRONT DESK: THEY'RE OUT RIGHT NOW. I'LL TAKE A MESSAGE." : "NOBODY ANSWERS · LEAVE A MESSAGE");
+    setMode("message");
+  };
   useEffect(() => { if (mode === "book" && slots === null) void suiteSlots(suite.slotId).then((s) => setSlots(s ?? [])); }, [mode, slots, suite.slotId]);
   const send = async (kind: "message" | "appointment", at?: string) => {
     setBusy(true);
@@ -37,8 +49,10 @@ export function SuiteDoor({ suite, onClose, onDone }: { suite: HeldSuite; onClos
           </div>
           {card.about && <p className="text-[11px] leading-4 text-[#e8cfa0]">{card.about}</p>}
           {card.phone && <p className="text-[11px] text-[#e8cfa0]">PHONE · {card.phone} <span className="text-[#a8864f]">· FROM ANY PAYPHONE</span></p>}
+          {deskLine && <p data-testid="text-door-desk" className="text-[11px] text-[#7fe9ff]">{deskLine}</p>}
           {mode === "card" && (
             <>
+              <button type="button" disabled={busy} className={btn} style={dark} data-testid="button-door-wait" onClick={() => void wait()}>WAIT FOR THE FRONT DESK</button>
               <button type="button" className={btn} style={dark} data-testid="button-door-message" onClick={() => setMode("message")}>LEAVE A MESSAGE</button>
               {card.access !== "invite" && <button type="button" className={btn} style={dark} data-testid="button-door-book" onClick={() => setMode("book")}>BOOK A VISIT</button>}
             </>

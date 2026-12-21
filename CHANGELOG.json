@@ -5940,5 +5940,13 @@
     "changes": [
       "[BOTH] sim: beam in at your terminal with a transporter shimmer"
     ]
+  },
+  {
+    "version": "v75.2",
+    "date": "2026-12-21",
+    "commitHash": "12c3463ac64651b2de0d0eec4f104dc4a60cba3d",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

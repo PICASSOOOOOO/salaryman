@@ -3849,12 +3849,12 @@ function SalarymanSimWorld() {
     else if (e.type === "ring") {
       sfx.knock();
       setRingAt({ slot: e.slot, door: e.door, from: e.from, name: e.name });
-      flash(`DING · ${e.name} IS AT THE OFFICE DOOR`);
+      flash(e.door === "front" ? `FRONT DESK · ${e.name} IS WAITING AT YOUR DOOR` : `DING · ${e.name} IS AT THE OFFICE DOOR`);
     }
     else if (e.type === "letin") {
       const me = worldRef.current?.entities.get(PLAYER_ID);
       if (!e.ok) { sfx.deny(); flash(`${e.name}: NOT NOW · BUSY`); return; }
-      const k = `pass:fog:${e.slot}:${e.door}`;
+      const k = e.door === "front" ? `card:${suiteKey(e.slot)}` : `pass:fog:${e.slot}:${e.door}`;
       letInKeys.current.add(k);
       window.setTimeout(() => letInKeys.current.delete(k), 10 * 60_000);
       if (me && !me.keys?.includes(k)) me.keys = [...(me.keys ?? []), k];
@@ -6519,7 +6519,7 @@ function SalarymanSimWorld() {
         onVisit={(slotId) => { const h = othersHeld.get(slotId) ?? [...othersHeld.values()].find((x) => x.slotId === slotId); if (h) { setOfficeOpen(false); setDoorSuite(h); sfx.click(); } }}
         onClose={() => setOfficeOpen(false)} />}
       {deskOpen && <SecretaryDesk who={((hires.find((h) => h.role === "RECEPTIONIST" && hireOnShift(h, new Date().getHours())) ?? hires.find((h) => h.role === "RECEPTIONIST"))?.name ?? "YOUR SECRETARY").toUpperCase()} prime={!!access.prime} tasks={deskTasks} suites={[...othersHeld.values()].map((h) => ({ slotId: h.slotId, name: (h.name ?? "A BUSINESS").toUpperCase() }))} onAdd={addDeskTask} onClose={() => setDeskOpen(false)} />}
-      {doorSuite && <SuiteDoor suite={doorSuite} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
+      {doorSuite && <SuiteDoor suite={doorSuite} onIn={(line) => { const slot = doorSuite.slotId; setDoorSuite(null); sfx.door(); flash(line); const me = worldRef.current?.entities.get(PLAYER_ID); const k = `card:${suiteKey(slot)}`; if (me && !me.keys?.includes(k)) { me.keys = [...(me.keys ?? []), k]; window.setTimeout(() => { const m = worldRef.current?.entities.get(PLAYER_ID); if (m) m.keys = (m.keys ?? []).filter((x) => x !== k); }, 10 * 60_000); } }} onClose={() => setDoorSuite(null)} onDone={(m, ok) => { if (ok) { sfx.coin(); setDoorSuite(null); } else sfx.deny(); flash(m); }} />}
       {/* build progress on the HUD (user, Dec 18: "progress bar outside of suite settings necessary") */}
       {!suiteOpen && ((planJob && lease && planJob.slotId === lease.slotId) || buildJobsRef.current.length > 0) && (() => {
         const total = planJob ? planJob.pieces.length : 0;
@@ -6578,7 +6578,7 @@ function SalarymanSimWorld() {
       <SimBell openSignal={bellSignal} errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
       {ringAt && (
         <div data-testid="panel-ring" className="absolute left-1/2 top-24 z-50 -translate-x-1/2 px-4 py-3 font-mono text-[12px]" style={{ background: "#05060a", color: "#f2b84b", border: "1px solid #f2b84b", minWidth: 240 }}>
-          <div className="tracking-[0.2em]">DING · OFFICE DOOR</div>
+          <div className="tracking-[0.2em]">{ringAt.door === "front" ? "FRONT DESK · YOUR DOOR" : "DING · OFFICE DOOR"}</div>
           <div className="mt-1 text-[#e8d6b0]">{ringAt.name} WANTS TO COME IN</div>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {[true, false].map((ok) => (

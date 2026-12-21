@@ -554,6 +554,43 @@ router.post("/sim/world/suites/:slot/visit", async (req, res) => {
     res.json({ ok: true });
   } catch (err) { console.error("[sim-world] visit", err); res.status(500).json({ error: "Failed" }); }
 });
+// ── Waiting at a suite's front door; the front desk handles it (user, Dec 22: "if they are authorized they come in;
+// if not they can call, leave a message, chat or wait; the secretary will handle it") ────
+const WAITED = new Map<string, number>();
+router.post("/sim/world/suites/:slot/wait", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const slotId = String(req.params.slot);
+  if (!SLOT.test(slotId)) { res.status(400).json({ error: "bad suite" }); return; }
+  if (Date.now() - (WAITED.get(req.user.id) ?? 0) < 15_000) { res.status(429).json({ error: "The front desk is still on it" }); return; }
+  WAITED.set(req.user.id, Date.now());
+  try {
+    const row = await holderOf(req, slotId);
+    if (!row) { res.status(404).json({ error: "Nobody holds this suite" }); return; }
+    const me = await whoAmI(req.user.id);
+    let layout: Array<{ type: string; occ?: string }> = [];
+    try { layout = JSON.parse(row.layout ?? "[]"); } catch { layout = []; }
+    // authorized: the holder, anyone in the suite's company, anyone given an office in it
+    const team = row.ownerUserId === req.user.id || (row.orgId !== null && (await rankIn(row.orgId, req.user.id)) !== null) || layout.some((p) => p.occ === req.user.id);
+    if (team) { res.json({ in: true, by: "team" }); return; }
+    const card = parseCard(row.card);
+    const desk = layout.some((p) => /^desk/.test(p.type));
+    // a visit booked at this door, starting within the half hour, is let in by the desk
+    const now = Date.now();
+    const booked = await db.select({ id: appointmentsTable.id }).from(appointmentsTable).where(and(eq(appointmentsTable.userId, row.ownerUserId), eq(appointmentsTable.title, `Visit from ${me.name}`), lt(appointmentsTable.startAt, new Date(now + 15 * 60_000)), gt(appointmentsTable.endAt, new Date(now - 30 * 60_000)))).limit(1);
+    if (desk && booked.length) { res.json({ in: true, by: "appointment" }); return; }
+    if (desk && (card?.access ?? "open") === "open") { res.json({ in: true, by: "desk" }); return; }
+    // otherwise the desk tells the holder if they are on the floor, and takes a message if not
+    const floor = slotId.slice(0, 2);
+    const holder = PRESENCE.get(`${me.city}:${floor}`)?.get(row.ownerUserId);
+    if (holder && Date.now() - holder.at <= STALE_MS) {
+      sendTo(me.city, new Set([row.ownerUserId]), { type: "ring", slot: slotId, door: "front", from: `p${hashId(req.user.id)}`, name: me.name });
+      res.json({ in: false, ringing: true, desk });
+      return;
+    }
+    await db.insert(notificationsTable).values({ userId: row.ownerUserId, type: "suite_message", title: `${me.name} waited at your door`, body: `${desk ? "Your front desk told them you were out" : "Nobody answered"} (${row.name ?? "your suite"} · SUITE ${slotId})`, link: "/workspace" });
+    res.json({ in: false, ringing: false, desk });
+  } catch (err) { console.error("[sim-world] wait", err); res.status(500).json({ error: "Failed" }); }
+});
 // ── Private offices: the bell, letting someone in, and the fog from inside ────
 // (user, Dec 21: "each private office is like the front door of the plot; if you're not authorized you ring the bell;
 // even a guest in the office can toggle the privacy; same rank or not, they follow that office's rules")
@@ -567,7 +604,7 @@ async function officeDoor(req: { user: { id: string }; params: Record<string, st
   if (!row) return null;
   let layout: Array<{ id: string; type: string; x: number; y: number; priv?: boolean; occ?: string; occName?: string; plate?: string }> = [];
   try { layout = JSON.parse(row.layout ?? "[]"); } catch { layout = []; }
-  const door = layout.find((p) => p.id === doorId && (p.type === "door" || p.type === "doorv"));
+  const door = doorId === "front" ? { id: "front", type: "door", x: -9999, y: -9999 } as (typeof layout)[number] : layout.find((p) => p.id === doorId && (p.type === "door" || p.type === "doorv"));
   if (!door) return null;
   const floor = slotId.slice(0, 2);
   const here = PRESENCE.get(`${me.city}:${floor}`)?.get(req.user.id);

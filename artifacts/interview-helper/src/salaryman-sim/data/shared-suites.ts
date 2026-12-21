@@ -68,6 +68,17 @@ export async function visitSuite(slotId: string, kind: "message" | "appointment"
     return { ok: false, error: j.error ?? "The desk couldn't take it" };
   } catch { return { ok: false, error: "No connection" }; }
 }
+/** Waiting at a suite's front door (user, Dec 22): the front desk lets the team, booked visitors and (for an open
+ *  suite) anyone in; otherwise it tells the holder if they are on the floor, or takes a message. */
+export type WaitAnswer = { in: boolean; by?: "team" | "appointment" | "desk"; ringing?: boolean; desk?: boolean; error?: string };
+export async function waitAtSuite(slotId: string): Promise<WaitAnswer> {
+  try {
+    const r = await fetch(`${base()}api/sim/world/suites/${slotId}/wait`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const j = (await r.json().catch(() => ({}))) as WaitAnswer;
+    return r.ok ? j : { in: false, error: j.error ?? "Nobody came to the door" };
+  } catch { return { in: false, error: "No connection" }; }
+}
+
 /** Private offices (user, Dec 21): ring a fogged office's bell, answer it from inside, or set the fog of the room you stand in. */
 export async function officeCall(slotId: string, step: "ring" | "letin" | "fog" | "assign", body: Record<string, unknown>): Promise<{ ok: boolean; error?: string; heard?: number }> {
   try {
