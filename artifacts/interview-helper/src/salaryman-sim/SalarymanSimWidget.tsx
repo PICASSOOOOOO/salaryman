@@ -2247,7 +2247,7 @@ function SalarymanSimWorld() {
               }
               // F opens the tuner (stations, and your tapes and CDs if this set takes them); the power switch is inside
               setRadioOn(true);
-              setPanel({ type: "radio", title: target.sprite.startsWith("radio-stereo") ? "STEREO SYSTEM" : target.sprite === "crt-tv" ? "CRT TV" : "RADIO" });
+              setPanel({ type: "radio", title: target.sprite.startsWith("radio-stereo") ? "STEREO SYSTEM" : target.sprite.startsWith("crt-tv") ? "CRT TV" : "RADIO" });
             } else if (target?.interaction === "stairs") {
               setPanel({ type: "stairs", title: "STAIRWELL" });
             } else if (target?.interaction === "lift" && target.kind === "service_elevator") {

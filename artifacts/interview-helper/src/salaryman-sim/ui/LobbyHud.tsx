@@ -1,3 +1,4 @@
+import { TvScreen } from "./TvScreen";
 import { RIDE_LINES, onSale, quarterLabel, quarterOf } from "../data/releases";
 import { BASEMENT_PLAN } from "../data/basements";
 import type { DialogueReply } from "../data/dialogues";
@@ -233,8 +234,12 @@ function RadioPanel({ on: radioOn, onToggle, title, tuning, startedAt, owned, on
   const on = broadcastAt(now);
   const playingAlbum = tuning?.kind === "album" ? albumById(tuning.albumId) : undefined;
   const row = "flex w-full items-center gap-2 px-2 py-1.5 text-left text-[11px]";
+  const [watching, setWatching] = useState(false);
+  const isTv = DEVICE_BY_TITLE[title] === "tv";
   return (
     <div className="space-y-1.5" data-testid="panel-radio">
+      {isTv && <button type="button" data-testid="button-tv-watch" onClick={() => setWatching(true)} className="min-h-10 w-full border border-[#5ae8ff] bg-black px-3 font-mono text-xs tracking-[0.25em] text-[#5ae8ff]">▶ WATCH SPELUNKR</button>}
+      {watching && <TvScreen onClose={() => setWatching(false)} />}
       <p className="text-[10px] tracking-[0.2em] text-[#a8864f]">{dev.name} · {[dev.stations && "STATIONS", dev.tape && "TAPES", dev.cd && "CDS"].filter(Boolean).join(" · ")} · SOUND {Math.round(dev.quality * 10)}/10</p>
       {tuning && radioOn && <p className="text-xs text-[#5ae8ff]" data-testid="text-now-playing">♪ {tuningLabel(tuning)}{playingAlbum && startedAt ? ` · “${trackAt(playingAlbum, startedAt, now)}”` : ""}</p>}
       <button type="button" data-testid="button-radio-toggle" onClick={onToggle} className="min-h-10 w-full border border-[#ffb347] bg-black px-3 font-mono text-xs tracking-[0.25em] text-[#ffb347]">{radioOn ? "ON · TURN OFF" : "OFF · TURN ON"}</button>
