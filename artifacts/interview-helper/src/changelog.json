@@ -6024,5 +6024,17 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v76.2",
+    "date": "2026-12-21",
+    "commitHash": "58fb5bf3aff981a4b114ea5824918b8e585662cf",
+    "changes": [
+      "Notes: HUSTLE covers all three",
+      "Notes: HUSTLE at scale; Unreal waits for the reinstall",
+      "Notes: Unreal dev PC is an RTX 5080",
+      "Notes: Steam build moves to Unreal Engine 5; SpriteCast set aside",
+      "Notes: no Unreal; SpriteCast set up"
+    ]
   }
 ]

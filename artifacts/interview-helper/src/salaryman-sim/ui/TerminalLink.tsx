@@ -8,7 +8,7 @@ const dim = "#6b5433";
 
 export type Status = {
   /** ƒ taken in by source (EARNED, HOUSE, DEV TOKENS), for the real-money lines */
-  ledger?: { earned: number; house: number; devTokens: number; bonus?: number };
+  ledger?: { earned: number; house: number; devTokens: number; bonus?: number; hustle?: number };
   stamina: number; // quarter hearts
   cash: number;
   bank: number;
@@ -132,8 +132,9 @@ export function StatusBoard({ s, compact }: { s: Status; compact?: boolean }) {
       {!compact && (
         <Group title="REAL MONEY · ƒ1,000 = $1">
           <Row testId="status-plan-bonus" label="PLAN BONUS · IN-GAME ONLY" value={<>ƒ{fmtFiat(s.ledger?.bonus ?? 0)}</>} />
+          <Row testId="status-hustle" label="HUSTLE · IN-GAME ONLY" value={<>ƒ{fmtFiat(s.ledger?.hustle ?? 0)}</>} />
           <Row testId="status-dev-in" label="DEV TOKENS IN" value={<>ƒ{fmtFiat(s.ledger?.devTokens ?? 0)} <span style={{ color: "#7ee2a0" }}>{usd(s.ledger?.devTokens ?? 0)}</span></>} />
-          <Row testId="status-withdrawable" label="WITHDRAWABLE" value={(() => { const w = withdrawable({ earned: 0, house: 0, bonus: 0, ...(s.ledger ?? {}), devTokens: s.ledger?.devTokens ?? 0 }, Math.max(0, s.cash + s.bank)); return <>ƒ{fmtFiat(w)} <span style={{ color: "#7ee2a0" }}>{usd(w)}</span></>; })()} />
+          <Row testId="status-withdrawable" label="WITHDRAWABLE" value={(() => { const w = withdrawable({ earned: 0, house: 0, bonus: 0, hustle: 0, ...(s.ledger ?? {}), devTokens: s.ledger?.devTokens ?? 0 }, Math.max(0, s.cash + s.bank)); return <>ƒ{fmtFiat(w)} <span style={{ color: "#7ee2a0" }}>{usd(w)}</span></>; })()} />
           <Row testId="status-cashout" label="CASH-OUT" value={CASH_OUT_OPEN ? "THROUGH YOUR EMPLOYER" : "NOT OPEN YET"} tone="#8a7350" />
           <div className="pt-1 text-[9px] leading-4" style={{ color: "#7a6646" }}>ONLY ƒ YOU EARNED WORKING FOR A REAL ORG CAN LEAVE AS REAL MONEY, PAID BY THAT ORG THROUGH ITS OWN PAYROLL (1099 OR LOCAL FORMS). GRANTS AND HOUSE ƒ STAY IN THE GAME.</div>
         </Group>

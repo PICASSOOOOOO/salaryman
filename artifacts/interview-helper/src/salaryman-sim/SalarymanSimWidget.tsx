@@ -77,6 +77,8 @@ import { addDeed, deedDisp, deedLine, loadDeeds, markDead, newlyHeard } from "./
 import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
 import { careAt, crewOpenings } from "./data/upkeep";
+import { HustlePanel } from "./ui/HustlePanel";
+import { loadHustle, modelById, newAgent, REAL_TASK_COOLDOWN_MS, runRealTask, sandboxesFor, saveHustle, settle, type HustleAgent } from "./data/hustle";
 import { bringDevTokens, claimPlanBonus, devTokens, moneyReport, type MoneyReport, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
 import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
 import { ATM_FEE, LOAN_FEE, dayOf, pabloBooks } from "./data/pablo-corp";
@@ -5688,6 +5690,44 @@ function SalarymanSimWorld() {
   const [deskOpen, setDeskOpen] = useState(false);
   // MY OFFICE: the owner's office app; phones in the SIMPLE view open straight into it (user, Dec 21)
   const [officeOpen, setOfficeOpen] = useState(false);
+  // HUSTLE: the player's AI agents, run from a terminal (user, Dec 22; data/hustle.ts). The last terminal used sets the sandboxes
+  const [hustleOpen, setHustleOpen] = useState(false);
+  const [hustle, setHustle] = useState<HustleAgent[]>(() => loadHustle());
+  const hustleRef = useRef(hustle); hustleRef.current = hustle;
+  const [hustleSlots, setHustleSlots] = useState(() => { try { return Math.max(0, Math.min(24, Number(localStorage.getItem("salaryman.sim.hustleSlots")) || 0)); } catch { return 0; } });
+  const [hustleBusy, setHustleBusy] = useState<string | null>(null);
+  const hustleSet = useCallback((l: HustleAgent[]) => { hustleRef.current = l; setHustle(l); saveHustle(l); }, []);
+  useEffect(() => {
+    const pay = () => {
+      const r = settle(hustleRef.current, Date.now(), hustleSlots, macro(Date.now()).priceIndex);
+      if (r.agents === hustleRef.current) return;
+      hustleSet(r.agents);
+      if (r.net === 0) return;
+      setBankFiat((v) => Math.max(0, v + r.net));
+      if (r.net > 0) tagFiat("hustle", r.net);
+      flash(`HUSTLE · ${r.net > 0 ? "+" : "-"}ƒ${Math.abs(r.net).toLocaleString()} FROM YOUR AGENTS`);
+    };
+    const first = window.setTimeout(pay, 8000), t = window.setInterval(pay, 60_000);
+    return () => { window.clearTimeout(first); window.clearInterval(t); };
+  }, [hustleSlots, hustleSet, flash, tagFiat]);
+  const hustleHire = (model: string, business: string, real: boolean): boolean => {
+    if (hustleRef.current.length >= hustleSlots) { sfx.deny(); return false; }
+    const price = atCost(modelById(model).hire), m = moneyRef.current;
+    if (Math.max(0, m.cash) + Math.max(0, m.bank) < price) { sfx.deny(); flash(`YOU NEED ƒ${price.toLocaleString()} TO START ONE`); return false; } // never on debt
+    if (!spend(price)) { sfx.deny(); return false; }
+    hustleSet([...hustleRef.current, newAgent(model, business, real, Date.now())]);
+    sfx.coin(); flash(`${business.toUpperCase()} IS RUNNING`);
+    return true;
+  };
+  const hustleTask = async (id: string, task: string) => {
+    const a = hustleRef.current.find((x) => x.id === id);
+    if (!a || hustleBusy || !access.prime) return;
+    if (a.report && Date.now() - a.report.at < REAL_TASK_COOLDOWN_MS) { sfx.deny(); flash("THAT AGENT JUST REPORTED · GIVE IT TEN MINUTES"); return; }
+    setHustleBusy(id); sfx.click();
+    const r = await runRealTask(a, task);
+    hustleSet(hustleRef.current.map((x) => (x.id === id ? { ...x, report: { at: Date.now(), task, ...r } } : x)));
+    setHustleBusy(null); flash(`${a.business.toUpperCase()} · ${r.ok ? "REPORT IS IN" : "COULDN'T FINISH"}`);
+  };
   // an employee's office is their company's suite (user, Dec 21: "employees, org members, can use it as well")
   const companyOffice = (): string | null => { const org = employment?.orgId; if (!org) return null; for (const [slot, c] of companyHeld) if (c.orgId === org) return slot; return null; };
   // owner, staff or guest: how other players see you in the phone view (user, Dec 21: owner a star, staff shapes, guests special characters)
@@ -5921,7 +5961,7 @@ function SalarymanSimWorld() {
   const offShiftToldRef = useRef(-1);
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
-  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || contactOpen || !!battle || !!lift;
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || contactOpen || !!battle || !!lift;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
@@ -6885,6 +6925,7 @@ function SalarymanSimWorld() {
           else if (site.shop) setPanel({ type: "shop", title: `${site.address} · DELIVERED`, shop: site.shop, online: true });
         }}
         onOpen={(a: TermApp) => {
+          if (a === "hustle") { const n = sandboxesFor(term.price); setHustleSlots(n); try { localStorage.setItem("salaryman.sim.hustleSlots", String(n)); } catch { /* private mode */ } setHustleOpen(true); }
           setTerm(null);
           if (a === "case" || a === "body") { setSuitcaseTab(a); setSuitcaseOpen(true); }
           else if (a === "map") setTowerMap(true);
@@ -6896,6 +6937,7 @@ function SalarymanSimWorld() {
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
       {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} suites={[...companyHeld].map(([slotId, c]) => ({ slotId, ...c }))} activeSlot={lease?.company ? lease.slotId : undefined} onWorkFrom={(sl) => { setCompanyOpen(false); workFromCompany(sl); }} onGiveUp={(sl, o) => void giveUpCompany(sl, o)} onBackToOwn={() => { setCompanyOpen(false); backToOwn(); }} />}
+      {hustleOpen && <HustlePanel agents={hustle} slots={hustleSlots} orgs={[...new Set(employments.map((e) => e.orgName).filter((n): n is string => !!n))]} prime={!!access.prime} priceIndex={macro(Date.now()).priceIndex} busy={hustleBusy} onHire={hustleHire} onPause={(id) => { sfx.click(); hustleSet(hustleRef.current.map((x) => (x.id === id ? { ...x, paused: !x.paused || undefined } : x))); }} onLetGo={(id) => { sfx.click(); hustleSet(hustleRef.current.filter((x) => x.id !== id)); }} onTask={(id, t) => { void hustleTask(id, t); }} onClose={() => setHustleOpen(false)} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
       {contactOpen && <ContactPanel ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
       {lift && (() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); const st = statsRef.current; const clean = 1 - Math.max(0.05, noticeOdds(st.stealth ?? 0, st.hands ?? 0) - (lift.distracted ? 0.2 : 0)); const wit = w && me ? [...w.entities.values()].filter((e) => e.id !== lift.id && e.id !== PLAYER_ID && (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) <= WITNESS_SIGHT).length : 0; return <LiftPanel name={lift.name} cleanPct={Math.round(clean * 100)} witnesses={wit} distracted={lift.distracted} log={lift.log} onMove={liftMove} />; })()}

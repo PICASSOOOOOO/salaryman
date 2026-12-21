@@ -6,24 +6,25 @@
  * - HOUSE: ƒ the house hands out (staff grants, the owner's Pablo Corp profit): "ours".
  * - DEV TOKENS: real money (bought as dev tokens in the app's fiat menu, then brought into the tower).
  * - BONUS: what the player paid for salaryman plans, credited monthly (user, Dec 19). In-game only, never cashable.
+ * - HUSTLE: what the player's AI agents make (user, Dec 22). In-game only, never cashable.
  */
 export const LEDGER_KEY = "salaryman.sim.fiatLedger";
-export type FiatSource = "earned" | "house" | "devTokens" | "bonus";
+export type FiatSource = "earned" | "house" | "devTokens" | "bonus" | "hustle";
 export type FiatLedger = Record<FiatSource, number>;
-export const EMPTY_LEDGER: FiatLedger = { earned: 0, house: 0, devTokens: 0, bonus: 0 };
+export const EMPTY_LEDGER: FiatLedger = { earned: 0, house: 0, devTokens: 0, bonus: 0, hustle: 0 };
 export function loadLedger(): FiatLedger {
   try {
     const o = JSON.parse(localStorage.getItem(LEDGER_KEY) ?? "{}") as Partial<FiatLedger>;
     const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
-    return { earned: n(o.earned), house: n(o.house), devTokens: n(o.devTokens), bonus: n(o.bonus) };
+    return { earned: n(o.earned), house: n(o.house), devTokens: n(o.devTokens), bonus: n(o.bonus), hustle: n(o.hustle) };
   } catch { return { ...EMPTY_LEDGER }; }
 }
 export function saveLedger(l: FiatLedger): void { try { localStorage.setItem(LEDGER_KEY, JSON.stringify(l)); } catch { /* private mode */ } }
 export const record = (l: FiatLedger, source: FiatSource, amount: number): FiatLedger => (amount > 0 ? { ...l, [source]: l[source] + amount } : l);
 /** Share of everything taken in that came from each source, 0-1. */
 export function shares(l: FiatLedger): FiatLedger {
-  const total = l.earned + l.house + l.devTokens + l.bonus;
-  return total > 0 ? { earned: l.earned / total, house: l.house / total, devTokens: l.devTokens / total, bonus: l.bonus / total } : { ...EMPTY_LEDGER };
+  const total = l.earned + l.house + l.devTokens + l.bonus + l.hustle;
+  return total > 0 ? { earned: l.earned / total, house: l.house / total, devTokens: l.devTokens / total, bonus: l.bonus / total, hustle: l.hustle / total } : { ...EMPTY_LEDGER };
 }
 
 /** Dev tokens: real money bought in the app, brought into the tower (server-checked). */
