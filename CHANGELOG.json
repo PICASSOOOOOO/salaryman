@@ -5892,5 +5892,13 @@
     "changes": [
       "docs: who each sim version is for"
     ]
+  },
+  {
+    "version": "v74.6",
+    "date": "2026-12-21",
+    "commitHash": "6f04a9ce895050beee86621b2e8ee78af63b5d63",
+    "changes": [
+      "[SIMPLE] sim: MY OFFICE monitor for owners and supervisors"
+    ]
   }
 ]

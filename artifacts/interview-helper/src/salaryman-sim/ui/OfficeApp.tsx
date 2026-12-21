@@ -66,13 +66,13 @@ export function OfficeApp(props: {
     <div data-testid="panel-office-app" className="absolute inset-x-2 top-14 z-50 overflow-y-auto p-3 font-mono" style={{ ...box, maxHeight: "calc(100dvh - 140px)" }}>
       <div className="mb-2 flex items-center justify-between">
         <div>
-          <div className="text-[13px] tracking-[0.25em] text-[#ffd28a]">MY OFFICE</div>
+          <div className="text-[13px] tracking-[0.25em] text-[#ffd28a]">MONITOR</div>
           <div className="text-[10px] tracking-[0.18em] text-[#a8864f]">{props.title}{props.where ? ` · ${props.where}` : ""}</div>
         </div>
         <button type="button" data-testid="button-office-close" onClick={props.onClose} className="rounded-lg px-3 py-1.5 text-[11px] text-[#ffb347]" style={dark}>✕</button>
       </div>
 
-      {(props.where || staff.length > 0) && <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">MONITOR · YOUR STAFF{staff.length ? ` · ${onCount}/${staff.length} ON` : ""}</div>}
+      {(props.where || staff.length > 0) && <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR STAFF{staff.length ? ` · ${onCount}/${staff.length} ON` : ""}</div>}
       {props.where && staff.length === 0 && <div className="text-[11px] text-[#7d6a4a]">NOBODY HIRED YET</div>}
       {staff.map((h) => {
         const s = status(h);
@@ -86,7 +86,7 @@ export function OfficeApp(props: {
 
       {props.orgId && (
         <>
-          <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">{live?.monitor ? "MONITOR · YOUR TEAM" : "YOUR TEAM"}{live ? ` · ${inTower} IN THE TOWER` : ""}</div>
+          <div className="mb-1 mt-3 text-[10px] tracking-[0.3em] text-[#a8864f]">YOUR TEAM{live ? ` · ${inTower} IN THE TOWER` : ""}</div>
           {denied && <div className="text-[11px] text-[#7d6a4a]">NOT IN THIS COMPANY</div>}
           {!denied && !live && <div className="text-[11px] text-[#7d6a4a]">LOOKING…</div>}
           {live?.people.map((p, i) => (
