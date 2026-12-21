@@ -1,4 +1,6 @@
 import { TvScreen } from "./TvScreen";
+import { ItemSprite, hasSprite } from "./ItemSprite";
+import { shapeOf } from "../data/item-shapes";
 import { RIDE_LINES, onSale, quarterLabel, quarterOf } from "../data/releases";
 import { BASEMENT_PLAN } from "../data/basements";
 import type { DialogueReply } from "../data/dialogues";
@@ -772,7 +774,7 @@ export function LobbyHud({
                 const left = it.service ? null : shelfCount?.(panel.shop, it.name, it.price) ?? null;
                 return (
                   <InlineAction key={it.name} testId={`button-buy-${it.name.toLowerCase().replace(/\W+/g, "-")}`} onClick={() => onBuyShopItem?.(panel.shop, it.name)} disabled={left === 0}>
-                    {it.name} · ƒ{Math.max(1, Math.round(it.price * (priceFactor ?? 1))).toLocaleString()} · {it.note}{left === null ? "" : left === 0 ? " · SOLD OUT" : ` · ${left} LEFT`}
+                    {hasSprite(shapeOf(it.name).sprite) && <span className="mr-1.5 inline-block align-middle"><ItemSprite sprite={shapeOf(it.name).sprite} width={22} height={18} /></span>}{it.name} · ƒ{Math.max(1, Math.round(it.price * (priceFactor ?? 1))).toLocaleString()} · {it.note}{left === null ? "" : left === 0 ? " · SOLD OUT" : ` · ${left} LEFT`}
                   </InlineAction>
                 );
               })}

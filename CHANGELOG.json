@@ -5976,5 +5976,13 @@
       "notes: lawyers or guns is one rival system",
       "notes: court is SHADOW COURT"
     ]
+  },
+  {
+    "version": "v75.6",
+    "date": "2026-12-21",
+    "commitHash": "1d29184ab0d11f7c747e21aa122ec2966c2819d0",
+    "changes": [
+      "[BOTH] SUITCASE packing board with item footprints and pixel-art item sprites"
+    ]
   }
 ]
