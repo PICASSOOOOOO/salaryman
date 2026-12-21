@@ -116,7 +116,7 @@ import { CAMP_SPOTS, FIRE_REACH, FIRE_WARMTH, REFUGEE_LINES, campCount, floorCam
 import { loadWarehouse, saveWarehouse, shipIn, stored, takeOut, type Warehouse } from "./data/warehouse";
 import { jobById, wageDue, type ActiveJob } from "./data/jobs";
 import { PassedOut } from "./ui/PassedOut";
-import { OfficeBreak, CommuteBanner } from "./ui/OfficeBreak";
+import { OfficeBreak, CommuteBanner, LeaveOffice, SignedOff } from "./ui/OfficeBreak";
 import { FpsMeter } from "./ui/FpsMeter";
 import "./data/keymap";
 import { CustomizeBar } from "./ui/CustomizeBar";
@@ -5442,6 +5442,27 @@ function SalarymanSimWorld() {
   // has been bought, the plot"): until the suites are loaded we wait; with no suite of your own or your company's, a gate
   // set up = playing as a business (an org) or holding an office (user, Dec 21: "they don't have to rent or buy, but to access
   // the mobile version they need to be set up"; a new org registers in the phone the same way as on the desktop)
+  // calling it a day (user, Dec 22): on the phone the front door is locked from the outside; the way out is bed,
+  // the restroom or home, each of which saves and closes the widget. The terminal and SUITE SETTINGS offer it too.
+  const [leaveOpen, setLeaveOpen] = useState<string | null>(null);
+  const [signedOff, setSignedOff] = useState<string | null>(null);
+  const lastInRef = useRef(false);
+  const leaveNoteRef = useRef(0);
+  const callItADay = (kind: "bed" | "restroom") => {
+    sfx.click(); setLeaveOpen(null);
+    const me = worldRef.current?.entities.get(PLAYER_ID);
+    const bed = bedRef.current;
+    if (kind === "bed") staminaRef.current = maxRef.current;
+    else staminaRef.current = Math.min(maxRef.current, staminaRef.current + 4);
+    setStamina(staminaRef.current);
+    // the next time you open the game you wake where you went: your bed, or here after the restroom
+    if (kind === "bed" && bed) wakeInBedRef.current = true;
+    if (me) void sendPresence(floorIdRef.current, me.x, me.y, identity === "girl" ? "girl" : "boy", false, undefined, myRoleRef.current, true);
+    saveNow();
+    const home = !!bed && Number(bed.floorId) >= 11;
+    setSignedOff(kind === "restroom" ? "BACK SOON" : home ? "HOME FOR THE NIGHT" : "OFF TO BED");
+    void pushSave().finally(() => { window.setTimeout(() => { skipSaveRef.current = true; window.location.assign("/"); }, 1600); });
+  };
   const officeSlotRef = useRef<string | null>(null);
   officeSlotRef.current = lease?.slotId ?? companyOffice();
   const lockNoteRef = useRef(0);
@@ -5475,7 +5496,14 @@ function SalarymanSimWorld() {
       })();
       if (commuteRef.current !== null && Date.now() >= commuteRef.current) { commuteRef.current = null; setCommuteUntil(null); setCommuteFrom(""); }
       const away = floorIdRef.current !== sl.floorId || !insideRect(r, Math.round(me.x), Math.round(me.y));
+      const wasIn = lastInRef.current; lastInRef.current = !away;
       if (!away) return;
+      // walked out the front door: it is locked from the outside on the phone; back inside, and the way to call it a day
+      if (wasIn && floorIdRef.current === sl.floorId && commuteRef.current === null) {
+        me.x = inside.x; me.y = inside.y; me.npcPath = []; pathRef.current = []; lastInRef.current = true;
+        if (Date.now() - leaveNoteRef.current > 2500) { leaveNoteRef.current = Date.now(); sfx.deny(); setLeaveOpen("THE FRONT DOOR IS LOCKED FROM THE OUTSIDE"); }
+        return;
+      }
       // the phone is fixed to the office: you are put there at once, with a minute's "on your way" (user, Dec 22)
       if (Date.now() >= commuteGraceRef.current) {
         const from = floorIdRef.current === sl.floorId ? "DOWN THE HALL" : floorLabel(floorIdRef.current).toUpperCase();
@@ -6264,6 +6292,9 @@ function SalarymanSimWorld() {
       {SIMPLE_VIEW && commuteUntil && <CommuteBanner until={commuteUntil} from={commuteFrom} />}
       {officeBreak && officeBreak > Date.now() && <OfficeBreak until={officeBreak} total={PASS_OUT_LOCK_MS} onDone={() => { setOfficeBreak(null); flash("BREAK OVER · BACK TO WORK"); }}
         onMonitor={() => { sfx.click(); setOfficeOpen(true); }} onDesk={() => { sfx.click(); setDeskOpen(true); }} onComms={() => { sfx.click(); setContactOpen(true); }} />}
+      {leaveOpen && !signedOff && <LeaveOffice title={leaveOpen} bed={bedRef.current ? floorLabel(bedRef.current.floorId).toUpperCase() : null} home={!!bedRef.current && Number(bedRef.current.floorId) >= 11}
+        onBed={() => callItADay("bed")} onRestroom={() => callItADay("restroom")} onStay={() => { sfx.click(); setLeaveOpen(null); }} />}
+      {signedOff && <SignedOff line={signedOff} />}
       {lockUntil && lockUntil > Date.now() && <PassedOut lockUntil={lockUntil} onDone={() => { setLockUntil(null); setDeathCause(null); flash("BACK ON YOUR FEET"); }} />}
       {deathCause && lockUntil && lockUntil > Date.now() && (
         <div data-testid="text-death-cause" className="pointer-events-none absolute inset-x-0 top-[18%] z-[95] text-center font-mono tracking-[0.3em]" style={{ color: "#ff3b6b" }}>
@@ -6503,7 +6534,7 @@ function SalarymanSimWorld() {
           </div>
         );
       })()}
-      {suiteOpen && lease && <SuiteSettings companyBill={companyBill} onCompanyBill={(on) => { try { localStorage.setItem("salaryman.suite.billCompany", on ? "1" : "0"); } catch { /* full */ } setCompanyBill((c) => (c ? { ...c, on } : c)); sfx.click(); }} team={officeTeamList} onAssign={(door, pick) => { sfx.click(); void assignOffice(lease.slotId, door, pick).then((r) => { if (!r.ok) flash((r.error ?? "COULDN'T ASSIGN THE OFFICE").toUpperCase()); else { flash(pick ? `OFFICE GIVEN · ${(officeTeamList ?? []).find((t) => t.pick === pick)?.name ?? ""}` : "OFFICE IS NOBODY'S NOW"); void refreshSuites().then(() => setSuitesTick((n) => n + 1)); } }); }} parkCode={parkCode} onNewParkCode={() => { const c = newParkCode(); saveParkCode(c); setParkCode(c); sfx.click(); flash(`NEW GUEST CODE · ${c} · OLD GUEST PASSES STOP WORKING`); }} onPrivacy={(id, on) => { localFogAt.current = Date.now(); setBuilt((v) => v.map((p) => (p.id === id ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p))); sfx.click(); flash(on ? "ROOM FROSTED · NOBODY SEES IN" : "ROOM CLEAR"); }} officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
+      {suiteOpen && lease && <SuiteSettings onLeave={() => { sfx.click(); setSuiteOpen(false); setLeaveOpen("LEAVING THE OFFICE"); }} companyBill={companyBill} onCompanyBill={(on) => { try { localStorage.setItem("salaryman.suite.billCompany", on ? "1" : "0"); } catch { /* full */ } setCompanyBill((c) => (c ? { ...c, on } : c)); sfx.click(); }} team={officeTeamList} onAssign={(door, pick) => { sfx.click(); void assignOffice(lease.slotId, door, pick).then((r) => { if (!r.ok) flash((r.error ?? "COULDN'T ASSIGN THE OFFICE").toUpperCase()); else { flash(pick ? `OFFICE GIVEN · ${(officeTeamList ?? []).find((t) => t.pick === pick)?.name ?? ""}` : "OFFICE IS NOBODY'S NOW"); void refreshSuites().then(() => setSuitesTick((n) => n + 1)); } }); }} parkCode={parkCode} onNewParkCode={() => { const c = newParkCode(); saveParkCode(c); setParkCode(c); sfx.click(); flash(`NEW GUEST CODE · ${c} · OLD GUEST PASSES STOP WORKING`); }} onPrivacy={(id, on) => { localFogAt.current = Date.now(); setBuilt((v) => v.map((p) => (p.id === id ? (on ? { ...p, priv: true } : (({ priv: _p, ...rest }) => rest)(p)) : p))); sfx.click(); flash(on ? "ROOM FROSTED · NOBODY SEES IN" : "ROOM CLEAR"); }} officeLock={officeLock} onOfficeLock={(v) => { setOfficeLock(v); sfx.click(); flash(v === "none" ? "OFFICE DOORS · OPEN" : `OFFICE DOORS · ${({ pin: "PIN CODE", keycard: "KEYCARD", fingerprint: "FINGERPRINT", face: "FACE SCAN" } as const)[v]}`); }} slotId={lease.slotId} suiteLabel={`${lease.slotId}${lease.name ? ` · ${lease.name}` : ""}`} warehouse={warehouse} job={planJob} now={nowTick} businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))] as string[]} business={lease.name} logoImage={lease.logoImage}
         card={lease.card} onCard={(c) => setLease((l) => (l ? { ...l, card: c } : l))} templates={templates} built={built} onPlaceGear={placeGear} order={planOrder?.slotId === lease.slotId ? planOrder : null} onReturn={returnLayout} onBuild={startPlan}
         onPullTeam={async () => {
           // the team as the app's org records have it (user, Dec 18: "pulling records from the org settings in the app")
@@ -6595,6 +6626,7 @@ function SalarymanSimWorld() {
           else if (a === "prime") setDeskOpen(true);
           else if (a === "office") setOfficeOpen(true); // the phone's office app, on any terminal (user, Dec 21)
           else if (a === "comms") setContactOpen(true);
+          else if (a === "leave") { setTerm(null); setLeaveOpen("LEAVING THE OFFICE"); }
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
       {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} suites={[...companyHeld].map(([slotId, c]) => ({ slotId, ...c }))} activeSlot={lease?.company ? lease.slotId : undefined} onWorkFrom={(sl) => { setCompanyOpen(false); workFromCompany(sl); }} onGiveUp={(sl, o) => void giveUpCompany(sl, o)} onBackToOwn={() => { setCompanyOpen(false); backToOwn(); }} />}

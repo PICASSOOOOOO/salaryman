@@ -46,3 +46,33 @@ export function CommuteBanner({ until, from }: { until: number; from: string }) 
     </div>
   );
 }
+
+/** Leaving the office from the phone (user, Dec 22): the front door is locked from the outside, so the way out is to
+ *  call it a day: go to bed, use the restroom or go home. Each one saves and closes the widget. */
+export function LeaveOffice({ bed, home, onBed, onRestroom, onStay, title }: {
+  bed: string | null; home: boolean; onBed: () => void; onRestroom: () => void; onStay: () => void; title: string;
+}) {
+  const btn = "w-full rounded border px-2 py-2 text-left text-[11px] tracking-[0.15em]";
+  const st = { background: "#000", borderColor: amber, color: amber };
+  return (
+    <div data-testid="panel-leave-office" className="absolute inset-x-2 bottom-3 z-40 mx-auto max-w-sm rounded-xl p-3 font-mono" style={{ background: "#050505", border: `1px solid ${amber}`, color: amber }}>
+      <p className="text-center text-[11px] tracking-[0.3em]" style={{ color: cyan }}>{title}</p>
+      <p className="mb-2 mt-1 text-center text-[11px]">CALL IT A DAY. IT SAVES AND CLOSES.</p>
+      <div className="space-y-2">
+        {bed && <button data-testid="button-leave-bed" className={btn} style={st} onClick={onBed}>{home ? "GO HOME" : "GO TO BED"} · {bed} · FULL HEARTS</button>}
+        <button data-testid="button-leave-restroom" className={btn} style={st} onClick={onRestroom}>USE THE RESTROOM · +1 HEART</button>
+        <button data-testid="button-leave-stay" className={btn} style={{ ...st, borderColor: "#5a4020", color: "#a8864f" }} onClick={onStay}>STAY AND WORK</button>
+      </div>
+    </div>
+  );
+}
+
+/** The last screen before the widget closes. */
+export function SignedOff({ line }: { line: string }) {
+  return (
+    <div data-testid="panel-signed-off" className="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-2 bg-black font-mono" style={{ color: amber }}>
+      <p className="text-[11px] tracking-[0.3em]" style={{ color: cyan }}>SAVED</p>
+      <p className="text-sm tracking-[0.25em]">{line}</p>
+    </div>
+  );
+}

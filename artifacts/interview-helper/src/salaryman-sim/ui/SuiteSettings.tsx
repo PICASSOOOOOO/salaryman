@@ -9,7 +9,8 @@ import { catalogItem } from "../data/build";
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ companyBill, onCompanyBill, team, onAssign, parkCode, onNewParkCode, onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onClose }: {
+export function SuiteSettings({ companyBill, onCompanyBill, team, onAssign, parkCode, onNewParkCode, onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onLeave, onClose }: {
+  /** save and quit from the office: bed, restroom or home (user, Dec 22) */ onLeave?: () => void;
   /** frost a room behind one of your doors, or clear it */ onPrivacy?: (doorId: string, on: boolean) => void;
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
   businesses: string[]; business?: string; logoImage?: string; templates: SuiteTemplate[];
@@ -34,6 +35,7 @@ export function SuiteSettings({ companyBill, onCompanyBill, team, onAssign, park
       <AsciiFrame title={`⚙ SUITE ${suiteLabel}`} onClose={onClose}>
         <div className="max-h-[min(70vh,calc(100dvh-290px))] space-y-1 overflow-y-auto font-mono text-[#ffb347]">
           <p className="text-[10px] text-[#a8864f]">PRIVATE · ONLY YOU, ONLY FROM INSIDE</p>
+          {onLeave && <button data-testid="button-suite-leave" className="w-full rounded border border-[#ffb347] bg-black px-2 py-2 text-left text-[11px] tracking-[0.15em] text-[#ffb347]" onClick={onLeave}>CALL IT A DAY · BED, RESTROOM OR HOME · SAVE &amp; EXIT</button>}
 
           <div className={head}>FLOOR PLAN</div>
           {companyBill && onCompanyBill && (
