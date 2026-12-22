@@ -6118,5 +6118,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v77.3",
+    "date": "2026-12-22",
+    "commitHash": "39ddc854051345035133df36f55d01520e23205a",
+    "changes": [
+      "A slow gliding camera in fights and conversations, weapons sized to the body"
+    ]
   }
 ]

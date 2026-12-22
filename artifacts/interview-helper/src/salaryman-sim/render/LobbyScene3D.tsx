@@ -1,4 +1,6 @@
 import { NORMAL_CEILING } from "../data/floor-styles";
+import { counterTile, diningTable, goodsTable, goodsWall } from "./goods";
+import type { GoodsKind } from "../data/shop-goods";
 import { cameraDrift } from "../data/camera-drift";
 import { speechFor } from "../data/speech";
 import { brandOf } from "../data/brands";
@@ -389,7 +391,10 @@ export const asciiShader = {
     }`,
 };
 
+let personPaint = false;
 function mat(color: number, emissive = 0, ei = 1) {
+  // furniture is never pure black: under the lower camera you see its sides, and black sides read as holes
+  if (!emissive && !personPaint) { const m = Math.max((color >> 16) & 255, (color >> 8) & 255, color & 255); if (m < 0x70) { const c = new THREE.Color(color || 0x0a0908), k = (0x2e + m * 0.6) / Math.max(1, m || 10); color = (Math.min(255, Math.round(((color >> 16) & 255 || (m ? 0 : 10)) * k)) << 16) | (Math.min(255, Math.round(((color >> 8) & 255 || (m ? 0 : 9)) * k)) << 8) | Math.min(255, Math.round((color & 255 || (m ? 0 : 8)) * k)); void c; } }
   return new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1, emissive, emissiveIntensity: emissive ? ei : 0 });
 }
 
@@ -729,17 +734,24 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     panel.rotation.x = -0.35;
     g.add(panel);
   } else if (k === "countertop") {
-    // a shop counter: dark body, a lit amber top, waist high
-    g.add(Object.assign(box(1, 1.05, 1, mat(0x2a2d3a)), {}));
-    const top = box(1.02, 0.06, 1.02, mat(0x8a5a34, 0x5a3416, 0.35)); top.position.y = 1.08; g.add(top);
+    g.add(counterTile());
+  } else if (k.startsWith("goodstable-")) {
+    const [, gk, dir] = k.split("-"), seed = o.x * 31 + o.y * 17;
+    const t = gk === "dine" ? diningTable(seed) : goodsTable(gk as GoodsKind, seed);
+    if (dir === "v") t.rotation.y = Math.PI / 2;
+    g.add(t);
+  } else if (k.startsWith("goods-")) {
+    const [, gk, len, face] = k.split("-");
+    g.add(goodsWall(gk as GoodsKind, Number(len), face as "n" | "s" | "e" | "w", o.x * 31 + o.y * 17));
   } else if (k === "stool") {
     const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12), mat(0x8a1f2e)); seat.position.y = 0.75; g.add(seat);
     const leg = box(0.06, 0.7, 0.06, mat(0x2a2d3a)); leg.position.y = 0.38; g.add(leg);
   } else if (k.startsWith("staff-door")) {
     // a solid door with a STAFF ONLY plate, set in the back-of-house wall
     const v = k.endsWith("-v");
-    const panel = box(v ? 0.14 : 1.0, 2.6, v ? 1.0 : 0.14, mat(0x3a3e4c)); g.add(panel);
-    const plate = box(v ? 0.18 : 0.6, 0.18, v ? 0.6 : 0.18, mat(0x000000, NEON.amber, 2)); plate.position.y = 1.9; g.add(plate);
+    const panel = box(v ? 0.12 : 0.98, 2.6, v ? 0.98 : 0.12, mat(0x7a5438)); g.add(panel);
+    for (const y of [0.75, 1.75]) { const inset = box(v ? 0.15 : 0.66, 0.76, v ? 0.66 : 0.15, mat(0x93694a)); inset.position.y = y; g.add(inset); }
+    const plate = box(v ? 0.17 : 0.4, 0.12, v ? 0.4 : 0.17, mat(0xd8b060, 0xffc870, 0.6)); plate.position.y = 2.32; g.add(plate);
   } else if (k.startsWith("namesign")) {
     // the store's name in lights over its door, mounted on the wall and tipped toward the walkway
     const [, face, , ...rest] = k.split("-");
@@ -1348,13 +1360,14 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const rail = box(v ? 0.06 : 1.0, 0.05, v ? 1.0 : 0.06, mat(0x2a2f36, 0x16e6ff, 0.25)); rail.position.y = 2.47; g.add(rail);
   } else if (k.startsWith("glass") || k.startsWith("slidedoor")) {
     // a sliding glass panel with a thin neon edge; it glides along the wall when it opens (see the loop)
-    const m = new THREE.MeshStandardMaterial({ color: 0x66ccff, emissive: NEON.cyan, emissiveIntensity: 0.25, transparent: true, opacity: 0.35 });
+    const m = new THREE.MeshBasicMaterial({ color: 0xcfe4e6, transparent: true, opacity: 0.12, depthWrite: false });
     const v = k === "slidedoor-v";
     const panel = new THREE.Group();
     panel.add(box(v ? 0.08 : 1.0, 2.6, v ? 1.0 : 0.08, m));
-    const edge = box(v ? 0.1 : 0.06, 2.6, v ? 0.06 : 0.1, mat(0x000000, NEON.cyan, 1.4));
-    edge.position[v ? "z" : "x"] = 0.48;
-    panel.add(edge);
+    const frame = mat(0x8a7250);
+    for (const s of [-1, 1]) { const edge = box(v ? 0.09 : 0.06, 2.6, v ? 0.06 : 0.09, frame); edge.position[v ? "z" : "x"] = s * 0.47; panel.add(edge); }
+    for (const y of [0.08, 2.56]) { const rail = box(v ? 0.09 : 1, 0.12, v ? 1 : 0.09, frame); rail.position.y = y; panel.add(rail); }
+    const bar = box(v ? 0.16 : 0.05, 0.5, v ? 0.05 : 0.16, mat(0xc8a868)); bar.position[v ? "z" : "x"] = 0.32; bar.position.y = 1.15; panel.add(bar);
     g.add(panel);
     g.userData.slide = { axis: v ? "z" : "x", panel };
   } else {
@@ -1522,6 +1535,10 @@ export function agentModel(color: number): THREE.Group {
 const agentKindColor = (kind: string): number | null => { const m = /^agent-([0-9a-f]{6})$/.exec(kind); return m ? parseInt(m[1], 16) : null; };
 
 export function buildPerson(look: Look): Rig {
+  personPaint = true;
+  try { return buildBody(look); } finally { personPaint = false; }
+}
+function buildBody(look: Look): Rig {
   const g = new THREE.Group();
   const suitC = look.suit;
   const hairStyle = look.hairStyle;
@@ -1609,7 +1626,7 @@ export function buildPerson(look: Look): Rig {
   for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.008, 0.006, 0.014), lip, sx * 0.024, -0.074, 0.121, head);
   if (hairStyle !== "bald") {
     // hair sits back off the forehead so the face shows from above, with a sheen where the light catches the crown
-    mk(new THREE.SphereGeometry(0.147, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hairM, 0, 0.028, -0.026, head);
+    mk(new THREE.SphereGeometry(0.147, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hairM, 0, 0.05, -0.046, head);
     if (!look.cap) mk(new THREE.SphereGeometry(0.075, 12, 8), sheenM, -0.045, 0.128, -0.02, head).scale.set(1.15, 0.42, 0.75);
   } else for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.02, 0.06, 0.1), hairM, sx * 0.122, 0.0, -0.05, head);
   if (hairStyle === "bun") mk(new THREE.SphereGeometry(0.068, 10, 8), hairM, 0, 0.1, -0.15, head);
@@ -1617,8 +1634,8 @@ export function buildPerson(look: Look): Rig {
   if (hairStyle === "slick") {
     // a professional office cut: full on top but tidy, a clean side part swept to one side, tapered sides; nothing
     // sticks up past the crown, so from above it reads as one smooth cap of hair
-    mk(new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.3), hairM, 0, 0.035, 0, head).scale.set(1, 0.75, 0.96);
-    mk(new THREE.SphereGeometry(0.07, 10, 8), hairM, 0.03, 0.1, 0.062, head).scale.set(1.6, 0.3, 0.8);
+    mk(new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.3), hairM, 0, 0.058, -0.03, head).scale.set(1, 0.75, 0.96);
+    mk(new THREE.SphereGeometry(0.07, 10, 8), hairM, 0.03, 0.125, 0.04, head).scale.set(1.6, 0.3, 0.7);
     for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.022, 0.07, 0.06), hairM, sx * 0.124, -0.01, 0.02, head);
   } else if (hairStyle === "bob") {
     const bob = mk(new THREE.SphereGeometry(0.165, 14, 10), hairM, 0, -0.01, -0.035, head);
@@ -1931,7 +1948,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // like a top-down video game, never as black holes between the lamps (user, Dec 17: "look like a video game")
     const wallC = propsRef.current.floorStyle?.wall ?? 0x3c4150;
     const cutU = { uP: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() } };
-    const wallM = mat(wallC, new THREE.Color(wallC).lerp(new THREE.Color(0xd8b89a), 0.4).getHex(), 0.75);
+    const wallM = new THREE.MeshStandardMaterial({ color: new THREE.Color(wallC).lerp(new THREE.Color(0xe6d6bf), 0.62), roughness: 0.85, emissive: new THREE.Color(wallC).lerp(new THREE.Color(0xd8b89a), 0.4), emissiveIntensity: 0.22 });
     // walls between the camera and you are cut down to a low stub, so you are never lost behind one (like any
     // good top-down game); the cut follows you and turns with the camera
     const cutWall = (m: THREE.Material) => {
@@ -1956,11 +1973,48 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
 #endif`);
       };
     };
-    cutWall(wallM);
+    // plaster above, wood wainscot below with stiles and a rail, a dark baseboard and a crown line at the top: drawn in the
+    // wall's own shader from where each point is, so thousands of wall tiles still cost one draw
+    const panelWall = (m: THREE.Material) => {
+      cutWall(m);
+      const cut = m.onBeforeCompile;
+      m.onBeforeCompile = (sh, r) => {
+        cut.call(m, sh, r);
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP; varying vec3 vWN;")
+          .replace("#include <project_vertex>", "#include <project_vertex>\n  vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vWN = normal;");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP; varying vec3 vWN;")
+          .replace("#include <color_fragment>", `#include <color_fragment>
+  if (abs(vWN.y) < 0.5) {
+    float y = vWP.y, u = abs(vWN.x) > 0.5 ? vWP.z : vWP.x;
+    vec3 wood = mix(vec3(0.30, 0.17, 0.10), diffuseColor.rgb * 0.62, 0.35);
+    float pu = abs(fract(u / 1.5) - 0.5) * 1.5;               // 0 mid panel, 0.75 at a stile
+    float inner = step(pu, 0.56) * step(0.38, y) * step(y, 1.12);
+    float bevel = inner * (1.0 - step(pu, 0.50) * step(0.45, y) * step(y, 1.05));
+    vec3 low = wood * (inner > 0.5 ? 1.22 : 1.0) * (bevel > 0.5 ? 0.62 : 1.0);
+    if (y < 0.2) low = wood * 0.5;
+    if (y > 1.28) low = wood * 1.7;
+    vec3 up = diffuseColor.rgb * (0.94 + 0.06 * step(0.5, fract(u / 6.0)));
+    diffuseColor.rgb = y < 1.38 ? low : up;
+    if (y > 1.38 && y < 1.46) diffuseColor.rgb *= 0.7;
+  } else diffuseColor.rgb = vec3(0.16, 0.105, 0.07);`)
+          .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  if (abs(vWN.y) > 0.5) totalEmissiveRadiance *= 0.25;"); // tops are dark wood, not a glowing slab
+      };
+    };
+    panelWall(wallM);
     markAlpha(wallM, 0.96);
-    const capM = mat(0x000000, new THREE.Color(wallC).lerp(new THREE.Color(0xffe2b8), 0.55).getHex(), 0.9);
+    const capM = mat(0x000000, new THREE.Color(wallC).lerp(new THREE.Color(0x8a6242), 0.7).getHex(), 0.45);
     cutWall(capM);
-    const glassM = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x0b3a48, emissiveIntensity: 0.6, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false });
+    const glassM = new THREE.MeshBasicMaterial({ color: 0xcfe4e6, transparent: true, opacity: 0.1, depthWrite: false });
+    // glass fronts are one thin clear pane a tile between slim bronze posts, on a low sill with a head rail: the ends of each
+    // tile's glass used to catch the light and read as white stripes
+    const frameM = mat(0x4e4236); cutWall(frameM);
+    const glassFront = (x: number, y: number, v: boolean, n: number) => {
+      const X0 = x + 0.5, Z0 = y + 0.5, w = v ? 0.12 : 1, d = v ? 1 : 0.12;
+      put(v ? "glass-v" : "glass-h", v ? 0.02 : 1, 2.9, v ? 1 : 0.02, glassM, X0, 1.7, Z0);
+      put(v ? "sill-v" : "sill-h", w * (v ? 2 : 1), 0.24, d * (v ? 1 : 2), frameM, X0, 0.12, Z0);
+      put(v ? "head-v" : "head-h", w, 0.14, d, frameM, X0, 3.2, Z0);
+      if (n % 3 === 0) put("mullion", 0.08, 3.0, 0.08, frameM, X0, 1.7, Z0);
+    };
     const windowM = new THREE.MeshStandardMaterial({ color: 0x1a2a38, emissive: 0x6fb8ff, emissiveIntensity: 0.55, roughness: 0.1 });
     // Every wall, counter, window and trim tile is one instance of a shared mesh: a floor has thousands of them, and
     // drawing each as its own object was what made phones crawl.
@@ -1984,13 +2038,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const low = propsRef.current.bright && !outer;
         const front = W === PLATE.width ? glassFrontAt(x, y, floorRows[H - 1]?.[Math.floor(W / 2)] === ".") : null;
         const shopFront = front === "v";
-        if (front === "h") { put("glass-h", 1, WALL_H, 0.25, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
+        if (front === "h") { glassFront(x, y, false, x); continue; }
         const showroom = south && (x < PLATE.showX0 || x > PLATE.showX1) && x > 0 && x < row.length - 1;
         // windows run along every outer wall, so a corner lot has them on both of its outer sides (user, Dec 17); the
         // south wall stays low for the camera, so its windows are a low strip of glass
         const window_ = outer && ((y === 0 || y === H - 1) ? x : y) % 5 < 3 && x > 0 && x < row.length - 1 || (outer && (x === 0 || x === row.length - 1) && y % 5 < 3 && y > 0 && y < H - 1);
-        if (shopFront) { put("glass-v", 0.25, WALL_H, 1, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
-        if (showroom) { put("glass-h", 1, WALL_H, 0.25, glassM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
+        if (shopFront) { glassFront(x, y, true, y); continue; }
+        if (showroom) { glassFront(x, y, false, x); continue; }
         if (window_ && south) { put("window-low", 1, 0.4, 1, windowM, x + 0.5, 0.2, y + 0.5); continue; }
         if (window_) { put("window", 1, WALL_H, 1, windowM, x + 0.5, WALL_H / 2, y + 0.5); continue; }
         const h = south ? 0.4 : low ? 1.5 : WALL_H;
@@ -2302,6 +2356,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     let cineS = 0, cineV = 0, cineT = 0, cineShot = 0; // a scene's strength, its speed, how long it has run, which path it glides
     const stillView = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cineAt = { x: 0, z: 0, ready: false };
+    const VIEW_PITCH = ((Number((window as unknown as { __pitch?: number }).__pitch) || 45) * Math.PI) / 180;
     const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number; g?: number }>, prev: new Map<string, string>(), warped: new Map<string, { x: number; z: number; at: number }>() };
     const SPARK_MAT = mat(0xffd34a, 0xffe58a, 5), STATIC_CYAN = mat(0xa8ecff, 0xd8f8ff, 7), STATIC_MAG = mat(0xffe39a, 0xfff2c8, 7);
     // what is in the striking hand, drawn in the hand: a knife, a bat, a pipe or a crowbar. Out of a fight it hangs beside the leg
@@ -2522,7 +2577,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const south = !w && !!r.group.userData.npc && ((r.group.userData.seed as number) ?? 0) % 3 === 0;
         const m = south ? -1 : 1;
         const [fA, bA, fE, bE, fL, bL, fK, bK] = south ? [r.armR, r.armL, r.elbowR, r.elbowL, r.legR, r.legL, r.kneeR, r.kneeL] : [r.armL, r.armR, r.elbowL, r.elbowR, r.legL, r.legR, r.kneeL, r.kneeR];
-        let low = -0.24 - out * 0.05 + bob * 0.02;
+        let low = -0.09 - out * 0.03 + bob * 0.015; // knees soft, feet planted under the body: a boxer, not a split
         if (form === "spent") {
           // out of breath: bent over with the hands on the knees, the back heaving
           const heave = Math.sin(t2 * 5.2);
@@ -2538,35 +2593,35 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           low = -0.42;
         } else if (form === "guard" && punch <= 0) {
           // guard up: both forearms a wall in front of the face, weight back, braced
-          to(fL, -0.65 + step, 0, 0.2 * m); to(bL, 0.3 - step, 0, -0.26 * m); to(fK, 0.9); to(bK, 0.75);
+          to(fL, -0.44 + step, 0, 0.12 * m); to(bL, 0.18 - step, 0, -0.16 * m); to(fK, 0.6); to(bK, 0.5);
           to(r.armL, -1.3, 0, -0.2); to(r.armR, -1.3, 0, 0.2); to(r.elbowL, -2.15); to(r.elbowR, -2.15);
-          to(r.torso, 0.5 + bob * 0.02, -0.25 * m, 0); to(r.head, 0.02, 0.2 * m, 0);
+          to(r.torso, 0.3 + bob * 0.02, -0.25 * m, 0); to(r.head, 0.02, 0.2 * m, 0);
           if (wm) wm.rotation.x += (0.2 - wm.rotation.x) * e;
-          low = -0.28;
+          low = -0.12;
         } else if (heavy) {
           // bat, pipe or crowbar: both hands, cocked over the back shoulder; the whole trunk whips it round and through
-          to(r.legL, -0.62 - out * 0.4 + step, 0, 0.24); to(r.legR, 0.34 + out * 0.2 - step, 0, -0.3);
-          to(r.kneeL, 0.75 + out * 0.2); to(r.kneeR, 0.5 - out * 0.3);
+          to(r.legL, -0.42 - out * 0.22 + step, 0, 0.14); to(r.legR, 0.2 + out * 0.16 - step, 0, -0.18);
+          to(r.kneeL, 0.5 + out * 0.1); to(r.kneeR, 0.4 - out * 0.2);
           to(r.armR, -1.25 - back * 0.35, 0, 0.18 - out * 0.5); to(r.elbowR, -1.85 + out * 1.6 - back * 0.2);
           to(r.armL, -1.3 - back * 0.2, 0, -0.75 + out * 0.45); to(r.elbowL, -1.75 + out * 1.3);
           to(r.torso, 0.22 + out * 0.32, -0.85 - back * 0.45 + out * 1.6, -0.08 + sway * 0.03); to(r.head, -0.1, 0.75 + back * 0.3 - out * 1.2, 0);
           if (wm) wm.rotation.x += (0.35 + out * 0.95 - wm.rotation.x) * e;
         } else if (w === "knife") {
           // knife: blade hand forward and low, the free arm up as a shield; a long lunge behind the thrust
-          to(r.legR, -0.75 - out * 0.45 + step, 0, -0.16); to(r.legL, 0.4 + out * 0.3 - step, 0, 0.22);
-          to(r.kneeR, 0.95 + out * 0.15); to(r.kneeL, 0.5 - out * 0.38);
+          to(r.legR, -0.5 - out * 0.3 + step, 0, -0.1); to(r.legL, 0.22 + out * 0.22 - step, 0, 0.14);
+          to(r.kneeR, 0.62 + out * 0.1); to(r.kneeL, 0.42 - out * 0.26);
           to(r.armR, -0.62 - out * 0.95 + back * 0.6, 0, 0.1); to(r.elbowR, -1.15 + out * 1.05 - back * 0.5);
           to(r.armL, -1.05 + out * 0.5, 0, -0.35); to(r.elbowL, -1.6);
-          to(r.torso, 0.4 + out * 0.22, 0.5 - back * 0.4 + out * 0.2, sway * 0.04); to(r.head, -0.22, -0.42, 0);
+          to(r.torso, 0.24 + out * 0.2, 0.5 - back * 0.4 + out * 0.2, sway * 0.04); to(r.head, -0.22, -0.42, 0);
           if (wm) wm.rotation.x += (1.3 - wm.rotation.x) * e;
-          low = -0.27 - out * 0.08 + bob * 0.02;
+          low = -0.11 - out * 0.05 + bob * 0.015;
         } else {
-          to(fL, -0.8 - out * 0.35 + step, 0, 0.16 * m); to(bL, 0.42 + out * 0.15 - step, 0, -0.2 * m);
-          to(fK, 1.0 + out * 0.1 + bob * 0.05); to(bK, 0.52 - out * 0.35 + bob * 0.05);
+          to(fL, -0.46 - out * 0.2 + step, 0, 0.1 * m); to(bL, 0.2 + out * 0.16 - step, 0, -0.14 * m);
+          to(fK, 0.56 + out * 0.08 + bob * 0.05); to(bK, 0.42 - out * 0.22 + bob * 0.05);
           to(fA, -0.95 - out * 0.55 + back * 0.5, 0, -0.18 * m); to(bA, -0.5 - back * 0.3 + sway * 0.05, 0, 0.2 * m);
           to(fE, -1.45 + out * 1.35 - back * 0.4); to(bE, -2.0);
-          to(r.torso, 0.42 + out * 0.2 - back * 0.12, (-0.55 + pu * 0.75) * m, sway * 0.03);
-          to(r.head, -0.2, (0.48 - pu * 0.55) * m, 0);
+          to(r.torso, 0.2 + out * 0.16 - back * 0.08, (-0.5 + pu * 0.75) * m, sway * 0.03);
+          to(r.head, -0.06, (0.48 - pu * 0.55) * m, 0);
         }
         r.torso.scale.y = 1 + Math.sin(t2 * 2.2) * 0.012;
         p.y += (low - p.y) * e;
@@ -3029,7 +3084,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // degrees and creeps closer (cameraDrift), and comes back to where it was when the scene ends
       const cin = propsRef.current.cinema;
       { // a heavy camera: it gathers speed and settles, never starts or stops at once
-        const h = Math.min(dt, 0.05), w0 = 1.15;
+        const h = Math.min(dt, 0.05), w0 = 0.6;
         cineV += (((cin ? cin.strength : 0) - cineS) * w0 * w0 - 2 * w0 * cineV) * h;
         cineS = Math.max(0, cineS + cineV * h);
         if (cin || cineS > 0.01) cineT += h; else if (cineT > 0) { cineT = 0; cineShot++; }
@@ -3041,7 +3096,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       lockT = cin && cin.strength === 1 ? Math.min(1, lockT + dt * 4) : 0;
       const dist = (10.5 * Math.pow(portrait, 0.85)) / (zoomS * arrive) / (1 + (0.2 + glide.push) * cineS); // a gentle push-in that keeps creeping
       const cs1 = Math.min(1, cineS), gs = Math.min(1, cineS * 1.6); // past 1 is a knockdown: a touch closer
-      const back = dist * (0.5 + glide.tilt * gs); // high 3/4 angle, Zelda-style, in every scene
+      // a true three-quarter view (user, Dec 22: "too top down, needs more angle"): about 45 degrees down, so you see faces,
+      // clothes and shop fronts instead of hair and rooftops
+      const slant = dist * 1.118, pitch = VIEW_PITCH - glide.tilt * gs;
+      const high = slant * Math.sin(pitch), back = slant * Math.cos(pitch);
       const cy = yaw + glide.yaw * gs;
       {
         const w = propsRef.current.watch;
@@ -3062,8 +3120,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const k = 1 - Math.exp(-dt * (w ? 1.6 : 5 - 2.6 * cs1));
         camC.x += (tx - camC.x) * k; camC.z += (tz - camC.z) * k;
       }
-      camera.position.set(camC.x - Math.sin(cy) * back, dist, camC.z + Math.cos(cy) * back);
-      camera.lookAt(camC.x, 0.6, camC.z);
+      camera.position.set(camC.x - Math.sin(cy) * back, 0.85 + high, camC.z + Math.cos(cy) * back);
+      camera.lookAt(camC.x, 0.85, camC.z);
       if (gs > 0.001) { camera.rotateZ(glide.roll * gs); camera.updateMatrixWorld(); }
       {
         const la = propsRef.current.labelAt;

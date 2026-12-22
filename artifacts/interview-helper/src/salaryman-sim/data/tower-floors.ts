@@ -1,3 +1,4 @@
+import { goodsFor, goodsSprite, hasTables, type Face } from "./shop-goods";
 import { hasDoorTile } from "./service-rooms";
 import { onSale } from "./releases";
 import type { FloorData, SimProp } from "../engine/types";
@@ -288,9 +289,10 @@ export type ShopFit = { wall: Array<[number, number]>; door: [number, number]; d
 /** Lumen Care Clinic is deeper: a waiting room and the medicine counter up front, the ward (curtained beds) behind. */
 export const CLINIC_NAME = "Lumen Care Clinic";
 const CLINIC_COUNTER_DEPTH = 18;
+const shopDepth = (name: string): number => (name === CLINIC_NAME ? CLINIC_COUNTER_DEPTH : name === "Vehicles" ? VEHICLES_COUNTER_DEPTH : COUNTER_DEPTH_BASE);
 export function shopFit(u: UnitGeom, name = ""): ShopFit {
   // ORIGINAL PAINT keeps its counter shallow so the garage behind it is large (user, Dec 19: "a show room and a large garage")
-  const COUNTER_DEPTH = name === CLINIC_NAME ? CLINIC_COUNTER_DEPTH : name === "Vehicles" ? VEHICLES_COUNTER_DEPTH : COUNTER_DEPTH_BASE;
+  const COUNTER_DEPTH = shopDepth(name);
   const [ix, iy] = inward(u);
   const hz = horizontalDoor(u);
   const at = (along: number, depth: number): [number, number] => (hz ? [along, u.doorY + iy * depth] : [u.doorX + ix * depth, along]);
@@ -445,12 +447,46 @@ export function garageBays(u: UnitGeom, id: string): SimProp[] {
   }
   return out;
 }
+/**
+ * Every shop looks like its trade (user, Dec 22: "we need to upgrade our art"): stocked shelves along the wall behind the
+ * counter and down both side walls of the sales floor, and tables of goods (or tables to eat at) in front. The shelves are
+ * hung flat on the walls and never block a tile.
+ */
+export function goodsProps(u: UnitGeom, id: string, name: string): SimProp[] {
+  const kind = goodsFor(name), depth = shopDepth(name);
+  const [ix, iy] = inward(u), hz = horizontalDoor(u);
+  const at = (a: number, d: number): [number, number] => (hz ? [a, u.doorY + iy * d] : [u.doorX + ix * d, a]);
+  const lo = hz ? u.x0 : u.y0, hi = hz ? u.x1 : u.y1, mid = hz ? u.doorX : u.doorY;
+  const out: SimProp[] = [];
+  const run = (pid: string, len: number, [x, y]: [number, number], face: Face) => { if (len > 0) out.push({ id: `goods-${pid}-${id}`, kind: "decor", sprite: goodsSprite(kind, len, face), x, y, solid: false }); };
+  // behind the counter, looking out at the door
+  const out_: Face = hz ? (iy > 0 ? "n" : "s") : (ix > 0 ? "w" : "e");
+  run("back-a", mid - 2 - lo + 1, at(lo, depth - 1), out_);
+  run("back-b", hi - (mid + 2) + 1, at(mid + 2, depth - 1), out_);
+  // the side walls of the sales floor, from the window to the counter
+  const n = depth - 4, d0 = (hz ? iy : ix) > 0 ? 1 : n;
+  run("side-a", n, at(lo, d0), hz ? "e" : "s");
+  run("side-b", n, at(hi, d0), hz ? "w" : "n");
+  // tables on the sales floor, the aisle to the counter kept wide
+  const seated = SEATED_TRADES.test(name);
+  if ((seated || hasTables(kind)) && !floorModelProps(u, id, name).length && depth === COUNTER_DEPTH_BASE) {
+    let k = 0;
+    for (const d of [3, 5]) for (let a = lo + 3; a <= hi - 3; a += 4) {
+      if (Math.abs(a - mid) <= 3) continue;
+      const [x, y] = at(a, d);
+      out.push({ id: `goodstable-${id}-${k}`, kind: "table", sprite: seated ? "goodstable-dine" : `goodstable-${kind}-${hz ? "h" : "v"}`, x, y, solid: true });
+      k += 1;
+    }
+  }
+  return out;
+}
 /** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */
 export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
   if (name === CLINIC_NAME) return clinicProps(u, id);
   const f = shopFit(u, name);
   return [
     ...floorModelProps(u, id, name),
+    ...goodsProps(u, id, name),
     ...f.counter.map(([x, y], k): SimProp => ({ id: `countertop-${id}-${k}`, kind: "counter", sprite: "countertop", x, y, solid: true })),
     ...f.stools.map(([x, y], k): SimProp => ({ id: `stool-${id}-${k}`, kind: "seating", sprite: "stool", x, y, solid: true })),
     ...f.doors.map(([x, y], k): SimProp => ({ id: k === 1 ? `staffdoor-${id}` : `staffdoor-${id}-${k}`, kind: "glass-door", sprite: horizontalDoor(u) ? "staff-door-h" : "staff-door-v", x, y, solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: `staff:${id}`, exitRect: backOfHouse(u, f.door) } })),
