@@ -441,10 +441,10 @@ function scooterModel(look: string): THREE.Group {
       if (mods.includes("rack")) { const rk = box(0.9, 0.04, 0.35, chrome); rk.position.set(0, 0.62, -0.95); g.add(rk); }
       if (mods.includes("screen")) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.7), new THREE.MeshStandardMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.3, side: THREE.DoubleSide })); sw.position.set(0, 1.35, 0.55); sw.rotation.x = -0.15; g.add(sw); }
       for (const x of [-0.35, 0.35]) { const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 10), mat(0xfff4c8, 0xfff4c8, 3)); hl.rotation.x = Math.PI / 2; hl.position.set(x, 0.52, 0.92); g.add(hl); }
-      const beam = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 4.2), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 4.2), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
       beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 0.95 + 2.1); beam.renderOrder = 3; g.add(beam);
       for (const x of [-0.4, 0.4]) { const tail = box(0.12, 0.07, 0.04, mat(0xff2a2a, 0xff2a2a, 2.5)); tail.position.set(x, 0.42, -0.8); g.add(tail); }
-      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.15); glow.renderOrder = 3; g.add(glow);
       // four up: one beside you on the bench, two on a rear bench behind it
       addRiders(g, mods, [[0.25, 0.76, -0.22], [-0.25, 0.62, -0.78], [0.25, 0.62, -0.78]], []);
@@ -474,10 +474,10 @@ function scooterModel(look: string): THREE.Group {
       const fw = new THREE.Mesh(wheelGeo, mat(0x161616)); fw.rotation.z = Math.PI / 2; fw.position.set(0, 0.2, 0.62); g.add(fw);
       for (const x of [-0.42, 0.42]) { const w = new THREE.Mesh(wheelGeo, mat(0x161616)); w.rotation.z = Math.PI / 2; w.position.set(x, 0.2, -0.82); g.add(w); }
       const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), mat(0xfff4c8, 0xfff4c8, 3)); hl.rotation.x = Math.PI / 2; hl.position.set(0, 0.62, 0.95); g.add(hl);
-      const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.8), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.8), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
       beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 0.95 + 1.9); beam.renderOrder = 3; g.add(beam);
       for (const x of [-0.38, 0.38]) { const tail = box(0.1, 0.07, 0.04, mat(0xff2a2a, 0xff2a2a, 2.5)); tail.position.set(x, 0.5, -1.23); g.add(tail); }
-      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.55); glow.renderOrder = 3; g.add(glow);
       if (engine === "gas") {
         const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.4, 8), chrome); pipe.rotation.x = Math.PI / 2; pipe.position.set(0.3, 0.24, -0.3); g.add(pipe);
@@ -510,10 +510,10 @@ function scooterModel(look: string): THREE.Group {
     // fan of light down the floor ahead, and a red tail lamp glows behind, so a rider reads at a glance; both are
     // additive ground decals (no real light, so FPS holds) that the ASCII pass turns into a bright pool of letters
     {
-      const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.2), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.2), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xffe9b0, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
       beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 0.75 + 2.1); beam.renderOrder = 3; g.add(beam);
       const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.04), mat(0xff2a2a, 0xff2a2a, 2.5)); tail.position.set(0, 0.62, -0.88); g.add(tail);
-      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), new THREE.MeshBasicMaterial({ map: beamTexture(true), color: 0xff3030, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.03, -1.2); glow.renderOrder = 3; g.add(glow);
     }
     // four up on a 150 (user, Dec 19): two behind you on the long seat and a little one standing on the floorboard
@@ -726,7 +726,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
   } else if (k === "countertop") {
     // a shop counter: dark body, a lit amber top, waist high
     g.add(Object.assign(box(1, 1.05, 1, mat(0x2a2d3a)), {}));
-    const top = box(1.02, 0.06, 1.02, mat(0x000000, NEON.amber, 0.9)); top.position.y = 1.08; g.add(top);
+    const top = box(1.02, 0.06, 1.02, mat(0x8a5a34, 0x5a3416, 0.35)); top.position.y = 1.08; g.add(top);
   } else if (k === "stool") {
     const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12), mat(0x8a1f2e)); seat.position.y = 0.75; g.add(seat);
     const leg = box(0.06, 0.7, 0.06, mat(0x2a2d3a)); leg.position.y = 0.38; g.add(leg);
@@ -1909,25 +1909,25 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // walls between the camera and you are cut down to a low stub, so you are never lost behind one (like any
     // good top-down game); the cut follows you and turns with the camera
     const cutWall = (m: THREE.Material) => {
+      // walls between the camera and you step down out of the way (user, Dec 18: "these gaps are odd"; Dec 22: "it looks
+      // rough"): each wall block lowers itself whole to a low stub and keeps its top, so no slice ever shows its hollow inside
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uP = cutU.uP; sh.uniforms.uC = cutU.uC;
-        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCutW;")
-          .replace("#include <project_vertex>", "#include <project_vertex>\n  vec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n  cw = instanceMatrix * cw;\n#endif\n  vCutW = (modelMatrix * cw).xyz;");
-        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vCutW; uniform vec3 uP; uniform vec3 uC;")
-          .replace("void main() {", `void main() {
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform vec3 uP; uniform vec3 uC;")
+          .replace("#include <begin_vertex>", `#include <begin_vertex>
+#ifdef USE_INSTANCING
   {
-    vec2 toCam = normalize(uC.xz - uP.xz);
-    vec2 dv = vCutW.xz - uP.xz;
+    vec3 ctr = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    vec2 toCam = normalize(uC.xz - uP.xz + vec2(0.0, 0.0001));
+    vec2 dv = ctr.xz - uP.xz;
     float along = dot(dv, toCam);
     float perp = length(dv - toCam * along);
-    float r = 2.2 + along * 0.22;
-    if (along > 0.3 && along < 9.0 && vCutW.y > 0.35 && perp < r) {
-      // clean "walls down" cut, not a speckled dither (user, Dec 18: "these gaps are odd"): the wall in front of
-      // you is cut down to a low stub with a straight top, rising back to full height at the window's edge
-      float fade = smoothstep(r, r - 1.6, perp);
-      if (vCutW.y > mix(4.5, 0.4, fade)) discard;
-    }
-  }`);
+    float r = 2.6 + along * 0.22;
+    float cut = smoothstep(r, r - 1.0, perp) * smoothstep(0.2, 0.9, along) * (1.0 - smoothstep(9.0, 10.5, along));
+    float lim = mix(8.0, 0.4, cut) + 0.03 * step(3.9, ctr.y);
+    transformed.y = min(transformed.y, lim - ctr.y);
+  }
+#endif`);
       };
     };
     cutWall(wallM);
