@@ -6110,5 +6110,13 @@
     "changes": [
       "Walls lower cleanly in front of you, wood counters, softer headlights"
     ]
+  },
+  {
+    "version": "v77.2",
+    "date": "2026-12-22",
+    "commitHash": "1450fb31ad3e535ef62badb6f77fb9a709b59be1",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

@@ -1,4 +1,5 @@
 import { NORMAL_CEILING } from "../data/floor-styles";
+import { cameraDrift } from "../data/camera-drift";
 import { speechFor } from "../data/speech";
 import { brandOf } from "../data/brands";
 /**
@@ -2298,7 +2299,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     // add-ons (chrome rack, windscreen, spare wheel, whitewall tires) are fitted at ORIGINAL PAINT
     const makeScooter = scooterModel;
     const camLead = { x: 0, z: 0, px: 0, pz: 0, ready: false };
-    let cineS = 0; const cineAt = { x: 0, z: 0, ready: false };
+    let cineS = 0, cineV = 0, cineT = 0, cineShot = 0; // a scene's strength, its speed, how long it has run, which path it glides
+    const stillView = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const cineAt = { x: 0, z: 0, ready: false };
     const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number; g?: number }>, prev: new Map<string, string>(), warped: new Map<string, { x: number; z: number; at: number }>() };
     const SPARK_MAT = mat(0xffd34a, 0xffe58a, 5), STATIC_CYAN = mat(0xa8ecff, 0xd8f8ff, 7), STATIC_MAG = mat(0xffe39a, 0xfff2c8, 7);
     // what is in the striking hand, drawn in the hand: a knife, a bat, a pipe or a crowbar. Out of a fight it hangs beside the leg
@@ -2310,11 +2313,23 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (arm) {
           const g = new THREE.Group(), grip = mat(0x2a1c12), steel = mat(0xc8d2dc, 0x8fa4b8, 0.7), wood = mat(0xc08a4a, 0x7a4a1c, 0.35), iron = mat(0x9aa4ae, 0x56636e, 0.45), red = mat(0xc23a2a, 0x7a1a10, 0.5);
           const add = (rad: number, r2: number, len: number, z: number, m2: THREE.Material) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(rad, r2, len, 10), m2); c.rotation.x = Math.PI / 2; c.position.z = z; g.add(c); };
-          if (arm === "knife") { const h = box(0.05, 0.05, 0.16, grip); h.position.z = 0.02; const b = box(0.03, 0.08, 0.34, steel); b.position.z = 0.27; g.add(h, b); }
-          else if (arm === "bat") { add(0.03, 0.03, 0.3, 0.06, grip); add(0.075, 0.035, 0.8, 0.6, wood); }
-          else if (arm === "pipe") { add(0.04, 0.04, 0.95, 0.4, iron); add(0.062, 0.062, 0.1, 0.84, iron); }
-          else { add(0.034, 0.034, 0.9, 0.38, red); const hk = box(0.05, 0.18, 0.06, red); hk.position.set(0, 0.07, 0.83); g.add(hk); }
-          g.position.set(0, -0.4, 0.03); g.rotation.x = 1.4;
+          // true to the body (user, Dec 22: "make weapons proportioned to player"): a person stands about 2.05 units for 1.75 m,
+          // so M is a meter. Lengths are the real ones; thickness is a touch over so it still reads from above
+          const M = 1.17;
+          // from the butt end behind the fist to the tip: a 30 cm knife, an 84 cm bat, a 60 cm pipe, a 60 cm crowbar
+          if (arm === "knife") {
+            const h = box(0.026 * M, 0.034 * M, 0.12 * M, grip); h.position.z = 0.0;
+            const gd = box(0.03 * M, 0.06 * M, 0.014 * M, iron); gd.position.z = 0.065 * M;
+            const b = box(0.014 * M, 0.036 * M, 0.17 * M, steel); b.position.z = 0.155 * M;
+            g.add(h, gd, b);
+          } else if (arm === "bat") {
+            add(0.028 * M, 0.028 * M, 0.02 * M, -0.09 * M, wood); // knob
+            add(0.017 * M, 0.017 * M, 0.26 * M, 0.04 * M, grip);
+            add(0.034 * M, 0.017 * M, 0.3 * M, 0.32 * M, wood); // the taper
+            add(0.036 * M, 0.034 * M, 0.27 * M, 0.605 * M, wood); // the barrel
+          } else if (arm === "pipe") { add(0.02 * M, 0.02 * M, 0.57 * M, 0.2 * M, iron); add(0.029 * M, 0.029 * M, 0.05 * M, 0.485 * M, iron); }
+          else { add(0.016 * M, 0.016 * M, 0.56 * M, 0.2 * M, red); const hk = box(0.028 * M, 0.085 * M, 0.028 * M, red); hk.position.set(0, 0.035 * M, 0.48 * M); g.add(hk); }
+          g.position.set(0, -0.355, 0.02); g.rotation.x = 1.4; // held in the fist, not below it
           r.elbowR.add(g); shade(g); markPerson(g); u.armMesh = g;
         }
       }
@@ -3010,16 +3025,24 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       { const want = Math.min(2.2, Math.max(0.65, zoomS)); if (Math.abs(want - cellZoom) > 0.01) { cellZoom = want; } }
       { const cv = CELL * renderer.getPixelRatio() * cellZoom * (getLook().clean ? HIFI_CELL : 1); if (Math.abs(shader.uniforms.cell.value - cv) > 0.01) shader.uniforms.cell.value = cv; }
       // [FULL] cinematic, same point of view (user, Dec 22: "we don't want it fight style side to side, the camera shouldn't
-      // change that drastically"): the angle, tilt and turn never change; a scene only eases in a little and centers on you both
+      // change that drastically"), then "more subtle, like a space movie, slow and steady": your own overhead view floats a few
+      // degrees and creeps closer (cameraDrift), and comes back to where it was when the scene ends
       const cin = propsRef.current.cinema;
-      cineS += ((cin ? cin.strength : 0) - cineS) * (1 - Math.exp(-dt * (cin ? 1.1 : 0.7)));
-      if (cin) { cineAt.x += (cin.x + 0.5 - cineAt.x) * Math.min(1, dt * 3); cineAt.z += (cin.y + 0.5 - cineAt.z) * Math.min(1, dt * 3); if (!cineAt.ready) { cineAt.x = cin.x + 0.5; cineAt.z = cin.y + 0.5; cineAt.ready = true; } }
+      { // a heavy camera: it gathers speed and settles, never starts or stops at once
+        const h = Math.min(dt, 0.05), w0 = 1.15;
+        cineV += (((cin ? cin.strength : 0) - cineS) * w0 * w0 - 2 * w0 * cineV) * h;
+        cineS = Math.max(0, cineS + cineV * h);
+        if (cin || cineS > 0.01) cineT += h; else if (cineT > 0) { cineT = 0; cineShot++; }
+      }
+      const glide = cameraDrift(stillView ? 0 : cineT, cineShot);
+      if (cin) { cineAt.x += (cin.x + 0.5 - cineAt.x) * Math.min(1, dt * 1.4); cineAt.z += (cin.y + 0.5 - cineAt.z) * Math.min(1, dt * 1.4); if (!cineAt.ready) { cineAt.x = cin.x + 0.5; cineAt.z = cin.y + 0.5; cineAt.ready = true; } }
       else if (cineS < 0.01) cineAt.ready = false;
       // strength 1 is a foe on his feet (a knockdown pushes past it, a conversation stays under it)
       lockT = cin && cin.strength === 1 ? Math.min(1, lockT + dt * 4) : 0;
-      const dist = (10.5 * Math.pow(portrait, 0.85)) / (zoomS * arrive) / (1 + 0.28 * cineS); // a gentle push-in, nothing more
-      const cs1 = Math.min(1, cineS); // past 1 is a knockdown: a touch closer
-      const back = dist * 0.5; // high 3/4 angle, Zelda-style, in every scene
+      const dist = (10.5 * Math.pow(portrait, 0.85)) / (zoomS * arrive) / (1 + (0.2 + glide.push) * cineS); // a gentle push-in that keeps creeping
+      const cs1 = Math.min(1, cineS), gs = Math.min(1, cineS * 1.6); // past 1 is a knockdown: a touch closer
+      const back = dist * (0.5 + glide.tilt * gs); // high 3/4 angle, Zelda-style, in every scene
+      const cy = yaw + glide.yaw * gs;
       {
         const w = propsRef.current.watch;
         // the camera leads where you are going (user, Dec 19, the clip: "that camera scroll with the detail"): it eases a
@@ -3036,11 +3059,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (cineS > 0.001 && cineAt.ready) { tx += ((pp.x + cineAt.x) / 2 - tx) * cs1; tz += ((pp.z + cineAt.z) / 2 - tz) * cs1; }
         if (!camReady) { camC.set(tx, 0, tz); camReady = true; }
         // critically damped follow (exponential, frame-rate independent): no shudder when a frame runs long
-        const k = 1 - Math.exp(-dt * (w ? 1.6 : 5));
+        const k = 1 - Math.exp(-dt * (w ? 1.6 : 5 - 2.6 * cs1));
         camC.x += (tx - camC.x) * k; camC.z += (tz - camC.z) * k;
       }
-      camera.position.set(camC.x - Math.sin(yaw) * back, dist, camC.z + Math.cos(yaw) * back);
+      camera.position.set(camC.x - Math.sin(cy) * back, dist, camC.z + Math.cos(cy) * back);
       camera.lookAt(camC.x, 0.6, camC.z);
+      if (gs > 0.001) { camera.rotateZ(glide.roll * gs); camera.updateMatrixWorld(); }
       {
         const la = propsRef.current.labelAt;
         if (la) {
