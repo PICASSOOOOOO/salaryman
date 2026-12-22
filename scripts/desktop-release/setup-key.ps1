@@ -2,14 +2,14 @@
 # Run in PowerShell:  irm https://raw.githubusercontent.com/PICASSOOOOOO/salaryman/ptu/scripts/desktop-release/setup-key.ps1 | iex
 # The secret key is generated on this computer, piped straight into the GitHub secret, and deleted. Nobody sees it.
 & {
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'
 function Step($t) { Write-Host "`n>> $t" -ForegroundColor Cyan }
 $u = [Environment]::GetEnvironmentVariable('Path','User')
 if ($u -notlike '*\.local\bin*') { [Environment]::SetEnvironmentVariable('Path', "$u;$HOME\.local\bin", 'User') }
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
 foreach ($c in 'node','npm','gh') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { Write-Host "$c is not installed or not found. Close PowerShell, open a new one, and run this line again." -ForegroundColor Red; return } }
 Step 'Checking GitHub sign-in'
-gh auth status *> $null
+& { $ErrorActionPreference = "SilentlyContinue"; gh auth status 2>&1 | Out-Null }
 if ($LASTEXITCODE) { Write-Host 'A browser will open: sign in and type the code shown here.' -ForegroundColor Yellow; gh auth login -h github.com -w -p https; if ($LASTEXITCODE) { throw 'GitHub sign-in did not finish' } }
 $d = Join-Path $env:TEMP ('pqkey' + (Get-Random)); New-Item -ItemType Directory $d | Out-Null; Push-Location $d
 try {
