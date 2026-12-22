@@ -217,6 +217,9 @@ importers:
       '@google-cloud/storage':
         specifier: ^7.19.0
         version: 7.19.0
+      '@noble/post-quantum':
+        specifier: ^0.5.4
+        version: 0.5.4
       '@simplewebauthn/server':
         specifier: ^14.2.0
         version: 14.2.0
@@ -358,7 +361,7 @@ importers:
         version: 4.21.0
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
+        version: 4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@2.0.1))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
 
   artifacts/interview-helper:
     dependencies:
@@ -644,7 +647,7 @@ importers:
         version: 5.1.4(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
       jsdom:
         specifier: ^29.1.1
-        version: 29.1.1(@noble/hashes@1.8.0)
+        version: 29.1.1(@noble/hashes@2.0.1)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.2.1
@@ -656,7 +659,7 @@ importers:
         version: 7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0)
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
+        version: 4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@2.0.1))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
 
   artifacts/mockup-sandbox:
     dependencies:
@@ -862,7 +865,7 @@ importers:
     devDependencies:
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
+        version: 4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@2.0.1))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
 
   lib/db:
     dependencies:
@@ -1920,9 +1923,21 @@ packages:
     resolution: {integrity: sha512-8cFniXvrIEnVwuNSRCW9wirRZbHvrD3JVujdS2P5n5xiJZNZMOZcfOvJ1pb66c7jXMKHHglJEDVJGbm8XWFcXQ==}
     engines: {node: '>= 10'}
 
+  '@noble/curves@2.0.1':
+    resolution: {integrity: sha512-vs1Az2OOTBiP4q0pwjW5aF0xp9n4MxVrmkFBxc6EKZc6ddYx5gaZiAsZoq0uRRXWbi3AT/sBqn05eRPtn1JCPw==}
+    engines: {node: '>= 20.19.0'}
+
   '@noble/hashes@1.8.0':
     resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
     engines: {node: ^14.21.3 || >=16}
+
+  '@noble/hashes@2.0.1':
+    resolution: {integrity: sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/post-quantum@0.5.4':
+    resolution: {integrity: sha512-leww0zzIirrvwaYMPI9fj6aRIlA/c6Y0/lifQQ1YOOyHEr0MNH3yYpjXeiVG+tWdPps4XxGclFWX2INPO3Yo5w==}
+    engines: {node: '>= 20.19.0'}
 
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
@@ -6208,6 +6223,7 @@ packages:
 
   tw-animate-css@1.4.0:
     resolution: {integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==}
+    deprecated: Versions prior to 1.5.0 are no longer maintained. Please update to version 1.5.0+
 
   twilio@5.13.0:
     resolution: {integrity: sha512-gg32vK+NGejPK7Txrnwp2lGmpihSfc+YW//WsoS+KiTtiEUe4jjRSK5v89dPhene2OHmnQNi+9SM6bVI47iA/g==}
@@ -7592,9 +7608,9 @@ snapshots:
   '@esbuild/linux-x64@0.28.1':
     optional: true
 
-  '@exodus/bytes@1.15.1(@noble/hashes@1.8.0)':
+  '@exodus/bytes@1.15.1(@noble/hashes@2.0.1)':
     optionalDependencies:
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 2.0.1
 
   '@fast-csv/format@4.3.5':
     dependencies:
@@ -7822,7 +7838,18 @@ snapshots:
       '@napi-rs/canvas-win32-x64-msvc': 0.1.97
     optional: true
 
+  '@noble/curves@2.0.1':
+    dependencies:
+      '@noble/hashes': 2.0.1
+
   '@noble/hashes@1.8.0': {}
+
+  '@noble/hashes@2.0.1': {}
+
+  '@noble/post-quantum@0.5.4':
+    dependencies:
+      '@noble/curves': 2.0.1
+      '@noble/hashes': 2.0.1
 
   '@nodable/entities@3.1.0': {}
 
@@ -9964,10 +9991,10 @@ snapshots:
 
   data-uri-to-buffer@4.0.1: {}
 
-  data-urls@7.0.0(@noble/hashes@1.8.0):
+  data-urls@7.0.0(@noble/hashes@2.0.1):
     dependencies:
       whatwg-mimetype: 5.0.0
-      whatwg-url: 16.0.1(@noble/hashes@1.8.0)
+      whatwg-url: 16.0.1(@noble/hashes@2.0.1)
     transitivePeerDependencies:
       - '@noble/hashes'
 
@@ -10654,9 +10681,9 @@ snapshots:
 
   hls.js@1.6.15: {}
 
-  html-encoding-sniffer@6.0.0(@noble/hashes@1.8.0):
+  html-encoding-sniffer@6.0.0(@noble/hashes@2.0.1):
     dependencies:
-      '@exodus/bytes': 1.15.1(@noble/hashes@1.8.0)
+      '@exodus/bytes': 1.15.1(@noble/hashes@2.0.1)
     transitivePeerDependencies:
       - '@noble/hashes'
 
@@ -10855,17 +10882,17 @@ snapshots:
     dependencies:
       argparse: 2.0.1
 
-  jsdom@29.1.1(@noble/hashes@1.8.0):
+  jsdom@29.1.1(@noble/hashes@2.0.1):
     dependencies:
       '@asamuzakjp/css-color': 5.1.11
       '@asamuzakjp/dom-selector': 7.1.1
       '@bramus/specificity': 2.4.2
       '@csstools/css-syntax-patches-for-csstree': 1.1.4(css-tree@3.2.1)
-      '@exodus/bytes': 1.15.1(@noble/hashes@1.8.0)
+      '@exodus/bytes': 1.15.1(@noble/hashes@2.0.1)
       css-tree: 3.2.1
-      data-urls: 7.0.0(@noble/hashes@1.8.0)
+      data-urls: 7.0.0(@noble/hashes@2.0.1)
       decimal.js: 10.6.0
-      html-encoding-sniffer: 6.0.0(@noble/hashes@1.8.0)
+      html-encoding-sniffer: 6.0.0(@noble/hashes@2.0.1)
       is-potential-custom-element-name: 1.0.1
       lru-cache: 11.5.1
       parse5: 8.0.1
@@ -10876,7 +10903,7 @@ snapshots:
       w3c-xmlserializer: 5.0.0
       webidl-conversions: 8.0.1
       whatwg-mimetype: 5.0.0
-      whatwg-url: 16.0.1(@noble/hashes@1.8.0)
+      whatwg-url: 16.0.1(@noble/hashes@2.0.1)
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
@@ -12869,7 +12896,7 @@ snapshots:
       tsx: 4.21.0
       yaml: 2.9.0
 
-  vitest@4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0)):
+  vitest@4.1.12(@types/node@25.5.0)(jsdom@29.1.1(@noble/hashes@2.0.1))(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0)):
     dependencies:
       '@vitest/expect': 4.1.12
       '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@25.5.0)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.3)(tsx@4.21.0)(yaml@2.9.0))
@@ -12893,7 +12920,7 @@ snapshots:
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 25.5.0
-      jsdom: 29.1.1(@noble/hashes@1.8.0)
+      jsdom: 29.1.1(@noble/hashes@2.0.1)
     transitivePeerDependencies:
       - msw
 
@@ -12921,9 +12948,9 @@ snapshots:
 
   whatwg-mimetype@5.0.0: {}
 
-  whatwg-url@16.0.1(@noble/hashes@1.8.0):
+  whatwg-url@16.0.1(@noble/hashes@2.0.1):
     dependencies:
-      '@exodus/bytes': 1.15.1(@noble/hashes@1.8.0)
+      '@exodus/bytes': 1.15.1(@noble/hashes@2.0.1)
       tr46: 6.0.0
       webidl-conversions: 8.0.1
     transitivePeerDependencies:

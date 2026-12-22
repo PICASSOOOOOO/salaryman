@@ -24,6 +24,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1188.0",
     "@e965/xlsx": "^0.20.3",
     "@google-cloud/storage": "^7.19.0",
+    "@noble/post-quantum": "^0.5.4",
     "@simplewebauthn/server": "^14.2.0",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",

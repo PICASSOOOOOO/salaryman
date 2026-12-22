@@ -71,3 +71,34 @@ describe("desktop release verification", () => {
     expect(await verifyDesktopRelease("../../etc/passwd" as never)).toBeNull();
   });
 });
+
+describe("signed desktop release receipts (ML-DSA-65)", () => {
+  it("requires a valid signature once a public key is configured", async () => {
+    const { ml_dsa65 } = await import("@noble/post-quantum/ml-dsa.js");
+    const sig = await import("./desktop-release-signature");
+    const keys = ml_dsa65.keygen();
+    vi.stubEnv("DESKTOP_RELEASE_PUBLIC_KEY", Buffer.from(keys.publicKey).toString("base64"));
+    sig.resetReleasePublicKeyCache();
+    try {
+      await addArchive("windows");
+      expect(await verifyDesktopRelease("windows")).toBeNull();
+
+      const receiptPath = `${archiveFor("windows")}.verified.json`;
+      const { readFile } = await import("node:fs/promises");
+      const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
+      await writeFile(receiptPath, JSON.stringify({ ...receipt, signature: sig.signReceipt(receipt, keys.secretKey) }));
+      expect(await verifyDesktopRelease("windows")).toBe(archiveFor("windows"));
+
+      const tampered = { ...receipt, bytes: receipt.bytes + 1, signature: sig.signReceipt(receipt, keys.secretKey) };
+      await writeFile(receiptPath, JSON.stringify(tampered));
+      expect(await verifyDesktopRelease("windows")).toBeNull();
+
+      const other = ml_dsa65.keygen();
+      await writeFile(receiptPath, JSON.stringify({ ...receipt, signature: sig.signReceipt(receipt, other.secretKey) }));
+      expect(await verifyDesktopRelease("windows")).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+      sig.resetReleasePublicKeyCache();
+    }
+  });
+});

@@ -37,6 +37,19 @@ jobs:
         shell: bash
         run: '"${{ matrix.smoke }}" --headless --frames 3 --no-bridge'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Sign release receipts (ML-DSA-65, post-quantum)
+        shell: bash
+        env:
+          DESKTOP_RELEASE_SIGNING_KEY: ${{ secrets.DESKTOP_RELEASE_SIGNING_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/sign" && cp scripts/desktop-release/sign-receipts.mjs "$RUNNER_TEMP/sign/"
+          (cd "$RUNNER_TEMP/sign" && npm init -y >/dev/null && npm install --no-audit --no-fund @noble/post-quantum@0.5.4)
+          node "$RUNNER_TEMP/sign/sign-receipts.mjs" "$GITHUB_WORKSPACE/dist/releases"
+
       - name: Upload native archive
         uses: actions/upload-artifact@v4
         with:
