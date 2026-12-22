@@ -4,6 +4,7 @@
  * city trades with the tower too (shipping, ads, collections, bank spread); that is an assumption to tune.
  * Everything here is deterministic from the day number, so it can be rebuilt, tested and audited.
  */
+import { towerAgents } from "./hustle";
 import { PATRON_COUNT, patronDaySpend } from "./patrons";
 import { SHADOW_TOWER } from "./shadow-tower";
 import { ROSTER } from "./roster";
@@ -83,7 +84,7 @@ const FEES_PER_PERSON = 1.6;
 export type Books = {
   day: number;
   priceIndex: number;
-  revenue: { residentialRent: number; commercialRent: number; services: number; patrons: number; bankFees: number; outsideTrade: number };
+  revenue: { residentialRent: number; commercialRent: number; services: number; patrons: number; bankFees: number; agents: number; outsideTrade: number };
   costs: { wages: number; operating: number };
   totalRevenue: number;
   totalCosts: number;
@@ -106,11 +107,16 @@ export function pabloBooks(day: number, rentFactor = 1): Books {
   const bankFees = (ROSTER.length + PATRON_COUNT) * FEES_PER_PERSON * idx;
   const wages = b.paidByPabloCorp * idx;
   const operating = OPERATING_COSTS_FIAT * idx;
-  const totalRevenue = residentialRent + commercialRent + services + patrons + bankFees + outsideTrade;
+  // the shops' own HUSTLE agents (user, Dec 22): their takings are a till like any other, so the land takes its cut
+  const t0 = EPOCH + day * DAY_MS;
+  let agentTill = 0;
+  for (let h = 0; h < 24; h++) for (const a of towerAgents(t0 + h * 3_600_000, idx)) agentTill += Math.max(0, a.hour);
+  const agents = agentTill * TURNOVER_RENT;
+  const totalRevenue = residentialRent + commercialRent + services + patrons + bankFees + agents + outsideTrade;
   const totalCosts = wages + operating;
   const net = totalRevenue - totalCosts;
   const r = (x: number) => Math.round(x);
-  return { day, priceIndex: idx, revenue: { residentialRent: r(residentialRent), commercialRent: r(commercialRent), services: r(services), patrons: r(patrons), bankFees: r(bankFees), outsideTrade: r(outsideTrade) }, costs: { wages: r(wages), operating: r(operating) }, totalRevenue: r(totalRevenue), totalCosts: r(totalCosts), netProfit: r(net), margin: totalRevenue ? net / totalRevenue : 0 };
+  return { day, priceIndex: idx, revenue: { residentialRent: r(residentialRent), commercialRent: r(commercialRent), services: r(services), patrons: r(patrons), bankFees: r(bankFees), agents: r(agents), outsideTrade: r(outsideTrade) }, costs: { wages: r(wages), operating: r(operating) }, totalRevenue: r(totalRevenue), totalCosts: r(totalCosts), netProfit: r(net), margin: totalRevenue ? net / totalRevenue : 0 };
 }
 /** The smallest rent factor that books the target margin, kept within what residents can afford (1.0 to 1.25). Null means the plan cannot balance without cutting wages. */
 export function balancedRentFactor(day: number): number | null {

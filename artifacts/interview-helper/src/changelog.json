@@ -6062,5 +6062,13 @@
       "[skip render] Notes: marketing on hold; promote as a game, gameplay only",
       "Marketing: promo 01 source and the Adobe rule"
     ]
+  },
+  {
+    "version": "v76.6",
+    "date": "2026-12-22",
+    "commitHash": "14b06a4bb774c51218ac77382a803c7bd73825d6",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

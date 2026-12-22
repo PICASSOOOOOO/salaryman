@@ -20,7 +20,8 @@ describe("Pablo Corp books", () => {
       expect(b.netProfit).toBeGreaterThan(0);
       expect(b.margin).toBeGreaterThanOrEqual(TARGET_MARGIN - 0.001);
       const rev = b.revenue;
-      expect(Math.abs(b.totalRevenue - (rev.residentialRent + rev.commercialRent + rev.services + rev.patrons + rev.bankFees + rev.outsideTrade))).toBeLessThanOrEqual(2);
+      expect(rev.agents).toBeGreaterThan(0);
+      expect(Math.abs(b.totalRevenue - (rev.residentialRent + rev.commercialRent + rev.services + rev.patrons + rev.bankFees + rev.agents + rev.outsideTrade))).toBeLessThanOrEqual(2);
     }
   });
   it("moves with prices: dearer days cost more and earn more", () => {
