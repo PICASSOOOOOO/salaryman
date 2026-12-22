@@ -1,3 +1,4 @@
+import { hasDoorTile } from "./service-rooms";
 import { onSale } from "./releases";
 import type { FloorData, SimProp } from "../engine/types";
 import { OFFICE, officeDoorId, officeOwnerId } from "./access";
@@ -501,7 +502,7 @@ export function makePlateRows(offices: readonly OfficeRoom[] = [], lobby = false
     for (let x = b.x0; x <= b.x1; x++) { set(x, b.y0, "#"); set(x, b.y1, "#"); }
     for (let y = b.y0; y <= b.y1; y++) { set(b.x0, y, "#"); set(b.x1, y, "#"); }
     // restrooms are open to everyone; every other block is entered through a prop (elevator, stairs, keycard door)
-    if (b.kind === "restroom") set(b.doorX, b.doorY, "+");
+    if (hasDoorTile(b)) set(b.doorX, b.doorY, "+");
   }
   {
     // occupied suites get their back-of-house wall, with a STAFF ONLY door (a prop) in it

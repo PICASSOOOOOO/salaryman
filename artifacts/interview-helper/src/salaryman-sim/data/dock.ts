@@ -6,6 +6,7 @@
  * into four bays along the yard's south wall, and permitted outsiders come in through the DOCK GATE (the city is on
  * lockdown, so the street doors upstairs stay shut: the dock is the only way in, by permit).
  */
+import { hasDoorTile } from "./service-rooms";
 import type { FloorData, SimProp } from "../engine/types";
 import { BACK, CORE_BLOCKS, coreSprite } from "./core";
 import { SIZE } from "./plate-cuts";
@@ -56,7 +57,7 @@ function rows(): string[] {
     if (b.kind === "elevator") continue; // the passenger cars stop at the lobby
     for (let x = b.x0; x <= b.x1; x++) { set(x, b.y0, "#"); set(x, b.y1, "#"); }
     for (let y = b.y0; y <= b.y1; y++) { set(b.x0, y, "#"); set(b.x1, y, "#"); }
-    if (b.kind === "restroom") set(b.doorX, b.doorY, "+");
+    if (hasDoorTile(b)) set(b.doorX, b.doorY, "+");
   }
   // the rooms: a wall along the hall and one along the yard, a door onto each, thin walls between
   for (let x = 0; x < W; x++) if (x < DOCK.passX0 || x > DOCK.passX1) { set(x, DOCK.roomTop, "#"); set(x, DOCK.roomBottom, "#"); }

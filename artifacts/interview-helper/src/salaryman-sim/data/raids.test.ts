@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { raidThisHour, raidThreat } from "./raids";
+import { burglaryHaul } from "./raids";
 
 describe("firebombs", () => {
   it("nobody comes for a player with no enemies", () => {
@@ -18,5 +19,14 @@ describe("firebombs", () => {
     const hits = Array.from({ length: 2000 }, (_, h) => raidThisHour("k", h, 0.2)).filter(Boolean).length;
     expect(hits).toBeGreaterThan(300);
     expect(hits).toBeLessThan(500);
+  });
+});
+
+describe("burglars", () => {
+  it("take the two dearest things they can carry, one if there is a safe, never the desks", () => {
+    const p = ["desk", "tv", "stereo", "lamp", "wall"].map((type) => ({ type }));
+    expect(burglaryHaul(p).map((x) => x.type)).toEqual(["stereo", "tv"]);
+    expect(burglaryHaul([...p, { type: "safe" }])).toHaveLength(1);
+    expect(burglaryHaul([{ type: "desk" }])).toEqual([]);
   });
 });

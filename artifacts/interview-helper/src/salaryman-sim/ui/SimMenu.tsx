@@ -14,6 +14,7 @@ import type { Place } from "../data/places";
 import { BUSINESS_INDUSTRY_GROUPS } from "../../lib/business-industries";
 import { PARTNER_INCOME, STANDING_FACTIONS, labelOf } from "../data/standing";
 import { late, type Deal } from "../data/deals";
+import { clue, missingList, statusOf } from "../data/missing";
 import { feudsNow, towerNews } from "../data/feuds";
 import { deedNews, loadDeeds } from "../data/deeds";
 import { careAt } from "../data/upkeep";
@@ -45,7 +46,8 @@ const NEWS_SEEN = "salaryman.sim.newsSeen";
 function newsStamp(): string {
   const today = dayOf(Date.now()), inc = towerNews(feudsNow(new Date(), dayOf), today)[0];
   const deed = deedNews(loadDeeds())[0];
-  return `${inc ? inc.day * 24 + inc.hour : 0}|${deed ? deed.at : 0}`;
+  const mis = missingList(Date.now(), 1)[0];
+  return `${mis?.id ?? ""}${inc ? inc.day * 24 + inc.hour : 0}|${deed ? deed.at : 0}`;
 }
 const newsSeen = () => { try { return localStorage.getItem(NEWS_SEEN) ?? "0|0"; } catch { return "0|0"; } };
 const markNewsSeen = () => { try { localStorage.setItem(NEWS_SEEN, newsStamp()); } catch { /* private */ } };
@@ -161,6 +163,15 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
             <div data-testid="panel-news" className="space-y-2">
               {(() => { const h = pabloHold(careAt(today, hoursToday(today))); return <div className="flex justify-between font-mono text-xs tracking-[0.15em]"><span className="text-[#a8864f]">PABLO'S HOLD</span><span style={{ color: h === "STRONG" ? "#82db93" : h === "FADING" ? "#e8c46b" : "#ff6b6b" }}>{h}</span></div>; })()}
               {(() => { const now = Date.now(), e = eventNow(now), n = e ? null : nextEvent(now); const at = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); return e ? <div className="font-mono text-xs tracking-[0.12em]" style={{ color: "#82db93" }}>NOW · {e.title} · UNTIL {at(e.end)}</div> : n ? <div className="font-mono text-xs tracking-[0.12em] text-[#a8864f]">NEXT · {n.title} · {at(n.start)}</div> : null; })()}
+              {(() => { const now = Date.now(), list = missingList(now); return list.length === 0 ? null : (
+                <div data-testid="news-missing">
+                  <div className="font-mono text-[10px] tracking-[0.2em]" style={{ color: "#7fd4ff" }}>MISSING PERSONS</div>
+                  {list.map((c) => { const s = statusOf(c, now); return (
+                    <div key={c.id} className="border-b border-[#3a2e1c] py-1 text-xs leading-snug">
+                      <span style={{ color: s === "missing" ? "#ffd27a" : s === "never" ? "#ff6b6b" : "#82db93" }}>{c.person.name.toUpperCase()}</span>{` · ${c.person.unitName.toUpperCase()}`}
+                      <div style={{ color: "#a8864f" }}>{clue(c, now)}</div>
+                    </div>); })}
+                </div>); })()}
               {aboutYou.length > 0 && <div className="font-mono text-[10px] tracking-[0.2em] text-[#ff8a6b]">ABOUT YOU</div>}
               {aboutYou.map((a, k) => (
                 <div key={`y${k}`} className="border-b border-[#3a2e1c] pb-1.5 text-xs leading-snug">{a.story}</div>

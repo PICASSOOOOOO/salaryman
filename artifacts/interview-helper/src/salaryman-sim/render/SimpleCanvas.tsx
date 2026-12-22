@@ -39,12 +39,17 @@ const PROPS: Array<[RegExp, Glyph]> = [
   [/^(directory|jobboard|classifieds)/, G("i", "#ffd166")],
   [/^exit/, G("x", "#5dff7a", "rgba(80,255,120,0.14)")],
   [/^(item|cash-drop|fiat)/, G("•", "#ffd166")],
+  [/^svc-power/, G("‡", "#ffb02e")],
+  [/^svc-water/, G("║", "#6fb4ff")],
+  [/^svc-panel/, G("¤", "#5dff7a", "rgba(80,255,120,0.14)")],
+  [/^svc-shelf/, G("≡", "#b08850")],
+  [/^svc-mop/, G("!", "#d8a030")],
   [/^(crate)/, G("▫", "#c79a5c")],
   [/^(scooter|parked|cart|ape)/, G("ő", "#7cf2d0")],
   [/^(generator|pump|tank)/, G("Ω", "#7cdd8a")],
   [/^(curtain)/, G(":", "#6c7a8c")],
 ];
-const SKIP = /^(rug|paving|sign|shopsign|namesign|decor|art|ceiling|floor-model)/;
+const SKIP = /^(rug|paving|sign|shopsign|namesign|decor|art|ceiling|floor-model|missing-)/;
 
 /** NPCs are shapes, by what they do, in their role's color (user, Dec 21: "employees and NPCs are shapes") */
 const PEOPLE: Array<[RegExp, string, string]> = [

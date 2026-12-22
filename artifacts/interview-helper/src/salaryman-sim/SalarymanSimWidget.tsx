@@ -180,8 +180,10 @@ import { combatTick, dodge, strike, targetInReach, weaponFor, TURN_BASED, hpOf, 
 import { foeDamage, foeMove, runOdds, windAfter } from "./data/turn-battle";
 import { LiftPanel, type LiftMove } from "./ui/LiftPanel";
 import { TurnBattle, type BattleMove } from "./ui/TurnBattle";
+import { checkRound, ROUND_DEBT, ROUND_HOURS, ROUND_TIP, ROUND_XP, SERVICE_KEY, serviceRoom } from "./data/service-rooms";
+import { heldOn, loadFound, markFound, missingCases, REWARD, statusOf } from "./data/missing";
 import { CALLER_KEY, CALLER_STAY_MS, CALLER_WAIT_MS, callerAt, deskAlone, deskSpots, visitResult, type Caller } from "./data/callers";
-import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, raidThreat, type RaidBy } from "./data/raids";
+import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, raidThreat, burglaryHaul, type RaidBy } from "./data/raids";
 import { CLAIM_MS, COUNSEL, FILING_FEE, WITNESS_PRICE, caseLine, close as closeCase, damagesFor, leanOn, loadCourt, newCase, saveCourt, sendsLawyer, settlement, verdict, type Court } from "./data/lawsuit";
 import { CourtPanel, type CourtMove } from "./ui/CourtPanel";
 import { SUITE_GUARD_LINES, GUARD_WATCH, SECURITY_FIRM, SUITE_GUARD_FEE, SUITE_GUARD_HP, SUITE_GUARD_ID, guardAnswer, isThreat, loadSuiteGuard, saveSuiteGuard } from "./data/suite-security";
@@ -269,6 +271,17 @@ function snapshotProps(world: World): SceneSnapshot["props"] {
   return list;
 }
 
+const FACE_ANGLE: Record<string, number> = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 };
+/** Which way someone standing still looks: straight at whoever they are fighting, else the way they face. */
+function lookOf(world: World, e: Entity): number {
+  let foe = e.hostileTo ? world.entities.get(e.hostileTo) : undefined;
+  if (!foe && (e.fightTicks ?? 0) > 0) {
+    let bd = 8;
+    for (const o of world.entities.values()) if (o.hostileTo === e.id && !o.dead) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; foe = o; } }
+  }
+  return foe && (foe.x !== e.x || foe.y !== e.y) ? Math.atan2(foe.x - e.x, foe.y - e.y) : FACE_ANGLE[e.facing] ?? 0;
+}
+
 function sceneSnapshot(world: World): SceneSnapshot {
   const player = world.entities.get(PLAYER_ID);
   if (!player) throw new Error("The local player entity is missing from the lobby world");
@@ -276,7 +289,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.petKind ? entity.petKind : entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove, ride: entity.ride })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.petKind ? entity.petKind : entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, look: lookOf(world, entity), gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove, ride: entity.ride })),
     props: snapshotProps(world),
     tick: world.tick,
   };
@@ -328,7 +341,7 @@ const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "V
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
 /** A crew job done: the tower hears you are fixing the place up (one deed a day). */
 const crewDeed = () => addDeed({ id: `crew-${dayOf(Date.now())}`, kind: "crew", at: Date.now(), seen: true });
-const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL", airfix: "AIR FILTER", fusefix: "FUSE BOX" };
+const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL", airfix: "AIR FILTER", fusefix: "FUSE BOX", riser: "RISER PANEL" };
 
 /** A label shows only when the player walks up to the thing it names. */
 /** The player's own suite (set every render), so its sign reads their name instead of VACANT. */
@@ -983,10 +996,10 @@ function SalarymanSimWorld() {
       if (reply.action === "talkdown") {
         // BRAINS and the media folder (public speaking) talk people down; the suits' trust helps with their own people
         const chance = Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0));
-        if (Math.random() < chance) { sfx.coin(); flash(`${(foe.displayName ?? "THEY").toUpperCase()} BACKS OFF · TALKED DOWN`); if (foe.id === YAKUZA_ID) yakuzaNextAt.current = Date.now() + 3600e3; }
+        if (Math.random() < chance) { sfx.coin(); flash(`${(foe.displayName ?? "THEY").toUpperCase()} BACKS OFF · TALKED DOWN`); if (foe.id === YAKUZA_ID) yakuzaNextAt.current = Date.now() + 3600e3; minderRef.current?.(foe.id, true); }
         else { fight = true; flash("THE TALK GOES NOWHERE"); }
       }
-      if (reply.action === "backoff") { sfx.click(); flash("YOU WALK AWAY · THIS TIME"); if (foe.id === YAKUZA_ID) yakuzaNextAt.current = Date.now() + 1800e3; foe.leaving = foe.id === YAKUZA_ID ? true : foe.leaving; }
+      if (reply.action === "backoff") { sfx.click(); flash("YOU WALK AWAY · THIS TIME"); if (foe.id === YAKUZA_ID) yakuzaNextAt.current = Date.now() + 1800e3; foe.leaving = foe.id === YAKUZA_ID ? true : foe.leaving; minderRef.current?.(foe.id, !!reply.check); }
       if (fight) { foe.hostileTo = PLAYER_ID; foe.fightTicks = 240; }
       return;
     }
@@ -1737,6 +1750,7 @@ function SalarymanSimWorld() {
     player.keys = [
       ...(leaseRef.current ? [`card:${suiteKey(leaseRef.current.slotId)}`, `card:office:${leaseRef.current.slotId}`, `pass:office:${leaseRef.current.slotId}`] : []),
       ...(tourRef.current && tourRef.current.until > Date.now() ? [`card:${suiteKey(tourRef.current.slotId)}`] : []),
+      ...(loadPost() ? [SERVICE_KEY] : []),
       ...(onGarageShift() ? [`card:staff:${VEHICLES_ID}`] : []),
     ];
     const wokeInClinic = wakeAtClinicRef.current && floorId === CLINIC_FLOOR_ID;
@@ -2064,6 +2078,8 @@ function SalarymanSimWorld() {
                 const list = hustleRef.current, i = list.findIndex((a) => `agent:${a.id}` === target.id);
                 if (i >= 0) { sayOver(target.id, agentStatus(list[i], i, hustleSlotsRef.current, hustleBusyRef.current, Date.now(), macro(Date.now()).priceIndex).text, 3000); sfx.click(); setHustleOpen(true); }
               }
+              else if (target.id.startsWith("held-")) freeHeldRef.current?.(target.id);
+              else if (target.id.startsWith("minder-")) sayOver(target.id, "You didn't see anything.", 2500);
               else if (target.id.startsWith("caller-")) sayOver(target.id, "Is this the right office?", 2500);
               else if (target.id === COMPANION_ID) {
                 const c = loadCompanion();
@@ -2181,7 +2197,7 @@ function SalarymanSimWorld() {
               const me = current.entities.get(PLAYER_ID);
               const held = (heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary) ?? "";
               const st = statsRef.current as Record<string, number | undefined>;
-              const staff = target.lock.key.startsWith("staff:");
+              const staff = target.lock.key.startsWith("staff:") || target.lock.key === "service";
               const pick = held === "LOCKPICK", force = /CROWBAR|PIPE|BAT/.test(held);
               if (!staff || !me) { sfx.deny(); flash("LOCKED"); }
               else {
@@ -2193,7 +2209,7 @@ function SalarymanSimWorld() {
                   flash(pick ? "LOCK PICKED · STAFF ONLY" : "DOOR FORCED · STAFF ONLY");
                 } else {
                   if (force || !pick) sfx.hit(); else sfx.deny();
-                  flash(pick ? "THE PICK SLIPS" : force ? "THE DOOR HOLDS · THAT WAS LOUD" : "STAFF ONLY · NEEDS A LOCKPICK OR A CROWBAR");
+                  flash(pick ? "THE PICK SLIPS" : force ? "THE DOOR HOLDS · THAT WAS LOUD" : target.lock.key === "service" ? "LOCKED · COMES WITH A CREW POST, A LOCKPICK OR A CROWBAR" : "STAFF ONLY · NEEDS A LOCKPICK OR A CROWBAR");
                 }
               }
             } else
@@ -2233,6 +2249,17 @@ function SalarymanSimWorld() {
               const note = creditWorkRef.current?.(BULB_DEBT, "BULB IN");
               if (note) flash(note);
               else { setCashFiat((c) => c + BULB_TIP); flash(`BULB IN · +ƒ${BULB_TIP} · +${BULB_XP} XP · THE HALL IS BRIGHTER`); }
+            } else if (target?.interaction === "riser") {
+              // the rounds: every riser panel gets a look once a day
+              const day = dayOf(Date.now());
+              if (!checkRound(`${current.floor.id}:${target.id}`, day)) { sfx.click(); flash("GAUGES READ NORMAL · CHECKED TODAY"); }
+              else {
+                crewDeed(); setCare(careAt(day, addHours(day, ROUND_HOURS * (crewPostRef.current ? 2 : 1))));
+                setXp((x) => x + ROUND_XP); sfx.click();
+                const note = creditWorkRef.current?.(ROUND_DEBT, "RISER CHECKED");
+                if (note) flash(note);
+                else { setCashFiat((c) => c + ROUND_TIP); flash(`RISER CHECKED · +ƒ${ROUND_TIP} · +${ROUND_XP} XP`); }
+              }
             } else if (target?.interaction === "fusefix") {
               // a blown fuse box: new fuse in, the lamp goes green, the floor's power and the backlog recover
               target.sprite = "fusebox-ok"; target.interaction = undefined;
@@ -2688,6 +2715,7 @@ function SalarymanSimWorld() {
       if (isTyping(event)) return;
       if (event.code === "Escape" && panelRef.current) {
         event.preventDefault();
+        dropStandoffRef.current?.();
         panelRef.current = null;
         setPanel(null);
         inputRef.current.clear();
@@ -2759,7 +2787,18 @@ function SalarymanSimWorld() {
     };
   }, [identity, exitSim]);
 
+  // closing the talk is walking away: before, the stand-off stayed open for good and nobody could square up again
+  const dropStandoffRef = useRef<(() => void) | null>(null);
+  dropStandoffRef.current = () => {
+    const id = standoffRef.current, foe = id ? worldRef.current?.entities.get(id) : undefined;
+    standoffRef.current = null;
+    if (!foe) return;
+    foe.pauseTicks = 0; flash("YOU WALK AWAY · THIS TIME");
+    if (foe.id === YAKUZA_ID) { yakuzaNextAt.current = Date.now() + 1800e3; foe.leaving = true; }
+    minderRef.current?.(foe.id, false);
+  };
   const closePanel = useCallback(() => {
+    dropStandoffRef.current?.();
     panelRef.current = null;
     setPanel(null);
     inputRef.current.clear();
@@ -2783,6 +2822,7 @@ function SalarymanSimWorld() {
   // staged encounters (user, Dec 17): inside the tower nobody fights without words first, and players cannot start
   // fights; anyone who wants to brawl takes it outside (the street, not built yet: the city is on lockdown)
   const standoffRef = useRef<string | null>(null);
+  const minderRef = useRef<((id: string, goes: boolean) => void) | null>(null);
   // a haggle that worked: 10% off at that shop for the rest of the day
   const haggledRef = useRef(new Map<string, number>());
   // B2B (user, Dec 21: equipment for any manufacturer who starts a business, "b2b solutions to promote competitors"):
@@ -3826,6 +3866,60 @@ function SalarymanSimWorld() {
   }, [flash, floorId]);
   const hustleSlotsRef = useRef(0);
   const hustleBusyRef = useRef<string | null>(null);
+  // MISSING PERSONS (user, Dec 22; data/missing.ts): whoever is held on this floor sits in its storeroom with a minder;
+  // open the door, deal with him and bring them home. First one there settles it for the whole city.
+  const freeHeldRef = useRef<((id: string) => void) | null>(null);
+  /** The minder after words: he goes (you talked him out of it), or you do, back out the door, and he stays put. */
+  minderRef.current = (id, goes) => {
+    const w = worldRef.current, g = w?.entities.get(id), me = w?.entities.get(PLAYER_ID), room = serviceRoom("storage");
+    if (!w || !g || !me || !id.startsWith("minder-")) return;
+    if (goes) { g.keys = [SERVICE_KEY]; g.hostileTo = undefined; g.leaveAtEnd = true; g.npcWaypoints = [{ ...SERVICE_EXIT }]; g.npcWaypointIndex = 0; g.npcPath = []; g.pauseTicks = 10; sayOver(id, "I was never here.", 2500); return; }
+    g.standoffDone = false; g.hostileTo = undefined; g.pauseTicks = 0;
+    me.x = room.doorX; me.y = room.doorY + 2; me.facing = "s";
+  };
+  freeHeldRef.current = (id) => {
+    const w = worldRef.current, e = w?.entities.get(id), c = missingCases(Date.now()).find((x) => `held-${x.id}` === id);
+    if (!w || !e || !c || e.leaveAtEnd) return;
+    const m = w.entities.get(`minder-${c.id}`);
+    if (m && !m.dead && (m.downTicks ?? 0) <= 0 && !m.leaveAtEnd) { sayOver(id, "Careful. He's still here.", 3000); return; }
+    markFound(c.id);
+    w.props.set(`missing-${c.id}`, { id: `missing-${c.id}`, kind: "decor", sprite: "missing-free", x: e.x, y: e.y, solid: false });
+    for (const who of [e, m]) if (who) { who.keys = [SERVICE_KEY]; who.pose = "stand"; who.leaveAtEnd = true; who.npcWaypoints = [{ ...SERVICE_EXIT }]; who.npcWaypointIndex = 0; who.npcPath = []; who.pauseTicks = who === e ? 40 : 200; }
+    sayOver(id, "You came. Nobody comes.", 4000);
+    updateRapport(c.person.id, (r) => ({ ...r, disp: Math.min(100, r.disp + 60) }));
+    moveStanding(c.by === "umbra" ? { citizens: 8, suits: -8 } : { citizens: 8, yakuza: -6 });
+    setBankFiat((v) => v + REWARD); tagFiat("house", REWARD); setXp((x) => x + 60);
+    sfx.pay(); flash(`${c.person.name.toUpperCase()} IS COMING HOME · THEIR PEOPLE SENT ƒ${REWARD}`);
+  };
+  useEffect(() => {
+    loadFound();
+    const tick = () => {
+      const w = worldRef.current;
+      if (!w) return;
+      const now = Date.now(), fl = plateNo(w);
+      // someone else in the city got there first
+      for (const p of w.props.values()) if (p.sprite === "missing-free") { const cid = p.id.slice(8); const c = missingCases(now).find((x) => x.id === cid); if (c && statusOf(c, now) !== "found") markFound(cid); }
+      const c = heldOn(fl, now), room = serviceRoom("storage");
+      for (const e of [...w.entities.values()]) if (/^(held|minder)-/.test(e.id) && !e.leaveAtEnd && !(c && e.id.endsWith(`-${c.id}`))) w.entities.delete(e.id);
+      if (!c) return;
+      if (!w.entities.has(`held-${c.id}`)) {
+        const h = createNpc(`held-${c.id}`, c.person.name, "visitor", room.doorX, room.y0 + 1, [{ x: room.doorX, y: room.y0 + 1 }]);
+        h.pose = "sit"; h.standoffDone = true; h.lifeSig = "held"; w.entities.set(h.id, h);
+        const g = createNpc(`minder-${c.id}`, "The Minder", "visitor", room.doorX, room.y0 + 4, [{ x: room.doorX, y: room.y0 + 4 }]);
+        g.hp = 14; g.lifeSig = "minder"; w.entities.set(g.id, g);
+      }
+      const me = w.entities.get(PLAYER_ID), g = w.entities.get(`minder-${c.id}`), h = w.entities.get(`held-${c.id}`);
+      if (!me || !g || !h || g.dead || h.leaveAtEnd) return;
+      const inside = me.x > room.x0 && me.x < room.x1 && me.y > room.y0 && me.y <= room.y1;
+      // put on the floor and back up again, he has had enough
+      if ((g.hp ?? 14) < 14 && !g.hostileTo && !g.leaveAtEnd && g.standoffDone && (g.downTicks ?? 0) <= 0 && standoffRef.current !== g.id && !g.pendingStandoff) { minderRef.current?.(g.id, true); return; }
+      if (inside && !g.leaveAtEnd && !g.hostileTo && !g.pendingStandoff && !g.standoffDone && (g.downTicks ?? 0) <= 0) { g.hostileTo = PLAYER_ID; sayOver(g.id, "Wrong door, friend.", 2500); }
+      else if (!inside && Math.abs(me.x - room.doorX) + Math.abs(me.y - room.doorY) <= 5 && now % 9000 < 1500) sayOver(h.id, "knock knock knock", 1400);
+    };
+    tick();
+    const t = window.setInterval(tick, 1500);
+    return () => window.clearInterval(t);
+  }, [floorId]);
   // your HUSTLE agents work at the free desks of your office (after your staff), seen by you; paused ones leave the desk
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -3946,10 +4040,10 @@ function SalarymanSimWorld() {
     courtSet({ ...courtRef.current, open: c });
     sfx.deny(); flash(`YOU'VE BEEN SERVED · ${RAID_BY[by]} SUES YOU FOR ƒ${c.damages.toLocaleString()} · ${c.claim} · TERMINAL LINK › SHADOW COURT`);
   }, [courtSet, flash]);
-  const grantClaim = useCallback((by: RaidBy, burned: string[]) => {
+  const grantClaim = useCallback((by: RaidBy, burned: string[], what: "ARSON" | "BURGLARY" = "ARSON") => {
     const worth = burned.reduce((a, t) => a + (catalogItem(t)?.priceFiat ?? 0), 0) * 2;
     if (worth <= 0) return;
-    courtSet({ ...courtRef.current, claim: { by, damages: Math.min(25_000, Math.max(1500, Math.round(worth / 100) * 100)), at: Date.now() } });
+    courtSet({ ...courtRef.current, claim: { by, damages: Math.min(25_000, Math.max(1500, Math.round(worth / 100) * 100)), at: Date.now(), what } });
     window.setTimeout(() => flash(`YOU CAN SUE ${RAID_BY[by]} OVER THIS · SEE LAWYERUP`), 9000);
   }, [courtSet, flash]);
   const hearCase = useCallback(() => {
@@ -4073,7 +4167,16 @@ function SalarymanSimWorld() {
         raidRef.current = { id, by, kind: threat.by, slotId: l.slotId };
         return;
       }
-      // away from your floor: it's settled without you
+      // away from your floor: it's settled without you. Half the time they come to rob the place, not burn it
+      if (hour % 2 === 0) {
+        if (guarded) { flash(`YOUR GUARD CAUGHT BURGLARS AT SUITE ${l.slotId} · ${by}`); return; }
+        const haul = burglaryHaul(builtRef.current.filter((p) => insideRect(r, p.x, p.y)));
+        if (!haul.length) { flash(`BURGLARS WENT THROUGH SUITE ${l.slotId} · NOTHING WORTH CARRYING · ${by}`); return; }
+        setBuilt((v) => v.filter((p) => !haul.includes(p)));
+        grantClaim(threat.by, haul.map((p) => p.type), "BURGLARY");
+        sfx.deny(); flash(`BURGLARS HIT SUITE ${l.slotId} · THEY TOOK YOUR ${haul.map((p) => (catalogItem(p.type)?.label ?? p.type).toUpperCase()).join(" AND ")} · ${by}`);
+        return;
+      }
       if (guarded) { flash(`YOUR GUARD STOPPED A FIREBOMB AT SUITE ${l.slotId} · ${by}`); return; }
       const spots = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && !/^(wall|door)/.test(p.type)).sort(() => Math.random() - 0.5).slice(0, 2);
       if (spots.length) grantClaim(threat.by, spots.map((p) => p.type));
@@ -5547,12 +5650,12 @@ function SalarymanSimWorld() {
       guarding = true; battleLog("YOU RAISE YOUR GUARD");
     } else if (m === "talk") {
       const chance = Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0));
-      if (Math.random() < chance) { foe.hostileTo = undefined; foe.standoffDone = true; foe.pauseTicks = 60 * 30; sfx.coin(); battleLog(`${name} BACKS OFF · TALKED DOWN`); }
+      if (Math.random() < chance) { foe.hostileTo = undefined; foe.standoffDone = true; foe.pauseTicks = 60 * 30; sfx.coin(); battleLog(`${name} BACKS OFF · TALKED DOWN`); minderRef.current?.(foe.id, true); }
       else battleLog("THE TALK GOES NOWHERE");
     } else if (m === "item") {
       useHeldItem(heldSlotRef.current); battleLog("YOU USE WHAT'S IN YOUR HAND");
     } else if (m === "run") {
-      if (Math.random() < runOdds(statsRef.current.energy ?? 0, staminaRef.current / QUARTERS_PER_HEART, foe)) { foe.hostileTo = undefined; foe.standoffDone = true; foe.pauseTicks = 60 * 30; sfx.click(); battleLog("YOU GET AWAY"); }
+      if (Math.random() < runOdds(statsRef.current.energy ?? 0, staminaRef.current / QUARTERS_PER_HEART, foe)) { foe.hostileTo = undefined; foe.standoffDone = true; foe.pauseTicks = 60 * 30; sfx.click(); battleLog("YOU GET AWAY"); minderRef.current?.(foe.id, false); }
       else battleLog("YOU CAN'T SHAKE THEM");
     }
     setBattle((x) => (x ? { ...x, theirTurn: true, guarding } : x));
@@ -6426,7 +6529,12 @@ function SalarymanSimWorld() {
   // a crew post (user, Dec 17): labor is finite, the crews are always hiring, and players can sign on
   const [crewPost, setCrewPost] = useState<CrewPost | null>(() => loadPost());
   const crewPostRef = useRef(crewPost);
-  useEffect(() => { crewPostRef.current = crewPost; savePost(crewPost); }, [crewPost]);
+  useEffect(() => {
+    crewPostRef.current = crewPost; savePost(crewPost);
+    // the service key comes with a crew post and goes back with it
+    const me = worldRef.current?.entities.get(PLAYER_ID);
+    if (me) me.keys = [...(me.keys ?? []).filter((k) => k !== SERVICE_KEY), ...(crewPost ? [SERVICE_KEY] : [])];
+  }, [crewPost]);
   const openings = useMemo(() => crewOpenings(dayOf(Date.now())), [care]);
   const signOn = useCallback((o: CrewPost) => { setCrewPost(o); sfx.coin(); flash(`SIGNED ON · ${o.title.toUpperCase()} · ${o.unitName.toUpperCase()}`); }, [flash]);
   const leavePost = useCallback(() => { setCrewPost(null); sfx.click(); flash("YOU LEFT THE POST"); }, [flash]);
@@ -6770,7 +6878,7 @@ function SalarymanSimWorld() {
           ownSign={ownSignAt}
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary) || ((isTrolley(pocketItems.primary) || isTrolley(pocketItems.secondary)) && loadTrolley().length)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), look: worldRef.current ? lookOf(worldRef.current, player) : undefined, id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary) || ((isTrolley(pocketItems.primary) || isTrolley(pocketItems.secondary)) && loadTrolley().length)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride, role: r.role, warp: r.warp })), ...cab] : (snapshot?.npcs ?? []); })()}
           props={propFixtures}
           onZoomChange={setZoom}

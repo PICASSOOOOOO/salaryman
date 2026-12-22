@@ -13,6 +13,7 @@
  * of the passage in each band, sixteen rooms a floor. Each room is fitted for what it does. Room names are working
  * names, renamable.
  */
+import { hasDoorTile } from "./service-rooms";
 import type { FloorData, SimProp } from "../engine/types";
 import { BACK, CORE_BLOCKS, coreSprite } from "./core";
 import { SIZE } from "./plate-cuts";
@@ -92,7 +93,7 @@ function rows(id: LowerBasement): string[] {
     if (b.kind === "elevator") continue; // the passenger cars stop at the lobby
     for (let x = b.x0; x <= b.x1; x++) { set(x, b.y0, "#"); set(x, b.y1, "#"); }
     for (let y = b.y0; y <= b.y1; y++) { set(b.x0, y, "#"); set(b.x1, y, "#"); }
-    if (b.kind === "restroom") set(b.doorX, b.doorY, "+");
+    if (hasDoorTile(b)) set(b.doorX, b.doorY, "+");
   }
   // band walls (the passage between them stays open from the hall down to the cross corridor)
   for (let x = 0; x < W; x++) if (x < BASE.passX0 || x > BASE.passX1) { set(x, BASE.topY0, "#"); set(x, BASE.corY0 - 1, "#"); set(x, BASE.corY1 + 1, "#"); }

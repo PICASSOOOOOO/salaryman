@@ -7,6 +7,7 @@
  *
  * Everything is decided by the hour and the player's key, so the same hour gives the same answer on every device.
  */
+import { catalogItem } from "./build";
 export type RaidBy = "family" | "gang" | "rival" | "street" | "suits";
 export const RAID_BY: Record<RaidBy, string> = {
   family: "JIRO'S FAMILY",
@@ -44,3 +45,11 @@ export function raidThisHour(key: string, hourIndex: number, chance: number): bo
 }
 /** The minute of the hour it comes at. */
 export const raidMinute = (key: string, hourIndex: number) => 5 + (hash(`raidm:${key}:${hourIndex}`) % 50);
+
+/** What burglars can carry off, dearest first. Desks, walls and the safe stay put; a safe in the room means they leave with
+ *  one piece instead of two, because the good things are in it (user, Dec 22: "heists"; "safes, locks" as the defense). */
+const PORTABLE = ["tv", "stereo", "radio", "fax", "copier", "arcade", "rug", "rugsm", "lamp", "terminal", "termamber", "termcyan", "termatomic", "termblack"];
+export function burglaryHaul<T extends { type: string }>(pieces: readonly T[]): T[] {
+  const worth = [...pieces].filter((p) => PORTABLE.includes(p.type)).sort((a, b) => (catalogItem(b.type)?.priceFiat ?? 0) - (catalogItem(a.type)?.priceFiat ?? 0));
+  return worth.slice(0, pieces.some((p) => p.type === "safe") ? 1 : 2);
+}

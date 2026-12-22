@@ -26,7 +26,7 @@ export function CourtPanel({ court, bench, price, available, onMove, onClose }: 
       {!c && <div style={card} data-testid="court-empty">NO CASE OPEN. NOBODY IS SUING YOU TODAY.</div>}
       {!c && court.claim && (
         <div style={card} data-testid="court-claim">
-          <div style={{ color: "#ffb347" }}>{`${RAID_BY[court.claim.by]} ${court.claim.what === "STOLEN CLIENT LIST" ? "STOLE YOUR CLIENT LIST" : "BURNED YOUR OFFICE"}`}</div>
+          <div style={{ color: "#ffb347" }}>{`${RAID_BY[court.claim.by]} ${court.claim.what === "BURGLARY" ? "ROBBED YOUR OFFICE" : court.claim.what === "STOLEN CLIENT LIST" ? "STOLE YOUR CLIENT LIST" : "BURNED YOUR OFFICE"}`}</div>
           <div>{`YOU CAN SUE FOR ${f(court.claim.damages)}.`}</div>
           <button type="button" style={{ ...btn, marginTop: 8, width: "100%" }} disabled={available < price(FILING_FEE)} onClick={() => onMove({ kind: "file" })} data-testid="court-file">{`FILE SUIT · ${f(price(FILING_FEE))}`}</button>
         </div>

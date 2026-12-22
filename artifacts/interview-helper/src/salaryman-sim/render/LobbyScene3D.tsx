@@ -322,14 +322,19 @@ export const asciiShader = {
         // people stand out against dark floors (fire-clip art): a dark suit never sinks below a readable floor of light,
         // and the cells on a person's outline (a neighbour that is not them) get a warm light rim
         col = max(col, vec3(0.16, 0.15, 0.17) + col * 0.4);
-        float pa = 0.0;
+        float pa = 0.0, lit = 0.0, shade = 0.0;
         for (int k = 0; k < 4; k++) {
           vec2 dv = k == 0 ? vec2(o.x, 0.0) : k == 1 ? vec2(-o.x, 0.0) : k == 2 ? vec2(0.0, o.y) : vec2(0.0, -o.y);
           float na = texture2D(tScene, cuv + dv).a;
-          pa += 1.0 - step(0.78, na) * step(na, 0.92);
+          float off = 1.0 - step(0.78, na) * step(na, 0.92);
+          pa += off;
+          // one side of the body catches the light and the other falls away (user, Dec 22, the Corruptus clip)
+          if (k == 1 || k == 2) lit += off; else shade += off;
         }
         float pedge = clamp(pa * 0.5, 0.0, 1.0);
-        col += vec3(1.0, 0.86, 0.62) * pedge * 0.32;
+        vec3 rimc = mix(vec3(0.8, 0.92, 1.0), vec3(1.0, 0.74, 0.5), warmth);
+        col += rimc * clamp(lit * 0.6, 0.0, 1.0) * 0.62;
+        col *= 1.0 - clamp(shade * 0.5, 0.0, 1.0) * (1.0 - min(1.0, lit)) * 0.3;
         if (pedge > 0.0) gi = max(gi, nRamp - 3.0);
       }
       if (isFloor < 0.5 && clean < 0.5) {
@@ -1155,7 +1160,34 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     for (const dy of [0.08, -0.08]) { const b = new THREE.Mesh(new THREE.CircleGeometry(0.05, 10), mat(0x000000, 0xffd27a, 0.9)); b.position.set(0, 1.3 + dy, 0.045); g.add(b); }
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), k === "liftpanel-dead" ? mat(0x300000, 0xff3030, 2.2) : mat(0x003010, 0x35ff6a, 1.8));
     lamp.position.set(0, 1.56, 0.03); g.add(lamp);
-  } else if (k === "wall-clean") {
+  } else if (k === "svc-power") {
+    // the power riser: a steel tray of thick cables running floor to ceiling, a warning stripe across it
+    const tray = box(0.96, 3.4, 0.2, mat(0x3a4048)); tray.position.set(0, 1.7, -0.3); g.add(tray);
+    for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.4, 8), mat([0xc84a2a, 0x2a2e34, 0xd8a030, 0x2a5a9a][i])); c.position.set(-0.33 + i * 0.22, 1.7, -0.12); g.add(c); }
+    const stripe = box(0.96, 0.14, 0.03, mat(0xf0c020, 0xf0c020, 0.35)); stripe.position.set(0, 1.35, 0); g.add(stripe);
+  } else if (k === "svc-water") {
+    // the water riser: a fat blue main and a red fire main, flanged, sweating
+    for (const [x, r, c] of [[-0.2, 0.2, 0x2f6fb0], [0.27, 0.12, 0xb02a2a]] as const) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 3.4, 12), mat(c)); pipe.position.set(x, 1.7, -0.15); g.add(pipe);
+      for (const y of [0.7, 2.1]) { const fl = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.06, r + 0.06, 0.08, 12), mat(0x8a929a)); fl.position.set(x, y, -0.15); g.add(fl); }
+    }
+  } else if (k === "svc-panel-power" || k === "svc-panel-water") {
+    // the riser's panel: gauges and a lever (power) or a brass valve wheel (water)
+    const pw = k === "svc-panel-power";
+    const cab = box(0.8, 1.3, 0.36, mat(pw ? 0x6a7078 : 0x3f6a72)); cab.position.y = 0.65; g.add(cab);
+    for (const x of [-0.2, 0.2]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), mat(0xf4ecd4, 0xffe2a0, 0.8)); d.position.set(x, 1.02, 0.19); g.add(d); const n = box(0.02, 0.1, 0.01, mat(0xb02020)); n.position.set(x, 1.05, 0.2); n.rotation.z = x * 3; g.add(n); }
+    if (pw) { const lever = box(0.06, 0.34, 0.06, mat(0xc83020)); lever.position.set(0, 0.6, 0.24); lever.rotation.x = 0.4; g.add(lever); }
+    else { const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 16), mat(0xc8963c)); wheel.position.set(0, 0.6, 0.24); g.add(wheel); }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0x003010, 0x35ff6a, 1.8)); lamp.position.set(0, 1.36, 0); g.add(lamp);
+  } else if (k === "svc-shelf") {
+    // a steel storeroom rack: boxes, paint tins, paper rolls
+    for (const y of [0.3, 0.95, 1.6]) { const s = box(0.9, 0.04, 0.8, mat(0x7a8088)); s.position.y = y; g.add(s); }
+    for (const x of [-0.43, 0.43]) for (const z of [-0.37, 0.37]) { const post = box(0.05, 1.9, 0.05, mat(0x5a6068)); post.position.set(x, 0.95, z); g.add(post); }
+    [[-0.2, 0.52, 0xb08850], [0.22, 0.47, 0xd8d0c0], [-0.18, 1.14, 0xc84a2a], [0.2, 1.17, 0xb08850], [0, 1.8, 0x8a7048]].forEach(([x, y, c], i) => { const b = box(0.34, i === 1 || i === 2 ? 0.28 : 0.38, 0.5, mat(c)); b.position.set(x, y, 0); g.add(b); });
+  } else if (k === "svc-mop") {
+    const pail = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.34, 12), mat(0xd8a030)); pail.position.y = 0.17; g.add(pail);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6), mat(0xa07840)); stick.position.set(0.06, 0.8, -0.1); stick.rotation.x = -0.15; g.add(stick);
+  } else if (k === "wall-clean" || k === "missing-free") {
     // a tag painted over: nothing left to see
   } else if (k.startsWith("wall-tag")) {
     // spray tags on the wall beside this tile: a magenta and cyan scrawl, a dropped spray can and a drip on the floor
@@ -1707,6 +1739,11 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     beaconArrow.style.cssText = "font-size:18px;line-height:18px";
     beacon.append(beaconText, beaconArrow);
     host.appendChild(beacon);
+    // the lock on whoever you are fighting: a thin red box over them that snaps on and settles (user, Dec 22, Corruptus clip)
+    const lock = document.createElement("div"); lock.dataset.testid = "foe-lock";
+    lock.style.cssText = "position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #ff3a24;box-shadow:0 0 10px #ff3a2466,inset 0 0 6px #ff3a2433;pointer-events:none;display:none";
+    host.appendChild(lock);
+    const lockV = new THREE.Vector3(); let lockT = 0;
     const playerTags = new Map<string, HTMLDivElement>();
     // speech bubbles over whoever is talking (players and NPCs alike), from data/speech.ts
     const bubbles = new Map<string, HTMLDivElement>();
@@ -2221,7 +2258,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     let cineS = 0; const cineAt = { x: 0, z: 0, ready: false };
     const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number; g?: number }>, prev: new Map<string, string>(), warped: new Map<string, { x: number; z: number; at: number }>() };
     const SPARK_MAT = mat(0xffd34a, 0xffe58a, 5), STATIC_CYAN = mat(0xa8ecff, 0xd8f8ff, 7), STATIC_MAG = mat(0xffe39a, 0xfff2c8, 7);
-    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string) => {
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string, look?: number) => {
       const pet = r.group.userData.pet as THREE.Group | undefined;
       if (pet) {
         // a trot while it moves (legs in diagonal pairs), a wagging tail, and nothing of the person's walk
@@ -2283,7 +2320,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const speed = Math.min(12, pace * Math.max(0.55, Math.min(2.5, 0.6 + 0.8 * dist)));
         const step = Math.min(dist, dt * speed);
         p.add(d.multiplyScalar(step / dist));
-        const want = Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
+        const want = fight > 0 && look !== undefined ? look : Math.atan2(r.target.x - p.x || d.x, r.target.z - p.z || d.z);
         let dr = want - r.group.rotation.y;
         dr = Math.atan2(Math.sin(dr), Math.cos(dr));
         // turn smoothly into a new heading, and not at all on the last sliver of a tile (that made bodies twitch)
@@ -2293,6 +2330,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // the legs turn over with the distance actually covered this frame (no gliding)
         r.phase += (step / G.stride) * Math.PI * 2;
       } else {
+        // standing still, a body turns to what it faces (until Dec 22 it only ever turned while walking, so nobody really
+        // looked at you when you talked, and fighters could stand side by side staring past each other)
+        if (look !== undefined && pose !== "sit" && !dance && !ride) {
+          let dl = look - r.group.rotation.y; dl = Math.atan2(Math.sin(dl), Math.cos(dl));
+          if (Math.abs(dl) > 0.01) r.group.rotation.y += dl * (1 - Math.exp(-dt * (fight > 0 ? 9 : 5)));
+        }
         // stopping: settle the stride to the nearest feet-together point. (Shrinking the phase toward zero spun the
         // legs back through every step it had taken, so people walked in place after they stopped.)
         const rest = Math.round(r.phase / Math.PI) * Math.PI;
@@ -2386,16 +2429,24 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // a real swing: wind up (arm and shoulders back), snap through, then recover; the body leans into it
         const ph = punch > 0 ? 1 - punch / 36 : 0;
         const pu = punch <= 0 ? 0 : ph < 0.3 ? -(ph / 0.3) * 0.7 : ph < 0.45 ? -0.7 + ((ph - 0.3) / 0.15) * 1.9 : 1.2 * (1 - (ph - 0.45) / 0.55);
-        // a boxer's stance: feet a little apart, knees soft, elbows in, fists up at the chin (not arms in the air)
-        r.legL.rotation.x = -0.2; r.legR.rotation.x = 0.18;
-        r.legL.rotation.z = 0.06; r.legR.rotation.z = -0.06;
-        r.kneeL.rotation.x = 0.3; r.kneeR.rotation.x = 0.35;
-        r.armL.rotation.set(-0.65 - Math.max(0, pu) * 0.7, 0, -0.12); r.armR.rotation.set(-0.55 + Math.sin(t2 * 1.6) * 0.03, 0, 0.12);
-        r.elbowL.rotation.x = -1.7 + Math.max(0, pu) * 1.5; r.elbowR.rotation.x = -1.8;
-        r.torso.rotation.set(0.12 + Math.max(0, pu) * 0.15, -0.25 + pu * 0.45, 0);
+        // a low, coiled stance (user, Dec 22, the Corruptus clip: "we need movement and stances like these"): side on, weight
+        // over bent knees, shoulders rolled forward, chin tucked behind the lead hand. Every joint eases into place, so the
+        // body settles, bobs, drives and recovers instead of snapping between poses
+        const e = 1 - Math.exp(-dt * (punch > 0 ? 26 : 11));
+        const to = (o: { rotation: THREE.Euler }, x: number, y = 0, z = 0) => { o.rotation.x += (x - o.rotation.x) * e; o.rotation.y += (y - o.rotation.y) * e; o.rotation.z += (z - o.rotation.z) * e; };
+        const out = Math.max(0, pu), back = Math.max(0, -pu);
+        const bob = Math.sin(t2 * 2.6 + r.phase * 0.3), sway = Math.sin(t2 * 1.3);
+        // circling: short quick shuffles from the hips, never a stroll, the feet staying apart
+        const step = moving ? Math.sin(r.phase * 1.6) * 0.32 : 0;
+        to(r.legL, -0.8 - out * 0.35 + step, 0, 0.16); to(r.legR, 0.42 + out * 0.15 - step, 0, -0.2);
+        to(r.kneeL, 1.0 + out * 0.1 + bob * 0.05); to(r.kneeR, 0.52 - out * 0.35 + bob * 0.05);
+        to(r.armL, -0.95 - out * 0.55 + back * 0.5, 0, -0.18); to(r.armR, -0.5 - back * 0.3 + sway * 0.05, 0, 0.2);
+        to(r.elbowL, -1.45 + out * 1.35 - back * 0.4); to(r.elbowR, -2.0);
+        to(r.torso, 0.42 + out * 0.2 - back * 0.12, -0.55 + pu * 0.75, sway * 0.03);
         r.torso.scale.y = 1 + Math.sin(t2 * 2.2) * 0.012;
-        r.head.rotation.y = 0.3; r.head.rotation.x = 0.1;
-        p.y = -0.12;
+        to(r.head, -0.2, 0.48 - pu * 0.55, 0);
+        const low = -0.24 - out * 0.05 + bob * 0.02;
+        p.y += (low - p.y) * e;
         return;
       }
       if (knock > 0) {
@@ -2625,7 +2676,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       };
       seatTurn(rigFor(p.player, true), p.player);
       for (const n of p.npcs ?? []) seatTurn(rigFor(n, false), n);
-      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait, p.player.roll ?? 0, p.player.ride);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait, p.player.roll ?? 0, p.player.ride, p.player.look);
       {
         // the moving crew: a crate held out in front in both arms, elbows bent, carried at chest height
         const pr = rigFor(p.player, true);
@@ -2670,7 +2721,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
         }
         // Toru dances at every stop, and copies the player's dance when they dance too
-        animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : n.dance, n.gait, 0, n.ride);
+        animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : n.dance, n.gait, 0, n.ride, n.look);
       }
       {
         // the clip's fight feel (user, Dec 19: "we need this quality and movement"): every hit throws a burst of star
@@ -2845,6 +2896,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       cineS += ((cin ? cin.strength : 0) - cineS) * (1 - Math.exp(-dt * (cin ? 1.1 : 0.7)));
       if (cin) { cineAt.x += (cin.x + 0.5 - cineAt.x) * Math.min(1, dt * 3); cineAt.z += (cin.y + 0.5 - cineAt.z) * Math.min(1, dt * 3); if (!cineAt.ready) { cineAt.x = cin.x + 0.5; cineAt.z = cin.y + 0.5; cineAt.ready = true; } }
       else if (cineS < 0.01) cineAt.ready = false;
+      // strength 1 is a foe on his feet (a knockdown pushes past it, a conversation stays under it)
+      lockT = cin && cin.strength === 1 ? Math.min(1, lockT + dt * 4) : 0;
       let cineYaw = 0;
       if (cineS > 0.001 && cineAt.ready) {
         // side-on: the camera looks across the line between the two, from whichever side is nearer to where it already is
@@ -2947,6 +3000,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
             beacon.style.display = "flex";
             beacon.style.transform = `translate(${sx}px, ${sy}px) translate(-50%,-100%) translateY(${Math.sin(now / 300) * 4}px)`;
           } else beacon.style.display = "none";
+          if (lockT > 0 && cin) {
+            lockV.set(cineAt.x + (pp.x - cineAt.x) * 0.1, 1.3, cineAt.z + (pp.z - cineAt.z) * 0.1).project(camera);
+            const k = 1 + (1 - lockT) * 1.6;
+            lock.style.display = lockV.z > 1 ? "none" : "block";
+            lock.style.opacity = String(0.35 + lockT * 0.65);
+            lock.style.transform = `translate(${((lockV.x + 1) / 2) * host.clientWidth}px, ${((1 - lockV.y) / 2) * host.clientHeight}px) rotate(${(1 - lockT) * 45}deg) scale(${k})`;
+          } else lock.style.display = "none";
         }
       }
       renderer.setRenderTarget(target);

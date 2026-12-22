@@ -28,6 +28,8 @@ export type LobbyActorPosition = LobbyPoint & {
   knock?: number;
   fight?: number;
   punch?: number;
+  /** The way they face while standing still, in radians (0 south, east positive); a fight points at the other person. */
+  look?: number;
   /** Dance id while the player is dancing (data/toru.ts). */
   dance?: string;
   /** A real player's name: drawn as a tag over them (NPCs never get one). */

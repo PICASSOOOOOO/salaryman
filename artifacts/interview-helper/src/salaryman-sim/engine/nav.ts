@@ -1,4 +1,5 @@
 import { isWalkable, isWorldWalkable, npcLingerTicks, idHash, seatAt, solidGrid } from "./world";
+import { mayPass } from "./sim";
 import type { Entity, Floor, Intent, World } from "./types";
 
 /**
@@ -91,7 +92,7 @@ export function findPath(world: World, start: TilePoint, goal: TilePoint, entity
   const walker = entityId ? world.entities.get(entityId) : undefined;
   const autoDoors = new Set<number>();
   for (const prop of world.props.values()) {
-    if (prop.auto && prop.interaction === "door" && prop.solid && (!prop.lock || (walker?.keys ?? []).includes(prop.lock.key))) autoDoors.add(prop.y * width + prop.x);
+    if (prop.auto && prop.interaction === "door" && prop.solid && (!prop.lock || (!!walker && mayPass(prop, walker)))) autoDoors.add(prop.y * width + prop.x);
   }
   // who stands where, indexed once per search (checking every person for every tile was the slow part)
   const occupied = new Set<number>();
@@ -169,6 +170,7 @@ export function npcMovementIntents(world: World): Intent[] {
 
     const goal = nextNpcGoal(entity);
     if (!goal) continue;
+    if (goal.x === entity.x && goal.y === entity.y) continue; // one spot to be at, and already there
     if (entity.npcPath?.length) {
       const reached = entity.npcPath[0];
       if (entity.x === reached.x && entity.y === reached.y) entity.npcPath.shift();
@@ -244,7 +246,7 @@ function restOnNearbySeat(world: World, entity: Entity): void {
 /** An automatic door this walker may pass (it slides open as they come up to it). */
 function isOpenableDoor(world: World, x: number, y: number, walker: Entity): boolean {
   for (const prop of world.props.values()) {
-    if (prop.x === x && prop.y === y && prop.auto && prop.interaction === "door" && (!prop.lock || (walker.keys ?? []).includes(prop.lock.key))) return true;
+    if (prop.x === x && prop.y === y && prop.auto && prop.interaction === "door" && mayPass(prop, walker)) return true;
   }
   return false;
 }

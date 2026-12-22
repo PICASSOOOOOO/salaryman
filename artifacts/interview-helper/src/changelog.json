@@ -6070,5 +6070,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v76.7",
+    "date": "2026-12-22",
+    "commitHash": "8869a3ec580d647f469d65b5de76430fee5d11c1",
+    "changes": [
+      "[BOTH] Shop agents in Pablo Corp's books"
+    ]
   }
 ]
