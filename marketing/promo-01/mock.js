@@ -1,0 +1,7 @@
+const fs=require('fs');let n=0,k=0,bad=[];
+function P(name){const kids={};const o={name,numKeys:0,isSpatial:/Position/.test(name),propertyValueType:/Position/.test(name)?'3S':/Scale/.test(name)?3:1,value:{resetCharStyle(){}},property:x=>kids[x]||(kids[x]=P(x)),addProperty:x=>P(x),setValue(v){chk(v)},setValueAtTime(t,v){chk(v);chk(t);if(o.last>=t)bad.push(name+' key order '+o.last+' '+t);o.last=t;o.numKeys++;k++},setSpatialTangentsAtKey(){},setInterpolationTypeAtKey(){},setTemporalEaseAtKey(i,a,b){if(o.propertyValueType===3&&a.length!==3)bad.push('ease')}};return o}
+function chk(v){if(v===undefined||(typeof v==='number'&&isNaN(v))||(Array.isArray(v)&&v.some(x=>typeof x==='number'&&isNaN(x))))bad.push('bad value')}
+const lay=()=>{n++;const p=P('layer');p.moveToEnd=()=>{};return p};
+const comp={layers:{addText:lay,addShape:lay,add:lay},openInViewer(){}};
+const g={app:{beginUndoGroup(){},endUndoGroup(){},project:{items:{addComp:()=>comp},importFile:()=>({mainSource:{}})}},$:{fileName:'x'},alert:m=>bad.push(m),PropertyValueType:{ThreeD:3,TwoD:2,ThreeD_SPATIAL:'3S'},KeyframeInterpolationType:{},KeyframeEase:function(){},ParagraphJustification:{},AlphaMode:{},Shape:function(){},ImportOptions:function(){},File:function(){return{parent:{fsName:'.'},exists:true}}};
+new Function(...Object.keys(g),fs.readFileSync('kit/After Effects - build the promo.jsx','utf8'))(...Object.values(g));console.log('layers',n,'keys',k,'problems',[...new Set(bad)]);
