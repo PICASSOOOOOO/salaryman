@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { close, damagesFor, leanOn, newCase, sendsLawyer, settlement, verdict, winOdds, type Case } from "./lawsuit";
+import { close, damagesFor, guardWitness, leanOn, scareWitnesses, newCase, sendsLawyer, settlement, verdict, winOdds, type Case } from "./lawsuit";
 import { raidThreat } from "./raids";
 
 const bench = { brains: 0, suits: 0 };
@@ -44,5 +44,20 @@ describe("SHADOW COURT", () => {
     expect(settlement(c)).toBeLessThan(c.damages);
     const done = close({ open: c, past: [], claim: null }, "settled", at + 1);
     expect(done.open).toBeNull(); expect(done.past[0].outcome).toBe("settled");
+  });
+  it("they scare off witnesses nobody guards, never the guarded ones, and lawyers gain from time", () => {
+    let scared = 0, total = 0;
+    for (let k = 0; k < 60; k++) {
+      const c = newCase("plaintiff", "rival", 5000, `s${k}`, at + k * 1000);
+      const end = c.hearingAt - 1;
+      expect(scareWitnesses(c, c.filedAt).scared).toEqual([]);
+      total += c.witnesses.length; scared += scareWitnesses(c, end).scared.length;
+      const safe = c.witnesses.reduce((x, w) => guardWitness(x, w.id), c);
+      expect(scareWitnesses(safe, end).scared).toEqual([]);
+      const s = scareWitnesses(c, end); if (s.scared.length) expect(winOdds(s.c, bench)).toBeLessThan(winOdds(c, bench));
+    }
+    expect(scared / total).toBeGreaterThan(0.3); expect(scared / total).toBeLessThan(0.7);
+    const c: Case = { ...newCase("plaintiff", "rival", 5000, "p", at), counsel: 1 };
+    expect(winOdds(c, { ...bench, now: c.hearingAt })).toBeCloseTo(winOdds(c, { ...bench, now: c.filedAt }) + 0.1);
   });
 });

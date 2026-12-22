@@ -35,7 +35,7 @@ vi.mock("@workspace/db", () => ({
 
 vi.mock("../routes/merch", () => ({ handleMerchWebhookEvent: vi.fn() }));
 vi.mock("../routes/salaryman-season", () => ({ handleSeasonPassWebhookEvent: vi.fn() }));
-vi.mock("../routes/pledge", () => ({ handlePledgeWebhookEvent: vi.fn() }));
+vi.mock("../lib/past-purchases", () => ({ settlePastPurchase: vi.fn() }));
 vi.mock("../routes/items", () => ({ handleItemWebhookEvent: vi.fn() }));
 
 import stripeRouter from "../routes/stripe";

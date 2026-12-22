@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   reconnect: vi.fn(),
   acceptIncomingCall: vi.fn(),
   rejectIncomingCall: vi.fn(),
-  openPledgePopup: vi.fn(),
   navigate: vi.fn(),
   setHideNavBar: vi.fn(),
   isMobile: false,
@@ -32,9 +31,6 @@ vi.mock("@/hooks/use-plan", () => ({
     isOwner: false,
     loading: false,
   }),
-}));
-vi.mock("@/components/PledgeStorePopup", () => ({
-  usePledgePopup: () => ({ openPledgePopup: mocks.openPledgePopup }),
 }));
 vi.mock("@/contexts/TwilioDeviceContext", () => ({
   useTwilioDeviceContext: () => ({
@@ -91,7 +87,6 @@ describe("CALLL HOME page", () => {
     mocks.reconnect.mockReset();
     mocks.acceptIncomingCall.mockReset();
     mocks.rejectIncomingCall.mockReset();
-    mocks.openPledgePopup.mockReset();
     mocks.navigate.mockReset();
     mocks.setHideNavBar.mockReset();
     mocks.isMobile = false;

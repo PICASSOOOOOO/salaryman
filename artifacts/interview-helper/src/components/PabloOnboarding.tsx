@@ -8,10 +8,10 @@ import { resolveAvatarUrl } from '@/lib/avatar';
 import { playStep, playError, playMilestone } from '@/lib/ui-sound';
 import { PixelOffice } from './PixelOffice';
 import { useArtAsset } from '@/lib/art';
-import propCapsuleImg from '@/assets/pledge/prop_warehouse.png';
-import propStudioImg from '@/assets/pledge/prop_studio_loft.png';
-import propCoworkingImg from '@/assets/pledge/prop_corner_office.png';
-import propSuiteImg from '@/assets/pledge/prop_penthouse.png';
+import propCapsuleImg from '@/assets/offices/prop_warehouse.png';
+import propStudioImg from '@/assets/offices/prop_studio_loft.png';
+import propCoworkingImg from '@/assets/offices/prop_corner_office.png';
+import propSuiteImg from '@/assets/offices/prop_penthouse.png';
 import { PropertyCard } from './PropertyCard';
 import { EconomyKey } from './EconomyKey';
 import {

@@ -90,47 +90,6 @@ const STATIC_BODY = {
     <p style="margin-top:24px">${A("/upgrade","Upgrade")}</p>
   `,
 
-  "/pledge": () => `
-    ${H1("SALARYMAN Pledge Store")}
-    ${P("The Pledge Store is the single place for dollar-backed PABLO PRIME membership and Pixel Agent upgrades, with secure subscription and card billing.")}
-    ${H2("DOLLAR-BACKED AGENT PRODUCTS")}
-    ${UL([
-      "PABLO PRIME — the complete nine-agent workforce and premium platform tools",
-      "Pixel Agent seat and capability upgrades",
-      "Secure Stripe billing and payment methods",
-      "Property, gear, vehicles, and supplies stay in the SALARYMAN FIAT economy",
-      "In-world goods are earned or purchased from city vendors such as the vending machine",
-    ])}
-    ${H2("PLATFORM BACKGROUND")}
-    ${P("SALARYMAN by Picasso AI is an AI-powered business operating system that unifies AI agents, CRM, phone system, hiring, invoicing, payroll, creative tools, and a curated nine-agent workforce across four teams into a single platform for professionals.")}
-    <p style="margin-top:24px">${A("/upgrade","Upgrade")}</p>
-  `,
-
-  "/pledge/agents": () => `
-    ${H1("Pixel Agents — 9 Curated AI Agents")}
-    ${P("The Pixel Agents are SALARYMAN's specialist AI workforce — nine curated agents organized across Core Command, The Academy, Finance Desk, and Creative Studio. Available with a PABLO PRIME subscription at $100/month.")}
-    ${H2("AGENT DIVISIONS")}
-    ${UL([
-      "Core Command — Pablo, Jean Claw, and Rick",
-      "The Academy — Kenji Prime",
-      "Finance Desk — Viktor Prime",
-      "Creative Studio — Terrence Prime, Vivian Prime, Regina Prime, and Deepa Prime",
-    ])}
-    ${H2("FEATURED AGENTS")}
-    ${UL([
-      "Pablo — all-purpose AI business operative",
-      "Jean Claw — workforce manager and specialist router",
-      "Rick — scheduling, escalation, and operations underboss",
-      "Kenji Prime — prompt engineering coach",
-      "Viktor Prime — finance, invoicing, payroll, and reporting",
-      "Terrence Prime — music production",
-      "Vivian Prime — social publishing and analytics",
-      "Regina Prime — scripts and content production",
-      "Deepa Prime — autonomous deep research",
-    ])}
-    <p style="margin-top:24px">${A("/pricing","Subscribe for Access")} &nbsp;·&nbsp; ${A("/pledge","Pledge Store")}</p>
-  `,
-
   "/investors": () => `
     ${H1("Investor Relations — SALARYMAN by Picasso AI")}
     ${P("Picasso AI is the company behind SALARYMAN — an AI-powered business operating system designed to replace the scattered stack of SaaS tools professionals use today with a single unified platform.")}
@@ -262,8 +221,8 @@ const STATIC_BODY = {
     ${P("This refund policy applies to all purchases made on the SALARYMAN platform by Picasso AI.")}
     ${H2("SUBSCRIPTION REFUNDS")}
     ${P("Pablo Prime monthly subscriptions may be eligible for a refund within 7 days of the billing date if you have not made extensive use of premium features during that period. Refund requests should be submitted through the contact page.")}
-    ${H2("PLEDGE STORE PURCHASES")}
-    ${P("Pledge purchases are generally non-refundable once the pledge perks have been activated. Contact the team within 48 hours of purchase if you believe an error occurred.")}
+    ${H2("PAST ONE-TIME PURCHASES")}
+    ${P("One-time purchases made before the store closed are generally non-refundable once the perks have been activated. Contact the team within 48 hours of purchase if you believe an error occurred.")}
     ${H2("HOW TO REQUEST A REFUND")}
     ${UL([
       "Navigate to the legal contact page or use Pablo to reach the support team",

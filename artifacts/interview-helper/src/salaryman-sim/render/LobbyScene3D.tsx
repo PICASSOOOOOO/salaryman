@@ -2050,6 +2050,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const neonA = new THREE.PointLight(0xff2fd0, 0, 40, 1.2);
     const neonB = new THREE.PointLight(0x00e5ff, 0, 40, 1.2);
     scene.add(neonA, neonB);
+    let fightLit = 0; const fightDir = { x: 9, z: 5 }; const FIGHT_RED = new THREE.Color(0xff1c0c), FIGHT_ORANGE = new THREE.Color(0xff7a18), FIGHT_KEY = new THREE.Color(0xff8a4a);
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {
       const l = new THREE.PointLight(c, i * 3, d * 1.3, 1.4);
       l.position.set(x, y, z);
@@ -2258,7 +2259,27 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     let cineS = 0; const cineAt = { x: 0, z: 0, ready: false };
     const fxRef = { pool: [] as THREE.Mesh[], live: [] as Array<{ m: THREE.Mesh; vx: number; vy: number; vz: number; life: number; t: number; g?: number }>, prev: new Map<string, string>(), warped: new Map<string, { x: number; z: number; at: number }>() };
     const SPARK_MAT = mat(0xffd34a, 0xffe58a, 5), STATIC_CYAN = mat(0xa8ecff, 0xd8f8ff, 7), STATIC_MAG = mat(0xffe39a, 0xfff2c8, 7);
-    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string, look?: number) => {
+    // what is in the striking hand, drawn in the hand: a knife, a bat, a pipe or a crowbar. Out of a fight it hangs beside the leg
+    const holdArm = (r: Rig, arm: string | undefined, fighting: boolean) => {
+      const u = r.group.userData;
+      if (u.arm !== arm) {
+        if (u.armMesh) r.elbowR.remove(u.armMesh as THREE.Object3D);
+        u.arm = arm; u.armMesh = undefined;
+        if (arm) {
+          const g = new THREE.Group(), grip = mat(0x2a1c12), steel = mat(0xc8d2dc, 0x8fa4b8, 0.7), wood = mat(0xc08a4a, 0x7a4a1c, 0.35), iron = mat(0x9aa4ae, 0x56636e, 0.45), red = mat(0xc23a2a, 0x7a1a10, 0.5);
+          const add = (rad: number, r2: number, len: number, z: number, m2: THREE.Material) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(rad, r2, len, 10), m2); c.rotation.x = Math.PI / 2; c.position.z = z; g.add(c); };
+          if (arm === "knife") { const h = box(0.05, 0.05, 0.16, grip); h.position.z = 0.02; const b = box(0.03, 0.08, 0.34, steel); b.position.z = 0.27; g.add(h, b); }
+          else if (arm === "bat") { add(0.03, 0.03, 0.3, 0.06, grip); add(0.075, 0.035, 0.8, 0.6, wood); }
+          else if (arm === "pipe") { add(0.04, 0.04, 0.95, 0.4, iron); add(0.062, 0.062, 0.1, 0.84, iron); }
+          else { add(0.034, 0.034, 0.9, 0.38, red); const hk = box(0.05, 0.18, 0.06, red); hk.position.set(0, 0.07, 0.83); g.add(hk); }
+          g.position.set(0, -0.4, 0.03); g.rotation.x = 1.4;
+          r.elbowR.add(g); shade(g); markPerson(g); u.armMesh = g;
+        }
+      }
+      const g = u.armMesh as THREE.Object3D | undefined;
+      if (g && !fighting) g.rotation.x += (1.4 - g.rotation.x) * 0.2;
+    };
+    const animate = (r: Rig, dt: number, pose?: string, sneak?: boolean, hop = 0, knock = 0, fight = 0, punch = 0, dance?: string, gait: "walk" | "jog" | "tired" = "walk", rollT = 0, ride?: string, look?: number, form?: string) => {
       const pet = r.group.userData.pet as THREE.Group | undefined;
       if (pet) {
         // a trot while it moves (legs in diagonal pairs), a wagging tail, and nothing of the person's walk
@@ -2438,14 +2459,59 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const bob = Math.sin(t2 * 2.6 + r.phase * 0.3), sway = Math.sin(t2 * 1.3);
         // circling: short quick shuffles from the hips, never a stroll, the feet staying apart
         const step = moving ? Math.sin(r.phase * 1.6) * 0.32 : 0;
-        to(r.legL, -0.8 - out * 0.35 + step, 0, 0.16); to(r.legR, 0.42 + out * 0.15 - step, 0, -0.2);
-        to(r.kneeL, 1.0 + out * 0.1 + bob * 0.05); to(r.kneeR, 0.52 - out * 0.35 + bob * 0.05);
-        to(r.armL, -0.95 - out * 0.55 + back * 0.5, 0, -0.18); to(r.armR, -0.5 - back * 0.3 + sway * 0.05, 0, 0.2);
-        to(r.elbowL, -1.45 + out * 1.35 - back * 0.4); to(r.elbowR, -2.0);
-        to(r.torso, 0.42 + out * 0.2 - back * 0.12, -0.55 + pu * 0.75, sway * 0.03);
+        const w = r.group.userData.arm as string | undefined, wm = r.group.userData.armMesh as THREE.Object3D | undefined;
+        const heavy = w === "bat" || w === "pipe" || w === "crowbar";
+        // about one person in three leads with the other hand; whoever holds something leads the way the weapon wants
+        const south = !w && !!r.group.userData.npc && ((r.group.userData.seed as number) ?? 0) % 3 === 0;
+        const m = south ? -1 : 1;
+        const [fA, bA, fE, bE, fL, bL, fK, bK] = south ? [r.armR, r.armL, r.elbowR, r.elbowL, r.legR, r.legL, r.kneeR, r.kneeL] : [r.armL, r.armR, r.elbowL, r.elbowR, r.legL, r.legR, r.kneeL, r.kneeR];
+        let low = -0.24 - out * 0.05 + bob * 0.02;
+        if (form === "spent") {
+          // out of breath: bent over with the hands on the knees, the back heaving
+          const heave = Math.sin(t2 * 5.2);
+          to(fL, -0.75, 0, 0.14 * m); to(bL, -0.55, 0, -0.18 * m); to(fK, 0.85); to(bK, 0.75);
+          to(r.armL, -0.95, 0, 0.12); to(r.armR, -0.95, 0, -0.12); to(r.elbowL, -0.25); to(r.elbowR, -0.25);
+          to(r.torso, 0.85 + heave * 0.06, 0, 0); to(r.head, -0.35 + heave * 0.05, 0, 0);
+          low = -0.2;
+        } else if (form === "duck") {
+          // slipping a blow: dropped low and rolled off the line, hands still up
+          to(fL, -1.25, 0, 0.3 * m); to(bL, -0.1, 0, -0.45 * m); to(fK, 1.6); to(bK, 1.35);
+          to(r.armL, -1.2, 0, -0.2); to(r.armR, -1.2, 0, 0.2); to(r.elbowL, -2.1); to(r.elbowR, -2.1);
+          to(r.torso, 0.7, -0.5 * m, 0.5 * m); to(r.head, -0.35, 0.3 * m, -0.2 * m);
+          low = -0.42;
+        } else if (form === "guard" && punch <= 0) {
+          // guard up: both forearms a wall in front of the face, weight back, braced
+          to(fL, -0.65 + step, 0, 0.2 * m); to(bL, 0.3 - step, 0, -0.26 * m); to(fK, 0.9); to(bK, 0.75);
+          to(r.armL, -1.3, 0, -0.2); to(r.armR, -1.3, 0, 0.2); to(r.elbowL, -2.15); to(r.elbowR, -2.15);
+          to(r.torso, 0.5 + bob * 0.02, -0.25 * m, 0); to(r.head, 0.02, 0.2 * m, 0);
+          if (wm) wm.rotation.x += (0.2 - wm.rotation.x) * e;
+          low = -0.28;
+        } else if (heavy) {
+          // bat, pipe or crowbar: both hands, cocked over the back shoulder; the whole trunk whips it round and through
+          to(r.legL, -0.62 - out * 0.4 + step, 0, 0.24); to(r.legR, 0.34 + out * 0.2 - step, 0, -0.3);
+          to(r.kneeL, 0.75 + out * 0.2); to(r.kneeR, 0.5 - out * 0.3);
+          to(r.armR, -1.25 - back * 0.35, 0, 0.18 - out * 0.5); to(r.elbowR, -1.85 + out * 1.6 - back * 0.2);
+          to(r.armL, -1.3 - back * 0.2, 0, -0.75 + out * 0.45); to(r.elbowL, -1.75 + out * 1.3);
+          to(r.torso, 0.22 + out * 0.32, -0.85 - back * 0.45 + out * 1.6, -0.08 + sway * 0.03); to(r.head, -0.1, 0.75 + back * 0.3 - out * 1.2, 0);
+          if (wm) wm.rotation.x += (0.35 + out * 0.95 - wm.rotation.x) * e;
+        } else if (w === "knife") {
+          // knife: blade hand forward and low, the free arm up as a shield; a long lunge behind the thrust
+          to(r.legR, -0.75 - out * 0.45 + step, 0, -0.16); to(r.legL, 0.4 + out * 0.3 - step, 0, 0.22);
+          to(r.kneeR, 0.95 + out * 0.15); to(r.kneeL, 0.5 - out * 0.38);
+          to(r.armR, -0.62 - out * 0.95 + back * 0.6, 0, 0.1); to(r.elbowR, -1.15 + out * 1.05 - back * 0.5);
+          to(r.armL, -1.05 + out * 0.5, 0, -0.35); to(r.elbowL, -1.6);
+          to(r.torso, 0.4 + out * 0.22, 0.5 - back * 0.4 + out * 0.2, sway * 0.04); to(r.head, -0.22, -0.42, 0);
+          if (wm) wm.rotation.x += (1.3 - wm.rotation.x) * e;
+          low = -0.27 - out * 0.08 + bob * 0.02;
+        } else {
+          to(fL, -0.8 - out * 0.35 + step, 0, 0.16 * m); to(bL, 0.42 + out * 0.15 - step, 0, -0.2 * m);
+          to(fK, 1.0 + out * 0.1 + bob * 0.05); to(bK, 0.52 - out * 0.35 + bob * 0.05);
+          to(fA, -0.95 - out * 0.55 + back * 0.5, 0, -0.18 * m); to(bA, -0.5 - back * 0.3 + sway * 0.05, 0, 0.2 * m);
+          to(fE, -1.45 + out * 1.35 - back * 0.4); to(bE, -2.0);
+          to(r.torso, 0.42 + out * 0.2 - back * 0.12, (-0.55 + pu * 0.75) * m, sway * 0.03);
+          to(r.head, -0.2, (0.48 - pu * 0.55) * m, 0);
+        }
         r.torso.scale.y = 1 + Math.sin(t2 * 2.2) * 0.012;
-        to(r.head, -0.2, 0.48 - pu * 0.55, 0);
-        const low = -0.24 - out * 0.05 + bob * 0.02;
         p.y += (low - p.y) * e;
         return;
       }
@@ -2676,7 +2742,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       };
       seatTurn(rigFor(p.player, true), p.player);
       for (const n of p.npcs ?? []) seatTurn(rigFor(n, false), n);
-      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait, p.player.roll ?? 0, p.player.ride, p.player.look);
+      animate(rigFor(p.player, true), dt, p.player.pose, p.player.sneak, p.player.hop, p.player.knock, p.player.fight, p.player.punch, p.player.dance, p.player.gait, p.player.roll ?? 0, p.player.ride, p.player.look, p.player.form);
+      holdArm(rigFor(p.player, true), p.player.ride || p.player.crate ? undefined : p.player.arm, (p.player.fight ?? 0) > 0);
       {
         // the moving crew: a crate held out in front in both arms, elbows bent, carried at chest height
         const pr = rigFor(p.player, true);
@@ -2721,7 +2788,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           el.style.transform = `translate(${((tagV.x + 1) / 2) * host.clientWidth}px, ${((1 - tagV.y) / 2) * host.clientHeight}px) translate(-50%,-100%)`;
         }
         // Toru dances at every stop, and copies the player's dance when they dance too
-        animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : n.dance, n.gait, 0, n.ride, n.look);
+        animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : n.dance, n.gait, 0, n.ride, n.look, n.form);
       }
       {
         // the clip's fight feel (user, Dec 19: "we need this quality and movement"): every hit throws a burst of star
@@ -2813,8 +2880,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       }
       const pp = rigs.get("__player")!.group.position;
       playerLight.position.set(pp.x - Math.sin(yaw) * 1.1, 1.5, pp.z + Math.cos(yaw) * 1.1);
-      neonA.position.set(pp.x - 6, 5, pp.z + 4);
-      neonB.position.set(pp.x + 6, 5, pp.z - 4);
+      // [FULL] a fight is lit like the @corruptus_game clip (user, Dec 22: "the shadows and art are dope too"): the room falls
+      // away, a red light burns behind the other one and an orange one behind you, so both are cut out by color
+      fightLit += ((p.cinema && p.cinema.strength >= 1 ? 1 : 0) - fightLit) * (1 - Math.exp(-dt * 1.6));
+      {
+        const dx = cineAt.x - pp.x, dz = cineAt.z - pp.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, f = cineAt.ready ? fightLit : 0;
+        fightDir.x = ux * 9 - uz * 5; fightDir.z = uz * 9 + ux * 5;
+        neonA.position.set((pp.x - 6) * (1 - f) + (cineAt.x + ux * 2.4 - uz * 1.6) * f, 5 - 3 * f, (pp.z + 4) * (1 - f) + (cineAt.z + uz * 2.4 + ux * 1.6) * f);
+        neonB.position.set((pp.x + 6) * (1 - f) + (pp.x - ux * 2.6 - uz * 1.4) * f, 5 - 2.6 * f, (pp.z - 4) * (1 - f) + (pp.z - uz * 2.6 + ux * 1.4) * f);
+        neonA.color.setHex(0xff2fd0).lerp(FIGHT_RED, f); neonB.color.setHex(0x00e5ff).lerp(FIGHT_ORANGE, f);
+      }
       if (bigFloor) placeSources(pp.x, pp.z, now);
       // fire barrels flicker: their lights breathe and the flames dance
       for (const l of sourcePool) if (l.userData.fire) l.intensity = l.userData.base * (0.7 + 0.3 * Math.sin(now / 90 + l.position.x) * Math.sin(now / 230 + l.position.z));
@@ -2860,6 +2935,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           nx = -5 * (1 - k) + (lampDir.x / len) * 9 * k; nz = -7 * (1 - k) + (lampDir.z / len) * 9 * k; ny = 11 * (1 - k) + 3.2 * k;
         }
         keyLight.position.set(pp.x + (sx * sd + nx * (1 - sd)), elev * sd + ny * (1 - sd), pp.z + (sz * sd + nz * (1 - sd)));
+        // in a fight the key light drops low behind the other one, so both throw long soft shadows toward you
+        if (fightLit > 0.01) { const f = fightLit, k = keyLight.position; k.set(k.x + (pp.x + fightDir.x - k.x) * f, k.y + (3.4 - k.y) * f, k.z + (pp.z + fightDir.z - k.z) * f); }
+        keyLight.shadow.radius = 9 + 5 * fightLit;
         keyLight.target.position.set(pp.x, 0, pp.z);
         // window pools follow the sun: bright by day, gone at night; the morning sun leans them west, the evening east
         for (const w of winPools) {
@@ -3046,6 +3124,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
         neonA.intensity = 90 * neon * flick;
         neonB.intensity = 90 * neon * (1.15 - flick * 0.3);
+        if (fightLit > 0.01) {
+          const f = fightLit, burn = 0.92 + 0.08 * Math.sin(now / 90) * Math.sin(now / 230);
+          neonA.intensity += (30 * burn - neonA.intensity) * f; neonB.intensity += (15 * burn - neonB.intensity) * f;
+          ambient.intensity *= 1 - 0.55 * f; hemi.intensity *= 1 - 0.6 * f; lampBoost.v *= 1 - 0.35 * f;
+          keyLight.color.lerp(FIGHT_KEY, f); keyLight.intensity += (3.4 - keyLight.intensity) * f;
+          shader.uniforms.warmth.value += (1 - shader.uniforms.warmth.value) * f;
+        }
       }
       for (const m of propMeshes.values()) {
         const sl = m.userData.slide as { axis: "x" | "z"; panel: THREE.Object3D } | undefined;

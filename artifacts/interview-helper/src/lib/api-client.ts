@@ -38,7 +38,7 @@ export const FIAT_CHANGED_EVENT = 'salaryman:fiat-changed';
 // spendable fiat balance shown in the HUD (CurrencyTicker reads the server bank
 // via GET /api/economy/bank/accounts): bank transfers/deposits, salary claims,
 // loan payments, buying/selling (gear/items, cosmetics, real estate, businesses,
-// pledge store + vending), subway fares, construction labor, and Pablo commands
+// vending), subway fares, construction labor, and Pablo commands
 // (which can spend ƒ).
 //
 // IMPORTANT: this regex is the single gate for the instant HUD refresh. Any NEW
@@ -46,7 +46,7 @@ export const FIAT_CHANGED_EVENT = 'salaryman:fiat-changed';
 // stale until the next poll. The src/lib/api-client.fiat-affecting.test.ts guard
 // enumerates the real spend endpoints and fails if one isn't covered.
 export const FIAT_AFFECTING =
-  /(economy|bank|classifieds|transfer|deposit|withdraw|salary|credit\/plan|gameplay\/fiat\/action|armory|gear|construction\/.+\/work|real-estate|business-market|marketplace|shadow-tower\/floors\/.+\/acquire|pledge\/(buy|checkout|purchase|vend)|items\/buy|cosmetics\/buy|vending\/food\/purchase|subway\/travel|pablo\/command|wallet|payroll|recreation\/arcade\/charge)/i;
+  /(economy|bank|classifieds|transfer|deposit|withdraw|salary|credit\/plan|gameplay\/fiat\/action|armory|gear|construction\/.+\/work|real-estate|business-market|marketplace|shadow-tower\/floors\/.+\/acquire|items\/buy|cosmetics\/buy|vending\/food\/purchase|subway\/travel|pablo\/command|wallet|payroll|recreation\/arcade\/charge)/i;
 
 // Paths for the AI features (Pablo chat, image generation, character portraits)
 // whose cost is billed through the Pablo-Tax meter. Unlike the FIAT_AFFECTING

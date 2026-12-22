@@ -219,13 +219,12 @@ const LEGACY_ALIASES: Record<string, FeatureKey> = {
   bot_factory: "claw_bot",
 };
 
-// PLEDGE STORE → TERMINAL FEATURE UNLOCKS.
-// The Pledge Store sells a small set of one-time "passes" (catalog lives in
-// routes/pledge.ts) that permanently unlock paid terminal features. The
+// PAST ONE-TIME PURCHASES → TERMINAL FEATURE UNLOCKS.
+// The Pledge Store (removed Dec 22, 2026) sold a small set of one-time "passes" that permanently unlock paid terminal features. The
 // pledge_purchases ledger is the SINGLE SOURCE OF TRUTH for ownership: the
 // in-world game reads owned pledges directly, and the terminal derives the
 // mapped feature flags below from the very same rows. One purchase, one
-// ledger, identical ownership in both places. Keyed by Pledge Store itemId.
+// ledger, identical ownership in both places. Keyed by the purchase itemId.
 export const PLEDGE_FEATURE_UNLOCKS: Record<string, FeatureKey[]> = {
   term_pablo_pass: ["live_listen", "screen_scan", "say_this"],
   term_phone_pass: ["phone_system"],
@@ -261,7 +260,7 @@ export async function getUserFeatures(userId: string, email?: string | null): Pr
     const alias = LEGACY_ALIASES[key];
     if (alias && (!isUsdPaidFeature(alias) || !!r.stripeSubscriptionId)) features.add(alias);
   }
-  // Pledge Store passes — owning a terminal-pass pledge (pledge_purchases,
+  // Past one-time passes — owning a terminal-pass pledge (pledge_purchases,
   // the same ledger the in-world game reads) unlocks its mapped features here.
   for (const f of await getPledgeUnlockedFeatures(userId)) features.add(f);
   // PABLO is one bundle — owning claw_bot unlocks every other paid feature.
@@ -349,7 +348,7 @@ export async function hasFeature(userId: string, email: string | undefined | nul
       .where(and(eq(userFeaturesTable.userId, userId), eq(userFeaturesTable.featureKey, "phone_system")));
     if (calllHome?.stripeSubscriptionId) return true;
   }
-  // Pledge Store passes unlock terminal features from the pledge_purchases
+  // Past one-time passes unlock terminal features from the pledge_purchases
   // ledger — the same source of truth the in-world game reads.
   if ((await getPledgeUnlockedFeatures(userId)).includes(feature)) return true;
   // Cost-bearing products cannot be activated by a trial or an in-game grant.

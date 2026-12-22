@@ -12,8 +12,6 @@ Allow: /legal/cancellation
 Allow: /legal/promotions
 Allow: /legal/restrictions
 Allow: /investors
-Allow: /pledge
-Allow: /pledge/agents
 Allow: /pricing
 Allow: /upgrade
 

@@ -43,7 +43,7 @@ describe("paid access gates", () => {
     expect(container.textContent).toContain("USD $100.00 / month");
     expect(container.textContent).not.toContain("Protected content");
     expect(mocks.navigate).not.toHaveBeenCalled();
-    expect(mocks.fetch).toHaveBeenCalledWith("/api/pledge/catalog");
+    expect(mocks.fetch).toHaveBeenCalledWith("/api/plans/catalog");
   });
   it("previews without fetching, charging, or granting access", async () => {
     mocks.plan.isOwner = true;

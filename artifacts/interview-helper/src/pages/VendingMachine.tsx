@@ -2,7 +2,7 @@
  * Unified SALARYMAN vending machine.
  *
  * One pixel/cyberpunk machine for working FLORIN-only (ƒ) supplies.
- * Real-money goods (bots/Pixel Agents, subscriptions, pledges) live exclusively
+ * Real-money goods (bots/Pixel Agents, subscriptions) live exclusively
  * on the plans page (/upgrade) — this machine never touches USD/Stripe.
  *
  * Usage:

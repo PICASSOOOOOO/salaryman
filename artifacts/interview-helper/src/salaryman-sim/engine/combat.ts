@@ -13,7 +13,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   notepad: { id: "notepad", label: "NOTEPAD", damage: 1, reach: 1, cooldown: 40, swingCost: 0.08, items: ["NOTEPAD"] },
   knife: { id: "knife", label: "KNIFE", damage: 2, reach: 1, cooldown: 30, swingCost: 0.08, items: ["KNIFE"] },
   bat: { id: "bat", label: "BAT", damage: 3, reach: 2, cooldown: 60, swingCost: 0.2, items: ["BAT", "BASEBALL BAT"] },
-  pipe: { id: "pipe", label: "PIPE", damage: 3, reach: 2, cooldown: 66, swingCost: 0.22, items: ["PIPE", "LEAD PIPE"] },
+  pipe: { id: "pipe", label: "PIPE", damage: 3, reach: 2, cooldown: 66, swingCost: 0.22, items: ["PIPE", "LEAD PIPE", "CROWBAR"] },
   // guns come after melee: the stats are here so the table is complete, the shooting is not built yet
   pistol: { id: "pistol", label: "PISTOL", damage: 4, reach: 10, cooldown: 70, swingCost: 0.03, ranged: true, items: ["PISTOL"] },
 };

@@ -17,13 +17,16 @@ export const HEARING_MS = 3 * 3_600_000;
 export const CLAIM_MS = 3 * 86_400_000;
 export const FILING_FEE = 300;
 export const WITNESS_PRICE = 800;
+export const GUARD_PRICE = 700;
+/** What a lawyer gains from the full three hours to prepare; a hearing rushed forward gives that up. */
+export const PREP_EDGE = 0.1;
 export const COUNSEL = [
   { id: 0, name: "NOBODY", fee: 0, edge: 0, note: "YOU SPEAK FOR YOURSELF" },
   { id: 1, name: "ASSOCIATE", fee: 1200, edge: 0.15, note: "KNOWS THE FORMS" },
   { id: 2, name: "SENIOR PARTNER", fee: 5000, edge: 0.3, note: "KNOWS THE JUDGE" },
 ] as const;
 
-export type Witness = { id: string; name: string; state: "standing" | "bought" | "dead" };
+export type Witness = { id: string; name: string; state: "standing" | "bought" | "dead" | "scared"; /** a MUSCLE guard stays with them until the hearing */ guarded?: boolean };
 export type Case = {
   id: string; side: "defendant" | "plaintiff"; by: RaidBy; claim: string; damages: number;
   filedAt: number; hearingAt: number; witnesses: Witness[]; counsel: 0 | 1 | 2; feePaid: number;
@@ -32,7 +35,7 @@ export type Case = {
   outcome?: "won" | "lost" | "settled"; endedAt?: number;
 };
 /** A wrong done to you that you can still take to court. */
-export type Claim = { by: RaidBy; damages: number; at: number; what?: "ARSON" | "STOLEN CLIENT LIST" | "BURGLARY" };
+export type Claim = { by: RaidBy; damages: number; at: number; what?: "ARSON" | "STOLEN CLIENT LIST" | "BURGLARY" | "FRAUD" };
 export type Court = { open: Case | null; past: Case[]; claim: Claim | null };
 
 const CLAIMS: Record<RaidBy, readonly string[]> = {
@@ -75,13 +78,14 @@ export function newCase(side: Case["side"], by: RaidBy, damages: number, key: st
   return { id, side, by, claim, damages, filedAt: now, hearingAt: now + HEARING_MS, witnesses: witnessesFor(id, n, dead), counsel: 0, feePaid: 0 };
 }
 
-export type Bench = { brains: number; suits: number; dead?: ReadonlySet<string> };
+export type Bench = { brains: number; suits: number; dead?: ReadonlySet<string>; now?: number };
 const testifies = (w: Witness, dead?: ReadonlySet<string>) => w.state === "standing" && !dead?.has(w.id);
 /** Your chance at the bench, 0-1. Witnesses speak for whoever brought the case. */
 export function winOdds(c: Case, b: Bench): number {
   const speak = c.witnesses.filter((w) => testifies(w, b.dead)).length;
   const base = c.side === "defendant" ? 0.75 - 0.15 * speak : 0.2 + 0.15 * speak;
-  return clamp(base + COUNSEL[c.counsel].edge + Math.min(0.12, b.brains * 0.015) + clamp(b.suits, -100, 100) * 0.0008 - (c.tampered ? 0.2 : 0), 0.05, 0.95);
+  const prep = c.counsel && b.now ? PREP_EDGE * clamp((b.now - c.filedAt) / HEARING_MS, 0, 1) : 0;
+  return clamp(base + prep + COUNSEL[c.counsel].edge + Math.min(0.12, b.brains * 0.015) + clamp(b.suits, -100, 100) * 0.0008 - (c.tampered ? 0.2 : 0), 0.05, 0.95);
 }
 export const verdict = (c: Case, b: Bench): "won" | "lost" => (hash(`${c.id}:verdict`) < winOdds(c, b) ? "won" : "lost");
 /** Settling: they take 60% to go away; from the other side you are offered half. */
@@ -91,6 +95,14 @@ export function leanOn(c: Case, witnessId: string): Case {
   const caught = hash(`${c.id}:${witnessId}:lean`) >= 0.7;
   return caught ? { ...c, tampered: true } : { ...c, witnesses: c.witnesses.map((w) => (w.id === witnessId ? { ...w, state: "bought" as const } : w)) };
 }
+/** When you sue, they get to your witnesses: about half of the ones nobody guards are frightened off at some point before the
+ *  hearing, at a moment set by the case (user, Dec 22: "witnesses can be killed"; a witness can be "protected"). */
+export function scareWitnesses(c: Case, now: number, dead?: ReadonlySet<string>): { c: Case; scared: Witness[] } {
+  if (c.side !== "plaintiff" || c.outcome) return { c, scared: [] };
+  const hit = c.witnesses.filter((w) => testifies(w, dead) && !w.guarded && hash(`${c.id}:${w.id}:scare`) < 0.5 && now >= c.filedAt + HEARING_MS * (0.2 + 0.7 * hash(`${c.id}:${w.id}:when`)));
+  return hit.length ? { c: { ...c, witnesses: c.witnesses.map((w) => (hit.includes(w) ? { ...w, state: "scared" as const } : w)) }, scared: hit } : { c, scared: [] };
+}
+export const guardWitness = (c: Case, id: string): Case => ({ ...c, witnesses: c.witnesses.map((w) => (w.id === id ? { ...w, guarded: true } : w)) });
 export const caseLine = (c: Case): string => (c.side === "defendant" ? `${RAID_BY[c.by]} v. YOU` : `YOU v. ${RAID_BY[c.by]}`);
 
 export function close(court: Court, outcome: NonNullable<Case["outcome"]>, now: number): Court {

@@ -48,8 +48,8 @@ interface StateOverview {
   bots: number;
   ventures: number;
   liveVentures: number;
-  pledges: number;
-  pledgeRevenueCents: number;
+  purchases: number;
+  purchaseRevenueCents: number;
   donationRevenueCents: number;
   totalRevenueCents: number;
   byCategory: { category: string; count: number; cents: number }[];
@@ -333,7 +333,7 @@ export default function PabloDeck() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await apiFetch("/api/pledge/admin/overview");
+        const res = await apiFetch("/api/platform/overview");
         if (res.ok && !cancelled) setOverview(await res.json());
       } catch { /* not owner / ignore */ }
     })();
@@ -354,7 +354,7 @@ export default function PabloDeck() {
     setStateLoading(true);
     setNebulaStatus("thinking");
     try {
-      const res = await apiFetch("/api/pledge/admin/briefing", { method: "POST" });
+      const res = await apiFetch("/api/platform/briefing", { method: "POST" });
       const data = res.ok ? await res.json() : null;
       const text: string = data?.briefing ?? "Nothing to report on the platform yet, boss.";
       if (data?.overview) setOverview(data.overview);
@@ -745,7 +745,7 @@ export default function PabloDeck() {
                 { label: "Agents", value: overview.bots },
                 { label: "Ventures", value: overview.ventures },
                 { label: "Live", value: overview.liveVentures },
-                { label: "Pledges", value: overview.pledges },
+                { label: "Purchases", value: overview.purchases },
                 { label: "Revenue", value: `$${(overview.totalRevenueCents / 100).toFixed(0)}` },
               ].map((s) => (
                 <div key={s.label} className="rounded-lg bg-black/40 border border-white/10 px-3 py-2">

@@ -26,7 +26,7 @@ export const PABLO_NAV_PATHS = new Set([
   "/creative/schematic", "/creative/classroom", "/console", "/console/agents",
   "/console/video", "/console/vault", "/console/scraper", "/bots", "/bots/my",
   "/bots/jobs", "/game", "/game/map", "/game/bank", "/game/character",
-  "/game/settings", "/recreation", "/marketplace", "/wallet", "/pledge",
+  "/game/settings", "/recreation", "/marketplace", "/wallet", "/upgrade",
   "/armory", "/armory/inventory", "/profile", "/profile/platform",
   "/profile/platform?tab=keys", "/profile/platform?tab=webhooks",
   "/profile/world-map", "/settings", "/pricing", "/alpha", "/legal",

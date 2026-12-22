@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { caseLine, COUNSEL, FILING_FEE, settlement, winOdds, WITNESS_PRICE, type Bench, type Court } from "../data/lawsuit";
+import { caseLine, COUNSEL, FILING_FEE, GUARD_PRICE, PREP_EDGE, settlement, winOdds, WITNESS_PRICE, type Bench, type Court } from "../data/lawsuit";
 import { RAID_BY } from "../data/raids";
 
 /** LAWYERUP's counter and SHADOW COURT's docket in one panel: the case against you (or yours), its odds and your moves. */
@@ -9,7 +9,7 @@ const dim: CSSProperties = { color: "#a8864f" };
 const f = (n: number) => `ƒ${Math.round(n).toLocaleString("en-US")}`;
 const when = (t: number) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
-export type CourtMove = { kind: "counsel"; tier: 1 | 2 } | { kind: "lean"; witness: string } | { kind: "settle" } | { kind: "hear" } | { kind: "file" };
+export type CourtMove = { kind: "counsel"; tier: 1 | 2 } | { kind: "lean"; witness: string } | { kind: "guard"; witness: string } | { kind: "settle" } | { kind: "hear" } | { kind: "file" };
 export function CourtPanel({ court, bench, price, available, onMove, onClose }: { court: Court; bench: Bench; price: (n: number) => number; available: number; onMove: (m: CourtMove) => void; onClose: () => void }) {
   const [sure, setSure] = useState<string | null>(null);
   const c = court.open;
@@ -26,7 +26,7 @@ export function CourtPanel({ court, bench, price, available, onMove, onClose }: 
       {!c && <div style={card} data-testid="court-empty">NO CASE OPEN. NOBODY IS SUING YOU TODAY.</div>}
       {!c && court.claim && (
         <div style={card} data-testid="court-claim">
-          <div style={{ color: "#ffb347" }}>{`${RAID_BY[court.claim.by]} ${court.claim.what === "BURGLARY" ? "ROBBED YOUR OFFICE" : court.claim.what === "STOLEN CLIENT LIST" ? "STOLE YOUR CLIENT LIST" : "BURNED YOUR OFFICE"}`}</div>
+          <div style={{ color: "#ffb347" }}>{`${RAID_BY[court.claim.by]} ${court.claim.what === "FRAUD" ? "SENT YOU A FAKE BILL" : court.claim.what === "BURGLARY" ? "ROBBED YOUR OFFICE" : court.claim.what === "STOLEN CLIENT LIST" ? "STOLE YOUR CLIENT LIST" : "BURNED YOUR OFFICE"}`}</div>
           <div>{`YOU CAN SUE FOR ${f(court.claim.damages)}.`}</div>
           <button type="button" style={{ ...btn, marginTop: 8, width: "100%" }} disabled={available < price(FILING_FEE)} onClick={() => onMove({ kind: "file" })} data-testid="court-file">{`FILE SUIT · ${f(price(FILING_FEE))}`}</button>
         </div>
@@ -50,14 +50,16 @@ export function CourtPanel({ court, bench, price, available, onMove, onClose }: 
               const up = w.state === "standing" && !gone;
               return (
                 <div key={w.id} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, minHeight: 40 }}>
-                  <span style={{ flex: 1, color: up ? "#ffb347" : "#7d6a4a" }}>{`${w.name.toUpperCase()}${gone ? " · DEAD" : w.state === "bought" ? " · SAW NOTHING NOW" : ""}`}</span>
+                  <span style={{ flex: 1, color: up ? "#ffb347" : "#7d6a4a" }}>{`${w.name.toUpperCase()}${gone ? " · DEAD" : w.state === "bought" ? " · SAW NOTHING NOW" : w.state === "scared" ? " · TOO AFRAID TO TALK" : w.guarded ? " · GUARDED" : ""}`}</span>
                   {up && c.side === "defendant" && !c.tampered && <button type="button" style={btn} disabled={available < price(WITNESS_PRICE)} onClick={twice(`l${w.id}`, { kind: "lean", witness: w.id })} data-testid="court-lean">{sure === `l${w.id}` ? "SURE? 3 IN 10 TALK" : `PAY OFF · ${f(price(WITNESS_PRICE))}`}</button>}
+                  {up && c.side === "plaintiff" && !w.guarded && <button type="button" style={btn} disabled={available < price(GUARD_PRICE)} onClick={() => onMove({ kind: "guard", witness: w.id })} data-testid="court-guard">{`GUARD · ${f(price(GUARD_PRICE))}`}</button>}
                 </div>
               );
             })}
+            {c.side === "plaintiff" && c.witnesses.some((w) => w.state === "standing" && !w.guarded) && <div style={{ ...dim, marginTop: 6 }}>{`${RAID_BY[c.by]} WILL TRY TO SCARE THEM OFF. A MUSCLE GUARD STAYS UNTIL THE HEARING.`}</div>}
           </div>
           <div style={card}>
-            <div style={dim}>{`YOUR COUNSEL · ${COUNSEL[c.counsel].name}`}</div>
+            <div style={dim}>{`YOUR COUNSEL · ${COUNSEL[c.counsel].name}${c.counsel ? ` · UP TO +${Math.round(PREP_EDGE * 100)}% WITH TIME TO PREPARE` : ""}`}</div>
             {COUNSEL.filter((x) => x.id > c.counsel).map((x) => (
               <button key={x.id} type="button" style={{ ...btn, width: "100%", marginTop: 6 }} disabled={available < price(x.fee)} onClick={() => onMove({ kind: "counsel", tier: x.id as 1 | 2 })} data-testid={`court-counsel-${x.id}`}>
                 {`HIRE ${/^[AEIOU]/.test(x.name) ? "AN" : "A"} ${x.name} · ${f(price(x.fee))}`}<span style={dim}>{` · +${Math.round((x.edge - COUNSEL[c.counsel].edge) * 100)}% · ${x.note}`}</span>

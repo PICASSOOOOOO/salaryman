@@ -31,7 +31,7 @@ export function allowsPabloVoiceFromFacts(facts: PabloVoiceAccessFacts): boolean
 
 /**
  * This is intentionally stricter than hasFeature()/requireFeature(): those
- * gates include owner/developer and Pledge Store paths that do not prove a
+ * gates include owner/developer and past one-time purchase paths that do not prove a
  * paid voice product is active.
  */
 export async function hasPabloVoiceAccess(userId: string): Promise<boolean> {

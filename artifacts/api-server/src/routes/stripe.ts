@@ -5,7 +5,7 @@ import { FEATURE_KEYS, type FeatureKey, db, donationsTable, fiatTopupsTable, pho
 import { eq, sum, desc, and, or, isNotNull, lt, sql, inArray } from "drizzle-orm";
 import { handleMerchWebhookEvent } from "./merch";
 import { handleSeasonPassWebhookEvent } from "./salaryman-season";
-import { handlePledgeWebhookEvent } from "./pledge";
+import { settlePastPurchase } from "../lib/past-purchases";
 import { handleItemWebhookEvent } from "./items";
 import { handleStripeOrganizationPaymentEvent } from "../lib/org-payment-settlement";
 import { ensureFiatAccounts, spendFiat } from "../lib/fiat-wallet";
@@ -319,7 +319,7 @@ router.post("/stripe/create-checkout-session", async (req, res) => {
     ? orgId ?? await resolveCurrentOrgId(user.id)
     : null;
 
-  const checkoutReturnPath = feature === "claw_bot" ? "/pledge?view=prime" : "/pricing";
+  const checkoutReturnPath = feature === "claw_bot" ? "/upgrade?view=prime" : "/pricing";
   const checkoutReturnSeparator = checkoutReturnPath.includes("?") ? "&" : "?";
   const sessionParams: Stripe.Checkout.SessionCreateParams = {
     mode: "subscription",
@@ -540,7 +540,7 @@ router.get("/stripe/donation-history", async (req, res) => {
 });
 
 // Direct USD→FIAT sale is retired. USD checkout for gameplay merchandise stays
-// in the Pledge Store; keep old top-up settlement/history code below only so an
+// on /upgrade; keep old top-up settlement/history code below only so an
 // already-paid Stripe session can still reconcile safely.
 router.get("/stripe/fiat-topup-packs", (_req, res) => {
   res.json({ packs: FIAT_TOPUP_PACKS, fiatPerUsd: 1000 });
@@ -1008,13 +1008,13 @@ router.post(
       case "checkout.session.async_payment_succeeded":
       case "checkout.session.async_payment_failed": {
         // Delayed payment methods settle (or fail) after the session completes.
-        // Route pledge sessions to their handler so entitlements are only
+        // Route past one-time purchases to their handler so entitlements are only
         // granted on settled funds and revoked/marked failed otherwise.
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.type === "organization_payment") {
           await handleStripeOrganizationPaymentEvent(event, stripe);
         } else if (session.metadata?.type === "pledge") {
-          await handlePledgeWebhookEvent(event);
+          await settlePastPurchase(event);
         } else if (session.metadata?.type === "item") {
           await handleItemWebhookEvent(event);
         } else if (session.metadata?.type === "fiat_topup") {
@@ -1032,7 +1032,7 @@ router.post(
         if (session.metadata?.type === "organization_payment") {
           await handleStripeOrganizationPaymentEvent(event, stripe);
         } else if (session.metadata?.type === "pledge") {
-          await handlePledgeWebhookEvent(event);
+          await settlePastPurchase(event);
         } else if (session.metadata?.type === "fiat_topup") {
           await markFiatTopupTerminal(session, "cancelled");
         } else if (session.metadata?.type === "phone_number") {
@@ -1095,7 +1095,7 @@ router.post(
         if (type === "merch") {
           await handleMerchWebhookEvent(event);
         } else if (type === "pledge") {
-          await handlePledgeWebhookEvent(event);
+          await settlePastPurchase(event);
         } else if (type === "item") {
           await handleItemWebhookEvent(event);
         } else if (type === "donation") {

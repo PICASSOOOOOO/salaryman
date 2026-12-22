@@ -63,7 +63,7 @@ function getInitialPricingCurrency() {
   return "USD";
 }
 
-export default function PledgeStore() {
+export default function Plans() {
   const [, navigate] = useLocation();
   const { isAuthenticated, isLoading: authLoading, login } = useAuth();
   const { features } = usePlan();
@@ -124,7 +124,7 @@ export default function PledgeStore() {
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch("/api/pledge/catalog")
+    apiFetch("/api/plans/catalog")
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not load membership plans.");
         const result = await response.json();

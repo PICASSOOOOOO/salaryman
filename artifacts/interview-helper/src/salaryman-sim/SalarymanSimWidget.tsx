@@ -183,8 +183,9 @@ import { TurnBattle, type BattleMove } from "./ui/TurnBattle";
 import { checkRound, ROUND_DEBT, ROUND_HOURS, ROUND_TIP, ROUND_XP, SERVICE_KEY, serviceRoom } from "./data/service-rooms";
 import { heldOn, loadFound, markFound, missingCases, REWARD, statusOf } from "./data/missing";
 import { CALLER_KEY, CALLER_STAY_MS, CALLER_WAIT_MS, callerAt, deskAlone, deskSpots, visitResult, type Caller } from "./data/callers";
+import { answerBill, billAt, CAUGHT_XP, deskFlags, loadBills, billsOverdue, owes, saveBills, type Bill } from "./data/bills";
 import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, raidThreat, burglaryHaul, type RaidBy } from "./data/raids";
-import { CLAIM_MS, COUNSEL, FILING_FEE, WITNESS_PRICE, caseLine, close as closeCase, damagesFor, leanOn, loadCourt, newCase, saveCourt, sendsLawyer, settlement, verdict, type Court } from "./data/lawsuit";
+import { CLAIM_MS, COUNSEL, FILING_FEE, GUARD_PRICE, WITNESS_PRICE, caseLine, guardWitness, scareWitnesses, close as closeCase, damagesFor, leanOn, loadCourt, newCase, saveCourt, sendsLawyer, settlement, verdict, type Court } from "./data/lawsuit";
 import { CourtPanel, type CourtMove } from "./ui/CourtPanel";
 import { SUITE_GUARD_LINES, GUARD_WATCH, SECURITY_FIRM, SUITE_GUARD_FEE, SUITE_GUARD_HP, SUITE_GUARD_ID, guardAnswer, isThreat, loadSuiteGuard, saveSuiteGuard } from "./data/suite-security";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
@@ -272,6 +273,8 @@ function snapshotProps(world: World): SceneSnapshot["props"] {
 }
 
 const FACE_ANGLE: Record<string, number> = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 };
+/** The weapon that shows in your hand, if what you hold is one. */
+const armInHand = (item: string | null | undefined) => (["knife", "bat", "pipe", "crowbar"] as const).find((w) => new RegExp(`\\b${w}\\b`, "i").test(item ?? ""));
 /** Which way someone standing still looks: straight at whoever they are fighting, else the way they face. */
 function lookOf(world: World, e: Entity): number {
   let foe = e.hostileTo ? world.entities.get(e.hostileTo) : undefined;
@@ -289,7 +292,7 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.petKind ? entity.petKind : entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, look: lookOf(world, entity), gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove, ride: entity.ride })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.petKind ? entity.petKind : entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, form: (entity.breatherTicks ?? 0) > 0 ? "spent" as const : (entity.dodgeTicks ?? 0) > 0 ? "duck" as const : undefined, look: lookOf(world, entity), gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove, ride: entity.ride })),
     props: snapshotProps(world),
     tick: world.tick,
   };
@@ -4033,7 +4036,7 @@ function SalarymanSimWorld() {
   const courtRef = useRef(court);
   const [courtOpen, setCourtOpen] = useState(false);
   const courtSet = useCallback((c: Court) => { courtRef.current = c; setCourt(c); saveCourt(c); }, []);
-  const courtBench = () => ({ brains: statsRef.current.brains ?? 0, suits: standingRef.current?.suits ?? 0, dead: DEAD });
+  const courtBench = () => ({ brains: statsRef.current.brains ?? 0, suits: standingRef.current?.suits ?? 0, dead: DEAD, now: Date.now() });
   const serveSuit = useCallback((by: RaidBy, slotId: string) => {
     const m = moneyRef.current;
     const c = newCase("defendant", by, damagesFor(m.cash + m.bank - m.debt), slotId, Date.now(), DEAD);
@@ -4085,6 +4088,10 @@ function SalarymanSimWorld() {
       courtSet({ ...courtRef.current, open: n });
       if (n.tampered) { moveStanding({ suits: -5, citizens: -3 }); sfx.deny(); flash("THE WITNESS TOLD THE JUDGE"); }
       else { sfx.click(); flash("THE WITNESS REMEMBERS NOTHING"); }
+    } else if (mv.kind === "guard") {
+      if (c.side !== "plaintiff" || !afford(atCost(GUARD_PRICE))) return;
+      courtSet({ ...courtRef.current, open: guardWitness(c, mv.witness) });
+      sfx.pay(); flash("MUSCLE HAS YOUR WITNESS · SAFE UNTIL THE HEARING");
     } else if (mv.kind === "settle") {
       const n = settlement(c);
       if (c.side === "defendant") { if (!afford(n)) return; }
@@ -4096,11 +4103,52 @@ function SalarymanSimWorld() {
   useEffect(() => {
     const t = window.setInterval(() => {
       const c = courtRef.current, now = Date.now();
+      if (c.open) {
+        const s = scareWitnesses(c.open, now, DEAD);
+        if (s.scared.length) { courtSet({ ...c, open: s.c }); sfx.deny(); flash(`${RAID_BY[s.c.by]} GOT TO YOUR WITNESS · ${s.scared.map((w) => w.name.toUpperCase()).join(" AND ")} WON'T TALK`); }
+      }
       if (c.open && now >= c.open.hearingAt) hearCase();
       if (c.claim && now - c.claim.at > CLAIM_MS) courtSet({ ...courtRef.current, claim: null });
     }, 5000);
     return () => window.clearInterval(t);
   }, [hearCase, courtSet]);
+  // bills on the front desk, some of them fakes (user, Dec 22: "scams"; data/bills.ts)
+  const [bills, setBills] = useState<Bill[]>(() => loadBills());
+  const billsRef = useRef(bills);
+  const billsSet = useCallback((b: Bill[]) => { billsRef.current = b; setBills(b); saveBills(b); }, []);
+  const onBill = useCallback((id: string, pay: boolean) => {
+    const b = billsRef.current.find((x) => x.id === id), a = answerBill(billsRef.current, id, pay);
+    if (!b || !a) return;
+    if (a.pay && !spend(atCost(a.pay))) return;
+    billsSet(a.bills);
+    if (a.result === "paid") { sfx.pay(); flash(`PAID ${b.from} · ƒ${atCost(a.pay).toLocaleString()}`); }
+    else if (a.result === "caught") { setXp((x) => x + CAUGHT_XP); moveStanding({ citizens: 1 }); sfx.coin(); flash(`YOU CAUGHT A FAKE BILL · +${CAUGHT_XP} XP`); }
+    else if (a.result === "late") { sfx.deny(); flash(`${b.from} SAYS IT'S REAL · LATE FEE ADDED · NOW ƒ${atCost(owes({ ...b, refused: true })).toLocaleString()}`); }
+    else {
+      courtSet({ ...courtRef.current, claim: { by: b.by, damages: Math.max(1500, a.pay * 4), at: Date.now(), what: "FRAUD" } });
+      sfx.deny(); flash(`THAT BILL WAS A FAKE · ƒ${atCost(a.pay).toLocaleString()} GONE · SEE LAWYERUP`);
+    }
+  }, [spend, billsSet, courtSet, flash, moveStanding]);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const l = leaseRef.current, now = Date.now(), d0 = new Date(now), hour = Math.floor(now / 3_600_000);
+      const old = billsOverdue(billsRef.current, now);
+      if (old.bills.length !== billsRef.current.length) {
+        billsSet(old.bills);
+        if (old.collect.length) { const due = old.collect.reduce((s, b) => s + atCost(owes(b)), 0); spend(due); flash(`YOUR FRONT DESK PAID ${old.collect.length === 1 ? old.collect[0].from : `${old.collect.length} BILLS`} · ƒ${due.toLocaleString()}`); }
+      }
+      if (!l || !receptionSpot(l.slotId, builtRef.current)) return;
+      let last = -1; try { last = Number(localStorage.getItem("salaryman.sim.billHour") ?? -1); } catch { /* blocked */ }
+      if (last >= hour) return;
+      try { localStorage.setItem("salaryman.sim.billHour", String(hour)); } catch { /* blocked */ }
+      const b = billAt(l.slotId, hour, d0.getHours());
+      if (!b || billsRef.current.some((x) => x.id === b.id)) return;
+      const desk = hiresRef.current.find((h) => h.role === "RECEPTIONIST" && h.slotId === l.slotId && hireOnShift(h, d0.getHours()) && !inTraining(h, now));
+      billsSet([{ ...b, flagged: deskFlags(b, desk ? levelOf(desk, now) : null) }, ...billsRef.current].slice(0, 12));
+      sfx.click(); flash(`A BILL IS ON YOUR FRONT DESK · ${b.from} · TERMINAL LINK › COMMS`);
+    }, 7000);
+    return () => window.clearInterval(t);
+  }, [spend, billsSet, flash]);
   // firebombs (user, Dec 22): your enemies come for your suite; a guard on the door stops them, without one a fire
   // takes pieces of your office. Decided by the hour, the same on every device.
   const raidRef = useRef<{ id: string; by: string; kind: RaidBy; slotId: string; heldAt?: number } | null>(null);
@@ -6878,7 +6926,7 @@ function SalarymanSimWorld() {
           ownSign={ownSignAt}
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
-          player={{ ...asPoint(player), look: worldRef.current ? lookOf(worldRef.current, player) : undefined, id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary) || ((isTrolley(pocketItems.primary) || isTrolley(pocketItems.secondary)) && loadTrolley().length)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
+          player={{ ...asPoint(player), look: worldRef.current ? lookOf(worldRef.current, player) : undefined, id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary) || ((isTrolley(pocketItems.primary) || isTrolley(pocketItems.secondary)) && loadTrolley().length)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, arm: armInHand(heldSlotRef.current === 0 ? pocketItems.primary : pocketItems.secondary), form: (player.dodgeTicks ?? 0) > 0 && !(player.rollTicks ?? 0) ? "duck" : guardRef.current ? "guard" : undefined, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
           npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride, role: r.role, warp: r.warp })), ...cab] : (snapshot?.npcs ?? []); })()}
           props={propFixtures}
           onZoomChange={setZoom}
@@ -7264,10 +7312,10 @@ function SalarymanSimWorld() {
       {courtOpen && <CourtPanel court={court} bench={courtBench()} price={atCost} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onMove={courtMove} onClose={() => setCourtOpen(false)} />}
       {hustleOpen && <HustlePanel agents={hustle} slots={hustleSlots} orgs={[...new Set(employments.map((e) => e.orgName).filter((n): n is string => !!n))]} prime={!!access.prime} priceIndex={macro(Date.now()).priceIndex} busy={hustleBusy} onHire={hustleHire} onPause={(id) => { sfx.click(); hustleSet(hustleRef.current.map((x) => (x.id === id ? { ...x, paused: !x.paused || undefined } : x))); }} onLetGo={(id) => { sfx.click(); hustleSet(hustleRef.current.filter((x) => x.id !== id)); }} onTask={(id, t) => { void hustleTask(id, t); }} onClose={() => setHustleOpen(false)} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
-      {contactOpen && <ContactPanel ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
+      {contactOpen && <ContactPanel bills={bills} mySuite={lease?.slotId} price={atCost} onBill={onBill} ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
       {lift && (() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); const st = statsRef.current; const clean = 1 - Math.max(0.05, noticeOdds(st.stealth ?? 0, st.hands ?? 0) - (lift.distracted ? 0.2 : 0)); const wit = w && me ? [...w.entities.values()].filter((e) => e.id !== lift.id && e.id !== PLAYER_ID && (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) <= WITNESS_SIGHT).length : 0; return <LiftPanel name={lift.name} cleanPct={Math.round(clean * 100)} witnesses={wit} distracted={lift.distracted} log={lift.log} onMove={liftMove} />; })()}
       {battle && (() => { const w = worldRef.current, foe = w?.entities.get(battle.foeId); const item = heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary; return foe ? <TurnBattle foe={foe.displayName ?? "SOMEONE"} foeHp={foe.dead ? 0 : hpOf(foe)} foeMax={HP_BY_ROLE[foe.npcRole ?? "visitor"] ?? 10} foeWind={foe.wind ?? 0} you={stamina / QUARTERS_PER_HEART} youMax={maxRef.current / QUARTERS_PER_HEART} log={battle.log} theirTurn={battle.theirTurn} talkPct={Math.round(Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0)) * 100)} runPct={Math.round(runOdds(statsRef.current.energy ?? 0, stamina / QUARTERS_PER_HEART, foe) * 100)} item={item ?? null} onMove={battleMove} /> : null; })()}
-      {menuOpen && <SimMenu key={menuView ?? "main"} onCourt={() => { toggleMenu(false); setCourtOpen(true); }} courtNote={court.open ? "CASE OPEN" : court.claim ? "YOU CAN SUE" : undefined} initialView={menuView} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
+      {menuOpen && <SimMenu key={menuView ?? "main"} onCourt={() => { toggleMenu(false); setCourtOpen(true); }} courtNote={court.open ? "CASE OPEN" : court.claim ? "YOU CAN SUE" : undefined} initialView={menuView} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : bills.length ? `${bills.length} BILL${bills.length > 1 ? "S" : ""}` : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
         onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}

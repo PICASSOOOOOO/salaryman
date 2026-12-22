@@ -1,3 +1,5 @@
+import { shapeOf } from "../data/item-shapes";
+import { hasSprite, ItemSprite } from "./ItemSprite";
 import { usd, withdrawable, CASH_OUT_OPEN } from "../data/fiat-ledger";
 import type { ReactNode } from "react";
 import { fmtFiat } from "../data/economy";
@@ -62,6 +64,9 @@ export const Icon = {
 };
 
 export function pocketIcon(item: string | null): ReactNode {
+  // the same pixel-art picture as in the SUITCASE and at the counters
+  const art = item ? shapeOf(item).sprite : "";
+  if (art && hasSprite(art)) return <ItemSprite sprite={art} width={26} height={26} />;
   const n = (item ?? "").toLowerCase();
   if (!n) return Icon.empty;
   if (n.includes("bottle") || n.includes("water")) return Icon.bottle;

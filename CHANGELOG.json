@@ -6078,5 +6078,13 @@
     "changes": [
       "[BOTH] Shop agents in Pablo Corp's books"
     ]
+  },
+  {
+    "version": "v76.8",
+    "date": "2026-12-22",
+    "commitHash": "7006f31297ac10ce8c1d57c28c340da36f7eeff9",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

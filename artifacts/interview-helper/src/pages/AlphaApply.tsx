@@ -116,7 +116,7 @@ function DiscordBanner({ inviteUrl }: { inviteUrl: string | null }) {
 
 const FOCUS_AREAS: { icon: typeof Bug; title: string; text: string }[] = [
   { icon: Map, title: "ROAM THE CITY", text: "Walk every office, building, and subway stop. Flag soft-locks, broken doors, collision traps, and anything you can't get out of." },
-  { icon: Coins, title: "STRESS THE ECONOMY", text: "Bank, pledge, earn, and spend. Hunt for exploits, negative balances, free money, or prices that don't add up." },
+  { icon: Coins, title: "STRESS THE ECONOMY", text: "Bank, earn, and spend. Hunt for exploits, negative balances, free money, or prices that don't add up." },
   { icon: MessageSquare, title: "PUSH PABLO", text: "Talk to the AI assistant like a real player would. Report replies that break character, stall, or come back wrong." },
   { icon: Smartphone, title: "BREAK IT ON MOBILE", text: "Play on phones and different browsers. Touch controls, tiny screens, and odd resolutions are where bugs hide." },
   { icon: Bug, title: "FIND THE CRASHES", text: "Chase the rough edges — freezes, frame drops, visual glitches, anything that smells unfinished." },

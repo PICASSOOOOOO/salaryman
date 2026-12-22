@@ -7,7 +7,6 @@ import { SignInPage } from '@/components/SignInPrompt';
 import { slate, warning } from '@/lib/phone-utils';
 import { usePlan } from '@/hooks/use-plan';
 import { CalllHomeProvider, type TabKey } from './CalllHomeContext';
-import { usePledgePopup } from '@/components/PledgeStorePopup';
 import { useTwilioDeviceContext } from '@/contexts/TwilioDeviceContext';
 import { useLocation } from 'wouter';
 import { canGoBackInApp, consumeAppReturnPath, getAppBackPath } from '@/lib/app-navigation';
@@ -103,7 +102,6 @@ export default function CalllHomePage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { setHideNavBar } = useNavBarVisibility();
   const { features, trials, isOwner, loading: planLoading } = usePlan();
-  const { openPledgePopup } = usePledgePopup();
   const { deviceState, deviceError, ensureDeviceReady, reconnect, incomingCall, acceptIncomingCall, rejectIncomingCall } = useTwilioDeviceContext();
   const [, navigate] = useLocation();
 
@@ -457,7 +455,7 @@ export default function CalllHomePage() {
                     <div style={{ fontSize: '0.55rem', color: slate(0.55), lineHeight: 1.7, marginBottom: 22 }}>
                       Phone features require access.
                     </div>
-                    <button onClick={() => openPledgePopup({ reason: 'View CALLL HOME pricing.' })} style={{ padding: '11px 22px', fontSize: '0.58rem', letterSpacing: '0.14em', background: slate(0.04), border: `1px solid ${warning(0.35)}`, color: warning(0.9), borderRadius: 8, cursor: 'pointer' }}>
+                    <button onClick={() => navigate('/upgrade')} style={{ padding: '11px 22px', fontSize: '0.58rem', letterSpacing: '0.14em', background: slate(0.04), border: `1px solid ${warning(0.35)}`, color: warning(0.9), borderRadius: 8, cursor: 'pointer' }}>
                       VIEW PHONE ACCESS OPTIONS
                     </button>
                   </div>

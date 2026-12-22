@@ -16,7 +16,6 @@ import { useUndoShortcut } from "@/hooks/use-undo";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 import { NavBarVisibilityProvider, useNavBarVisibility } from "@/hooks/use-navbar-visibility";
 import { FeatureStateProvider } from "@/hooks/use-feature-state";
-import { PledgeStorePopupProvider } from "@/components/PledgeStorePopup";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { hydrateSettingsFromServer, initSettingsSync } from "@/lib/settings-sync";
@@ -58,7 +57,7 @@ const PabloTerminal = lazy(loadPabloTerminal);
 const PabloCreate = lazy(() => import("@/pages/PabloCreate"));
 const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const PabloDeck = lazy(() => import("@/pages/PabloDeck"));
-const PledgeStore = lazy(() => import("@/pages/PledgeStore"));
+const Plans = lazy(() => import("@/pages/Plans"));
 const DesktopDownload = lazy(() => import("@/pages/DesktopDownload"));
 const Profile = lazy(() => import("@/pages/Profile"));
 const SettingsWorkspace = lazy(() => import("@/pages/SettingsWorkspace"));
@@ -174,8 +173,8 @@ function ToUpgradeRedirect() {
   return <Redirect to={`/upgrade${window.location.search}`} />;
 }
 
-function PledgeStoreRoute() {
-  return <PledgeStore />;
+function PlansRoute() {
+  return <Plans />;
 }
 
 const MeetPage = lazy(() => import("@/pages/MeetPage"));
@@ -603,7 +602,7 @@ function AppShell() {
             <Route path="/profile" component={Profile} />
             <Route path="/profiles" component={ProfilePicker} />
             <Route path="/profile/:userId" component={MemberProfile} />
-            <Route path="/upgrade" component={PledgeStoreRoute} />
+            <Route path="/upgrade" component={PlansRoute} />
             <Route path="/pricing" component={ToUpgradeRedirect} />
             <Route path="/wallet">{() => (
               <FeatureAuthGate context="Sign in to view your account and balances.">
@@ -903,9 +902,7 @@ function App() {
                   <MusicPlayerProvider>
                     <NavBarVisibilityProvider>
                       <FeatureStateProvider>
-                        <PledgeStorePopupProvider>
                           <AppShell />
-                        </PledgeStorePopupProvider>
                       </FeatureStateProvider>
                     </NavBarVisibilityProvider>
                     <Toaster />

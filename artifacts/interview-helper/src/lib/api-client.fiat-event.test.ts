@@ -63,11 +63,10 @@ describe("apiFetch FIAT_CHANGED_EVENT dispatch", () => {
     expect(fired).toBe(1);
   });
 
-  it("fires for the various money-affecting paths (gear, pledge buy, pablo command, payroll)", async () => {
+  it("fires for the various money-affecting paths (gear, pablo command, payroll)", async () => {
     global.fetch = vi.fn(() => Promise.resolve(okResponse(true)));
     for (const path of [
       "/api/armory/gear/buy",
-      "/api/pledge/buy",
       "/api/pablo/command",
       "/api/payroll/run",
       "/api/real-estate/purchase",

@@ -28,6 +28,10 @@ export type LobbyActorPosition = LobbyPoint & {
   knock?: number;
   fight?: number;
   punch?: number;
+  /** What is in the striking hand, drawn in the world: it also sets the fighting stance. */
+  arm?: "knife" | "bat" | "pipe" | "crowbar";
+  /** Guard up, out of breath, or slipping a blow. */
+  form?: "guard" | "spent" | "duck";
   /** The way they face while standing still, in radians (0 south, east positive); a fight points at the other person. */
   look?: number;
   /** Dance id while the player is dancing (data/toru.ts). */

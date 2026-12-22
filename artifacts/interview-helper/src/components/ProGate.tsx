@@ -63,7 +63,7 @@ function CatalogGate({ feature, featureKey, inline, onLogin }: { feature: string
   useEffect(() => {
     let cancelled = false;
     setPrice(undefined);
-    apiFetch("/api/pledge/catalog")
+    apiFetch("/api/plans/catalog")
       .then(async (response) => {
         if (!response.ok) throw new Error("Pricing unavailable");
         const data = await response.json();

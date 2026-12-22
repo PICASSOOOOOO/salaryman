@@ -48,7 +48,6 @@ const BANK_MUTATING_ENDPOINTS = [
   "/api/items/buy", // Armory — spendEarnedFiat
   "/api/cosmetics/buy", // Cosmetic/Vending — spendCrypto → bank
   "/api/vending/food/purchase", // VendKing food — atomic bank debit + effect
-  "/api/pledge/vend", // VendingMachine — spendEarnedFiat
   "/api/subway/travel", // Subway intra-city fare — debits bank
   "/api/subway/travel-intercity", // Subway cross-city toll — debits bank
   "/api/chat/pablo/command", // Pablo command — can spendEarnedFiat
@@ -61,7 +60,7 @@ const BANK_MUTATING_ENDPOINTS = [
 // ---------------------------------------------------------------------------
 
 // Path "looks like a spend" — keep narrow to avoid noise. `\bvend\b` so it
-// matches /pledge/vend but NOT /business/vendors.
+// matches a vend path but NOT /business/vendors.
 const SPEND_VOCAB =
   /(\bbuy\b|purchase|checkout|\bvend\b|acquire|deposit|withdraw|transfer|claim|payoff|fare|toll)/i;
 

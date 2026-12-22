@@ -10,8 +10,6 @@ SALARYMAN combines an AI business assistant (Pablo), a persistent pixel-art city
 - [Pablo AI](https://salaryman.io/pablo): Meet Pablo, SALARYMAN's AI business assistant
 - [Pricing](https://salaryman.io/pricing): Subscription plans and pricing
 - [Upgrade / Plans](https://salaryman.io/upgrade): Upgrade to PRIME membership
-- [Pixel Agents](https://salaryman.io/pledge/agents): Meet the Pixel Agents — AI bots available to SALARYMAN players
-- [Pledge Store](https://salaryman.io/pledge): SALARYMAN pledge store and supporter rewards
 - [Alpha Program](https://salaryman.io/alpha): Apply to join the SALARYMAN alpha
 - [Investors / Supporters](https://salaryman.io/investors): Investor and supporter information
 

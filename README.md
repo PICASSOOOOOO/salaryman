@@ -5,7 +5,7 @@ SALARYMAN is the central component of **THE PICASSO PLATFORM**, an AI-powered ex
 ## Highlights
 
 - **Pablo** — a free AI assistant (animated 3D mascot with a 2D fallback).
-- **Pixel Agents** — purchasable, configurable AI bots sold inside the Pledge Store.
+- **Pixel Agents** — purchasable, configurable AI bots included with PABLO PRIME.
 - **Persistent game world** — 13-month calendar, 4-season weather, day/night cycles, interactive interiors, and NPCs.
 - **Creative suites** — AI image generation, design studio, audio stem editor, video intelligence, and music production.
 - **Business tooling** — CRM with telephony, hiring pipeline, accounting, org roles, and autopilot automation.

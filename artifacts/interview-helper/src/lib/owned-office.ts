@@ -1,6 +1,6 @@
 // Owned-property source of truth (client mirror).
 //
-// The real-estate showroom (RealtyStore), the pledge store, and the personal
+// The real-estate showroom (RealtyStore), and the personal
 // office (PabloOffice) all need to agree on WHAT the player owns and WHICH
 // artwork represents it. The authoritative record lives in the salaryman save
 // blob (`data.office` / `data.home`, written server-side by the atomic

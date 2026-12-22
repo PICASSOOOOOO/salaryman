@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   subscriptionsRetrieve: vi.fn(),
   grantFeature: vi.fn().mockResolvedValue(undefined),
   revokeFeatureBySubscription: vi.fn().mockResolvedValue(null),
-  handlePledgeWebhookEvent: vi.fn().mockResolvedValue(undefined),
+  settlePastPurchase: vi.fn().mockResolvedValue(undefined),
   handleMerchWebhookEvent: vi.fn().mockResolvedValue(undefined),
   handleSeasonPassWebhookEvent: vi.fn().mockResolvedValue(undefined),
   handleItemWebhookEvent: vi.fn().mockResolvedValue(undefined),
@@ -62,8 +62,8 @@ vi.mock("../lib/plan", async (importActual) => {
 // Route handler mocks: replace only the named exports that the stripe router
 // calls. Using plain objects avoids loading the full route module (with its
 // Stripe / DB side-effects) during stripe.ts's import phase.
-vi.mock("../routes/pledge", () => ({
-  handlePledgeWebhookEvent: mocks.handlePledgeWebhookEvent,
+vi.mock("../lib/past-purchases", () => ({
+  settlePastPurchase: mocks.settlePastPurchase,
   default: express.Router(),
 }));
 
@@ -171,7 +171,7 @@ describe("POST /stripe/webhook", () => {
     // Restore defaults that clearAllMocks() would have cleared.
     mocks.grantFeature.mockResolvedValue(undefined);
     mocks.revokeFeatureBySubscription.mockResolvedValue(null);
-    mocks.handlePledgeWebhookEvent.mockResolvedValue(undefined);
+    mocks.settlePastPurchase.mockResolvedValue(undefined);
     mocks.handleMerchWebhookEvent.mockResolvedValue(undefined);
     mocks.handleSeasonPassWebhookEvent.mockResolvedValue(undefined);
     mocks.handleItemWebhookEvent.mockResolvedValue(undefined);
@@ -595,7 +595,7 @@ describe("POST /stripe/webhook", () => {
   // ── One-time pledge purchase ─────────────────────────────────────────────────
 
   describe("checkout.session.completed — one-time pledge purchase", () => {
-    it("routes type=pledge to handlePledgeWebhookEvent and never calls grantFeature", async () => {
+    it("routes type=pledge to settlePastPurchase and never calls grantFeature", async () => {
       const event = makeEvent("checkout.session.completed", {
         id: "cs_test_pledge",
         payment_status: "paid",
@@ -616,8 +616,8 @@ describe("POST /stripe/webhook", () => {
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ received: true });
       // Fulfillment delegated to the dedicated pledge handler.
-      expect(mocks.handlePledgeWebhookEvent).toHaveBeenCalledOnce();
-      expect(mocks.handlePledgeWebhookEvent).toHaveBeenCalledWith(event);
+      expect(mocks.settlePastPurchase).toHaveBeenCalledOnce();
+      expect(mocks.settlePastPurchase).toHaveBeenCalledWith(event);
       // No direct feature grant — pledge grants entitlements internally.
       expect(mocks.grantFeature).not.toHaveBeenCalled();
     });
@@ -636,11 +636,11 @@ describe("POST /stripe/webhook", () => {
 
       await sendWebhook(app, event);
 
-      expect(mocks.handlePledgeWebhookEvent).toHaveBeenCalledOnce();
+      expect(mocks.settlePastPurchase).toHaveBeenCalledOnce();
       expect(mocks.grantFeature).not.toHaveBeenCalled();
     });
 
-    it("checkout.session.async_payment_succeeded (type=pledge) also routes to handlePledgeWebhookEvent", async () => {
+    it("checkout.session.async_payment_succeeded (type=pledge) also routes to settlePastPurchase", async () => {
       const event = makeEvent("checkout.session.async_payment_succeeded", {
         id: "cs_test_async_pledge",
         payment_status: "paid",
@@ -652,7 +652,7 @@ describe("POST /stripe/webhook", () => {
       const res = await sendWebhook(app, event);
 
       expect(res.status).toBe(200);
-      expect(mocks.handlePledgeWebhookEvent).toHaveBeenCalledWith(event);
+      expect(mocks.settlePastPurchase).toHaveBeenCalledWith(event);
       expect(mocks.grantFeature).not.toHaveBeenCalled();
     });
   });

@@ -3,7 +3,7 @@ import { Lightbulb, Code2, MessageSquare, Zap, Mic, Play, Lock } from 'lucide-re
 import type { InterviewMode } from '@/hooks/use-interview';
 import { PABLO_PRODUCTS } from '@/lib/product-names';
 import { useTranslation } from 'react-i18next';
-import { usePledgePopup } from '@/components/PledgeStorePopup';
+import { useLocation } from 'wouter';
 import { getDefaultBoomerMode } from '@/hooks/use-mobile';
 
 interface ActionPanelProps {
@@ -73,7 +73,7 @@ const actionDefs = [
 ];
 
 export function ActionPanel({ onAction, isStreaming, hasSayThis = false, boomerMode = getDefaultBoomerMode() }: ActionPanelProps) {
-  const { openPledgePopup } = usePledgePopup();
+  const [, navigate] = useLocation();
   const { t } = useTranslation();
 
   return (
@@ -82,7 +82,7 @@ export function ActionPanel({ onAction, isStreaming, hasSayThis = false, boomerM
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0 }}
-        onClick={() => hasSayThis ? onAction('say_it') : openPledgePopup({ reason: 'Say This is included with PABLO PRIME.' })}
+        onClick={() => hasSayThis ? onAction('say_it') : navigate('/upgrade')}
         disabled={isStreaming && hasSayThis}
         className={`relative flex items-center gap-4 p-4 text-left w-full rounded-xl border transition-all duration-300 group overflow-hidden ${
           hasSayThis
