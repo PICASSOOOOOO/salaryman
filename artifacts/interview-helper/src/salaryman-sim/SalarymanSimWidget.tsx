@@ -6900,7 +6900,7 @@ function SalarymanSimWorld() {
         <SceneRenderer
           myRole={myRole}
           cinema={SIMPLE_VIEW ? null : (() => {
-            // [FULL] film camera: a fight frames you and your foe low and close; a conversation frames you and who you talk to
+            // [FULL] film camera: same point of view always; a fight or a conversation only eases in a little and centers on you both
             const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (!w || !me) return null;
             let best: Entity | null = null, bd = Infinity;
             if (encounter) { for (const e of w.entities.values()) if (e.hostileTo === PLAYER_ID && !e.dead) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } } if (best && bd < 14) { cineFoeRef.current = { id: best.id, until: Date.now() + 3000 }; return { x: best.x, y: best.y, strength: (best.downTicks ?? 0) > 0 ? 1.5 : 1 }; } }
@@ -7142,7 +7142,7 @@ function SalarymanSimWorld() {
         <div className="pointer-events-none absolute inset-0 z-30" data-testid="encounter">
           <div className="absolute inset-x-0 top-0 h-[11vh] bg-black" style={{ borderBottom: "1px solid #ff3b3b55", animation: "sm-bars 0.45s ease-out" }} />
           <div className="absolute inset-x-0 bottom-0 h-[11vh] bg-black" style={{ borderTop: "1px solid #ff3b3b55", animation: "sm-bars 0.45s ease-out" }} />
-          <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 160px 40px #3a000099" }} />
+          <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 160px 20px #1a000066" }} />
           {Date.now() - encounter.at < 2200 && (
             <div className="absolute inset-x-0 top-[38%] text-center font-mono" style={{ animation: "sm-card 2.2s ease-out forwards" }}>
               <div className="text-[11px] tracking-[0.6em] text-[#ff6a6a]">{encounter.ambush ? "AMBUSH" : "ENCOUNTER"}</div>

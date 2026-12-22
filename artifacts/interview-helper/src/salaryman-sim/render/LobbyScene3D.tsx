@@ -145,6 +145,15 @@ export const asciiShader = {
     float vnoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(hsh(i), hsh(i + vec2(1.0, 0.0)), f.x), mix(hsh(i + vec2(0.0, 1.0)), hsh(i + vec2(1.0, 1.0)), f.x), f.y); }
     float fbm(vec2 p){ return vnoise(p) * 0.55 + vnoise(p * 2.03 + 1.7) * 0.3 + vnoise(p * 4.01 + 3.3) * 0.15; }
+    // brightness goes in steps, the hue never moves (rounding red, green and blue apart split one stone color into green
+    // and pink blotches, like camouflage); a small ordered dither softens each step the way pixel art does
+    float bayer(vec2 p){ vec2 q = mod(floor(p), 4.0); vec2 h = mod(q, 2.0); vec2 g = floor(q * 0.5);
+      return (4.0 * mod(h.x * 2.0 + h.y * 3.0, 4.0) + mod(g.x * 2.0 + g.y * 3.0, 4.0) + 0.5) / 16.0; }
+    vec3 steps(vec3 c, float n, vec2 at){ float y = max(dot(c, vec3(0.299, 0.587, 0.114)), 0.001);
+      float q = pow(y, 0.6) * n; q = floor(q) + smoothstep(0.3, 0.7, fract(q) + (bayer(at) - 0.5) * 0.5); return c * (pow(q / n, 1.6667) / y); }
+    // bright light rolls off softly and keeps its hue
+    vec3 roll(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m <= 0.6) return max(c, 0.0); float k = 0.6 + 0.34 * (1.0 - exp((0.6 - m) / 0.7)); return max(c, 0.0) * (k / m); }
+    vec3 lift(vec3 c){ return pow(max(c, 0.0), vec3(0.74)) * 0.92; } // people and things come up out of the dark
     float ld(vec2 uv){ float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
     void main(){
       vec2 px = vUv * res;
@@ -152,7 +161,7 @@ export const asciiShader = {
       vec2 cuv = (id + 0.5) * cell / res;
       vec2 o = cell / res;
       vec4 sc = texture2D(tScene, cuv);
-      vec3 c = sc.rgb;
+      vec3 c = roll(sc.rgb);
       float isFloor = step(0.25, sc.a) * step(sc.a, 0.75); // the floor writes alpha 0.5 (see markFloor)
       float isPerson = step(0.78, sc.a) * step(sc.a, 0.92); // people write alpha 0.85 (see markPerson)
       float isWall = step(0.935, sc.a) * step(sc.a, 0.985); // walls write 0.96 (see markAlpha)
@@ -207,6 +216,13 @@ export const asciiShader = {
         float dn = max(max(d - ld(cuv + vec2(o.x, 0.0)), d - ld(cuv - vec2(o.x, 0.0))), max(d - ld(cuv + vec2(0.0, o.y)), d - ld(cuv - vec2(0.0, o.y))));
         sil = smoothstep(0.035, 0.11, dn / max(d, 0.001)) * step(d, far * 0.97);
         if (sil > 0.5) gi = 1.0;
+        // the ground's letters are scattered like grain, not ruled into lines, and nothing jumps where the weight changes
+        if (clean > 0.5) {
+          float hr = hsh(id + 41.0), hw = hsh(id + 9.0);
+          float w = clamp(t * 0.6 + n * 0.5 + (hw - 0.5) * 0.5, 0.0, 1.0);
+          gi = hr < 0.45 ? 0.0 : w < 0.35 ? 1.0 : w < 0.55 ? 2.0 : w < 0.7 ? 5.0 : w < 0.85 ? 6.0 : 7.0;
+          if (sil > 0.5) gi = 0.0;
+        }
         col = c * mix(vec3(1.15, 1.16, 1.17), vec3(1.2, 1.14, 1.04), warmth * 0.5) + vec3(0.015, 0.012, 0.008) * warmth; // stale office light with a little warmth left (user, Dec 18: "offices aren't warm, they're stale; I want a mix")
         col *= 1.0 - sil * 0.6; // marks a shade lighter than the ground, not neon on black // warm (user, Dec 17: "the floor feels cold")
       } else {
@@ -249,7 +265,7 @@ export const asciiShader = {
       // ---- detail pass (user, Dec 17: "shaders expanded 10x with more detail", "visually stunning", FPS kept high) ----
       // 1) every pixel of a letter takes the colour of the scene right under it, not one flat colour per cell, so light,
       //    shadow and texture run smoothly across and inside the letters
-      vec3 cp = texture2D(tScene, vUv).rgb;
+      vec3 cp = roll(texture2D(tScene, vUv).rgb);
       if (detail > 0.01) col = mix(col, col * (cp + 0.02) / (c + 0.02), 0.55 * detail);
       // 2) contact shadow (screen-space AO): cells sunk behind something nearer get darker, so objects sit on the floor
       float ao = 1.0;
@@ -284,13 +300,13 @@ export const asciiShader = {
       vec2 taps[8]; taps[0] = vec2(2.0, 0.0); taps[1] = vec2(-2.0, 0.0); taps[2] = vec2(0.0, 2.0); taps[3] = vec2(0.0, -2.0);
       taps[4] = vec2(3.0, 3.0); taps[5] = vec2(-3.0, -3.0); taps[6] = vec2(3.0, -3.0); taps[7] = vec2(-3.0, 3.0);
       // 4 taps (was 8): the glow is per cell anyway, and every tap runs on every pixel (FPS, user Dec 17)
-      for (int i = 0; i < 4; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g += s4.rgb * (1.0 - fl); }
+      for (int i = 0; i < 4; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g += min(s4.rgb, 1.0) * (1.0 - fl); }
       g /= 4.0;
       vec3 glow = max(g - 0.35, 0.0) * 0.8;
       // 6) a wider, softer halo round strong lights (neon, signs, lamps) on HIGH and MEDIUM
       if (detail > 0.5) {
         vec3 g2 = vec3(0.0);
-        for (int i = 4; i < 8; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o * 2.0); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g2 += s4.rgb * (1.0 - fl); }
+        for (int i = 4; i < 8; i++) { vec4 s4 = texture2D(tScene, cuv + taps[i] * o * 2.0); float fl = step(0.25, s4.a) * step(s4.a, 0.75); g2 += min(s4.rgb, 1.0) * (1.0 - fl); }
         glow += max(g2 / 4.0 - 0.45, 0.0) * 0.55 * detail;
       }
       // a soft vignette pulls the eye to the middle, where you are
@@ -302,14 +318,20 @@ export const asciiShader = {
       // game samples): finer letters (smaller cells, below) over the lit scene itself, so every surface reads as a
       // painting made of type; letters carry the scene's colour pixel by pixel, a touch brighter than the paint under them
       if (clean > 0.5) {
-        wash = mix(wash, cp * (isFloor > 0.5 ? 0.66 : 0.7), 0.75);
+        float up = isPerson; // cloth, skin and hair read as themselves, never as a black cut-out
+        vec3 cl = up > 0.5 ? lift(cp) : cp;
+        wash = cl * (isFloor > 0.5 ? 0.86 : 0.9);
         // the pixel half of the mix (user, Dec 21, the pixel-art clip: "a mix of pixel and ASCII"): under the letters the
         // scene is painted in chunky pixels, two to a letter cell, in a limited palette, so the backing reads as pixel art
         float pxs = max(2.0, cell * 0.5);
         vec2 pc = (floor(px / pxs) + 0.5) * pxs / res;
-        vec3 pcol = floor(texture2D(tScene, pc).rgb * 7.0 + 0.5) / 7.0;
-        wash = mix(wash, pcol * (isFloor > 0.5 ? 0.62 : 0.72), 0.55);
-        col = mix(col, max(col, cp * 1.35 + 0.02), 0.6);
+        vec4 ps = texture2D(tScene, pc); ps.rgb = roll(ps.rgb);
+        vec3 pcol = steps(up > 0.5 ? lift(ps.rgb) : ps.rgb, 14.0, px / pxs);
+        wash = mix(wash, pcol * (isFloor > 0.5 ? 0.86 : 0.9), isFloor > 0.5 ? 0.6 : 0.8);
+        wash *= 1.0 - sil * 0.35;
+        // the letters are woven into the paint instead of printed over it: faint on the ground, clearer on things
+        vec3 ink = cl * (isFloor > 0.5 ? 1.1 : 1.4) + (isFloor > 0.5 ? 0.0 : 0.03);
+        col = isFloor > 0.5 ? ink : mix(col, ink, 0.7);
       }
       // 8) glitter, toned down (user, Dec 17: "looks crazy, Matrix; less Matrix, more like the videos I sent"):
       //    letters keep the scene's own colour, as in the @ansenjeo game. Only the bright highlights on things
@@ -321,7 +343,7 @@ export const asciiShader = {
         col = max(mix(vec3(lp), col, 1.3) * 1.1, 0.0);
         // people stand out against dark floors (fire-clip art): a dark suit never sinks below a readable floor of light,
         // and the cells on a person's outline (a neighbour that is not them) get a warm light rim
-        col = max(col, vec3(0.16, 0.15, 0.17) + col * 0.4);
+        col = max(col, vec3(0.1, 0.1, 0.125) + col * 0.6);
         float pa = 0.0, lit = 0.0, shade = 0.0;
         for (int k = 0; k < 4; k++) {
           vec2 dv = k == 0 ? vec2(o.x, 0.0) : k == 1 ? vec2(-o.x, 0.0) : k == 2 ? vec2(0.0, o.y) : vec2(0.0, -o.y);
@@ -333,7 +355,7 @@ export const asciiShader = {
         }
         float pedge = clamp(pa * 0.5, 0.0, 1.0);
         vec3 rimc = mix(vec3(0.8, 0.92, 1.0), vec3(1.0, 0.74, 0.5), warmth);
-        col += rimc * clamp(lit * 0.6, 0.0, 1.0) * 0.62;
+        col += rimc * clamp(lit * 0.6, 0.0, 1.0) * 0.45;
         col *= 1.0 - clamp(shade * 0.5, 0.0, 1.0) * (1.0 - min(1.0, lit)) * 0.3;
         if (pedge > 0.0) gi = max(gi, nRamp - 3.0);
       }
@@ -357,7 +379,7 @@ export const asciiShader = {
       float pool = smoothstep(0.12, 0.55, lo);
       vec3 cool = graded * vec3(0.62, 0.72, 1.05) * 0.82 + vec3(0.006, 0.01, 0.03);
       vec3 warm = graded * vec3(1.12, 0.98, 0.78) + vec3(0.02, 0.01, 0.0) * pool;
-      graded = mix(graded, mix(cool, warm, pool), 0.75 * warmth);
+      graded = mix(graded, mix(cool, warm, pool), 0.6 * warmth);
       gl_FragColor = vec4(clamp(graded, 0.0, 1.0) * vig, 1.0);
     }`,
 };
@@ -547,23 +569,19 @@ function beamTexture(round = false): THREE.Texture {
 function pavingTexture(kind: string): THREE.Texture {
   const hit = pavingCache.get(kind);
   if (hit) return hit;
-  const S2 = 256;
+  const S2 = kind === "core" ? 1024 : 256;
   const cv = document.createElement("canvas"); cv.width = S2; cv.height = S2;
   const c = cv.getContext("2d")!;
   let seed = kind === "core" ? 99 : 41;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   if (kind === "core") {
-    // charcoal office terrazzo with white and brass chips, the brass border and vine inlay kept as the warm accent
-    c.fillStyle = "#4a4a4c"; c.fillRect(0, 0, S2, S2);
-    for (let i = 0; i < 2600; i++) { const r = rnd(); c.fillStyle = r < 0.45 ? "#5e5d5c" : r < 0.75 ? "#3a3a3c" : r < 0.9 ? "#c9a25a" : "#e8d8b8"; c.fillRect(rnd() * S2, rnd() * S2, 1 + rnd() * 2, 1 + rnd() * 2); }
-    c.strokeStyle = "#c9a25a"; c.lineWidth = 3; c.strokeRect(5, 5, S2 - 10, S2 - 10); c.lineWidth = 1; c.strokeRect(11, 11, S2 - 22, S2 - 22);
-    c.strokeStyle = "#d8b56a"; c.lineWidth = 2; c.lineCap = "round";
-    for (let v = 0; v < 6; v++) {
-      let x = 30 + rnd() * 196, y = 30 + rnd() * 196, a = rnd() * Math.PI * 2;
-      c.beginPath(); c.moveTo(x, y);
-      for (let k = 0; k < 40; k++) { a += Math.sin(k * 0.35 + v) * 0.25; x = Math.max(18, Math.min(238, x + Math.cos(a) * 4)); y = Math.max(18, Math.min(238, y + Math.sin(a) * 4)); c.lineTo(x, y); if (k % 8 === 4) { c.stroke(); c.fillStyle = "#d8b56a"; c.beginPath(); c.ellipse(x, y, 4, 2, a + 1.2, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(x, y); } }
-      c.stroke();
-    }
+    // charcoal office terrazzo: fine, even chips in quiet grays with a rare brass one, laid in big slabs with hairline
+    // brass joints and one brass border (user, Dec 22: "it looks rough"; the old chips blew up into blurry gold blobs)
+    c.fillStyle = "#57565a"; c.fillRect(0, 0, S2, S2);
+    for (let i = 0; i < 26000; i++) { const r = rnd(); c.fillStyle = r < 0.5 ? "#626166" : r < 0.93 ? "#4c4b50" : r < 0.985 ? "#7c7a7c" : "#9a8258"; const z = 1 + rnd() * 2.2; c.fillRect(rnd() * S2, rnd() * S2, z, z); }
+    c.strokeStyle = "#8d7648"; c.lineWidth = 2;
+    for (let i = 1; i < 8; i++) { const v = (i / 8) * S2; c.beginPath(); c.moveTo(v, 0); c.lineTo(v, S2); c.moveTo(0, v); c.lineTo(S2, v); c.stroke(); }
+    c.strokeStyle = "#c9a25a"; c.lineWidth = 9; c.strokeRect(14, 14, S2 - 28, S2 - 28); c.lineWidth = 3; c.strokeRect(34, 34, S2 - 68, S2 - 68);
   } else {
     // large-format porcelain office tiles (user, Dec 18: "bring it back to an office setting"): 2-tile squares in a
     // light warm gray, near-identical tones, hairline grout, a faint sheen of wear down the middle of the path
@@ -1667,7 +1685,7 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const lR = mkLeg(1);
   if (look.skirt) mk(new THREE.CylinderGeometry(0.22, 0.3, 0.38, 12), suit, 0, 0.92, 0, g).scale.z = 0.78;
 
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), new THREE.MeshBasicMaterial({ color: 0x1a0e08, transparent: true, opacity: 0.28 })); // soft warm contact shadow, not a black hole
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshBasicMaterial({ color: 0x1a0e08, transparent: true, opacity: 0.3 })); // soft warm contact shadow, not a black hole
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.01;
   g.add(shadow);
@@ -1710,7 +1728,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x000000);
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
-    const target = new THREE.WebGLRenderTarget(2, 2);
+    const target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType }); // light above 1 survives to be rolled off in the pass, so daylight stays white instead of burning to yellow
     target.depthTexture = new THREE.DepthTexture(2, 2);
 
     const post = new THREE.Scene();
@@ -1793,21 +1811,21 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         let sd = 12345;
         const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
         // uneven tone: big soft blotches, lighter and darker
-        for (let i = 0; i < 70; i++) {
-          const x = rnd() * 512, y = rnd() * 512, r = 30 + rnd() * 90;
+        for (let i = 0; i < 24; i++) {
+          const x = rnd() * 512, y = rnd() * 512, r = 60 + rnd() * 90;
           const gr = g.createRadialGradient(x, y, 0, x, y, r);
-          gr.addColorStop(0, rnd() < 0.55 ? `rgba(30,30,32,${0.03 + rnd() * 0.04})` : `rgba(255,250,240,${0.04 + rnd() * 0.05})`); gr.addColorStop(1, "rgba(0,0,0,0)");
+          gr.addColorStop(0, rnd() < 0.55 ? `rgba(30,30,32,${0.015 + rnd() * 0.02})` : `rgba(255,250,240,${0.015 + rnd() * 0.02})`); gr.addColorStop(1, "rgba(0,0,0,0)");
           g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
         }
         // scuffs: short dark arcs from shoes and dragged chairs
         g.lineCap = "round";
-        for (let i = 0; i < 35; i++) {
+        for (let i = 0; i < 10; i++) {
           const x = rnd() * 512, y = rnd() * 512, a = rnd() * Math.PI * 2, len = 6 + rnd() * 26;
           g.strokeStyle = `rgba(20,18,16,${0.08 + rnd() * 0.14})`; g.lineWidth = 0.6 + rnd() * 1.6;
           g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.4) * len * 0.5, y + Math.sin(a + 0.4) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
         }
         // stains: irregular rings, like a coffee cup or a mopped spill that dried
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < 0; i++) {
           const x = rnd() * 512, y = rnd() * 512, r = 6 + rnd() * 20;
           g.strokeStyle = `rgba(70,45,20,${0.10 + rnd() * 0.12})`; g.lineWidth = 1 + rnd() * 1.5;
           g.beginPath();
@@ -1871,7 +1889,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         scene.add(edge);
       }
       for (const z of [104.1, 124.8]) {
-        const inlay = box(30, 0.03, 0.12, mat(0x000000, NEON.cyan, 2));
+        const inlay = box(30, 0.03, 0.08, mat(0x000000, NEON.cyan, 0.7));
         inlay.position.set(W / 2, 0.03, z);
         scene.add(inlay);
       }
@@ -1926,7 +1944,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       if (!b) { b = { w, h, d, m, at: [], shadow: false }; batches.set(key, b); }
       b.at.push(x, y, z);
     };
-    const counterM = mat(0x2a2d3a), counterTopM = mat(0x000000, NEON.amber, 0.9), trimM = mat(0x000000, propsRef.current.floorStyle?.trim ?? NEON.cyan, 1.6);
+    const counterM = mat(0x2a2d3a), counterTopM = mat(0x8a5a34, 0x5a3416, 0.35), trimM = mat(0x000000, propsRef.current.floorStyle?.trim ?? NEON.cyan, 1.6);
     floorRows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         if (row[x] === "R") {
@@ -2967,28 +2985,17 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       // zoom out and they shrink into fine texture; held between 0.8x and 2.2x of the base cell
       { const want = Math.min(2.2, Math.max(0.65, zoomS)); if (Math.abs(want - cellZoom) > 0.01) { cellZoom = want; } }
       { const cv = CELL * renderer.getPixelRatio() * cellZoom * (getLook().clean ? HIFI_CELL : 1); if (Math.abs(shader.uniforms.cell.value - cv) > 0.01) shader.uniforms.cell.value = cv; }
-      // [FULL] film camera (user, Dec 21: "fights on desktop zoomed in and cinematic"; "cameras shift based on dramatic
-      // experiences, switching automatically and smoothly like a film"): ease toward a low, close, side-on frame of you and
-      // the other person; slow to come in, slow to leave, with a faint handheld drift
+      // [FULL] cinematic, same point of view (user, Dec 22: "we don't want it fight style side to side, the camera shouldn't
+      // change that drastically"): the angle, tilt and turn never change; a scene only eases in a little and centers on you both
       const cin = propsRef.current.cinema;
       cineS += ((cin ? cin.strength : 0) - cineS) * (1 - Math.exp(-dt * (cin ? 1.1 : 0.7)));
       if (cin) { cineAt.x += (cin.x + 0.5 - cineAt.x) * Math.min(1, dt * 3); cineAt.z += (cin.y + 0.5 - cineAt.z) * Math.min(1, dt * 3); if (!cineAt.ready) { cineAt.x = cin.x + 0.5; cineAt.z = cin.y + 0.5; cineAt.ready = true; } }
       else if (cineS < 0.01) cineAt.ready = false;
       // strength 1 is a foe on his feet (a knockdown pushes past it, a conversation stays under it)
       lockT = cin && cin.strength === 1 ? Math.min(1, lockT + dt * 4) : 0;
-      let cineYaw = 0;
-      if (cineS > 0.001 && cineAt.ready) {
-        // side-on: the camera looks across the line between the two, from whichever side is nearer to where it already is
-        const ax = cineAt.x - pp.x, az2 = cineAt.z - pp.z;
-        const axis = Math.atan2(ax, -az2);
-        const a1 = axis + Math.PI / 2, a2 = axis - Math.PI / 2;
-        const near = (a: number) => { let d = a - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); return d; };
-        cineYaw = Math.abs(near(a1)) < Math.abs(near(a2)) ? near(a1) : near(a2);
-        cineYaw += Math.sin(performance.now() / 1000 * 0.27) * 0.05; // handheld drift
-      }
-      const dist = (10.5 * Math.pow(portrait, 0.85)) / (zoomS * arrive) / (1 + 1.1 * cineS);
-      const cs1 = Math.min(1, cineS); // past 1 is a push-in (a knockdown): closer, not lower
-      const back = dist * (0.5 + 1.1 * cs1); // high 3/4 angle, Zelda-style; low and side-on in a scene
+      const dist = (10.5 * Math.pow(portrait, 0.85)) / (zoomS * arrive) / (1 + 0.28 * cineS); // a gentle push-in, nothing more
+      const cs1 = Math.min(1, cineS); // past 1 is a knockdown: a touch closer
+      const back = dist * 0.5; // high 3/4 angle, Zelda-style, in every scene
       {
         const w = propsRef.current.watch;
         // the camera leads where you are going (user, Dec 19, the clip: "that camera scroll with the detail"): it eases a
@@ -3008,8 +3015,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const k = 1 - Math.exp(-dt * (w ? 1.6 : 5));
         camC.x += (tx - camC.x) * k; camC.z += (tz - camC.z) * k;
       }
-      { const cy = yaw + cineYaw * cs1; camera.position.set(camC.x - Math.sin(cy) * back, dist * (1 - 0.55 * cs1), camC.z + Math.cos(cy) * back); }
-      camera.lookAt(camC.x, 0.6 + 0.6 * cs1, camC.z);
+      camera.position.set(camC.x - Math.sin(yaw) * back, dist, camC.z + Math.cos(yaw) * back);
+      camera.lookAt(camC.x, 0.6, camC.z);
       {
         const la = propsRef.current.labelAt;
         if (la) {
@@ -3126,9 +3133,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         neonB.intensity = 90 * neon * (1.15 - flick * 0.3);
         if (fightLit > 0.01) {
           const f = fightLit, burn = 0.92 + 0.08 * Math.sin(now / 90) * Math.sin(now / 230);
-          neonA.intensity += (30 * burn - neonA.intensity) * f; neonB.intensity += (15 * burn - neonB.intensity) * f;
-          ambient.intensity *= 1 - 0.55 * f; hemi.intensity *= 1 - 0.6 * f; lampBoost.v *= 1 - 0.35 * f;
-          keyLight.color.lerp(FIGHT_KEY, f); keyLight.intensity += (3.4 - keyLight.intensity) * f;
+          neonA.intensity += (9 * burn - neonA.intensity) * f; neonB.intensity += (6 * burn - neonB.intensity) * f;
+          ambient.intensity *= 1 - 0.35 * f; hemi.intensity *= 1 - 0.35 * f; lampBoost.v *= 1 - 0.35 * f;
+          keyLight.color.lerp(FIGHT_KEY, f * 0.4); keyLight.intensity += (2.4 - keyLight.intensity) * f;
           shader.uniforms.warmth.value += (1 - shader.uniforms.warmth.value) * f;
         }
       }
