@@ -525,7 +525,8 @@ export function staffSeat(slotId: string, built: ReadonlyArray<{ type: string; x
   const plates = built.filter((b) => b.plate);
   const near = (d: { x: number; y: number }, kind: string) => plates.filter((p) => p.plate === kind).reduce((m, p) => Math.min(m, Math.abs(p.x - d.x) + Math.abs(p.y - d.y)), 99);
   const desks = built.filter((b) => /^desk/.test(b.type) && !(front && b.x === front.desk.x && b.y === front.desk.y))
-    .filter((d) => near(d, "CEO · OWNER") > Math.min(near(d, "OFFICE"), near(d, "BULLPEN"), near(d, "OPEN DESKS")))
+    // never the CEO's own desk; a small layout with no plated rooms has only open desks, all free to use
+    .filter((d) => near(d, "CEO · OWNER") >= Math.min(near(d, "OFFICE"), near(d, "BULLPEN"), near(d, "OPEN DESKS")))
     .sort((a, b) => near(a, "OFFICE") - near(b, "OFFICE") || a.y - b.y || a.x - b.x);
   const d = desks[nth];
   if (!d) return null;

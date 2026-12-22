@@ -9,7 +9,7 @@ import { brandOf } from "./brands";
 export type NetSite = { address: string; name: string; kind: "secondhand" | "realestate" | "shop"; shop?: string };
 export const DELIVERY_FEE = 0.1;
 
-const CLOSED = new Set(["Antique", "Phone", "Black Market", "Shadow Space", "Banco Ombra", "Hostel"]);
+const CLOSED = new Set(["Antique", "Phone", "Black Market", "Shadow Space", "Banco Ombra", "Hostel", "Law Office"]);
 const host = (name: string) => name.replace(/[^A-Z0-9]/gi, "").toUpperCase();
 
 export function netSites(): NetSite[] {

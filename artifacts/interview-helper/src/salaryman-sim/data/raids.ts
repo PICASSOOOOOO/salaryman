@@ -7,19 +7,20 @@
  *
  * Everything is decided by the hour and the player's key, so the same hour gives the same answer on every device.
  */
-export type RaidBy = "family" | "gang" | "rival" | "street";
+export type RaidBy = "family" | "gang" | "rival" | "street" | "suits";
 export const RAID_BY: Record<RaidBy, string> = {
   family: "JIRO'S FAMILY",
   gang: "A STREET GANG",
   rival: "A RIVAL BUSINESS",
   street: "SOMEONE WITH A GRUDGE",
+  suits: "THE SUITS",
 };
 /** at most one attempt in this many hours */
 export const RAID_GAP_H = 6;
 /** fires inside the suite burn this long, then take the piece under them */
 export const FIRE_MS = 90_000;
 export const RAID_FIRES = 3;
-export type RaidInput = { yakuza: number; citizens: number; tier: string; offenses: number };
+export type RaidInput = { yakuza: number; citizens: number; tier: string; offenses: number; suits?: number };
 
 /** Who would firebomb you, and how likely in any one hour. */
 export function raidThreat(i: RaidInput): { by: RaidBy; chance: number } | null {
@@ -28,6 +29,8 @@ export function raidThreat(i: RaidInput): { by: RaidBy; chance: number } | null 
   if (i.citizens <= -30) parts.push(["gang", i.citizens <= -60 ? 0.15 : 0.08]);
   if (i.tier === "INFLUENTIAL" || i.tier === "POWERFUL" || i.tier === "A GREAT HOUSE") parts.push(["rival", i.tier === "INFLUENTIAL" ? 0.05 : 0.09]);
   if (i.offenses > 0) parts.push(["street", Math.min(0.12, 0.03 * i.offenses)]);
+  // the suits never throw anything: they send lawyers (data/lawsuit.ts)
+  if ((i.suits ?? 0) <= -30) parts.push(["suits", (i.suits ?? 0) <= -60 ? 0.2 : 0.1]);
   if (!parts.length) return null;
   parts.sort((a, b) => b[1] - a[1]);
   const chance = Math.min(0.4, parts.reduce((a, [, c]) => a + c, 0));

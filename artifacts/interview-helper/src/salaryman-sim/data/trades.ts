@@ -15,7 +15,7 @@ import { RIDE_LINE_ITEMS } from "./releases";
 import { ALBUMS, CD_PRICE, TAPE_PRICE, cdName, tapeName } from "./stations";
 export type TradeItem = { name: string; price: number; note: string; use?: string; service?: boolean };
 /** What the counter opens: a stock list (default), or one of the tower's own panels. */
-export type TradeOpens = "stock" | "atm" | "realestate" | "medicine" | "bank";
+export type TradeOpens = "stock" | "atm" | "realestate" | "medicine" | "bank" | "court";
 export type Trade = { hello: string[]; ask: string; opens?: TradeOpens; stock: TradeItem[] };
 
 const food = (name: string, price: number, key: string, note: string): TradeItem => ({ name, price, note, use: `regen:${key}` });
@@ -63,6 +63,7 @@ export const TRADES: Record<string, Trade> = {
   // classic scooters (user, Dec 18; "Vespa" is a brand, so working names): electric, or a gas two-stroke at three times
   // the price, in the classic 1960s 150 colors (white, red, yellow, blue); the shop also repairs and customizes the one in
   // your hand (data/vehicles.ts)
+  "Law Office": { hello: ["LawyerUp. Say nothing until we say it for you.", "Suing, or being sued?", "Shadow Court sits every day. So do we."], ask: "I need a lawyer.", opens: "court", stock: [] },
   Vehicles: { hello: ["Original Paint. Classic lines, factory colors.", "Take one round the lobby. Carefully.", "Two-stroke? You'll hear it before you see it.", "Bring it in any time. They're built to last, but every part can be fixed on its own.", "Garage is round the back. The hoists are busy today."], ask: "Can I see the scooters and carts?", stock: [
     { name: "150 ELECTRIC BIANCO", price: 12000, note: "ELECTRIC · WHITE · TWICE AS FAST · USE TO GET ON AND OFF", use: "ride:bianco" },
     { name: "150 ELECTRIC ROSSO", price: 12000, note: "ELECTRIC · RED", use: "ride:rosso" },

@@ -50,6 +50,9 @@ const SKIP = /^(rug|paving|sign|shopsign|namesign|decor|art|ceiling|floor-model)
 const PEOPLE: Array<[RegExp, string, string]> = [
   [/pet-dog/, "d", "#e0b070"],
   [/pet-cat/, "c", "#e0b070"],
+  [/^agent-ffb02e/, "◎", "#ffb02e"],
+  [/^agent-ff2bd6/, "◎", "#ff2bd6"],
+  [/^agent-/, "◎", "#22e6ff"],
   [/security|guard/, "■", "#6fa8ff"],
   [/collector|banker|suit|boss|realtor/, "◆", "#c0c8d8"],
   [/yakuza|family|lieutenant|plug|dealer/, "▼", "#ff4d5a"],

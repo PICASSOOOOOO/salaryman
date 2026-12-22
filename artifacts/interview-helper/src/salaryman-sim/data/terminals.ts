@@ -8,12 +8,12 @@
 import type { PieceType } from "./build";
 
 /** What a terminal can open. Every model has LIFE; better ones add the rest. */
-export type TermApp = "status" | "money" | "case" | "body" | "skills" | "standing" | "deals" | "map" | "jobs" | "messages" | "calendar" | "pablo" | "prime" | "market" | "net" | "office" | "comms" | "leave" | "hustle";
+export type TermApp = "status" | "money" | "case" | "body" | "skills" | "standing" | "deals" | "map" | "jobs" | "messages" | "calendar" | "pablo" | "prime" | "market" | "net" | "office" | "comms" | "leave" | "hustle" | "court";
 export const APP_LABEL: Record<TermApp, string> = {
   status: "STATUS", money: "MONEY", case: "SUITCASE", body: "BODY", skills: "SKILL CABINET", standing: "STANDING", deals: "DEALS", map: "TOWER MAP",
-  jobs: "CLASSIFIEDS", messages: "MESSAGES", calendar: "CALENDAR", pablo: "PABLO AI", prime: "PABLO PRIME", market: "MARKET", net: "NET", office: "MONITOR", comms: "COMMS", leave: "CALL IT A DAY", hustle: "HUSTLE",
+  jobs: "CLASSIFIEDS", messages: "MESSAGES", calendar: "CALENDAR", pablo: "PABLO AI", prime: "PABLO PRIME", market: "MARKET", net: "NET", office: "MONITOR", comms: "COMMS", leave: "CALL IT A DAY", hustle: "HUSTLE", court: "SHADOW COURT",
 };
-const LIFE: TermApp[] = ["hustle", "office", "comms", "status", "money", "case", "body", "skills", "standing", "deals", "map", "net", "leave"];
+const LIFE: TermApp[] = ["hustle", "office", "comms", "status", "money", "case", "body", "skills", "standing", "deals", "court", "map", "net", "leave"];
 const WORK: TermApp[] = ["jobs", "messages", "calendar"];
 
 export type TermModel = {

@@ -16,6 +16,9 @@ export const HUSTLE_MODELS: readonly HustleModel[] = [
 ];
 export const modelById = (id: string): HustleModel => HUSTLE_MODELS.find((m) => m.id === id) ?? HUSTLE_MODELS[0];
 
+/** An agent's color in the office, by model. */
+export const agentKind = (model: string): string => `agent-${({ spark: "ffb02e", ledger: "22e6ff", oracle: "ff2bd6" } as Record<string, string>)[model] ?? "22e6ff"}`;
+
 export type HustleAgent = {
   id: string; model: string; business: string;
   /** a real registered business of the player's (their org), not a fictional one */

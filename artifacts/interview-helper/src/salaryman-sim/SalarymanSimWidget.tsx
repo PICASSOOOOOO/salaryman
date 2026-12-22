@@ -78,7 +78,7 @@ import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
 import { careAt, crewOpenings } from "./data/upkeep";
 import { HustlePanel } from "./ui/HustlePanel";
-import { loadHustle, modelById, newAgent, REAL_TASK_COOLDOWN_MS, runRealTask, sandboxesFor, saveHustle, settle, type HustleAgent } from "./data/hustle";
+import { agentKind, agentStatus, loadHustle, modelById, newAgent, REAL_TASK_COOLDOWN_MS, runRealTask, sandboxesFor, saveHustle, settle, type HustleAgent } from "./data/hustle";
 import { bringDevTokens, claimPlanBonus, devTokens, moneyReport, type MoneyReport, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
 import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
 import { ATM_FEE, LOAN_FEE, dayOf, pabloBooks } from "./data/pablo-corp";
@@ -180,7 +180,10 @@ import { combatTick, dodge, strike, targetInReach, weaponFor, TURN_BASED, hpOf, 
 import { foeDamage, foeMove, runOdds, windAfter } from "./data/turn-battle";
 import { LiftPanel, type LiftMove } from "./ui/LiftPanel";
 import { TurnBattle, type BattleMove } from "./ui/TurnBattle";
-import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, raidThreat } from "./data/raids";
+import { CALLER_KEY, CALLER_STAY_MS, CALLER_WAIT_MS, callerAt, deskAlone, deskSpots, visitResult, type Caller } from "./data/callers";
+import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, raidThreat, type RaidBy } from "./data/raids";
+import { CLAIM_MS, COUNSEL, FILING_FEE, WITNESS_PRICE, caseLine, close as closeCase, damagesFor, leanOn, loadCourt, newCase, saveCourt, sendsLawyer, settlement, verdict, type Court } from "./data/lawsuit";
+import { CourtPanel, type CourtMove } from "./ui/CourtPanel";
 import { SUITE_GUARD_LINES, GUARD_WATCH, SECURITY_FIRM, SUITE_GUARD_FEE, SUITE_GUARD_HP, SUITE_GUARD_ID, guardAnswer, isThreat, loadSuiteGuard, saveSuiteGuard } from "./data/suite-security";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
 import { BRANDS, brandOf } from "./data/brands";
@@ -815,6 +818,7 @@ function SalarymanSimWorld() {
       // the counter: each trade opens its own stock, or the tower panel it runs (teller, listings, medicine)
       const shopName = current.vars.shopName ?? "";
       const t = tradeFor(shopName);
+      if (t.opens === "court") { panelRef.current = null; setPanel(null); setCourtOpen(true); return; }
       const p: LobbyPanel = t.opens === "bank" ? { type: "bank", title: "BANCO OMBRA · TELLER" } : t.opens === "atm" ? { type: "atm", title: "BANCO OMBRA" } : t.opens === "medicine" ? { type: "medicine", title: brandOf(shopName).name } : t.opens === "realestate" ? { type: "realestate", title: "SHADOW SPACE" } : { type: "shop", title: brandOf(shopName).name, shop: shopName };
       panelRef.current = p; setPanel(p);
       return;
@@ -1247,13 +1251,15 @@ function SalarymanSimWorld() {
   ringRef.current = ringDoor;
   const letInKeys = useRef(new Set<string>());
   const [officeTeamList, setOfficeTeamList] = useState<Array<{ pick: string; name: string }> | null>(null);
-  const [ringAt, setRingAt] = useState<{ slot: string; door: string; from: string; name: string } | null>(null);
+  const [ringAt, setRingAt] = useState<{ slot: string; door: string; from: string; name: string; note?: string } | null>(null);
+  const answerCallerRef = useRef<((ok: boolean) => void) | null>(null);
   const [ringLog, setRingLog] = useState<ContactRing[]>([]);
   const [contactOpen, setContactOpen] = useState(false);
   const answerRing = (ok: boolean) => {
     const r = ringAt; if (!r) return;
     setRingAt(null); sfx.click();
     setRingLog((l) => [{ name: r.name, at: Date.now(), answered: ok ? "in" as const : "no" as const }, ...l].slice(0, 12));
+    if (r.from === "caller") { answerCallerRef.current?.(ok); return; } // someone from another building, not a player
     void officeCall(r.slot, "letin", { door: r.door, to: r.from, ok }).then((x) => flash(!x.ok ? (x.error ?? "COULDN'T ANSWER").toUpperCase() : ok ? `LET ${r.name} IN` : `TOLD ${r.name} NOT NOW`));
   };
   // how your office's inner doors are protected (user, Dec 18: "doors should be automatic, even locked ones, if you have
@@ -2053,6 +2059,12 @@ function SalarymanSimWorld() {
                   sfx.pay(); flash(`${b.breed} · ATE YOUR ${food} · ${name} FOLLOWS YOU NOW`);
                 }
               }
+              else if (target.id.startsWith("agent:")) {
+                // a HUSTLE agent at its desk: says what it is on, and opens HUSTLE
+                const list = hustleRef.current, i = list.findIndex((a) => `agent:${a.id}` === target.id);
+                if (i >= 0) { sayOver(target.id, agentStatus(list[i], i, hustleSlotsRef.current, hustleBusyRef.current, Date.now(), macro(Date.now()).priceIndex).text, 3000); sfx.click(); setHustleOpen(true); }
+              }
+              else if (target.id.startsWith("caller-")) sayOver(target.id, "Is this the right office?", 2500);
               else if (target.id === COMPANION_ID) {
                 const c = loadCompanion();
                 if (c) {
@@ -3726,7 +3738,7 @@ function SalarymanSimWorld() {
         flash(`THE FAMILY · ƒ${fee.toLocaleString()} FOR YOUR DOOR`);
       }
       const sl = slotById(l.slotId);
-      if (!sl || sl.floorId !== w.floor.id) return;
+      if (!sl || sl.floorId !== plateNo(w)) return;
       const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
       let post = doorPost({ x: u.doorX, y: u.doorY }, u.face);
       // the post is taken (a machine, a plant): stand just outside the door instead, to one side of it
@@ -3774,7 +3786,7 @@ function SalarymanSimWorld() {
         flash(`${SECURITY_FIRM} · ƒ${fee.toLocaleString()} FOR YOUR GUARD`);
       }
       const sl = slotById(l.slotId), r = suiteRect(l.slotId);
-      if (!sl || !r || sl.floorId !== w.floor.id) return;
+      if (!sl || !r || sl.floorId !== plateNo(w)) return;
       const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
       // his post: a step inside the door, toward the middle of the suite
       const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
@@ -3782,9 +3794,11 @@ function SalarymanSimWorld() {
       for (let k = 0; k < 4 && !isWorldWalkable(w, post.x, post.y, SUITE_GUARD_ID); k++) post = { x: post.x + Math.sign(cx - post.x), y: post.y + Math.sign(cy - post.y) + (k === 2 ? 1 : 0) };
       if (!g || g.dead) {
         if (g?.dead) { w.entities.delete(SUITE_GUARD_ID); flash(`YOUR ${SECURITY_FIRM} GUARD IS DOWN · A NEW ONE IS ON THE WAY`); }
-        const s0 = carExit("E1");
+        // newly hired, or replacing one who went down, he walks up from the elevators; otherwise he is already on his post
+        const s0 = g?.dead || b.paidThrough - Date.now() > DAY_MS - 120_000 || !isWorldWalkable(w, post.x, post.y, SUITE_GUARD_ID) ? carExit("E1") : post;
         g = createNpc(SUITE_GUARD_ID, `${SECURITY_FIRM} Guard`, "visitor", s0.x, s0.y, [post]);
         g.hp = SUITE_GUARD_HP; g.standoffDone = true;
+        g.keys = [`card:${suiteKey(l.slotId)}`]; // the suite's door is locked to anyone without its card
         w.entities.set(SUITE_GUARD_ID, g);
       }
       if ((g.downTicks ?? 0) > 0) return;
@@ -3803,14 +3817,199 @@ function SalarymanSimWorld() {
         e.npcWaypoints = [isWorldWalkable(w, away.x, away.y) ? away : carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 0;
         sayOver(SUITE_GUARD_ID, "Keep moving.", 2500);
       }
+      // to the door first, then in: one long search from the elevators into the suite gives up before it finds the way
+      if (!insideRect(r, g.x, g.y) && Math.abs(g.x - u.doorX) + Math.abs(g.y - u.doorY) > 5) post = outsideDoor(w, u);
       if (Math.abs(g.x - post.x) + Math.abs(g.y - post.y) > 0) { g.npcWaypoints = [post]; g.npcWaypointIndex = 0; g.pauseTicks = 0; }
       else g.facing = u.face === "n" ? "s" : u.face === "s" ? "n" : u.face === "e" ? "w" : "e";
     }, 1200);
     return () => window.clearInterval(t);
   }, [flash, floorId]);
+  const hustleSlotsRef = useRef(0);
+  const hustleBusyRef = useRef<string | null>(null);
+  // your HUSTLE agents work at the free desks of your office (after your staff), seen by you; paused ones leave the desk
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current, l = leaseRef.current;
+      if (!w) return;
+      const want = new Map<string, { x: number; y: number; facing: "n" | "s" | "e" | "w"; kind: string; name: string }>();
+      if (l && l.slotId.slice(0, 2) === plateNo(w)) {
+        let nth = hiresRef.current.filter((h) => h.role !== "RECEPTIONIST" && h.slotId === l.slotId).length;
+        for (const [i, a] of hustleRef.current.entries()) {
+          if (a.paused || i >= hustleSlotsRef.current) continue;
+          const seat = staffSeat(l.slotId, builtRef.current, nth++);
+          if (!seat) break;
+          want.set(`agent:${a.id}`, { ...seat.chair, facing: seat.facing, kind: agentKind(a.model), name: a.business });
+        }
+      }
+      for (const id of [...w.entities.keys()]) if (id.startsWith("agent:") && !want.has(id)) w.entities.delete(id);
+      for (const [id, s] of want) {
+        let e = w.entities.get(id);
+        if (!e) {
+          if ([...w.entities.values()].some((o) => o.id !== id && o.x === s.x && o.y === s.y)) continue; // someone is in the chair
+          e = createNpc(id, s.name, "visitor", s.x, s.y, [{ x: s.x, y: s.y }]);
+          e.petKind = s.kind; e.standoffDone = true; w.entities.set(id, e);
+        }
+        e.x = s.x; e.y = s.y; e.npcPath = []; e.facing = s.facing; e.activity = "working";
+      }
+    }, 3000);
+    return () => window.clearInterval(t);
+  }, [floorId]);
+  // people call at your office (user, Dec 22; data/callers.ts): the front desk announces them, you let them in or not;
+  // with you elsewhere the desk handles it alone
+  const callerRef = useRef<{ c: Caller; state: "coming" | "ringing" | "in"; at: number; slotId: string } | null>(null);
+  const callerLeaves = (id: string) => { const e = worldRef.current?.entities.get(id); if (e) { e.leaving = true; e.leaveAtEnd = true; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 0; } };
+  const settleCaller = useCallback((c: Caller, delta: number) => {
+    if (delta > 0) { setBankFiat((v) => v + delta); tagFiat("house", delta); }
+    if (delta < 0) {
+      const m = moneyRef.current, bill = splitCharge(-delta, m.cash, m.bank);
+      setBankFiat((v) => v - bill.fromBank); setCashFiat((v) => v - bill.fromCash); // never into debt: they take what there is
+      courtSet({ ...courtRef.current, claim: { by: c.by, damages: Math.max(1500, -delta * 4), at: Date.now(), what: "STOLEN CLIENT LIST" } });
+    }
+  }, [tagFiat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const answerCaller = (ok: boolean) => {
+    const v = callerRef.current, w = worldRef.current, l = leaseRef.current;
+    if (!v || v.state !== "ringing") return;
+    const e = w?.entities.get(v.c.id);
+    if (!ok || !e || !l) { callerRef.current = null; callerLeaves(v.c.id); sayOver(v.c.id, "Another time, then.", 2500); return; }
+    e.keys = [...(e.keys ?? []), `card:${suiteKey(l.slotId)}`];
+    const fd = receptionSpot(l.slotId, builtRef.current), r = suiteRect(l.slotId);
+    const aim = fd ? fd.desk : r ? { x: Math.round((r.x0 + r.x1) / 2), y: Math.round((r.y0 + r.y1) / 2) } : { x: e.x, y: e.y };
+    const to = (w && nearestWalkable(w, aim.x, aim.y, 4)) || { x: e.x, y: e.y };
+    e.npcWaypoints = [to]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 0;
+    sayOver(v.c.id, "Thank you. This won't take long.", 2500);
+    callerRef.current = { ...v, state: "in", at: Date.now() };
+  };
+  answerCallerRef.current = answerCaller;
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const w = worldRef.current, l = leaseRef.current, now = Date.now();
+      const v = callerRef.current;
+      if (v) {
+        const e = w?.entities.get(v.c.id);
+        // you left the floor or gave up the suite: they give up too
+        if (!e || !l || l.slotId !== v.slotId || l.slotId.slice(0, 2) !== plateNo(w)) { callerRef.current = null; setRingAt((r) => (r?.from === "caller" ? null : r)); return; }
+        const sl = slotById(l.slotId); if (!sl) return;
+        const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
+        if (v.state === "coming" && Math.abs(e.x - u.doorX) + Math.abs(e.y - u.doorY) <= 4) {
+          const desk = hiresRef.current.find((h) => h.role === "RECEPTIONIST" && h.slotId === l.slotId && hireOnShift(h, new Date(now).getHours()) && !inTraining(h, now));
+          const odd = deskSpots(v.c, desk ? levelOf(desk, now) : null);
+          callerRef.current = { ...v, state: "ringing", at: now };
+          setRingAt({ slot: l.slotId, door: "front", from: "caller", name: v.c.name.toUpperCase(), note: `${v.c.from} · ${v.c.says}${odd ? ` · ${desk!.name.split(" ")[0].toUpperCase()} SAYS SOMETHING IS OFF` : ""}` });
+          sfx.coin();
+        } else if (v.state === "coming" && now - v.at > 180_000) { callerRef.current = null; callerLeaves(v.c.id); }
+        else if (v.state === "ringing" && now - v.at > CALLER_WAIT_MS) { callerRef.current = null; setRingAt((r) => (r?.from === "caller" ? null : r)); callerLeaves(v.c.id); sayOver(v.c.id, "Nobody home. Figures.", 2500); }
+        else if (v.state === "in" && now - v.at > CALLER_STAY_MS) {
+          callerRef.current = null; callerLeaves(v.c.id);
+          const d = visitResult(v.c); settleCaller(v.c, d);
+          if (v.c.kind === "client") { moveStanding({ citizens: 1 }); sfx.pay(); flash(`${v.c.name.toUpperCase()} HIRED YOU · +ƒ${d}`); }
+          else if (v.c.kind === "sales") flash(`${v.c.name.toUpperCase()} ONLY WANTED TO SELL YOU SOMETHING`);
+          else { sfx.deny(); flash(`${v.c.name.toUpperCase()} WAS A SPY · YOUR CLIENT LIST IS GONE · -ƒ${-d} · SEE LAWYERUP`); }
+        }
+        return;
+      }
+      if (!w || !l) return;
+      const d0 = new Date(now), hour = Math.floor(now / 3_600_000);
+      let last = -1; try { last = Number(localStorage.getItem(CALLER_KEY) ?? -1); } catch { /* blocked */ }
+      if (last >= hour) return;
+      const c = callerAt(l.slotId, hour, d0.getHours());
+      if (!c || d0.getMinutes() < c.minute) return;
+      // only an office someone works in: a front desk stands in it
+      const fd = receptionSpot(l.slotId, builtRef.current), sl = slotById(l.slotId);
+      if (!fd || !sl) return;
+      try { localStorage.setItem(CALLER_KEY, String(hour)); } catch { /* blocked */ }
+      if (sl.floorId !== plateNo(w)) {
+        const desk = hiresRef.current.find((h) => h.role === "RECEPTIONIST" && h.slotId === l.slotId && hireOnShift(h, d0.getHours()) && !inTraining(h, now));
+        const r = deskAlone(c, desk ? levelOf(desk, now) : null);
+        settleCaller(c, r.delta); flash(r.text);
+        return;
+      }
+      const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
+      const post = outsideDoor(w, u);
+      const s0 = carExit("E1");
+      const e = createNpc(c.id, c.name, "visitor", s0.x, s0.y, [post]);
+      e.standoffDone = true; e.lifeSig = "caller";
+      w.entities.set(c.id, e);
+      callerRef.current = { c, state: "coming", at: now, slotId: l.slotId };
+    }, 1500);
+    return () => window.clearInterval(t);
+  }, [floorId, flash, moveStanding, settleCaller]); // eslint-disable-line react-hooks/exhaustive-deps
+  // SHADOW COURT and LAWYERUP (user, Dec 22; data/lawsuit.ts): rivals sue as well as burn, and a firebomb that lands
+  // gives you standing to sue back. The verdict belongs to the case, so a reload never rolls it again.
+  const [court, setCourt] = useState<Court>(() => loadCourt());
+  const courtRef = useRef(court);
+  const [courtOpen, setCourtOpen] = useState(false);
+  const courtSet = useCallback((c: Court) => { courtRef.current = c; setCourt(c); saveCourt(c); }, []);
+  const courtBench = () => ({ brains: statsRef.current.brains ?? 0, suits: standingRef.current?.suits ?? 0, dead: DEAD });
+  const serveSuit = useCallback((by: RaidBy, slotId: string) => {
+    const m = moneyRef.current;
+    const c = newCase("defendant", by, damagesFor(m.cash + m.bank - m.debt), slotId, Date.now(), DEAD);
+    courtSet({ ...courtRef.current, open: c });
+    sfx.deny(); flash(`YOU'VE BEEN SERVED · ${RAID_BY[by]} SUES YOU FOR ƒ${c.damages.toLocaleString()} · ${c.claim} · TERMINAL LINK › SHADOW COURT`);
+  }, [courtSet, flash]);
+  const grantClaim = useCallback((by: RaidBy, burned: string[]) => {
+    const worth = burned.reduce((a, t) => a + (catalogItem(t)?.priceFiat ?? 0), 0) * 2;
+    if (worth <= 0) return;
+    courtSet({ ...courtRef.current, claim: { by, damages: Math.min(25_000, Math.max(1500, Math.round(worth / 100) * 100)), at: Date.now() } });
+    window.setTimeout(() => flash(`YOU CAN SUE ${RAID_BY[by]} OVER THIS · SEE LAWYERUP`), 9000);
+  }, [courtSet, flash]);
+  const hearCase = useCallback(() => {
+    const c = courtRef.current.open;
+    if (!c) return;
+    const won = verdict(c, courtBench()) === "won";
+    courtSet(closeCase(courtRef.current, won ? "won" : "lost", Date.now()));
+    const m = moneyRef.current;
+    if (won) {
+      // the loser pays the winner's lawyer; damages go to whoever sued. Never earned ƒ, so never cashable
+      const due = c.feePaid + (c.side === "plaintiff" ? c.damages : 0);
+      if (due > 0) { setBankFiat((v) => v + due); if (c.side === "plaintiff") tagFiat("house", c.damages); }
+      sfx.pay(); flash(`SHADOW COURT · ${caseLine(c)} · YOU WON${due > 0 ? ` · +ƒ${due.toLocaleString()}` : ""}`);
+    } else if (c.side === "defendant") {
+      const bill = splitCharge(c.damages, m.cash, m.bank);
+      setCashFiat((v) => v - bill.fromCash); setBankFiat((v) => v - bill.fromBank); setDebtFiat((v) => v + bill.toDebt);
+      sfx.deny(); flash(`SHADOW COURT · ${caseLine(c)} · YOU LOST · ƒ${c.damages.toLocaleString()} IN DAMAGES`);
+    } else { sfx.deny(); flash(`SHADOW COURT · ${caseLine(c)} · YOU LOST · NO DAMAGES`); }
+  }, [courtSet, flash, tagFiat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const courtMove = (mv: CourtMove) => {
+    const c = courtRef.current.open, m = moneyRef.current;
+    const afford = (n: number) => { if (Math.max(0, m.cash) + Math.max(0, m.bank) >= n) return spend(n); sfx.deny(); flash(`YOU NEED ƒ${n.toLocaleString()}`); return false; };
+    if (mv.kind === "file") {
+      const cl = courtRef.current.claim;
+      if (c || !cl || !afford(atCost(FILING_FEE))) return;
+      courtSet({ ...courtRef.current, claim: null, open: newCase("plaintiff", cl.by, cl.damages, leaseRef.current?.slotId ?? "you", Date.now(), DEAD, cl.what) });
+      sfx.click(); flash(`SUIT FILED · YOU v. ${RAID_BY[cl.by]}`);
+      return;
+    }
+    if (!c) return;
+    if (mv.kind === "counsel") {
+      const fee = atCost(COUNSEL[mv.tier].fee);
+      if (mv.tier <= c.counsel || !afford(fee)) return;
+      courtSet({ ...courtRef.current, open: { ...c, counsel: mv.tier, feePaid: c.feePaid + fee } });
+      sfx.pay(); flash(`LAWYERUP · YOUR ${COUNSEL[mv.tier].name} TAKES YOUR CASE`);
+    } else if (mv.kind === "lean") {
+      if (c.side !== "defendant" || c.tampered || !afford(atCost(WITNESS_PRICE))) return;
+      const n = leanOn(c, mv.witness);
+      courtSet({ ...courtRef.current, open: n });
+      if (n.tampered) { moveStanding({ suits: -5, citizens: -3 }); sfx.deny(); flash("THE WITNESS TOLD THE JUDGE"); }
+      else { sfx.click(); flash("THE WITNESS REMEMBERS NOTHING"); }
+    } else if (mv.kind === "settle") {
+      const n = settlement(c);
+      if (c.side === "defendant") { if (!afford(n)) return; }
+      else { setBankFiat((v) => v + n); tagFiat("house", n); }
+      courtSet(closeCase(courtRef.current, "settled", Date.now()));
+      sfx.pay(); flash(`SETTLED OUT OF COURT · ${c.side === "defendant" ? "-" : "+"}ƒ${n.toLocaleString()}`);
+    } else hearCase();
+  };
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const c = courtRef.current, now = Date.now();
+      if (c.open && now >= c.open.hearingAt) hearCase();
+      if (c.claim && now - c.claim.at > CLAIM_MS) courtSet({ ...courtRef.current, claim: null });
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [hearCase, courtSet]);
   // firebombs (user, Dec 22): your enemies come for your suite; a guard on the door stops them, without one a fire
   // takes pieces of your office. Decided by the hour, the same on every device.
-  const raidRef = useRef<{ id: string; by: string; slotId: string } | null>(null);
+  const raidRef = useRef<{ id: string; by: string; kind: RaidBy; slotId: string; heldAt?: number } | null>(null);
   const burnPiece = useCallback((x: number, y: number, by: string) => {
     let gone: string | null = null;
     setBuilt((v) => { const hit = v.find((p) => p.x === x && p.y === y && !/^(wall|door)/.test(p.type)); if (!hit) return v; gone = catalogItem(hit.type)?.label ?? hit.type; return v.filter((p) => p !== hit); });
@@ -3825,17 +4024,27 @@ function SalarymanSimWorld() {
       const sl = slotById(l.slotId), r = suiteRect(l.slotId);
       if (!sl || !r) return;
       const u = unitGeom(sl.unitNumber - 1, sl.floorId === "01" ? PLATE.lobbyEdges : PLATE.upperEdges);
-      const here = sl.floorId === w.floor.id;
+      const here = sl.floorId === plateNo(w);
       // a raider on the way: at the door he throws; put down or turned away, it's foiled
       const rr = raidRef.current;
       if (rr) {
         const e = w.entities.get(rr.id);
-        if (!e || e.dead || (e.downTicks ?? 0) > 0) { raidRef.current = null; if (e) e.leaving = true; sfx.click(); flash(`FIREBOMB STOPPED AT YOUR DOOR · ${rr.by}`); return; }
-        if (Math.abs(e.x - u.doorX) + Math.abs(e.y - u.doorY) <= 2) {
+        const aim = e?.npcWaypoints?.[0], turned = !!aim && Math.abs(aim.x - u.doorX) + Math.abs(aim.y - u.doorY) > 6; // the man on the door sent him off
+        // a guard on his feet at the door never lets him throw: they have it out, and after 15 seconds he runs
+        const gd = w.entities.get(SUITE_GUARD_ID);
+        const atDoor = !!e && Math.abs(e.x - u.doorX) + Math.abs(e.y - u.doorY) <= 4;
+        const held = !!gd && !gd.dead && (gd.downTicks ?? 0) === 0 && ((atDoor && Math.abs(gd.x - u.doorX) + Math.abs(gd.y - u.doorY) <= 8) || e?.hostileTo === SUITE_GUARD_ID);
+        if (held && !rr.heldAt) rr.heldAt = now;
+        const ranOff = held && now - (rr.heldAt ?? now) >= 15_000;
+        if (ranOff && gd) { gd.hostileTo = undefined; sayOver(SUITE_GUARD_ID, "And stay out.", 2500); }
+        if (!e || e.dead || turned || ranOff || (e.downTicks ?? 0) > 0) { raidRef.current = null; if (e) { e.leaving = true; e.leaveAtEnd = true; e.lifeSig = undefined; e.hostileTo = undefined; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; } sfx.click(); flash(`FIREBOMB STOPPED AT YOUR DOOR · ${rr.by}`); return; }
+        if (held) return;
+        if (atDoor) {
           raidRef.current = null;
-          e.leaving = true; e.lifeSig = undefined; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pace = 0.5;
+          e.leaving = true; e.leaveAtEnd = true; e.lifeSig = undefined; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pace = 0.5;
           const spots = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && !/^(wall|door)/.test(p.type)).sort(() => Math.random() - 0.5).slice(0, RAID_FIRES);
           sfx.hit(); flash(`FIREBOMB · ${rr.by} HIT YOUR SUITE · PUT THE FIRES OUT (F)`);
+          grantClaim(rr.kind, spots.map((p) => p.type));
           for (const s0 of spots) {
             const id = `raidfire-${s0.x}-${s0.y}`;
             w.props.set(id, { id, kind: "fire", sprite: "campfire", x: s0.x, y: s0.y, solid: false, interaction: "douse" });
@@ -3848,23 +4057,26 @@ function SalarymanSimWorld() {
       if (hour - last < RAID_GAP_H) return;
       const rs = Object.values(allRapport());
       const tier = influenceOf({ netWorth: moneyRef.current.cash + moneyRef.current.bank - moneyRef.current.debt, credit: creditRef.current, level: levelFromXp(xpRef.current).level, holdsSuite: true, ownsSuite: !!l.owned, title: employmentRef.current?.title, stakes: Object.values(stakesRef.current ?? {}).reduce((a, v) => a + v, 0), standing: standingRef.current ?? {}, warm: rs.filter((x) => x.disp >= 20 && x.disp < 55).length, close: rs.filter((x) => x.disp >= 55).length, record: loadRecord().offenses }).tier;
-      const threat = raidThreat({ yakuza: standingRef.current?.yakuza ?? 0, citizens: standingRef.current?.citizens ?? 0, tier, offenses: loadRecord().offenses });
+      const threat = raidThreat({ yakuza: standingRef.current?.yakuza ?? 0, citizens: standingRef.current?.citizens ?? 0, tier, offenses: loadRecord().offenses, suits: standingRef.current?.suits ?? 0 });
       if (!threat || !raidThisHour(l.slotId, hour, threat.chance) || new Date(now).getMinutes() < raidMinute(l.slotId, hour)) return;
       try { localStorage.setItem("salaryman.sim.raidAt", String(hour)); } catch { /* blocked */ }
       const by = RAID_BY[threat.by];
+      // lawyers, not only guns (user, Dec 22): the same enemy may sue instead; one case at a time
+      if (sendsLawyer(threat.by, l.slotId, hour)) { if (!courtRef.current.open) serveSuit(threat.by, l.slotId); return; }
       const guarded = loadSuiteGuard()?.slotId === l.slotId || !!loadDoorGuard();
       if (here) {
         // he walks up from the elevators to your door; your guard (if any) meets him
         const s0 = carExit("E1"), id = `thief-raid-${hour}`;
-        const e = createNpc(id, "A Firebomber", "visitor", s0.x, s0.y, [{ x: u.doorX, y: u.doorY }]);
+        const e = createNpc(id, "A Firebomber", "visitor", s0.x, s0.y, [outsideDoor(w, u)]);
         e.lifeSig = `raid:${threat.by}`; e.standoffDone = true; e.hp = 10; e.pace = 0.7;
         w.entities.set(id, e);
-        raidRef.current = { id, by, slotId: l.slotId };
+        raidRef.current = { id, by, kind: threat.by, slotId: l.slotId };
         return;
       }
       // away from your floor: it's settled without you
       if (guarded) { flash(`YOUR GUARD STOPPED A FIREBOMB AT SUITE ${l.slotId} · ${by}`); return; }
       const spots = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && !/^(wall|door)/.test(p.type)).sort(() => Math.random() - 0.5).slice(0, 2);
+      if (spots.length) grantClaim(threat.by, spots.map((p) => p.type));
       for (const p of spots) burnPiece(p.x, p.y, by);
       if (!spots.length) flash(`SOMEONE FIREBOMBED SUITE ${l.slotId} · NOTHING TO BURN · ${by}`);
     }, 10_000);
@@ -4180,7 +4392,7 @@ function SalarymanSimWorld() {
     const t = window.setInterval(() => {
       const w = worldRef.current; const me = w?.entities.get(PLAYER_ID);
       if (!w || !me) return;
-      const f = w.floor.id;
+      const f = plateNo(w);
       if (f.startsWith("B")) { setRoom("hall"); return; }
       // carpet, rugs, paintings and furniture soak it up everywhere else (user, Dec 21): only the lobby's marble walkway
       // and the bare concrete basements keep a faint tail
@@ -4231,7 +4443,7 @@ function SalarymanSimWorld() {
     if (!w) return;
     for (const id of [...w.props.keys()]) if (id.startsWith("held-")) w.props.delete(id);
     for (const h of othersHeld.values()) {
-      if (h.slotId.slice(0, 2) !== w.floor.id) continue;
+      if (h.slotId.slice(0, 2) !== plateNo(w)) continue;
       if (h.slotId === leaseRef.current?.slotId) continue; // the company suite you work from: the game draws it
       for (const piece of h.layout) {
         const prop = pieceToProp(piece);
@@ -5696,6 +5908,7 @@ function SalarymanSimWorld() {
   const hustleRef = useRef(hustle); hustleRef.current = hustle;
   const [hustleSlots, setHustleSlots] = useState(() => { try { return Math.max(0, Math.min(24, Number(localStorage.getItem("salaryman.sim.hustleSlots")) || 0)); } catch { return 0; } });
   const [hustleBusy, setHustleBusy] = useState<string | null>(null);
+  hustleSlotsRef.current = hustleSlots; hustleBusyRef.current = hustleBusy;
   const hustleSet = useCallback((l: HustleAgent[]) => { hustleRef.current = l; setHustle(l); saveHustle(l); }, []);
   useEffect(() => {
     const pay = () => {
@@ -5961,7 +6174,7 @@ function SalarymanSimWorld() {
   const offShiftToldRef = useRef(-1);
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
-  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || contactOpen || !!battle || !!lift;
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || courtOpen || contactOpen || !!battle || !!lift;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
@@ -6887,6 +7100,7 @@ function SalarymanSimWorld() {
         <div data-testid="panel-ring" className="absolute left-1/2 top-24 z-50 -translate-x-1/2 px-4 py-3 font-mono text-[12px]" style={{ background: "#05060a", color: "#f2b84b", border: "1px solid #f2b84b", minWidth: 240 }}>
           <div className="tracking-[0.2em]">{ringAt.door === "front" ? "FRONT DESK · YOUR DOOR" : "DING · OFFICE DOOR"}</div>
           <div className="mt-1 text-[#e8d6b0]">{ringAt.name} WANTS TO COME IN</div>
+          {ringAt.note && <div data-testid="text-ring-note" style={{ marginTop: 4, color: "#a8864f", maxWidth: 320 }}>{ringAt.note}</div>}
           <div className="mt-2 grid grid-cols-2 gap-2">
             {[true, false].map((ok) => (
               <button key={String(ok)} type="button" data-testid={ok ? "button-let-in" : "button-not-now"} className="px-2 py-1.5 tracking-[0.12em]" style={{ background: ok ? "#2a1d08" : "#05060a", color: "#f2b84b", border: "1px solid #6b5433" }}
@@ -6929,6 +7143,7 @@ function SalarymanSimWorld() {
           if (a === "hustle") { const n = sandboxesFor(term.price); setHustleSlots(n); try { localStorage.setItem("salaryman.sim.hustleSlots", String(n)); } catch { /* private mode */ } setHustleOpen(true); }
           setTerm(null);
           if (a === "case" || a === "body") { setSuitcaseTab(a); setSuitcaseOpen(true); }
+          else if (a === "court") setCourtOpen(true);
           else if (a === "map") setTowerMap(true);
           else if (a === "jobs") setPanel({ type: "jobs", title: "CLASSIFIEDS" });
           else if (a === "prime") setDeskOpen(true);
@@ -6938,12 +7153,13 @@ function SalarymanSimWorld() {
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
       {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} suites={[...companyHeld].map(([slotId, c]) => ({ slotId, ...c }))} activeSlot={lease?.company ? lease.slotId : undefined} onWorkFrom={(sl) => { setCompanyOpen(false); workFromCompany(sl); }} onGiveUp={(sl, o) => void giveUpCompany(sl, o)} onBackToOwn={() => { setCompanyOpen(false); backToOwn(); }} />}
+      {courtOpen && <CourtPanel court={court} bench={courtBench()} price={atCost} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onMove={courtMove} onClose={() => setCourtOpen(false)} />}
       {hustleOpen && <HustlePanel agents={hustle} slots={hustleSlots} orgs={[...new Set(employments.map((e) => e.orgName).filter((n): n is string => !!n))]} prime={!!access.prime} priceIndex={macro(Date.now()).priceIndex} busy={hustleBusy} onHire={hustleHire} onPause={(id) => { sfx.click(); hustleSet(hustleRef.current.map((x) => (x.id === id ? { ...x, paused: !x.paused || undefined } : x))); }} onLetGo={(id) => { sfx.click(); hustleSet(hustleRef.current.filter((x) => x.id !== id)); }} onTask={(id, t) => { void hustleTask(id, t); }} onClose={() => setHustleOpen(false)} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
       {contactOpen && <ContactPanel ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
       {lift && (() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); const st = statsRef.current; const clean = 1 - Math.max(0.05, noticeOdds(st.stealth ?? 0, st.hands ?? 0) - (lift.distracted ? 0.2 : 0)); const wit = w && me ? [...w.entities.values()].filter((e) => e.id !== lift.id && e.id !== PLAYER_ID && (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) <= WITNESS_SIGHT).length : 0; return <LiftPanel name={lift.name} cleanPct={Math.round(clean * 100)} witnesses={wit} distracted={lift.distracted} log={lift.log} onMove={liftMove} />; })()}
       {battle && (() => { const w = worldRef.current, foe = w?.entities.get(battle.foeId); const item = heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary; return foe ? <TurnBattle foe={foe.displayName ?? "SOMEONE"} foeHp={foe.dead ? 0 : hpOf(foe)} foeMax={HP_BY_ROLE[foe.npcRole ?? "visitor"] ?? 10} foeWind={foe.wind ?? 0} you={stamina / QUARTERS_PER_HEART} youMax={maxRef.current / QUARTERS_PER_HEART} log={battle.log} theirTurn={battle.theirTurn} talkPct={Math.round(Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0)) * 100)} runPct={Math.round(runOdds(statsRef.current.energy ?? 0, stamina / QUARTERS_PER_HEART, foe) * 100)} item={item ?? null} onMove={battleMove} /> : null; })()}
-      {menuOpen && <SimMenu key={menuView ?? "main"} initialView={menuView} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
+      {menuOpen && <SimMenu key={menuView ?? "main"} onCourt={() => { toggleMenu(false); setCourtOpen(true); }} courtNote={court.open ? "CASE OPEN" : court.claim ? "YOU CAN SUE" : undefined} initialView={menuView} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
         onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
@@ -7038,6 +7254,13 @@ function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number; ki
   );
 }
 
+/** The floor number a suite id starts with ("01"): a world's own floor id reads "floor-01". */
+const plateNo = (w: { floor: { id: string } } | null | undefined): string => (w?.floor.id ?? "").replace(/^floor-/, "");
+/** A free tile just outside a suite's door (the door itself is shut, so nobody can walk to it). */
+function outsideDoor(w: World, u: { doorX: number; doorY: number; face: "e" | "w" | "n" | "s" }): { x: number; y: number } {
+  const out = u.face === "n" ? [0, -1] : u.face === "s" ? [0, 1] : u.face === "e" ? [1, 0] : [-1, 0];
+  return nearestWalkable(w, u.doorX + out[0] * 2, u.doorY + out[1] * 2, 2) ?? { x: u.doorX, y: u.doorY };
+}
 const LIVE_VIEW_KEY = "salaryman.liveView";
 type LiveView = { floorId: string; x: number; y: number; zoom: number; quarter: number; at: number };
 function readLiveView(): LiveView | null {

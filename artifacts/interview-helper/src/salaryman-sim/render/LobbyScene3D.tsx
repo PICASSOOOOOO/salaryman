@@ -1454,6 +1454,20 @@ export function petModel(species: "dog" | "cat", color: number, size: number): T
   return g;
 }
 
+/** A HUSTLE agent at its desk (user, Dec 22: AI agents running businesses): not a person but a small hovering machine, a
+ *  glowing core with one lit eye inside a slow ring, colored by its model. Kind "agent-<hex color>". */
+export function agentModel(color: number): THREE.Group {
+  const g = new THREE.Group(), shell = mat(0x20242c), lit = mat(color, color, 2.4);
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), shell); core.position.y = 0.95; g.add(core);
+  const eye = box(0.2, 0.07, 0.06, lit); eye.position.set(0, 0.97, 0.15); g.add(eye);
+  const halo = new THREE.Group(); halo.position.y = 0.95;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.025, 6, 24), lit); ring.rotation.x = Math.PI / 2.4; halo.add(ring); g.add(halo);
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 12), shell); pad.position.y = 0.03; g.add(pad);
+  g.userData.legs = []; g.userData.petTail = halo; g.userData.agent = true;
+  return g;
+}
+const agentKindColor = (kind: string): number | null => { const m = /^agent-([0-9a-f]{6})$/.exec(kind); return m ? parseInt(m[1], 16) : null; };
+
 export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const g = new THREE.Group();
   const suitC = visitorTint ? new THREE.Color().setHSL(visitorTint, 0.3, 0.34).getHex() : look.suit;
@@ -2160,12 +2174,12 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // the imported hero model reads as a hunched monster through the ASCII pass; the hero uses the same slender
         // hand-built body as everyone else until a proper model is made
         if (USE_HERO_MODEL && isPlayer && role === "boy") attachAvatar(r);
-        const pk = parsePetKind(role);
-        if (pk) {
+        const pk = parsePetKind(role), ak = agentKindColor(role);
+        if (pk || ak !== null) {
           // a pet keeps a hidden body (so every person system still has its rig) and shows the animal instead
           const rg = r.group;
           rg.traverse((o) => { if (o !== rg) o.visible = false; });
-          const pm = petModel(pk.species, pk.color, pk.size);
+          const pm = pk ? petModel(pk.species, pk.color, pk.size) : agentModel(ak!);
           pm.traverse((o) => { o.visible = true; });
           r.group.add(pm); r.group.userData.pet = pm;
         }
@@ -2215,7 +2229,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const tt = performance.now() / 1000;
         (pet.userData.legs as THREE.Object3D[]).forEach((l, i) => { l.rotation.x = moving ? Math.sin(tt * 11 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.55 : 0; });
         (pet.userData.petTail as THREE.Object3D).rotation.y = Math.sin(tt * (moving ? 9 : 4) + r.phase) * 0.6;
-        pet.position.y = moving ? Math.abs(Math.sin(tt * 11)) * 0.02 : 0;
+        if (pet.userData.agent) { (pet.userData.petTail as THREE.Object3D).rotation.y = tt * 1.6 + r.phase; pet.position.y = Math.sin(tt * 1.8 + r.phase) * 0.05; }
+        else pet.position.y = moving ? Math.abs(Math.sin(tt * 11)) * 0.02 : 0;
       }
       const tl = r.group.userData.tail as THREE.Object3D | undefined;
       if (tl) tl.rotation.y = Math.sin(performance.now() / 380 + r.phase) * 0.35;

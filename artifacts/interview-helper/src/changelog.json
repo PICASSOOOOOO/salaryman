@@ -6052,5 +6052,15 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v76.5",
+    "date": "2026-12-22",
+    "commitHash": "25de662e6162683ed5d547c8e7c0c8ed2bc9c8c9",
+    "changes": [
+      "[skip render] Notes: exterior reference clip",
+      "[skip render] Notes: marketing on hold; promote as a game, gameplay only",
+      "Marketing: promo 01 source and the Adobe rule"
+    ]
   }
 ]
