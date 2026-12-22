@@ -24,7 +24,7 @@ const S = (name: string, pattern: FloorPattern, base: string, detail: string, wa
 // office floors (user, Dec 18: "bring it back to an office setting; offices aren't warm, they're stale; I want a mix"):
 // cool, neutral carpet tile, vinyl and polished concrete for work floors; homes and the hotel keep some warmth
 export const FLOOR_STYLES: Record<string, FloorStyle> = {
-  "01": { ...S("Lobby polished stone", "marble", "#bdb8b0", "#d6d2ca", 0x3e3e44, 0x22e0ff), ceiling: HIGH_CEILING },
+  "01": { ...S("Lobby polished stone", "marble", "#b4aca0", "#d2ccc0", 0x3e3e44, 0x22e0ff), ceiling: HIGH_CEILING },
   "02": { ...S("Mezzanine terrazzo", "terrazzo", "#a8a6a2", "#85837f", 0x3c3e44, 0xffb347), ceiling: HIGH_CEILING },
   "03": S("Gray carpet tile", "carpet", "#7d8288", "#6c7177", 0x34383f, 0x22e0ff),
   "04": S("Slate-blue carpet tile", "carpet", "#6f7a86", "#606a75", 0x323840, 0x7dffb0),
@@ -60,19 +60,24 @@ export function paintFloor(g: CanvasRenderingContext2D, s: FloorStyle, seed = 1)
   g.strokeStyle = s.detail;
   g.fillStyle = s.detail;
   if (s.pattern === "marble") {
-    // big slabs with soft veins
-    g.lineWidth = 2;
-    for (let i = 0; i < 14; i += 1) {
-      g.globalAlpha = 0.5;
-      g.beginPath();
-      let x = rand() * 512, y = rand() * 512;
-      g.moveTo(x, y);
-      for (let k = 0; k < 6; k += 1) { x += (rand() - 0.3) * 90; y += (rand() - 0.5) * 60; g.lineTo(x, y); }
-      g.stroke();
+    // a real lobby floor: big polished slabs in two close tones, soft veins, hairline joints, a small dark stone set
+    // where four slabs meet
+    for (let ty = 0; ty < 2; ty += 1) for (let tx = 0; tx < 2; tx += 1) {
+      g.globalAlpha = 1; g.fillStyle = (tx + ty) % 2 ? s.detail : s.base; g.fillRect(tx * 256, ty * 256, 256, 256);
+      g.save(); g.beginPath(); g.rect(tx * 256, ty * 256, 256, 256); g.clip();
+      for (let i = 0; i < 5; i += 1) {
+        g.globalAlpha = 0.16 + rand() * 0.16; g.strokeStyle = i % 2 ? "#ffffff" : "#8d867c"; g.lineWidth = 1.5 + rand() * 4;
+        let x = tx * 256 + rand() * 200 - 40, y = ty * 256 + rand() * 256;
+        g.beginPath(); g.moveTo(x, y);
+        for (let k = 0; k < 7; k += 1) { x += 20 + rand() * 40; y += (rand() - 0.5) * 60; g.lineTo(x, y); }
+        g.stroke();
+      }
+      g.restore();
     }
-    g.globalAlpha = 1;
-    g.strokeStyle = "#9097a3"; g.lineWidth = 2;
-    g.strokeRect(1, 1, 510, 510); g.beginPath(); g.moveTo(256, 0); g.lineTo(256, 512); g.moveTo(0, 256); g.lineTo(512, 256); g.stroke();
+    g.globalAlpha = 1; g.strokeStyle = "#8a857d"; g.lineWidth = 2;
+    g.beginPath(); for (const v of [0, 256, 512]) { g.moveTo(v, 0); g.lineTo(v, 512); g.moveTo(0, v); g.lineTo(512, v); } g.stroke();
+    g.fillStyle = "#4a4a52";
+    for (const x of [0, 256, 512]) for (const y of [0, 256, 512]) { g.beginPath(); g.moveTo(x - 26, y); g.lineTo(x, y - 26); g.lineTo(x + 26, y); g.lineTo(x, y + 26); g.fill(); }
   } else if (s.pattern === "terrazzo") {
     // speckled chips in two tones
     for (let i = 0; i < 1400; i += 1) { g.globalAlpha = 0.5 + rand() * 0.5; g.fillStyle = rand() < 0.5 ? s.detail : "#c8b8a0"; const d = 2 + rand() * 5; g.fillRect(rand() * 512, rand() * 512, d, d); }

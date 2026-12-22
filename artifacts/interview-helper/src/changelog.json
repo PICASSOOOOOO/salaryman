@@ -6102,5 +6102,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v77.1",
+    "date": "2026-12-22",
+    "commitHash": "dedd8cb9a5515999bef9250db33ef6205d36d9b3",
+    "changes": [
+      "Walls lower cleanly in front of you, wood counters, softer headlights"
+    ]
   }
 ]

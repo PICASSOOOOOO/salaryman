@@ -12,6 +12,7 @@ import { brandOf } from "../data/brands";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { paintFloor } from "../data/floor-styles";
+import { dress, type Look } from "../data/wardrobe";
 import { storeLogoImage } from "../data/store-logo";
 import { brandEmblemImage, paintBrandMark } from "../data/brand-marks";
 import { QUALITY, getLook, getPaintMix, getQuality, perf } from "../settings";
@@ -152,8 +153,8 @@ export const asciiShader = {
     vec3 steps(vec3 c, float n, vec2 at){ float y = max(dot(c, vec3(0.299, 0.587, 0.114)), 0.001);
       float q = pow(y, 0.6) * n; q = floor(q) + smoothstep(0.3, 0.7, fract(q) + (bayer(at) - 0.5) * 0.5); return c * (pow(q / n, 1.6667) / y); }
     // bright light rolls off softly and keeps its hue
-    vec3 roll(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m <= 0.6) return max(c, 0.0); float k = 0.6 + 0.34 * (1.0 - exp((0.6 - m) / 0.7)); return max(c, 0.0) * (k / m); }
-    vec3 lift(vec3 c){ return pow(max(c, 0.0), vec3(0.74)) * 0.92; } // people and things come up out of the dark
+    vec3 roll(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m <= 0.6) return max(c, 0.0); float k = 0.6 + 0.34 * (1.0 - exp((0.6 - m) / 0.7)); vec3 h = max(c, 0.0) * (k / m); return mix(h, vec3(dot(h, vec3(0.299, 0.587, 0.114)) * 0.5 + k * 0.5), smoothstep(0.8, 5.0, m) * 0.55); } // and very strong light washes toward white, as film does, never to neon
+    vec3 lift(vec3 c){ return pow(max(c, 0.0), vec3(0.6)) * 0.84; } // people and things come up out of the dark
     float ld(vec2 uv){ float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
     void main(){
       vec2 px = vUv * res;
@@ -330,7 +331,7 @@ export const asciiShader = {
         wash = mix(wash, pcol * (isFloor > 0.5 ? 0.86 : 0.9), isFloor > 0.5 ? 0.6 : 0.8);
         wash *= 1.0 - sil * 0.35;
         // the letters are woven into the paint instead of printed over it: faint on the ground, clearer on things
-        vec3 ink = cl * (isFloor > 0.5 ? 1.1 : 1.4) + (isFloor > 0.5 ? 0.0 : 0.03);
+        vec3 ink = cl * (isFloor > 0.5 ? 0.98 : 1.3) + (isFloor > 0.5 ? 0.0 : 0.03);
         col = isFloor > 0.5 ? ink : mix(col, ink, 0.7);
       }
       // 8) glitter, toned down (user, Dec 17: "looks crazy, Matrix; less Matrix, more like the videos I sent"):
@@ -340,7 +341,7 @@ export const asciiShader = {
       // people read first: their letters are a little richer and brighter than the furniture around them
       if (isPerson > 0.5) {
         float lp = dot(col, vec3(0.299, 0.587, 0.114));
-        col = max(mix(vec3(lp), col, 1.3) * 1.1, 0.0);
+        col = max(mix(vec3(lp), col, 1.06) * 1.05, 0.0);
         // people stand out against dark floors (fire-clip art): a dark suit never sinks below a readable floor of light,
         // and the cells on a person's outline (a neighbour that is not them) get a warm light rim
         col = max(col, vec3(0.1, 0.1, 0.125) + col * 0.6);
@@ -368,7 +369,8 @@ export const asciiShader = {
         float tw = hsh(id * 1.7 + floor(time * 3.0 + hsh(id + 3.1) * 3.0));
         col += col * smoothstep(0.994, 1.0, tw) * hi * 0.9;
       }
-      vec3 outc = mix(wash * (1.0 - ms * 0.55 * detail), col, m) * ao + glow;
+      // on the ground the letters are only a shade lighter: no drop shadows there (they read as dirt)
+      vec3 outc = mix(wash * (1.0 - ms * (isFloor > 0.5 && clean > 0.5 ? 0.0 : clean > 0.5 ? 0.3 : 0.55) * detail), col, m) * ao + glow;
       if (mote > 0.0) outc += vec3(1.0, 0.85, 0.6) * m * 0.5;
       // 7) film grade: deep plum-indigo in the shadows, warm amber in the light, a gentle S-curve for punch
       float lo = dot(outc, vec3(0.299, 0.587, 0.114));
@@ -377,9 +379,11 @@ export const asciiShader = {
       // 8) lamp-lit split tone (user, Dec 21, a pixel-art RPG clip: "lighting is key"): away from a lamp the room sinks into
       // cool moonlit indigo, inside a lamp's pool it glows warm amber, so every light reads as a pool in the dark
       float pool = smoothstep(0.12, 0.55, lo);
-      vec3 cool = graded * vec3(0.62, 0.72, 1.05) * 0.82 + vec3(0.006, 0.01, 0.03);
-      vec3 warm = graded * vec3(1.12, 0.98, 0.78) + vec3(0.02, 0.01, 0.0) * pool;
+      vec3 cool = graded * vec3(0.78, 0.86, 1.14) + vec3(0.006, 0.01, 0.03);
+      vec3 warm = graded * vec3(1.05, 0.98, 0.86) + vec3(0.02, 0.01, 0.0) * pool;
       graded = mix(graded, mix(cool, warm, pool), 0.6 * warmth);
+      // lamps are warm white, not orange: lamp light keeps some of the color of what it falls on
+      graded = mix(vec3(dot(graded, vec3(0.299, 0.587, 0.114))), graded, isPerson > 0.5 ? 0.86 : 1.0 - 0.3 * warmth);
       gl_FragColor = vec4(clamp(graded, 0.0, 1.0) * vig, 1.0);
     }`,
 };
@@ -1396,22 +1400,21 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
 
 export type Rig = { group: THREE.Group; torso: THREE.Object3D; head: THREE.Object3D; legL: THREE.Object3D; legR: THREE.Object3D; kneeL: THREE.Object3D; kneeR: THREE.Object3D; armL: THREE.Object3D; armR: THREE.Object3D; elbowL: THREE.Object3D; elbowR: THREE.Object3D; target: THREE.Vector3; phase: number; glb?: { mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; cur: string; armL?: THREE.Object3D; armR?: THREE.Object3D } };
 
-type Hair = "slick" | "bob" | "long" | "crop";
-export type Look = { pants?: number; shoe?: number; noTie?: boolean; noJacket?: boolean; suit: number; shirt: number; hair: number; skin: number; tie?: number; stripe?: number; hairStyle: Hair; cap?: number; skirt?: boolean; briefcase?: boolean; purse?: boolean; umbrella?: boolean; pocket?: number; wide?: number; /** born outside near the reclamation works: a tail, in this color */ tail?: number };
+export type { Look } from "../data/wardrobe";
 
 // 1983 Tokyo office swag: big boxy double-breasted suits in olive, tan and gray, pale shirts, striped ties with a pin
 let rugLayer = 0;
 export const LOOKS: Record<string, Look> = {
   // the hero is a poor worker: one cheap, worn gray suit, a dingy shirt, a dull plain tie, an old briefcase
-  boy: { suit: 0x1b2540, shirt: 0x9fb8dc, hair: 0x1c1a1a, skin: 0xd9a882, tie: 0x8a1f2e, hairStyle: "slick", briefcase: false },
-  girl: { suit: 0x1f2444, shirt: 0xe6e0d0, hair: 0x1c1418, skin: 0xe2b394, hairStyle: "bob", skirt: true, purse: false, wide: 1.0 },
+  boy: { suit: 0x2c3c68, shirt: 0xeaf0f8, hair: 0x2a2220, skin: 0xe0ae88, tie: 0xc02c3c, pants: 0x25304f, shoe: 0x3a2216, hairStyle: "slick", briefcase: false },
+  girl: { suit: 0x303a70, shirt: 0xf4eee0, hair: 0x3a2228, skin: 0xe2b394, hairStyle: "bob", skirt: true, purse: false, wide: 1.0 },
   // made, not born: pale cool skin, a dark plain suit, a single cyan line at the throat
   // made, not born, and dressed casual: a charcoal long-sleeve top, dark jeans, pale sneakers
   replicant: { suit: 0x262e3a, shirt: 0x262e3a, noJacket: true, noTie: true, pants: 0x1c2638, shoe: 0xc8ccd2, hair: 0x0e1216, skin: 0xc6ced4, hairStyle: "crop" },
   receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, tie: 0xff7a59, hairStyle: "bob", skirt: true },
   collector: { suit: 0x16161e, shirt: 0xd8d8d8, hair: 0x1c1c22, skin: 0xb8876a, hairStyle: "slick" },
   security: { suit: 0x1c2a4f, shirt: 0x3b4b78, hair: 0x101010, skin: 0xc79a76, hairStyle: "crop", cap: 0x0c1428 },
-  builder: { suit: 0xc8641e, shirt: 0xe8d9a0, hair: 0x2a1a12, skin: 0xc79a76, hairStyle: "crop", cap: 0xf0b020 },
+  builder: { vest: 0xf4e04a, pants: 0x4a4450, suit: 0xc8641e, shirt: 0xe8d9a0, hair: 0x2a1a12, skin: 0xc79a76, hairStyle: "crop", cap: 0xf0b020 },
   engineer: { suit: 0x2e3a48, shirt: 0x7ad0e0, hair: 0x1a1a22, skin: 0xd5a585, hairStyle: "bob" },
   // rumpled gray suit, loosened magenta tie: the man who quit and kept the suit
   dancer: { suit: 0x5a5d63, shirt: 0xe6e0d0, hair: 0x14110f, skin: 0xd9a882, tie: 0xc24a8a, hairStyle: "slick" },
@@ -1419,19 +1422,18 @@ export const LOOKS: Record<string, Look> = {
   // who is who (user, Dec 17; data/role-looks.ts): each role its own uniform and silhouette
   banker: { suit: 0x14203a, shirt: 0xf2f2ee, hair: 0x15110e, skin: 0xd5a585, tie: 0xc9a24a, hairStyle: "slick", briefcase: true },
   realtor: { suit: 0x2a2a30, shirt: 0xf0d6dc, hair: 0x1a1210, skin: 0xdcae8c, tie: 0xd02a8a, hairStyle: "bob" },
-  medic: { suit: 0xf2f2f0, shirt: 0x8ac8d0, hair: 0x221a14, skin: 0xd9a882, noTie: true, pants: 0x8ac8d0, shoe: 0xeeeeee, hairStyle: "crop" },
-  crew: { suit: 0x2f6f73, shirt: 0xd8e04a, hair: 0x1a1410, skin: 0xc79a76, noTie: true, pants: 0x2f6f73, cap: 0xf2f2f2, hairStyle: "crop" },
+  medic: { coat: true, suit: 0xf2f2f0, shirt: 0x8ac8d0, hair: 0x221a14, skin: 0xd9a882, noTie: true, pants: 0x8ac8d0, shoe: 0xeeeeee, hairStyle: "crop" },
+  crew: { vest: 0xd8e04a, suit: 0x2f7f84, shirt: 0xd8e04a, hair: 0x1a1410, skin: 0xc79a76, noTie: true, pants: 0x2f6f73, cap: 0xf2f2f2, hairStyle: "crop" },
   shopkeeper: { suit: 0x6a4a32, shirt: 0xe6d6b0, hair: 0x2a1c14, skin: 0xd5a585, noJacket: true, noTie: true, pants: 0x3a2a20, hairStyle: "bob" },
   officeBoss: { suit: 0x3a3e46, shirt: 0xe8e8f0, hair: 0x9a9a9a, skin: 0xd9a882, tie: 0x2a4a8a, stripe: 0xc9a24a, hairStyle: "slick", briefcase: true },
   refugee: { suit: 0x6a5a40, shirt: 0x7a6a4a, hair: 0x2a2016, skin: 0xb8876a, noJacket: true, noTie: true, pants: 0x4a4030, shoe: 0x3a3028, cap: 0x5a4a3a, hairStyle: "long" },
   thief: { suit: 0x18181c, shirt: 0x1e1e24, hair: 0x0c0c0c, skin: 0xc79a76, noJacket: true, noTie: true, pants: 0x16161a, shoe: 0x101012, cap: 0x101014, hairStyle: "crop" },
   // the yakuza in the tower, run by Pablo's half brother: black suits, white open shirts, a red pocket square
   // outsiders at the B1 dock (user, Dec 17): road-worn work jackets and boots; some came out with a tail
-  outsider: { suit: 0x5a4e3c, shirt: 0xb8a888, hair: 0x2a2018, skin: 0xc89a78, noTie: true, pants: 0x3a3a34, shoe: 0x2a2420, hairStyle: "crop" },
+  outsider: { coat: true, suit: 0x5a4e3c, shirt: 0xb8a888, hair: 0x2a2018, skin: 0xc89a78, noTie: true, pants: 0x3a3a34, shoe: 0x2a2420, hairStyle: "crop" },
   outsiderTail: { suit: 0x4a5a48, shirt: 0xc8b898, hair: 0x3a2a1c, skin: 0xc0906e, noTie: true, pants: 0x3a3a34, shoe: 0x2a2420, hairStyle: "long", tail: 0x6a4a30 },
   yakuza: { suit: 0x0a0a0c, shirt: 0xf4f4f4, hair: 0x0a0a0a, skin: 0xd5a585, noTie: true, pocket: 0xc0101a, hairStyle: "slick" },
 };
-const VISITOR_HAIR: Hair[] = ["slick", "crop", "bob", "slick", "long"];
 
 function part(geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D) {
   const mesh = new THREE.Mesh(geo, m);
@@ -1518,15 +1520,17 @@ export function agentModel(color: number): THREE.Group {
 }
 const agentKindColor = (kind: string): number | null => { const m = /^agent-([0-9a-f]{6})$/.exec(kind); return m ? parseInt(m[1], 16) : null; };
 
-export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
+export function buildPerson(look: Look): Rig {
   const g = new THREE.Group();
-  const suitC = visitorTint ? new THREE.Color().setHSL(visitorTint, 0.3, 0.34).getHex() : look.suit;
-  const hairStyle = visitorTint ? VISITOR_HAIR[variant % VISITOR_HAIR.length] : look.hairStyle;
+  const suitC = look.suit;
+  const hairStyle = look.hairStyle;
   const suit = look.noJacket ? mat(look.shirt) : mat(suitC);
-  const lapel = look.noJacket ? mat(look.shirt) : mat(new THREE.Color(suitC).multiplyScalar(1.1).getHex());
+  const lapel = look.noJacket ? mat(look.shirt) : mat(new THREE.Color(suitC).lerp(new THREE.Color(0xffffff), 0.14).getHex());
   const shoeM = mat(look.shoe ?? 0x0c0d12);
   const skin = mat(look.skin);
-  const hairM = mat(look.hair);
+  // hair is never pure black: it takes the light, with a sheen on the crown, so a head from above reads as hair
+  const hairC = new THREE.Color(look.hair).lerp(new THREE.Color(0x6a4a3a), 0.14);
+  const hairM = mat(hairC.getHex()), sheenM = mat(hairC.clone().lerp(new THREE.Color(0xffe2c0), 0.1).getHex());
   const dark = mat(0x0c0d12);
   const gold = mat(0x4a4a52); // plain plastic buttons, nothing flashy
   const shirtM = mat(look.shirt);
@@ -1541,29 +1545,43 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
 
   // ---- torso (twists while walking, sits on the hips) ----
   const torso = pivot(g, 0, 1.02);
-  const prof = [[0.2, -0.1], [0.19, 0.05], [0.165, 0.2], [0.19, 0.32], [0.225, 0.44], [0.22, 0.52], [0.14, 0.6], [0.07, 0.65], [0.055, 0.68]].map(([r, y]) => new THREE.Vector2(r * w, y));
+  const prof = [[0.185, -0.04], [0.18, 0.05], [0.172, 0.18], [0.2, 0.32], [0.235, 0.44], [0.228, 0.52], [0.15, 0.6], [0.075, 0.65], [0.055, 0.68]].map(([r, y]) => new THREE.Vector2(r * w, y));
   const body = mk(new THREE.LatheGeometry(prof, 28), suit, 0, 0, 0, torso);
-  body.scale.z = 0.62;
+  body.scale.z = 0.66;
+  if (!look.noJacket) {
+    // the jacket hangs past the waist and flares a little (to the knee for a long coat), open over the trousers in front
+    const len = look.coat ? 0.56 : 0.24;
+    const hem = mk(new THREE.CylinderGeometry(0.186 * w, (look.coat ? 0.265 : 0.225) * w, len, 24, 1, true, 0.22, Math.PI * 2 - 0.44), suit, 0, 0.02 - len / 2, 0, torso);
+    hem.scale.z = 0.72; (hem.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+  } else if (!look.skirt) mk(new THREE.CylinderGeometry(0.187 * w, 0.187 * w, 0.045, 20), mat(0x3a2416), 0, -0.03, 0, torso).scale.z = 0.67; // a belt
+  if (look.apron !== undefined) {
+    const ap = mat(look.apron);
+    mk(new THREE.CylinderGeometry(0.205 * w, 0.235 * w, 0.5, 16, 1, true, -1.1, 2.2), ap, 0, -0.06, 0.012, torso).scale.z = 0.74;
+    mk(new THREE.BoxGeometry(0.2, 0.24, 0.02), ap, 0, 0.3, 0.15, torso);
+    ap.side = THREE.DoubleSide;
+  }
+  if (look.vest !== undefined) for (const y of [0.16, 0.34]) mk(new THREE.CylinderGeometry(0.215 * w, 0.2 * w, 0.05, 20), mat(look.vest, look.vest, 0.35), 0, y, 0, torso).scale.z = 0.7;
+  if (look.scarf !== undefined) { const sc = mk(new THREE.TorusGeometry(0.095, 0.038, 8, 16), mat(look.scarf), 0, 0.64, 0.01, torso); sc.rotation.x = Math.PI / 2; mk(new THREE.BoxGeometry(0.06, 0.24, 0.03), mat(look.scarf), 0.06, 0.5, 0.165, torso); }
   // rounded padded shoulders that slope into the arms
   // no shoulder pads: the jacket line runs straight from the collar into the sleeves
   // shirt V, collar, lapels, buttons, striped tie with a pin
   // slim, flat lapels close to the chest; a casual top (no jacket) gets a plain crew neck instead
   if (!look.noJacket) {
-    const v = mk(new THREE.CylinderGeometry(0.075, 0.0, 0.34, 3), shirtM, 0, 0.47, 0.125, torso);
+    const v = mk(new THREE.CylinderGeometry(0.105, 0.0, 0.42, 3), shirtM, 0, 0.43, 0.138, torso);
     v.rotation.y = Math.PI;
     v.scale.z = 0.4;
     for (const sx of [-1, 1]) {
-      mk(new THREE.BoxGeometry(0.05, 0.04, 0.05), shirtM, sx * 0.05, 0.64, 0.07, torso);
-      const l = mk(new THREE.BoxGeometry(0.04, 0.32, 0.012), lapel, sx * 0.075, 0.46, 0.138, torso);
+      mk(new THREE.BoxGeometry(0.07, 0.045, 0.07), shirtM, sx * 0.05, 0.64, 0.07, torso);
+      const l = mk(new THREE.BoxGeometry(0.055, 0.36, 0.014), lapel, sx * 0.095, 0.44, 0.15, torso);
       l.rotation.z = sx * -0.16;
       if (sx > 0) mk(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 10), gold, 0.0, 0.2, 0.128, torso).rotation.x = Math.PI / 2;
     }
   }
   if (look.tie && !look.noTie) {
-    const tieB = mk(new THREE.BoxGeometry(0.055, 0.34, 0.025), mat(look.tie), 0.015, 0.36, 0.15, torso);
+    const tieB = mk(new THREE.BoxGeometry(0.06, 0.38, 0.03), mat(look.tie), 0.01, 0.38, 0.17, torso);
     tieB.rotation.z = 0.12; // loosened, hanging crooked
     if (look.stripe) {
-      for (const sy of [0.46, 0.38, 0.3, 0.22]) mk(new THREE.BoxGeometry(0.058, 0.02, 0.028), mat(look.stripe), 0.015 - (0.46 - sy) * 0.12, sy, 0.153, torso).rotation.z = 0.5;
+      for (const sy of [0.46, 0.38, 0.3, 0.22]) mk(new THREE.BoxGeometry(0.058, 0.02, 0.028), mat(look.stripe), 0.01 - (0.46 - sy) * 0.12, sy, 0.175, torso).rotation.z = 0.5;
     }
   }
   if (look.pocket) mk(new THREE.BoxGeometry(0.07, 0.045, 0.02), mat(look.pocket), 0.13, 0.44, 0.15, torso);
@@ -1571,7 +1589,7 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   // ---- neck, head with a jaw, ears, face, hair ----
   mk(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 8), skin, 0, 0.7, 0, torso);
   const head = pivot(torso, 0, 0.88);
-  head.scale.setScalar(0.9); // smaller head: heroic eight-head proportions
+  head.scale.setScalar(1.06); // a head big enough that a face reads from the overhead view, like a good pixel sprite
   const skull = mk(new THREE.SphereGeometry(0.135, 18, 14), skin, 0, 0, 0, head);
   skull.scale.set(0.92, 1.14, 1);
   mk(new THREE.SphereGeometry(0.095, 12, 10), skin, 0, -0.07, 0.035, head).scale.set(0.9, 0.9, 0.95); // jaw and chin
@@ -1588,17 +1606,23 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   const lip = mat(new THREE.Color(look.skin).lerp(new THREE.Color(0xb05a58), 0.55).getHex());
   mk(new THREE.BoxGeometry(0.044, 0.009, 0.016), lip, 0, -0.078, 0.122, head);
   for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.008, 0.006, 0.014), lip, sx * 0.024, -0.074, 0.121, head);
-  mk(new THREE.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hairM, 0, 0.03, -0.012, head);
+  if (hairStyle !== "bald") {
+    // hair sits back off the forehead so the face shows from above, with a sheen where the light catches the crown
+    mk(new THREE.SphereGeometry(0.147, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hairM, 0, 0.028, -0.026, head);
+    if (!look.cap) mk(new THREE.SphereGeometry(0.075, 12, 8), sheenM, -0.045, 0.128, -0.02, head).scale.set(1.15, 0.42, 0.75);
+  } else for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.02, 0.06, 0.1), hairM, sx * 0.122, 0.0, -0.05, head);
+  if (hairStyle === "bun") mk(new THREE.SphereGeometry(0.068, 10, 8), hairM, 0, 0.1, -0.15, head);
+  if (look.glasses) for (const sx of [-1, 1]) mk(new THREE.TorusGeometry(0.028, 0.006, 6, 12), dark, sx * 0.05, 0.012, 0.136, head);
   if (hairStyle === "slick") {
     // a professional office cut: full on top but tidy, a clean side part swept to one side, tapered sides; nothing
     // sticks up past the crown, so from above it reads as one smooth cap of hair
-    mk(new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.3), hairM, 0, 0.035, 0, head).scale.set(1, 0.75, 1.02);
-    mk(new THREE.SphereGeometry(0.07, 10, 8), hairM, 0.03, 0.09, 0.085, head).scale.set(1.7, 0.3, 0.9);
+    mk(new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.3), hairM, 0, 0.035, 0, head).scale.set(1, 0.75, 0.96);
+    mk(new THREE.SphereGeometry(0.07, 10, 8), hairM, 0.03, 0.1, 0.062, head).scale.set(1.6, 0.3, 0.8);
     for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.022, 0.07, 0.06), hairM, sx * 0.124, -0.01, 0.02, head);
   } else if (hairStyle === "bob") {
     const bob = mk(new THREE.SphereGeometry(0.165, 14, 10), hairM, 0, -0.01, -0.035, head);
     bob.scale.set(1.05, 1.0, 1.0);
-    mk(new THREE.SphereGeometry(0.12, 10, 8), hairM, 0, 0.12, 0.07, head).scale.set(1.3, 0.5, 0.8);
+    mk(new THREE.SphereGeometry(0.12, 10, 8), hairM, 0, 0.12, 0.05, head).scale.set(1.2, 0.45, 0.8);
   } else if (hairStyle === "long") {
     mk(new THREE.CylinderGeometry(0.15, 0.1, 0.55, 10), hairM, 0, -0.26, -0.1, head).scale.z = 0.55;
   }
@@ -1608,17 +1632,18 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   }
 
   // ---- arms: shoulder and elbow joints, sleeves, cuffs, hands ----
-  const sleeveU = new THREE.CylinderGeometry(0.056, 0.048, 0.3, 16);
-  const sleeveL = new THREE.CylinderGeometry(0.047, 0.04, 0.29, 16);
+  const sleeveU = new THREE.CylinderGeometry(0.066, 0.054, 0.3, 16);
+  const sleeveL = new THREE.CylinderGeometry(0.053, 0.046, 0.29, 16);
   const mkArm = (sx: number) => {
     // shoulders sit in the jacket, not out past it: arms hang close to the body
     const shoulder = pivot(torso, sx * 0.255 * w, 0.52 - (sx < 0 ? 0.02 : 0));
+    mk(new THREE.SphereGeometry(0.072, 12, 8), suit, -sx * 0.012, -0.012, 0, shoulder).scale.set(1, 0.9, 0.95); // a rounded shoulder, not a gap
     mk(sleeveU, suit, 0, -0.15, 0, shoulder);
     const elbow = pivot(shoulder, 0, -0.3);
     mk(new THREE.SphereGeometry(0.05, 8, 6), suit, 0, 0, 0, elbow);
     mk(sleeveL, suit, 0, -0.145, 0, elbow);
     mk(new THREE.CylinderGeometry(0.044, 0.044, 0.03, 10), shirtM, 0, -0.29, 0, elbow); // shirt cuff
-    mk(new THREE.SphereGeometry(0.044, 10, 8), skin, 0, -0.34, 0.01, elbow).scale.set(0.85, 1.25, 0.7);
+    mk(new THREE.SphereGeometry(0.054, 10, 8), skin, 0, -0.345, 0.01, elbow).scale.set(0.85, 1.25, 0.7);
     return { shoulder, elbow };
   };
   const aL = mkArm(-1);
@@ -1668,10 +1693,10 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   }
 
   // ---- legs: hip, knee and ankle; loose pleated trousers (or skirt over dark tights), shoes ----
-  const legM = look.skirt ? mat(0x3a3a4c) : mat(look.pants ?? suitC);
+  const legM = look.skirt ? mat(look.noJacket ? new THREE.Color(look.skin).multiplyScalar(0.92).getHex() : 0x3a3a4c) : mat(look.pants ?? new THREE.Color(suitC).multiplyScalar(0.82).getHex());
   const thigh = look.skirt ? new THREE.CylinderGeometry(0.08, 0.065, 0.5, 8) : new THREE.CylinderGeometry(0.098, 0.074, 0.5, 10);
   const shin = look.skirt ? new THREE.CylinderGeometry(0.062, 0.05, 0.5, 8) : new THREE.CylinderGeometry(0.072, 0.06, 0.5, 10);
-  const shoe = new THREE.SphereGeometry(0.065, 10, 8);
+  const shoe = new THREE.SphereGeometry(0.074, 10, 8);
   const mkLeg = (sx: number) => {
     const hip = pivot(g, sx * 0.09, 1.02);
     mk(thigh, legM, 0, -0.25, 0, hip);
@@ -1683,14 +1708,14 @@ export function buildPerson(look: Look, visitorTint = 0, variant = 0): Rig {
   };
   const lL = mkLeg(-1);
   const lR = mkLeg(1);
-  if (look.skirt) mk(new THREE.CylinderGeometry(0.22, 0.3, 0.38, 12), suit, 0, 0.92, 0, g).scale.z = 0.78;
+  if (look.skirt) mk(new THREE.CylinderGeometry(0.2, 0.3, 0.42, 18), look.pants !== undefined ? mat(look.pants) : suit, 0, 0.88, 0, g).scale.z = 0.78;
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshBasicMaterial({ color: 0x1a0e08, transparent: true, opacity: 0.3 })); // soft warm contact shadow, not a black hole
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.01;
   g.add(shadow);
   g.rotation.order = "YXZ";
-  g.scale.setScalar(1.05);
+  g.scale.set(1.17, 1.05, 1.17); // sturdier than life: thin bodies vanish from above
   g.userData.carry = look.umbrella || look.briefcase || look.purse ? 0.25 : 1;
   // people glow slightly from their own colours so they read as dense glyphs against the floor
   g.traverse((o) => {
@@ -2225,8 +2250,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       let r = rigs.get(id);
       if (!r) {
         const role = isPlayer ? (a.identity === "girl" ? "girl" : "boy") : a.kind ?? "visitor";
-        const tint = role === "visitor" ? ((rigs.size * 0.17) % 1) : 0;
-        r = buildPerson(LOOKS[role] ?? LOOKS.visitor, tint, rigs.size);
+        r = buildPerson(isPlayer ? LOOKS[role] ?? LOOKS.boy : dress(role, id, LOOKS[role] ?? LOOKS.visitor));
         // the imported hero model reads as a hunched monster through the ASCII pass; the hero uses the same slender
         // hand-built body as everyone else until a proper model is made
         if (USE_HERO_MODEL && isPlayer && role === "boy") attachAvatar(r);
@@ -3123,8 +3147,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const night = inSuite ? 0 : 1 - dayAmt;
         keyLight.intensity = 0.7 + 3.1 * sun + (inSuite ? 0.4 : 0) + 0.6 * night * lampDir.on;
         shader.uniforms.warmth.value = 1 - 0.85 * cool;
-        ambient.intensity = 1.3 * lift * dim * (1 - 0.5 * night) * (1 - 0.12 * sun + (inSuite ? 0.15 : 0));
-        hemi.intensity = 0.95 * lift * dim * (1 - 0.6 * night) * (1 + 0.15 * sun);
+        ambient.intensity = 1.3 * lift * dim * (1 - 0.36 * night) * (1 - 0.12 * sun + (inSuite ? 0.15 : 0));
+        hemi.intensity = 0.95 * lift * dim * (1 - 0.48 * night) * (1 + 0.15 * sun);
         lampBoost.v = 1 + 0.7 * night;
         BEAM_MAT.opacity = 0.11 * night; BEAM_MAT.visible = night > 0.05;
         const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
