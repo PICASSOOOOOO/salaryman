@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { GoodsKind } from "../data/shop-goods";
 
 /** Many little boxes welded into one mesh with a color per corner, so a whole wall of goods is a single draw. */
-class Weld {
+export class Weld {
   p: number[] = []; n: number[] = []; c: number[] = [];
   private put(g: THREE.BufferGeometry, m: THREE.Matrix4, color: number) {
     const src = g.index ? g.toNonIndexed() : g; src.applyMatrix4(m);
@@ -10,6 +10,7 @@ class Weld {
     for (let i = 0; i < P.count; i++) { this.p.push(P.getX(i), P.getY(i), P.getZ(i)); this.n.push(N.getX(i), N.getY(i), N.getZ(i)); this.c.push(col.r, col.g, col.b); }
     src.dispose(); if (src !== g) g.dispose();
   }
+  add(g: THREE.BufferGeometry, m: THREE.Matrix4, color: number) { this.put(g, m, color); }
   box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, rz = 0, rx = 0) {
     this.put(new THREE.BoxGeometry(w, h, d), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz)), new THREE.Vector3(1, 1, 1)), color);
   }
@@ -22,13 +23,22 @@ class Weld {
     return g;
   }
 }
-const solidM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
+/** A lamp a hand's width away used to burn a wall or column to yellow: light on a surface now levels off, keeping its color. */
+export function softLight(m: THREE.Material, cap: number): void {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", `{ float sl = dot(outgoingLight, vec3(0.3, 0.55, 0.15)); if (sl > 0.0001) { float k = ${cap.toFixed(2)} * (1.0 - exp(-sl / ${cap.toFixed(2)})) / sl; outgoingLight = mix(vec3(sl), outgoingLight, 0.55 + 0.45 * k) * k; } }\n#include <opaque_fragment>`);
+  };
+}
+export const solidM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
 // goods sit under their shelf's own lamp: each color carries a little of its own light
 solidM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * 0.22;"); };
-const glowM = new THREE.MeshBasicMaterial({ vertexColors: true });
+softLight(solidM, 0.85);
+export const glowM = new THREE.MeshBasicMaterial({ vertexColors: true });
 const OAK = 0x8a6242, OAK_D = 0x5e4230, BRASS = 0xc09a55, CREAM = 0xe9dfca, STEEL = 0x9aa3ab, WHITE = 0xf1ede2;
 
-const seeded = (s: number) => () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+export const seeded = (s: number) => () => ((s = (s * 9301 + 49297) % 233280) / 233280);
 const PAL: Record<string, number[]> = {
   books: [0x8c2f2f, 0x2f4f7c, 0x3f6b4a, 0xc7a14a, 0x5b3a68, 0xd9cdb4, 0xa8562e, 0x27404a],
   bottles: [0x8a4a1c, 0x3f6a3a, 0xb8742a, 0x5a2a22, 0xd8b060, 0x6f8f9c], tins: [0x3f6b4a, 0xb23a2c, 0xc7a14a, 0x2c5560, 0xe0d2b0, 0x7a3a2a],

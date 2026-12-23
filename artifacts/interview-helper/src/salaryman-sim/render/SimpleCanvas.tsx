@@ -19,7 +19,7 @@ const PROPS: Array<[RegExp, Glyph]> = [
   [/^(desk-terminal|terminal|console)/, G("▣", "#7dff9b", "rgba(80,255,140,0.18)")],
   [/^desk/, G("π", "#c99a62")],
   [/^(chair|stool|seating|bench|sofa|couch)/, G("h", "#9a7b58")],
-  [/^(table|pool)/, G("Ŧ", "#b08a60")],
+  [/^(goodstable|table|pool)/, G("Ŧ", "#b08a60")],
   [/^bed/, G("≡", "#8fa3c8")],
   [/^(atm|cash)/, G("$", "#ffd166", "rgba(255,210,110,0.16)")],
   [/^(vending|vend)/, G("V", "#ff5fd2", "rgba(255,90,210,0.18)")],
@@ -27,7 +27,9 @@ const PROPS: Array<[RegExp, Glyph]> = [
   [/^elevator/, G("E", "#ffb347")],
   [/^service/, G("S", "#ffb347")],
   [/^stair/, G("≣", "#9fd3ff")],
-  [/^(plant|planter|tree|leaf)/, G("♣", "#5fcf6a")],
+  [/^(fountain|footprint-water)/, G("≈", "#7fd4e0")],
+  [/^column/, G("●", "#b8ae9c")],
+  [/^(plant|planter|tree|leaf|gardenbed|footprint-green)/, G("♣", "#5fcf6a")],
   [/^(radio|boombox|stereo)/, G("♪", "#ff7ad9")],
   [/^(tv|crt)/, G("▤", "#6fa8ff", "rgba(90,140,255,0.2)")],
   [/^(pendant|light|lamp|floorlamp|hall-lamp)/, G("*", "#ffd28a", "rgba(255,190,110,0.32)")],
@@ -49,7 +51,7 @@ const PROPS: Array<[RegExp, Glyph]> = [
   [/^(generator|pump|tank)/, G("Ω", "#7cdd8a")],
   [/^(curtain)/, G(":", "#6c7a8c")],
 ];
-const SKIP = /^(rug|paving|sign|shopsign|namesign|decor|art|ceiling|floor-model|missing-)/;
+const SKIP = /^(goods-|rug|paving|sign|shopsign|namesign|decor|art|ceiling|floor-model|missing-)/;
 
 /** NPCs are shapes, by what they do, in their role's color (user, Dec 21: "employees and NPCs are shapes") */
 const PEOPLE: Array<[RegExp, string, string]> = [

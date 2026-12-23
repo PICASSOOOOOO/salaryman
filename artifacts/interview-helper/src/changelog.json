@@ -6126,5 +6126,17 @@
     "changes": [
       "A slow gliding camera in fights and conversations, weapons sized to the body"
     ]
+  },
+  {
+    "version": "v77.5",
+    "date": "2026-12-23",
+    "commitHash": "846e01049c4ea02c813451a1d983dcc9ca310247",
+    "changes": [
+      "Guard deferred UI sound load so a bad chunk can't throw on first click (v77.4)",
+      "Add desktop release public key (ML-DSA-65)",
+      "Key setup: call npm.cmd so Windows script policy cannot block it",
+      "Key setup: do not stop when GitHub CLI is signed out (PowerShell 5.1)",
+      "One-line PowerShell setup for the desktop release signing key"
+    ]
   }
 ]

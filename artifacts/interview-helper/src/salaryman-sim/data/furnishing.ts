@@ -62,6 +62,18 @@ export function floorFurnishing(floorId: string): SimProp[] {
     rug("rug-guest-w", "teal", X(102), Y(188), 6, 5);
     rug("rug-guest-e", "garnet", X(126), Y(188), 6, 5);
   }
+  // the middle of the hall is a place, not a gap (user, Dec 22-23: "we need to upgrade our art"): stone columns march down
+  // both sides, a planted garden court to the north, and to the south the lobby's fountain (a second garden upstairs).
+  // Beds of low planting, never potted trees.
+  for (const y of [36, 50, 78, 92, 146, 168, 178, 198]) for (const x of [103, 125]) out.push(p(`column-${x}-${y}`, "column", "column", X(x), Y(y)));
+  const court = (id: string, sprite: string, foot: string, cx: number, cy: number, rx: number, ry: number, round = false) => {
+    out.push(p(id, "decor", sprite, cx, cy));
+    for (let dx = -rx; dx <= rx; dx++) for (let dy = -ry; dy <= ry; dy++) if ((dx || dy) && (!round || Math.hypot(dx, dy) < rx + 0.45)) out.push(p(`${id}-${dx}-${dy}`, "decor", foot, cx + dx, cy + dy));
+    for (const dy of [-2, 2]) { out.push(p(`${id}-bench-w${dy}`, "seating", "bench-west", cx - rx - 3, cy + dy)); out.push(p(`${id}-bench-e${dy}`, "seating", "bench-east", cx + rx + 3, cy + dy)); }
+  };
+  court("garden-n", "gardenbed-9x5", "footprint-green", X(114), Y(47), 4, 2);
+  if (floorId === "01") court("fountain", "fountain", "footprint-water", X(114), Y(172), 3, 3, true);
+  else court("garden-s", "gardenbed-9x5", "footprint-green", X(114), Y(176), 4, 2);
   // green sign over the opening into the back corridor (stairs and restrooms)
   out.push(p("exit-sign-corridor", "exit-sign", "exit-sign", Math.floor((BACK.openX0 + BACK.openX1) / 2), BACK.wall2 + 1, false));
   // decor to break up the white floor: patterned rugs under the lounges and around the elevators, planters of greenery,

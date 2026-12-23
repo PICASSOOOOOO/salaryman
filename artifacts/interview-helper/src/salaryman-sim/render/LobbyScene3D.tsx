@@ -1,5 +1,6 @@
 import { NORMAL_CEILING } from "../data/floor-styles";
-import { counterTile, diningTable, goodsTable, goodsWall } from "./goods";
+import { armchairModel, atmModel, benchModel, columnModel, directoryModel, doorLantern, fountainModel, gardenBed, leafM as bedLeafM, lowTableModel, payphoneModel, pendantModel, sofaModel, vendingModel } from "./fixtures";
+import { counterTile, diningTable, goodsTable, goodsWall, softLight } from "./goods";
 import type { GoodsKind } from "../data/shop-goods";
 import { cameraDrift } from "../data/camera-drift";
 import { speechFor } from "../data/speech";
@@ -87,6 +88,8 @@ export function markAlpha(m: THREE.Material, a: number): void {
   m.onBeforeCompile = (sh, r) => { prev?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", `#include <dithering_fragment>\n  gl_FragColor.a = ${a.toFixed(2)};`); };
   m.needsUpdate = true;
 }
+
+markAlpha(bedLeafM, 0.12);
 
 /** A soft shaft of light from a lamp down to the floor (user, Dec 21, the pixel-art clip: light beams). Additive, never
  *  touches the scene alpha the ASCII pass reads; one shared material whose strength follows the night. */
@@ -732,7 +735,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide, toneMapped: false }));
     panel.position.set(0, 2.6, 0);
     panel.rotation.x = -0.35;
-    g.add(panel);
+    g.add(panel); g.userData.over = 2.6;
   } else if (k === "countertop") {
     g.add(counterTile());
   } else if (k.startsWith("goodstable-")) {
@@ -794,15 +797,17 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     panel.rotation.y = Math.PI / 2;
     panel.position.set(0, 2.2, 0);
     g.add(panel);
+  } else if (k.startsWith("column")) {
+    g.add(columnModel(WALL_H)); g.userData.tall = WALL_H;
+  } else if (k.startsWith("footprint")) {
+    // the ground under something big (the fountain, a garden bed): it blocks, the model itself is drawn once
+  } else if (k.startsWith("gardenbed-")) {
+    const [bw, bd] = k.slice(10).split("x").map(Number); g.add(gardenBed(bw, bd, o.x * 31 + o.y * 17));
+  } else if (k === "fountain") {
+    const f = fountainModel(3.3); g.add(f); g.userData.water = f.userData.water;
   } else if (k.startsWith("shopsign")) {
     const [, type, side] = k.split("-");
-    const col = type === "shop" ? NEON.magenta : type === "service" ? NEON.cyan : type === "office" ? NEON.amber : 0x303640;
-    const bar = box(0.9, 0.4, 0.12, mat(0x000000, col, type === "vacant" ? 0.3 : 3.5));
-    bar.position.set(0, 2.1, side === "n" ? 0.5 : -0.5);
-    g.add(bar);
-    const post = box(0.12, 2.1, 0.12, mat(0x2a2d3a));
-    post.position.set(0, 0, side === "n" ? 0.5 : -0.5);
-    g.add(post);
+    const lamp = doorLantern(type !== "vacant"); lamp.position.z = side === "n" ? 0.35 : -0.35; g.add(lamp);
   } else if (k.startsWith("elevator") || k.startsWith("service-elevator")) {
     const svc = k.startsWith("service");
     if (svc) {
@@ -836,27 +841,9 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
       g.add(step);
     }
   } else if (k.startsWith("atm")) {
-    // brushed steel with a lit cyan crown, so it reads from above (the overhead camera mostly sees the top)
-    g.add(box(0.9, 1.8, 0.7, mat(0x9aa3b4)));
-    const scr = box(0.6, 0.4, 0.05, mat(0x000000, NEON.cyan, 2.5));
-    scr.position.set(0, 1.35, 0.36);
-    g.add(scr);
-    const crown = box(0.92, 0.06, 0.72, mat(0x0a2a30, NEON.cyan, 1.6));
-    crown.position.y = 1.83;
-    g.add(crown);
-    const slot = box(0.5, 0.08, 0.2, mat(0x0a2a30, NEON.cyan, 1.2));
-    slot.position.set(0, 1.0, 0.36);
-    g.add(slot);
+    g.add(atmModel());
   } else if (k.startsWith("vending")) {
-    // VEND KING: a bright magenta cabinet, lit top and a glowing window of rows
-    g.add(box(1.1, 2.1, 0.8, mat(0xb04a9a)));
-    const glass = box(0.8, 1.4, 0.05, mat(0x000000, NEON.magenta, 2.2));
-    glass.position.set(-0.05, 1.2, 0.41);
-    g.add(glass);
-    for (let r = 0; r < 4; r++) { const row = box(0.7, 0.05, 0.06, mat(0x000000, r % 2 ? NEON.amber : NEON.cyan, 1.8)); row.position.set(-0.05, 0.7 + r * 0.33, 0.44); g.add(row); }
-    const top = box(1.12, 0.06, 0.82, mat(0x2a0a24, NEON.magenta, 1.8));
-    top.position.y = 2.13;
-    g.add(top);
+    g.add(vendingModel(o.x * 31 + o.y * 17));
   } else if (k.startsWith("jobboard")) {
     // a wall board with lit notice cards
     g.add(box(1.8, 1.5, 0.15, mat(0x1c2230)));
@@ -887,13 +874,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     cone.position.set(0, 0.35, 0.27);
     g.add(cone);
   } else if (k.startsWith("payphone")) {
-    g.add(box(0.7, 2.0, 0.35, mat(0x8a909c)));
-    const panel = box(0.4, 0.5, 0.05, mat(0x000000, NEON.amber, 1.5));
-    panel.position.set(0, 1.3, 0.2);
-    g.add(panel);
-    const hood = box(0.8, 0.08, 0.5, mat(0x2a1a00, NEON.amber, 1.6));
-    hood.position.set(0, 2.04, 0.05);
-    g.add(hood);
+    g.add(payphoneModel());
   } else if (k.startsWith("car")) {
     const body = box(3.6, 0.7, 1.7, mat(0x1d8a9c, 0x0a3a44, 0.4));
     body.position.y = 0.55;
@@ -1023,12 +1004,8 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const roll = box(0.8, 0.12, 1.9, mat(0x6a4a3a)); roll.position.y = 0.06; g.add(roll);
     const blanket = box(0.7, 0.08, 0.7, mat(0x8a2a24)); blanket.position.set(0, 0.15, 0.5); g.add(blanket);
   } else if (k === "pendant") {
-    // a ceiling pendant: a cord from the ceiling and a warm glowing shade, the light you walk under
-    const cord = box(0.03, 0.9, 0.03, mat(0x1a1a1a)); cord.position.y = WALL_H - 0.45; g.add(cord);
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.4, 14, 1, true), mat(0xb8863a, 0x6a4214, 0.6)); // brass, so from above it reads as a lamp, not a black hole
-    shade.position.y = WALL_H - 1.05; g.add(shade);
-    g.add(lightBeam(WALL_H - 1.25, 1.7));
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(0xfff0d0, 0xffc870, 3)); bulb.position.y = WALL_H - 1.2; g.add(bulb);
+    // a ceiling pendant: a brass cap over a milk-glass globe, the light you walk under
+    g.add(pendantModel(WALL_H)); g.add(lightBeam(WALL_H - 1.4, 1.7)); g.userData.over = WALL_H - 1.2;
   } else if (k === "floorlamp") {
     // a tall floor lamp: thin pole, warm glowing shade
     const pole = box(0.06, 1.9, 0.06, mat(0x2a2d3a)); pole.position.y = 0.95; g.add(pole);
@@ -1041,16 +1018,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const frame = box(1.8, 1.1, 0.06, mat(0x000000, palette[1], 1.2)); frame.position.set(0, 1.8, -0.45); g.add(frame);
     const canvas = box(1.6, 0.9, 0.07, mat(palette[0], palette[0], 0.25)); canvas.position.set(0, 1.8, -0.44); g.add(canvas);
   } else if (k === "planter-long") {
-    // a long concrete planter overflowing with green
-    const bed = box(5, 0.7, 1.3, mat(0x3a3f48));
-    bed.position.y = 0.35;
-    g.add(bed);
-    for (let i = -2; i <= 2; i++) {
-      const leafM = mat(0x1f6b34, 0x0b3a18, 0.6); markAlpha(leafM, 0.12);
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.55 + (i & 1) * 0.15, 7, 5), leafM);
-      leaf.position.set(i * 0.95, 1.0 + (i & 1) * 0.2, 0);
-      g.add(leaf);
-    }
+    g.add(gardenBed(5, 1.4, o.x * 31 + o.y * 17));
   } else if (k.startsWith("paving-")) {
     // paving (user, Dec 17): its own floor for the walkways and for the ground round the elevators
     const m = /^paving-(\w+)-(\d+)x(\d+)$/.exec(k);
@@ -1126,16 +1094,9 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const deck = box(0.7, 0.08, 0.3, mat(0x2a1a40)); deck.position.set(0, 0.95, 0.42); g.add(deck);
     const marquee = box(0.78, 0.18, 0.05, mat(0x000000, NEON.magenta, 2.4)); marquee.position.set(0, 1.72, 0.34); g.add(marquee);
   } else if (k.startsWith("bench") || k.startsWith("chair")) {
-    const bench = k.startsWith("bench");
-    g.add(box(bench ? 3 : 0.9, 0.45, 0.8, mat(0x6a2f86)));
-    const back = box(bench ? 3 : 0.9, 0.6, 0.15, mat(0x8a3aa8));
-    back.position.set(0, 0.6, -0.35);
-    g.add(back);
+    g.add(k.startsWith("bench") ? benchModel() : armchairModel(o.x + o.y));
   } else if (k.startsWith("sofa")) {
-    g.add(box(2.2, 0.5, 0.9, mat(0x3a2a52)));
-    const back = box(2.2, 0.7, 0.2, mat(0x4a3468));
-    back.position.set(0, 0.7, k.endsWith("south") ? 0.35 : -0.35);
-    g.add(back);
+    g.add(sofaModel(k.endsWith("south"), o.y >> 2));
   } else if (k.startsWith("cooler")) {
     g.add(box(0.5, 1.0, 0.5, mat(0x9fb6c4)));
     if (k === "cooler-pay") {
@@ -1247,12 +1208,11 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     cup.rotation.z = Math.PI / 2; cup.position.set(0.05, 0.08, 0); g.add(cup);
     const wrap = box(0.18, 0.03, 0.12, mat(0xd04a7a)); wrap.position.set(-0.12, 0.02, 0.08); wrap.rotation.y = 0.6; g.add(wrap);
   } else if (k.startsWith("directory")) {
-    g.add(box(1.2, 1.6, 0.12, mat(0x1c2230)));
-    const face = box(1.0, 1.2, 0.04, mat(0x000000, NEON.cyan, 1.6));
-    face.position.set(0, 0.9, 0.08);
-    g.add(face);
+    g.add(directoryModel());
+  } else if (k === "table-low") {
+    g.add(lowTableModel(o.x + o.y));
   } else if (k.startsWith("table")) {
-    g.add(box(1.0, 0.4, 0.6, mat(0x4a3a2a)));
+    g.add(box(1.0, 0.4, 0.6, mat(0x7a5a3c)));
   } else if (k === "console-1950") {
     // a 1950s terminal station: a tall steel cabinet of spinning tape reels, rows of indicator lamps and dials, a slanted
     // operator desk with a keyboard and a small round green scope. Wider than its tile, like the big machines it copies.
@@ -2000,7 +1960,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  if (abs(vWN.y) > 0.5) totalEmissiveRadiance *= 0.25;"); // tops are dark wood, not a glowing slab
       };
     };
-    panelWall(wallM);
+    panelWall(wallM); softLight(wallM, 0.68);
     markAlpha(wallM, 0.96);
     const capM = mat(0x000000, new THREE.Color(wallC).lerp(new THREE.Color(0x8a6242), 0.7).getHex(), 0.45);
     cutWall(capM);
@@ -2231,6 +2191,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
 
     // ---- props ----
     const propMeshes = new Map<string, THREE.Object3D>();
+    const overhead = new Set<THREE.Object3D>(), waters = new Set<THREE.Object3D>();
     const lastPropsRef: { props?: unknown; fixtures?: unknown } = {};
     const syncProps = (list: LobbyCanvasObject[]) => {
       // the lighting objects are where the light comes from (user, Dec 17): pendants, floor lamps, lit lamps, machines
@@ -2238,12 +2199,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       for (const o of list) {
         const sk = o.spriteKey;
         if (sk === "pendant") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: WALL_H - 1.3, c: 0xffcf8a, i: 70, d: 14 });
+        else if (sk === "fountain") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.6, c: 0xa8e4e8, i: 30, d: 10 }); // lit from the water
         else if (sk === "floorlamp" || sk === "lamp-lit") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 2.0, c: 0xffc070, i: 34, d: 9 });
         else if (sk === "campfire") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 0.7, c: 0xff8a32, i: 22, d: 8, fire: true });
         else if (sk === "barrel-fire") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.4, c: 0xff7a2a, i: 26, d: 9, fire: true });
         else if (sk === "crt-tv") lightSources.push({ x: o.x + 0.5, z: o.y + 1.0, y: 1.0, c: 0x6ab8ff, i: 10, d: 6, fire: true });
-        else if (/^(vending|atm|payphone)/.test(sk)) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.6, c: /^vending/.test(sk) ? 0xff5ad8 : /^atm/.test(sk) ? 0x5ae8ff : 0xffb347, i: 14, d: 6 });
-        else if (sk.startsWith("namesign-") || sk.startsWith("shopsign")) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 3.2, c: 0xffd7a0, i: 22, d: 8 });
+        else if (/^(vending|atm|payphone)/.test(sk)) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.6, c: /^vending/.test(sk) ? 0xffe0b8 : /^atm/.test(sk) ? 0xc4e4f0 : 0xffdca8, i: 9, d: 5 });
+        else if (sk.startsWith("namesign-") || (sk.startsWith("shopsign") && !sk.includes("vacant"))) lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 3.2, c: 0xffd7a0, i: 22, d: 8 });
       }
       lightsDirty = true;
       // what people sit at: chairs and stools turn to face the desk, table or counter beside them, and a desk turns
@@ -2285,13 +2247,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           existing.userData.wantOpen = o.spriteKey.includes("-open");
           continue;
         }
-        if (existing) scene.remove(existing);
+        if (existing) { scene.remove(existing); overhead.delete(existing); waters.delete(existing); }
         const m = buildProp(o);
+        if (m.userData.over !== undefined || m.userData.tall !== undefined) overhead.add(m);
+        if (m.userData.water) waters.add(m);
         if (o.spriteKey === "chair-office" || o.spriteKey === "chair-stool") { const r = facingTo(o, workAt); if (r !== null) m.rotation.y = r; }
         else if (o.spriteKey.startsWith("desk")) { const r = facingTo(o, seatAt); if (r !== null) m.rotation.y = r; }
         else if (o.spriteKey === "table") fitTable(m, o);
         // only people and furniture-sized things cast; flat and wall-mounted things only receive
-        shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet|floorlamp|barrel|tent)/.test(o.spriteKey));
+        shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet|floorlamp|barrel|tent|column|fountain|gardenbed)/.test(o.spriteKey));
         if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");
         propMeshes.set(key, m);
         scene.add(m);
@@ -3244,6 +3208,16 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           keyLight.color.lerp(FIGHT_KEY, f * 0.4); keyLight.intensity += (2.4 - keyLight.intensity) * f;
           shader.uniforms.warmth.value += (1 - shader.uniforms.warmth.value) * f;
         }
+      }
+      { // nothing hung from the ceiling or standing tall ever hides the player: what the camera sees them through steps aside
+        const P = propsRef.current.player, bx = camera.position.x - camC.x, bz = camera.position.z - camC.z, bl = Math.hypot(bx, bz) || 1, slope = bl / Math.max(1, camera.position.y);
+        if (P) for (const m of overhead) {
+          const h = (m.userData.over ?? m.userData.tall) as number, tall = m.userData.tall !== undefined;
+          const dx = m.position.x - (P.x + 0.5), dz = m.position.z - (P.y + 0.5), along = (dx * bx + dz * bz) / bl, side = Math.abs(dx * bz - dz * bx) / bl;
+          const hides = tall ? side < 1.1 && along > 0.3 && along < h * slope + 0.5 : side < 2.2 && Math.abs(along - (h - 0.9) * slope) < 1.9;
+          if (tall) m.scale.y += ((hides ? 0.16 : 1) - m.scale.y) * Math.min(1, dt * 6); else m.visible = !hides;
+        }
+        for (const m of waters) { const w = m.userData.water as { pool: THREE.Object3D; bowl: THREE.Object3D; drops: THREE.Group; jet: THREE.Object3D }; w.pool.rotation.z = now / 9000; w.bowl.rotation.z = -now / 5000; w.drops.children.forEach((d, i) => { d.scale.y = 0.8 + 0.25 * Math.sin(now / 130 + i * 1.7); }); w.jet.scale.y = 0.85 + 0.2 * Math.sin(now / 210); }
       }
       for (const m of propMeshes.values()) {
         const sl = m.userData.slide as { axis: "x" | "z"; panel: THREE.Object3D } | undefined;
