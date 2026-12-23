@@ -115,7 +115,7 @@ export function solidGrid(world: World): Uint8Array {
     if (!prop.solid) continue;
     // wall benches run north-south along the walkway wall; everything else that is wide runs east-west
     const hw = propHalfWidth(prop.sprite);
-    if (prop.sprite === "bench-west" || prop.sprite === "bench-east") { for (let d = -hw; d <= hw; d += 1) mark(prop.x, prop.y + d); }
+    if (prop.sprite === "bench-west" || prop.sprite === "bench-east" || prop.face === "e" || prop.face === "w") { for (let d = -hw; d <= hw; d += 1) mark(prop.x, prop.y + d); }
     else for (let d = -hw; d <= hw; d += 1) mark(prop.x + d, prop.y);
   }
   SOLID_CACHE.set(world, { tick: world.tick, size: world.props.size, grid });

@@ -9,7 +9,8 @@ import { catalogItem } from "../data/build";
  * button there, or TERMINAL LINK while you stand in it). Floor plans a crew builds over a few hours, the business and
  * logo over the door, templates to copy a suite's setup onto another, and fine-tuning by hand.
  */
-export function SuiteSettings({ companyBill, onCompanyBill, team, onAssign, parkCode, onNewParkCode, onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onLeave, onClose }: {
+export function SuiteSettings({ onArrange, companyBill, onCompanyBill, team, onAssign, parkCode, onNewParkCode, onPrivacy, officeLock = "none", onOfficeLock, slotId, suiteLabel, warehouse, job, now, businesses, business, logoImage, card, onCard, templates, onBuild, onPullTeam, built, onPlaceGear, order, onReturn, onCancelBuild, onName, onLogo, onSaveTemplate, onApplyTemplate, onDeleteTemplate, onRenameTemplate, onHand, onLeave, onClose }: {
+  /** move, turn and store any piece, and keep several arrangements */ onArrange?: () => void;
   /** save and quit from the office: bed, restroom or home (user, Dec 22) */ onLeave?: () => void;
   /** frost a room behind one of your doors, or clear it */ onPrivacy?: (doorId: string, on: boolean) => void;
   slotId: string; suiteLabel: string; warehouse: Partial<Record<string, number>>; job: PlanJob | null; now: number;
@@ -63,7 +64,8 @@ export function SuiteSettings({ companyBill, onCompanyBill, team, onAssign, park
               <span className="block text-[10px] normal-case text-[#a8864f]">{Math.round(RETURN_FEE * 100)}% restocking fee, crew hours not refunded; pieces from your warehouse go back there</span>
             </button>
           )}
-          <button type="button" className={btn} style={dark} data-testid="button-suite-hand" onClick={onHand}>FINE-TUNE BY HAND</button>
+          {onArrange && <button type="button" className={btn} style={{ ...dark, border: `1px solid ${amber}` }} data-testid="button-suite-arrange" onClick={onArrange}>ARRANGE · MOVE ANYTHING ANYWHERE, SAVE YOUR LAYOUTS</button>}
+          <button type="button" className={btn} style={dark} data-testid="button-suite-hand" onClick={onHand}>BUY AND BUILD PIECE BY PIECE</button>
 
           <div className={head}>YOUR GEAR · B1 WAREHOUSE</div>
           {(() => {
@@ -202,9 +204,9 @@ export function SuiteSettings({ companyBill, onCompanyBill, team, onAssign, park
   );
 }
 
-const PIECE_COLOR: Record<string, string> = {
+export const PIECE_COLOR: Record<string, string> = {
   wall: "#c9b48a", wallv: "#c9b48a", door: "#35ff6a", doorv: "#35ff6a", desk: "#ffb347", deskterm: "#7dff9a", terminal: "#7dff9a", deskamber: "#ffcf7a", termamber: "#ffcf7a", deskcyan: "#8ff6ff", termcyan: "#8ff6ff", deskatomic: "#c4ff8f", termatomic: "#c4ff8f", deskblack: "#ff7070", termblack: "#ff7070", chair: "#a8864f", sofa: "#d65a7a", table: "#8a6a3a",
-  rug: "#8a1e2a", rugsm: "#a0442a", lamp: "#ffe27a", cooler: "#5ad6ff", plant: "#5fd068", radio: "#c77dff", tv: "#6ab8ff", atm: "#ffd700", vending: "#ff5f5f", safe: "#9aa4b0", locker: "#6aa8c0", closet: "#a8784a", stereo: "#c77dff", bar: "#b0582a", stool: "#a8864f", pooltable: "#2e8b57", arcade: "#ff4fd8", copier: "#d8d2c0", console: "#8fd3a0", fax: "#c8c2b0", payphone: "#4fc3ff", workbench: "#b07a3a", packer: "#c8a060", conveyor: "#5a6270", drillpress: "#ff9a1f", lathe: "#e0702a",
+  rug: "#8a1e2a", rugsm: "#a0442a", lamp: "#ffe27a", cooler: "#5ad6ff", plant: "#5fd068", radio: "#c77dff", tv: "#6ab8ff", atm: "#ffd700", vending: "#ff5f5f", safe: "#9aa4b0", safesm: "#b8c0c8", safebig: "#7f8b99", locker: "#6aa8c0", closet: "#a8784a", stereo: "#c77dff", bar: "#b0582a", stool: "#a8864f", pooltable: "#2e8b57", arcade: "#ff4fd8", copier: "#d8d2c0", console: "#8fd3a0", fax: "#c8c2b0", payphone: "#4fc3ff", workbench: "#b07a3a", packer: "#c8a060", conveyor: "#5a6270", drillpress: "#ff9a1f", lathe: "#e0702a",
 };
 /** A small drawing of the suite from above, the door marked; `extra` pieces glow (where the crew will put new gear). */
 export function AsciiPlan({ slotId, pieces, extra = [], small, selected, onTile }: { slotId: string; pieces: ReadonlyArray<{ type: string; x: number; y: number }>; extra?: ReadonlyArray<{ type: string; x: number; y: number }>; small?: boolean; selected?: number; onTile?: (x: number, y: number) => void }) {

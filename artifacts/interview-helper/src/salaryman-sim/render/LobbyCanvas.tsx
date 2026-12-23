@@ -48,6 +48,8 @@ export type LobbyCanvasObject = LobbyPoint & {
   /** Exact sprite key from the lobby scene data; each object has its own artwork. */
   spriteKey: string;
   id?: string;
+  /** turned by hand to face this way */
+  face?: "n" | "s" | "e" | "w";
 };
 
 export type LobbyCanvasProps = {

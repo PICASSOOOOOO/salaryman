@@ -1,3 +1,4 @@
+import { VAULT_LOCK } from "./vault";
 import { goodsFor, goodsSprite, hasTables, type Face } from "./shop-goods";
 import { hasDoorTile } from "./service-rooms";
 import { onSale } from "./releases";
@@ -480,6 +481,37 @@ export function goodsProps(u: UnitGeom, id: string, name: string): SimProp[] {
   }
   return out;
 }
+/**
+ * Banco Ombra's vault (user, Dec 23: "the bank should have a vault as well"): the whole back of the bank is a strongroom.
+ * Safe deposit boxes line three walls, viewing tables stand by the door and at the far end, and the bank's own gold and
+ * cash sit behind bars either side of the aisle. Only box holders get past the round door (data/vault.ts).
+ */
+export const BANK_NAME = "Banco Ombra";
+export function vaultProps(u: UnitGeom, id: string): SimProp[] {
+  const [ix, iy] = inward(u), hz = horizontalDoor(u), D0 = shopDepth(BANK_NAME);
+  const at = (a: number, d: number): [number, number] => (hz ? [a, u.doorY + iy * d] : [u.doorX + ix * d, a]);
+  const lo = hz ? u.x0 : u.y0, hi = hz ? u.x1 : u.y1, mid = hz ? u.doorX : u.doorY;
+  const back = hz ? u.y1 - u.y0 + 1 : u.x1 - u.x0 + 1, grows = (hz ? iy : ix) > 0;
+  const out: SimProp[] = [];
+  const P = (pid: string, sprite: string, [x, y]: [number, number], solid: boolean, more: Partial<SimProp> = {}) => { out.push({ id: `vault-${pid}-${id}`, kind: "decor", sprite, x, y, solid, ...more }); };
+  const side = back - D0 - 3;
+  if (side < 12) return out;
+  P("boxes-a", `vault-boxes-${side}-${hz ? "e" : "s"}`, at(lo, grows ? D0 + 2 : D0 + 1 + side), false);
+  P("boxes-b", `vault-boxes-${side}-${hz ? "w" : "n"}`, at(hi, grows ? D0 + 2 : D0 + 1 + side), false);
+  P("boxes-c", `vault-boxes-${hi - lo - 1}-${hz ? (iy > 0 ? "n" : "s") : (ix > 0 ? "w" : "e")}`, at(lo + 1, back), false);
+  // your box: opened on a viewing table, two by the door and one at the far end
+  for (const [k, a, d] of [[0, mid - 5, D0 + 4], [1, mid + 5, D0 + 4], [2, mid, back - 3]] as const) P(`table-${k}`, "vault-table", at(a, d), true, { interaction: "vault", plate: "SAFE DEPOSIT BOXES" });
+  // the bank's own: caged either side of the aisle
+  const c0 = D0 + 8, c1 = back - 7;
+  for (const s of [-1, 1]) {
+    for (let d = c0; d <= c1; d++) P(`bars-${s}-${d}`, "cell-bars", at(mid + 2 * s, d), true, hz ? { face: "e" } : {});
+    for (const d of [c0, c1]) for (let a = 3; a <= hi - mid - 2; a++) P(`cage-${s}-${d}-${a}`, "cell-bars", at(mid + a * s, d), true, hz ? {} : { face: "e" });
+    let k = 0;
+    for (let d = c0 + 2; d <= c1 - 2; d += 2) for (const a of [4, 6]) { if (mid + a * s >= hi || mid + a * s <= lo) continue; P(`hoard-${s}-${k}`, (k + (s > 0 ? 1 : 0)) % 3 === 2 ? "vault-cash" : "vault-gold", at(mid + a * s, d), true); k += 1; }
+  }
+  for (const [k, a, d] of [[0, lo + 2, D0 + 3], [1, hi - 2, D0 + 3], [2, mid - 4, back - 3], [3, mid + 4, back - 3]] as const) P(`lamp-${k}`, "floorlamp", at(a, d), true, { kind: "lamp" });
+  return out;
+}
 /** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */
 export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
   if (name === CLINIC_NAME) return clinicProps(u, id);
@@ -489,7 +521,8 @@ export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
     ...goodsProps(u, id, name),
     ...f.counter.map(([x, y], k): SimProp => ({ id: `countertop-${id}-${k}`, kind: "counter", sprite: "countertop", x, y, solid: true })),
     ...f.stools.map(([x, y], k): SimProp => ({ id: `stool-${id}-${k}`, kind: "seating", sprite: "stool", x, y, solid: true })),
-    ...f.doors.map(([x, y], k): SimProp => ({ id: k === 1 ? `staffdoor-${id}` : `staffdoor-${id}-${k}`, kind: "glass-door", sprite: horizontalDoor(u) ? "staff-door-h" : "staff-door-v", x, y, solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: `staff:${id}`, exitRect: backOfHouse(u, f.door) } })),
+    ...(name === BANK_NAME ? vaultProps(u, id) : []),
+    ...f.doors.map(([x, y], k): SimProp => name === BANK_NAME ? { id: `vaultdoor-${id}-${k}`, kind: "glass-door", sprite: `${k === 1 ? "vault-door" : "vault-gap"}-${horizontalDoor(u) ? "h" : "v"}`, x, y, solid: true, interaction: "door", open: false, auto: true, plate: "THE VAULT", lock: { method: "keycard", key: VAULT_LOCK, exitRect: backOfHouse(u, f.door) } } : ({ id: k === 1 ? `staffdoor-${id}` : `staffdoor-${id}-${k}`, kind: "glass-door", sprite: horizontalDoor(u) ? "staff-door-h" : "staff-door-v", x, y, solid: true, interaction: "door", open: false, auto: true, lock: { method: "keycard", key: `staff:${id}`, exitRect: backOfHouse(u, f.door) } })),
   ];
 }
 

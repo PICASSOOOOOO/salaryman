@@ -64,7 +64,7 @@ export type Floor = {
 export type Facing = "n" | "s" | "e" | "w";
 export type PlayerCharacter = "boy" | "girl";
 export type NpcRole = "receptionist" | "security" | "visitor" | "builder" | "engineer" | "dancer" | "collector";
-export type InteractionKind = "dialogue" | "lift" | "atm" | "vending" | "payphone" | "door" | "sleep" | "stairs" | "radio" | "jobs" | "directory" | "cooler" | "forrent" | "toilet" | "pickup" | "medicine" | "iv" | "street" | "trash" | "repair" | "plumb" | "paint" | "haul" | "liftfix" | "airfix" | "fusefix" | "bay" | "dockboard" | "terminal" | "arcade" | "ride" | "douse" | "riser" | "safe";
+export type InteractionKind = "dialogue" | "lift" | "atm" | "vending" | "payphone" | "door" | "sleep" | "stairs" | "radio" | "jobs" | "directory" | "cooler" | "forrent" | "toilet" | "pickup" | "medicine" | "iv" | "street" | "trash" | "repair" | "plumb" | "paint" | "haul" | "liftfix" | "airfix" | "fusefix" | "bay" | "dockboard" | "terminal" | "arcade" | "ride" | "douse" | "riser" | "safe" | "vault";
 
 export type SimProp = {
   id: string;
@@ -83,6 +83,8 @@ export type SimProp = {
   fiat?: number;
   /** A door plate: the room behind this door (EXECUTIVE, CONFERENCE...), shown when you walk up */
   plate?: string;
+  /** turned by hand to face this way (ARRANGE); without it the sprite's own direction holds */
+  face?: "n" | "s" | "e" | "w";
   /** a door whose room is fogged to anyone outside it (privacy) */
   priv?: boolean;
 };

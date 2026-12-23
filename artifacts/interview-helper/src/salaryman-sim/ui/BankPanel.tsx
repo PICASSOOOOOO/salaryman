@@ -3,7 +3,8 @@ import { cardOffer, cardRoom, COLLATERAL_VALUE, loanLimit, SECURED_DEPOSITS, sec
 import { PLAN_TERMS, quotePlan, type Plan } from "../data/debt";
 
 /** Banco Ombra's teller: loans with or without collateral, credit cards, and the cash machine for everyday banking. */
-export function BankPanel({ credit, aprBps, cash, bag, pledged, plan, card, onLoan, onApplyCard, onSecuredCard, onPayCard, onTeller, ledger, devTokens, onDevTokensOpen, onBringDevTokens }: {
+export function BankPanel({ credit, aprBps, cash, bag, pledged, plan, card, onLoan, onApplyCard, onSecuredCard, onPayCard, onTeller, ledger, devTokens, onDevTokensOpen, onBringDevTokens, box, boxFee, onBuyBox }: {
+  /** the safe deposit box in the vault behind the counter */ box?: { owned: boolean; fiat: number; items: string[] }; boxFee?: number; onBuyBox?: () => void;
   credit: number; aprBps: number; cash: number; bag: readonly string[]; pledged: readonly string[]; plan: Plan | null; card: Card | null;
   onLoan: (amount: number, term: number, items: string[]) => void; onApplyCard: () => void; onSecuredCard: (deposit: number) => void; onPayCard: () => void; onTeller: () => void;
   /** where the player's ƒ came from, and the dev tokens (real money) waiting in the app */
@@ -50,6 +51,9 @@ export function BankPanel({ credit, aprBps, cash, bag, pledged, plan, card, onLo
           <button type="button" className={btn} style={st()} onClick={() => setView("loan")} data-testid="button-bank-loan">A LOAN {plan ? "· YOU HAVE ONE OPEN" : ""}</button>
           <button type="button" className={btn} style={st()} onClick={() => { setView("tokens"); onDevTokensOpen?.(); }} data-testid="button-bank-tokens">DEV TOKENS · BRING THEM IN</button>
           <button type="button" className={btn} style={st()} onClick={() => setView("card")} data-testid="button-bank-card">BANCO OMBRA CARD {card ? `· ƒ${card.balance.toFixed(2)} OF ƒ${card.limit}` : ""}</button>
+          {box && (box.owned
+            ? <div className="px-3 py-2" style={st()} data-testid="text-bank-box">YOUR SAFE DEPOSIT BOX · ƒ{Math.floor(box.fiat).toLocaleString()} · {box.items.length} ITEM{box.items.length === 1 ? "" : "S"}<div className="text-[#a8864f]">THE VAULT IS BEHIND THIS COUNTER. ITS DOOR OPENS FOR YOU.</div></div>
+            : <button type="button" className={btn} style={st()} onClick={onBuyBox} data-testid="button-bank-box">A SAFE DEPOSIT BOX IN THE VAULT · ƒ{(boxFee ?? 0).toLocaleString()} ONCE</button>)}
           <div className="leading-4 text-[#a8864f]">PAY ON TIME AND YOUR SCORE CLIMBS: +3 EVERY LOAN PAYMENT, +25 WHEN IT IS PAID OFF, +5 EACH TIME YOU CLEAR THE CARD.</div>
         </>
       )}

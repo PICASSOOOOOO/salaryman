@@ -1,3 +1,4 @@
+import { boxWall, cashCart, goldStack, sizedSafe, vaultDoor, viewingTable } from "./vault";
 import { NORMAL_CEILING } from "../data/floor-styles";
 import { armchairModel, atmModel, benchModel, columnModel, deskModel, directoryModel, doorLantern, fountainModel, gardenBed, leafM as bedLeafM, lowTableModel, payphoneModel, pendantModel, sofaModel, vendingModel } from "./fixtures";
 import { counterTile, diningTable, goodsTable, goodsWall, softLight } from "./goods";
@@ -938,6 +939,20 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     // a run of cell bars, floor to ceiling-ish, with a rail top and bottom
     for (let i = 0; i < 4; i++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.2, 6), mat(0x777c84)); bar.position.set(-0.375 + i * 0.25, 1.1, 0); g.add(bar); }
     for (const y of [0.05, 2.15]) { const rail = box(1.0, 0.06, 0.08, mat(0x555a60)); rail.position.set(0, y, 0); g.add(rail); }
+  } else if (k === "safe-small" || k === "safe-big") {
+    g.add(sizedSafe(k === "safe-big"));
+  } else if (k.startsWith("vault-door")) {
+    const d = vaultDoor(k.includes("-v")); g.add(d.group);
+    g.userData.slide = { axis: "x", panel: d.panel, dist: 2.7, roll: 1.41 };
+  } else if (k.startsWith("vault-gap")) {
+    // the vault door's own tiles either side of its middle: the door itself is drawn from the middle one
+    g.userData.slide = { axis: "x", panel: new THREE.Group() };
+  } else if (k.startsWith("vault-boxes-")) {
+    const [, , len, face] = k.split("-");
+    g.add(boxWall(Number(len), face as "n" | "s" | "e" | "w", o.x * 31 + o.y * 17));
+  } else if (k === "vault-gold") { g.add(goldStack(o.x * 31 + o.y * 17));
+  } else if (k === "vault-cash") { g.add(cashCart(o.x * 31 + o.y * 17));
+  } else if (k === "vault-table") { g.add(viewingTable());
   } else if (k === "safe") {
     // a floor safe: heavy steel box, a brass dial and handle
     const body = box(1.0, 1.1, 0.9, mat(0x3a3f46)); body.position.y = 0.55; g.add(body);
@@ -2228,14 +2243,20 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) if (set.has(`${o.x + dx},${o.y + dy}`)) return Math.atan2(dx, dy);
         return null;
       };
+      // a piece turned by hand faces that way, whatever stands beside it (ARRANGE; user, Dec 23)
+      const turnTo = (m: THREE.Object3D, o: LobbyCanvasObject) => { if (o.face) m.rotation.y = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[o.face] - (o.spriteKey.startsWith("sofa") && o.spriteKey.endsWith("south") ? Math.PI : 0); };
       for (const o of list) {
         const key = o.id ?? `${o.spriteKey}@${o.x},${o.y}`;
-        const existing = propMeshes.get(key);
+        let existing = propMeshes.get(key);
+        const spot = `${o.x},${o.y},${o.face ?? ""}`;
+        // carried to another tile or turned: draw it afresh there
+        if (existing && existing.userData.spot !== spot) { scene.remove(existing); overhead.delete(existing); waters.delete(existing); propMeshes.delete(key); existing = undefined; }
         if (existing && existing.userData.spriteKey === o.spriteKey) {
           // pieces go up one by one, so a chair may stand before its desk: turn them again as neighbours arrive
           if (o.spriteKey === "chair-office" || o.spriteKey === "chair-stool") { const r = facingTo(o, workAt); if (r !== null) existing.rotation.y = r; }
           else if (o.spriteKey.startsWith("desk")) { const r = facingTo(o, seatAt); if (r !== null) existing.rotation.y = r; }
           else if (o.spriteKey === "table") fitTable(existing, o);
+          turnTo(existing, o);
           continue;
         }
         // doors keep their mesh and glide open or shut instead of jumping
@@ -2251,6 +2272,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (o.spriteKey === "chair-office" || o.spriteKey === "chair-stool") { const r = facingTo(o, workAt); if (r !== null) m.rotation.y = r; }
         else if (o.spriteKey.startsWith("desk")) { const r = facingTo(o, seatAt); if (r !== null) m.rotation.y = r; }
         else if (o.spriteKey === "table") fitTable(m, o);
+        turnTo(m, o); m.userData.spot = spot;
         // only people and furniture-sized things cast; flat and wall-mounted things only receive
         shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet|floorlamp|barrel|tent|column|fountain|gardenbed)/.test(o.spriteKey));
         if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");
@@ -3217,11 +3239,11 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         for (const m of waters) { const w = m.userData.water as { pool: THREE.Object3D; bowl: THREE.Object3D; drops: THREE.Group; jet: THREE.Object3D }; w.pool.rotation.z = now / 9000; w.bowl.rotation.z = -now / 5000; w.drops.children.forEach((d, i) => { d.scale.y = 0.8 + 0.25 * Math.sin(now / 130 + i * 1.7); }); w.jet.scale.y = 0.85 + 0.2 * Math.sin(now / 210); }
       }
       for (const m of propMeshes.values()) {
-        const sl = m.userData.slide as { axis: "x" | "z"; panel: THREE.Object3D } | undefined;
+        const sl = m.userData.slide as { axis: "x" | "z"; panel: THREE.Object3D; /** how far it goes, and the radius it rolls on */ dist?: number; roll?: number } | undefined;
         if (!sl) continue;
-        const want = m.userData.wantOpen ? 0.92 : 0;
+        const want = m.userData.wantOpen ? sl.dist ?? 0.92 : 0;
         const cur = sl.panel.position[sl.axis];
-        if (Math.abs(want - cur) > 0.001) sl.panel.position[sl.axis] = cur + (want - cur) * Math.min(1, dt * 5);
+        if (Math.abs(want - cur) > 0.001) { sl.panel.position[sl.axis] = cur + (want - cur) * Math.min(1, dt * (sl.roll ? 2.6 : 5)); if (sl.roll) sl.panel.rotation.z = -sl.panel.position[sl.axis] / sl.roll; }
       }
       // each room is its own scene: everything outside the player's room is cut away, but the cut drifts to the new room
       // like fog lifting instead of snapping

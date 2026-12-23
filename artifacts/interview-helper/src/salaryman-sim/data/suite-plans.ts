@@ -497,7 +497,7 @@ export function suiteFrontDesk(slotId: string) {
  * people sit, a safe in the back corner, lockers and a closet along the back wall, coolers, and a terminal on every
  * desk. What waits in the B1 warehouse goes into the free spots when you tell the crew to place it.
  */
-export const GEAR_TYPES = ["terminal", "termamber", "termcyan", "termatomic", "termblack", "console", "atm", "vending", "tv", "safe", "locker", "closet", "cooler", "radio", "stereo", "plant", "lamp", "sofa", "chair", "table", "desk", "rug", "rugsm"] as const;
+export const GEAR_TYPES = ["terminal", "termamber", "termcyan", "termatomic", "termblack", "console", "atm", "vending", "tv", "safebig", "safe", "safesm", "locker", "closet", "cooler", "radio", "stereo", "plant", "lamp", "sofa", "chair", "table", "desk", "rug", "rugsm"] as const;
 export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partial<Record<PieceType, Array<{ x: number; y: number }>>> {
   const f = suiteFrame(slotId);
   if (!f) return {};
@@ -518,6 +518,8 @@ export function gearSpots(slotId: string, occupied: ReadonlySet<string>): Partia
     vending: list([[aisle - 5 * side, 0], [aisle + 5 * side, 0], [aisle - 6 * side, 0]]),
     tv: list([[far, Math.floor(D / 2)], [near, Math.floor(D / 2)], [far, 1]]),
     safe: list([[far, D - 1], [near, D - 1], [far, D - 2]]),
+    safebig: list([[far, D - 1], [near, D - 1], [far, D - 2]]),
+    safesm: list([[far, D - 2], [near, D - 2], [far, D - 1], [near, D - 1]]),
     console: list([[far, D - 3], [near, D - 4], [far, D - 5]]),
     locker: list(range(2, Math.min(U - 3, 9)).map((u) => [side > 0 ? u : U - 1 - u, D - 1] as [number, number])),
     closet: list([[near, D - 2], [near, D - 3], [far, D - 3]]),

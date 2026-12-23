@@ -37,6 +37,7 @@ const PROPS: Array<[RegExp, Glyph]> = [
   [/^(bin|trash)/, G("u", "#7c8a70")],
   [/^(cooler|water)/, G("o", "#7fd4ff")],
   [/^(toilet|sink|stall)/, G("o", "#c8d2dc")],
+  [/^vault-gold/, G("▲", "#e2b13c")], [/^vault-cash/, G("$", "#94b088")], [/^vault-table/, G("╦", "#c9a050")], [/^vault-(door|gap)/, G("◎", "#b4bdc6")], [/^vault-boxes/, G("▤", "#8f99a3")],
   [/^(safe|locker|closet|wardrobe)/, G("■", "#8c8c96")],
   [/^(directory|jobboard|classifieds)/, G("i", "#ffd166")],
   [/^exit/, G("x", "#5dff7a", "rgba(80,255,120,0.14)")],

@@ -7,6 +7,7 @@
  *
  * Everything is decided by the hour and the player's key, so the same hour gives the same answer on every device.
  */
+import { isSafe } from "./safe";
 import { catalogItem } from "./build";
 export type RaidBy = "family" | "gang" | "rival" | "street" | "suits";
 export const RAID_BY: Record<RaidBy, string> = {
@@ -51,5 +52,5 @@ export const raidMinute = (key: string, hourIndex: number) => 5 + (hash(`raidm:$
 const PORTABLE = ["tv", "stereo", "radio", "fax", "copier", "arcade", "rug", "rugsm", "lamp", "terminal", "termamber", "termcyan", "termatomic", "termblack"];
 export function burglaryHaul<T extends { type: string }>(pieces: readonly T[]): T[] {
   const worth = [...pieces].filter((p) => PORTABLE.includes(p.type)).sort((a, b) => (catalogItem(b.type)?.priceFiat ?? 0) - (catalogItem(a.type)?.priceFiat ?? 0));
-  return worth.slice(0, pieces.some((p) => p.type === "safe") ? 1 : 2);
+  return worth.slice(0, pieces.some((p) => isSafe(p.type)) ? 1 : 2);
 }
