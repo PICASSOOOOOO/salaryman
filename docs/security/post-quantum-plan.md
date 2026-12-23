@@ -108,7 +108,7 @@ signed receipts.
   Tests: a correctly signed receipt passes; unsigned, tampered or other-key receipts fail.
 - Done: CI signs every receipt (`scripts/desktop-release/sign-receipts.mjs`, step in
   `desktop-native-releases.yml`) and refuses to publish unsigned ones.
-- Done (owner, Dec 23): the key pair was made with `setup-key.ps1`. Known gap: the old Godot desktop client fails its own smoke test on Windows, so no new desktop archive builds (or gets signed) until that client is fixed or replaced. The one-time step was: run `node scripts/desktop-release/generate-key.mjs <path outside
+- Done (owner, Dec 23): the key pair was made with `setup-key.ps1`. The old desktop client is retired (browser only until Steam); the key waits for the Steam build. The one-time step was: run `node scripts/desktop-release/generate-key.mjs <path outside
   the repo>`, commit `security/desktop-release-mldsa65.pub`, and save the secret as the
   GitHub Actions secret `DESKTOP_RELEASE_SIGNING_KEY`.
 
