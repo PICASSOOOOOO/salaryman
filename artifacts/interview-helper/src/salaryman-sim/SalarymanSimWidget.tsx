@@ -83,7 +83,7 @@ import { bringDevTokens, claimPlanBonus, devTokens, moneyReport, type MoneyRepor
 import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
 import { ATM_FEE, LOAN_FEE, dayOf, pabloBooks } from "./data/pablo-corp";
 import { COOLER_SHOP, CUSTOMER_MS, PAY_COOLER_FIAT, WATER, isPayCooler, type WaterGrade } from "./data/water";
-import { CARRIED_DEVICE, DEVICES, STYLES, albumById, canPlay, loadTuning, mediaOf, saveTuning, stationById, type Device, type Tuning } from "./data/stations";
+import { CARRIED_DEVICE, DEVICES, STYLES, albumById, canPlay, loadTuning, mediaOf, saveTuning, stationById, tuningLabel, type Device, type Tuning } from "./data/stations";
 import { gossipRound, seedMinds, somethingHeard, tell, tieBetween } from "./data/social";
 import { registerPortrait } from "./data/portraits";
 import { meets } from "./data/stats";
@@ -212,6 +212,7 @@ import { TerminalScreen } from "./ui/TerminalScreen";
 import { DELIVERY_FEE } from "./data/net-sites";
 import { onSale } from "./data/releases";
 import { ArcadeGame } from "./ui/ArcadeGame";
+import { dial, heard, loadOfficeMusic, saveOfficeMusic, settleRadio, type SoundSet } from "./data/office-radio";
 import { builtRooms, privateRooms, roomBehind, roomIndex, type Rect } from "./data/privacy";
 import { BUST_FINE, DEALER_LINES, DEALER_MIN_YAKUZA, dealerAt, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
 import { addEarned, loadSpendEarned, saveSpendEarned, protectedFiat, splitPayment, decidePayout, loadEarned, loadPayouts, loadSettled, requestPayout, saveEarned, saveSettled, unsettled, type EarnedByOrg, type Payout } from "./data/payouts";
@@ -1485,9 +1486,12 @@ function SalarymanSimWorld() {
   useEffect(() => {
     const fk = (e: KeyboardEvent) => { if (e.code === "KeyO" && !e.repeat && !isTyping(e)) toggleFogRef.current(); };
     window.addEventListener("keydown", fk);
+    // J switches the radio you can hear on or off, L turns to the next station (user, Dec 23: "hard to toggle and change station")
+    const rk = (e: KeyboardEvent) => { if (e.repeat || isTyping(e)) return; if (e.code === "KeyJ") radioKeyRef.current("power"); if (e.code === "KeyL") radioKeyRef.current("next"); };
+    window.addEventListener("keydown", rk);
     const k = (e: KeyboardEvent) => { if (e.code !== "KeyU" || e.repeat || isTyping(e)) return; const next = { ...settingsRef.current, muted: !settingsRef.current.muted }; changeSettings(next); flash(next.muted ? "SOUND OFF" : "SOUND ON"); };
     window.addEventListener("keydown", k);
-    return () => { window.removeEventListener("keydown", k); window.removeEventListener("keydown", fk); };
+    return () => { window.removeEventListener("keydown", k); window.removeEventListener("keydown", fk); window.removeEventListener("keydown", rk); };
   }, [changeSettings]);
   useEffect(() => { sfx.setMuted(simSettings.muted); if (simSettings.muted) music.stop(); }, [simSettings.muted]);
   // Music comes only from the radio device: it plays while the radio is on and you are near it.
@@ -1495,6 +1499,19 @@ function SalarymanSimWorld() {
   const radioOnRef = useRef(true);
   radioOnRef.current = radioOn;
   const radioOffAt = useRef(0);
+  const openRadioRef = useRef<(slot: string, on: boolean) => void>(() => {});
+  const radioKeyRef = useRef<(what: "power" | "next") => void>(() => {});
+  // offices are quiet (user, Dec 23): inside a held suite you hear only its own radio, which is off until switched on
+  const [officeMusic, setOfficeMusicState] = useState<Record<string, boolean>>(() => loadOfficeMusic());
+  const officeMusicRef = useRef(officeMusic); officeMusicRef.current = officeMusic;
+  const setOfficeMusic = useCallback((slot: string, on: boolean) => { const v = { ...officeMusicRef.current, [slot]: on }; officeMusicRef.current = v; saveOfficeMusic(v); setOfficeMusicState(v); }, []);
+  /** The held office a spot on this floor is in, if any. */
+  const officeAt = useCallback((x: number, y: number): string | null => {
+    const f = floorIdRef.current.replace(/^floor-/, "").slice(0, 2);
+    const l = leaseRef.current;
+    for (const id of [...(l ? [l.slotId] : []), ...othersHeld.keys()]) { if (id.slice(0, 2) !== f) continue; const q = suiteRect(id); if (q && insideRect(q, Math.round(x), Math.round(y))) return id; }
+    return null;
+  }, []);
   // The building strip shows who is really on this floor right now.
   const [people, setPeople] = useState<{ x: number; y: number; you: boolean }[]>([]);
   useEffect(() => {
@@ -1526,7 +1543,7 @@ function SalarymanSimWorld() {
     return CARRIED_DEVICE[item] ? DEVICES[CARRIED_DEVICE[item]] : null;
   };
   useEffect(() => {
-    if (!radioOn || simSettings.muted) { music.stop(); return; }
+    if (simSettings.muted || (!radioOn && !Object.values(officeMusic).some(Boolean))) { music.stop(); return; }
     sfx.unlock();
     void music.start().catch(() => undefined);
     const timer = window.setInterval(() => {
@@ -1537,23 +1554,28 @@ function SalarymanSimWorld() {
       const t = tuningRef.current;
       const dev = heldDevice();
       const fmt = t.kind === "album" ? t.format : null;
-      const sets = w ? [...w.props.values()].filter((p) => p.interaction === "radio" || /^radio|^crt-tv/.test(p.sprite)).map((p) => ({ x: p.x, y: p.y, d: DEVICES[p.sprite.startsWith("radio-stereo") ? "stereo" : p.sprite === "crt-tv" ? "tv" : "radio"] })) : [];
+      const rooms = officeRooms();
+      const ear = me ? { slot: officeAt(me.x, me.y), room: roomIndex(rooms, me.x, me.y) } : { slot: null, room: -1 };
+      const sets = w ? [...w.props.values()].filter((p) => p.interaction === "radio" || /^radio|^crt-tv/.test(p.sprite)).flatMap((p) => {
+        const slot = officeAt(p.x, p.y), set: SoundSet = { x: p.x, y: p.y, slot, room: slot ? roomIndex(rooms, p.x, p.y) : -1 };
+        const h = heard(set, ear, radioOnRef.current, officeMusicRef.current);
+        return h ? [{ ...h, p }] : [];
+      }).map(({ p, factor, muffle }) => ({ x: p.x, y: p.y, factor, muffle, d: DEVICES[p.sprite.startsWith("radio-stereo") ? "stereo" : p.sprite === "crt-tv" ? "tv" : "radio"] })) : [];
       const playable = sets.filter((s) => (fmt ? canPlay(s.d, fmt) : s.d.stations));
-      const mine = dev && me && (fmt ? canPlay(dev, fmt) : dev.stations) ? [{ x: me.x, y: me.y, d: dev }] : [];
+      const mine = dev && me && (fmt ? canPlay(dev, fmt) : dev.stations) ? [{ x: me.x, y: me.y, factor: 1, muffle: 0, d: dev }] : [];
       const all = [...mine, ...playable];
-      const sources = all.map((s) => ({ x: s.x, y: s.y, range: s.d.range }));
-      const best = me ? all.reduce<{ q: number; l: number }>((acc, s) => { const l = radioLoudness(floorId, me.x, me.y, [{ x: s.x, y: s.y, range: s.d.range }]); return l > acc.l ? { q: s.d.quality, l } : acc; }, { q: 0.5, l: 0 }) : { q: 0.5, l: 0 };
+      const best = me ? all.reduce<{ q: number; l: number; m: number }>((acc, s) => { const src = [{ x: s.x, y: s.y, range: s.d.range }]; const l = radioLoudness(floorId, me.x, me.y, src) * s.factor; return l > acc.l ? { q: s.d.quality, l, m: Math.max(s.muffle, radioMuffle(me.x, me.y, src)) } : acc; }, { q: 0.5, l: 0, m: 0.8 }) : { q: 0.5, l: 0, m: 0.8 };
       music.setQuality(best.q);
       // waiting has music (user, Dec 17: "wait time should have music"): the elevator ride, a stall break, the IV
       // drip and the clinic lock all play the station clearly, like elevator music
       // the score can only start after the first tap, so keep trying until it plays (user, Dec 17: "yet no music")
       if (!music.playing) void music.start().catch(() => undefined);
-      if (waitingRef.current && t.kind === "station") { music.setLevel(0.55); music.setMuffle(0); return; }
-      music.setLevel(me ? radioLoudness(floorId, me.x, me.y, sources) : 0);
-      if (me) music.setMuffle(radioMuffle(me.x, me.y, sources));
+      if (waitingRef.current && !ear.slot && radioOnRef.current && t.kind === "station") { music.setLevel(0.55); music.setMuffle(0); return; }
+      music.setLevel(best.l);
+      music.setMuffle(best.m);
     }, 250);
     return () => window.clearInterval(timer);
-  }, [radioOn, simSettings.muted, floorId]);
+  }, [radioOn, officeMusic, simSettings.muted, floorId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => music.stop(), []);
   useEffect(() => { music.setFloor(floorId); }, [floorId]);
   useEffect(() => {
@@ -1651,7 +1673,7 @@ function SalarymanSimWorld() {
         const idle = !(e.npcPath && e.npcPath.length) && !e.hostileTo && !(e.fightTicks ?? 0) && e.pose !== "sit" && e.pose !== "sleep";
         let h = 0; for (let i = 0; i < e.id.length; i++) h = (h * 31 + e.id.charCodeAt(i)) >>> 0;
         const likes = h % 10 < 6;
-        const near = idle && likes && playing.some((s) => Math.abs(s.x - e.x) + Math.abs(s.y - e.y) <= 7);
+        const near = idle && likes && !officeAt(e.x, e.y) && playing.some((s) => Math.abs(s.x - e.x) + Math.abs(s.y - e.y) <= 7);
         e.groove = near ? (["sway", "shuffle", "twist"] as const)[h % 3] : undefined;
         if (near && r() < 0.004 && Math.hypot(e.x - me.x, e.y - me.y) < 8) ambience.oneShot("hum", 0.6);
       }
@@ -2486,6 +2508,9 @@ function SalarymanSimWorld() {
             } else if (target?.interaction === "jobs") {
               setPanel({ type: "jobs", title: "CLASSIFIEDS" });
             } else if (target?.interaction === "radio") {
+              // an office's own radio: one press switches it on and opens the dial
+              const slot = officeAt(target.x, target.y);
+              if (slot) { openRadioRef.current(slot, true); return; }
               // people dancing nearby mind (user, Dec 17: "NPCs need more agency, they like music too")
               if (radioOnRef.current) {
                 const fan = [...current.entities.values()].find((e) => e.groove && Math.hypot(e.x - target.x, e.y - target.y) < 10);
@@ -2751,8 +2776,8 @@ function SalarymanSimWorld() {
             // radios on the radar (user, Dec 18: "radio hard to find"): every set within reach as ♪, your own always
             if (++radioScan.current % 40 === 0) {
               const found: RadarPoi[] = [];
-              for (const pr of current.props.values()) if (pr.interaction === "radio" && (pr.id.startsWith("built-") || Math.hypot(pr.x - playerEntity.x, pr.y - playerEntity.y) < 60)) found.push({ x: pr.x, y: pr.y, kind: "radio", mine: pr.id.startsWith("built-") });
-              const key = found.map((f) => `${f.x},${f.y}`).join(";");
+              for (const pr of current.props.values()) if (pr.interaction === "radio" && (pr.id.startsWith("built-") || Math.hypot(pr.x - playerEntity.x, pr.y - playerEntity.y) < 60)) { const slot = officeAt(pr.x, pr.y); found.push({ x: pr.x, y: pr.y, kind: "radio", mine: pr.id.startsWith("built-") && pr.sprite !== "crt-tv", on: slot ? !!officeMusicRef.current[slot] : radioOnRef.current }); }
+              const key = found.map((f) => `${f.x},${f.y},${f.on}`).join(";");
               if (key !== radioKey.current) { radioKey.current = key; setRadios(found); }
             }
           }
@@ -6405,12 +6430,30 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
     setHustleBusy(null); flash(`${a.business.toUpperCase()} · ${r.ok ? "REPORT IS IN" : "COULDN'T FINISH"}`);
   };
   // an employee's office is their company's suite (user, Dec 21: "employees, org members, can use it as well")
-  const companyOffice = (): string | null => { const org = employment?.orgId; if (!org) return null; for (const [slot, c] of companyHeld) if (c.orgId === org) return slot; return null; };
+  const companyOffice = (): string | null => {
+    const org = employment?.orgId;
+    for (const [slot, c] of companyHeld) if (c.orgId === org) return slot;
+    for (const [slot, c] of companyHeld) if (employments.some((e) => e.orgId === c.orgId)) return slot;
+    return null;
+  };
+  // [SIMPLE] every property you own or control, your main office first (user, Dec 23: "zoom into the main office and can
+  // alternate between all properties owned or controlled by"): your own suite, then the company's
+  const [viewSlot, setViewSlot] = useState<string | null>(null);
+  const properties = (): Array<{ slotId: string; name: string; own: boolean }> => {
+    let own: { slotId: string; name?: string } | null = lease && !lease.company ? lease : null;
+    if (!own) { try { own = (JSON.parse(localStorage.getItem("salaryman.suite.stash") ?? "null") as { lease?: Lease } | null)?.lease ?? null; } catch { own = null; } }
+    const out = own ? [{ slotId: own.slotId, name: own.name ?? "MY OFFICE", own: true }] : [];
+    for (const [slot, c] of [...companyHeld].sort(([a], [b]) => a.localeCompare(b))) {
+      const org = employments.find((e) => e.orgId === c.orgId);
+      if (org && !out.some((p) => p.slotId === slot)) out.push({ slotId: slot, name: othersHeld.get(slot)?.name ?? org.orgName, own: false });
+    }
+    return out;
+  };
   // owner, staff or guest: how other players see you in the phone view (user, Dec 21: owner a star, staff shapes, guests special characters)
   const myRole: "owner" | "staff" | "guest" = lease || /OWNER/i.test(employment?.title ?? "") ? "owner" : employment ? "staff" : "guest";
   const myRoleRef = useRef(myRole); myRoleRef.current = myRole;
   // [SIMPLE] the HUD map is just the office (user, Dec 21): your suite (or your company's) on its floor, nothing else
-  const officeMap = (): Rect | null => { if (!SIMPLE_VIEW) return null; const sid = lease?.slotId ?? companyOffice(); const sl = sid ? slotById(sid) : undefined; return sid && sl && sl.floorId === floorId ? suiteRect(sid) : null; };
+  const officeMap = (): Rect | null => { if (!SIMPLE_VIEW) return null; const sid = viewSlot ?? lease?.slotId ?? companyOffice(); const sl = sid ? slotById(sid) : undefined; return sid && sl && sl.floorId === floorId ? suiteRect(sid) : null; };
   // [SIMPLE] the phone is locked to the office (user, Dec 21: "the mobile version should be locked to the office; the rest
   // of the world continues live but there is no use for the whole world to be accessible; focus on details in the office").
   // With an office (your suite or your company's) you stay inside it; a guest with none stays in the lobby.
@@ -6440,7 +6483,8 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
     void pushSave().finally(() => { window.setTimeout(() => { skipSaveRef.current = true; window.location.assign("/"); }, 1600); });
   };
   const officeSlotRef = useRef<string | null>(null);
-  officeSlotRef.current = lease?.slotId ?? companyOffice();
+  officeSlotRef.current = viewSlot ?? lease?.slotId ?? companyOffice();
+  const lastOfficeRef = useRef<string | null>(null);
   const lockNoteRef = useRef(0);
   // the phone follows the avatar: away from the office, you arrive back in one minute (user, Dec 22)
   const commuteRef = useRef<number | null>(null);
@@ -6460,6 +6504,8 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
         if (floorIdRef.current !== "01") { setFloorId("01"); note("ON THE PHONE YOU STAY IN THE LOBBY · THE WHOLE TOWER IS ON THE DESKTOP"); }
         return;
       }
+      // changed office: you are not walking out of this one, you are moving to it
+      if (lastOfficeRef.current !== sid) { lastOfficeRef.current = sid; lastInRef.current = false; }
       const d = doorOf(sid);
       const clamp = (x: number, y: number) => ({ x: Math.min(r.x1, Math.max(r.x0, Math.round(x))), y: Math.min(r.y1, Math.max(r.y0, Math.round(y))) });
       const inside = (() => {
@@ -6772,6 +6818,46 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
     await refreshSuites(); setSuitesTick((n) => n + 1);
   };
   startPlanRef.current = startPlan;
+  // [SIMPLE] step to the next property: you land in it at once, framed on the whole office
+  const goProperty = (step: 1 | -1) => {
+    const all = properties(); if (all.length < 2) return;
+    const i = Math.max(0, all.findIndex((p) => p.slotId === officeSlotRef.current)), to = all[(i + step + all.length) % all.length];
+    commuteGraceRef.current = Date.now() + 8000; commuteRef.current = null; setCommuteUntil(null); setCommuteFrom("");
+    pathRef.current = []; setZoom(0.75);
+    if (to.own) { setViewSlot(null); if (lease?.slotId !== to.slotId) backToOwn(); }
+    else if (companyHeld.get(to.slotId)?.canRun) { setViewSlot(null); workFromCompany(to.slotId); }
+    else setViewSlot(to.slotId);
+    sfx.click(); flash(`${to.name.toUpperCase()} · SUITE ${to.slotId}`);
+  };
+  // the office radio: where it is, opening its dial, and the two keys
+  const radioIn = (slot: string): { x: number; y: number } | null => {
+    const q = suiteRect(slot), ps = q ? [...(worldRef.current?.props.values() ?? [])].filter((p) => /^radio/.test(p.sprite) && p.interaction === "radio" && insideRect(q, p.x, p.y)) : [];
+    const p = ps.find((x) => x.sprite === "radio") ?? ps[0];
+    return p ? { x: p.x, y: p.y } : null;
+  };
+  openRadioRef.current = (slot, on) => { if (on && !officeMusicRef.current[slot]) setOfficeMusic(slot, true); sfx.click(); panelRef.current = { type: "radio", title: "OFFICE RADIO", slot }; setPanel(panelRef.current); };
+  radioKeyRef.current = (what) => {
+    const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return;
+    const slot = officeAt(me.x, me.y);
+    if (slot && !radioIn(slot)) { flash("NO RADIO IN THIS OFFICE"); return; }
+    if (!slot && !/^\d/.test(floorId)) { flash("NO RADIO DOWN HERE"); return; }
+    const on = slot ? !!officeMusicRef.current[slot] : radioOnRef.current;
+    const set = (v: boolean) => { if (slot) setOfficeMusic(slot, v); else { radioOffAt.current = 0; setRadioOn(v); } };
+    sfx.click();
+    if (what === "power") { set(!on); flash(on ? "RADIO OFF" : `RADIO ON · ${tuningLabel(tuningRef.current)}`); return; }
+    const t = dial(tuningRef.current, 1); set(true); setTuning(t); flash(`♪ ${tuningLabel(t)}`);
+  };
+  // an office built before Dec 23 gets its one radio in the owner's room (moved there, or put there free), once per layout
+  useEffect(() => {
+    if (!lease || planJob || !built.some((p) => /^desk/.test(p.type)) || (lease.company && !companyHeld.get(lease.slotId)?.canRun)) return;
+    const KEY = "salaryman.office.radioSet";
+    let done: string[] = []; try { done = JSON.parse(localStorage.getItem(KEY) ?? "[]") as string[]; } catch { done = []; }
+    const mark = `${lease.slotId}|${planOrder?.slotId === lease.slotId ? planOrder.at : 0}`;
+    if (done.includes(mark)) return;
+    const r = settleRadio(lease.slotId, built, () => `built-${nextBuiltId(built)}`);
+    if (r.changed) applyBuilt(r.built, r.toB1.length ? r.toB1.reduce((w, t) => shipIn(w, t), warehouseRef.current) : undefined);
+    try { localStorage.setItem(KEY, JSON.stringify([...done.filter((d) => !d.startsWith(`${lease.slotId}|`)), mark])); } catch { /* private */ }
+  }, [lease?.slotId, built, planJob, planOrder]); // eslint-disable-line react-hooks/exhaustive-deps
   // gear from the B1 warehouse into the plan's gear spots (user, Dec 18: "buy it at the store, it goes to the warehouse,
   // and when I come back to the office I can have it placed"); terminals go onto bare desks
   const placeGear = useCallback((chosen?: Array<{ type: string; x: number; y: number }>) => {
@@ -7174,6 +7260,11 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
   const handleTapToWalk = useCallback((destination: LobbyPoint) => {
     const c = customizeRef.current;
     if (c?.tool) { if (c.tool === "remove") removeAt(destination.x, destination.y); else placeAt(c.tool, destination.x, destination.y); return; }
+    // [SIMPLE] tap the radio on the phone, from anywhere in the office: the dial opens
+    if (SIMPLE_VIEW && !panelRef.current) {
+      const slot = officeAt(destination.x, destination.y);
+      if (slot && slot === officeSlotRef.current && [...(worldRef.current?.props.values() ?? [])].some((q) => /^radio/.test(q.sprite) && Math.abs(q.x - destination.x) <= 1.5 && Math.abs(q.y - destination.y) <= 1.5)) { openRadioRef.current(slot, false); return; }
+    }
     // tap a person (one-hand play): walk over and talk, like T
     const w = worldRef.current; const me = w?.entities.get(PLAYER_ID);
     if (w && me && !panelRef.current) {
@@ -7237,6 +7328,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
         <SceneRenderer
           myRole={myRole}
           only={officeMap()}
+          radioTag={SIMPLE_VIEW && officeSlotRef.current ? (() => { const at = radioIn(officeSlotRef.current!); return at ? { ...at, on: !!officeMusic[officeSlotRef.current!] } : null; })() : null}
           hold={!!hearing}
           cinema={SIMPLE_VIEW ? null : (() => {
             // [FULL] film camera: same point of view always; a fight or a conversation only eases in a little and centers on you both
@@ -7319,6 +7411,8 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
       )}
       <LobbyHud
         phonePlan={access.plan}
+        property={SIMPLE_VIEW ? (() => { const all = properties(); const i = all.findIndex((p) => p.slotId === officeSlotRef.current); return all.length > 1 ? { name: all[Math.max(0, i)].name, slotId: all[Math.max(0, i)].slotId, at: Math.max(0, i) + 1, of: all.length } : undefined; })() : undefined}
+        onProperty={goProperty}
         onPlaceCall={placeCall}
         towerMap={towerMap}
         onToggleMap={() => setTowerMap((v) => !v)}
@@ -7363,11 +7457,12 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
         onPlace={placeFacing}
         businesses={[...new Set(employments.map((e) => e.orgName).filter(Boolean))]}
         onRemove={removeFacing}
-        radioOn={radioOn}
-        onToggleRadio={() => setRadioOn((v) => !v)}
+        radioOn={panel?.type === "radio" && panel.slot ? !!officeMusic[panel.slot] : radioOn}
+        onToggleRadio={() => { const sl = panel?.type === "radio" ? panel.slot : undefined; sfx.click(); if (sl) setOfficeMusic(sl, !officeMusicRef.current[sl]); else setRadioOn((v) => !v); }}
+        onFindRadio={panel?.type === "radio" && panel.slot ? () => { const at = radioIn(panel.slot!); if (!at) return; setPanel(null); panelRef.current = null; setWaypoint({ floorId, x: at.x, y: at.y, shop: "RADIO" }); flash("WAYPOINT · THE RADIO"); } : undefined}
         tuning={tuning} tuningStartedAt={tuningStartRef.current}
         ownedMedia={[...bag, pocketItems.primary ?? "", pocketItems.secondary ?? ""].map(mediaOf).filter((m): m is NonNullable<ReturnType<typeof mediaOf>> => !!m).filter((m, i, a) => a.findIndex((x) => x.album.id === m.album.id && x.format === m.format) === i)}
-        onTune={(t) => { setRadioOn(true); setTuning(t); sfx.click(); }}
+        onTune={(t) => { const sl = panel?.type === "radio" ? panel.slot : undefined; if (sl) setOfficeMusic(sl, true); else setRadioOn(true); setTuning(t); sfx.click(); }}
         orgName={employment?.orgName}
         jobTitle={employment?.title}
         timeLabel={clock}
@@ -7709,7 +7804,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
       {contactOpen && <ContactPanel bills={bills} mySuite={lease?.slotId} price={atCost} onBill={onBill} ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
       {lift && (() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); const st = statsRef.current; const clean = 1 - Math.max(0.05, noticeOdds(st.stealth ?? 0, st.hands ?? 0) - (lift.distracted ? 0.2 : 0)); const wit = w && me ? [...w.entities.values()].filter((e) => e.id !== lift.id && e.id !== PLAYER_ID && (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) <= WITNESS_SIGHT).length : 0; return <LiftPanel name={lift.name} cleanPct={Math.round(clean * 100)} witnesses={wit} distracted={lift.distracted} log={lift.log} onMove={liftMove} />; })()}
       {battle && (() => { const w = worldRef.current, foe = w?.entities.get(battle.foeId); const item = heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary; return foe ? <TurnBattle foe={foe.displayName ?? "SOMEONE"} foeHp={foe.dead ? 0 : hpOf(foe)} foeMax={HP_BY_ROLE[foe.npcRole ?? "visitor"] ?? 10} foeWind={foe.wind ?? 0} you={stamina / QUARTERS_PER_HEART} youMax={maxRef.current / QUARTERS_PER_HEART} log={battle.log} theirTurn={battle.theirTurn} talkPct={Math.round(Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0)) * 100)} runPct={Math.round(runOdds(statsRef.current.energy ?? 0, stamina / QUARTERS_PER_HEART, foe) * 100)} item={item ?? null} onMove={battleMove} /> : null; })()}
-      {menuOpen && <SimMenu key={menuView ?? "main"} onQuests={() => { toggleMenu(false); setQuestsOpen(true); }} questNote={questLog.run ? "ON ONE" : party && party.members.length > 1 ? `PARTY OF ${party.members.length}` : undefined} onCourt={() => { toggleMenu(false); setCourtOpen(true); }} courtNote={court.open ? "CASE OPEN" : court.claim ? "YOU CAN SUE" : undefined} initialView={menuView} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : bills.length ? `${bills.length} BILL${bills.length > 1 ? "S" : ""}` : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
+      {menuOpen && <SimMenu key={menuView ?? "main"} onRadio={officeSlotRef.current && officeSlotRef.current.slice(0, 2) === floorId && radioIn(officeSlotRef.current) ? () => { toggleMenu(false); openRadioRef.current(officeSlotRef.current!, false); } : undefined} radioNote={officeSlotRef.current && officeMusic[officeSlotRef.current] ? "ON" : "OFF"} onQuests={() => { toggleMenu(false); setQuestsOpen(true); }} questNote={questLog.run ? "ON ONE" : party && party.members.length > 1 ? `PARTY OF ${party.members.length}` : undefined} onCourt={() => { toggleMenu(false); setCourtOpen(true); }} courtNote={court.open ? "CASE OPEN" : court.claim ? "YOU CAN SUE" : undefined} initialView={menuView} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : bills.length ? `${bills.length} BILL${bills.length > 1 ? "S" : ""}` : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
         onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat + safeTotal - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat + safeTotal - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}

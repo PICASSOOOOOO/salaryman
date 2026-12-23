@@ -59,6 +59,8 @@ export type LobbyCanvasProps = {
   myRole?: "owner" | "staff" | "guest";
   /** [SIMPLE] draw nothing but this: the phone is the office, not the building. */
   only?: { x0: number; y0: number; x1: number; y1: number } | null;
+  /** [SIMPLE] the office radio, named on the map so it is easy to find. */
+  radioTag?: { x: number; y: number; on: boolean } | null;
   floorWidth: number;
   floorHeight: number;
   floorRows: readonly string[];

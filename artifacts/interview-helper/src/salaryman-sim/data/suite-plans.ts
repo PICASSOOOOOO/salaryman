@@ -8,6 +8,7 @@
  * Suite templates (user: "settings can be copied and sent to other suites"): a template keeps a suite's plan, business
  * and logo so it can be put on another suite you hold. Both are private and live only in the suite's settings.
  */
+import { withRadio } from "./office-radio";
 import { propHalfWidth } from "../engine/world";
 import { catalogItem, type PieceType, type Rect } from "./build";
 import { PLATE, unitGeom } from "./tower-floors";
@@ -119,7 +120,7 @@ const planCache = new Map<string, PlannedPiece[]>();
 export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {}): PlannedPiece[] {
   const k = `${slotId}|${planId}|${opts.staff ?? ""}|${opts.parking ? 1 : 0}`;
   let v = planCache.get(k);
-  if (!v) { v = clearTheWay(slotId, drawPlan(slotId, planId, opts)); if (planCache.size > 200) planCache.clear(); planCache.set(k, v); }
+  if (!v) { v = withRadio(slotId, clearTheWay(slotId, drawPlan(slotId, planId, opts))); if (planCache.size > 200) planCache.clear(); planCache.set(k, v); }
   return v.map((p) => ({ ...p }));
 }
 function drawPlan(slotId: string, planId: PlanId, opts: PlanOptions): PlannedPiece[] {
@@ -158,7 +159,7 @@ function drawPlan(slotId: string, planId: PlanId, opts: PlanOptions): PlannedPie
     put("plant", 0, D - 1); put("plant", U - 1, D - 1); put("cooler", aisle + 2 * side, D - 1); put("lamp", far, 0);
   } else if (planId === "reception") {
     const wallV = Math.max(4, D - Math.max(4, Math.floor(D * 0.4)));
-    if (D >= 7) for (let u = 0; u < U; u++) put(u === aisle ? "door" : "wall", u, wallV);
+    if (D >= 7) for (let u = 0; u < U; u++) put(u === aisle ? "door" : "wall", u, wallV, "u", u === aisle ? ROOM_PLATE.exec : undefined);
     // the front: a reception desk beside the aisle, the waiting sofa against the far side
     put("desk", aisle + 2 * side, 2); put("chair", aisle + 2 * side, 3);
     put("sofa", far, 2); put("table", far - side, 2); put("plant", far, 0); put("plant", aisle - 2 * side, 0);
@@ -178,7 +179,7 @@ function drawPlan(slotId: string, planId: PlanId, opts: PlanOptions): PlannedPie
     put("cooler", 0, D - 1); put("plant", U - 1, 0); put("plant", 0, 0);
   } else if (planId === "executive") {
     const wallV = Math.max(4, Math.floor(D * 0.45));
-    if (D >= 8) for (let u = 0; u < U; u++) put(u === aisle ? "door" : "wall", u, wallV);
+    if (D >= 8) for (let u = 0; u < U; u++) put(u === aisle ? "door" : "wall", u, wallV, "u", u === aisle ? ROOM_PLATE.exec : undefined);
     put("desk", aisle + 2 * side, 2); put("chair", aisle + 2 * side, 3);
     put("sofa", far, 1); put("sofa", far, 3); put("table", far - side, 2); put("plant", far, 0);
     const b = D >= 8 ? wallV + 2 : D - 3;
@@ -241,7 +242,8 @@ const ROOMED: Partial<Record<PlanId, RoomKind[]>> = {
   reception: ["exec", "bullpen", "break", "conference"],
   executive: ["exec", "conference", "bullpen", "bar", "office"],
   team: ["bullpen", "conference", "bullpen", "break", "game"],
-  hq: ["bullpen", "conference", "break", "bullpen", "game", "bar", "exec"],
+  // your office comes second so the smaller suites, which only fit the first few rooms, always have it
+  hq: ["bullpen", "exec", "conference", "break", "bullpen", "game", "bar"],
 };
 type Put = (type: PieceType, u: number, v: number, along?: "u" | "v", plate?: string) => void;
 /** door plates (user, Dec 18: "how do I know which one is the executive office") */
@@ -361,22 +363,22 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
     P("chair", a0 - 1, b); P("chair", a0 + len, b);
     P("plant", 0, back); P("lamp", A - 1, back);
   } else if (kind === "lounge") {
-    P("sofa", mid - 1, back); P("sofa", mid + 1, back); P("table", mid, back - 1); P("tv", mid, 1); P("plant", 0, back); P("radio", A - 1, back);
+    P("sofa", mid - 1, back); P("sofa", mid + 1, back); P("table", mid, back - 1); P("tv", mid, 1); P("plant", 0, back);
   } else if (kind === "break") {
     // a break room: a table with chairs round it, a cooler, a VEND KING, a TV, a plant
     const b = Math.max(2, Math.floor(B / 2));
     for (let a = mid - 1; a <= mid + 1; a++) { P("table", a, b); P("chair", a, b - 1); P("chair", a, b + 1); }
     P("cooler", 0, back); P("vending", A - 1, back); P("tv", mid, back); P("plant", 0, 0);
   } else if (kind === "game") {
-    // a game room: a pool table in the middle, arcade cabinets along the back, a sofa and a radio
+    // a game room: a pool table in the middle, arcade cabinets along the back, and a sofa
     const b = Math.max(2, Math.floor(B / 2));
     P("pooltable", mid, b); P("pooltable", mid + 1, b);
     for (let a = 1; a < A - 1; a += 2) P("arcade", a, back);
-    P("sofa", 0, 1); P("radio", A - 1, 1);
+    P("sofa", 0, 1);
   } else if (kind === "bar") {
-    // a bar: the counter along the back with stools in front, a stereo, a sofa and a low table
+    // a bar: the counter along the back with stools in front, a lamp, a sofa and a low table
     for (let a = 1; a < A - 1; a++) { P("bar", a, back - 1); if (a % 2 === 1) P("stool", a, back - 2); }
-    P("stereo", A - 1, back); P("sofa", 0, 1); P("table", 1, 1); P("plant", A - 1, 0);
+    P("lamp", A - 1, back); P("sofa", 0, 1); P("table", 1, 1); P("plant", A - 1, 0);
   } else {
     for (let b = 1; b < B - 1; b += 2) for (let a = 1; a < A - 1; a += 3) { P("desk", a, b); P("chair", a, b + 1); if (staffLeft() > 0) take(); }
     // every bullpen gets a copy machine in its back corner (the office's paperwork happens here)
@@ -401,7 +403,7 @@ export function planQuote(slotId: string, planId: PlanId, warehouse: Partial<Rec
   let goods = 0;
   for (const p of pieces) {
     // chairs, the cash machine and the VEND KING come with every layout (user, Dec 18)
-    if (p.type === "chair" || p.type === "atm" || p.type === "vending" || p.type === "payphone") continue;
+    if (p.type === "chair" || p.type === "atm" || p.type === "vending" || p.type === "payphone" || p.type === "radio") continue;
     if ((left[p.type] ?? 0) > 0) left[p.type] = (left[p.type] ?? 0) - 1;
     else goods += catalogItem(p.type)?.priceFiat ?? 0;
   }
@@ -422,7 +424,7 @@ export function upgradeQuote(slotId: string, planId: PlanId, built: ReadonlyArra
   const add: PlannedPiece[] = [];
   const used = new Set<number>();
   for (const p of want) {
-    const i = built.findIndex((b, k) => !used.has(k) && b.x === p.x && b.y === p.y && sameSpot(p, b));
+    const i = built.findIndex((b, k) => !used.has(k) && ((b.x === p.x && b.y === p.y && sameSpot(p, b)) || (p.type === "radio" && b.type === "radio" && !want.some((w) => w !== p && w.x === b.x && w.y === b.y))));
     if (i >= 0) { used.add(i); keep.push({ built: built[i], plan: p }); } else add.push(p);
   }
   const needed = new Set(add.map((p) => `${p.x},${p.y}`));
@@ -433,7 +435,7 @@ export function upgradeQuote(slotId: string, planId: PlanId, built: ReadonlyArra
   const left = { ...wh };
   let goods = 0;
   for (const p of add) {
-    if (p.type === "chair" || p.type === "atm" || p.type === "vending" || p.type === "payphone") continue;
+    if (p.type === "chair" || p.type === "atm" || p.type === "vending" || p.type === "payphone" || p.type === "radio") continue;
     if ((left[p.type] ?? 0) > 0) left[p.type] = (left[p.type] ?? 0) - 1;
     else goods += catalogItem(p.type)?.priceFiat ?? 0;
   }

@@ -92,11 +92,11 @@ function personGlyph(kind = "", id = ""): [string, string] {
 /** Letter size: by the zoom alone, or with just an office on screen, as big as fits it (the zoom still works on top). */
 const PHONE_ZOOM = 0.75;
 /** Room kept for the status bar above and the controls below. */
-const TOP = 84, BOTTOM = 150;
+const TOP = 98, BOTTOM = 150;
 function cellOf(p: LobbyCanvasProps, w: number, h: number): number {
   if (!p.only) return Math.max(6, Math.round(11 * p.zoom));
   const W = p.only.x1 - p.only.x0 + 3, H = p.only.y1 - p.only.y0 + 3;
-  const fit = Math.min(20, Math.max(8, Math.min(w / W, (h - TOP - BOTTOM) / (H * 1.35))));
+  const fit = Math.min(34, Math.max(11, Math.min(w / W, (h - TOP - BOTTOM) / (H * 1.35))));
   return Math.max(6, Math.round(fit * (p.zoom / PHONE_ZOOM)));
 }
 /** Where the view centers: on you, but an office that fits on the screen stands still in the middle, clear of the controls. */
@@ -220,6 +220,18 @@ export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ari
       if (p.labelAt) {
         const sx = ox + (p.labelAt.x + 0.5) * cw, sy = oy + (p.labelAt.y - 0.6) * ch;
         ctx.fillStyle = "#ffd166"; ctx.fillText(`▾ ${p.labelAt.text}`, sx, sy);
+      }
+      // the office radio is named on the map (user, Dec 23: "obvious on the map so the user can find it"): a ringed ♪, waves while it plays
+      if (p.radioTag) {
+        const sx = ox + (p.radioTag.x + 0.5) * cw, sy = oy + (p.radioTag.y + 0.5) * ch, R = Math.max(13, cw * 0.8), on = p.radioTag.on;
+        ctx.fillStyle = on ? "#ff7ad9" : "#05060c"; ctx.strokeStyle = "#ff7ad9"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(sx, sy, R, 0, 7); ctx.fill(); ctx.stroke();
+        if (on) for (const k of [0, 0.5]) { const f = (t / 1600 + k) % 1; ctx.globalAlpha = (1 - f) * 0.7; ctx.beginPath(); ctx.arc(sx, sy, R + f * R * 1.3, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+        ctx.font = `bold ${Math.round(R * 1.25)}px monospace`; ctx.fillStyle = on ? "#05060c" : "#ff7ad9"; ctx.fillText("♪", sx, sy + 1);
+        ctx.font = "bold 11px monospace";
+        const label = on ? "RADIO · ON" : "RADIO", tw = ctx.measureText(label).width / 2 + 4;
+        const lx = Math.max(tw + 4, Math.min(w - tw - 4, sx)), ly = sy - R - 9;
+        ctx.fillStyle = "#05060c"; ctx.fillRect(lx - tw, ly - 7, tw * 2, 14); ctx.fillStyle = "#ff7ad9"; ctx.fillText(label, lx, ly);
       }
       if (p.waypoint) {
         let sx = ox + (p.waypoint.x + 0.5) * cw, sy = oy + (p.waypoint.y + 0.5) * ch;

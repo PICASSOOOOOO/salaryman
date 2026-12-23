@@ -4,6 +4,7 @@
  * from each side of the door, bounded by walls, doors and the suite's own edges; the smaller side is the room.
  */
 import { suiteRect, type Piece } from "./build";
+import { suiteFrame } from "./suite-plans";
 
 export type Rect = { x0: number; y0: number; x1: number; y1: number };
 const BARRIER = new Set(["wall", "wallv", "door", "doorv"]);
@@ -15,7 +16,8 @@ export function roomBehind(slotId: string, pieces: ReadonlyArray<Pick<Piece, "ty
   if (!r) return null;
   const blocked = new Set(pieces.filter((p) => BARRIER.has(p.type)).map((p) => `${p.x},${p.y}`));
   const area = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1);
-  const fill = (sx: number, sy: number): Rect | null => {
+  const f = suiteFrame(slotId), mat = f ? f.at(f.aisle, 0) : null;
+  const fill = (sx: number, sy: number, any = false): Rect | null => {
     if (sx < r.x0 || sx > r.x1 || sy < r.y0 || sy > r.y1 || blocked.has(`${sx},${sy}`)) return null;
     const seen = new Set([`${sx},${sy}`]);
     const q = [[sx, sy]];
@@ -23,7 +25,7 @@ export function roomBehind(slotId: string, pieces: ReadonlyArray<Pick<Piece, "ty
     while (q.length) {
       const [x, y] = q.pop()!;
       box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y);
-      if (seen.size > area / 2) return null; // leaked into the rest of the suite: not a room
+      if ((mat && x === mat.x && y === mat.y) || (!any && seen.size > area / 2)) return null; // leaked into the rest of the suite: not a room
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
         if (nx < r.x0 || nx > r.x1 || ny < r.y0 || ny > r.y1 || seen.has(k) || blocked.has(k)) continue;
@@ -34,6 +36,8 @@ export function roomBehind(slotId: string, pieces: ReadonlyArray<Pick<Piece, "ty
   };
   const sides: Array<[number, number]> = door.type === "doorv" ? [[door.x - 1, door.y], [door.x + 1, door.y]] : [[door.x, door.y - 1], [door.x, door.y + 1]];
   const rooms = sides.map(([x, y]) => fill(x, y)).filter((b): b is Rect => !!b);
+  // a small suite's one back office can be more than half of it: then it is the side without the front door
+  if (!rooms.length) rooms.push(...sides.map(([x, y]) => fill(x, y, true)).filter((b): b is Rect => !!b));
   if (!rooms.length) return null;
   return rooms.sort((a, b) => (a.x1 - a.x0 + 1) * (a.y1 - a.y0 + 1) - (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1))[0];
 }

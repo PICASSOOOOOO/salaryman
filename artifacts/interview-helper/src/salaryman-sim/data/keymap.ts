@@ -29,6 +29,8 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "strafe", label: "STRAFE (HOLD)", code: "KeyZ" },
   { id: "knock", label: "KNOCK", code: "KeyK" },
   { id: "fog", label: "PRIVACY FOG (IN AN OFFICE)", code: "KeyO" },
+  { id: "radio", label: "RADIO ON / OFF", code: "KeyJ" },
+  { id: "station", label: "NEXT RADIO STATION", code: "KeyL" },
   { id: "strike", label: "STRIKE", code: "KeyG" },
   { id: "guard", label: "GUARD (HOLD)", code: "KeyB" },
   { id: "dodge", label: "DODGE / ROLL", code: "KeyV" },

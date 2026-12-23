@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useDevice } from "./device";
 
-export type RadarPoi = { x: number; y: number; kind: "elevator" | "stairs" | "entrance" | "shop" | "service" | "office" | "vacant" | "machine" | "waypoint" | "bed" | "clinic" | "hostel" | "restroom" | "water" | "suite" | "radio" | "scooter"; label?: string; mine?: boolean };
+export type RadarPoi = { x: number; y: number; kind: "elevator" | "stairs" | "entrance" | "shop" | "service" | "office" | "vacant" | "machine" | "waypoint" | "bed" | "clinic" | "hostel" | "restroom" | "water" | "suite" | "radio" | "scooter"; label?: string; mine?: boolean; /** a radio that is playing */ on?: boolean };
 export type RadarPerson = { x: number; y: number; hostile?: boolean; role?: string };
 
 const COLOR: Record<RadarPoi["kind"], string> = {
@@ -81,8 +81,9 @@ export function Radar({ rows, heading = 0, px, py, pois, people, expanded, onTog
                   const glyph = p.kind === "scooter" ? "V" : p.kind === "radio" ? "♪" : p.kind === "suite" ? "★" : p.kind === "bed" ? "B" : p.kind === "clinic" ? "+" : p.kind === "hostel" ? "H" : p.kind === "restroom" ? "WC" : "~";
                   return (
                     <g key={i} transform={`rotate(${turn} ${wx} ${wy})`}>
-                      <circle cx={wx} cy={wy} r={p.kind === "water" ? 3.2 : 6} fill="#000" stroke={c} strokeWidth="1.4" />
-                      {p.kind !== "water" && <text x={wx} y={wy + 2.8} textAnchor="middle" fontSize={glyph.length > 1 ? 5.5 : 8} fill={c} fontFamily="ui-monospace, monospace" fontWeight="bold">{glyph}</text>}
+                      {p.kind === "radio" && p.mine && p.on && <circle cx={wx} cy={wy} r="9" fill="none" stroke={c} strokeWidth="1.2"><animate attributeName="r" values="9;15" dur="1.4s" repeatCount="indefinite" /><animate attributeName="opacity" values="0.9;0" dur="1.4s" repeatCount="indefinite" /></circle>}
+                      <circle cx={wx} cy={wy} r={p.kind === "water" ? 3.2 : p.kind === "radio" && p.mine ? 9 : 6} fill={p.kind === "radio" && p.mine && p.on ? c : "#000"} stroke={c} strokeWidth="1.4" />
+                      {p.kind !== "water" && <text x={wx} y={wy + (p.kind === "radio" && p.mine ? 4.4 : 2.8)} textAnchor="middle" fontSize={glyph.length > 1 ? 5.5 : p.kind === "radio" && p.mine ? 13 : 8} fill={p.kind === "radio" && p.mine && p.on ? "#000" : c} fontFamily="ui-monospace, monospace" fontWeight="bold">{glyph}</text>}
                     </g>
                   );
                 }
