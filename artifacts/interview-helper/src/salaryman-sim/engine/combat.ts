@@ -1,5 +1,6 @@
 import type { Entity, World } from "./types";
 import { isWorldWalkable } from "./world";
+import { besideFoe } from "./nav";
 
 /**
  * Melee first, weapons next. Everything is in quarter hearts, like stamina.
@@ -142,11 +143,18 @@ function fleeFrom(world: World, t: Entity, a: Entity) {
  */
 /** [SIMPLE] Turn-based fights: while on, people fighting the player wait for their turn instead of swinging live. */
 export const TURN_BASED = { on: false };
+/** The breath between one attacker's swing and the next one's, so a crowd can be answered. */
+const CROWD_BEAT = 50;
+
 export function combatTick(world: World, playerId: string, playerGuard: boolean): Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean }> {
+  // a crowd takes turns: one swing at a time on the same person, so each can be read, blocked or dodged
+  const swinging = new Set<string>();
+  for (const e of world.entities.values()) if ((e.windupTicks ?? 0) > 0 && e.hostileTo && !(e.downTicks ?? 0)) swinging.add(e.hostileTo);
   const blows: Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean }> = [];
   const player = world.entities.get(playerId);
   if (player) player.guardTicks = playerGuard ? 2 : 0;
   for (const e of world.entities.values()) {
+    if ((e.crowdTicks ?? 0) > 0) e.crowdTicks! -= 1;
     if ((e.attackCooldown ?? 0) > 0) e.attackCooldown! -= 1;
     if ((e.hurtTicks ?? 0) > 0) e.hurtTicks! -= 1;
     if ((e.dodgeTicks ?? 0) > 0) e.dodgeTicks! -= 1;
@@ -174,6 +182,7 @@ export function combatTick(world: World, playerId: string, playerGuard: boolean)
         e.punchTicks = 36;
         if (e.windupTicks === 0 && (e.staggerTicks ?? 0) === 0) {
           // every swing spends their breath too; a spent fighter hits softer and slower
+          foe.crowdTicks = CROWD_BEAT;
           const spent = e.wind ?? 0;
           const r = strike(world, e, weapon, Math.max(0, (e.npcRole === "security" || e.id === "yakuza-bodyguard" ? 6 : 3) * (1 - spent * 0.6)), 0, (t) => t.id === e.hostileTo);
           e.wind = Math.min(1, spent + (e.npcRole === "security" ? 0.09 : 0.13));
@@ -183,11 +192,13 @@ export function combatTick(world: World, playerId: string, playerGuard: boolean)
       } else if ((e.wind ?? 0) >= 1) {
         // out of breath: they back off a step and pant before they can go again
         e.pauseTicks = 150; e.wind = 0.75; e.breatherTicks = 150;
-      } else if ((e.attackCooldown ?? 0) === 0 && (e.staggerTicks ?? 0) === 0 && Math.random() < 0.04 * (1 - (e.wind ?? 0) * 0.6)) {
+      } else if ((e.attackCooldown ?? 0) === 0 && (e.staggerTicks ?? 0) === 0 && !swinging.has(e.hostileTo) && !(foe.crowdTicks ?? 0) && Math.random() < 0.04 * (1 - (e.wind ?? 0) * 0.6)) {
+        swinging.add(e.hostileTo);
         e.windupTicks = WINDUP_TICKS + Math.round((e.wind ?? 0) * 14);
       }
     } else if ((world.tick % 30) === 0) {
-      e.npcWaypoints = [{ x: foe.x, y: foe.y }]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 0;
+      const by = besideFoe(world, e, foe);
+      if (by) { e.npcWaypoints = [by.at]; e.npcWaypointIndex = 0; e.npcPath = by.path; e.pauseTicks = 0; }
     }
   }
   return blows;

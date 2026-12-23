@@ -20,20 +20,20 @@ export type Quest = { id: string; name: string; pay: number; xp: number; giver: 
 const room = (f: LowerBasement, name: string, dx = 0, dy = 0): Place => { const r = basementRooms(f).find((q) => q.name === name)!; return { x: Math.floor((r.x0 + r.x1) / 2) + dx, y: Math.floor((r.y0 + r.y1) / 2) + dy, name }; };
 const bank = unitGeom(6, PLATE.lobbyEdges);
 const gate: Place = { x: Math.floor((DOCK_GATE.x0 + DOCK_GATE.x1) / 2), y: DOCK_GATE.y - 5, name: "THE DOCK GATE" };
-const GUARD = { name: "A Vault Guard", hp: 20 }, LOOTER = { name: "A Looter", hp: 14 }, JAILER = { name: "A Jailer", hp: 18 };
+const GUARD = { name: "A Vault Guard", hp: 14 }, LOOTER = { name: "A Looter", hp: 14 }, JAILER = { name: "A Jailer", hp: 18 };
 
 export const QUESTS: readonly Quest[] = [
   { id: "lights-out", name: "LIGHTS OUT", pay: 50_000, xp: 400, giver: "B5 POWER STATION", pitch: "All four generators just died and the tower is on batteries. Bring it back before they run out.", standing: { citizens: 12 }, stages: [
     { kind: "many", floor: "B5", at: [room("B5", "GENERATOR HALL A"), room("B5", "GENERATOR HALL B"), room("B5", "GENERATOR HALL C"), room("B5", "GENERATOR HALL D")], within: 40, limit: 300, text: "START ALL FOUR GENERATORS WITHIN 40 SECONDS OF EACH OTHER" },
     { kind: "code", floor: "B5", at: [room("B5", "CONTROL ROOM")], limit: 100, text: "UNLOCK THE CONTROL ROOM TERMINAL" },
     { kind: "many", floor: "B5", at: [room("B5", "SWITCHGEAR"), room("B5", "POWER EXPORT DESK")], within: 24, limit: 150, text: "THROW BOTH BREAKERS WITHIN 24 SECONDS · OPPOSITE ENDS OF THE FLOOR" },
-    { kind: "hold", floor: "B5", at: [room("B5", "FUEL TANKS")], secs: 60, foes: 2, waves: 3, foe: LOOTER, limit: 240, text: "GUARD THE FUEL TANKS WHILE THE LOAD COMES UP" },
+    { kind: "hold", floor: "B5", at: [room("B5", "FUEL TANKS")], secs: 60, foes: 1, waves: 3, foe: LOOTER, limit: 240, text: "GUARD THE FUEL TANKS WHILE THE LOAD COMES UP" },
   ] },
   { id: "bad-water", name: "BAD WATER", pay: 60_000, xp: 450, giver: "B6 WATER & PLUMBING", pitch: "Something is in the tanks and it's four minutes from every tap in the building.", standing: { citizens: 14 }, stages: [
     { kind: "many", floor: "B6", at: [room("B6", "PUMP HALL A"), room("B6", "PUMP HALL B"), room("B6", "FILTRATION"), room("B6", "VALVE ROOM"), room("B6", "WATER TANKS")], within: 60, limit: 270, text: "SHUT ALL FIVE VALVES WITHIN 60 SECONDS" },
     { kind: "use", floor: "B6", at: [room("B6", "WATER LAB")], limit: 45, text: "RUN THE SAMPLE TO THE WATER LAB" },
     { kind: "code", floor: "B6", at: [room("B6", "CONTROL ROOM")], limit: 90, text: "SET THE FLUSH AT THE CONTROL ROOM TERMINAL" },
-    { kind: "hold", floor: "B6", at: [room("B6", "TREATMENT")], secs: 75, foes: 2, waves: 3, foe: { name: "The One Who Did It", hp: 20 }, limit: 240, text: "HOLD THE TREATMENT ROOM UNTIL IT RUNS CLEAR" },
+    { kind: "hold", floor: "B6", at: [room("B6", "TREATMENT")], secs: 75, foes: 1, waves: 3, foe: { name: "The One Who Did It", hp: 15 }, limit: 240, text: "HOLD THE TREATMENT ROOM UNTIL IT RUNS CLEAR" },
   ] },
   { id: "cold-file", name: "COLD FILE", pay: 75_000, xp: 550, giver: "JIRO'S FAMILY", pitch: "There is a file in the evidence store with a name in it. The family would like it not to be.", standing: { yakuza: 18, suits: -15 }, crime: true, stages: [
     { kind: "quiet", floor: "B2", at: [room("B2", "SECURITY OFFICE")], foes: 3, foe: JAILER, limit: 300, text: "TAKE THE KEYS FROM THE SECURITY OFFICE · DON'T BE SEEN" },
@@ -45,13 +45,13 @@ export const QUESTS: readonly Quest[] = [
     { kind: "quiet", floor: "B2", at: [room("B2", "HOLDING")], foes: 4, foe: JAILER, limit: 300, text: "REACH THE HOLDING CELLS · DON'T BE SEEN" },
     { kind: "code", floor: "B2", at: [room("B2", "HOLDING", 3, 2)], limit: 80, text: "OPEN THE CELL" },
     { kind: "many", floor: "B2", at: [room("B2", "CELL BLOCK A"), room("B2", "COLLECTIONS DIRECTOR")], within: 28, limit: 120, text: "DROP BOTH GATES WITHIN 28 SECONDS" },
-    { kind: "hold", floor: "B1", at: [gate], secs: 80, foes: 3, waves: 3, foe: { name: "One Of Pablo's Suits", hp: 22 }, limit: 330, text: "HOLD THE DOCK GATE UNTIL THE TRUCK IS AWAY" },
+    { kind: "hold", floor: "B1", at: [gate], secs: 80, foes: 2, waves: 3, foe: { name: "One Of Pablo's Suits", hp: 15 }, limit: 330, text: "HOLD THE DOCK GATE UNTIL THE TRUCK IS AWAY" },
   ] },
   { id: "ombra-job", name: "THE OMBRA JOB", pay: 120_000, xp: 1000, giver: "A QUIET SELLER", pitch: "Everybody walks past that vault. Four people could walk out of it.", standing: { yakuza: 12, suits: -30, citizens: -10 }, crime: true, vault: true, stages: [
     { kind: "code", floor: "B5", at: [room("B5", "LOG OFFICE")], limit: 270, text: "TAKE THE BANK'S ALARM OFF THE GRID · B5 LOG OFFICE" },
     { kind: "many", floor: "01", at: [{ x: X(40), y: Y(60), name: "THE WEST ALARM BOX" }, { x: X(188), y: Y(60), name: "THE EAST ALARM BOX" }], within: 25, limit: 200, text: "CUT BOTH ALARM BOXES WITHIN 25 SECONDS · WEST AND EAST SERVICE WALKWAYS" },
     { kind: "code", floor: "01", at: [{ x: bank.x1 - 13, y: bank.doorY, name: "THE CAGE" }], limit: 100, text: "INSIDE THE VAULT: OPEN THE CAGE" },
-    { kind: "hold", floor: "01", at: [{ x: bank.x0 + 15, y: bank.doorY, name: "THE GOLD" }], secs: 90, foes: 3, waves: 4, foe: GUARD, limit: 260, text: "LOAD THE GOLD · THEY KNOW YOU'RE IN HERE" },
+    { kind: "hold", floor: "01", at: [{ x: bank.x0 + 15, y: bank.doorY, name: "THE GOLD" }], secs: 90, foes: 2, waves: 4, foe: GUARD, limit: 260, text: "LOAD THE GOLD · THEY KNOW YOU'RE IN HERE" },
     { kind: "exit", floor: "B1", at: [gate], limit: 150, text: "OUT THROUGH THE DOCK GATE · SERVICE ELEVATOR AT THE BACK" },
   ] },
 ];

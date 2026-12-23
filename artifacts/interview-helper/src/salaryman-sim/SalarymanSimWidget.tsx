@@ -4240,20 +4240,26 @@ function SalarymanSimWorld() {
       const spot = w.props.get(`quest-${r.stage}-0`), foes = [...w.entities.values()].filter((e) => e.id.startsWith("guard-quest-") && !e.dead && !e.leaving);
       if (!spot) return;
       const near = Math.max(Math.abs(me.x - spot.x), Math.abs(me.y - spot.y));
+      // they come from somewhere they can really walk from, never out of a wall or the shop next door
       const spawn = (k: number, hostile: boolean) => {
-        const foe = s.foe ?? { name: "A Guard", hp: 16 }, a = (k * 2.4) + r.stage, far = hostile ? 11 : 5 + (k % 3) * 2;
-        const n = nearestWalkable(w, Math.round(spot.x + Math.cos(a) * far), Math.round(spot.y + Math.sin(a) * far), 6); if (!n) return;
-        const m = nearestWalkable(w, Math.round(spot.x + Math.cos(a + 1.9) * far), Math.round(spot.y + Math.sin(a + 1.9) * far), 6) ?? n;
-        const e = createNpc(`guard-quest-${r.stage}-${k}`, foe.name, "visitor", n.x, n.y, hostile ? [n] : [n, m]);
-        e.hp = foe.hp; e.standoffDone = true; e.lifeSig = "quest"; e.keys = doors(w); e.pace = hostile ? 0.75 : 1;
-        if (hostile) { e.hostileTo = PLAYER_ID; e.fightTicks = 60 * 30; }
-        w.entities.set(e.id, e);
+        const foe = s.foe ?? { name: "A Guard", hp: 16 }, id = `guard-quest-${r.stage}-${k}`, keys = doors(w);
+        for (let tryN = 0; tryN < 14; tryN++) {
+          const a = k * 2.4 + r.stage + tryN * 0.9, far = (hostile ? 11 : 5 + (k % 3) * 2) - (tryN % 4) * 1.5;
+          const n = nearestWalkable(w, Math.round(spot.x + Math.cos(a) * far), Math.round(spot.y + Math.sin(a) * far), 3); if (!n) continue;
+          const e = createNpc(id, foe.name, "visitor", n.x, n.y, [n]);
+          e.hp = foe.hp; e.standoffDone = true; e.lifeSig = "quest"; e.keys = keys; e.pace = hostile ? 0.75 : 1;
+          w.entities.set(id, e);
+          const way = findPath(w, n, nearestWalkable(w, spot.x + 1, spot.y, 2) ?? spot, id);
+          if (!way.length || way.length > 45) { w.entities.delete(id); continue; }
+          if (hostile) { e.hostileTo = PLAYER_ID; e.fightTicks = 60 * 30; } else e.npcWaypoints = [n, way[Math.floor(way.length / 2)]];
+          return;
+        }
       };
       if (s.kind === "exit" && near <= 4) { questDo({ kind: "use", stage: r.stage, key: "0" }); return; }
       if (s.kind === "hold") {
         if (near <= 5) questDo({ kind: "beat", stage: r.stage });
         if (questWaveRef.current.key !== tag) questWaveRef.current = { key: tag, n: 0 };
-        while (questWaveRef.current.n < wavesDue(s, r)) { const v = questWaveRef.current.n++; for (let k = 0; k < (s.foes ?? 1); k++) spawn(v * 10 + k, true); sfx.deny(); flash(v === 0 ? "HERE THEY COME" : v + 1 >= (s.waves ?? 0) ? "THE LAST OF THEM" : "MORE OF THEM"); }
+        while (questWaveRef.current.n < wavesDue(s, r)) { const v = questWaveRef.current.n++; for (let k = 0; k < (s.foes ?? 1) + (v > 0 && v + 1 >= (s.waves ?? 0) ? 1 : 0); k++) spawn(v * 10 + k, true); sfx.deny(); flash(v === 0 ? "HERE THEY COME" : v + 1 >= (s.waves ?? 0) ? "THE LAST OF THEM" : "MORE OF THEM"); }
       }
       if (s.kind === "quiet") {
         if (questSeenRef.current !== tag && !foes.length) for (let k = 0; k < (s.foes ?? 2); k++) spawn(k, false);

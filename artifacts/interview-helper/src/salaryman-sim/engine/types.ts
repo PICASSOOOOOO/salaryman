@@ -128,6 +128,8 @@ export type Entity = {
   knockTicks: number;
   /** Ticks left in the fighting stance (0 = relaxed). Set by a right click; fists stay up a few seconds. */
   fightTicks?: number;
+  /** Ticks before anyone else may start a swing at this person. */
+  crowdTicks?: number;
   /** Ticks left in the current punch. */
   punchTicks?: number;
   /** Combat (engine/combat.ts): hit points in quarter hearts (NPCs; the player's are their stamina). */

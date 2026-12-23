@@ -146,6 +146,18 @@ function nextNpcGoal(entity: Entity): TilePoint | null {
 }
 
 /** One A* step per NPC; blocked routes are recalculated as the world changes. */
+/** The nearest free tile next to the one they are after, and the way there. Nobody can path onto the tile their foe
+ *  stands on, so heading straight for it left them rooted to the spot. */
+export function besideFoe(world: World, e: Entity, foe: TilePoint): { at: { x: number; y: number }; path: Array<{ x: number; y: number }> } | null {
+  if (Math.max(Math.abs(foe.x - e.x), Math.abs(foe.y - e.y)) <= 1) return null; // already there
+  const near = (t: { x: number; y: number }) => Math.abs(t.x - e.x) + Math.abs(t.y - e.y);
+  const spots = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]
+    .map(([dx, dy]) => ({ x: foe.x + dx, y: foe.y + dy }))
+    .filter((t) => isWorldWalkable(world, t.x, t.y, e.id)).sort((a, b) => near(a) - near(b));
+  for (const at of spots.slice(0, 3)) { const path = findPath(world, e, at, e.id); if (path.length) return { at, path }; }
+  return null;
+}
+
 export function npcMovementIntents(world: World): Intent[] {
   const intents: Intent[] = [];
   for (const entity of world.entities.values()) {
@@ -178,6 +190,8 @@ export function npcMovementIntents(world: World): Intent[] {
     let next = entity.npcPath?.[0];
     if (!next || !(isWorldWalkable(world, next.x, next.y, entity.id) || isOpenableDoor(world, next.x, next.y, entity))) {
       entity.npcPath = findPath(world, entity, goal, entity.id);
+      // someone is standing on the very spot (a witness going to a guard, a courier to you): walk up beside them
+      if (!entity.npcPath.length && [...world.entities.values()].some((o) => o.id !== entity.id && o.x === goal.x && o.y === goal.y)) entity.npcPath = besideFoe(world, entity, goal)?.path ?? [];
       next = entity.npcPath[0];
     }
     if (!next) {
