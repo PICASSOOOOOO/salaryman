@@ -6138,5 +6138,13 @@
       "Key setup: do not stop when GitHub CLI is signed out (PowerShell 5.1)",
       "One-line PowerShell setup for the desktop release signing key"
     ]
+  },
+  {
+    "version": "v77.6",
+    "date": "2026-12-23",
+    "commitHash": "798e8cb728ca494feb339b9f5fb5d6cf90b776d0",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

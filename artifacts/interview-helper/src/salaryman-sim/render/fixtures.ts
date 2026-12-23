@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { glowM, seeded, solidM, Weld } from "./goods";
+import { glowM, seeded, softLight, solidM, Weld } from "./goods";
 
 /**
  * The hall's own furniture (user, Dec 22-23: "we need to upgrade our art"): sofas, benches, planting beds, columns, the
@@ -94,6 +94,7 @@ export function fountainModel(R: number): THREE.Group {
   if (c) { c.fillStyle = "#2f727e"; c.fillRect(0, 0, 256, 256); c.lineCap = "round";
     for (let i = 0; i < 90; i++) { const r = 20 + rnd() * 106, a = rnd() * 6.28; c.strokeStyle = ["#6fc0c8", "#a8e0e0", "#2f7884", "#d8f4f0"][i % 4]; c.globalAlpha = 0.35 + rnd() * 0.4; c.lineWidth = 1.5 + rnd() * 3; c.beginPath(); c.arc(128, 128, r, a, a + 0.15 + rnd() * 0.5); c.stroke(); } }
   const waterM = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cv), roughness: 0.15, emissive: 0x2a6a74, emissiveIntensity: 0.12 });
+  softLight(waterM, 0.5);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(R - 0.12, 32), waterM); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.36; g.add(pool);
   const bowl = new THREE.Mesh(new THREE.CircleGeometry(1.15, 24), waterM); bowl.rotation.x = -Math.PI / 2; bowl.position.y = 1.19; g.add(bowl);
   const fall = new THREE.MeshBasicMaterial({ color: 0xcdeef0, transparent: true, opacity: 0.4, depthWrite: false });
@@ -161,4 +162,12 @@ export function pendantModel(H: number): THREE.Group {
   w.box(0, H - 0.5, 0, 0.03, 1.0, 0.03, 0x6a5840); w.can(0, H - 1.0, 0, 0.08, 0.2, 0.14, BRASS, 12);
   const out = put([w, solidM], [g, glowM]);
   const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe6b8 })); globe.position.y = H - 1.22; out.add(globe); return out;
+}
+/** An executive's oak desk: a leather writing top, a drawer pedestal either side, brass pulls, a banker's lamp. */
+export function deskModel(): THREE.Group {
+  const w = new Weld(), g = new Weld();
+  w.box(0, 0.86, 0, 2.4, 0.08, 0.92, 0x8a6242); w.box(-0.05, 0.905, 0.02, 1.2, 0.012, 0.62, 0x3f5a4c); w.box(0, 0.5, -0.36, 1.2, 0.6, 0.05, OAK_D);
+  for (const x of [-0.86, 0.86]) { w.box(x, 0.43, 0, 0.6, 0.78, 0.82, 0x7a5438); w.box(x, 0.04, 0, 0.64, 0.08, 0.86, OAK_D); for (const z of [-1, 1]) for (const y of [0.24, 0.47, 0.7]) { w.box(x, y, z * 0.415, 0.52, 0.19, 0.02, 0x93694a); w.box(x, y, z * 0.432, 0.14, 0.03, 0.02, BRASS); } }
+  w.can(0.72, 0.92, 0.18, 0.09, 0.1, 0.03, BRASS); w.can(0.72, 1.05, 0.18, 0.015, 0.015, 0.26, BRASS); w.box(0.72, 1.2, 0.2, 0.34, 0.09, 0.15, 0x2f7a54); g.box(0.72, 1.15, 0.2, 0.3, 0.015, 0.12, 0xffe4a8);
+  return put([w, solidM], [g, glowM]);
 }

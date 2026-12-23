@@ -8,6 +8,7 @@
  * Suite templates (user: "settings can be copied and sent to other suites"): a template keeps a suite's plan, business
  * and logo so it can be put on another suite you hold. Both are private and live only in the suite's settings.
  */
+import { propHalfWidth } from "../engine/world";
 import { catalogItem, type PieceType, type Rect } from "./build";
 import { PLATE, unitGeom } from "./tower-floors";
 
@@ -57,13 +58,77 @@ export function suiteFrame(slotId: string): Frame | null {
  *  room by the suite door, locked to your vehicles and guests with the code. */
 export type PlanOptions = { staff?: number; parking?: boolean };
 export const PARKING_PLATE = "PARKING";
+/** What gives way first when a room has no way in: a plant before a lamp, anything before a desk. Walls and doors never do. */
+const GIVES_WAY: Partial<Record<string, number>> = { plant: 1, lamp: 1.5, rug: 0, rugsm: 0, cooler: 3, table: 3, chair: 3, sofa: 4, radio: 3, tv: 3, stool: 2, closet: 5, locker: 5 };
+/**
+ * Every layout can be walked (Dec 23: desks and sofas block three tiles, and in many suites they sealed off whole rooms).
+ * From the suite's door, each piece must be reachable; where one isn't, the cheapest piece in the way is left out.
+ */
+export function clearTheWay(slotId: string, pieces: PlannedPiece[]): PlannedPiece[] {
+  const f = suiteFrame(slotId);
+  if (!f || !pieces.length) return pieces;
+  let list = [...pieces];
+  const key = (x: number, y: number) => x * 4096 + y;
+  const inside = new Set<number>();
+  for (let u = 0; u < f.U; u++) for (let v = 0; v < f.D; v++) { const p = f.at(u, v); inside.add(key(p.x, p.y)); }
+  const start = f.at(f.aisle, 0), STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+  const cellsOf = (p: PlannedPiece): number[] => {
+    const c = catalogItem(p.type);
+    if (!c?.solid || /^door/.test(p.type)) return [];
+    const hw = propHalfWidth(c.sprite), out: number[] = [];
+    for (let d = -hw; d <= hw; d++) { const k = key(p.x + d, p.y); if (inside.has(k)) out.push(k); }
+    return out;
+  };
+  for (let round = 0; round < 60; round++) {
+    const owners = new Map<number, number[]>();
+    list.forEach((p, i) => { for (const k of cellsOf(p)) owners.set(k, [...(owners.get(k) ?? []), i]); });
+    const costAt = (k: number) => (owners.get(k) ?? []).reduce((a, i) => a + (/^wall/.test(list[i].type) ? Infinity : GIVES_WAY[list[i].type] ?? 12), 0);
+    // cheapest way from the door to every tile, counting what would have to go
+    const dist = new Map<number, number>([[key(start.x, start.y), costAt(key(start.x, start.y))]]), from = new Map<number, number>();
+    const open = new Set(dist.keys());
+    while (open.size) {
+      let cur = -1, best = Infinity;
+      for (const k of open) { const d = dist.get(k)!; if (d < best) { best = d; cur = k; } }
+      if (cur < 0) break;
+      open.delete(cur);
+      const x = Math.floor(cur / 4096), y = cur % 4096;
+      for (const [dx, dy] of STEPS) { const k = key(x + dx, y + dy); if (!inside.has(k)) continue; const d = best + costAt(k) + 0.001; if (d < (dist.get(k) ?? Infinity)) { dist.set(k, d); from.set(k, cur); open.add(k); } }
+    }
+    const isFree = (k: number) => (dist.get(k) ?? Infinity) < 1;
+    let fix: number[] | null = null;
+    for (let i = 0; i < list.length && !fix; i++) {
+      const p = list[i];
+      if (/^(wall|door)/.test(p.type)) continue;
+      const mine = cellsOf(p); if (!mine.length) continue;
+      // small things may stand a tile back (you reach a chair over the corner of its desk); the rest you walk right up to
+      const small = /^(chair|stool|plant|lamp)/.test(p.type);
+      const near = mine.flatMap((k) => { const x = Math.floor(k / 4096), y = k % 4096; const o: number[] = []; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (Math.abs(a) + Math.abs(b) === 1 || (small && Math.abs(b) <= 1)) o.push(key(x + a, y + b)); return o; });
+      if (near.some(isFree)) continue;
+      const to = near.filter((k) => dist.has(k) && Number.isFinite(dist.get(k)!)).sort((a, b) => dist.get(a)! - dist.get(b)!)[0];
+      if (to === undefined) { fix = [i]; break; } // walled in for good: it was never going to be used
+      const gone = new Set<number>();
+      for (let k: number | undefined = to; k !== undefined; k = from.get(k)) for (const o of owners.get(k) ?? []) gone.add(o);
+      fix = gone.size ? [...gone] : [i];
+    }
+    if (!fix) return list;
+    const drop = new Set(fix); list = list.filter((_, i) => !drop.has(i));
+  }
+  return list;
+}
+const planCache = new Map<string, PlannedPiece[]>();
 export function planPieces(slotId: string, planId: PlanId, opts: PlanOptions = {}): PlannedPiece[] {
+  const k = `${slotId}|${planId}|${opts.staff ?? ""}|${opts.parking ? 1 : 0}`;
+  let v = planCache.get(k);
+  if (!v) { v = clearTheWay(slotId, drawPlan(slotId, planId, opts)); if (planCache.size > 200) planCache.clear(); planCache.set(k, v); }
+  return v.map((p) => ({ ...p }));
+}
+function drawPlan(slotId: string, planId: PlanId, opts: PlanOptions): PlannedPiece[] {
   const f = suiteFrame(slotId);
   if (!f || planId === "bare") return [];
   const { U, D, aisle } = f;
   const rooms = ROOMED[planId] ?? null;
   // a suite too small for headquarters gets the team office instead
-  if (planId === "hq" && !(U >= 15 && D >= 14)) return planPieces(slotId, "team", opts);
+  if (planId === "hq" && !(U >= 15 && D >= 14)) return drawPlan(slotId, "team", opts);
   const out: PlannedPiece[] = [];
   const seen = new Set<string>();
   // walls and doors run along u (across the suite) or along v (front to back); in the world that is x or y by the door's side

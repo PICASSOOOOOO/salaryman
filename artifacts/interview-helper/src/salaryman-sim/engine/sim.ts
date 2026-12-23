@@ -194,6 +194,7 @@ export function mayPass(prop: SimProp, entity: Entity): boolean {
   if (r && entity.x >= r.x0 && entity.x <= r.x1 && entity.y >= r.y0 && entity.y <= r.y1) return true;
   // let in by whoever is inside (a knock that was answered)
   if (entity.keys?.includes(`visit:${prop.id}`)) return true;
+  if (entity.keys?.includes(`forced:${prop.id}`)) return true; // a crew with a crowbar (data/safe.ts)
   if (lock.method === "passcode") return !!entity.keys?.includes(`pass:${lock.key}`);
   if (lock.method === "keycard") return !!entity.keys?.includes(`card:${lock.key}`);
   return entity.id === lock.key;

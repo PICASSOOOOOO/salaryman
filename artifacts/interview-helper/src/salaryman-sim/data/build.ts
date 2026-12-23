@@ -35,7 +35,7 @@ const BASE_CATALOG: readonly CatalogItem[] = [
   { type: "vending", label: "VEND KING", priceFiat: 8000, kind: "vending", sprite: "vending-lobby", solid: true, interaction: "vending" },
   { type: "payphone", label: "PAYPHONE", priceFiat: 1500, kind: "payphone", sprite: "payphone-lobby", solid: true, interaction: "payphone" },
   { type: "tv", label: "CRT TV", priceFiat: 600, kind: "tv", sprite: "crt-tv", solid: true, interaction: "radio" },
-  { type: "safe", label: "SAFE", priceFiat: 4000, kind: "safe", sprite: "safe", solid: true },
+  { type: "safe", label: "SAFE", priceFiat: 4000, kind: "safe", sprite: "safe", solid: true, interaction: "safe" },
   { type: "locker", label: "LOCKERS", priceFiat: 1500, kind: "locker", sprite: "lockers", solid: true },
   { type: "closet", label: "CLOSET", priceFiat: 800, kind: "closet", sprite: "closet", solid: true },
   { type: "chair", label: "OFFICE CHAIR", priceFiat: 400, kind: "seating", sprite: "chair-office", solid: true },

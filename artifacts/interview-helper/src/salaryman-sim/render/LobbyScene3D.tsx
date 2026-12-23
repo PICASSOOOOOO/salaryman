@@ -1,5 +1,5 @@
 import { NORMAL_CEILING } from "../data/floor-styles";
-import { armchairModel, atmModel, benchModel, columnModel, directoryModel, doorLantern, fountainModel, gardenBed, leafM as bedLeafM, lowTableModel, payphoneModel, pendantModel, sofaModel, vendingModel } from "./fixtures";
+import { armchairModel, atmModel, benchModel, columnModel, deskModel, directoryModel, doorLantern, fountainModel, gardenBed, leafM as bedLeafM, lowTableModel, payphoneModel, pendantModel, sofaModel, vendingModel } from "./fixtures";
 import { counterTile, diningTable, goodsTable, goodsWall, softLight } from "./goods";
 import type { GoodsKind } from "../data/shop-goods";
 import { cameraDrift } from "../data/camera-drift";
@@ -1277,10 +1277,7 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const base = box(1.02, 0.08, 0.77, mat(0x2a2f36)); base.position.y = 0.04;
     g.add(body, lid, panel, tray, paper, base);
   } else if (k.startsWith("desk")) {
-    g.add(box(2.4, 0.9, 0.8, mat(0x2c3240)));
-    const lamp = box(0.3, 0.05, 0.3, mat(0x000000, NEON.amber, 2));
-    lamp.position.set(0.75, 0.95, 0);
-    g.add(lamp);
+    g.add(deskModel());
     // furniture carries the comms (user, Dec 18): every desk has an 80s desk phone (handset on its cradle, a glowing line
     // button) and a paper tray with a stack of paper
     const phone = box(0.28, 0.08, 0.22, mat(0x1d1f24)); phone.position.set(1.0, 0.95, -0.15);
@@ -2199,7 +2196,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
       for (const o of list) {
         const sk = o.spriteKey;
         if (sk === "pendant") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: WALL_H - 1.3, c: 0xffcf8a, i: 70, d: 14 });
-        else if (sk === "fountain") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.6, c: 0xa8e4e8, i: 30, d: 10 }); // lit from the water
+        else if (sk === "fountain") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 2.8, c: 0xb8e4e8, i: 16, d: 11 }); // lit from the water
         else if (sk === "floorlamp" || sk === "lamp-lit") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 2.0, c: 0xffc070, i: 34, d: 9 });
         else if (sk === "campfire") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 0.7, c: 0xff8a32, i: 22, d: 8, fire: true });
         else if (sk === "barrel-fire") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: 1.4, c: 0xff7a2a, i: 26, d: 9, fire: true });

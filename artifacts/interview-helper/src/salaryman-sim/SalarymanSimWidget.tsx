@@ -184,6 +184,8 @@ import { checkRound, ROUND_DEBT, ROUND_HOURS, ROUND_TIP, ROUND_XP, SERVICE_KEY, 
 import { heldOn, loadFound, markFound, missingCases, REWARD, statusOf } from "./data/missing";
 import { CALLER_KEY, CALLER_STAY_MS, CALLER_WAIT_MS, callerAt, deskAlone, deskSpots, visitResult, type Caller } from "./data/callers";
 import { answerBill, billAt, CAUGHT_XP, deskFlags, loadBills, billsOverdue, owes, saveBills, type Bill } from "./data/bills";
+import { canStore, canTake, DRILL_MS, heistLoot, loadSafes, saveSafes, wantsSafe, type Safes } from "./data/safe";
+import { SafePanel } from "./ui/SafePanel";
 import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, raidThreat, burglaryHaul, type RaidBy } from "./data/raids";
 import { CLAIM_MS, COUNSEL, FILING_FEE, GUARD_PRICE, WITNESS_PRICE, caseLine, guardWitness, scareWitnesses, close as closeCase, damagesFor, leanOn, loadCourt, newCase, saveCourt, sendsLawyer, settlement, verdict, type Court } from "./data/lawsuit";
 import { CourtPanel, type CourtMove } from "./ui/CourtPanel";
@@ -344,7 +346,7 @@ const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "V
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
 /** A crew job done: the tower hears you are fixing the place up (one deed a day). */
 const crewDeed = () => addDeed({ id: `crew-${dayOf(Date.now())}`, kind: "crew", at: Date.now(), seen: true });
-const USABLE_LABELS: Record<string, string> = { sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL", airfix: "AIR FILTER", fusefix: "FUSE BOX", riser: "RISER PANEL" };
+const USABLE_LABELS: Record<string, string> = { safe: "SAFE", sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL", airfix: "AIR FILTER", fusefix: "FUSE BOX", riser: "RISER PANEL" };
 
 /** A label shows only when the player walks up to the thing it names. */
 /** The player's own suite (set every render), so its sign reads their name instead of VACANT. */
@@ -739,7 +741,7 @@ function SalarymanSimWorld() {
         // and what they want; someone who would say no may ask a favor first (bring them something), and remembers it
         const disp = rapportOf(n.id).disp;
         const rs = Object.values(allRapport());
-        const tier = influenceOf({ netWorth: moneyRef.current.cash + moneyRef.current.bank - moneyRef.current.debt, credit: creditRef.current, level: levelFromXp(xpRef.current).level, holdsSuite: true, ownsSuite: !!leaseRef.current.owned, title: employmentRef.current?.title, stakes: Object.values(stakesRef.current ?? {}).reduce((a, v) => a + v, 0), standing: standingRef.current ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }).tier;
+        const tier = influenceOf({ netWorth: moneyRef.current.cash + moneyRef.current.bank + safeSum() - moneyRef.current.debt, credit: creditRef.current, level: levelFromXp(xpRef.current).level, holdsSuite: true, ownsSuite: !!leaseRef.current.owned, title: employmentRef.current?.title, stakes: Object.values(stakesRef.current ?? {}).reduce((a, v) => a + v, 0), standing: standingRef.current ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }).tier;
         const favors = loadFavors(), owed = favors[n.id];
         const held = [pocketRef.current.primary, pocketRef.current.secondary, ...extraRef.current, ...bagRef.current];
         let open = likesYouEnough(disp, tier) || willJoin(n, hashSeed(`${n.id}:join:${dayOf(Date.now())}`));
@@ -1413,6 +1415,12 @@ function SalarymanSimWorld() {
   }, []);
   useEffect(() => { void refreshPayouts(); const t = window.setInterval(() => void refreshPayouts(), 300_000); return () => window.clearInterval(t); }, [refreshPayouts]);
   const [arcadeOn, setArcadeOn] = useState(false);
+  // the office safe (data/safe.ts): one per suite, off your person and out of the bank's reach
+  const [safes, setSafes] = useState<Safes>(() => loadSafes());
+  const safesRef = useRef(safes);
+  const [safeOpen, setSafeOpen] = useState(false);
+  const safeSet = useCallback((slotId: string, fiat: number) => { const v = { ...safesRef.current, [slotId]: fiat }; if (fiat <= 0) delete v[slotId]; safesRef.current = v; saveSafes(v); setSafes(v); }, []);
+  const safeTotal = Object.values(safes).reduce((a, v) => a + v, 0);
   const [menuView, setMenuView] = useState<"standing" | "deals" | "money" | "skills" | undefined>(undefined);
   const [termCal, setTermCal] = useState<Array<{ title: string; at: string }>>([]);
   /** the best terminal within reach of you, for its work perks */
@@ -2497,6 +2505,9 @@ function SalarymanSimWorld() {
               const pkt = pocketRef.current;
               if (pk && (pkt.primary === pk.item || pkt.secondary === pk.item)) toggleRideRef.current?.(pk.item, pk.use);
               else { sfx.deny(); flash("YOU NEED ITS KEYS IN HAND"); }
+            } else if (target?.interaction === "safe") {
+              const ls = leaseRef.current, sr = ls ? suiteRect(ls.slotId) : null;
+              if (ls && sr && slotById(ls.slotId)?.floorId === plateNo(current) && insideRect(sr, target.x, target.y)) { sfx.click(); setSafeOpen(true); } else { sfx.deny(); flash("SOMEONE ELSE'S SAFE · LOCKED"); }
             } else if (target?.interaction === "arcade") {
               // the one floor model you can use (user, Dec 18): a coin, one game
               if (spendRef.current?.(atCost(ARCADE_PLAY_FIAT))) { sfx.coin(); setArcadeOn(true); } else { sfx.deny(); flash("NO COIN"); }
@@ -4039,12 +4050,12 @@ function SalarymanSimWorld() {
   const courtBench = () => ({ brains: statsRef.current.brains ?? 0, suits: standingRef.current?.suits ?? 0, dead: DEAD, now: Date.now() });
   const serveSuit = useCallback((by: RaidBy, slotId: string) => {
     const m = moneyRef.current;
-    const c = newCase("defendant", by, damagesFor(m.cash + m.bank - m.debt), slotId, Date.now(), DEAD);
+    const c = newCase("defendant", by, damagesFor(m.cash + m.bank + safeSum() - m.debt), slotId, Date.now(), DEAD);
     courtSet({ ...courtRef.current, open: c });
     sfx.deny(); flash(`YOU'VE BEEN SERVED · ${RAID_BY[by]} SUES YOU FOR ƒ${c.damages.toLocaleString()} · ${c.claim} · TERMINAL LINK › SHADOW COURT`);
   }, [courtSet, flash]);
-  const grantClaim = useCallback((by: RaidBy, burned: string[], what: "ARSON" | "BURGLARY" = "ARSON") => {
-    const worth = burned.reduce((a, t) => a + (catalogItem(t)?.priceFiat ?? 0), 0) * 2;
+  const grantClaim = useCallback((by: RaidBy, burned: string[], what: "ARSON" | "BURGLARY" | "HEIST" = "ARSON", cash = 0) => {
+    const worth = burned.reduce((a, t) => a + (catalogItem(t)?.priceFiat ?? 0), 0) * 2 + cash;
     if (worth <= 0) return;
     courtSet({ ...courtRef.current, claim: { by, damages: Math.min(25_000, Math.max(1500, Math.round(worth / 100) * 100)), at: Date.now(), what } });
     window.setTimeout(() => flash(`YOU CAN SUE ${RAID_BY[by]} OVER THIS · SEE LAWYERUP`), 9000);
@@ -4151,7 +4162,7 @@ function SalarymanSimWorld() {
   }, [spend, billsSet, flash]);
   // firebombs (user, Dec 22): your enemies come for your suite; a guard on the door stops them, without one a fire
   // takes pieces of your office. Decided by the hour, the same on every device.
-  const raidRef = useRef<{ id: string; by: string; kind: RaidBy; slotId: string; heldAt?: number } | null>(null);
+  const raidRef = useRef<{ id: string; by: string; kind: RaidBy; slotId: string; heldAt?: number; heist?: { hour: number; inside?: boolean; drillAt?: number; loot?: number } } | null>(null);
   const burnPiece = useCallback((x: number, y: number, by: string) => {
     let gone: string | null = null;
     setBuilt((v) => { const hit = v.find((p) => p.x === x && p.y === y && !/^(wall|door)/.test(p.type)); if (!hit) return v; gone = catalogItem(hit.type)?.label ?? hit.type; return v.filter((p) => p !== hit); });
@@ -4171,7 +4182,23 @@ function SalarymanSimWorld() {
       const rr = raidRef.current;
       if (rr) {
         const e = w.entities.get(rr.id);
-        const aim = e?.npcWaypoints?.[0], turned = !!aim && Math.abs(aim.x - u.doorX) + Math.abs(aim.y - u.doorY) > 6; // the man on the door sent him off
+        if (rr.heist) {
+          const down = !!e && (!!e.dead || (e.downTicks ?? 0) > 0), me0 = w.entities.get(PLAYER_ID);
+          if (rr.heist.loot) {
+            if (down) { raidRef.current = null; if (courtRef.current.claim?.what === "HEIST") courtSet({ ...courtRef.current, claim: null }); safeSet(rr.slotId, (safesRef.current[rr.slotId] ?? 0) + rr.heist.loot); sfx.pay(); flash(`YOU GOT IT BACK · ƒ${rr.heist.loot.toLocaleString()} IS IN THE SAFE AGAIN`); }
+            else if (!e) { raidRef.current = null; flash(`HE GOT AWAY WITH ƒ${rr.heist.loot.toLocaleString()} · ${rr.by}`); }
+            else if (me0 && !e.hostileTo && Math.abs(me0.x - e.x) + Math.abs(me0.y - e.y) <= 4) { e.hostileTo = PLAYER_ID; e.fightTicks = 60 * 8; } // corner him and he turns
+            return;
+          }
+          if (rr.heist.inside && !here) { // you left him to it
+            raidRef.current = null;
+            const had = safesRef.current[rr.slotId] ?? 0, loot = heistLoot(rr.slotId, rr.heist.hour, had);
+            safeSet(rr.slotId, had - loot); grantClaim(rr.kind, [], "HEIST", loot);
+            sfx.deny(); flash(`THEY CRACKED YOUR SAFE · ƒ${loot.toLocaleString()} GONE · ${rr.by}`); return;
+          }
+          if (e?.leaving) { raidRef.current = null; sfx.click(); flash(`HEIST STOPPED · ${rr.by}`); return; } // talked down or sent off
+        }
+        const aim = e?.npcWaypoints?.[0], turned = !rr.heist?.inside && !!aim && Math.abs(aim.x - u.doorX) + Math.abs(aim.y - u.doorY) > 6; // the man on the door sent him off
         // a guard on his feet at the door never lets him throw: they have it out, and after 15 seconds he runs
         const gd = w.entities.get(SUITE_GUARD_ID);
         const atDoor = !!e && Math.abs(e.x - u.doorX) + Math.abs(e.y - u.doorY) <= 4;
@@ -4179,12 +4206,42 @@ function SalarymanSimWorld() {
         if (held && !rr.heldAt) rr.heldAt = now;
         const ranOff = held && now - (rr.heldAt ?? now) >= 15_000;
         if (ranOff && gd) { gd.hostileTo = undefined; sayOver(SUITE_GUARD_ID, "And stay out.", 2500); }
-        if (!e || e.dead || turned || ranOff || (e.downTicks ?? 0) > 0) { raidRef.current = null; if (e) { e.leaving = true; e.leaveAtEnd = true; e.lifeSig = undefined; e.hostileTo = undefined; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; } sfx.click(); flash(`FIREBOMB STOPPED AT YOUR DOOR · ${rr.by}`); return; }
+        if (!e || e.dead || turned || ranOff || (e.downTicks ?? 0) > 0) { raidRef.current = null; if (e) { e.leaving = true; e.leaveAtEnd = true; e.lifeSig = undefined; e.hostileTo = undefined; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; }
+          sfx.click(); flash(`${rr.heist ? "HEIST" : "FIREBOMB"} STOPPED${rr.heist?.inside ? "" : " AT YOUR DOOR"} · ${rr.by}`); return; }
         if (held) return;
+        // a crew that wants the safe: in through the door, 45 seconds on the drill, then out with what they could carry
+        if (rr.heist) {
+          const safe = builtRef.current.find((p) => p.type === "safe" && insideRect(r, p.x, p.y));
+          const run = () => { e.npcWaypoints = [outsideDoor(w, u), carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.leaving = true; e.leaveAtEnd = true; e.lifeSig = undefined; };
+          const me = w.entities.get(PLAYER_ID);
+          if (!rr.heist.inside) {
+            if (!atDoor) return;
+            if (!safe) { raidRef.current = null; run(); return; }
+            rr.heist.inside = true; e.pace = 0.7;
+e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insideRect({ x0: r.x0 - 2, y0: r.y0 - 2, x1: r.x1 + 2, y1: r.y1 + 2 }, p.x, p.y) ? [`forced:${p.id}`] : []));
+            const by = nearestWalkable(w, safe.x, safe.y, 3) ?? { x: safe.x, y: safe.y };
+            e.npcWaypoints = [by]; e.npcWaypointIndex = 0; e.npcPath = []; e.pauseTicks = 0;
+            sfx.deny(); flash("SOMEONE IS IN YOUR SUITE · THEY WANT THE SAFE");
+            return;
+          }
+          // walk in on him and he turns on you: no asking first
+          if (me && !e.hostileTo && Math.abs(me.x - e.x) + Math.abs(me.y - e.y) <= 8 && insideRect(r, me.x, me.y)) { e.hostileTo = PLAYER_ID; e.fightTicks = 60 * 12; return; }
+          if (e.hostileTo) return;
+          if (!safe) { raidRef.current = null; run(); return; }
+          if (Math.abs(e.x - safe.x) + Math.abs(e.y - safe.y) > 5) { if (!e.npcWaypoints?.length) { const by = nearestWalkable(w, safe.x, safe.y, 3); if (by) { e.npcWaypoints = [by]; e.npcWaypointIndex = 0; } } return; }
+          if (!rr.heist.drillAt) { rr.heist.drillAt = now; e.pauseTicks = 60 * 60; sayOver(rr.id, "Hold the light still.", 3000); return; }
+          if (now - rr.heist.drillAt < DRILL_MS) { sfx.hit(); return; }
+          const had = safesRef.current[l.slotId] ?? 0, loot = heistLoot(l.slotId, rr.heist.hour, had);
+          e.pauseTicks = 0; e.pace = 0.5; run();
+          safeSet(l.slotId, had - loot);
+          rr.heist.loot = loot; grantClaim(rr.kind, [], "HEIST", loot);
+          sfx.deny(); flash(`THEY CRACKED YOUR SAFE · ƒ${loot.toLocaleString()} IS WALKING TO THE ELEVATORS · STOP HIM`);
+          return;
+        }
         if (atDoor) {
           raidRef.current = null;
           e.leaving = true; e.leaveAtEnd = true; e.lifeSig = undefined; e.npcWaypoints = [carExit("E1")]; e.npcWaypointIndex = 0; e.npcPath = []; e.pace = 0.5;
-          const spots = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && !/^(wall|door)/.test(p.type)).sort(() => Math.random() - 0.5).slice(0, RAID_FIRES);
+          const spots = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && !/^(wall|door|safe)/.test(p.type)).sort(() => Math.random() - 0.5).slice(0, RAID_FIRES);
           sfx.hit(); flash(`FIREBOMB · ${rr.by} HIT YOUR SUITE · PUT THE FIRES OUT (F)`);
           grantClaim(rr.kind, spots.map((p) => p.type));
           for (const s0 of spots) {
@@ -4198,7 +4255,7 @@ function SalarymanSimWorld() {
       }
       if (hour - last < RAID_GAP_H) return;
       const rs = Object.values(allRapport());
-      const tier = influenceOf({ netWorth: moneyRef.current.cash + moneyRef.current.bank - moneyRef.current.debt, credit: creditRef.current, level: levelFromXp(xpRef.current).level, holdsSuite: true, ownsSuite: !!l.owned, title: employmentRef.current?.title, stakes: Object.values(stakesRef.current ?? {}).reduce((a, v) => a + v, 0), standing: standingRef.current ?? {}, warm: rs.filter((x) => x.disp >= 20 && x.disp < 55).length, close: rs.filter((x) => x.disp >= 55).length, record: loadRecord().offenses }).tier;
+      const tier = influenceOf({ netWorth: moneyRef.current.cash + moneyRef.current.bank + safeSum() - moneyRef.current.debt, credit: creditRef.current, level: levelFromXp(xpRef.current).level, holdsSuite: true, ownsSuite: !!l.owned, title: employmentRef.current?.title, stakes: Object.values(stakesRef.current ?? {}).reduce((a, v) => a + v, 0), standing: standingRef.current ?? {}, warm: rs.filter((x) => x.disp >= 20 && x.disp < 55).length, close: rs.filter((x) => x.disp >= 55).length, record: loadRecord().offenses }).tier;
       const threat = raidThreat({ yakuza: standingRef.current?.yakuza ?? 0, citizens: standingRef.current?.citizens ?? 0, tier, offenses: loadRecord().offenses, suits: standingRef.current?.suits ?? 0 });
       if (!threat || !raidThisHour(l.slotId, hour, threat.chance) || new Date(now).getMinutes() < raidMinute(l.slotId, hour)) return;
       try { localStorage.setItem("salaryman.sim.raidAt", String(hour)); } catch { /* blocked */ }
@@ -4206,13 +4263,23 @@ function SalarymanSimWorld() {
       // lawyers, not only guns (user, Dec 22): the same enemy may sue instead; one case at a time
       if (sendsLawyer(threat.by, l.slotId, hour)) { if (!courtRef.current.open) serveSuit(threat.by, l.slotId); return; }
       const guarded = loadSuiteGuard()?.slotId === l.slotId || !!loadDoorGuard();
+      // the safe draws a crew of its own once there's enough in it (data/safe.ts); only if a safe stands in the suite
+      const inSafe = builtRef.current.some((p) => p.type === "safe" && insideRect(r, p.x, p.y)) ? safesRef.current[l.slotId] ?? 0 : 0;
+      const heist = wantsSafe(l.slotId, hour, inSafe);
+      if (heist && !here) {
+        if (guarded) { flash(`YOUR GUARD RAN A CREW OFF YOUR SAFE · SUITE ${l.slotId} · ${by}`); return; }
+        const loot = heistLoot(l.slotId, hour, inSafe);
+        safeSet(l.slotId, inSafe - loot); grantClaim(threat.by, [], "HEIST", loot);
+        sfx.deny(); flash(`A CREW CRACKED YOUR SAFE AT SUITE ${l.slotId} · ƒ${loot.toLocaleString()} GONE · ${by}`);
+        return;
+      }
       if (here) {
         // he walks up from the elevators to your door; your guard (if any) meets him
         const s0 = carExit("E1"), id = `thief-raid-${hour}`;
-        const e = createNpc(id, "A Firebomber", "visitor", s0.x, s0.y, [outsideDoor(w, u)]);
+        const e = createNpc(id, heist ? "A Safecracker" : "A Firebomber", "visitor", s0.x, s0.y, [outsideDoor(w, u)]);
         e.lifeSig = `raid:${threat.by}`; e.standoffDone = true; e.hp = 10; e.pace = 0.7;
         w.entities.set(id, e);
-        raidRef.current = { id, by, kind: threat.by, slotId: l.slotId };
+        raidRef.current = { id, by, kind: threat.by, slotId: l.slotId, ...(heist ? { heist: { hour } } : {}) };
         return;
       }
       // away from your floor: it's settled without you. Half the time they come to rob the place, not burn it
@@ -4226,14 +4293,29 @@ function SalarymanSimWorld() {
         return;
       }
       if (guarded) { flash(`YOUR GUARD STOPPED A FIREBOMB AT SUITE ${l.slotId} · ${by}`); return; }
-      const spots = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && !/^(wall|door)/.test(p.type)).sort(() => Math.random() - 0.5).slice(0, 2);
+      const spots = builtRef.current.filter((p) => insideRect(r, p.x, p.y) && !/^(wall|door|safe)/.test(p.type)).sort(() => Math.random() - 0.5).slice(0, 2);
       if (spots.length) grantClaim(threat.by, spots.map((p) => p.type));
       for (const p of spots) burnPiece(p.x, p.y, by);
       if (!spots.length) flash(`SOMEONE FIREBOMBED SUITE ${l.slotId} · NOTHING TO BURN · ${by}`);
-    }, 10_000);
+    }, 3_000);
     return () => window.clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [floorId, burnPiece]);
+  // a safe that is gone (sold back, sent to B1, the suite given up) never eats what was in it: it goes to the bank
+  useEffect(() => {
+    let missed = 0;
+    const t = window.setInterval(() => {
+      const l = leaseRef.current;
+      const held = l ? safesRef.current[l.slotId] ?? 0 : Object.values(safesRef.current).reduce((a, v) => a + v, 0);
+      const r = l ? suiteRect(l.slotId) : null;
+      if (held <= 0 || (r && builtRef.current.some((p) => p.type === "safe" && insideRect(r, p.x, p.y)))) { missed = 0; return; }
+      if (++missed < 3) return;
+      missed = 0;
+      if (l) safeSet(l.slotId, 0); else for (const k of Object.keys(safesRef.current)) safeSet(k, 0);
+      setBankFiat((v) => v + held); setSafeOpen(false); flash(`YOUR SAFE'S ƒ${held.toLocaleString()} WENT TO BANCO OMBRA`);
+    }, 10_000);
+    return () => window.clearInterval(t);
+  }, [flash, safeSet]);
   // dead hall lamps: as many as the building's neglect calls for (more while you are on a detail)
   useEffect(() => {
     const w = worldRef.current;
@@ -6325,7 +6407,7 @@ function SalarymanSimWorld() {
   const offShiftToldRef = useRef(-1);
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
-  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || courtOpen || contactOpen || !!battle || !!lift;
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || courtOpen || contactOpen || !!battle || !!lift || safeOpen;
   const [doorSuite, setDoorSuite] = useState<HeldSuite | null>(null);
   useEffect(() => { setDoorSuite(null); }, [floorId]);
   const [planJob, setPlanJob] = useState<PlanJob | null>(() => loadJob());
@@ -7037,7 +7119,7 @@ function SalarymanSimWorld() {
         planRows={(() => { const q = officeMap(); return q ? floorData.rows.map((r, y) => [...r].map((c, x) => (inOffice(q, x, y) ? c : " ")).join("")) : floorData.rows; })()}
         cashFiat={cashFiat}
         bankFiat={bankFiat}
-        netWorthFiat={cashFiat + bankFiat - debtFiat}
+        netWorthFiat={cashFiat + bankFiat + safeTotal - debtFiat}
         debtFiat={debtFiat}
         onPayDebt={payDebt}
         plan={plan}
@@ -7284,6 +7366,9 @@ function SalarymanSimWorld() {
           </div>
         </div>
       )}
+      {safeOpen && lease && <SafePanel slotId={lease.slotId} held={safes[lease.slotId] ?? 0} cash={cashFiat} onClose={() => setSafeOpen(false)}
+        onStore={(n) => { const held = safesRef.current[lease.slotId] ?? 0, v = canStore(n, moneyRef.current.cash, held); if (v <= 0) { sfx.deny(); return; } setCashFiat((c) => c - v); safeSet(lease.slotId, held + v); sfx.coin(); }}
+        onTake={(n) => { const held = safesRef.current[lease.slotId] ?? 0, v = canTake(n, held); if (v <= 0) { sfx.deny(); return; } safeSet(lease.slotId, held - v); setCashFiat((c) => c + v); sfx.coin(); }} />}
       {arcadeOn && <ArcadeGame onClose={() => setArcadeOn(false)} onScore={(sc) => { const xp = Math.min(30, Math.round(sc / 10)); if (xp > 0) { setXp((x) => x + xp); flash(`COIN RUSH · ${sc} · +${xp} XP`); } }} />}
       {term && <TerminalScreen model={term}
         info={{ cash: cashFiat, bank: bankFiat, debt: debtFiat, hearts: `${Math.floor(stamina / 4)} / ${Math.floor(capacityQuarters(lvl.level) / 4)}`, time: clock, floor: floorId ?? "", org: employment?.orgName ?? null, job: employment?.title ?? null, level: lvl.level, credit: creditScore, btcFiat: macro(Date.now()).btcFiat, priceIndex: macro(Date.now()).priceIndex }}
@@ -7317,7 +7402,7 @@ function SalarymanSimWorld() {
       {battle && (() => { const w = worldRef.current, foe = w?.entities.get(battle.foeId); const item = heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary; return foe ? <TurnBattle foe={foe.displayName ?? "SOMEONE"} foeHp={foe.dead ? 0 : hpOf(foe)} foeMax={HP_BY_ROLE[foe.npcRole ?? "visitor"] ?? 10} foeWind={foe.wind ?? 0} you={stamina / QUARTERS_PER_HEART} youMax={maxRef.current / QUARTERS_PER_HEART} log={battle.log} theirTurn={battle.theirTurn} talkPct={Math.round(Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0)) * 100)} runPct={Math.round(runOdds(statsRef.current.energy ?? 0, stamina / QUARTERS_PER_HEART, foe) * 100)} item={item ?? null} onMove={battleMove} /> : null; })()}
       {menuOpen && <SimMenu key={menuView ?? "main"} onCourt={() => { toggleMenu(false); setCourtOpen(true); }} courtNote={court.open ? "CASE OPEN" : court.claim ? "YOU CAN SUE" : undefined} initialView={menuView} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : bills.length ? `${bills.length} BILL${bills.length > 1 ? "S" : ""}` : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
-        onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
+        onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat + safeTotal - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat + safeTotal - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}
         onGoPlace={(p) => { setWaypoint({ floorId: p.floorId, x: p.x, y: p.y, shop: p.name.toUpperCase() }); toggleMenu(false); flash(p.floorId === floorId ? `WAYPOINT · ${p.name.toUpperCase()}` : `WAYPOINT · ${p.name.toUpperCase()} · FLOOR ${p.floorId} (TAKE THE ELEVATOR)`); }}
         onDeletePlace={(id) => setPlaces((ps) => ps.filter((p) => p.id !== id))}
@@ -7413,6 +7498,7 @@ function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number; ki
 /** The floor number a suite id starts with ("01"): a world's own floor id reads "floor-01". */
 const plateNo = (w: { floor: { id: string } } | null | undefined): string => (w?.floor.id ?? "").replace(/^floor-/, "");
 /** A free tile just outside a suite's door (the door itself is shut, so nobody can walk to it). */
+const safeSum = (): number => Object.values(loadSafes()).reduce((a, v) => a + v, 0);
 function outsideDoor(w: World, u: { doorX: number; doorY: number; face: "e" | "w" | "n" | "s" }): { x: number; y: number } {
   const out = u.face === "n" ? [0, -1] : u.face === "s" ? [0, 1] : u.face === "e" ? [1, 0] : [-1, 0];
   return nearestWalkable(w, u.doorX + out[0] * 2, u.doorY + out[1] * 2, 2) ?? { x: u.doorX, y: u.doorY };

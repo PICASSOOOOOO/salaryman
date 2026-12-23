@@ -35,7 +35,7 @@ export type Case = {
   outcome?: "won" | "lost" | "settled"; endedAt?: number;
 };
 /** A wrong done to you that you can still take to court. */
-export type Claim = { by: RaidBy; damages: number; at: number; what?: "ARSON" | "STOLEN CLIENT LIST" | "BURGLARY" | "FRAUD" };
+export type Claim = { by: RaidBy; damages: number; at: number; what?: "ARSON" | "STOLEN CLIENT LIST" | "BURGLARY" | "FRAUD" | "HEIST" };
 export type Court = { open: Case | null; past: Case[]; claim: Claim | null };
 
 const CLAIMS: Record<RaidBy, readonly string[]> = {
