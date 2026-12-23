@@ -29,11 +29,21 @@ function importUiSound() {
 }
 
 function load() {
-  loading ??= importUiSound().then((module) => {
-    module.installGlobalUiSound();
-    ready = true;
-    return module;
-  });
+  loading ??= importUiSound()
+    .then((module) => {
+      // A stale or half-fetched chunk can resolve without the export; treat
+      // that like a failed import so the page never throws on first click.
+      if (!module || typeof module.installGlobalUiSound !== "function") {
+        throw new Error("ui sound chunk unavailable");
+      }
+      module.installGlobalUiSound();
+      ready = true;
+      return module;
+    })
+    .catch(() => {
+      loading = null; // allow a later retry; sound is optional
+      return null;
+    });
   return loading;
 }
 
@@ -52,8 +62,8 @@ export function installDeferredGlobalUiSound() {
       if (!(target instanceof Element)) return;
       const element = target.closest(INTERACTIVE) as HTMLElement | null;
       if (!element) return;
-      void load().then(({ playGlobalUiSoundForElement }) => {
-        playGlobalUiSoundForElement(element);
+      void load().then((module) => {
+        module?.playGlobalUiSoundForElement(element);
       });
     },
     { capture: true, passive: true },
