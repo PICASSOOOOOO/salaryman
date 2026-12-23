@@ -99,11 +99,14 @@ function cellOf(p: LobbyCanvasProps, w: number, h: number): number {
   const fit = Math.min(34, Math.max(11, Math.min(w / W, (h - TOP - BOTTOM) / (H * 1.35))));
   return Math.max(6, Math.round(fit * (p.zoom / PHONE_ZOOM)));
 }
-/** Where the view centers: on you, but an office that fits on the screen stands still in the middle, clear of the controls. */
-function centerOf(p: LobbyCanvasProps, w: number, h: number, cw: number, ch: number, focus: { x: number; y: number }): { x: number; y: number } {
-  const o = p.only; if (!o || p.watch) return focus;
+/** Where the view centers: on you, but it stops at the walls, and an office that fits on the screen stands still in the middle, clear of the controls. */
+export function centerOf(p: Pick<LobbyCanvasProps, "only" | "watch" | "floorWidth" | "floorHeight">, w: number, h: number, cw: number, ch: number, focus: { x: number; y: number }): { x: number; y: number } {
+  if (p.watch) return focus;
+  // out in the building the view stops at the outer walls, so no dead black space is ever on screen
+  const o = p.only ?? { x0: 0, y0: 0, x1: p.floorWidth - 1, y1: p.floorHeight - 1 };
+  const low = p.only ? BOTTOM : BOTTOM + 45; // the front door stays clear of the USE button
   const keep = (v: number, a: number, b: number, view: number) => { const half = view / 2 - 1; return b - a + 3 <= view ? (a + b) / 2 : Math.max(a + half - 1, Math.min(b - half + 1, v)); };
-  return { x: keep(focus.x, o.x0, o.x1, w / cw), y: keep(focus.y, o.y0, o.y1, (h - TOP - BOTTOM) / ch) + (BOTTOM - TOP) / 2 / ch };
+  return { x: keep(focus.x, o.x0, o.x1, w / cw), y: keep(focus.y, o.y0, o.y1, (h - TOP - low) / ch) + (low - TOP) / 2 / ch };
 }
 
 export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ariaLabel?: string }) {

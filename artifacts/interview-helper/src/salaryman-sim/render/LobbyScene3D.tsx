@@ -31,6 +31,7 @@ import { hasLive, liveCar, liveNow } from "../data/elevators";
 import type { CarId } from "../data/transit";
 import { parsePetKind } from "../data/pets";
 import type { LobbyCanvasProps, LobbyCanvasObject, LobbyActorPosition } from "./LobbyCanvas";
+import { aim, asleep, measure } from "./sleep";
 
 const RAMP = " .,:;-~+=i!1tfLCO08#%&@"; // letters and symbols by brightness, like the ASCII MMORPG reference
 const EDGES = "|/-\\"; // outline glyphs, picked by edge direction
@@ -2312,6 +2313,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         shade(m, /^(desk|reception|sofa|bench|chair|planter|vending|atm|payphone|plant|cooler|table|bed|toilet|floorlamp|barrel|tent|column|fountain|gardenbed)/.test(o.spriteKey));
         if (m.userData.slide) m.userData.wantOpen = o.spriteKey.includes("-open");
         propMeshes.set(key, m);
+        measure(m);
         scene.add(m);
       }
     };
@@ -2352,6 +2354,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         rigs.set(id, r);
         shade(r.group);
         markPerson(r.group);
+        measure(r.group);
         scene.add(r.group);
       }
       if (r.target.x !== a.x + 0.5 || r.target.z !== a.y + 0.5) {
@@ -3293,7 +3296,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
           const h = (m.userData.over ?? m.userData.tall) as number, tall = m.userData.tall !== undefined;
           const dx = m.position.x - (P.x + 0.5), dz = m.position.z - (P.y + 0.5), along = (dx * bx + dz * bz) / bl, side = Math.abs(dx * bz - dz * bx) / bl;
           const hides = tall ? side < 1.1 && along > 0.3 && along < h * slope + 0.5 : side < 2.2 && Math.abs(along - (h - 0.9) * slope) < 1.9;
-          if (tall) m.scale.y += ((hides ? 0.16 : 1) - m.scale.y) * Math.min(1, dt * 6); else m.visible = !hides;
+          if (tall) m.scale.y += ((hides ? 0.16 : 1) - m.scale.y) * Math.min(1, dt * 6); else m.visible = !hides && !m.userData.asleep;
         }
         for (const m of waters) { const w = m.userData.water as { pool: THREE.Object3D; bowl: THREE.Object3D; drops: THREE.Group; jet: THREE.Object3D }; w.pool.rotation.z = now / 9000; w.bowl.rotation.z = -now / 5000; w.drops.children.forEach((d, i) => { d.scale.y = 0.8 + 0.25 * Math.sin(now / 130 + i * 1.7); }); w.jet.scale.y = 0.85 + 0.2 * Math.sin(now / 210); }
       }
@@ -3359,6 +3362,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         void roomPlanes;
       } else renderer.clippingPlanes = [];
       { const lk = getLook(); shader.uniforms.clean.value = lk.clean ? 1 : 0; renderer.toneMappingExposure = 1.6 * lk.brightness; if (keyLight.castShadow !== lk.shadows) keyLight.castShadow = lk.shadows; }
+      // whatever is well out of the picture sleeps: a floor holds about 17,000 parts and the camera sees a few hundred
+      aim(camera);
+      for (const m of propMeshes.values()) asleep(m);
+      for (const r of rigs.values()) asleep(r.group); // they keep walking; only their bodies rest
       renderer.render(scene, camera);
       renderer.clippingPlanes = [];
       renderer.setRenderTarget(null);

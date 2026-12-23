@@ -1,0 +1,123 @@
+## SALARYMAN — the office sim
+- **A new widget named SALARYMAN** in THE OFFICE. PTU only for now, behind a PTU-only flag. PU must not load it.
+- **Self-contained:** every SALARYMAN setting and feature lives inside the SALARYMAN widget and is found nowhere else
+  on the site: no menu entries, pages, settings or shortcuts for it outside the widget.
+- Web-only until salaryman is funded for a Steam version. Build it as the base code for that future game.
+- **Look:** Zelda-style 3/4 top-down, dense full-color ASCII in a solarpunk-cyberpunk palette (black base, neon magenta and cyan,
+  amber light, lush greenery). Render a lit scene first, then post-process it to ASCII: small cells, glyph by brightness,
+  each glyph keeps its cell's color. Reference: the ASCII MMORPG by @ansenjeo (rain, waterfalls, flooded dungeons,
+  armor and mount customization). Approach for web: a 3D scene (Three.js, low-poly models with animations) rendered
+  through a GPU ASCII shader (glyph atlas, glyph by brightness, keep color). Characters are real 3D models, so the
+  overhead view and the portraits show the same person. Weather and particles (rain, steam, sparks) go through the
+  same shader. Menus (character look, terminals) are thin-bordered monospace panels with a live 3D-to-ASCII preview. Floors are large (10,000 px+) with a following, zoomable camera. Styled differently
+  from every other widget.
+- **Labels:** name tags only over real human players. NPCs and objects are recognized by their looks alone.
+- **HUD:** amber overlay, no boxes: stamina hearts, Ƒ cash bar, time; a tap opens net worth, credit, org and job title.
+  Small borderless minimap. Controls are never shown on screen (WASD, E to act, tap to walk, pinch or wheel to zoom).
+- **Cutscenes:** large shaded ASCII portraits that match the in-world character, with expressions (professional, happy,
+  sad, mad, nervous, surprised), both eyes blinking together, still heads, and a mood color per line.
+- **Player:** starts as a simple object, then picks girl or boy in formal dress. Keep it practical.
+- **Starting kit:** every new player starts with a water bottle and a hostel voucher good for 7 free days, like a free trial. Sleeping at the hostel recharges stamina (the hearts). Reception assigns the free hostel bed at registration.
+- **Time and saving:** the clock is real local time, live. Sleeping in a bed does not skip time. A bed also saves the game, on top of the autosave.
+- **Stamina (the hearts):** you earn 1 heart every real hour. Stamina goes down quarterly (quarter-heart steps) with work activity, physical or mental, including stress. Credit, net worth, fiat, gold and business success feed into stamina: more money, less problems. Being poor for long periods strengthens stamina. Stats grow naturally over time.
+- **Resting:** sitting counts as resting whenever no work is being done (lobby benches and chairs, and any seat that isn't a desk or meeting seat). Resting restores stamina; sitting at a desk is working.
+- **Clinic and debt:** at zero hearts the player collapses and wakes at Lumen Care Clinic (Mezzanine) fully rested. The clinic bills them: an involuntary charge, taken from cash, then bank, and the rest becomes debt to Banco Ombra (negative net worth, only ever involuntary; voluntary spending stays blocked). Debt accrues interest at the credit-score APR (anchors 800 -> 8%, 680 -> 18%, 400 -> 36%) and can be repaid at an ATM. Port the full debt script from `.agents/memory/debt-payment-plans.md` and `artifacts/api-server/src/routes/credit.ts` (payment plans, late fees, collectors, jail) next. The clinic fee is ƒ500 (set by the user).
+- **Skill tree and stats (name pending, ask the user):** two parts.
+  - **Stats are the body:** physical stats of the person, including hands and brains (attack, defense, stealth, energy, tech and more, cyberpunk-style).
+  - **The skill tree mirrors the industries a player picks when signing up an org.** The branches are the groups in `artifacts/interview-helper/src/lib/business-industries.ts` (`BUSINESS_INDUSTRY_GROUPS`), the same list as org signup: one source, no copy. Each branch is a real industry skill with bonus action skills. These skills support work (advantages at work) and also feed physical skills for combos, theft, survival and security.
+  - Folds in the earlier five-tree design from `.agents/memory/game-skill-maintenance-system.md` (Stamina, Agility, Technical Skills, Office Politics, Composure; progress is hard-earned from genuinely earned income) as the body-side stats and progression rules.
+- **NPCs:** each has an ASCII-art profile picture in the same style, shown beside their lines in a dialog box.
+- **Terminals:** in-sim terminals open the SALARYMAN widget's own settings and features, inside the widget.
+  The organization's settings stay in THE OFFICE; the sim doesn't copy them.
+- **No overlap:** nothing in the sim repeats a regular salaryman feature.
+- **What it simulates:** communications, meetings, supervision, hierarchy, privacy, education, mini games, break time,
+  order, direction, tips, training.
+- **Existing game work carries over, not restarted:** rules, hierarchy, room privacy, office access, real-time wages,
+  economy and wealth paths, story and replicant lore, solarpunk decay, the tower and Shadow Tower, floors, basement,
+  shops, lobby, the secretary NPC, rivalries. Sources: `.agents/memory/` (game notes), `pygame_sim/`,
+  `godot/office-client/`. Treat these as the design source and port them.
+- Old codenames (ECHO-7, RECALL-6, CORTEX-1 and so on) can be reused as names for terminals, rooms or clearance levels.
+
+### Sim notes (from ASCII Fort)
+- Already true: the 3D scene renders through the ASCII shader, so the 3D-as-ASCII phase is the current look. Keep the brand look.
+- **Shadow Tower radio** (name as the user gave it): music from 1999/HUMMINGBIRD, Pablo Corp ads, NPC news.
+- Audio is generated, zero asset cost: murmurs, music, surface-aware footsteps (carpet/tile/metal), ambient sounds. Use the 1999 synth engine (the user's choice), not Tone.js.
+
+### Sim design decisions (user, Dec 16)
+- **Stealing** takes items or cash from the victim. High risk, low reward at low skill. Starting odds of being caught are about 1000 to 1, and only if the victim notices and someone witnesses it.
+- **Witness system (RDR2 style):** a witness must go find security and talk to them before anyone investigates. A snitch is not a guilty verdict: the player can talk their way out, based on the public speaking skill branch.
+- **Caught:** security detains and fines. First offense up to ƒ1000, rising each time. Debtors draw more attention from debt collectors. Stealth helps the odds, but not much without skills.
+- **Jail and debt servitude (Shadow Tower):** not a cell. Forced labor on the building itself, paying off debt to society and to the bank: electrical, water, painting, light bulbs, lifts, moving items, shipping, security, cleaning, construction, design. The same applies to paying off debt.
+- **Skill tree = a file cabinet holding the permanent record.** One folder per industry (the `BUSINESS_INDUSTRY_GROUPS`), each with 20 learnable skills. Skill points come from work, participation, completed tasks, jobs and milestones. Credit score scales the points earned; credit reflects willingness to play the capitalist game. Players who ignore credit get a harder straight path but a rebel reputation and a world on the other side.
+- **XP and levels:** experience comes from anywhere. Each level needs 20% more experience than the last. Levels give skill points; each point is one marker that goes into the permanent record. Choices can't be undone for now. Skill points also cost 20% more each time.
+- **Passing out:** the clinic fee is ƒ500. A transition shows the player asleep in bed with doctors giving fluids; the player can't play for 15 minutes (a break). Hydrating and eating matter, so shops must be open for them. Stamina loss is small: 8 to 10 hours of play costs about half a heart, and doing more tires you more.
+- **Controls:** F is use (also the edit button). Q/E rotate the view on desktop; on phone, two fingers then tilt. The use button is tapped, then prompts. Sneak, kneel and jump need phone buttons; jump is contextual (a prompt when the option arises, such as crawling up or down). Weapon and item slots: tap a target to use the item as a weapon, consume it, or read it.
+- **Character names:** SALARYMAN and SALARYWOMAN (not boy and girl). Movement and character design still need work. Install on phone should be fast.
+- **Menus:** never white backgrounds with yellow text. All sim buttons stay dark.
+
+### Sim design decisions (user, Dec 16, part 2)
+- **Businesses:** the sim is mainly for real businesses (the player's real orgs and titles). A fictional business can be started once the player is settled in an office.
+- **Real estate:** the system still needs to be worked out, based on the earlier game design.
+- **To flesh out:** the lift and stairwell systems, every active floor, and the unique shops on each floor.
+- **ASCII polish:** more clarity so ads and brands are readable.
+- **NPCs are bots.** All public NPCs work for Pablo Corp, which works for Picasso. Each needs a real purpose.
+- **Movement:** NPCs must not move fast or without fatigue. Pace varies by age and energy, and most people walk during work. Done so far: age-based walking pace and pauses at stops. Fatigue and visible tiredness are still to do.
+
+### Sim design decisions (user, Dec 16, part 3)
+- **Music comes only from the radio device** and is by proximity: it plays only when the radio is on, gets quieter with distance, and is silent on other floors. (Built.) The user's own album/playlist (made for Spotify, kept in HUMMINGBIRD) is the intended content for it; the generative 1999 score plays until it is wired in.
+- **Talking and comms are proximity too:** conversation is toggled open as spoken contact with whoever is near. Comms work only near a payphone terminal that is the player's own, and reach the actual person. Global chat is the only open channel, and it lives in the menu. (Not built yet.)
+- **HUD:** the bottom corners were unreadable. They need dark backing, large text and high contrast. (Done for floor panel, action buttons and POCKETS.)
+
+### Sim design decisions (user, Dec 16, part 4)
+- **Floors are about 10x bigger and every floor is the same size.** One shared plate, with room for several rooms and offices in each suite. (Done: the lobby and floors 2-7 are all 460x269 tiles. Basements and the next floors use the same plate generator.)
+- **The building must be realistic:** the lift core and stairs stack at the same west spot on every floor, the street entrance is at the east end of the lobby, a long concourse runs between, and suites are rooms off it (the car showroom is a lobby suite).
+- **Floors are customizable:** walls, doors, furniture, desks and equipment, all bought from shops or built by NPCs or people who want jobs there.
+- **A work system:** only the basics are built by us (design and work loop). NPCs build out the rest.
+
+### Sim design decisions (user, Dec 16, part 5)
+- **Murmur voices:** speech to NPCs and other players is murmured (the SALARYMAN murmur lab artifact: pitch, speed, timbre and mood per voice). Built for NPC dialogue; proximity chatter and player-to-player voice still to do.
+- **Intro:** it loops every time until the building is complete, then becomes a one-time intro (flip `INTRO_LOOPS_UNTIL_BUILDING_COMPLETE`). A short prologue (the story before the lobby doors) plays first.
+- **Bed:** once in the server the player is tied to their bed. Idle in the browser for 10 minutes, standing, and stamina wears down until they pass out at the clinic. Logging off, or resting in a bed or on a bench, never does. (Idle drain built.) Built: sleeping saves your bed spot and you wake there on return. Still to do: paying a bill to move from the bed back into the building.
+
+### Sim design decisions (user, Dec 16, part 6)
+- **Every shop, service, department and crew has a manager**, plus a shift lead and staff; shops also have an on-site owner. The roster lives in `data/roster.ts` (311 people across 68 units, from the Shadow Tower shop and basement lists). Each has a unique name and face, uniform-based clothes, three traits, a temper and a backstory.
+- **Hierarchy:** Building Director > division heads (a property head per floor, Building Operations, Security and Collections, Lobby and Systems) > shop owner (shops only) > unit manager > shift lead > staff.
+- **AI split:** the roster is dealt into 12 groups and only one group thinks per tick (`thinkersAt`).
+- Not wired into the world yet: the roster is data. Spawning them in shops and basements, schedules and their own jobs come next.
+
+### Sim design decisions (user, Dec 16, part 7)
+- **Gossip and knowledge:** an NPC knows nothing about what another does unless they are related, friends, used to work together, share a unit, or heard it as gossip. Some are friends and some enemies (RDR2 Nemesis-style), and units in the same trade are always in corporate competition. Built in `data/social.ts`: ties, rival units and bosses, gossip that spreads along ties (gossipy people always pass it on, enemies and rivals hear bad news, accuracy drops with each retelling). Shopkeepers will tell you what they have heard ("Heard anything lately?"). Still to do: player actions (stealing, debt) becoming stories, and enemies acting on grudges.
+
+### Sim design decisions (user, Dec 16, part 8)
+- **Everyone has a sleep schedule and a home.** Residential floors are mainly apartments; the poorest sleep in hostels, the middle in hotels, the better paid in apartments, by wage (rent kept within 40% of pay). Built as data in `data/lives.ts`: wages by rank and title, three shifts (day, evening, night) with the always-open units (clinic, hostel, security, jail, collections, power, water, disaster, lobby) staffed every hour, 6 to 9 hours of sleep by temperament, and a tower-wide ledger (wages = rent + shop spending + savings). Today: 311 people, ƒ33,260 a day in wages, 197 in hostels, 79 in hotels, 35 in apartments.
+- **Planned residential floors (placeholders, not built):** apartments on floors 8 to 12, a hotel on 13, a second hostel on 14. Hostel beds on floor 5 exist today.
+- Not wired into the world yet: NPCs do not walk to bed or work by these schedules.
+
+### Sim design decisions (user, Dec 16, part 9)
+- **Pablo Corp is a real business run by the owner.** It must book a positive net profit every day, with prices moving with inflation and a bitcoin-linked fiat swing (`data/pablo-corp.ts`; the bitcoin walk is simulated until a real feed is wired in). `OUTSIDE_TRADE_FIAT` (what the city outside pays the tower) is an assumption to tune. Money moving between people is accounted for in `data/lives.ts`.
+- **NPCs keep the economy running alone.** People leave through sickness, quirks, violence, adventure or death, each with a logged story, and replacements are hired after a gap (`data/workforce.ts`). The log is the history of the tower.
+- **The owner's place:** the penthouse on the top floor is the owner's office and home. The owner walks around like everyone else and may have one optional suit (a bodyguard who fights and speaks for them). A PABLO CORP menu inside the SALARYMAN widget shows what the owner built, owns and who works for them. Not built yet.
+- **Open design question (recommendation, change if wrong):** the user cannot play Pablo and be a player too. Recommendation: Pablo is the legend and the company's public face (broadcasts, ads, orders), run by the story and a bot; the owner plays as a normal SALARYMAN or SALARYWOMAN with the owner's key (penthouse, PABLO CORP menu, the suit) and chooses whether to be known as Pablo.
+- **Org system (outside the sim, not built, needs a go-ahead):** a section in each org for fictitious businesses it manages, with Pablo Corp under Picasso having all the real-org tools.
+- **Doors:** open automatically when you walk up, unless locked. Locks need a passcode, keycard or fingerprint (you are that person). Built in the engine (`auto` and `lock` on doors, `keys` on people, a door sound and a denied buzz); the lobby entrance doors are automatic. Privacy is the point: every occupied suite has the manager's private office at the back of the shop, centred behind the counter, behind a fingerprint door, with the shift lead's desk right outside it so the crew stays together and floor space is saved (`data/access.ts`). The owner and their bosses walk in; anyone else knocks, and the manager answers by whether they are at work and by temper (come in, make it quick, not now, by appointment only). Staff below never go in. Owner, director and division-head offices come with the penthouse. Cyberpunk sound and neon ambience should grow over time.
+- **Building care:** the look follows maintenance (`data/upkeep.ts`): work orders pile up daily, the maintenance crews clear them, and the lights and neon follow. Cared-for: bright, warm, inviting. Neglected: the lights fade and magenta and cyan neon flickers around the player; more neon means more work to do. Players' work will count against the backlog once jobs feed it.
+
+### Sim design decisions (user, Dec 16, part 10)
+- **Lifts and stairs are a priority.** Lift timing is real (`data/transit.ts`): the cars sweep the floors on the real clock, you wait for one, then ride in real time. Stairs reach up to four flights, a quarter heart per flight. The service elevator is open to anyone.
+- **Six lifts through the center of the floor** (`data/core.ts`): three on the north side, three on the south, doors facing each other across the lift lobby, which is the concourse running through the middle. Stacked at the same spot on every floor, lobby included. The old west-end lift core is gone.
+- **Real space rule:** the floor plate is all the real estate there is. Every room, wall, shaft and space must be actual tiles on the plate; nothing may exist only because a cutscene, a fog, a zoom or a close-up hides what is behind a wall. The core takes its tiles (lift shafts, stairwells, restrooms, storage, service lift, the power riser and the water riser), so the space left for suites is smaller. Built: the core blocks and their walls. Still to do: restrooms, storage and risers with interiors and content; every other room that is currently only implied.
+- **Walls are absolute and hollow:** between building walls run pipes, electrical, air vents and lighting (data already has `wallServiceCavityM`). Service crews reach them through hidden corridors and floors. The power station and water station are vertical risers from the top to the bottom of the building (top of the core is the north and south band: power riser north, water riser south). Not built yet: wall cavities, secret service corridors, riser interiors.
+- **Opening screen** now reads "Welcome, stranger. It's getting dangerous out there." (centered).
+- **NPC portraits (user):** no border, more realistic, blinking, moving hair, personality. Built: no borders; each person blinks on their own rhythm (sometimes twice, nervous faster, mad rarely), glances around, moves the mouth while they talk, hair sways (`personalityFor`, `blinkAmount` in `data/portraits.ts`). Still to do: take more hints from the videos he sent (expressive eyebrows, head tilt, breathing), richer shading for realism.
+
+### Sim design decisions (user, Dec 16, part 11)
+- **Character choice** is a standing, rotating bust (no walking figure). Three bodies: SALARYMAN, SALARYWOMAN, REPLICANT (the third race; rare in the building, meets prejudice, intrinsic power is replicant-only). Three factions: OUTLANDER, SUIT, CITIZEN (names as the user gave them). Each faction gives a backstory, a skill bonus, a penalty, and changes how people treat you and what they say (`data/origins.ts`: `FACTIONS`, `manner`, `startStats`). Advantages and disadvantages apply to NPC treatment. Built: stats, shopkeeper opening line, saved origin. Still to do: faction effects on prices-neither (never), security attention, other dialogue, replicant look in the world, replicant intrinsic power, clothes changeable in the SUITCASE, a richer backstory per faction.
+- Women carry a purse, not a briefcase. Briefcases, purses and backpacks are bought items that raise what you carry (POCKETS).
+- No repeated words on screens ("registration" and "register" must not both appear). Keep copy short. Menu and button backgrounds are always dark (set inline).
+- The player may be the owner of an org: the work screen reads "WHO ARE YOU WITH?" and lists the org with the title (OWNER).
+
+### How to build it
+- **Content in data files:** rooms, floors, NPCs, dialog, portraits and items go in data files (e.g. JSON), separate
+  from the rendering and game-loop code. That way a future Steam/Godot version can reuse them, and players could mod them.
+- Build in thin vertical slices: get one working and tested on PTU before starting the next.
+- After each slice, open PTU in a browser (Playwright) and play it to confirm it works. Don't rely on reading the code.

@@ -58,7 +58,7 @@ const okPut = (p: unknown): p is Put => {
 // ── Live changes, pushed ────────────────────────────────────────────────────
 // One open stream per player (server-sent events). The moment something changes in a city (a purchase, an item
 // dropped or picked up, a suite taken), every player in that city hears it at once (user, Dec 17: "it should
-// disappear instantly"). Kept in this server's memory: one instance for now (see the load note in CLAUDE.md).
+// disappear instantly"). Kept in this server's memory: one instance for now (see the load note in docs/sim).
 type Stream = { write: (s: string) => void; userId?: string };
 const STREAMS = new Map<string, Set<Stream>>();
 const STATS = { started: Date.now(), events: 0, requests: 0 };
