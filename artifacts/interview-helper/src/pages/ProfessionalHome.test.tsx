@@ -102,30 +102,15 @@ describe("ProfessionalHome header", () => {
     expect(startWorkButton.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("labels the customer card CALLL HOME and keeps its existing action tabs", () => {
+  it("advertises exactly nine features, one for each piece of the logo, with START WORK under them", () => {
     act(() => root.render(<ProfessionalHome />));
 
-    const cards = Array.from(container.querySelectorAll<HTMLElement>(".home-module"));
-    expect(cards).toHaveLength(2);
-    expect(cards[0].querySelector("h2")?.textContent).toBe("PABLO AI");
-    expect(cards[0].textContent).toContain("Chat with Pablo for SALARYMAN help");
-    expect(cards[0].textContent).toContain("PABLO PRIME runs opt-in workflows");
-    expect(Array.from(cards[0].querySelectorAll("a")).map(link => link.getAttribute("href"))).toEqual([
-      "/pablo",
-      "/business/autopilot",
+    const tiles = Array.from(container.querySelectorAll<HTMLAnchorElement>(".home-tile"));
+    expect(tiles.map((t) => t.querySelector("strong")?.textContent)).toEqual([
+      "PABLO AI", "PABLO PRIME", "STATIC", "SNAILFORCE", "CALLL HOME", "SPAM SPOT", "PISE", "PABLO DECK", "JIRASSIC",
     ]);
-
-    expect(cards[1].querySelector("h2")?.textContent).toBe("CALLL HOME");
-    expect(cards[1].textContent).toContain("Your customer records stay under your organization’s control");
-    expect(cards[1].textContent).toContain("CALLL HOME connects calls, texts, and follow-up notes");
-    expect(Array.from(cards[1].querySelectorAll(".home-module-actions a")).map(link => link.textContent?.trim())).toEqual([
-      "Open CRM",
-      "CALLL HOME",
-    ]);
-    expect(Array.from(cards[1].querySelectorAll("a")).map(link => link.getAttribute("href"))).toEqual([
-      "/business/contacts",
-      "/phone",
-    ]);
+    expect(new Set(tiles.map((t) => t.getAttribute("href"))).size).toBe(9);
+    expect(container.querySelector('[data-testid="home-start-work"]')?.getAttribute("href")).toBe("/workspace");
   });
 
   it("keeps the authenticated header to one start-work control", () => {

@@ -51,7 +51,7 @@ export const QUESTS: readonly Quest[] = [
     { kind: "code", floor: "B5", at: [room("B5", "LOG OFFICE")], limit: 270, text: "TAKE THE BANK'S ALARM OFF THE GRID · B5 LOG OFFICE" },
     { kind: "many", floor: "01", at: [{ x: X(40), y: Y(60), name: "THE WEST ALARM BOX" }, { x: X(188), y: Y(60), name: "THE EAST ALARM BOX" }], within: 25, limit: 200, text: "CUT BOTH ALARM BOXES WITHIN 25 SECONDS · WEST AND EAST SERVICE WALKWAYS" },
     { kind: "code", floor: "01", at: [{ x: bank.x1 - 13, y: bank.doorY, name: "THE CAGE" }], limit: 100, text: "INSIDE THE VAULT: OPEN THE CAGE" },
-    { kind: "hold", floor: "01", at: [{ x: bank.x0 + 15, y: bank.doorY, name: "THE GOLD" }], secs: 90, foes: 2, waves: 4, foe: GUARD, limit: 260, text: "LOAD THE GOLD · THEY KNOW YOU'RE IN HERE" },
+    { kind: "hold", floor: "01", at: [{ x: bank.x0 + 15, y: bank.doorY, name: "THE GOLD" }], secs: 90, foes: 2, waves: 3, foe: GUARD, limit: 260, text: "LOAD THE GOLD · THEY KNOW YOU'RE IN HERE" },
     { kind: "exit", floor: "B1", at: [gate], limit: 150, text: "OUT THROUGH THE DOCK GATE · SERVICE ELEVATOR AT THE BACK" },
   ] },
 ];

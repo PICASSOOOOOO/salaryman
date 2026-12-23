@@ -15,6 +15,8 @@ export type Look = {
   /** born outside near the reclamation works: a tail, in this color */
   tail?: number;
   /** a long coat to the knee, an apron over the front, a hi-vis vest, glasses, a scarf */
+  /** a plate carrier, a helmet and a holstered sidearm */
+  armor?: boolean;
   coat?: boolean; apron?: number; vest?: number; glasses?: boolean; scarf?: number;
 };
 

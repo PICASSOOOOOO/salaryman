@@ -1419,7 +1419,7 @@ export const LOOKS: Record<string, Look> = {
   replicant: { suit: 0x262e3a, shirt: 0x262e3a, noJacket: true, noTie: true, pants: 0x1c2638, shoe: 0xc8ccd2, hair: 0x0e1216, skin: 0xc6ced4, hairStyle: "crop" },
   receptionist: { suit: 0x1a5d63, shirt: 0xf0f0f0, hair: 0x2a1a12, skin: 0xdcae8c, tie: 0xff7a59, hairStyle: "bob", skirt: true },
   collector: { suit: 0x16161e, shirt: 0xd8d8d8, hair: 0x1c1c22, skin: 0xb8876a, hairStyle: "slick" },
-  security: { suit: 0x1c2a4f, shirt: 0x3b4b78, hair: 0x101010, skin: 0xc79a76, hairStyle: "crop", cap: 0x0c1428 },
+  security: { suit: 0x1c2a4f, shirt: 0x3b4b78, hair: 0x101010, skin: 0xc79a76, hairStyle: "crop", armor: true },
   builder: { vest: 0xf4e04a, pants: 0x4a4450, suit: 0xc8641e, shirt: 0xe8d9a0, hair: 0x2a1a12, skin: 0xc79a76, hairStyle: "crop", cap: 0xf0b020 },
   engineer: { suit: 0x2e3a48, shirt: 0x7ad0e0, hair: 0x1a1a22, skin: 0xd5a585, hairStyle: "bob" },
   // rumpled gray suit, loosened magenta tie: the man who quit and kept the suit
@@ -1635,6 +1635,18 @@ function buildBody(look: Look): Rig {
     mk(new THREE.SphereGeometry(0.12, 10, 8), hairM, 0, 0.12, 0.05, head).scale.set(1.2, 0.45, 0.8);
   } else if (hairStyle === "long") {
     mk(new THREE.CylinderGeometry(0.15, 0.1, 0.55, 10), hairM, 0, -0.26, -0.1, head).scale.z = 0.55;
+  }
+  if (look.armor) {
+    // security (user, Dec 23: "they're armored and have guns"): a plate carrier over the shirt with pouches and shoulder
+    // straps, a rounded helmet with a raised visor, and a sidearm on the hip
+    const plate = mat(0x39434f, 0x39434f, 0.15), web = mat(0x20262e, 0x20262e, 0.12), shell = mat(0x2c3a52, 0x3a4c6c, 0.25), visor = mat(0x6fd0dc, 0x6fd0dc, 0.5);
+    for (const z of [0.15, -0.15]) mk(new THREE.BoxGeometry(0.33 * w, 0.36, 0.055), plate, 0, 0.33, z, torso);
+    for (const x of [-0.11, 0.11]) mk(new THREE.BoxGeometry(0.065, 0.04, 0.33), plate, x * w, 0.54, 0, torso);
+    for (const x of [-0.1, 0, 0.1]) mk(new THREE.BoxGeometry(0.075, 0.1, 0.045), web, x * w, 0.22, 0.195, torso);
+    mk(new THREE.BoxGeometry(0.17, 0.04, 0.012), mat(0xe8e2cc, 0xe8e2cc, 0.5), 0, 0.44, 0.182, torso);
+    mk(new THREE.BoxGeometry(0.05, 0.16, 0.09), web, 0.24 * w, -0.06, 0.02, torso);
+    const hm = mk(new THREE.SphereGeometry(0.178, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), shell, 0, 0.055, -0.012, head); hm.scale.set(1, 1.02, 1.08);
+    mk(new THREE.BoxGeometry(0.22, 0.045, 0.03), visor, 0, 0.12, 0.165, head);
   }
   if (look.cap) {
     mk(new THREE.CylinderGeometry(0.145, 0.155, 0.08, 14), mat(look.cap), 0, 0.12, 0, head);
@@ -2388,6 +2400,9 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
             add(0.017 * M, 0.017 * M, 0.26 * M, 0.04 * M, grip);
             add(0.034 * M, 0.017 * M, 0.3 * M, 0.32 * M, wood); // the taper
             add(0.036 * M, 0.034 * M, 0.27 * M, 0.605 * M, wood); // the barrel
+          } else if (arm === "pistol") {
+            const sl = box(0.04 * M, 0.05 * M, 0.21 * M, iron); sl.position.set(0, 0.03 * M, 0.07 * M);
+            const gr = box(0.036 * M, 0.11 * M, 0.05 * M, grip); gr.position.set(0, -0.035 * M, -0.01 * M); g.add(sl, gr);
           } else if (arm === "pipe") { add(0.02 * M, 0.02 * M, 0.57 * M, 0.2 * M, iron); add(0.029 * M, 0.029 * M, 0.05 * M, 0.485 * M, iron); }
           else { add(0.016 * M, 0.016 * M, 0.56 * M, 0.2 * M, red); const hk = box(0.028 * M, 0.085 * M, 0.028 * M, red); hk.position.set(0, 0.035 * M, 0.48 * M); g.add(hk); }
           g.position.set(0, -0.355, 0.02); g.rotation.x = 1.4; // held in the fist, not below it
@@ -2908,6 +2923,23 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         }
         // Toru dances at every stop, and copies the player's dance when they dance too
         animate(r, dt, n.pose, undefined, 0, 0, n.fight ?? 0, n.punch ?? 0, n.kind === "dancer" ? (p.player.dance ?? toruDance(Date.now())) : n.dance, n.gait, 0, n.ride, n.look, n.form);
+        if (n.gun || r.group.userData.arm) holdArm(r, n.gun ? "pistol" : undefined, !!n.gun);
+        if (n.gun && n.pose !== "down" && n.pose !== "hurt") {
+          // both hands out along the line of fire
+          r.armR.rotation.set(-1.5, 0, 0.16); r.armL.rotation.set(-1.45, 0, -0.34); r.elbowR.rotation.x = -0.05; r.elbowL.rotation.x = -0.25;
+          const am = r.group.userData.armMesh as THREE.Object3D | undefined; if (am) am.rotation.x = 1.5;
+        }
+        // the red line while they take aim (the tell), and the white one of the shot itself
+        let ln = r.group.userData.gunLine as THREE.Mesh | undefined;
+        const at = n.shotAt ?? n.aimAt;
+        if (at) {
+          if (!ln) { ln = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(ln); r.group.userData.gunLine = ln; }
+          const x0 = r.group.position.x, z0 = r.group.position.z, x1 = at.x + 0.5, z1 = at.y + 0.5, len = Math.hypot(x1 - x0, z1 - z0) || 1;
+          ln.position.set((x0 + x1) / 2, 1.42, (z0 + z1) / 2); ln.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+          const th = n.shotAt ? 0.09 : 0.035; ln.scale.set(th, th, len);
+          const lm = ln.material as THREE.MeshBasicMaterial; lm.color.set(n.shotAt ? 0xfff0b0 : 0xff2a1c); lm.opacity = n.shotAt ? 0.95 : 0.45 + 0.35 * Math.sin(performance.now() / 45);
+          ln.visible = true;
+        } else if (ln) ln.visible = false;
       }
       {
         // the clip's fight feel (user, Dec 19: "we need this quality and movement"): every hit throws a burst of star

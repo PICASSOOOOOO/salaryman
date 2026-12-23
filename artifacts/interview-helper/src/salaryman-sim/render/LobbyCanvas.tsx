@@ -16,6 +16,8 @@ export type LobbyActorPosition = LobbyPoint & {
   sneak?: boolean;
   /** How they move: an even walk, a jog (running), or a tired slouching shuffle. */
   gait?: "walk" | "jog" | "tired";
+  /** a gun out, where it is pointed, and where the last shot just went */
+  gun?: boolean; aimAt?: { x: number; y: number }; shotAt?: { x: number; y: number };
   /** 0 on the ground, 0..1 through a hop. */
   hop?: number;
   /** 0 to 1 through a dodge roll (0 when not rolling). */
@@ -55,6 +57,8 @@ export type LobbyCanvasObject = LobbyPoint & {
 export type LobbyCanvasProps = {
   /** [SIMPLE] your own standing: owner (★), staff (a shape) or guest (a special character). */
   myRole?: "owner" | "staff" | "guest";
+  /** [SIMPLE] draw nothing but this: the phone is the office, not the building. */
+  only?: { x0: number; y0: number; x1: number; y1: number } | null;
   floorWidth: number;
   floorHeight: number;
   floorRows: readonly string[];

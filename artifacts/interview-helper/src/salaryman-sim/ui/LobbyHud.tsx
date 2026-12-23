@@ -556,7 +556,7 @@ export function LobbyHud({
         {nearLabel}
       </div>
 
-      <div data-testid="panel-hud-status" className={`absolute left-3 top-3 max-w-[70vw] text-[#ffb347] sm:left-6 sm:top-5 ${phone ? "flex flex-wrap items-center gap-x-2 rounded-md px-2 py-1" : "rounded-lg px-3 py-2"}`} style={{ background: "#000", border: phone ? "1px solid #ffb347" : "2px solid #ffb347", boxShadow: "0 0 12px rgba(0,0,0,.8)" }}>
+      <div data-testid="panel-hud-status" className={`absolute left-3 top-3 max-w-[calc(100vw-116px)] text-[#ffb347] sm:left-6 sm:top-5 ${phone ? "flex flex-wrap items-center gap-x-2 rounded-md px-2 py-1" : "rounded-lg px-3 py-2"}`} style={{ background: "#000", border: phone ? "1px solid #ffb347" : "2px solid #ffb347", boxShadow: "0 0 12px rgba(0,0,0,.8)" }}>
         <button
           type="button"
           data-testid="button-stamina-details"

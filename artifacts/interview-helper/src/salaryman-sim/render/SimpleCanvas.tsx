@@ -14,6 +14,7 @@ const G = (ch: string, color: string, light?: string): Glyph => ({ ch, color, li
 
 /** what each thing looks like, by the start of its sprite key */
 const PROPS: Array<[RegExp, Glyph]> = [
+  [/^office-wall/, G("#", "#5f8494")], [/^slidedoor/, G("¦", "#5fd8e8")],
   [/^(glass-door|door|doorv)/, G("¦", "#5fd8e8")],
   [/^(counter|bar-counter)/, G("=", "#b48a5a")],
   [/^(desk-terminal|terminal|console)/, G("▣", "#7dff9b", "rgba(80,255,140,0.18)")],
@@ -88,6 +89,23 @@ function personGlyph(kind = "", id = ""): [string, string] {
   return ["●", "#e6d3b0"];
 }
 
+/** Letter size: by the zoom alone, or with just an office on screen, as big as fits it (the zoom still works on top). */
+const PHONE_ZOOM = 0.75;
+/** Room kept for the status bar above and the controls below. */
+const TOP = 84, BOTTOM = 150;
+function cellOf(p: LobbyCanvasProps, w: number, h: number): number {
+  if (!p.only) return Math.max(6, Math.round(11 * p.zoom));
+  const W = p.only.x1 - p.only.x0 + 3, H = p.only.y1 - p.only.y0 + 3;
+  const fit = Math.min(20, Math.max(8, Math.min(w / W, (h - TOP - BOTTOM) / (H * 1.35))));
+  return Math.max(6, Math.round(fit * (p.zoom / PHONE_ZOOM)));
+}
+/** Where the view centers: on you, but an office that fits on the screen stands still in the middle, clear of the controls. */
+function centerOf(p: LobbyCanvasProps, w: number, h: number, cw: number, ch: number, focus: { x: number; y: number }): { x: number; y: number } {
+  const o = p.only; if (!o || p.watch) return focus;
+  const keep = (v: number, a: number, b: number, view: number) => { const half = view / 2 - 1; return b - a + 3 <= view ? (a + b) / 2 : Math.max(a + half - 1, Math.min(b - half + 1, v)); };
+  return { x: keep(focus.x, o.x0, o.x1, w / cw), y: keep(focus.y, o.y0, o.y1, (h - TOP - BOTTOM) / ch) + (BOTTOM - TOP) / 2 / ch };
+}
+
 export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ariaLabel?: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const live = useRef(props);
@@ -123,8 +141,9 @@ export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ari
           if (g.light) lights.push({ x: o.x, y: o.y, c: g.light });
         }
       }
-      const cw = Math.max(6, Math.round(11 * p.zoom)), ch = Math.round(cw * 1.35);
-      const focus = p.watch ?? p.cameraFocus;
+      const cw = cellOf(p, w, h), ch = Math.round(cw * 1.35), only = p.only;
+      const shown = (x: number, y: number) => !only || (x >= only.x0 - 1.4 && x <= only.x1 + 1.4 && y >= only.y0 - 1.4 && y <= only.y1 + 1.4);
+      const focus = centerOf(p, w, h, cw, ch, p.watch ?? p.cameraFocus);
       const c0 = cam.current ?? { ...focus };
       c0.x += (focus.x - c0.x) * 0.18; c0.y += (focus.y - c0.y) * 0.18;
       cam.current = c0;
@@ -139,7 +158,10 @@ export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ari
       // warm pools of light from every lamp, machine and fire, laid under the letters
       ctx.globalCompositeOperation = "lighter";
       const flick = 0.92 + 0.08 * Math.sin(t / 90);
+      ctx.save();
+      if (only) { ctx.beginPath(); ctx.rect(ox + (only.x0 - 1) * cw, oy + (only.y0 - 1) * ch, (only.x1 - only.x0 + 3) * cw, (only.y1 - only.y0 + 3) * ch); ctx.clip(); }
       for (const L of lights) {
+        if (!shown(L.x, L.y)) continue;
         const sx = ox + (L.x + 0.5) * cw, sy = oy + (L.y + 0.5) * ch;
         const r = cw * 7;
         if (sx < -r || sy < -r || sx > w + r || sy > h + r) continue;
@@ -148,6 +170,7 @@ export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ari
         ctx.globalAlpha = (L.c.includes("255,120") ? flick : 1) * (0.55 + 0.45 * care);
         ctx.fillStyle = g; ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
       }
+      ctx.restore();
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
 
@@ -158,6 +181,7 @@ export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ari
         const row = rows[ty] ?? "";
         const cy = oy + (ty + 0.5) * ch;
         for (let tx = tx0; tx <= tx1; tx++) {
+          if (!shown(tx, ty)) continue;
           const cx = ox + (tx + 0.5) * cw;
           const g = grid.get(ty * 4096 + tx);
           if (g) { ctx.fillStyle = g.color; ctx.fillText(g.ch, cx, cy); continue; }
@@ -179,6 +203,7 @@ export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ari
         return [sx, sy] as const;
       };
       for (const n of p.npcs ?? []) {
+        if (!shown(n.x, n.y)) continue;
         if (n.tag) {
           const at = put(n.x, n.y, PLAYER_GLYPH[n.role ?? "guest"] ?? "@", n.role === "owner" ? "#ffd24a" : "#5fe8ff", cw);
           if (at) { ctx.font = `${Math.max(9, Math.round(ch * 0.5))}px monospace`; ctx.fillStyle = "#5fe8ff"; ctx.fillText(n.tag, at[0], at[1] - ch); ctx.font = `${Math.round(ch * 0.78)}px "IBM Plex Mono", Menlo, monospace`; }
@@ -218,7 +243,7 @@ export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ari
     let pinch0 = 0, zoom0 = 1;
     const tile = (cx: number, cy: number) => {
       const p = live.current, r = canvas.getBoundingClientRect();
-      const cw = Math.max(6, Math.round(11 * p.zoom)), ch = Math.round(cw * 1.35);
+      const cw = cellOf(p, r.width, r.height), ch = Math.round(cw * 1.35);
       const c0 = cam.current ?? p.cameraFocus;
       return { x: Math.floor((cx - r.left - r.width / 2) / cw + c0.x + 0.5), y: Math.floor((cy - r.top - r.height / 2) / ch + c0.y + 0.5) };
     };

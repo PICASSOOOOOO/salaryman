@@ -518,6 +518,12 @@ export function vaultProps(u: UnitGeom, id: string): SimProp[] {
   for (const [k, a, d] of [[0, mid, D0 + 8], [1, mid - 5, D0 + 14], [2, mid + 5, D0 + 14], [3, mid, D0 + 20], [4, mid, back - 3]] as const) P(`pendant-${k}`, "pendant", at(a, d), false, { kind: "light" });
   return out;
 }
+/** Banco Ombra's lobby suite, and a spot in its hall: `a` tiles along from the door, `d` tiles in. */
+export const bankUnit = unitGeom(6, LOBBY_EDGES);
+export function bankSpot(a: number, d: number): { x: number; y: number } {
+  const [ix, iy] = inward(bankUnit);
+  return horizontalDoor(bankUnit) ? { x: bankUnit.doorX + a, y: bankUnit.doorY + iy * d } : { x: bankUnit.doorX + ix * d, y: bankUnit.doorY + a };
+}
 /** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */
 export function shopFitProps(u: UnitGeom, id: string, name: string): SimProp[] {
   if (name === CLINIC_NAME) return clinicProps(u, id);

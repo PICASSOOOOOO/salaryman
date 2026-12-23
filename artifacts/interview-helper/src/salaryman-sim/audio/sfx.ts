@@ -108,6 +108,7 @@ export const sfx = {
   door() { noise(0.2, 0.09, 900); tone(420, 0.14, "sine", 0.05, 560); },
   /** A blow: a dull slap of paper and a body thud. */
   hit() { noise(0.09, 0.3, 2400); tone(90, 0.22, "sine", 0.22, 50, 0.02); noise(0.18, 0.12, 400); },
+  gun(volume = 1) { noise(0.05, 0.55 * volume, 6000); noise(0.28, 0.3 * volume, 900); tone(120, 0.18, "square", 0.16 * volume, 38); },
   deny() { tone(180, 0.16, "sawtooth", 0.09, 110); },
   collapse() { tone(220, 0.7, "sawtooth", 0.14, 45); noise(0.5, 0.25, 300); },
   rest() { tone(523, 0.4, "sine", 0.08); tone(659, 0.4, "sine", 0.08, undefined, 0.15); tone(784, 0.6, "sine", 0.08, undefined, 0.3); },

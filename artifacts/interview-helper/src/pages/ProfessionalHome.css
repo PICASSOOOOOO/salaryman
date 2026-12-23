@@ -15,136 +15,119 @@
   gap: 0.5rem;
 }
 
-.home-stage {
+/* This page has its own header, so it doesn't reserve room for the app's fixed one or add the notch a second time
+   (user, Dec 23: "space between header and homepage spread is too wide"). */
+body.workspace-light #root:has(.home-page) {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.home-page {
   display: flex;
-  width: min(100%, 80rem);
-  min-height: calc(100dvh - 3.5rem);
-  margin: 0 auto;
-  padding: clamp(1.25rem, 5vw, 4rem);
-  flex: 1;
+  min-height: 100dvh;
   flex-direction: column;
-  justify-content: center;
-}
-
-.home-title {
-  max-width: 9ch;
-  margin: 0 0 clamp(1.5rem, 5vw, 4rem);
-  font-size: clamp(2.35rem, 8vw, 7rem);
-  font-weight: 700;
-  letter-spacing: -0.065em;
-  line-height: 0.9;
-}
-
-.home-modules {
-  display: grid;
-  width: min(100%, 64rem);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.home-module {
-  display: flex;
-  min-width: 0;
-  min-height: 17rem;
-  padding: clamp(1rem, 2.5vw, 1.75rem);
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.25rem;
-  overflow: hidden;
-  border: 1px solid #000;
-  border-radius: 3px;
-  background: #FFFCF5;
-  color: #000;
-  transition: background 180ms ease, color 180ms ease, transform 180ms ease;
-}
-
-.home-modules > .home-module.home-module--pablo-ai {
-  background: #000;
-  color: #FAFAF7;
-}
-
-.home-module:hover,
-.home-module:focus-within {
-  background: #000;
-  color: #FAFAF7;
-  transform: translateY(-2px);
-}
-
-.home-modules > .home-module.home-module--pablo-ai:hover,
-.home-modules > .home-module.home-module--pablo-ai:focus-within {
-  background: #211B2B;
-}
-
-.home-module-visual {
-  display: flex;
-  width: 100%;
-  align-items: flex-start;
-  justify-content: space-between;
-}
-
-.home-module-icon {
-  width: clamp(2rem, 5vw, 2.75rem);
-  height: clamp(2rem, 5vw, 2.75rem);
-}
-
-.home-module-copy {
-  width: 100%;
-}
-
-.home-module-copy h2 {
-  margin: 0 0 0.55rem;
-  font-size: clamp(1rem, 2.1vw, 1.4rem);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-
-.home-module-copy p {
-  max-width: 31rem;
-  margin: 0;
-  font-size: clamp(0.78rem, 1.2vw, 0.9rem);
-  line-height: 1.55;
-  opacity: 0.74;
-}
-
-.home-module-actions {
-  display: flex;
-  width: 100%;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.home-module-link {
-  display: inline-flex;
-  min-height: 2.6rem;
-  padding: 0.55rem 0.7rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-  border: 1px solid currentColor;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-decoration: none;
-  transition: background 180ms ease, color 180ms ease;
-}
-
-.home-module-link svg {
-  width: 0.95rem;
-  height: 0.95rem;
-  flex: 0 0 auto;
-}
-
-.home-module-link:hover,
-.home-module-link:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
-.home-module--pablo-ai .home-module-link:first-child {
+  overflow-x: hidden;
   background: #FAFAF7;
   color: #000;
 }
+
+.home-stage {
+  display: flex;
+  width: 100%;
+  margin: 0 auto;
+  padding: clamp(1rem, 3vh, 2.5rem) 1rem max(1.25rem, env(safe-area-inset-bottom, 0px));
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.9rem, 2.6vh, 1.75rem);
+}
+
+.home-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 9.4vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  text-align: center;
+}
+
+/* the logo, large: nine pieces on ink */
+.home-nine {
+  display: grid;
+  width: min(100%, 40rem, max(19rem, 68dvh));
+  aspect-ratio: 1;
+  padding: clamp(0.5rem, 1.6vw, 1rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.35rem, 1.2vw, 0.7rem);
+  container-type: inline-size;
+  border-radius: clamp(0.9rem, 3vw, 1.5rem);
+  background: #0A0A0B;
+}
+
+.home-tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  color: #0A0A0B;
+  text-align: center;
+  text-decoration: none;
+  transition: transform 180ms ease;
+}
+
+.home-tile-shape {
+  position: absolute;
+  inset: 0;
+  background: #FFF;
+}
+
+.home-tile--purple .home-tile-shape { background: #8E559F; }
+.home-tile--blue .home-tile-shape { background: #48B0E4; }
+.home-tile--indigo .home-tile-shape { background: #5C64AC; }
+.home-tile--circle .home-tile-shape { border-radius: 50%; background: #5CBB5C; }
+.home-tile--triangle .home-tile-shape { background: #B78EC1; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.home-tile--purple, .home-tile--indigo { color: #FFF; }
+
+.home-tile-copy {
+  position: relative;
+  display: grid;
+  gap: 0.25em;
+  padding: 0 4%;
+  font-size: clamp(0.66rem, 2.9cqw, 0.95rem);
+  line-height: 1.15;
+}
+
+.home-tile-copy strong {
+  font-size: 1.14em;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.home-tile--triangle .home-tile-copy { align-self: end; padding-bottom: 9%; }
+
+.home-tile:hover { transform: scale(1.03); }
+.home-tile:focus-visible, .home-start:focus-visible { outline: 3px solid #48B0E4; outline-offset: 3px; }
+
+.home-start {
+  display: inline-flex;
+  width: min(100%, 40rem, max(19rem, 68dvh));
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: clamp(0.7rem, 2vw, 1rem);
+  background: #0A0A0B;
+  color: #FFF;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+
+.home-start svg { width: 1.1rem; height: 1.1rem; }
 
 @media (max-width: 640px) {
   .home-header {
@@ -219,44 +202,10 @@
     font-size: 8px;
     border-width: 0;
   }
-
-  .home-stage {
-    min-height: calc(100dvh - 3.5rem);
-    padding: clamp(1rem, 5vw, 1.5rem) 1rem 2rem;
-  }
-
-  .home-title {
-    margin-bottom: 1.5rem;
-    font-size: clamp(2.1rem, 10vw, 3.25rem);
-    line-height: 0.96;
-  }
-
-  .home-modules {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.65rem;
-  }
-
-  .home-module {
-    min-height: 12rem;
-    padding: 1rem;
-  }
-}
-
-@media (max-width: 420px) {
-  .home-module-actions {
-    gap: 0.4rem;
-  }
-
-  .home-module-link {
-    min-height: 2.45rem;
-    padding-inline: 0.55rem;
-    font-size: 0.68rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-module,
-  .home-module-link {
+  .home-tile {
     transition: none;
   }
 }

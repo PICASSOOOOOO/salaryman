@@ -1,5 +1,5 @@
 import type { Entity, World } from "./types";
-import { isWorldWalkable } from "./world";
+import { isWalkable, isWorldWalkable, solidGrid } from "./world";
 import { besideFoe } from "./nav";
 
 /**
@@ -25,7 +25,7 @@ export const weaponFor = (item: string | null | undefined): Weapon => {
 };
 
 /** Hit points by role, in quarter hearts. The player's hit points are their stamina. */
-export const HP_BY_ROLE: Record<string, number> = { security: 20, collector: 14, builder: 16, engineer: 12, receptionist: 10, dancer: 10, visitor: 10 };
+export const HP_BY_ROLE: Record<string, number> = { security: 30, collector: 14, builder: 16, engineer: 12, receptionist: 10, dancer: 10, visitor: 10 };
 /** Who swings back when hit; everyone else backs off. */
 const FIGHTS_BACK = new Set(["security", "collector", "builder"]);
 
@@ -33,6 +33,26 @@ export const KNOCKDOWN_TICKS = 60 * 25;
 export const HURT_TICKS = 18;
 /** Guarding (holding the stance) takes the sting out of most blows. */
 export const GUARD_FACTOR = 0.25;
+
+/** Armor (user, Dec 23: "security should be difficult to kill; they're armored and have guns"): half of every blow stops in
+ *  the vest, a knife finds no easy way in, they are back up sooner, and finishing one on the floor takes far longer. */
+export const isArmored = (e: Entity): boolean => e.npcRole === "security" || !!e.armored;
+export const ARMOR_FACTOR = 0.5;
+export const ARMORED_DOWN_HITS = 9;
+/** Guns: taking aim takes over a second and shows (a red line), breaking the line behind anything solid spoils it, and a
+ *  moving target is hard to hit. They are drawn on anyone with a weapon in hand, or when the guard is badly hurt. */
+export const GUN = { range: 11, aim: 70, gap: 130, damage: 3 };
+export const drawsGun = (e: Entity, foe: Entity): boolean => isArmored(e) && (!!e.gunsOut || !!foe.armed || hpOf(e) < (HP_BY_ROLE.security ?? 30) / 2);
+export const shotOdds = (d: number, moving: boolean): number => Math.max(0.12, (moving ? 0.45 : 0.9) - d * 0.03);
+/** Nothing solid between them: a wall, a counter or a bench is cover. */
+export function clearShot(world: World, a: { x: number; y: number }, b: { x: number; y: number }): boolean {
+  const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)), solid = solidGrid(world);
+  for (let i = 1; i < n; i++) {
+    const x = Math.round(a.x + ((b.x - a.x) * i) / n), y = Math.round(a.y + ((b.y - a.y) * i) / n);
+    if (!isWalkable(world.floor, x, y) || solid[y * world.floor.width + x]) return false;
+  }
+  return true;
+}
 
 const FACING: Record<Entity["facing"], [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 
@@ -91,6 +111,8 @@ export function strike(world: World, a: Entity, weapon: Weapon, power = 0, tough
   let damage = Math.max(1, Math.round((weapon.damage + power / 3 - toughness / 4) * COMBO_MULT[step]));
   const blocked = (t.guardTicks ?? 0) > 0;
   if (blocked) damage = Math.max(0, Math.floor(damage * GUARD_FACTOR));
+  const armored = isArmored(t);
+  if (armored && !blocked) damage = Math.max(0.5, damage * ARMOR_FACTOR);
   t.hurtTicks = HURT_TICKS;
   // the finisher staggers (no swing back for a moment) and shoves them back a tile
   let staggered = false;
@@ -104,14 +126,14 @@ export function strike(world: World, a: Entity, weapon: Weapon, power = 0, tough
     if ((t.downTicks ?? 0) > 0) {
       // hitting someone on the floor: realistic, it can kill
       t.downHits = (t.downHits ?? 0) + 1;
-      if (t.downHits >= DOWN_HITS_TO_KILL || weapon.id === "knife") { t.dead = true; t.downTicks = Number.MAX_SAFE_INTEGER; killed = true; }
+      if (t.downHits >= (armored ? ARMORED_DOWN_HITS : DOWN_HITS_TO_KILL) || (weapon.id === "knife" && !armored)) { t.dead = true; t.downTicks = Number.MAX_SAFE_INTEGER; killed = true; }
       return { targetId: t.id, damage, blocked: false, knockedDown: false, combo: step, killed };
     }
     t.hp = hpOf(t) - damage;
     if (t.hp <= 0) {
-      t.hp = 0; t.downTicks = KNOCKDOWN_TICKS; t.hostileTo = undefined; knockedDown = true;
+      t.hp = 0; t.downTicks = armored ? KNOCKDOWN_TICKS / 2 : KNOCKDOWN_TICKS; t.aimTicks = 0; t.hostileTo = undefined; knockedDown = true;
       // a knife or a crushing finisher can kill outright
-      if (weapon.id === "knife" && Math.random() < 0.35) { t.dead = true; t.downTicks = Number.MAX_SAFE_INTEGER; killed = true; }
+      if (weapon.id === "knife" && !armored && Math.random() < 0.35) { t.dead = true; t.downTicks = Number.MAX_SAFE_INTEGER; killed = true; }
     }
     else if (FIGHTS_BACK.has(t.npcRole ?? "")) { t.hostileTo = a.id; t.standoffDone = true; }
     else fleeFrom(world, t, a);
@@ -146,11 +168,11 @@ export const TURN_BASED = { on: false };
 /** The breath between one attacker's swing and the next one's, so a crowd can be answered. */
 const CROWD_BEAT = 50;
 
-export function combatTick(world: World, playerId: string, playerGuard: boolean): Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean }> {
+export function combatTick(world: World, playerId: string, playerGuard: boolean): Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean; gun?: boolean }> {
   // a crowd takes turns: one swing at a time on the same person, so each can be read, blocked or dodged
   const swinging = new Set<string>();
-  for (const e of world.entities.values()) if ((e.windupTicks ?? 0) > 0 && e.hostileTo && !(e.downTicks ?? 0)) swinging.add(e.hostileTo);
-  const blows: Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean }> = [];
+  for (const e of world.entities.values()) if (((e.windupTicks ?? 0) > 0 || (e.aimTicks ?? 0) > 0) && e.hostileTo && !(e.downTicks ?? 0)) swinging.add(e.hostileTo);
+  const blows: Array<{ from: string; damage: number; blocked: boolean; dodged?: boolean; gun?: boolean }> = [];
   const player = world.entities.get(playerId);
   if (player) player.guardTicks = playerGuard ? 2 : 0;
   for (const e of world.entities.values()) {
@@ -173,6 +195,26 @@ export function combatTick(world: World, playerId: string, playerGuard: boolean)
     if (!foe || (foe.downTicks ?? 0) > 0) { e.hostileTo = undefined; continue; }
     const d = Math.max(Math.abs(foe.x - e.x), Math.abs(foe.y - e.y));
     if (d > 30) { e.hostileTo = undefined; continue; }
+    const guns = drawsGun(e, foe);
+    if (!guns || d <= 1 || d > GUN.range || (e.staggerTicks ?? 0) > 0) e.aimTicks = 0;
+    else if (clearShot(world, e, foe)) {
+      e.fightTicks = Math.max(e.fightTicks ?? 0, 240);
+      e.facing = Math.abs(foe.x - e.x) >= Math.abs(foe.y - e.y) ? (foe.x > e.x ? "e" : "w") : foe.y > e.y ? "s" : "n";
+      if ((e.aimTicks ?? 0) > 0) {
+        e.pauseTicks = 30; e.aimTicks! -= 1;
+        if (e.aimTicks === 0) {
+          e.attackCooldown = GUN.gap; foe.crowdTicks = CROWD_BEAT; e.shot = { tick: world.tick, x: foe.x, y: foe.y };
+          const slipped = (foe.dodgeTicks ?? 0) > 0 || (foe.rollTicks ?? 0) > 0;
+          const hit = !slipped && Math.random() < shotOdds(d, foe.activity === "walking");
+          if (hit) foe.hurtTicks = HURT_TICKS;
+          if (foe.id === playerId) blows.push({ from: e.id, damage: hit ? GUN.damage : 0, blocked: false, dodged: slipped, gun: true });
+          else if (hit) { foe.hp = hpOf(foe) - GUN.damage * (isArmored(foe) ? ARMOR_FACTOR : 1); if (foe.hp <= 0) { foe.hp = 0; foe.downTicks = KNOCKDOWN_TICKS; foe.hostileTo = undefined; } }
+        }
+        continue;
+      }
+      if ((e.attackCooldown ?? 0) === 0 && !swinging.has(e.hostileTo) && !(foe.crowdTicks ?? 0)) { swinging.add(e.hostileTo); e.aimTicks = GUN.aim; e.pauseTicks = 30; continue; }
+      if (d <= 5) { e.pauseTicks = 30; continue; } // close enough: hold the ground between shots
+    } else e.aimTicks = 0; // lost the line: move up and try again
     if (d <= 1) {
       e.pauseTicks = 30;
       const weapon = e.npcRole === "collector" ? WEAPONS.notepad : WEAPONS.fists;

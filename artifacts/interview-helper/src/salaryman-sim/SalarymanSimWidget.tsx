@@ -176,7 +176,7 @@ import { openLiveStream } from "./data/live-stream";
 import { applyServer, claimCash, claimItem, fetchItems, localChanges, sendChanges, type Known } from "./data/shared-items";
 import { brandFits, generateLogo, isHouseBusiness, loadBrandLogo, okImage, SITE_LOGO_URL, squareLogo, type DrawnLogo } from "./data/player-brand";
 import { LIFT_REACH, SECURITY_SIGHT, canLift, liftAmount, loadTheft, noticeChance, reportOutcome, saveTheft } from "./data/theft";
-import { combatTick, dodge, strike, targetInReach, weaponFor, TURN_BASED, hpOf, HP_BY_ROLE } from "./engine/combat";
+import { combatTick, drawsGun, dodge, strike, targetInReach, weaponFor, TURN_BASED, hpOf, HP_BY_ROLE } from "./engine/combat";
 import { foeDamage, foeMove, runOdds, windAfter } from "./data/turn-battle";
 import { LiftPanel, type LiftMove } from "./ui/LiftPanel";
 import { TurnBattle, type BattleMove } from "./ui/TurnBattle";
@@ -190,6 +190,7 @@ import { ArrangePanel } from "./ui/ArrangePanel";
 import { BoxPanel } from "./ui/BoxPanel";
 import { ARRANGE_MAX, loadArrangements, saveArrangements, switchTo, type Arrangement } from "./data/arrange";
 import { BOX_CAP, BOX_FEE, BOX_ITEMS, boxTakes, loadBox, saveBox, VAULT_LOCK, type DepositBox } from "./data/vault";
+import { BANK_POSTS, WARN_SECS, inBank, isBankGuard, weaponRule, type BankPost } from "./data/bank-guards";
 import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, raidThreat, burglaryHaul, type RaidBy } from "./data/raids";
 import { CLAIM_MS, COUNSEL, damagesDue, type Case, FILING_FEE, GUARD_PRICE, WITNESS_PRICE, caseLine, guardWitness, scareWitnesses, close as closeCase, damagesFor, leanOn, loadCourt, newCase, saveCourt, sendsLawyer, settlement, verdict, type Court } from "./data/lawsuit";
 import { CourtPanel, type CourtMove } from "./ui/CourtPanel";
@@ -302,10 +303,27 @@ function sceneSnapshot(world: World): SceneSnapshot {
     player: { ...player },
     npcs: [...world.entities.values()]
       .filter((entity) => entity.kind === "npc")
-      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.petKind ? entity.petKind : entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, form: (entity.breatherTicks ?? 0) > 0 ? "spent" as const : (entity.dodgeTicks ?? 0) > 0 ? "duck" as const : undefined, look: lookOf(world, entity), gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove, ride: entity.ride })),
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, kind: entity.petKind ? entity.petKind : entity.npcRole === "security" || entity.npcRole === "collector" || entity.npcRole === "dancer" || entity.npcRole === "receptionist" ? entity.npcRole : lookFor(entity.id, entity.npcRole, unitOfId), pose: (entity.downTicks ?? 0) > 0 ? "down" : (entity.hurtTicks ?? 0) > 0 ? "hurt" : (entity.workUntil ?? 0) > Date.now() ? "kneel" : entity.pose, fight: entity.fightTicks ?? 0, punch: entity.punchTicks ?? 0, form: (entity.breatherTicks ?? 0) > 0 ? "spent" as const : (entity.dodgeTicks ?? 0) > 0 ? "duck" as const : undefined, look: lookOf(world, entity), ...gunShown(world, entity), gait: (entity.pace ?? 1) > 1.45 ? "tired" as const : "walk" as const, dance: (entity.stretchUntil ?? 0) > Date.now() ? entity.stretchKind : entity.groove, ride: entity.ride })),
     props: snapshotProps(world),
     tick: world.tick,
   };
+}
+
+/** One of Banco Ombra's guards on their post, with the vault's card. */
+function bankGuard(w: World, p: BankPost): Entity | null {
+  const at = p.at.map((t) => nearestWalkable(w, t.x, t.y, 3)).filter((t): t is { x: number; y: number } => !!t);
+  if (!at.length) return null;
+  const e = createNpc(p.id, p.name, "security", at[0].x, at[0].y, at);
+  e.keys = [`card:${VAULT_LOCK}`]; e.lifeSig = "bank";
+  return e;
+}
+
+/** A guard's gun, for the picture: out while they are after someone it is meant for, where it points, and the shot. */
+function gunShown(w: World, e: Entity): { gun?: boolean; aimAt?: { x: number; y: number }; shotAt?: { x: number; y: number } } {
+  const foe = e.hostileTo ? w.entities.get(e.hostileTo) : undefined, up = (e.downTicks ?? 0) === 0 && !e.dead;
+  const shotAt = e.shot && w.tick - e.shot.tick < 7 ? { x: e.shot.x, y: e.shot.y } : undefined;
+  if (!up || !foe || !drawsGun(e, foe)) return shotAt ? { gun: up, shotAt } : {};
+  return { gun: true, shotAt, aimAt: (e.aimTicks ?? 0) > 0 ? { x: foe.x, y: foe.y } : undefined };
 }
 
 /** Players inside a live elevator car whose doors stand open on this floor (user, Dec 19: the elevators are live), drawn
@@ -1817,6 +1835,7 @@ function SalarymanSimWorld() {
         ));
       }
     }
+    if (floorId === "01") for (const p of BANK_POSTS) { const e = bankGuard(world, p); if (e) world.entities.set(e.id, e); }
     for (const npc of floorNpcs) {
       const keeper = createNpc(npc.id, npc.displayName, "visitor", npc.x, npc.y, [{ x: npc.x, y: npc.y }]);
       keeper.yields = true;
@@ -1945,7 +1964,15 @@ function SalarymanSimWorld() {
         // holding a guard is work too: it drains breath while a fight is on
         if (foes > 0 && guardRef.current) { staminaRef.current = Math.max(0, staminaRef.current - 0.0008 * staminaCost(originRef.current)); if (current.tick % 30 === 0) setStamina(staminaRef.current); }
         // fights: hostile people close in and swing; blows on the player come off their hearts
+        { const pm = current.entities.get(PLAYER_ID); if (pm) pm.armed = weaponFor(heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary).id !== "fists"; }
         for (const b of combatTick(current, PLAYER_ID, guardRef.current)) {
+          if (b.gun) {
+            sfx.gun();
+            if (!b.damage) { flash(b.dodged ? "SLIPPED THE SHOT" : "THE SHOT WENT WIDE"); continue; }
+            staminaRef.current = Math.max(0, staminaRef.current - (buffOn("iron") ? Math.ceil(b.damage / 2) : b.damage)); setStamina(staminaRef.current);
+            setHitAt(Date.now()); woundRef.current?.(buffOn("iron") ? 1 : 2, "gunshot");
+            continue;
+          }
           if (b.dodged) { sfx.click(); flash("SLIPPED IT"); continue; }
           if (b.damage > 0) {
             staminaRef.current = Math.max(0, staminaRef.current - (buffOn("iron") ? Math.ceil(b.damage / 2) : b.damage));
@@ -2212,7 +2239,7 @@ function SalarymanSimWorld() {
                 const goal = target.npcWaypoints?.[(target.npcWaypointIndex ?? 0) % (target.npcWaypoints.length || 1)];
                 const rid = goal ? roomAt(goal.x, goal.y).id : "";
                 const place = !goal ? "nowhere" : rid === "walkway" ? "walkway" : rid === "corridor" ? "back corridor" : rid.startsWith("back") ? "back rooms" : "suites along the wall";
-                openDialogue(target.npcRole ?? "visitor", { ...(target.npcRole === "collector" ? collectorVars() : {}), ...(jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {}), where: headingLine(target.npcRole ?? "visitor", place) });
+                openDialogue(target.npcRole ?? "visitor", { ...(target.npcRole === "collector" ? collectorVars() : {}), ...(jobFor(target.id) ? { employer: PUBLIC_EMPLOYER } : {}), where: headingLine(isBankGuard(target.id) ? "bank" : target.npcRole ?? "visitor", place) });
               }
             }
           } else {
@@ -3871,7 +3898,7 @@ function SalarymanSimWorld() {
         // newly hired, or replacing one who went down, he walks up from the elevators; otherwise he is already on his post
         const s0 = g?.dead || b.paidThrough - Date.now() > DAY_MS - 120_000 || !isWorldWalkable(w, post.x, post.y, SUITE_GUARD_ID) ? carExit("E1") : post;
         g = createNpc(SUITE_GUARD_ID, `${SECURITY_FIRM} Guard`, "visitor", s0.x, s0.y, [post]);
-        g.hp = SUITE_GUARD_HP; g.standoffDone = true;
+        g.hp = SUITE_GUARD_HP; g.armored = true; g.standoffDone = true;
         g.keys = [`card:${suiteKey(l.slotId)}`]; // the suite's door is locked to anyone without its card
         w.entities.set(SUITE_GUARD_ID, g);
       }
@@ -4259,7 +4286,12 @@ function SalarymanSimWorld() {
       if (s.kind === "hold") {
         if (near <= 5) questDo({ kind: "beat", stage: r.stage });
         if (questWaveRef.current.key !== tag) questWaveRef.current = { key: tag, n: 0 };
-        while (questWaveRef.current.n < wavesDue(s, r)) { const v = questWaveRef.current.n++; for (let k = 0; k < (s.foes ?? 1) + (v > 0 && v + 1 >= (s.waves ?? 0) ? 1 : 0); k++) spawn(v * 10 + k, true); sfx.deny(); flash(v === 0 ? "HERE THEY COME" : v + 1 >= (s.waves ?? 0) ? "THE LAST OF THEM" : "MORE OF THEM"); }
+        while (questWaveRef.current.n < wavesDue(s, r)) { const v = questWaveRef.current.n++;
+          // the bank's own guards are the first through the vault door, guns out; nobody else has to be sent for
+          const own = q.vault && v === 0 ? [...w.entities.values()].filter((e) => isBankGuard(e.id) && !e.dead && (e.downTicks ?? 0) === 0).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, s.foes ?? 1) : [];
+          for (const e of own) { e.keys = doors(w); e.gunsOut = true; e.standoffDone = true; e.hostileTo = PLAYER_ID; e.fightTicks = 60 * 60; }
+          if (own.length) { sayOver(own[0].id, "The vault! They're in the vault!", 3000); sfx.deny(); flash("THE GUARDS ARE COMING · THEY'RE ARMED"); continue; }
+          for (let k = 0; k < (s.foes ?? 1) + (v > 0 && v + 1 >= (s.waves ?? 0) ? 1 : 0); k++) spawn(v * 10 + k, true); sfx.deny(); flash(v === 0 ? "HERE THEY COME" : v + 1 >= (s.waves ?? 0) ? "THE LAST OF THEM" : "MORE OF THEM"); }
       }
       if (s.kind === "quiet") {
         if (questSeenRef.current !== tag && !foes.length) for (let k = 0; k < (s.foes ?? 2); k++) spawn(k, false);
@@ -4269,6 +4301,7 @@ function SalarymanSimWorld() {
         }
       }
       // they don't lose interest while the job is on
+      if (q.vault && s.kind === "hold") for (const e of w.entities.values()) if (isBankGuard(e.id) && e.gunsOut && !e.dead && (e.downTicks ?? 0) === 0 && !e.hostileTo) e.hostileTo = PLAYER_ID;
       for (const e of foes) if (e.hostileTo === PLAYER_ID && (e.fightTicks ?? 0) < 60 * 10) e.fightTicks = 60 * 30;
     }, 500);
     return () => window.clearInterval(t);
@@ -5865,6 +5898,48 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
     }
   }, [flash, moveStanding]);
 
+  // Banco Ombra's guards (user, Dec 23: "the bank should for sure have security"): a drawn weapon gets one warning, anyone
+  // turning on you in the bank answers to them, and whoever goes down for good is replaced
+  const bankWarnRef = useRef(0);
+  useEffect(() => {
+    const goneAt = new Map<string, number>();
+    const t = window.setInterval(() => {
+      const w = worldRef.current; if (!w || plateNo(w) !== "01") return;
+      const me = w.entities.get(PLAYER_ID); if (!me) return;
+      const now = Date.now(), inside = inBank(Math.round(me.x), Math.round(me.y));
+      const run = questLogRef.current.run, heist = !!run && run.state === "on" && !!questById(run.quest)?.vault && questById(run.quest)!.stages[run.stage]?.kind === "hold";
+      const up: Entity[] = [];
+      for (const p of BANK_POSTS) {
+        const e = w.entities.get(p.id);
+        if (!e || e.dead) { const g = goneAt.get(p.id); if (!g) goneAt.set(p.id, now); else if (now - g > 120_000 && !inside) { goneAt.delete(p.id); const n = bankGuard(w, p); if (n) w.entities.set(n.id, n); } continue; }
+        if ((e.downTicks ?? 0) > 0) continue;
+        up.push(e);
+        if (e.gunsOut && !heist && e.hostileTo !== PLAYER_ID) e.gunsOut = false;
+        if (!e.hostileTo) {
+          // back to the post after trouble, and eyes on the hall
+          const home = nearestWalkable(w, p.at[0].x, p.at[0].y, 3);
+          if (home && !p.at.some((q) => Math.abs(q.x - e.x) + Math.abs(q.y - e.y) <= 14) && !(e.npcPath?.length)) { e.npcWaypoints = p.at.map((q) => nearestWalkable(w, q.x, q.y, 3) ?? q); e.npcWaypointIndex = 0; e.pauseTicks = 0; }
+          else if (e.npcWaypoints && !e.npcWaypoints.some((q) => inBank(q.x, q.y))) { e.npcWaypoints = p.at; e.npcWaypointIndex = 0; e.npcPath = []; }
+        }
+      }
+      const free = up.filter((e) => !e.hostileTo && !e.pendingStandoff);
+      const nearest = (x: number, y: number) => [...free].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+      // someone after you in here: the guards step in (the bank's own agent and the crews of a job excepted)
+      if (inside && !heist) for (const e of w.entities.values()) {
+        if (e.kind !== "npc" || e.dead || e.hostileTo !== PLAYER_ID || (e.downTicks ?? 0) > 0 || e.npcRole === "security" || e.npcRole === "collector" || e.lifeSig === "quest" || !inBank(Math.round(e.x), Math.round(e.y))) continue;
+        const g = nearest(e.x, e.y); if (!g) break;
+        g.hostileTo = e.id; g.fightTicks = 240; e.hostileTo = g.id; e.pendingStandoff = false; sayOver(g.id, "Not in my bank.", 2500); break;
+      }
+      if (heist || !inside || (lockRef.current ?? 0) > now) { bankWarnRef.current = 0; return; }
+      const rule = weaponRule(weaponFor(heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary).id !== "fists", bankWarnRef.current, now);
+      if (rule === "calm") { bankWarnRef.current = 0; return; }
+      const g = nearest(me.x, me.y); if (!g) return;
+      if (rule === "warn") { bankWarnRef.current = now; g.facing = Math.abs(me.x - g.x) >= Math.abs(me.y - g.y) ? (me.x > g.x ? "e" : "w") : me.y > g.y ? "s" : "n"; sayOver(g.id, "Weapon. Put it away. Now.", 3500); sfx.deny(); flash(`BANK SECURITY · PUT IT AWAY · ${WARN_SECS} SECONDS`); }
+      else if (rule === "act") { bankWarnRef.current = 0; g.gunsOut = true; g.standoffDone = false; g.hostileTo = PLAYER_ID; g.fightTicks = 60 * 20; sayOver(g.id, "Drop it! Hands!", 3000); }
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [flash]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // [SIMPLE] turn-based fights (user, Dec 21): on phones an encounter opens a classic battle menu; the other side waits
   // its turn. Desktop stays live. The player's swing is the same playerStrike as the live fight.
   const [battle, setBattle] = useState<{ foeId: string; log: string[]; theirTurn: boolean; guarding: boolean } | null>(null);
@@ -7143,15 +7218,25 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
     return () => { window.clearTimeout(first); window.clearInterval(t); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // an iPhone draws its clock and island over the page: when the game reaches the top of the screen it starts below them
+  // (user, Dec 23: "UI is still colliding with iPhone"); inside a frame further down there is nothing to clear
+  const [underNotch, setUnderNotch] = useState(false);
+  useEffect(() => {
+    const look = () => { const el = rootRef.current; if (!el) return; const was = el.dataset.notch; delete el.dataset.notch; const top = el.getBoundingClientRect().top; if (was) el.dataset.notch = was; setUnderNotch(top < 8); };
+    look(); window.addEventListener("resize", look); window.addEventListener("orientationchange", look);
+    return () => { window.removeEventListener("resize", look); window.removeEventListener("orientationchange", look); };
+  }, [identity]);
+
   if (!identity) return <Onboarding employments={employments} onChoose={(o, e) => { setEmployment(e); setOrigin(o); setIdentity(BODIES[o.body].identity); }} />;
 
   return (
-    <main ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" data-ui-blocking={uiBlocking ? "1" : undefined} style={{ touchAction: "none", overscrollBehavior: "none", outline: "none", height: "100%", width: "100%" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} onPointerLeave={() => { guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
+    <main data-notch={underNotch ? "1" : undefined} ref={rootRef} tabIndex={-1} data-testid="salaryman-sim-widget" data-ui-blocking={uiBlocking ? "1" : undefined} style={{ touchAction: "none", overscrollBehavior: "none", outline: "none", height: "100%", width: "100%" }} onContextMenu={(e) => { e.preventDefault(); playerStrike(); }} onPointerDown={(e) => { if (e.button === 2) guardRef.current = true; }} onPointerUp={(e) => { if (e.button === 2) guardRef.current = false; }} onPointerLeave={() => { guardRef.current = false; }} className="salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono text-[#ffb347] [color-scheme:dark]">
       {/* iPhone paints bare buttons white; keep every sim button dark unless a class says otherwise */}
       <style>{".salaryman-sim button:not([class*=\"bg-\"]):not([style*=\"background\"]){background-color:transparent;-webkit-appearance:none;appearance:none;color:inherit}"}</style>
       {player && (
         <SceneRenderer
           myRole={myRole}
+          only={officeMap()}
           hold={!!hearing}
           cinema={SIMPLE_VIEW ? null : (() => {
             // [FULL] film camera: same point of view always; a fight or a conversation only eases in a little and centers on you both
@@ -7524,7 +7609,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
       {/* 💬 and 🎙 moved into TERMINAL LINK (user, Dec 18: too many buttons on the play screen); keys / and P still work */}
       {/* the mic is passive now: its chip shows only while someone nearby can hear you */}
       {voiceState && !/\b0 NEARBY/.test(voiceState) && (
-        <div data-testid="text-voice-state" className="pointer-events-none absolute z-30" style={{ left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", background: "rgba(0,0,0,.85)", border: "1px solid #ff4d4d", color: "#ffb3b3", font: "600 11px ui-monospace, monospace", padding: "3px 8px", letterSpacing: ".1em" }}>{voiceState}</div>
+        <div data-testid="text-voice-state" className="pointer-events-none absolute z-30" style={{ left: "50%", transform: "translateX(-50%)", bottom: SIMPLE_VIEW ? "calc(env(safe-area-inset-bottom, 0px) + 210px)" : "calc(env(safe-area-inset-bottom, 0px) + 18px)", background: "rgba(0,0,0,.85)", border: "1px solid #ff4d4d", color: "#ffb3b3", font: "600 11px ui-monospace, monospace", padding: "3px 8px", letterSpacing: ".1em" }}>{voiceState}</div>
       )}
       {simSettings.fps && <FpsMeter />}
       <SimBell openSignal={bellSignal} errands={errands} onRead={(id) => setErrands((list) => list.map((e) => (e.id === id ? { ...e, read: true } : e)))} onWatch={errandWatch} onWaypoint={errandWaypoint} />
@@ -7642,7 +7727,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
       {ride && <TransitOverlay ride={ride} from={floorId} />}
       {notice && (
         // every notice sits on a dark gold-edged plate so it reads over any floor
-        <div data-testid="status-floor-construction" className={`pointer-events-none absolute left-1/2 ${suiteOpen || menuOpen || suitcaseOpen ? "bottom-6" : "top-24"} z-40 -translate-x-1/2 px-4 py-2 text-center font-mono text-xs leading-5 tracking-[0.18em] text-[#ffb347]`} style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, maxWidth: "min(560px, calc(100vw - 32px))", boxShadow: "0 0 18px rgba(0,0,0,.8)" }}>
+        <div data-testid="status-floor-construction" className={`pointer-events-none absolute left-1/2 ${suiteOpen || menuOpen || suitcaseOpen ? "bottom-6" : SIMPLE_VIEW && commuteUntil ? "top-44" : "top-24"} z-40 -translate-x-1/2 px-4 py-2 text-center font-mono text-xs leading-5 tracking-[0.18em] text-[#ffb347]`} style={{ background: "#05060a", border: "2px solid #ffb347", borderRadius: 10, maxWidth: "min(560px, calc(100vw - 32px))", boxShadow: "0 0 18px rgba(0,0,0,.8)" }}>
           {notice}
         </div>
       )}
@@ -7684,6 +7769,7 @@ function headingLine(role: string, place: string): string {
   switch (role) {
     case "builder": return `Elevator banks. Shaft cables, door bolts, the lot. We work the cars one at a time.${to}`;
     case "engineer": return `Following the network: the terminals, the payphones and the riser behind the elevators.${to}`;
+    case "bank": return "Right here. Banco Ombra pays MUSCLE to stand between that vault and everybody else.";
     case "security": return `Patrol. Street doors, reception, back again. Same loop all shift.${to}`;
     case "receptionist": return "Nowhere. The front desk until my shift ends.";
     case "dancer": return `Wherever the music is. The lobby, then up to Pablo Corp, then home to 52.${to}`;

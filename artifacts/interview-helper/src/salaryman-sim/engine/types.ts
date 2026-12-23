@@ -128,6 +128,16 @@ export type Entity = {
   knockTicks: number;
   /** Ticks left in the fighting stance (0 = relaxed). Set by a right click; fists stay up a few seconds. */
   fightTicks?: number;
+  /** Body armor and a sidearm (security always has both). */
+  armored?: boolean;
+  /** Something that can kill is in their hand: armed security answers with a gun. */
+  armed?: boolean;
+  /** The gun is out, whoever they are after. */
+  gunsOut?: boolean;
+  /** Ticks left of taking aim before the shot; the red line is the tell. */
+  aimTicks?: number;
+  /** The last shot fired: when, and where it went. */
+  shot?: { tick: number; x: number; y: number };
   /** Ticks before anyone else may start a swing at this person. */
   crowdTicks?: number;
   /** Ticks left in the current punch. */

@@ -40,7 +40,7 @@ export function CommuteBanner({ until, from }: { until: number; from: string }) 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(t); }, []);
   return (
-    <div data-testid="banner-commute" className="pointer-events-none absolute inset-x-2 top-14 z-40 mx-auto max-w-xs rounded-lg px-3 py-2 text-center font-mono" style={{ background: "#050505", border: `1px solid ${cyan}`, color: amber }}>
+    <div data-testid="banner-commute" className="pointer-events-none absolute inset-x-2 top-20 z-40 mx-auto max-w-xs rounded-lg px-3 py-2 text-center font-mono" style={{ background: "#050505", border: `1px solid ${cyan}`, color: amber }}>
       <p className="text-[10px] tracking-[0.25em]" style={{ color: cyan }}>ON YOUR WAY TO THE OFFICE{from ? ` · FROM ${from}` : ""}</p>
       <p data-testid="text-commute-timer" className="text-lg tracking-[0.3em]">{mmss(until - now)}</p>
     </div>

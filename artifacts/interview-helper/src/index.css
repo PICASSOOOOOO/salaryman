@@ -2843,6 +2843,18 @@ body.workspace-light .salaryman-sim {
   color: #ffb347 !important;
 }
 
+/* your hearts stay in sight over a fight's black bars */
+.salaryman-sim:has([data-testid="encounter"]) [data-testid="panel-hud-status"] { z-index: 31; }
+
+/* Full screen on an iPhone, the game and everything in it starts below the clock and the island; the strip above is black
+   (user, Dec 23: "UI is still colliding with iPhone"). */
+body.workspace-light .salaryman-sim[data-notch="1"],
+.salaryman-sim[data-notch="1"] {
+  top: env(safe-area-inset-top, 0px) !important;
+  height: calc(100% - env(safe-area-inset-top, 0px)) !important;
+  box-shadow: 0 -120px 0 0 #000;
+}
+
 /* SALARYMAN's buttons keep their own dark backing and borders (user, Dec 17: on phones the light theme stripped them,
    leaving JUMP, KNOCK, FIGHT and the HUD icons as bare text). Other light-theme rules already skip .salaryman-sim. */
 

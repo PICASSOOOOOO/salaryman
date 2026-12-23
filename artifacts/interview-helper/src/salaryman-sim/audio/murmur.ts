@@ -24,6 +24,7 @@ const KNOWN: Record<string, Voice> = {
   "portrait:Judge": { pitch: 82, speed: 0.72, wave: "sine", mood: "neutral" },
   "lobby-receptionist": { pitch: 290, speed: 1.2, wave: "triangle", mood: "happy" },
   "lobby-security-west": { pitch: 110, speed: 0.85, wave: "sawtooth", mood: "neutral" },
+  "bank-guard-1": { pitch: 104, speed: 0.85, wave: "sawtooth", mood: "neutral" },
   "lobby-security-east": { pitch: 120, speed: 0.9, wave: "sawtooth", mood: "neutral" },
   "lobby-builder-1": { pitch: 150, speed: 0.95, wave: "triangle", mood: "tired" },
   "lobby-builder-2": { pitch: 175, speed: 1.1, wave: "square", mood: "neutral" },
