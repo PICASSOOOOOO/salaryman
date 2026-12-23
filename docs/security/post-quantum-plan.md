@@ -4,8 +4,8 @@ Status (Dec 22, 2026, v76.3): **code complete.** What is left is outside the cod
 
 | Step | State |
 |---|---|
-| 1. Hybrid TLS | Measured from the running test server: 8 of 9 connections use X25519MLKEM768 (site edge, file storage, OpenAI, Anthropic, Twilio, Stripe, ElevenLabs, Resend). **Not the database:** Render's Postgres refuses the group, so that link stays classical TLS until Render upgrades it. |
-| 2. Signed desktop releases | Code and CI done. Waits on the owner's one-time signing key. |
+| 1. Hybrid TLS | Measured from the running test server: 9 of 10 connections use X25519MLKEM768 (site edge, salaryman.io, file storage, OpenAI, Anthropic, Twilio, Stripe, ElevenLabs, Resend). **Not the database:** Render's Postgres refuses the group, so that link stays classical TLS until Render upgrades it. |
+| 2. Signed desktop releases | **Done** (Dec 23). The owner's key is set (secret in GitHub, public key in the repo) and `pq-signing-check.yml` proves the pair on GitHub: a signed receipt is accepted, a changed one refused. |
 | 3. No `SESSION_SECRET` fallback | Done. Production refuses to start without a valid key. |
 | 4. Version and key ID | Done for every new write when the keyring is set. |
 
@@ -108,10 +108,9 @@ signed receipts.
   Tests: a correctly signed receipt passes; unsigned, tampered or other-key receipts fail.
 - Done: CI signs every receipt (`scripts/desktop-release/sign-receipts.mjs`, step in
   `desktop-native-releases.yml`) and refuses to publish unsigned ones.
-- To do (owner, one time): run `node scripts/desktop-release/generate-key.mjs <path outside
+- Done (owner, Dec 23): the key pair was made with `setup-key.ps1`. Known gap: the old Godot desktop client fails its own smoke test on Windows, so no new desktop archive builds (or gets signed) until that client is fixed or replaced. The one-time step was: run `node scripts/desktop-release/generate-key.mjs <path outside
   the repo>`, commit `security/desktop-release-mldsa65.pub`, and save the secret as the
-  GitHub Actions secret `DESKTOP_RELEASE_SIGNING_KEY`. Until then, receipts are checked the
-  old way and the CI signing step stops the build.
+  GitHub Actions secret `DESKTOP_RELEASE_SIGNING_KEY`.
 
 ### Step 3 — Remove the `SESSION_SECRET` fallback
 
