@@ -58,7 +58,6 @@ const PabloCreate = lazy(() => import("@/pages/PabloCreate"));
 const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const PabloDeck = lazy(() => import("@/pages/PabloDeck"));
 const Plans = lazy(() => import("@/pages/Plans"));
-const DesktopDownload = lazy(() => import("@/pages/DesktopDownload"));
 const Profile = lazy(() => import("@/pages/Profile"));
 const SettingsWorkspace = lazy(() => import("@/pages/SettingsWorkspace"));
 const SalarymanOSSettings = lazy(() => import("@/pages/SalarymanOSSettings"));
@@ -587,7 +586,8 @@ function AppShell() {
               </FeatureAuthGate>
             )}</Route>
             <Route path="/alpha" component={AlphaApply} />
-            <Route path="/desktop">{() => <GameLock><DesktopDownload /></GameLock>}</Route>
+            {/* no desktop client until Steam (user, Dec 23): the old download page opens the browser game */}
+            <Route path="/desktop">{() => <GameLock><Redirect to={SALARYMAN_SIM_ENABLED ? SALARYMAN_SIM_PATH : "/"} /></GameLock>}</Route>
             <Route path="/download">{() => <Redirect to="/desktop" />}</Route>
             <Route path="/subway">{() => <GameLock><Redirect to="/desktop" /></GameLock>}</Route>
             <Route path="/travel">{() => <GameLock><Redirect to="/desktop" /></GameLock>}</Route>

@@ -104,6 +104,6 @@ describe("frontend startup boundaries", () => {
     expect(app).toContain('<Route path="/world/*">{() => <GameLock><Redirect to="/desktop" /></GameLock>}</Route>');
     expect(app).toContain('<Route path="/subway">{() => <GameLock><Redirect to="/desktop" /></GameLock>}</Route>');
     expect(app).toContain('<Route path="/tower/*">{() => <GameLock><Redirect to="/desktop" /></GameLock>}</Route>');
-    expect(app).toContain('<Route path="/desktop">{() => <GameLock><DesktopDownload /></GameLock>}</Route>');
+    expect(app).toContain('<Route path="/desktop">{() => <GameLock><Redirect to={SALARYMAN_SIM_ENABLED ? SALARYMAN_SIM_PATH : "/"} /></GameLock>}</Route>');
   });
 });

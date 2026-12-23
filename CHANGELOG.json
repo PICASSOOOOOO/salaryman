@@ -6194,5 +6194,15 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v78.3",
+    "date": "2026-12-23",
+    "commitHash": "a9d24b16b6b205c57e14b587990c089b263390a4",
+    "changes": [
+      "Browser only until Steam: desktop client retired",
+      "Post-quantum plan: signing key set and proven",
+      "Post-quantum signing check: the release key signs and verifies on GitHub"
+    ]
   }
 ]

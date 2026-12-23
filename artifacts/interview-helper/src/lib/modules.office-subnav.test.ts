@@ -93,8 +93,8 @@ describe("retired gameplay routes in App.tsx", () => {
     expect(redirectsToDesktop, 'The game route must be release-gated before it reaches the desktop client').toBe(true);
   });
 
-  it("release-gates the desktop download route", () => {
-    expect(APP_SRC).toContain('<Route path="/desktop">{() => <GameLock><DesktopDownload /></GameLock>}</Route>');
+  it("sends the retired desktop download page to the browser game", () => {
+    expect(APP_SRC).toContain('<Route path="/desktop">{() => <GameLock><Redirect to={SALARYMAN_SIM_ENABLED ? SALARYMAN_SIM_PATH : "/"} /></GameLock>}</Route>');
   });
 
   it("release-gates game-only browser routes and settings", () => {
