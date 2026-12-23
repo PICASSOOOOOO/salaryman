@@ -509,7 +509,13 @@ export function vaultProps(u: UnitGeom, id: string): SimProp[] {
     let k = 0;
     for (let d = c0 + 2; d <= c1 - 2; d += 2) for (const a of [4, 6]) { if (mid + a * s >= hi || mid + a * s <= lo) continue; P(`hoard-${s}-${k}`, (k + (s > 0 ? 1 : 0)) % 3 === 2 ? "vault-cash" : "vault-gold", at(mid + a * s, d), true); k += 1; }
   }
-  for (const [k, a, d] of [[0, lo + 2, D0 + 3], [1, hi - 2, D0 + 3], [2, mid - 4, back - 3], [3, mid + 4, back - 3]] as const) P(`lamp-${k}`, "floorlamp", at(a, d), true, { kind: "lamp" });
+  for (const [k, a, d] of [[0, lo + 2, D0 + 3], [1, hi - 2, D0 + 3]] as const) P(`lamp-${k}`, "floorlamp", at(a, d), true, { kind: "lamp" });
+  // a dark polished floor with brass inlay, crimson runners down the aisle, lamps over the aisle and over the gold: warm
+  // pools in a cool room (user, Dec 23: "stylize it according to our art style notes")
+  const span = back - D0, [cx, cy] = at(mid, D0 + 1 + Math.floor(span / 2)), deepX = hz ? hi - lo + 1 : span, deepY = hz ? span : hi - lo + 1;
+  P("floor", `paving-vault-${deepX}x${deepY}`, [cx, cy], false);
+  for (const [k, d] of [[0, D0 + 6], [1, D0 + 15], [2, D0 + 24]] as const) if (d + 4 < back) P(`rug-${k}`, `rug-garnet-${hz ? "3x8" : "8x3"}`, at(mid, d), false, { kind: "rug" });
+  for (const [k, a, d] of [[0, mid, D0 + 8], [1, mid - 5, D0 + 14], [2, mid + 5, D0 + 14], [3, mid, D0 + 20], [4, mid, back - 3]] as const) P(`pendant-${k}`, "pendant", at(a, d), false, { kind: "light" });
   return out;
 }
 /** The fit-out as props: the counter, stools, and the locked STAFF ONLY door (keycard staff:<business>). */

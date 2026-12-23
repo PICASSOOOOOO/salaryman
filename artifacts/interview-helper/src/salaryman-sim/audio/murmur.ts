@@ -21,6 +21,7 @@ const WAVES: OscillatorType[] = ["triangle", "triangle", "square", "sine", "sawt
 
 /** Lobby voices from the lab, then a stable voice for anyone else from their id. */
 const KNOWN: Record<string, Voice> = {
+  "portrait:Judge": { pitch: 82, speed: 0.72, wave: "sine", mood: "neutral" },
   "lobby-receptionist": { pitch: 290, speed: 1.2, wave: "triangle", mood: "happy" },
   "lobby-security-west": { pitch: 110, speed: 0.85, wave: "sawtooth", mood: "neutral" },
   "lobby-security-east": { pitch: 120, speed: 0.9, wave: "sawtooth", mood: "neutral" },

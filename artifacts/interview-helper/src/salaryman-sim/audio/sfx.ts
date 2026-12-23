@@ -111,6 +111,11 @@ export const sfx = {
   deny() { tone(180, 0.16, "sawtooth", 0.09, 110); },
   collapse() { tone(220, 0.7, "sawtooth", 0.14, 45); noise(0.5, 0.25, 300); },
   rest() { tone(523, 0.4, "sine", 0.08); tone(659, 0.4, "sine", 0.08, undefined, 0.15); tone(784, 0.6, "sine", 0.08, undefined, 0.3); },
+  /** SHADOW COURT: the judge gathering itself out of the dark, thinking, and the one stroke that ends it. */
+  judgeRise() { tone(55, 2.4, "sine", 0.16, 110); tone(82.5, 2.4, "sine", 0.08, 220, 0.2); tone(660, 1.4, "sine", 0.03, 1320, 0.9); },
+  judgeThink(i = 0) { tone(196 * Math.pow(2, (i % 5) / 12), 0.18, "sine", 0.05); tone(48, 0.3, "sine", 0.14, 40); },
+  gavel(won: boolean) { noise(0.12, 0.4, 900); tone(70, 1.1, "sine", 0.3, 34); for (const [i, f] of (won ? [392, 494, 587, 784] : [233, 220, 185, 147]).entries()) tone(f, 1.3, "sine", 0.06, undefined, 0.25 + i * 0.09); },
+  hologram() { tone(1200, 0.12, "sine", 0.03, 2400); noise(0.16, 0.05, 5000); },
   pay() { tone(784, 0.1, "triangle", 0.1); tone(1047, 0.2, "triangle", 0.1, undefined, 0.1); },
 };
 

@@ -191,8 +191,9 @@ import { BoxPanel } from "./ui/BoxPanel";
 import { ARRANGE_MAX, loadArrangements, saveArrangements, switchTo, type Arrangement } from "./data/arrange";
 import { BOX_CAP, BOX_FEE, BOX_ITEMS, boxTakes, loadBox, saveBox, VAULT_LOCK, type DepositBox } from "./data/vault";
 import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, raidThreat, burglaryHaul, type RaidBy } from "./data/raids";
-import { CLAIM_MS, COUNSEL, FILING_FEE, GUARD_PRICE, WITNESS_PRICE, caseLine, guardWitness, scareWitnesses, close as closeCase, damagesFor, leanOn, loadCourt, newCase, saveCourt, sendsLawyer, settlement, verdict, type Court } from "./data/lawsuit";
+import { CLAIM_MS, COUNSEL, damagesDue, type Case, FILING_FEE, GUARD_PRICE, WITNESS_PRICE, caseLine, guardWitness, scareWitnesses, close as closeCase, damagesFor, leanOn, loadCourt, newCase, saveCourt, sendsLawyer, settlement, verdict, type Court } from "./data/lawsuit";
 import { CourtPanel, type CourtMove } from "./ui/CourtPanel";
+import { HearingScene } from "./ui/HearingScene";
 import { SUITE_GUARD_LINES, GUARD_WATCH, SECURITY_FIRM, SUITE_GUARD_FEE, SUITE_GUARD_HP, SUITE_GUARD_ID, guardAnswer, isThreat, loadSuiteGuard, saveSuiteGuard } from "./data/suite-security";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
 import { BRANDS, brandOf } from "./data/brands";
@@ -4074,21 +4075,32 @@ function SalarymanSimWorld() {
     courtSet({ ...courtRef.current, claim: { by, damages: Math.min(25_000, Math.max(1500, Math.round(worth / 100) * 100)), at: Date.now(), what } });
     window.setTimeout(() => flash(`YOU CAN SUE ${RAID_BY[by]} OVER THIS · SEE LAWYERUP`), 9000);
   }, [courtSet, flash]);
-  const hearCase = useCallback(() => {
+  // the hearing itself (user, Dec 23; ui/HearingScene.tsx): you before the judge, a sphere of letters. When the hour comes
+  // you're called and have ten minutes to join; after that it is heard without you.
+  const [hearing, setHearing] = useState<{ c: Case; bench: ReturnType<typeof courtBench> } | null>(null);
+  const hearingRef = useRef(hearing); hearingRef.current = hearing;
+  const [called, setCalled] = useState<string | null>(null);
+  const calledRef = useRef(called); calledRef.current = called;
+  const joinCourt = useCallback(() => {
+    const c = courtRef.current.open; if (!c || hearingRef.current) return;
+    setCourtOpen(false); setCalled(null); setPanel(null); panelRef.current = null; toggleMenu(false);
+    setHearing({ c, bench: courtBench() });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const hearCase = useCallback((bench?: ReturnType<typeof courtBench>) => {
     const c = courtRef.current.open;
     if (!c) return;
-    const won = verdict(c, courtBench()) === "won";
+    const won = verdict(c, bench ?? courtBench()) === "won";
     courtSet(closeCase(courtRef.current, won ? "won" : "lost", Date.now()));
     const m = moneyRef.current;
     if (won) {
       // the loser pays the winner's lawyer; damages go to whoever sued. Never earned ƒ, so never cashable
-      const due = c.feePaid + (c.side === "plaintiff" ? c.damages : 0);
-      if (due > 0) { setBankFiat((v) => v + due); if (c.side === "plaintiff") tagFiat("house", c.damages); }
+      const due = c.feePaid + (c.side === "plaintiff" ? damagesDue(c) : 0);
+      if (due > 0) { setBankFiat((v) => v + due); if (c.side === "plaintiff") tagFiat("house", damagesDue(c)); }
       sfx.pay(); flash(`SHADOW COURT · ${caseLine(c)} · YOU WON${due > 0 ? ` · +ƒ${due.toLocaleString()}` : ""}`);
     } else if (c.side === "defendant") {
-      const bill = splitCharge(c.damages, m.cash, m.bank);
+      const bill = splitCharge(damagesDue(c), m.cash, m.bank);
       setCashFiat((v) => v - bill.fromCash); setBankFiat((v) => v - bill.fromBank); setDebtFiat((v) => v + bill.toDebt);
-      sfx.deny(); flash(`SHADOW COURT · ${caseLine(c)} · YOU LOST · ƒ${c.damages.toLocaleString()} IN DAMAGES`);
+      sfx.deny(); flash(`SHADOW COURT · ${caseLine(c)} · YOU LOST · ƒ${damagesDue(c).toLocaleString()} IN DAMAGES`);
     } else { sfx.deny(); flash(`SHADOW COURT · ${caseLine(c)} · YOU LOST · NO DAMAGES`); }
   }, [courtSet, flash, tagFiat]); // eslint-disable-line react-hooks/exhaustive-deps
   const courtMove = (mv: CourtMove) => {
@@ -4123,7 +4135,7 @@ function SalarymanSimWorld() {
       else { setBankFiat((v) => v + n); tagFiat("house", n); }
       courtSet(closeCase(courtRef.current, "settled", Date.now()));
       sfx.pay(); flash(`SETTLED OUT OF COURT · ${c.side === "defendant" ? "-" : "+"}ƒ${n.toLocaleString()}`);
-    } else hearCase();
+    } else joinCourt();
   };
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -4132,7 +4144,10 @@ function SalarymanSimWorld() {
         const s = scareWitnesses(c.open, now, DEAD);
         if (s.scared.length) { courtSet({ ...c, open: s.c }); sfx.deny(); flash(`${RAID_BY[s.c.by]} GOT TO YOUR WITNESS · ${s.scared.map((w) => w.name.toUpperCase()).join(" AND ")} WON'T TALK`); }
       }
-      if (c.open && now >= c.open.hearingAt) hearCase();
+      if (c.open && now >= c.open.hearingAt && !hearingRef.current) {
+        if (now >= c.open.hearingAt + JOIN_MS) { setCalled(null); hearCase(); }
+        else if (calledRef.current !== c.open.id) { setCalled(c.open.id); sfx.lift(); }
+      }
       if (c.claim && now - c.claim.at > CLAIM_MS) courtSet({ ...courtRef.current, claim: null });
     }, 5000);
     return () => window.clearInterval(t);
@@ -6426,7 +6441,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
   const [arrangeOpen, setArrangeOpen] = useState(false);
-  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || courtOpen || contactOpen || !!battle || !!lift || safeOpen || boxOpen || arrangeOpen;
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || courtOpen || contactOpen || !!battle || !!lift || safeOpen || boxOpen || arrangeOpen || !!hearing;
   // ARRANGE (data/arrange.ts): what changed on the plan changes in the room at once
   const [arrangements, setArrangements] = useState<Arrangement[]>(() => loadArrangements());
   useEffect(() => { saveArrangements(arrangements); }, [arrangements]);
@@ -7015,6 +7030,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
       {player && (
         <SceneRenderer
           myRole={myRole}
+          hold={!!hearing}
           cinema={SIMPLE_VIEW ? null : (() => {
             // [FULL] film camera: same point of view always; a fight or a conversation only eases in a little and centers on you both
             const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (!w || !me) return null;
@@ -7450,6 +7466,26 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
           else if (a === "standing" || a === "deals" || a === "money" || a === "skills") { setMenuView(a); toggleMenu(true); }
         }} />}
       {companyOpen && <CompanyPanel orgs={[...new Map(employments.map((e) => [e.orgId, { orgId: e.orgId, orgName: e.orgName }])).values()]} onClose={() => setCompanyOpen(false)} onNote={flash} bank={bankFiat} takeFromBank={(n) => { const m = moneyRef.current; if (m.bank < n) return false; setBankFiat(m.bank - n); return true; }} giveToBank={(n) => setBankFiat(moneyRef.current.bank + n)} suites={[...companyHeld].map(([slotId, c]) => ({ slotId, ...c }))} activeSlot={lease?.company ? lease.slotId : undefined} onWorkFrom={(sl) => { setCompanyOpen(false); workFromCompany(sl); }} onGiveUp={(sl, o) => void giveUpCompany(sl, o)} onBackToOwn={() => { setCompanyOpen(false); backToOwn(); }} />}
+      {called && court.open?.id === called && !hearing && !uiBlocking && (
+        <div data-testid="court-called" className="absolute left-1/2 z-30 w-[min(340px,calc(100vw-24px))] -translate-x-1/2 bg-black p-3 font-mono text-[12px] text-[#ffb347]" style={{ top: 150, border: "1px solid #ffb347" }}>
+          <div className="tracking-[0.2em]">SHADOW COURT CALLS YOU</div>
+          <div className="mt-1 text-[#e8d6b0]">{caseLine(court.open)}</div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button type="button" data-testid="button-join-court" className="px-2" style={{ minHeight: 40, background: "#2a1d08", color: "#ffb347", border: "1px solid #ffb347" }} onClick={joinCourt}>JOIN</button>
+            <button type="button" data-testid="button-skip-court" className="px-2" style={{ minHeight: 40, background: "#05060a", color: "#ffb347", border: "1px solid #6b5433" }} onClick={() => { setCalled(null); hearCase(); }}>GO WITHOUT ME</button>
+          </div>
+        </div>
+      )}
+      {hearing && <HearingScene theCase={hearing.c} bench={hearing.bench} me={{ portrait: origin?.body === "replicant" ? "Player-replicant" : identity === "girl" ? "Player-woman" : "Player-man", name: "YOU" }}
+        onSay={(said) => { const o = courtRef.current.open; if (o?.id === hearing.c.id) courtSet({ ...courtRef.current, open: { ...o, said } }); }}
+        onRule={() => { if (courtRef.current.open?.id === hearing.c.id) hearCase(hearing.bench); }}
+        onLeave={() => { if (courtRef.current.open?.id === hearing.c.id) hearCase(hearing.bench); setHearing(null); }} onDone={() => setHearing(null)}
+        speak={(text, portrait, mood) => {
+          const eleven = access.prime ? elevenVoiceFor(portrait) : null, v = voiceFor(`portrait:${portrait}`), m = moodFor(mood);
+          if (!eleven) return murmur(text, v, m);
+          void speakVoiced(text, eleven, settingsRef.current.muted).then((n) => { if (n < 0) murmur(text, v, m); });
+          return text.length * 0.06;
+        }} hush={() => { hush(); stopVoiced(); }} />}
       {courtOpen && <CourtPanel court={court} bench={courtBench()} price={atCost} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onMove={courtMove} onClose={() => setCourtOpen(false)} />}
       {hustleOpen && <HustlePanel agents={hustle} slots={hustleSlots} orgs={[...new Set(employments.map((e) => e.orgName).filter((n): n is string => !!n))]} prime={!!access.prime} priceIndex={macro(Date.now()).priceIndex} busy={hustleBusy} onHire={hustleHire} onPause={(id) => { sfx.click(); hustleSet(hustleRef.current.map((x) => (x.id === id ? { ...x, paused: !x.paused || undefined } : x))); }} onLetGo={(id) => { sfx.click(); hustleSet(hustleRef.current.filter((x) => x.id !== id)); }} onTask={(id, t) => { void hustleTask(id, t); }} onClose={() => setHustleOpen(false)} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
@@ -7551,6 +7587,8 @@ function RestroomBreak({ b, onEnd }: { b: { startedAt: number; until: number; ki
   );
 }
 
+/** How long the court waits for you once your hearing is called. */
+const JOIN_MS = 10 * 60_000;
 /** The floor number a suite id starts with ("01"): a world's own floor id reads "floor-01". */
 const plateNo = (w: { floor: { id: string } } | null | undefined): string => (w?.floor.id ?? "").replace(/^floor-/, "");
 /** A free tile just outside a suite's door (the door itself is shut, so nobody can walk to it). */

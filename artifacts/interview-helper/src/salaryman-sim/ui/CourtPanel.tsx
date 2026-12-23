@@ -12,7 +12,7 @@ const when = (t: number) => new Date(t).toLocaleTimeString("en-US", { hour: "num
 export type CourtMove = { kind: "counsel"; tier: 1 | 2 } | { kind: "lean"; witness: string } | { kind: "guard"; witness: string } | { kind: "settle" } | { kind: "hear" } | { kind: "file" };
 export function CourtPanel({ court, bench, price, available, onMove, onClose }: { court: Court; bench: Bench; price: (n: number) => number; available: number; onMove: (m: CourtMove) => void; onClose: () => void }) {
   const [sure, setSure] = useState<string | null>(null);
-  const c = court.open;
+  const c = court.open, now = Date.now();
   const pct = c ? Math.round(winOdds(c, bench) * 100) : 0;
   /** big moves ask for a second tap */
   const twice = (id: string, m: CourtMove) => () => { if (sure === id) { setSure(null); onMove(m); } else setSure(id); };
@@ -68,7 +68,7 @@ export function CourtPanel({ court, bench, price, available, onMove, onClose }: 
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
             <button type="button" style={btn} onClick={twice("settle", { kind: "settle" })} data-testid="court-settle">{sure === "settle" ? "SURE?" : c.side === "defendant" ? `SETTLE · PAY ${f(settlement(c))}` : `SETTLE · TAKE ${f(settlement(c))}`}</button>
-            <button type="button" style={btn} onClick={twice("hear", { kind: "hear" })} data-testid="court-hear">{sure === "hear" ? `SURE? ${pct}%` : "SEE THE JUDGE NOW"}</button>
+            <button type="button" style={btn} onClick={twice("hear", { kind: "hear" })} data-testid="court-hear">{sure === "hear" ? `SURE? ${pct}%` : now >= c.hearingAt ? "ENTER THE COURT" : "SEE THE JUDGE NOW"}</button>
           </div>
         </>
       )}

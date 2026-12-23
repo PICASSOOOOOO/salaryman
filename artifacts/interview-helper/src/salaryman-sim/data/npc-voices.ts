@@ -24,6 +24,7 @@ export const VOICE_BANK: ReadonlyArray<{ id: string; name: string; sex: "F" | "M
 ];
 /** Major NPCs, by portrait id: fixed voices. */
 export const MAJOR_VOICES: Record<string, string> = {
+  Judge: "onwK4e9ZLuTAKqWW03F9", // Daniel: SHADOW COURT's judge, a machine with a newsreader's calm
   Reception: "XrExE9yKIg1WjnnlVkGX", // Matilda: the lobby front desk
   Security: "pNInz6obpgDQGcFmaJgB", // Adam: deep, firm
   Collector: "N2lVS1w4EtoT3dr4eOWO", // Callum: hoarse Banco Ombra agent

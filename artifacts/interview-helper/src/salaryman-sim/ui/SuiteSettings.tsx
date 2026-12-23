@@ -3,6 +3,7 @@ import { freeInSuite, gearPlan, jobEnds, whereInSuite, refundOf, RETURN_FEE, typ
 import { AsciiFrame } from "./AsciiFrame";
 import type { SuiteCard } from "../data/shared-suites";
 import { catalogItem } from "../data/build";
+import { PieceArt, RoomFloor } from "./PieceArt";
 
 /**
  * SUITE SETTINGS (user, Dec 18): everything about one suite you hold, private, opened only from inside the suite (the ⚙
@@ -204,10 +205,6 @@ export function SuiteSettings({ onArrange, companyBill, onCompanyBill, team, onA
   );
 }
 
-export const PIECE_COLOR: Record<string, string> = {
-  wall: "#c9b48a", wallv: "#c9b48a", door: "#35ff6a", doorv: "#35ff6a", desk: "#ffb347", deskterm: "#7dff9a", terminal: "#7dff9a", deskamber: "#ffcf7a", termamber: "#ffcf7a", deskcyan: "#8ff6ff", termcyan: "#8ff6ff", deskatomic: "#c4ff8f", termatomic: "#c4ff8f", deskblack: "#ff7070", termblack: "#ff7070", chair: "#a8864f", sofa: "#d65a7a", table: "#8a6a3a",
-  rug: "#8a1e2a", rugsm: "#a0442a", lamp: "#ffe27a", cooler: "#5ad6ff", plant: "#5fd068", radio: "#c77dff", tv: "#6ab8ff", atm: "#ffd700", vending: "#ff5f5f", safe: "#9aa4b0", safesm: "#b8c0c8", safebig: "#7f8b99", locker: "#6aa8c0", closet: "#a8784a", stereo: "#c77dff", bar: "#b0582a", stool: "#a8864f", pooltable: "#2e8b57", arcade: "#ff4fd8", copier: "#d8d2c0", console: "#8fd3a0", fax: "#c8c2b0", payphone: "#4fc3ff", workbench: "#b07a3a", packer: "#c8a060", conveyor: "#5a6270", drillpress: "#ff9a1f", lathe: "#e0702a",
-};
 /** A small drawing of the suite from above, the door marked; `extra` pieces glow (where the crew will put new gear). */
 export function AsciiPlan({ slotId, pieces, extra = [], small, selected, onTile }: { slotId: string; pieces: ReadonlyArray<{ type: string; x: number; y: number }>; extra?: ReadonlyArray<{ type: string; x: number; y: number }>; small?: boolean; selected?: number; onTile?: (x: number, y: number) => void }) {
   const f = suiteFrame(slotId);
@@ -216,13 +213,14 @@ export function AsciiPlan({ slotId, pieces, extra = [], small, selected, onTile 
   const w = rect.x1 - rect.x0 + 1, h = rect.y1 - rect.y0 + 1;
   const door = f.at(f.aisle, -1);
   return (
-    <svg viewBox={`-1 -1 ${w + 2} ${h + 2}`} className="w-full" style={{ maxHeight: small ? 64 : 240, background: "#07080c", cursor: onTile ? "crosshair" : undefined }} data-testid="plan-picture"
+    <svg viewBox={`-1 -1 ${w + 2} ${h + 2}`} className="w-full" style={{ maxHeight: small ? 64 : 240, background: "#0b0916", cursor: onTile ? "crosshair" : undefined }} data-testid="plan-picture"
       onClick={onTile ? (e) => { const svg = e.currentTarget; const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const m = svg.getScreenCTM(); if (!m) return; const q = pt.matrixTransform(m.inverse()); onTile(rect.x0 + Math.floor(q.x), rect.y0 + Math.floor(q.y)); } : undefined}>
-      <rect x={-0.5} y={-0.5} width={w + 1} height={h + 1} fill="#0d0f14" stroke="#6b5433" strokeWidth={0.5} />
-      {pieces.map((p, i) => <rect key={`p${i}`} x={p.x - rect.x0 + 0.08} y={p.y - rect.y0 + 0.08} width={0.84} height={0.84} fill={PIECE_COLOR[p.type] ?? "#888"} />)}
+      <RoomFloor id={small ? "plan-s" : "plan"} x0={0} y0={0} x1={w - 1} y1={h - 1} lit={small ? [] : pieces.map((p) => ({ type: p.type, x: p.x - rect.x0, y: p.y - rect.y0 }))} />
+      {[...pieces].sort((a, b) => Number(b.type.startsWith("rug")) - Number(a.type.startsWith("rug"))).map((p, i) => <PieceArt key={`p${i}`} type={p.type} x={p.x - rect.x0} y={p.y - rect.y0} face={(p as { face?: "n" | "s" | "e" | "w" }).face} shadow={!small} />)}
       {extra.map((p, i) => (
         <g key={`e${i}`}>
-          <rect x={p.x - rect.x0 - 0.05} y={p.y - rect.y0 - 0.05} width={1.1} height={1.1} fill={PIECE_COLOR[p.type] ?? "#5ae8ff"} stroke={selected === i ? "#ffffff" : "#5ae8ff"} strokeWidth={selected === i ? 0.4 : 0.25} />
+          <rect x={p.x - rect.x0 - 0.05} y={p.y - rect.y0 - 0.05} width={1.1} height={1.1} fill="#0c2a30" stroke={selected === i ? "#ffffff" : "#5ae8ff"} strokeWidth={selected === i ? 0.4 : 0.25} />
+          <PieceArt type={p.type} x={p.x - rect.x0} y={p.y - rect.y0} shadow={false} />
           {!small && <text x={p.x - rect.x0 + 0.5} y={p.y - rect.y0 - 0.45} fontSize={1.6} textAnchor="middle" fill="#5ae8ff" fontFamily="monospace">{i + 1}</text>}
         </g>
       ))}

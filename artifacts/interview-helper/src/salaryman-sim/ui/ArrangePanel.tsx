@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import { ARRANGE_MAX, cantStand, footprint, nextId, pieceAt, restFace, sealedOff, turned, type Arrangement } from "../data/arrange";
+import { ARRANGE_MAX, cantStand, footprint, nextId, pieceAt, sealedOff, turned, type Arrangement } from "../data/arrange";
 import { catalogItem, suiteRect, type Piece, type PieceType } from "../data/build";
 import { suiteFrame } from "../data/suite-plans";
 import type { Warehouse } from "../data/warehouse";
 import { AsciiFrame } from "./AsciiFrame";
-import { PIECE_COLOR } from "./SuiteSettings";
+import { PieceArt, RoomFloor } from "./PieceArt";
 
 /**
  * ARRANGE (user, Dec 23: "suites should be able to place objects anywhere on their floor plan with different configs"):
@@ -16,31 +16,20 @@ const label = (t: string) => (catalogItem(t)?.label ?? t).toUpperCase();
 const WHY = { outside: "THAT'S OUTSIDE YOUR SUITE", door: "KEEP THE FRONT DOOR CLEAR", taken: "SOMETHING IS ALREADY THERE" } as const;
 
 function Picture({ slotId, pieces, small }: { slotId: string; pieces: readonly Piece[]; small?: boolean }) {
-  const r = suiteRect(slotId)!, f = suiteFrame(slotId)!, d = f.at(f.aisle, -1);
+  const r = suiteRect(slotId)!, f = suiteFrame(slotId)!, d = f.at(f.aisle, -1), v = f.face === "e" || f.face === "w";
   const flat = (t: string) => t.startsWith("rug");
   return (
     <>
-      <rect x={r.x0 - 0.5} y={r.y0 - 0.5} width={r.x1 - r.x0 + 2} height={r.y1 - r.y0 + 2} fill="#0d0f14" stroke="#6b5433" strokeWidth={0.5} />
-      {!small && Array.from({ length: r.x1 - r.x0 }, (_, i) => <line key={`v${i}`} x1={r.x0 + i + 1} x2={r.x0 + i + 1} y1={r.y0} y2={r.y1 + 1} stroke="#1b1e26" strokeWidth={0.05} />)}
-      {!small && Array.from({ length: r.y1 - r.y0 }, (_, i) => <line key={`h${i}`} y1={r.y0 + i + 1} y2={r.y0 + i + 1} x1={r.x0} x2={r.x1 + 1} stroke="#1b1e26" strokeWidth={0.05} />)}
-      <rect x={f.face === "e" || f.face === "w" ? d.x : d.x - 1} y={f.face === "e" || f.face === "w" ? d.y - 1 : d.y} width={f.face === "e" || f.face === "w" ? 1 : 3} height={f.face === "e" || f.face === "w" ? 3 : 1} fill="#35ff6a" opacity={0.8} />
-      {[...pieces].sort((a, b) => Number(flat(b.type)) - Number(flat(a.type))).map((p) => <Shape key={p.id} p={p} />)}
+      <RoomFloor id={small ? "arr-s" : "arr"} {...r} lit={pieces} />
+      <rect x={v ? d.x : d.x - 1} y={v ? d.y - 1 : d.y} width={v ? 1 : 3} height={v ? 3 : 1} fill="#9be8b8" />
+      {[...pieces].sort((a, b) => Number(flat(b.type)) - Number(flat(a.type))).map((p) => <PieceArt key={p.id} type={p.type} x={p.x} y={p.y} face={p.face} shadow={!small} />)}
     </>
   );
 }
-/** One piece: its tiles, and a light edge on the side it faces. */
-function Shape({ p, mark, ghost }: { p: Piece; mark?: string; ghost?: boolean }) {
+/** A light round the tiles a piece stands on. */
+function Mark({ p, color }: { p: Piece; color: string }) {
   const t = footprint(p), x0 = Math.min(...t.map((q) => q.x)), y0 = Math.min(...t.map((q) => q.y)), w = Math.max(...t.map((q) => q.x)) - x0 + 1, h = Math.max(...t.map((q) => q.y)) - y0 + 1;
-  const rug = p.type.startsWith("rug"), bare = /^(wall|door)/.test(p.type), up = p.type.endsWith("v");
-  const thin = bare ? { x: up ? x0 + 0.3 : x0, y: up ? y0 : y0 + 0.3, w: up ? 0.4 : 1, h: up ? 1 : 0.4 } : { x: x0 + 0.08, y: y0 + 0.08, w: w - 0.16, h: h - 0.16 };
-  const f = p.face ?? restFace(p.type);
-  const edge = f === "n" ? [x0 + 0.2, y0 + 0.12, w - 0.4, 0.16] : f === "s" ? [x0 + 0.2, y0 + h - 0.28, w - 0.4, 0.16] : f === "w" ? [x0 + 0.12, y0 + 0.2, 0.16, h - 0.4] : [x0 + w - 0.28, y0 + 0.2, 0.16, h - 0.4];
-  return (
-    <g opacity={ghost ? 0.6 : 1}>
-      <rect x={thin.x} y={thin.y} width={thin.w} height={thin.h} rx={0.12} fill={PIECE_COLOR[p.type] ?? "#888"} opacity={rug ? 0.55 : 1} stroke={mark} strokeWidth={mark ? 0.28 : 0} />
-      {!bare && !rug && <rect x={edge[0]} y={edge[1]} width={edge[2]} height={edge[3]} fill="#fff6dc" opacity={0.75} />}
-    </g>
-  );
+  return <rect x={x0 + 0.02} y={y0 + 0.02} width={w - 0.04} height={h - 0.04} fill={color} fillOpacity={0.14} stroke={color} strokeWidth={0.16} pointerEvents="none" />;
 }
 
 export function ArrangePanel({ slotId, built, warehouse, busy, saved, onChange, onSave, onUse, onRename, onDelete, onClose, say }: {
@@ -96,9 +85,9 @@ export function ArrangePanel({ slotId, built, warehouse, busy, saved, onChange, 
         <div className="max-h-[calc(100dvh-170px)] space-y-2 overflow-y-auto font-mono text-[11px] text-[#ffb347]">
           <svg ref={svgRef} viewBox={`${r.x0 - 1.5} ${r.y0 - 1.5} ${r.x1 - r.x0 + 4} ${r.y1 - r.y0 + 4}`} className="w-full" style={{ maxHeight: "46dvh", background: "#07080c", touchAction: "none", cursor: bring || picked ? "crosshair" : "grab" }} data-testid="arrange-plan" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
             <Picture slotId={slotId} pieces={ghost ? here.filter((p) => p.id !== ghost.id) : here} />
-            {stuck.map((p) => <Shape key={`s${p.id}`} p={p} mark="#ff5a4a" />)}
-            {picked && !g && <Shape p={picked} mark={cyan} />}
-            {g && <Shape p={g} ghost mark={cantStand(slotId, here, g) ? "#ff5a4a" : "#5dff7a"} />}
+            {stuck.map((p) => <Mark key={`s${p.id}`} p={p} color="#ff5a4a" />)}
+            {picked && !g && <Mark p={picked} color={cyan} />}
+            {g && <g opacity={0.85}><PieceArt type={g.type} x={g.x} y={g.y} face={g.face} /><Mark p={g} color={cantStand(slotId, here, g) ? "#ff5a4a" : "#5dff7a"} /></g>}
           </svg>
           <div className="flex min-h-[40px] items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate" style={{ color: picked || bring ? cyan : "#a8864f" }} data-testid="arrange-picked">{bring ? `TAP WHERE THE ${label(bring)} GOES` : picked ? label(picked.type) : busy ? "THE CREW IS STILL BUILDING" : "DRAG A PIECE, OR TAP IT"}</span>

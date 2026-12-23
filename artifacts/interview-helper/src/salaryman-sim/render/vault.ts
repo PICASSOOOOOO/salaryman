@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { glowM, solidM, seeded, softLight, Weld } from "./goods";
 /** Banco Ombra's vault (user, Dec 23): steel, brass, and what the bank is sitting on. */
-const STEEL = 0x8f99a3, STEEL_D = 0x59626c, STEEL_L = 0xb4bdc6, BRASS = 0xc9a050, GOLD = 0xe2b13c, GOLD_L = 0xf4cf6a;
+const STEEL = 0x8f99a3, STEEL_D = 0x59626c, STEEL_L = 0xb4bdc6, BRASS = 0xc9a050, GOLD = 0xecd23a, GOLD_L = 0xffee86;
 const steelM = new THREE.MeshStandardMaterial({ color: STEEL_L, roughness: 0.42, metalness: 0.15, emissive: 0x1c2228, emissiveIntensity: 1 });
 const darkM = new THREE.MeshStandardMaterial({ color: STEEL_D, roughness: 0.5, metalness: 0.12, emissive: 0x12161a, emissiveIntensity: 1 });
 const brassM = new THREE.MeshStandardMaterial({ color: BRASS, roughness: 0.35, metalness: 0.35, emissive: 0x3a2a08, emissiveIntensity: 0.4 });

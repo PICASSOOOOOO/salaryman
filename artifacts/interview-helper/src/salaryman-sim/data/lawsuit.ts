@@ -27,9 +27,13 @@ export const COUNSEL = [
 ] as const;
 
 export type Witness = { id: string; name: string; state: "standing" | "bought" | "dead" | "scared"; /** a MUSCLE guard stays with them until the hearing */ guarded?: boolean };
+/** The one thing you may say: nothing new, an attack on their story, or asking for less. */
+export type Statement = "facts" | "challenge" | "modest";
 export type Case = {
   id: string; side: "defendant" | "plaintiff"; by: RaidBy; claim: string; damages: number;
   filedAt: number; hearingAt: number; witnesses: Witness[]; counsel: 0 | 1 | 2; feePaid: number;
+  /** what you said when the judge asked (data/hearing.ts) */
+  said?: Statement;
   /** you were caught leaning on a witness */
   tampered?: boolean;
   outcome?: "won" | "lost" | "settled"; endedAt?: number;
@@ -80,12 +84,21 @@ export function newCase(side: Case["side"], by: RaidBy, damages: number, key: st
 
 export type Bench = { brains: number; suits: number; dead?: ReadonlySet<string>; now?: number };
 const testifies = (w: Witness, dead?: ReadonlySet<string>) => w.state === "standing" && !dead?.has(w.id);
+/** How often picking their story apart works. */
+export const statementOdds = (brains: number): number => clamp(0.4 + brains * 0.04, 0.05, 0.8);
+function saidEdge(c: Case, brains: number): number {
+  if (c.said === "challenge") return hash(`${c.id}:challenge`) < statementOdds(brains) ? 0.12 : -0.12;
+  if (c.said === "modest") return c.side === "defendant" ? -0.08 : 0.1;
+  return 0;
+}
+/** What changes hands if the claim holds: asking for less costs a losing defendant half, and wins a plaintiff 60%. */
+export const damagesDue = (c: Case): number => (c.said === "modest" ? Math.round(c.damages * (c.side === "defendant" ? 0.5 : 0.6)) : c.damages);
 /** Your chance at the bench, 0-1. Witnesses speak for whoever brought the case. */
 export function winOdds(c: Case, b: Bench): number {
   const speak = c.witnesses.filter((w) => testifies(w, b.dead)).length;
   const base = c.side === "defendant" ? 0.75 - 0.15 * speak : 0.2 + 0.15 * speak;
   const prep = c.counsel && b.now ? PREP_EDGE * clamp((b.now - c.filedAt) / HEARING_MS, 0, 1) : 0;
-  return clamp(base + prep + COUNSEL[c.counsel].edge + Math.min(0.12, b.brains * 0.015) + clamp(b.suits, -100, 100) * 0.0008 - (c.tampered ? 0.2 : 0), 0.05, 0.95);
+  return clamp(base + prep + COUNSEL[c.counsel].edge + Math.min(0.12, b.brains * 0.015) + clamp(b.suits, -100, 100) * 0.0008 - (c.tampered ? 0.2 : 0) + saidEdge(c, b.brains), 0.05, 0.95);
 }
 export const verdict = (c: Case, b: Bench): "won" | "lost" => (hash(`${c.id}:verdict`) < winOdds(c, b) ? "won" : "lost");
 /** Settling: they take 60% to go away; from the other side you are offered half. */

@@ -6154,5 +6154,13 @@
     "changes": [
       "Performance and stability improvements"
     ]
+  },
+  {
+    "version": "v77.8",
+    "date": "2026-12-23",
+    "commitHash": "89a2818f4a6ad9099e2840e208316614caa8ceef",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

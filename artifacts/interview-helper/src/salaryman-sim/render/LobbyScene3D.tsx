@@ -596,6 +596,14 @@ function pavingTexture(kind: string): THREE.Texture {
     c.strokeStyle = "#8d7648"; c.lineWidth = 2;
     for (let i = 1; i < 8; i++) { const v = (i / 8) * S2; c.beginPath(); c.moveTo(v, 0); c.lineTo(v, S2); c.moveTo(0, v); c.lineTo(S2, v); c.stroke(); }
     c.strokeStyle = "#c9a25a"; c.lineWidth = 9; c.strokeRect(14, 14, S2 - 28, S2 - 28); c.lineWidth = 3; c.strokeRect(34, 34, S2 - 68, S2 - 68);
+  } else if (kind === "vault") {
+    // Banco Ombra's vault: near-black indigo slabs, polished, with a brass line in every joint
+    c.fillStyle = "#b08a48"; c.fillRect(0, 0, S2, S2);
+    for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) {
+      const x = col * 128, y = row * 128; c.fillStyle = (row + col) % 2 ? "#2c2d58" : "#24254c"; c.fillRect(x + 2, y + 2, 124, 124);
+      for (let i = 0; i < 34; i++) { c.fillStyle = rnd() < 0.5 ? "rgba(140,140,190,0.10)" : "rgba(10,8,30,0.16)"; c.fillRect(x + 2 + rnd() * 110, y + 2 + rnd() * 122, 6 + rnd() * 14, 1 + rnd() * 2); }
+      c.fillStyle = "#c9a25a"; c.fillRect(x - 5, y - 5, 10, 10); c.fillRect(x + 123, y + 123, 10, 10);
+    }
   } else {
     // large-format porcelain office tiles (user, Dec 18: "bring it back to an office setting"): 2-tile squares in a
     // light warm gray, near-identical tones, hairline grout, a faint sheen of wear down the middle of the path
@@ -1872,7 +1880,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     floor.receiveShadow = true;
     scene.add(floor);
     const keyLight = new THREE.DirectionalLight(0xffe0bb, 1.1);
-    const AMB_WARM = new THREE.Color(0x868078), AMB_DAY = new THREE.Color(0xd6dde6), AMB_OFFICE = new THREE.Color(0xe4e6e8);
+    const AMB_WARM = new THREE.Color(0x868078), AMB_DAY = new THREE.Color(0xd6dde6), AMB_VAULT = new THREE.Color(0x5a5e9a), AMB_OFFICE = new THREE.Color(0xe4e6e8);
     const SKY_WARM = new THREE.Color(0xf2e6d4), SKY_DAY = new THREE.Color(0xeef5ff);
     const KEY_WARM = new THREE.Color(0xf6ecdc), KEY_DAY = new THREE.Color(0xfff9f0);
     keyLight.castShadow = true;
@@ -2120,6 +2128,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const neonA = new THREE.PointLight(0xff2fd0, 0, 40, 1.2);
     const neonB = new THREE.PointLight(0x00e5ff, 0, 40, 1.2);
     scene.add(neonA, neonB);
+    let vaultAt: { x0: number; x1: number; y0: number; y1: number } | null = null;
     let fightLit = 0; const fightDir = { x: 9, z: 5 }; const FIGHT_RED = new THREE.Color(0xff1c0c), FIGHT_ORANGE = new THREE.Color(0xff7a18), FIGHT_KEY = new THREE.Color(0xff8a4a);
     const pl = (c: number, i: number, x: number, y: number, z: number, d = 14) => {
       const l = new THREE.PointLight(c, i * 3, d * 1.3, 1.4);
@@ -2208,6 +2217,8 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     const syncProps = (list: LobbyCanvasObject[]) => {
       // the lighting objects are where the light comes from (user, Dec 17): pendants, floor lamps, lit lamps, machines
       lightSources.length = 0;
+      vaultAt = null;
+      for (const o of list) { const v = /^paving-vault-(\d+)x(\d+)$/.exec(o.spriteKey); if (v) { const w = Number(v[1]) / 2 + 1, h = Number(v[2]) / 2 + 1; vaultAt = { x0: o.x - w, x1: o.x + w, y0: o.y - h, y1: o.y + h }; } }
       for (const o of list) {
         const sk = o.spriteKey;
         if (sk === "pendant") lightSources.push({ x: o.x + 0.5, z: o.y + 0.5, y: WALL_H - 1.3, c: 0xffcf8a, i: 70, d: 14 });
@@ -2789,6 +2800,7 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
     let zoomS = Math.max(0.3, propsRef.current.zoom ?? 1);
     let arrive = 0.5; // a wide establishing shot when you arrive on a floor, easing in over a few seconds
     const loop = (now: number) => {
+      if (propsRef.current.hold) { raf = requestAnimationFrame(loop); fpsFrames = 0; fpsAt = now; return; } // a full-screen scene is up: rest
       fpsFrames++;
       if (now - fpsAt >= 500) {
         perf.fps = Math.round((fpsFrames * 1000) / (now - fpsAt)); fpsFrames = 0; fpsAt = now;
@@ -3199,8 +3211,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         const lobbyLit = propsRef.current.floorRows?.[H - 1]?.[Math.floor(W / 2)] === ".";
         const plr = propsRef.current.player;
         const rid = plr && W === PLATE.width && H === PLATE.height ? roomAt(plr.x, plr.y, lobbyLit ? PLATE.lobbyEdges : PLATE.upperEdges).id : "walkway";
-        const inSuite = !(rid === "walkway" || rid === "corridor" || rid.endsWith("-service") || rid.startsWith("back"));
-        const sun = dayAmt * (lobbyLit ? 1 : 0.8) * sunHour.reach;
+        // the vault has no windows and no office tubes: lamps only, day and night, in a cool dark
+        const vault = !!vaultAt && !!plr && plr.x >= vaultAt.x0 && plr.x <= vaultAt.x1 && plr.y >= vaultAt.y0 && plr.y <= vaultAt.y1;
+        const inSuite = !vault && !(rid === "walkway" || rid === "corridor" || rid.endsWith("-service") || rid.startsWith("back"));
+        const sun = (vault ? 0 : dayAmt) * (lobbyLit ? 1 : 0.8) * sunHour.reach;
         const cool = Math.max(sun, inSuite ? 0.75 : 0);
         ambient.color.copy(AMB_WARM).lerp(inSuite ? AMB_OFFICE : AMB_DAY, cool);
         hemi.color.copy(SKY_WARM).lerp(SKY_DAY, cool);
@@ -3209,12 +3223,13 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         // contrast is the point (user, Dec 19: "the contrast is key"): by day a strong sun and a softer fill, so light
         // and shade are both clear; by night the opposite: the fill drops away and the lamps carry the room, dark between
         // them. Suites keep their office lights on at any hour.
-        const night = inSuite ? 0 : 1 - dayAmt;
+        const night = vault ? 1 : inSuite ? 0 : 1 - dayAmt;
         keyLight.intensity = 0.7 + 3.1 * sun + (inSuite ? 0.4 : 0) + 0.6 * night * lampDir.on;
         shader.uniforms.warmth.value = 1 - 0.85 * cool;
         ambient.intensity = 1.3 * lift * dim * (1 - 0.36 * night) * (1 - 0.12 * sun + (inSuite ? 0.15 : 0));
         hemi.intensity = 0.95 * lift * dim * (1 - 0.48 * night) * (1 + 0.15 * sun);
-        lampBoost.v = 1 + 0.7 * night;
+        if (vault) { ambient.color.lerp(AMB_VAULT, 0.8); hemi.color.lerp(AMB_VAULT, 0.7); ambient.intensity *= 0.9; hemi.intensity *= 0.8; }
+        lampBoost.v = vault ? 0.62 : 1 + 0.7 * night;
         BEAM_MAT.opacity = 0.11 * night; BEAM_MAT.visible = night > 0.05;
         const neon = Math.max(0, Math.min(1, (0.9 - care) / 0.6));
         const flick = 0.75 + 0.25 * Math.sin(now / 130) * Math.sin(now / 410);
