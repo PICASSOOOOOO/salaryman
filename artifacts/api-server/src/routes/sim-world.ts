@@ -4,6 +4,7 @@ import { appointmentsTable, db, fiatTopupsTable, notificationsTable, organizatio
 import { getSpendableFiat, spendFiat } from "../lib/fiat-wallet";
 import { isPicassoOrgOwner, isPlatformAdminEmail } from "../lib/plan";
 import { getMarketIndex } from "./real-estate";
+import { act as partyAct, answer as partyAnswer, invite as partyInvite, invitesFor, leave as partyLeave, partyOf, startQuest, touch as partyTouch, type Act, type Party } from "../lib/sim-party";
 import { callCar, cancelCall, carsView, CARS as LIFT_CARS, type Car as LiftCar } from "../lib/sim-elevators";
 
 /**
@@ -971,6 +972,54 @@ router.get("/sim/world/elevators", async (req, res) => {
   } catch (err) { console.error("[sim-world] elevators", err); res.status(500).json({ error: "Failed" }); }
 });
 const LIFT_CALLS = new Map<string, number[]>();
+// ── Parties and quests (user, Dec 23) ───────────────────────────────────────
+// GET /sim/world/party: your party, its quest and who is asking you to join one. POST .../party/invite|answer|leave|quest|act.
+const pid = (userId: string) => `p${hashId(userId)}`;
+function whereIs(city: string, userId: string, now: number): string | null {
+  for (const [k, room] of PRESENCE) if (k.startsWith(`${city}:`)) { const p = room.get(userId); if (p && now - p.at <= STALE_MS) return k.slice(city.length + 1); }
+  return null;
+}
+function partyView(p: Party | null, userId: string, now: number) {
+  if (!p) return null;
+  return { id: p.id, lead: p.leader === userId, leader: p.members.find((m) => m.userId === p.leader)?.name ?? "", members: p.members.map((m) => ({ id: pid(m.userId), name: m.name, me: m.userId === userId, floor: whereIs(p.city, m.userId, now) })), asked: [...p.invites.values()].map((i) => i.name), run: p.run ? { ...p.run, roster: undefined, mine: p.run.roster.includes(userId), names: p.members.filter((m) => p.run!.roster.includes(m.userId)).map((m) => m.name) } : null };
+}
+const tellParty = (p: Party | null | undefined, also: string[] = []) => { if (p) sendTo(p.city, new Set([...p.members.map((m) => m.userId), ...also]), { type: "party" }); };
+router.get("/sim/world/party", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const now = Date.now(), me = req.user.id;
+  res.json({ now, party: partyView(partyTouch(me, now), me, now), invites: invitesFor(me, now).map((p) => ({ party: p.id, from: p.members.find((m) => m.userId === p.leader)?.name ?? "SOMEONE" })) });
+});
+router.post("/sim/world/party/:step", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
+  const now = Date.now(), uid = req.user.id, b = (req.body ?? {}) as Record<string, unknown>;
+  try {
+    const me = await whoAmI(uid);
+    const out = (r: { party?: Party; error?: string }) => { if (r.error) { res.status(409).json({ error: r.error }); return; } res.json({ ok: true, now, party: partyView(partyOf(uid), uid, now) }); };
+    switch (req.params.step) {
+      case "invite": {
+        // someone in your city right now, by their id on your floor or by username
+        const want = String(b.name ?? "").trim().toUpperCase(); let to: { id: string; name: string } | null = null;
+        for (const [k, room] of PRESENCE) if (k.startsWith(`${me.city}:`)) for (const [id, p] of room) if (now - p.at <= STALE_MS && (b.to ? pid(id) === b.to : !!want && p.name.toUpperCase() === want)) to = { id, name: p.name };
+        if (!to) { res.status(404).json({ error: "NOBODY BY THAT NAME IS IN THE TOWER" }); return; }
+        const r = partyInvite(me.city, { id: uid, name: me.name }, to, now); if (!r.error) tellParty(r.party, [to.id]); out(r); return;
+      }
+      case "answer": { const r = partyAnswer(String(b.party ?? ""), { id: uid, name: me.name }, b.ok === true, now); if (!r.error) tellParty(r.party); out(r); return; }
+      case "leave": { const p = partyLeave(uid); tellParty(p); out({}); return; }
+      case "quest": {
+        const quest = String(b.quest ?? ""), stages = Number(b.stages);
+        if (!/^[a-z-]{2,24}$/.test(quest) || !Number.isInteger(stages) || stages < 1 || stages > 10) { res.status(400).json({ error: "bad quest" }); return; }
+        const r = startQuest(uid, quest, stages, now); if (!r.error) tellParty(r.party); out(r); return;
+      }
+      case "act": {
+        const kind = String(b.kind ?? "");
+        if (!["use", "beat", "next", "fail", "penalty"].includes(kind) || !Number.isInteger(b.stage)) { res.status(400).json({ error: "bad act" }); return; }
+        const r = partyAct(uid, { kind: kind as Act["kind"], stage: b.stage as number, key: typeof b.key === "string" ? b.key.slice(0, 8) : undefined, why: typeof b.why === "string" ? b.why.slice(0, 60) : undefined, secs: Number(b.secs) || 0 }, now);
+        if (r.changed && kind !== "beat") tellParty(r.party); out({}); return;
+      }
+      default: res.status(404).json({ error: "no such step" });
+    }
+  } catch (err) { console.error("[sim-world] party", err); res.status(500).json({ error: "Failed" }); }
+});
 router.post("/sim/world/elevators/call", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Login required" }); return; }
   const b = req.body as { from?: unknown; to?: unknown; look?: unknown };

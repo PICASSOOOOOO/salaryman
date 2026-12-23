@@ -108,7 +108,7 @@ export const PLATE = {
 } as const;
 
 // 11 and 12 are the first residential floors (homes are zoned from floor 11 up)
-export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07", "11", "12", "13", "14", "15", "16", "17"] as const;
+export const OPEN_TOWER_FLOOR_IDS = ["02", "03", "04", "05", "06", "07", "09", "11", "12", "13", "14", "15", "16", "17"] as const;
 export const isOpenTowerFloor = (id: string) => (OPEN_TOWER_FLOOR_IDS as readonly string[]).includes(id);
 
 /**

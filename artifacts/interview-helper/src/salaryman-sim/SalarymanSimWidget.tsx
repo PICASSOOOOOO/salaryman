@@ -145,7 +145,7 @@ import { loadAccess, PAYPHONE_CALL_FIAT, STAFF_GRANT_FIAT, type Access } from ".
 import { boardsFor, packCarry } from "./data/item-shapes";
 import { RESCUE_KNEEL_MS, RESCUE_LINES, pickRescuer, type Bond } from "./data/rescue";
 import { BREEDS as PET_BREEDS, COMPANION_ID, PET_LIFT_MS, PET_LINES, breedOf, isPetFood, loadCompanion, nameFor, petKind, saveCompanion, straysToday } from "./data/pets";
-import { createNpc, createWorld, invalidateCollision, isWorldWalkable, surfaceAt } from "./engine/world";
+import { isWalkable, createNpc, createWorld, invalidateCollision, isWorldWalkable, surfaceAt } from "./engine/world";
 import { floorStyle } from "./data/floor-styles";
 import { lifeSpots, nearestWalkable, syncHomeLife, syncTowerLife, type LifeSpots } from "./engine/life";
 const hashSeed = (k: string) => { let h = 2166136261; for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619); return ((h >>> 0) % 10000) / 10000; };
@@ -194,6 +194,9 @@ import { FIRE_MS, RAID_BY, RAID_FIRES, RAID_GAP_H, raidMinute, raidThisHour, rai
 import { CLAIM_MS, COUNSEL, damagesDue, type Case, FILING_FEE, GUARD_PRICE, WITNESS_PRICE, caseLine, guardWitness, scareWitnesses, close as closeCase, damagesFor, leanOn, loadCourt, newCase, saveCourt, sendsLawyer, settlement, verdict, type Court } from "./data/lawsuit";
 import { CourtPanel, type CourtMove } from "./ui/CourtPanel";
 import { HearingScene } from "./ui/HearingScene";
+import { act as questAct, loadQuests, newRun, opensAt, questById, saveQuests, SEEN_COST, SEEN_SNEAKING, SEEN_WALKING, stageDone, standingUses, timeLeft, wavesDue, type Act, type Quest, type QuestLog, type Run } from "./data/quests";
+import { answerInvite, inviteTo, leaveParty, loadParty, partyAct, partyNow, startPartyQuest, type PartyInvite, type PartyView } from "./data/party";
+import { PartyAsk, QuestPanel, QuestResult, QuestTracker } from "./ui/QuestPanel";
 import { SUITE_GUARD_LINES, GUARD_WATCH, SECURITY_FIRM, SUITE_GUARD_FEE, SUITE_GUARD_HP, SUITE_GUARD_ID, guardAnswer, isThreat, loadSuiteGuard, saveSuiteGuard } from "./data/suite-security";
 import { BODYGUARD_FEE, BODYGUARD_HP, BODYGUARD_ID, DAY_MS, canHireMuscle, daysDue, heelSpot, loadBodyguard, saveBodyguard, MUSCLE_LINES, DOORGUARD_FEE, DOORGUARD_ID, DOOR_WATCH, doorPost, loadDoorGuard, saveDoorGuard, turnsAway } from "./data/family-muscle";
 import { BRANDS, brandOf } from "./data/brands";
@@ -2518,6 +2521,8 @@ function SalarymanSimWorld() {
               const pkt = pocketRef.current;
               if (pk && (pkt.primary === pk.item || pkt.secondary === pk.item)) toggleRideRef.current?.(pk.item, pk.use);
               else { sfx.deny(); flash("YOU NEED ITS KEYS IN HAND"); }
+            } else if (target?.interaction === "quest") {
+              questUseRef.current?.(target.id);
             } else if (target?.interaction === "vault") {
               if (boxRef.current.owned) { sfx.click(); setBoxOpen(true); } else { sfx.deny(); flash("ASK THE TELLER FOR A BOX"); }
             } else if (target?.interaction === "safe") {
@@ -4152,6 +4157,116 @@ function SalarymanSimWorld() {
     }, 5000);
     return () => window.clearInterval(t);
   }, [hearCase, courtSet]);
+  // QUESTS and PARTIES (user, Dec 23; data/quests.ts, data/party.ts): one run at a time. Alone it lives here; in a party the
+  // city's server keeps it and every device follows, so whoever does a step does it for everyone.
+  const [questLog, setQuestLog] = useState<QuestLog>(() => loadQuests());
+  const questLogRef = useRef(questLog);
+  const questSet = useCallback((l: QuestLog) => { questLogRef.current = l; saveQuests(l); setQuestLog(l); }, []);
+  const [party, setParty] = useState<PartyView | null>(null);
+  const partyRef = useRef(party);
+  const [asks, setAsks] = useState<PartyInvite[]>([]);
+  const [questsOpen, setQuestsOpen] = useState(false);
+  const [questCode, setQuestCode] = useState<{ stage: number; c: Challenge } | null>(null);
+  const [questEnd, setQuestEnd] = useState<{ quest: Quest; won: boolean; why?: string; names: string[] } | null>(null);
+  const questClock = useCallback(() => (questLogRef.current.run?.names ? partyNow() : Date.now()), []);
+  /** what the server says about the party wins over what this device thought */
+  const takeParty = useCallback((p: PartyView | null) => {
+    partyRef.current = p; setParty(p);
+    const l = questLogRef.current, r = p?.run;
+    if (!r || !r.mine || l.paid.includes(r.key) || (r.state !== "on" && l.run?.key !== r.key)) return;
+    questSet({ ...l, run: r });
+  }, [questSet]);
+  const refreshParty = useCallback(() => { void loadParty().then((v) => { if (!v) return; takeParty(v.party); setAsks((old) => { if (v.invites.some((i) => !old.some((o) => o.party === i.party))) sfx.lift(); return v.invites; }); }); }, [takeParty]);
+  const refreshPartyRef = useRef(refreshParty); refreshPartyRef.current = refreshParty;
+  useEffect(() => { refreshParty(); const t = window.setInterval(() => refreshPartyRef.current(), 15_000); return () => window.clearInterval(t); }, [refreshParty]);
+  useEffect(() => { if (!questLog.run?.names) return; const t = window.setInterval(() => refreshPartyRef.current(), 3000); return () => window.clearInterval(t); }, [questLog.run?.names]);
+  const questDo = useCallback((a: Act) => {
+    const l = questLogRef.current; if (!l.run) return;
+    const shared = !!l.run.names && !!partyRef.current;
+    // the last step of a party's quest waits for the server's word
+    const last = a.kind === "next" && l.run.stage + 1 >= l.run.stages;
+    if (!shared || !last) { const next = questAct(l.run, a, questClock()); if (next !== l.run) questSet({ ...l, run: next }); }
+    if (shared) void partyAct(a).then((r) => { if (r.ok && r.party) takeParty(r.party); });
+  }, [questClock, questSet, takeParty]);
+  const questStart = useCallback((q: Quest) => {
+    const l = questLogRef.current, now = Date.now(); if (l.run || opensAt(l, q.id, now)) { sfx.deny(); return; }
+    const go = () => { sfx.lift(); setQuestsOpen(false); flash(`${q.name} · THE CLOCK IS RUNNING`); };
+    if (partyRef.current && partyRef.current.members.length > 1) { void startPartyQuest(q.id, q.stages.length).then((r) => { if (!r.ok) { sfx.deny(); flash(r.error ?? "COULDN'T START"); return; } takeParty(r.party ?? null); go(); }); return; }
+    questSet({ ...l, run: newRun(q, now) }); go();
+  }, [flash, questSet, takeParty]);
+  const questUseRef = useRef<((propId: string) => void) | null>(null);
+  questUseRef.current = (propId) => {
+    const m = /^quest-(\d+)-(\d+)$/.exec(propId), r = questLogRef.current.run, s = r && questById(r.quest)?.stages[r.stage];
+    if (!m || !r || !s || Number(m[1]) !== r.stage || r.state !== "on") return;
+    if (s.kind === "code") { sfx.click(); setQuestCode({ stage: r.stage, c: challengeFor(Math.floor(r.startedAt / 1000) + r.stage * 17, 3) }); return; }
+    if (s.kind === "hold" || s.kind === "exit") return;
+    sfx.coin(); flash(`${s.at[Number(m[2])]?.name ?? "DONE"} · DONE`); questDo({ kind: "use", stage: r.stage, key: m[2] });
+  };
+  const questSeenRef = useRef(""), questWaveRef = useRef({ key: "", n: 0 }), questMarkRef = useRef("");
+  useEffect(() => {
+    const clear = (w: World, keep = "") => {
+      for (const id of [...w.props.keys()]) if (/^quest-\d/.test(id) && !(keep && id.startsWith(keep))) w.props.delete(id);
+      if (!keep) for (const e of [...w.entities.values()]) if (e.id.startsWith("guard-quest-") && !e.leaving) { e.hostileTo = undefined; e.fightTicks = 0; e.leaving = true; e.leaveAtEnd = true; e.npcWaypoints = [{ ...(plateNo(w).startsWith("B") ? SERVICE_EXIT : carExit("E1")) }]; e.npcWaypointIndex = 0; e.npcPath = []; }
+    };
+    const sees = (w: World, a: { x: number; y: number }, b: { x: number; y: number }) => { const n = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)); for (let k = 1; k < n; k++) if (!isWalkable(w.floor, Math.round(a.x + ((b.x - a.x) * k) / n), Math.round(a.y + ((b.y - a.y) * k) / n))) return false; return true; };
+    const doors = (w: World) => [...w.props.values()].flatMap((p) => (p.interaction === "door" && p.lock ? [`forced:${p.id}`] : []));
+    const t = window.setInterval(() => {
+      const w = worldRef.current, l = questLogRef.current, r = l.run; if (!w) return;
+      const q = r && questById(r.quest);
+      if (!r || !q) { clear(w); if (questMarkRef.current) { questMarkRef.current = ""; setWaypoint(null); } return; }
+      if (r.state !== "on") {
+        // the end: everyone who was in it from the start is paid in full, once
+        clear(w); setWaypoint(null); questMarkRef.current = ""; setQuestCode(null);
+        const won = r.state === "done", now = Date.now();
+        questSet({ ...l, run: null, paid: [...l.paid, r.key].slice(-20), ...(won ? { doneAt: now, done: { ...l.done, [q.id]: now } } : { failedAt: { ...l.failedAt, [q.id]: now } }) });
+        if (won && !l.paid.includes(r.key)) { setBankFiat((v) => v + q.pay); tagFiat("house", q.pay); setXp((x) => x + q.xp); moveStanding(q.standing); sfx.gavel(true); } else sfx.gavel(false);
+        setQuestEnd({ quest: q, won, why: r.why, names: (r.names ?? []).map((n) => n) });
+        const me0 = w.entities.get(PLAYER_ID); if (q.vault && me0 && !boxRef.current.owned) me0.keys = (me0.keys ?? []).filter((k) => k !== `card:${VAULT_LOCK}`);
+        return;
+      }
+      const s = q.stages[r.stage], now = questClock(), tag = `${r.key}:${r.stage}`, me = w.entities.get(PLAYER_ID); if (!s || !me) return;
+      const down = !!lockRef.current && lockRef.current > Date.now();
+      if (timeLeft(s, r, now) <= 0) { questDo({ kind: "fail", stage: r.stage, why: "OUT OF TIME" }); return; }
+      if (down && !(partyRef.current && (r.names?.length ?? 1) > 1)) { questDo({ kind: "fail", stage: r.stage, why: "YOU WENT DOWN" }); return; }
+      if (stageDone(s, r)) { sfx.pay(); questDo({ kind: "next", stage: r.stage }); return; }
+      if (q.vault && !me.keys?.includes(`card:${VAULT_LOCK}`)) me.keys = [...(me.keys ?? []), `card:${VAULT_LOCK}`];
+      // mark the next place to be
+      const has = standingUses(s, r), want = s.at.findIndex((_, i) => !has.includes(String(i))), mk = `${tag}:${Math.max(0, want)}`;
+      if (questMarkRef.current !== mk) { questMarkRef.current = mk; const p = s.at[Math.max(0, want)]; setWaypoint({ floorId: s.floor, x: p.x, y: p.y, shop: p.name }); }
+      const fl = plateNo(w);
+      if (fl !== s.floor || down) { clear(w); return; }
+      clear(w, `quest-${r.stage}-`);
+      s.at.forEach((p, i) => { const id = `quest-${r.stage}-${i}`; if (w.props.has(id)) return; const n = nearestWalkable(w, p.x, p.y, 4); if (n) w.props.set(id, { id, kind: "decor", sprite: s.kind === "code" ? "desk-terminal-amber" : s.kind === "exit" || s.kind === "hold" ? "quest-spot" : "quest-box", x: n.x, y: n.y, solid: false, interaction: s.kind === "exit" || s.kind === "hold" ? undefined : "quest", plate: `▾ ${p.name}` }); });
+      const spot = w.props.get(`quest-${r.stage}-0`), foes = [...w.entities.values()].filter((e) => e.id.startsWith("guard-quest-") && !e.dead && !e.leaving);
+      if (!spot) return;
+      const near = Math.max(Math.abs(me.x - spot.x), Math.abs(me.y - spot.y));
+      const spawn = (k: number, hostile: boolean) => {
+        const foe = s.foe ?? { name: "A Guard", hp: 16 }, a = (k * 2.4) + r.stage, far = hostile ? 11 : 5 + (k % 3) * 2;
+        const n = nearestWalkable(w, Math.round(spot.x + Math.cos(a) * far), Math.round(spot.y + Math.sin(a) * far), 6); if (!n) return;
+        const m = nearestWalkable(w, Math.round(spot.x + Math.cos(a + 1.9) * far), Math.round(spot.y + Math.sin(a + 1.9) * far), 6) ?? n;
+        const e = createNpc(`guard-quest-${r.stage}-${k}`, foe.name, "visitor", n.x, n.y, hostile ? [n] : [n, m]);
+        e.hp = foe.hp; e.standoffDone = true; e.lifeSig = "quest"; e.keys = doors(w); e.pace = hostile ? 0.75 : 1;
+        if (hostile) { e.hostileTo = PLAYER_ID; e.fightTicks = 60 * 30; }
+        w.entities.set(e.id, e);
+      };
+      if (s.kind === "exit" && near <= 4) { questDo({ kind: "use", stage: r.stage, key: "0" }); return; }
+      if (s.kind === "hold") {
+        if (near <= 5) questDo({ kind: "beat", stage: r.stage });
+        if (questWaveRef.current.key !== tag) questWaveRef.current = { key: tag, n: 0 };
+        while (questWaveRef.current.n < wavesDue(s, r)) { const v = questWaveRef.current.n++; for (let k = 0; k < (s.foes ?? 1); k++) spawn(v * 10 + k, true); sfx.deny(); flash(v === 0 ? "HERE THEY COME" : v + 1 >= (s.waves ?? 0) ? "THE LAST OF THEM" : "MORE OF THEM"); }
+      }
+      if (s.kind === "quiet") {
+        if (questSeenRef.current !== tag && !foes.length) for (let k = 0; k < (s.foes ?? 2); k++) spawn(k, false);
+        if (questSeenRef.current !== tag && foes.some((e) => (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) < (me.sneaking ? SEEN_SNEAKING : SEEN_WALKING) && sees(w, e, me))) {
+          questSeenRef.current = tag; for (const e of foes) { e.hostileTo = PLAYER_ID; e.fightTicks = 60 * 30; } sayOver(foes[0].id, "Hey! You!", 2500);
+          sfx.deny(); flash(`SEEN · ${SEEN_COST} SECONDS LOST`); questDo({ kind: "penalty", stage: r.stage, secs: SEEN_COST });
+        }
+      }
+      // they don't lose interest while the job is on
+      for (const e of foes) if (e.hostileTo === PLAYER_ID && (e.fightTicks ?? 0) < 60 * 10) e.fightTicks = 60 * 30;
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [flash, questClock, questDo, questSet, moveStanding, tagFiat]); // eslint-disable-line react-hooks/exhaustive-deps
   // bills on the front desk, some of them fakes (user, Dec 22: "scams"; data/bills.ts)
   const [bills, setBills] = useState<Bill[]>(() => loadBills());
   const billsRef = useRef(bills);
@@ -4574,6 +4689,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
     else if (e.type === "items") shareNowRef.current?.(e.floor);
     else if (e.type === "suites") void refreshSuites().then(() => setSuitesTick((n) => n + 1));
     else if (e.type === "deals") refreshDealsRef.current?.();
+    else if (e.type === "party") refreshPartyRef.current?.();
     else if (e.type === "market") refreshMarketRef.current?.();
     else if (e.type === "elevators") void loadElevators();
     else if (e.type === "say") {
@@ -6441,7 +6557,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
   const [arrangeOpen, setArrangeOpen] = useState(false);
-  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || courtOpen || contactOpen || !!battle || !!lift || safeOpen || boxOpen || arrangeOpen || !!hearing;
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || courtOpen || contactOpen || !!battle || !!lift || safeOpen || boxOpen || arrangeOpen || !!hearing || questsOpen || !!questCode || !!questEnd;
   // ARRANGE (data/arrange.ts): what changed on the plan changes in the room at once
   const [arrangements, setArrangements] = useState<Arrangement[]>(() => loadArrangements());
   useEffect(() => { saveArrangements(arrangements); }, [arrangements]);
@@ -7035,7 +7151,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
             // [FULL] film camera: same point of view always; a fight or a conversation only eases in a little and centers on you both
             const w = worldRef.current, me = w?.entities.get(PLAYER_ID); if (!w || !me) return null;
             let best: Entity | null = null, bd = Infinity;
-            if (encounter) { for (const e of w.entities.values()) if (e.hostileTo === PLAYER_ID && !e.dead) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } } if (best && bd < 14) { cineFoeRef.current = { id: best.id, until: Date.now() + 3000 }; return { x: best.x, y: best.y, strength: (best.downTicks ?? 0) > 0 ? 1.5 : 1 }; } }
+            if (encounter) { for (const e of w.entities.values()) if (e.hostileTo === PLAYER_ID && !e.dead) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } } if (best && bd < 14) { cineFoeRef.current = { id: best.id, until: Date.now() + 3000 }; { const k = Math.min(1, 5 / Math.max(1, bd)); return { x: me.x + (best.x - me.x) * k, y: me.y + (best.y - me.y) * k, strength: (best.downTicks ?? 0) > 0 ? 1.5 : 1 }; } } }
             // a knockdown gets a slow push-in on the one on the floor, held a moment after the fight ends
             { const cf = cineFoeRef.current, f = cf && Date.now() < cf.until ? w.entities.get(cf.id) : null; if (f && ((f.downTicks ?? 0) > 0 || f.dead) && Math.hypot(f.x - me.x, f.y - me.y) < 14) return { x: f.x, y: f.y, strength: 1.45 }; }
             if (panel?.type === "dialogue") { for (const e of w.entities.values()) if (e.kind === "npc" && !e.dead) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } } if (best && bd <= 3) return { x: best.x, y: best.y, strength: 0.45 }; }
@@ -7059,7 +7175,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
           otherSigns={[...othersHeld.values()].flatMap((h) => { const d = doorOf(h.slotId); return d ? [{ ...d, key: h.slotId, name: h.name ?? "TAKEN", logo: h.logo ?? generateLogo(h.name ?? "TAKEN"), image: h.image ?? undefined }] : []; })}
           viewQuarter={viewQuarter}
           player={{ ...asPoint(player), look: worldRef.current ? lookOf(worldRef.current, player) : undefined, id: PLAYER_ID, identity, walking: player.activity === "walking", pose: player.kneeling ? "kneel" : player.pose, ride: withRiders(riding?.look), crate: !!(crateBrand(pocketItems.primary) || crateBrand(pocketItems.secondary) || ((isTrolley(pocketItems.primary) || isTrolley(pocketItems.secondary)) && loadTrolley().length)), roll: (player.rollTicks ?? 0) > 0 ? 1 - (player.rollTicks ?? 0) / 24 : 0, sneak: player.sneaking, gait: player.running ? "jog" : stamina <= Math.max(2, maxRef.current * 0.25) ? "tired" : "walk", knock: player.knockTicks, fight: player.fightTicks ?? 0, punch: player.punchTicks ?? 0, arm: armInHand(heldSlotRef.current === 0 ? pocketItems.primary : pocketItems.secondary), form: (player.dodgeTicks ?? 0) > 0 && !(player.rollTicks ?? 0) ? "duck" : guardRef.current ? "guard" : undefined, dance: player.activity === "walking" ? undefined : danceId, hop: player.jumpTicks > 0 ? 1 - player.jumpTicks / JUMP_TICKS : 0 }}
-          npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: r.name, ride: r.ride, role: r.role, warp: r.warp })), ...cab] : (snapshot?.npcs ?? []); })()}
+          npcs={(() => { const cab = cabinRiders(floorId); return remotes.length || cab.length ? [...(snapshot?.npcs ?? []), ...remotes.map((r) => ({ id: `remote-${r.id}`, x: r.x, y: r.y, kind: r.look, tag: party?.members.some((m) => m.id === r.id) ? `✦ ${r.name}` : r.name, ride: r.ride, role: r.role, warp: r.warp })), ...cab] : (snapshot?.npcs ?? []); })()}
           props={propFixtures}
           onZoomChange={setZoom}
           onTapToWalk={handleTapToWalk}
@@ -7457,6 +7573,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
           setTerm(null);
           if (a === "case" || a === "body") { setSuitcaseTab(a); setSuitcaseOpen(true); }
           else if (a === "court") setCourtOpen(true);
+          else if (a === "quests") setQuestsOpen(true);
           else if (a === "map") setTowerMap(true);
           else if (a === "jobs") setPanel({ type: "jobs", title: "CLASSIFIEDS" });
           else if (a === "prime") setDeskOpen(true);
@@ -7476,6 +7593,15 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
           </div>
         </div>
       )}
+      {questLog.run?.state === "on" && !uiBlocking && (() => { const narrow = typeof window !== "undefined" && window.innerWidth < 640; return <div className="pointer-events-none absolute z-20" style={narrow ? { left: 12, top: 112 } : { left: 24, top: 130 }}><QuestTracker run={questLog.run!} party={party} clock={questClock} compact={narrow} /></div>; })()}
+      {asks.length > 0 && !uiBlocking && !called && <PartyAsk ask={asks[0]} onAnswer={(ok) => { sfx.click(); const a = asks[0]; setAsks((v) => v.filter((x) => x.party !== a.party)); void answerInvite(a.party, ok).then((r) => { if (!r.ok) { sfx.deny(); flash(r.error ?? "COULDN'T JOIN"); return; } if (ok) { takeParty(r.party ?? null); flash(`YOU'RE WITH ${a.from} NOW · TERMINAL LINK › QUESTS`); } }); }} />}
+      {questsOpen && <QuestPanel log={questLog} run={questLog.run} party={party} nearby={remotes.map((r) => ({ id: r.id, name: r.name }))} locked={SIMPLE_VIEW} onStart={questStart} onClose={() => { sfx.click(); setQuestsOpen(false); }}
+        onQuit={() => { const r = questLogRef.current.run; if (!r) return; setQuestsOpen(false); if (r.names && !partyRef.current?.lead) { void leaveParty().then(() => refreshPartyRef.current()); questSet({ ...questLogRef.current, run: { ...r, state: "failed", why: "YOU WALKED AWAY" } }); } else questDo({ kind: "fail", stage: r.stage, why: "YOU WALKED AWAY" }); }}
+        onAsk={(id) => { void inviteTo({ to: id }).then((r) => { if (!r.ok) { sfx.deny(); flash(r.error ?? "COULDN'T ASK"); return; } sfx.click(); takeParty(r.party ?? null); flash("ASKED"); }); }}
+        onAskName={(name) => { void inviteTo({ name }).then((r) => { if (!r.ok) { sfx.deny(); flash(r.error ?? "COULDN'T ASK"); return; } sfx.click(); takeParty(r.party ?? null); flash(`${name.toUpperCase()} ASKED`); }); }}
+        onLeave={() => { void leaveParty().then((r) => { if (!r.ok) { sfx.deny(); flash(r.error ?? "COULDN'T LEAVE"); return; } sfx.click(); const run = questLogRef.current.run; if (run?.names) questSet({ ...questLogRef.current, run: { ...run, state: "failed", why: "YOU LEFT THE PARTY" } }); partyRef.current = null; setParty(null); flash("YOU LEFT THE PARTY"); }); }} />}
+      {questCode && questLog.run?.stage === questCode.stage && <TerminalChallenge challenge={questCode.c} onDone={(ok) => { const c = questCode; setQuestCode(null); if (ok) questDo({ kind: "use", stage: c.stage, key: "0" }); else { sfx.deny(); flash("LOCKED OUT · 30 SECONDS LOST"); questDo({ kind: "penalty", stage: c.stage, secs: 30 }); } }} />}
+      {questEnd && <QuestResult {...questEnd} onClose={() => setQuestEnd(null)} />}
       {hearing && <HearingScene theCase={hearing.c} bench={hearing.bench} me={{ portrait: origin?.body === "replicant" ? "Player-replicant" : identity === "girl" ? "Player-woman" : "Player-man", name: "YOU" }}
         onSay={(said) => { const o = courtRef.current.open; if (o?.id === hearing.c.id) courtSet({ ...courtRef.current, open: { ...o, said } }); }}
         onRule={() => { if (courtRef.current.open?.id === hearing.c.id) hearCase(hearing.bench); }}
@@ -7492,7 +7618,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
       {contactOpen && <ContactPanel bills={bills} mySuite={lease?.slotId} price={atCost} onBill={onBill} ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
       {lift && (() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); const st = statsRef.current; const clean = 1 - Math.max(0.05, noticeOdds(st.stealth ?? 0, st.hands ?? 0) - (lift.distracted ? 0.2 : 0)); const wit = w && me ? [...w.entities.values()].filter((e) => e.id !== lift.id && e.id !== PLAYER_ID && (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) <= WITNESS_SIGHT).length : 0; return <LiftPanel name={lift.name} cleanPct={Math.round(clean * 100)} witnesses={wit} distracted={lift.distracted} log={lift.log} onMove={liftMove} />; })()}
       {battle && (() => { const w = worldRef.current, foe = w?.entities.get(battle.foeId); const item = heldSlotRef.current === 0 ? pocketRef.current.primary : pocketRef.current.secondary; return foe ? <TurnBattle foe={foe.displayName ?? "SOMEONE"} foeHp={foe.dead ? 0 : hpOf(foe)} foeMax={HP_BY_ROLE[foe.npcRole ?? "visitor"] ?? 10} foeWind={foe.wind ?? 0} you={stamina / QUARTERS_PER_HEART} youMax={maxRef.current / QUARTERS_PER_HEART} log={battle.log} theirTurn={battle.theirTurn} talkPct={Math.round(Math.min(0.85, talkOdds(statsRef.current.brains ?? 0, loadFile().folders[SPEAKING_FOLDER] ?? 0)) * 100)} runPct={Math.round(runOdds(statsRef.current.energy ?? 0, stamina / QUARTERS_PER_HEART, foe) * 100)} item={item ?? null} onMove={battleMove} /> : null; })()}
-      {menuOpen && <SimMenu key={menuView ?? "main"} onCourt={() => { toggleMenu(false); setCourtOpen(true); }} courtNote={court.open ? "CASE OPEN" : court.claim ? "YOU CAN SUE" : undefined} initialView={menuView} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : bills.length ? `${bills.length} BILL${bills.length > 1 ? "S" : ""}` : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
+      {menuOpen && <SimMenu key={menuView ?? "main"} onQuests={() => { toggleMenu(false); setQuestsOpen(true); }} questNote={questLog.run ? "ON ONE" : party && party.members.length > 1 ? `PARTY OF ${party.members.length}` : undefined} onCourt={() => { toggleMenu(false); setCourtOpen(true); }} courtNote={court.open ? "CASE OPEN" : court.claim ? "YOU CAN SUE" : undefined} initialView={menuView} onContact={() => { toggleMenu(false); setContactOpen(true); }} contactNote={ringAt || deals.some((d) => !d.mine && d.status === "offered") ? "SOMEONE IS WAITING" : bills.length ? `${bills.length} BILL${bills.length > 1 ? "S" : ""}` : undefined} onCompany={employments.length ? () => { toggleMenu(false); setCompanyOpen(true); } : undefined} onFog={officeHere() ? toggleFog : undefined} fogOn={!!officeHere()?.door.priv} onMarket={() => { toggleMenu(false); refreshMarket(); setMarketOpen(true); }} marketNote={(listings ?? []).some((l) => l.mine && l.status === "sold") ? "SOLD · COLLECT" : undefined} onChat={() => { setMenuOpen(false); setChatOpen(true); }} onMic={() => talkToggle()} micOn={voiceState.startsWith("MIC ON")} skills={{ points: pointsAvailable(lvl.level, skillFile), folders: skillFile.folders }} onSpendStat={(k) => { const n = spendStat(skillFile, k, startStats(origin), lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} onSpendFolder={(g) => { const n = spendFolder(skillFile, g, lvl.level); if (n) { setSkillFile(n); sfx.coin(); } else sfx.deny(); }} moneyExtra={<PayoutPanel spendEarned={spendEarned} onSpendEarned={(on) => { setSpendEarned(on); saveSpendEarned(on); sfx.click(); flash(on ? "EARNED ƒ · SPEND IN THE TOWER" : "EARNED ƒ · PROTECTED"); }} held={Math.max(0, cashFiat + bankFiat)} earned={earnedByOrg} mine={payouts.mine} toPay={payouts.toPay}
         onRequest={(orgId, amount, earned) => { void requestPayout(orgId, amount, earned).then((r) => { if (r.ok) { sfx.click(); flash(`PAYOUT REQUESTED · ƒ${amount.toLocaleString()} · THEIR PAYROLL PAYS YOU`); void refreshPayouts(); } else { sfx.deny(); flash((r.error ?? "COULD NOT ASK").toUpperCase()); } }); }}
         onDecide={(id, step) => { void decidePayout(id, step).then((ok) => { if (ok) { sfx.click(); flash(step === "paid" ? "MARKED PAID" : "DECLINED"); void refreshPayouts(); } else { sfx.deny(); flash("ALREADY DECIDED"); } }); }} />} influence={(() => { const rs = Object.values(allRapport()); return influenceOf({ netWorth: cashFiat + bankFiat + safeTotal - debtFiat, credit: creditScore, level: lvl.level, holdsSuite: !!lease, ownsSuite: !!lease?.owned, title: employment?.title, stakes: Object.values(stakes ?? {}).reduce((a, v) => a + v, 0), standing: standing ?? {}, warm: rs.filter((r) => r.disp >= 20 && r.disp < 55).length, close: rs.filter((r) => r.disp >= 55).length, record: loadRecord().offenses }); })()} deals={deals} dealPeople={remotes.map((p) => ({ id: p.id, name: p.name }))} dealOffers={OFFERS.map((o) => o.label)} onOffer={(to, i) => { void makeOffer(to, i); }} onDeal={(id, step) => { const d = deals.find((x) => x.id === id); if (d) void stepDeal(d, step); }} standing={standing} stakes={stakes} report={report} onReport={() => { void moneyReport().then(setReport); }} level={lvl} stats={statsRef.current} onInventory={() => { setSuitcaseTab("case"); setSuitcaseOpen(true); toggleMenu(false); }} onBody={() => { setSuitcaseTab("body"); setSuitcaseOpen(true); toggleMenu(false); }} status={{ ledger: fiatLedger, stamina, cash: cashFiat, bank: bankFiat, debt: debtFiat, netWorth: cashFiat + bankFiat + safeTotal - debtFiat, time: clock, floor: floorId, org: employment?.orgName ?? null, job: employment?.title ?? null, voucherDays, creditScore, goldOz, level: lvl.level, faction: FACTIONS[origin.faction].name, race: BODIES[origin.body].name }} settings={simSettings} onChange={changeSettings} onResume={() => toggleMenu(false)} onMap={() => setTowerMap((v) => !v)} onSuite={() => { toggleMenu(false); openSuiteSettings(); }} mapOpen={towerMap} places={places} here={`FLOOR ${floorId}`}
         onSavePlace={(name) => { const me = worldRef.current?.entities.get(PLAYER_ID); if (!me) return; setPlaces((ps) => [{ id: `p${Date.now()}`, name, floorId, x: Math.round(me.x), y: Math.round(me.y) }, ...ps]); sfx.coin(); flash(`SAVED · ${name.toUpperCase()}`); }}

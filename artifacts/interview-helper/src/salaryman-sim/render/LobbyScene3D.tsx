@@ -947,6 +947,18 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     // a run of cell bars, floor to ceiling-ish, with a rail top and bottom
     for (let i = 0; i < 4; i++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.2, 6), mat(0x777c84)); bar.position.set(-0.375 + i * 0.25, 1.1, 0); g.add(bar); }
     for (const y of [0.05, 2.15]) { const rail = box(1.0, 0.06, 0.08, mat(0x555a60)); rail.position.set(0, y, 0); g.add(rail); }
+  } else if (k === "quest-spot") {
+    // where a quest wants you: two gold rings on the floor and a thin shaft of light over them
+    for (const [r, op] of [[1.9, 0.75], [1.35, 0.4]] as const) { const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.14, r, 40), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: op, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; g.add(ring); }
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 3.4, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); shaft.position.y = 1.7; g.add(shaft);
+  } else if (k === "quest-box") {
+    // the thing to do: an iron control box on a post, a big lit lever, gold rings round its foot
+    const post = box(0.16, 0.8, 0.16, mat(0x3a3f46)); post.position.y = 0.4; g.add(post);
+    const body = box(0.8, 0.8, 0.36, mat(0x5a2a22)); body.position.y = 1.15; g.add(body);
+    const face = box(0.64, 0.62, 0.04, mat(0xd8b060)); face.position.set(0, 1.15, 0.2); g.add(face);
+    const lever = box(0.1, 0.42, 0.1, mat(0x000000, 0xff5a2a, 2)); lever.position.set(0.12, 1.26, 0.28); lever.rotation.x = 0.4; g.add(lever);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), mat(0x000000, 0xffd040, 2.4)); lamp.position.set(-0.18, 1.34, 0.24); g.add(lamp);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.04, 32), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.7, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; g.add(ring);
   } else if (k === "safe-small" || k === "safe-big") {
     g.add(sizedSafe(k === "safe-big"));
   } else if (k.startsWith("vault-door")) {

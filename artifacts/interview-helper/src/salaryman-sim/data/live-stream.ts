@@ -7,6 +7,7 @@ export type LiveEvent =
   | { type: "items"; floor: string }
   | { type: "suites" }
   | { type: "deals" }
+  | { type: "party" }
   | { type: "market" }
   | { type: "elevators" }
   | { type: "say"; floor: string; from: string; name: string; text: string; x: number; y: number }
