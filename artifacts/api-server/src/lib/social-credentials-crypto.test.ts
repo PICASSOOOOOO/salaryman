@@ -23,8 +23,10 @@ describe("social credential encryption", () => {
     });
   });
 
-  it("uses the dedicated helper key when configured", () => {
+  it("writes with the helper key only without a keyring, then moves that data to the keyring", () => {
     process.env.SOCIAL_CREDENTIALS_ENCRYPTION_KEY = "test-only-social-key";
+    const keyring = process.env.APP_DATA_ENCRYPTION_KEYRING;
+    delete process.env.APP_DATA_ENCRYPTION_KEYRING;
     const credentials = { accessToken: "private-social-token" };
     const stored = encryptSocialCredentials(credentials, "user-1", "threads");
     expect(stored.__socialCredentials).toBe("v1");
@@ -33,6 +35,9 @@ describe("social credential encryption", () => {
       credentials,
       needsEncryption: false,
     });
+    process.env.APP_DATA_ENCRYPTION_KEYRING = keyring;
+    expect(decryptSocialCredentials(stored, "user-1", "threads")).toEqual({ credentials, needsEncryption: true });
+    expect(encryptSocialCredentials(credentials, "user-1", "threads").__socialCredentials).toBe("v2");
   });
 
   it("binds ciphertext to its user and platform", () => {

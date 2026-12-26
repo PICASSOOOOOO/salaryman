@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, createHmac, timingSafeEqual } from "crypto";
 import { decryptAppData, encryptAppData, isAppDataEnvelope } from "./app-data-crypto";
-import { decryptionKeys, hasDedicatedEncryptionKey, ENCRYPTION_KEY_ENV, requireEncryptionKey } from "./encryption-keys";
+import { decryptionKeys, writesWithDedicatedKey, ENCRYPTION_KEY_ENV, requireEncryptionKey } from "./encryption-keys";
 
 const ALGORITHM = "aes-256-gcm";
 export const BOT_CIPHERTEXT_VERSION = "v1";
@@ -15,7 +15,7 @@ export interface DecryptedCredential {
 }
 
 export function encryptCredentials(plaintext: string): string {
-  if (!hasDedicatedEncryptionKey(ENCRYPTION_KEY_ENV.bot)) {
+  if (!writesWithDedicatedKey(ENCRYPTION_KEY_ENV.bot)) {
     return encryptAppData(plaintext, "integration-credentials");
   }
   const iv = randomBytes(12);

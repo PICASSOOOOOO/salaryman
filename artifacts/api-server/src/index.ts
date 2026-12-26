@@ -38,7 +38,8 @@ import { setupDeviceControlBridge } from './device-control-bridge';
 import { startPhoneHealthScheduler } from './lib/phone-health-scheduler';
 import { startTowerShopLogisticsScheduler } from './routes/items';
 import { logStartupIntegrations } from './lib/startup-integrations';
-import { missingEncryptionKeys } from './lib/encryption-keys';
+import { assertEncryptionReady } from './lib/encryption-keys';
+import { startPqTlsCheck } from './lib/pq-tls-check';
 
 const rawPort = process.env["PORT"] ?? "8080";
 
@@ -48,6 +49,9 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+// Production never runs without a usable encryption key (post-quantum plan step 3).
+assertEncryptionReady();
+
 const httpServer = createServer(app);
 attachWorldServer(httpServer);
 setupChatServer(httpServer);
@@ -56,15 +60,8 @@ setupDeviceControlBridge(httpServer);
 
 const ownerEmails = (process.env.OWNER_EMAILS ?? "").split(",").map(e => e.trim()).filter(Boolean);
 
-// Dedicated helper keys are optional when the shared app-data keyring exists.
-// Warn loudly at boot only when neither encryption configuration is available.
-const missingKeys = missingEncryptionKeys();
-if (missingKeys.length) {
-  console.error(
-    `[Security] Missing encryption keys: ${missingKeys.join(", ")}. ` +
-    "Configure these keys or APP_DATA_ENCRYPTION_KEYRING before storing credentials.",
-  );
-}
+// One log line, shortly after boot and daily: which connections are post-quantum.
+startPqTlsCheck();
 
 // Heavy boot work deferred off the readiness path so the server can answer
 // health probes the instant it starts listening.  Seeders and bot rehydration

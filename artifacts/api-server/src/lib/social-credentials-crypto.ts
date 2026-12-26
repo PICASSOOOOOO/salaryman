@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
 import { decryptAppData, encryptAppData, isAppDataEnvelope } from "./app-data-crypto";
-import { decryptionKeys, hasDedicatedEncryptionKey, ENCRYPTION_KEY_ENV, requireEncryptionKey } from "./encryption-keys";
+import { decryptionKeys, writesWithDedicatedKey, ENCRYPTION_KEY_ENV, requireEncryptionKey } from "./encryption-keys";
 
 const LEGACY_VERSION = "v1";
 const CURRENT_VERSION = "v2";
@@ -29,7 +29,7 @@ export function encryptSocialCredentials(
   userId: string,
   provider: string,
 ): Record<string, string> {
-  if (hasDedicatedEncryptionKey(ENCRYPTION_KEY_ENV.socialCredentials)) {
+  if (writesWithDedicatedKey(ENCRYPTION_KEY_ENV.socialCredentials)) {
     const iv = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", getLegacyKey(), iv);
     cipher.setAAD(getLegacyAad(userId, provider));

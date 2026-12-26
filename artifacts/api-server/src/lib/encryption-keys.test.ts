@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MissingEncryptionKeyError,
+  assertEncryptionReady,
   decryptionKeys,
   missingEncryptionKeys,
   requireEncryptionKey,
@@ -32,6 +33,7 @@ describe("encryption keys", () => {
   });
 
   it("decrypts with the dedicated key only, even when SESSION_SECRET is set", () => {
+    vi.stubEnv("APP_DATA_ENCRYPTION_KEYRING", "");
     vi.stubEnv("BOT_ENCRYPTION_KEY", "dedicated");
     vi.stubEnv("SESSION_SECRET", "session-secret");
     const keys = decryptionKeys("BOT_ENCRYPTION_KEY", "label");
@@ -55,5 +57,18 @@ describe("encryption keys", () => {
     vi.stubEnv("SOCIAL_CREDENTIALS_ENCRYPTION_KEY", "");
     expect(missingEncryptionKeys()).toEqual([]);
     expect(decryptionKeys("BOT_ENCRYPTION_KEY", "label")).toEqual([]);
+  });
+
+  it("refuses to start production without a usable key", () => {
+    vi.stubEnv("APP_DATA_ENCRYPTION_KEYRING", "");
+    vi.stubEnv("BOT_ENCRYPTION_KEY", "");
+    vi.stubEnv("ORG_RECORDS_ENCRYPTION_KEY", "");
+    vi.stubEnv("SOCIAL_CREDENTIALS_ENCRYPTION_KEY", "");
+    expect(() => assertEncryptionReady("production")).toThrow(/Refusing to start/);
+    expect(() => assertEncryptionReady("development")).not.toThrow();
+    vi.stubEnv("APP_DATA_ENCRYPTION_KEYRING", JSON.stringify({ k1: "too-short" }));
+    expect(() => assertEncryptionReady("production")).toThrow();
+    vi.stubEnv("APP_DATA_ENCRYPTION_KEYRING", JSON.stringify({ k1: Buffer.alloc(32, 7).toString("base64") }));
+    expect(() => assertEncryptionReady("production")).not.toThrow();
   });
 });

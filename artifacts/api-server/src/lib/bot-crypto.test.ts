@@ -52,12 +52,17 @@ describe("stored integration credentials", () => {
     expect(() => decryptCredentials(stored.replace(/^app:/, "corrupt:"))).toThrow();
   });
 
-  it("uses the dedicated helper key when configured", () => {
+  it("writes with the helper key only without a keyring, then moves that data to the keyring", () => {
     process.env.BOT_ENCRYPTION_KEY = "test-only-dedicated-bot-key";
+    const keyring = process.env.APP_DATA_ENCRYPTION_KEYRING;
+    delete process.env.APP_DATA_ENCRYPTION_KEYRING;
     const stored = encryptCredentials("dedicated-private-token");
     expect(stored).toMatch(/^v1:[0-9a-f]{24}:[0-9a-f]{32}:/);
     expect(decryptCredentials(stored)).toBe("dedicated-private-token");
     expect(decryptCredentialsWithStatus(stored).needsReencryption).toBe(false);
+    process.env.APP_DATA_ENCRYPTION_KEYRING = keyring;
+    expect(decryptCredentialsWithStatus(stored)).toEqual({ plaintext: "dedicated-private-token", needsReencryption: true });
+    expect(encryptCredentials("dedicated-private-token")).toMatch(/^app:v2:k1:/);
   });
 
   it("no longer reads ciphertext made with SESSION_SECRET and fails closed on malformed envelopes", () => {
