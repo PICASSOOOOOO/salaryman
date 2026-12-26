@@ -1220,6 +1220,18 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     if (pw) { const lever = box(0.06, 0.34, 0.06, mat(0xc83020)); lever.position.set(0, 0.6, 0.24); lever.rotation.x = 0.4; g.add(lever); }
     else { const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 16), mat(0xc8963c)); wheel.position.set(0, 0.6, 0.24); g.add(wheel); }
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0x003010, 0x35ff6a, 1.8)); lamp.position.set(0, 1.36, 0); g.add(lamp);
+  } else if (k === "hatch") {
+    // an iron hatch standing open over a square hole, the ladder's rails coming up out of the dark
+    const rim = box(1.7, 0.12, 1.7, mat(0x5a6068)); rim.position.y = 0.06; g.add(rim);
+    const hole = box(1.3, 0.02, 1.3, new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.position.y = 0.13; g.add(hole);
+    const lid = box(1.5, 0.08, 1.5, mat(0x6a5038)); lid.position.set(0, 0.78, -0.86); lid.rotation.x = Math.PI / 2 - 0.2; g.add(lid);
+    for (const x of [-0.3, 0.3]) { const r = box(0.07, 1.1, 0.07, mat(0xd8a030)); r.position.set(x, 0.55, -0.45); g.add(r); }
+    const rung = box(0.6, 0.06, 0.06, mat(0xd8a030)); rung.position.set(0, 0.7, -0.45); g.add(rung);
+  } else if (k === "ladder") {
+    // a wall ladder up into a square of light
+    for (const x of [-0.34, 0.34]) { const r = box(0.08, 3.3, 0.08, mat(0xd8a030)); r.position.set(x, 1.65, -0.3); g.add(r); }
+    for (let i = 0; i < 8; i++) { const r = box(0.68, 0.07, 0.07, mat(0xe8b848)); r.position.set(0, 0.3 + i * 0.4, -0.3); g.add(r); }
+    const glow = box(1.1, 0.04, 1.1, mat(0xffd28a, 0xffc070, 1.6)); glow.position.set(0, 3.3, -0.1); g.add(glow);
   } else if (k === "svc-shelf") {
     // a steel storeroom rack: boxes, paint tins, paper rolls
     for (const y of [0.3, 0.95, 1.6]) { const s = box(0.9, 0.04, 0.8, mat(0x7a8088)); s.position.y = y; g.add(s); }
@@ -2067,6 +2079,15 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         if (low) put("trim", 0.22, 0.06, 0.22, trimM, x + 0.5, h + 0.02, y + 0.5);
       }
     });
+    // solid rock (the tunnels): black ground, one strip per run, so nothing shows behind the brick and it never covers you
+    const rock: Array<[number, number, number]> = [];
+    floorRows.forEach((row, y) => { for (const m of row.matchAll(/%+/g)) rock.push([m.index!, y, m[0].length]); });
+    if (rock.length) {
+      const lids = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000 }), rock.length);
+      const at = new THREE.Matrix4();
+      rock.forEach(([x, y, n], i) => lids.setMatrixAt(i, at.makeScale(n, 1, 1).setPosition(x + n / 2, 0.04, y + 0.5)));
+      scene.add(lids);
+    }
     {
       const m4 = new THREE.Matrix4();
       for (const b of batches.values()) {
@@ -2325,6 +2346,10 @@ export function LobbyScene3D(props: LobbyCanvasProps) {
         measure(m);
         scene.add(m);
       }
+      // what is no longer on the floor leaves the picture too: things picked up, trucks gone, and whatever the floor you
+      // came from still had listed on the first frame here (its shelves and signs used to stand around in the basements)
+      const here = new Set(list.map((o) => o.id ?? `${o.spriteKey}@${o.x},${o.y}`));
+      for (const [key, m] of propMeshes) if (!here.has(key)) { scene.remove(m); overhead.delete(m); waters.delete(m); propMeshes.delete(key); }
     };
 
     // ---- actors ----

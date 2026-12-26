@@ -37,7 +37,7 @@ async function cityFromDb(userId: string, offsetHint: unknown): Promise<string> 
   await db.update(usersTable).set({ gameSettings: { ...gs, simCity: city } }).where(eq(usersTable.id, userId));
   return city;
 }
-const FLOOR = /^(0[1-9]|[1-6][0-9]|B[1-6])$/;
+const FLOOR = /^(0[1-9]|[1-6][0-9]|B[1-7])$/;
 const ITEM = /^(litter-|lamp-|cash-|park-|leak-|tag-|liftpanel-|air-|fuse-|missing-)[\w%.:-]{1,90}$/;
 const SPRITES = new Set(["litter", "lamp-dead", "lamp-lit", "cash-drop", "pipe-leak", "pipe-fixed", "wall-tag-e", "wall-tag-w", "wall-clean", "liftpanel-dead", "liftpanel-ok", "airfilter-clogged", "airfilter-ok", "fusebox-blown", "fusebox-ok", "missing-free"]);
 const INTERACTIONS = new Set(["pickup", "repair", "ride"]);

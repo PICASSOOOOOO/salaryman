@@ -392,6 +392,14 @@ export const DIALOGUES: Record<string, Dialogue> = {
       declined: { mood: "professional", text: "{offerText}", replies: [{ label: "Fair enough.", next: null }] },
     },
   },
+  tunnels: {
+    title: "{who}",
+    portrait: "Visitor",
+    nodes: {
+      start: { mood: "nervous", text: "{line}", replies: [{ label: "What's down here?", next: "gossip" }, { label: "I was never here.", next: null }] },
+      gossip: { mood: "nervous", text: "{gossip}", replies: [{ label: "Understood.", next: null }] },
+    },
+  },
   frontdesk: {
     title: "{who} · FRONT DESK",
     portrait: "Visitor",

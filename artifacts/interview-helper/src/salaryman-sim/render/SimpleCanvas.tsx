@@ -47,6 +47,7 @@ const PROPS: Array<[RegExp, Glyph]> = [
   [/^svc-power/, G("‡", "#ffb02e")],
   [/^svc-water/, G("║", "#6fb4ff")],
   [/^svc-panel/, G("¤", "#5dff7a", "rgba(80,255,120,0.14)")],
+  [/^(hatch|ladder)/, G("H", "#ffb347", "rgba(255,179,71,0.25)")],
   [/^svc-shelf/, G("≡", "#b08850")],
   [/^svc-mop/, G("!", "#d8a030")],
   [/^(crate)/, G("▫", "#c79a5c")],
@@ -192,6 +193,7 @@ export function SimpleCanvas(props: LobbyCanvasProps & { className?: string; ari
           const c = row[tx];
           if (c === "#") { ctx.fillStyle = "#4a4f5e"; ctx.fillText("#", cx, cy); }
           else if (c === "+") { ctx.fillStyle = "#5fd8e8"; ctx.fillText("+", cx, cy); }
+          else if (c === "%") continue;
           else if (((tx * 7 + ty * 13) & 3) === 0) { ctx.fillStyle = "#1c2130"; ctx.fillText("·", cx, cy); }
         }
       }

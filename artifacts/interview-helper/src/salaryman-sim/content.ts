@@ -5,6 +5,7 @@ import { SHADOW_TOWER } from "./data/shadow-tower";
 import { buildTowerFloor } from "./data/tower-floors";
 import { DOCK_FLOOR, buildDockFloor } from "./data/dock";
 import { buildBasementFloor, isLowerBasement } from "./data/basements";
+import { TUNNEL_FLOOR, buildTunnelFloor, withHatches } from "./data/tunnels";
 import { withServiceRooms } from "./data/service-rooms";
 import { loadFloor } from "./engine/world";
 import type { Floor, FloorData, TileSet } from "./engine/types";
@@ -25,8 +26,9 @@ export function loadLobbyFloor(): Floor {
 }
 
 export function loadTowerFloor(floorId: string) {
-  if (floorId === DOCK_FLOOR) { const data = withServiceRooms(buildDockFloor().data); return { floor: loadFloor(data, TILESET), data, npcs: [], homes: [] }; }
-  if (isLowerBasement(floorId)) { const data = withServiceRooms(buildBasementFloor(floorId).data); return { floor: loadFloor(data, TILESET), data, npcs: [], homes: [] }; }
+  if (floorId === TUNNEL_FLOOR) { const { data } = buildTunnelFloor(); return { floor: loadFloor(data, TILESET), data, npcs: [], homes: [] }; }
+  if (floorId === DOCK_FLOOR) { const data = withHatches(floorId, withServiceRooms(buildDockFloor().data)); return { floor: loadFloor(data, TILESET), data, npcs: [], homes: [] }; }
+  if (isLowerBasement(floorId)) { const data = withHatches(floorId, withServiceRooms(buildBasementFloor(floorId).data)); return { floor: loadFloor(data, TILESET), data, npcs: [], homes: [] }; }
   const { data: raw, npcs, homes } = buildTowerFloor(floorId);
   const data = withServiceRooms(raw);
   return { floor: loadFloor(data, TILESET), data, npcs, homes };

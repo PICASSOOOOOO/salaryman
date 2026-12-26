@@ -54,6 +54,7 @@ import { allRapport } from "./data/rapport";
 import { ARRIVAL, CARS, OPEN_BASEMENTS, SERVED_FLOORS, nextCar, rideSeconds, stairsPlan, type CarId } from "./data/transit";
 import { aboard, callElevator, cancelElevator, hasLive, liveCar, liveNow, loadElevators, myRiderId, stopsBetween } from "./data/elevators";
 import { BAYS, DOCK_FLOOR, GATE_IN, PERMIT_BOOTH, SERVICE_EXIT } from "./data/dock";
+import { climb, CLIMB_SECONDS, HIDDEN, PROWLERS, searchStash, TUNNEL_FLOOR } from "./data/tunnels";
 import { BASEMENT_EXIT, BASEMENT_PLAN, isLowerBasement, unitRooms } from "./data/basements";
 import { dockBoard, greetOf, outsidersAt, rumorOf, tailLineOf, taleOf, trucksAt, trucksToday, type Outsider } from "./data/shipments";
 import { ridersFor, type Rider } from "./data/elevator-riders";
@@ -377,7 +378,7 @@ const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "V
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
 /** A crew job done: the tower hears you are fixing the place up (one deed a day). */
 const crewDeed = () => addDeed({ id: `crew-${dayOf(Date.now())}`, kind: "crew", at: Date.now(), seen: true });
-const USABLE_LABELS: Record<string, string> = { safe: "SAFE", vault: "SAFE DEPOSIT BOXES", sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL", airfix: "AIR FILTER", fusefix: "FUSE BOX", riser: "RISER PANEL", pool: "POOL TABLE", chess: "CHESS TABLE", arcade: "ARCADE" };
+const USABLE_LABELS: Record<string, string> = { safe: "SAFE", vault: "SAFE DEPOSIT BOXES", sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL", airfix: "AIR FILTER", fusefix: "FUSE BOX", riser: "RISER PANEL", stash: "SEARCH", pool: "POOL TABLE", chess: "CHESS TABLE", arcade: "ARCADE" };
 
 /** A label shows only when the player walks up to the thing it names. */
 /** The player's own suite (set every render), so its sign reads their name instead of VACANT. */
@@ -393,6 +394,7 @@ function nearbyLabel(world: World, px: number, py: number): { label: string; x: 
     else if (prop.plate) { label = prop.plate; reach = 3; }
     else if (prop.interaction === "street") { label = `EXIT TO ${cityName()}`; reach = 5; }
     else if (prop.interaction && FIXTURE_LABELS[prop.interaction]) label = FIXTURE_LABELS[prop.interaction];
+    else if (prop.interaction === "climb") { label = `▾ ${prop.plate}`; reach = 2.5; }
     else if (prop.interaction && USABLE_LABELS[prop.interaction]) { label = `▾ ${USABLE_LABELS[prop.interaction]}`; reach = 2.5; }
     else if (prop.interaction === "pickup") { label = `▾ ${prop.fiat ? `ƒ${prop.fiat}` : prop.id.startsWith("litter-") ? (litterItem(prop.id) ?? TRASH_ITEM) : "PICK UP"}`; reach = 2; }
     else if (prop.kind === "shopsign") {
@@ -2217,6 +2219,11 @@ function SalarymanSimWorld() {
                 const n = trucksToday(Date.now());
                 openDialogue("towerlife", { who: "DOCK OFFICER", job: "B1 · PERMITS", line: `Nobody comes in without a permit, lockdown or not. ${n} truck${n === 1 ? "" : "s"} unloaded today. Everything upstairs came through this gate first.`, gossip: "The drivers talk. I just stamp the papers. Don't believe half of what they tell you. Maybe a quarter.", portrait: "Security" });
               }
+              else if (target.id.startsWith("tunnel-")) {
+                target.pauseTicks = 60 * 20;
+                const h = HIDDEN.find((p) => p.id === target.id);
+                openDialogue("tunnels", { who: (target.displayName ?? "Someone").toUpperCase(), line: h?.line ?? "Wrong tunnel, friend. Watch your pockets.", gossip: h?.gossip ?? "I never saw you. You never saw me." });
+              }
               else if (target.id.startsWith("refugee-") || target.id.startsWith("thief-")) {
                 target.pauseTicks = 60 * 20;
                 const thief = target.id.startsWith("thief-");
@@ -2337,6 +2344,22 @@ function SalarymanSimWorld() {
               const note = creditWorkRef.current?.(BULB_DEBT, "BULB IN");
               if (note) flash(note);
               else { setCashFiat((c) => c + BULB_TIP); flash(`BULB IN · +ƒ${BULB_TIP} · +${BULB_XP} XP · THE HALL IS BRIGHTER`); }
+            } else if (target?.interaction === "climb") {
+              // a hatch down to the tunnels or a ladder up: on foot, whatever the elevators are doing
+              const way = climb(target.id);
+              if (ridingRef.current) { sfx.deny(); flash("NOT ON WHEELS · PARK IT FIRST"); }
+              else if (way && !rideRef.current) {
+                const from = floorIdRef.current, now = Date.now();
+                sfx.step("metal"); closePanel();
+                beginRide({ label: way.down ? "LADDER · DOWN TO THE TUNNELS" : `LADDER · UP TO ${way.floor}`, from, to: way.floor, stairs: true, startedAt: now, endAt: now + CLIMB_SECONDS * 1000, riders: [] }, way.at);
+              }
+            } else if (target?.interaction === "stash") {
+              const got = searchStash(target.id, dayOf(Date.now()));
+              sfx.click();
+              if (!got) flash("ALREADY SEARCHED TODAY");
+              else if (got.item) { const item = got.item; setBag((b) => [...b, item]); sfx.coin(); flash(`FOUND · ${item}`); }
+              else if (got.cash) { setCashFiat((c) => c + got.cash); sfx.coin(); flash(`FOUND · ƒ${got.cash}`); }
+              else flash("NOTHING BUT RAGS");
             } else if (target?.interaction === "riser") {
               // the rounds: every riser panel gets a look once a day
               const day = dayOf(Date.now());
@@ -3539,6 +3562,13 @@ function SalarymanSimWorld() {
     sync();
     const t = window.setInterval(sync, 60_000);
     return () => window.clearInterval(t);
+  }, [floorData, floorId]);
+  // the tunnels (data/tunnels.ts): the hidden people round their fires, and two thieves working the dark
+  useEffect(() => {
+    const w = worldRef.current;
+    if (floorId !== TUNNEL_FLOOR || !w) return;
+    for (const h of HIDDEN) if (!w.entities.has(h.id)) { const e = createNpc(h.id, h.name, "visitor", h.x, h.y, [{ x: h.x, y: h.y }]); e.lifeSig = "tunnel:hidden"; w.entities.set(h.id, e); }
+    for (const t of PROWLERS) if (!w.entities.has(t.id)) { const e = createNpc(t.id, t.name, "visitor", t.route[0].x, t.route[0].y, [...t.route]); e.lifeSig = "camp:thief"; w.entities.set(t.id, e); }
   }, [floorData, floorId]);
   const dockTrucksSeen = useRef(new Set<string>());
   useEffect(() => {

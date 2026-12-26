@@ -40,6 +40,7 @@ export const FLOOR_STYLES: Record<string, FloorStyle> = {
   "B4": S("Storage concrete", "concrete", "#787468", "#646056", 0x2c2a26, 0xffcf6b),
   "B5": S("Power station steel deck", "tile", "#5f656c", "#4f555c", 0x262a2e, 0x7dffb0),
   "B6": S("Pump room wet concrete", "concrete", "#5c6a72", "#4c5a62", 0x24302e, 0x22e0ff),
+  "B7": S("Old brick, damp", "concrete", "#4e4640", "#403932", 0x2a211c, 0xff7a3a),
   "14": S("Hostel concrete", "concrete", "#8e7f6e", "#77695a", 0x30302e, 0xff4fd8),
 };
 

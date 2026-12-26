@@ -1,5 +1,6 @@
 {
   "#": { "kind": "wall", "solid": true, "glyph": "#", "tone": "mid" },
+  "%": { "kind": "rock", "solid": true, "glyph": " ", "tone": "dim" },
   ".": { "kind": "floor", "solid": false, "glyph": ".", "tone": "dim" },
   "+": { "kind": "door", "solid": false, "glyph": "+", "tone": "mid" },
   "D": { "kind": "desk", "solid": true, "glyph": "=", "tone": "mid" },
