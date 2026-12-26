@@ -4,6 +4,7 @@ import { ONBOARDING_INTRO, ONBOARDING_KIT, ONBOARDING_PROLOGUE, hasSeenIntro, ma
 import type { Dialogue } from "../data/dialogues";
 import { PLAYER_START_STATS } from "../data/stats";
 import { sfx } from "../audio/sfx";
+import { TowerPicture, WALK_IN } from "./TitleScreen";
 import type { Employment } from "../data/employment";
 import { BODIES, DEFAULT_ORIGIN, FACTIONS, startStats, type Body, type Faction, type Origin } from "../data/origins";
 import { STAT_LABEL, type StatKey } from "../data/stats";
@@ -56,6 +57,7 @@ const fmt = (m: Partial<Record<StatKey, number>>, sign: string) => Object.entrie
 export function Onboarding({ onChoose, employments = [] }: { onChoose: (o: Origin, e: Employment | null) => void; employments?: Employment[] }) {
   const [returning] = useState(() => hasSeenIntro());
   const [phase, setPhase] = useState<Phase>(() => (shouldPlayIntro() ? "prologue" : "choose"));
+  const [walking, setWalking] = useState(false);
   const [body, setBody] = useState<Body>(DEFAULT_ORIGIN.body);
   const [faction, setFaction] = useState<Faction>(DEFAULT_ORIGIN.faction);
   const [chosen, setChosen] = useState<Origin | null>(null);
@@ -65,11 +67,13 @@ export function Onboarding({ onChoose, employments = [] }: { onChoose: (o: Origi
   const wrap = "salaryman-sim select-none [-webkit-touch-callout:none] [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent] fixed inset-0 z-[70] overflow-hidden bg-black font-mono";
 
   if (phase === "prologue") {
+    // the welcome is given on the street, over the opening picture; WALK IN opens the doors
     return (
-      <main data-testid="salaryman-sim-intro" className={`${wrap} flex items-center justify-center`}>
-        <div data-testid="panel-prologue" className="mx-auto w-full max-w-md space-y-5 p-6 text-center font-mono text-base leading-relaxed text-[#ffb347]">
-          {ONBOARDING_PROLOGUE.map((line, i) => <p key={line} className={i === 0 ? "text-xl tracking-[0.2em]" : ""}>{line}</p>)}
-          <button type="button" data-testid="button-prologue-continue" onClick={() => setPhase("intro")} className="mt-4 min-h-11 w-full border border-[#ffb347] bg-black px-3 tracking-[0.25em]">WALK IN</button>
+      <main data-testid="salaryman-sim-intro" className={wrap}>
+        <TowerPicture leaving={walking} />
+        <div data-testid="panel-prologue" style={{ position: "absolute", left: "50%", bottom: "calc(env(safe-area-inset-bottom) + 14px)", transform: "translateX(-50%)", width: "min(calc(100% - 28px), 420px)", padding: "12px 14px", textAlign: "center", fontSize: 13, lineHeight: 1.45, color: "#ffcf7a", background: "rgba(10,6,16,.9)", border: "1px solid #6b5433", opacity: walking ? 0 : 1, transition: "opacity 200ms" }}>
+          {ONBOARDING_PROLOGUE.map((line, i) => <p key={line} style={{ margin: "0 0 5px", ...(i === 0 ? { fontSize: 16, letterSpacing: "0.12em" } : {}) }}>{line}</p>)}
+          <button type="button" data-testid="button-prologue-continue" disabled={walking} onClick={() => { sfx.door(); setWalking(true); window.setTimeout(() => setPhase("intro"), WALK_IN); }} style={{ marginTop: 5, minHeight: 44, width: "100%", border: "1px solid #ffb347", background: "#000", color: "#ffb347", letterSpacing: "0.25em" }}>WALK IN</button>
         </div>
       </main>
     );

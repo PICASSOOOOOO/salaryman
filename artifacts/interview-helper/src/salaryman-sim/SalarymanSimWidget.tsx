@@ -212,6 +212,7 @@ import { TerminalScreen } from "./ui/TerminalScreen";
 import { DELIVERY_FEE } from "./data/net-sites";
 import { onSale } from "./data/releases";
 import { ArcadeGame } from "./ui/ArcadeGame";
+import { TitleScreen } from "./ui/TitleScreen";
 import { PoolGame } from "./ui/PoolGame";
 import { ChessGame } from "./ui/ChessGame";
 import { dial, heard, loadOfficeMusic, saveOfficeMusic, settleRadio, type SoundSet } from "./data/office-radio";
@@ -431,10 +432,17 @@ export default function SalarymanSimWidget() {
     window.addEventListener("pagehide", hide);
     return () => { live = false; window.clearInterval(t); document.removeEventListener("visibilitychange", hide); window.removeEventListener("pagehide", hide); };
   }, []);
-  // the loading screen covers the whole screen like the game itself, so the app header never pushes it down (user, Dec 18)
-  if (!ready) return <div className="salaryman-sim fixed inset-0 z-[70] flex items-center justify-center bg-black font-mono text-xs tracking-[0.3em] text-[#ffb347]">LOADING YOUR SAVE…</div>;
-  return <SalarymanSimWorld />;
+  // the opening picture stands where the loading screen was, once a visit; going full screen or coming back skips it
+  const [title, setTitle] = useState(() => !titleSeen);
+  useEffect(() => { titleSeen = true; }, []);
+  return (
+    <>
+      {ready ? <SalarymanSimWorld /> : !title && <div className="salaryman-sim fixed inset-0 z-[70] flex items-center justify-center bg-black font-mono text-xs tracking-[0.3em] text-[#ffb347]">LOADING YOUR SAVE…</div>}
+      {title && <TitleScreen ready={ready} onDone={() => setTitle(false)} />}
+    </>
+  );
 }
+let titleSeen = false;
 
 function SalarymanSimWorld() {
   // a saved game resumes where the money, debt, plan and stamina left off (plan misses are charged for the time away)
