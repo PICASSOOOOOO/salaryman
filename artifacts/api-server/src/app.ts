@@ -10,6 +10,7 @@ import { isPabloRequestId, safePabloErrorFields } from "./lib/pablo-chat-diagnos
 import router from "./routes";
 import { isLocalDevLoginEnabled, localDevLoginRouter } from "./lib/local-dev-login";
 import sitesProxyRouter from "./sites-proxy";
+import { corsPolicy } from "./lib/cors-policy";
 
 declare global {
   namespace Express {
@@ -77,7 +78,7 @@ app.use("/api/chat/pablo", pinoHttp({
   },
 }));
 
-app.use(cors({ credentials: true, origin: true }));
+app.use(cors(corsPolicy));
 app.use(cookieParser());
 app.use((req, res, next) => {
   if (req.originalUrl === "/api/stripe/webhook") {
