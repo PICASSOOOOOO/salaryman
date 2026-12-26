@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import * as cheerio from "cheerio";
+import { attrOf, findAll, findFirst, parseHtml, removeAll, tagOf, textOf, type HtmlNode } from "../lib/html-query";
 import { safeFetch } from "../lib/site-proxy";
 
 const router = Router();
@@ -121,52 +121,54 @@ async function fetchAndParsePage(url: string): Promise<{
   }
 
   const html = resp.body.toString("utf8");
-  const $ = cheerio.load(html);
+  const page = parseHtml(html);
+  const attr = (selector: string, name: string) => attrOf(findFirst(page, selector), name);
+  const text1 = (selector: string) => textOf(findFirst(page, selector));
 
-  $("script, style, noscript, iframe, svg, nav, footer, header, [role='navigation'], [role='banner']").remove();
-  $(".sidebar, .nav, .menu, .footer, .header, .ad, .ads, .advertisement, .cookie, .popup, .modal").remove();
+  removeAll(page, "script, style, noscript, iframe, svg, nav, footer, header, [role='navigation'], [role='banner']");
+  removeAll(page, ".sidebar, .nav, .menu, .footer, .header, .ad, .ads, .advertisement, .cookie, .popup, .modal");
 
   const title =
-    $('meta[property="og:title"]').attr("content") ||
-    $("title").text().trim() ||
-    $("h1").first().text().trim() ||
+    attr('meta[property="og:title"]', "content") ||
+    text1("title") ||
+    text1("h1") ||
     "";
 
   const description =
-    $('meta[property="og:description"]').attr("content") ||
-    $('meta[name="description"]').attr("content") ||
+    attr('meta[property="og:description"]', "content") ||
+    attr('meta[name="description"]', "content") ||
     "";
 
   const author =
-    $('meta[name="author"]').attr("content") ||
-    $('meta[property="article:author"]').attr("content") ||
-    $('[rel="author"]').first().text().trim() ||
+    attr('meta[name="author"]', "content") ||
+    attr('meta[property="article:author"]', "content") ||
+    text1('[rel="author"]') ||
     "";
 
   const image =
-    $('meta[property="og:image"]').attr("content") ||
-    $('meta[name="twitter:image"]').attr("content") ||
+    attr('meta[property="og:image"]', "content") ||
+    attr('meta[name="twitter:image"]', "content") ||
     "";
 
   const siteName =
-    $('meta[property="og:site_name"]').attr("content") ||
+    attr('meta[property="og:site_name"]', "content") ||
     "";
 
   const publishedDate =
-    $('meta[property="article:published_time"]').attr("content") ||
-    $("time").first().attr("datetime") ||
+    attr('meta[property="article:published_time"]', "content") ||
+    attr("time", "datetime") ||
     "";
 
   const headings: string[] = [];
-  $("h1, h2, h3").each((_, el) => {
-    const text = $(el).text().trim();
+  findAll(page, "h1, h2, h3").forEach((el) => {
+    const text = textOf(el);
     if (text && text.length < 200) headings.push(text);
   });
 
   const links: { text: string; href: string }[] = [];
-  $("article a, main a, .content a, .post a, .entry a").each((_, el) => {
-    const href = $(el).attr("href");
-    const text = $(el).text().trim();
+  findAll(page, "article a, main a, .content a, .post a, .entry a").forEach((el) => {
+    const href = attrOf(el, "href");
+    const text = textOf(el);
     if (href && text && text.length > 2 && text.length < 200) {
       try {
         const fullUrl = new URL(href, url).href;
@@ -190,23 +192,23 @@ async function fetchAndParsePage(url: string): Promise<{
     ".prose",
   ];
 
-  let contentEl: ReturnType<typeof $> | null = null;
+  let contentEl: HtmlNode | null = null;
   for (const sel of contentSelectors) {
-    const el = $(sel).first();
-    if (el.length && el.text().trim().length > 100) {
+    const el = findFirst(page, sel);
+    if (el && textOf(el).length > 100) {
       contentEl = el;
       break;
     }
   }
 
   if (!contentEl) {
-    contentEl = $("body");
+    contentEl = findFirst(page, "body") ?? page;
   }
 
   const blocks: string[] = [];
-  contentEl.find("p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th, figcaption, dt, dd").each((_, el) => {
-    const tag = (el as any).tagName?.toLowerCase() || "";
-    let text = $(el).text().trim();
+  findAll(contentEl, "p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th, figcaption, dt, dd").forEach((el) => {
+    const tag = tagOf(el);
+    let text = textOf(el);
     if (!text || text.length < 3) return;
 
     text = text.replace(/\s+/g, " ");

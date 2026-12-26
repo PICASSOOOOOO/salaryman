@@ -15,6 +15,27 @@ import {
 
 const router: Router = Router();
 
+/**
+ * A company's site is someone else's code on our address. This makes the browser treat every page under /sites as its own
+ * sealed-off site: its scripts still run, but they can't read our cookies or storage, or act as the visitor who is signed in.
+ * Never add allow-same-origin here: it would undo all of it.
+ */
+export const SITE_CSP =
+  "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-presentation allow-top-navigation-by-user-activation; " +
+  "object-src 'none'; frame-ancestors 'self'";
+
+router.use((_req, res, next) => {
+  res.setHeader("Content-Security-Policy", SITE_CSP);
+  // a sealed-off page counts as another origin, so its own files need these to load
+  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.removeHeader("Access-Control-Allow-Credentials");
+  // browsers refuse to open a sealed-off page that also asks for an opener policy
+  res.removeHeader("Cross-Origin-Opener-Policy");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), display-capture=(), geolocation=()");
+  next();
+});
+
 const FETCH_TIMEOUT_MS = 10_000;
 
 function notFoundPage(res: Response, slug: string) {
