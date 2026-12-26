@@ -78,6 +78,7 @@ import { ROSTER, counterPerson } from "./data/roster";
 import { answerKnock } from "./data/access";
 import { careAt, crewOpenings } from "./data/upkeep";
 import { HustlePanel } from "./ui/HustlePanel";
+import { bestToSteal, copycatFor, COPIED_THEM, COPYING_MS, copyIt, ipDamages, ipTick, possessive, REGISTER_PRICE, STOLEN_IP } from "./data/ip";
 import { agentKind, agentStatus, loadHustle, modelById, newAgent, REAL_TASK_COOLDOWN_MS, runRealTask, sandboxesFor, saveHustle, settle, type HustleAgent } from "./data/hustle";
 import { bringDevTokens, claimPlanBonus, devTokens, moneyReport, type MoneyReport, loadLedger, record as recordFiat, saveLedger, type FiatLedger, type FiatSource } from "./data/fiat-ledger";
 import { crewHours, crewWage, loadPost, savePost, type CrewPost } from "./data/crew-post";
@@ -3965,6 +3966,7 @@ function SalarymanSimWorld() {
     return () => window.clearInterval(t);
   }, [flash, floorId]);
   const hustleSlotsRef = useRef(0);
+  const hustleSetRef = useRef<((l: HustleAgent[]) => void) | null>(null);
   const hustleBusyRef = useRef<string | null>(null);
   // MISSING PERSONS (user, Dec 22; data/missing.ts): whoever is held on this floor sits in its storeroom with a minder;
   // open the door, deal with him and bring them home. First one there settles it for the whole city.
@@ -4058,6 +4060,9 @@ function SalarymanSimWorld() {
       const m = moneyRef.current, bill = splitCharge(-delta, m.cash, m.bank);
       setBankFiat((v) => v - bill.fromBank); setCashFiat((v) => v - bill.fromCash); // never into debt: they take what there is
       courtSet({ ...courtRef.current, claim: { by: c.by, damages: Math.max(1500, -delta * 4), at: Date.now(), what: "STOLEN CLIENT LIST" } });
+      // and if one of your businesses is worth copying, the plans went with the list (data/ip.ts)
+      const a = c.by === "rival" ? bestToSteal(hustleRef.current) : undefined;
+      if (a) { const shop = copycatFor(a.id, Math.floor(Date.now() / 3_600_000)); hustleSetRef.current?.(hustleRef.current.map((x) => (x.id === a.id ? copyIt(x, shop, Date.now()) : x))); window.setTimeout(() => flash(`THE SPY TOOK YOUR ${a.business.toUpperCase()} PLANS · ${brandOf(shop).name} IS SELLING A COPY`), 6000); }
     }
   }, [tagFiat]); // eslint-disable-line react-hooks/exhaustive-deps
   const answerCaller = (ok: boolean) => {
@@ -4134,9 +4139,9 @@ function SalarymanSimWorld() {
   const [courtOpen, setCourtOpen] = useState(false);
   const courtSet = useCallback((c: Court) => { courtRef.current = c; setCourt(c); saveCourt(c); }, []);
   const courtBench = () => ({ brains: statsRef.current.brains ?? 0, suits: standingRef.current?.suits ?? 0, dead: DEAD, now: Date.now() });
-  const serveSuit = useCallback((by: RaidBy, slotId: string) => {
+  const serveSuit = useCallback((by: RaidBy, slotId: string, over?: string) => {
     const m = moneyRef.current;
-    const c = newCase("defendant", by, damagesFor(m.cash + m.bank + safeSum() - m.debt), slotId, Date.now(), DEAD);
+    const made = newCase("defendant", by, damagesFor(m.cash + m.bank + safeSum() - m.debt), slotId, Date.now(), DEAD), c = over ? { ...made, claim: over } : made;
     courtSet({ ...courtRef.current, open: c });
     sfx.deny(); flash(`YOU'VE BEEN SERVED · ${RAID_BY[by]} SUES YOU FOR ƒ${c.damages.toLocaleString()} · ${c.claim} · TERMINAL LINK › SHADOW COURT`);
   }, [courtSet, flash]);
@@ -4180,7 +4185,7 @@ function SalarymanSimWorld() {
     if (mv.kind === "file") {
       const cl = courtRef.current.claim;
       if (c || !cl || !afford(atCost(FILING_FEE))) return;
-      courtSet({ ...courtRef.current, claim: null, open: newCase("plaintiff", cl.by, cl.damages, leaseRef.current?.slotId ?? "you", Date.now(), DEAD, cl.what) });
+      courtSet({ ...courtRef.current, claim: null, open: { ...newCase("plaintiff", cl.by, cl.damages, leaseRef.current?.slotId ?? "you", Date.now(), DEAD, cl.what), ...(cl.proof ? { proof: true } : {}) } });
       sfx.click(); flash(`SUIT FILED · YOU v. ${RAID_BY[cl.by]}`);
       return;
     }
@@ -6412,8 +6417,20 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
   const [hustleBusy, setHustleBusy] = useState<string | null>(null);
   hustleSlotsRef.current = hustleSlots; hustleBusyRef.current = hustleBusy;
   const hustleSet = useCallback((l: HustleAgent[]) => { hustleRef.current = l; setHustle(l); saveHustle(l); }, []);
+  hustleSetRef.current = hustleSet;
   useEffect(() => {
     const pay = () => {
+      // ideas get stolen, and stealing one can land you in court (data/ip.ts)
+      const ip = ipTick(hustleRef.current, Date.now(), courtRef.current.past);
+      if (ip.agents !== hustleRef.current) hustleSet(ip.agents);
+      for (const e of ip.events) {
+        const shop = brandOf(e.shop).name, mine = e.agent.business.toUpperCase();
+        if (e.kind === "copied") { sfx.deny(); flash(`${shop} IS SELLING A COPY OF YOUR ${mine} · HUSTLE`); }
+        else if (e.kind === "stopped") { sfx.pay(); flash(`${shop} PULLED ITS COPY OF YOUR ${mine}`); }
+        else if (e.kind === "faded") flash(`${possessive(shop)} COPY OF YOUR ${mine} DIDN'T LAST`);
+        else if (e.kind === "over") flash(`${mine} HAS SOLD ALL IT COULD OF ${possessive(shop)} IDEA`);
+        else if (!courtRef.current.open) serveSuit("rival", leaseRef.current?.slotId ?? "you", COPIED_THEM);
+      }
       const r = settle(hustleRef.current, Date.now(), hustleSlots, macro(Date.now()).priceIndex);
       if (r.agents === hustleRef.current) return;
       hustleSet(r.agents);
@@ -6424,7 +6441,24 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
     };
     const first = window.setTimeout(pay, 8000), t = window.setInterval(pay, 60_000);
     return () => { window.clearTimeout(first); window.clearInterval(t); };
-  }, [hustleSlots, hustleSet, flash, tagFiat]);
+  }, [hustleSlots, hustleSet, flash, tagFiat, serveSuit]);
+  const hustleRegister = (id: string) => {
+    const price = atCost(REGISTER_PRICE), m = moneyRef.current;
+    if (Math.max(0, m.cash) + Math.max(0, m.bank) < price || !spend(price)) { sfx.deny(); flash(`YOU NEED ƒ${price.toLocaleString()} TO REGISTER IT`); return; }
+    hustleSet(hustleRef.current.map((x) => (x.id === id ? { ...x, registered: true } : x))); sfx.coin(); flash("REGISTERED BY LAWYERUP · IT'S YOURS ON PAPER");
+  };
+  const hustleSue = (id: string) => {
+    const a = hustleRef.current.find((x) => x.id === id); if (!a?.copied) return;
+    if (!courtRef.current.open) courtSet({ ...courtRef.current, claim: { by: "rival", damages: ipDamages(a), at: Date.now(), what: STOLEN_IP, ...(a.copied.proof ? { proof: true } : {}) } });
+    else flash("ONE CASE AT A TIME · FINISH THIS ONE FIRST");
+    sfx.click(); setHustleOpen(false); setCourtOpen(true);
+  };
+  const hustleCopy = (shop: string) => {
+    const a = hustleRef.current.filter((x, i) => !x.paused && !x.copying && i < hustleSlotsRef.current).sort((x, y) => y.earned - x.earned)[0];
+    if (hustleRef.current.some((x) => x.copying) || !a) { sfx.deny(); flash(a ? "ONE STOLEN IDEA AT A TIME" : "YOU NEED A RUNNING BUSINESS TO SELL IT"); return; }
+    hustleSet(hustleRef.current.map((x) => (x.id === a.id ? { ...x, copying: { shop, until: Date.now() + COPYING_MS } } : x)));
+    setStanding((sd) => ({ ...sd, citizens: Math.max(-100, sd.citizens - 3) })); sfx.coin(); flash(`${a.business.toUpperCase()} NOW SELLS ${possessive(brandOf(shop).name)} IDEA · +30% FOR TWO DAYS`);
+  };
   const hustleHire = (model: string, business: string, real: boolean): boolean => {
     if (hustleRef.current.length >= hustleSlots) { sfx.deny(); return false; }
     const price = atCost(modelById(model).hire), m = moneyRef.current;
@@ -7815,7 +7849,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
           return text.length * 0.06;
         }} hush={() => { hush(); stopVoiced(); }} />}
       {courtOpen && <CourtPanel court={court} bench={courtBench()} price={atCost} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onMove={courtMove} onClose={() => setCourtOpen(false)} />}
-      {hustleOpen && <HustlePanel agents={hustle} slots={hustleSlots} orgs={[...new Set(employments.map((e) => e.orgName).filter((n): n is string => !!n))]} prime={!!access.prime} priceIndex={macro(Date.now()).priceIndex} busy={hustleBusy} onHire={hustleHire} onPause={(id) => { sfx.click(); hustleSet(hustleRef.current.map((x) => (x.id === id ? { ...x, paused: !x.paused || undefined } : x))); }} onLetGo={(id) => { sfx.click(); hustleSet(hustleRef.current.filter((x) => x.id !== id)); }} onTask={(id, t) => { void hustleTask(id, t); }} onClose={() => setHustleOpen(false)} />}
+      {hustleOpen && <HustlePanel agents={hustle} slots={hustleSlots} orgs={[...new Set(employments.map((e) => e.orgName).filter((n): n is string => !!n))]} prime={!!access.prime} priceIndex={macro(Date.now()).priceIndex} busy={hustleBusy} onHire={hustleHire} onPause={(id) => { sfx.click(); hustleSet(hustleRef.current.map((x) => (x.id === id ? { ...x, paused: !x.paused || undefined } : x))); }} onLetGo={(id) => { sfx.click(); hustleSet(hustleRef.current.filter((x) => x.id !== id)); }} onRegister={hustleRegister} onSue={hustleSue} onCopy={hustleCopy} onTask={(id, t) => { void hustleTask(id, t); }} onClose={() => setHustleOpen(false)} />}
       {marketOpen && <MarketPanel listings={listings} sellable={sellable()} available={Math.max(0, cashFiat) + Math.max(0, bankFiat)} onBuy={buyOnMarket} onList={listOnMarket} onWithdraw={withdrawListing} onCollect={collectSale} onClose={() => setMarketOpen(false)} />}
       {contactOpen && <ContactPanel bills={bills} mySuite={lease?.slotId} price={atCost} onBill={onBill} ringing={ringAt} rings={ringLog} onAnswer={answerRing} errands={errands} onRead={(id) => setErrands((es) => es.map((x) => (x.id === id ? { ...x, read: true } : x)))} onOpenBell={() => { setContactOpen(false); setBellSignal((n) => n + 1); }} deals={deals} onDeals={() => { setContactOpen(false); setMenuView("deals"); toggleMenu(true); }} talk={chatLog} onReply={() => { setContactOpen(false); setChatOpen(true); }} onClose={() => setContactOpen(false)} />}
       {lift && (() => { const w = worldRef.current, me = w?.entities.get(PLAYER_ID); const st = statsRef.current; const clean = 1 - Math.max(0.05, noticeOdds(st.stealth ?? 0, st.hands ?? 0) - (lift.distracted ? 0.2 : 0)); const wit = w && me ? [...w.entities.values()].filter((e) => e.id !== lift.id && e.id !== PLAYER_ID && (e.downTicks ?? 0) === 0 && Math.hypot(e.x - me.x, e.y - me.y) <= WITNESS_SIGHT).length : 0; return <LiftPanel name={lift.name} cleanPct={Math.round(clean * 100)} witnesses={wit} distracted={lift.distracted} log={lift.log} onMove={liftMove} />; })()}

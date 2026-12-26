@@ -26,7 +26,7 @@ export function CourtPanel({ court, bench, price, available, onMove, onClose }: 
       {!c && <div style={card} data-testid="court-empty">NO CASE OPEN. NOBODY IS SUING YOU TODAY.</div>}
       {!c && court.claim && (
         <div style={card} data-testid="court-claim">
-          <div style={{ color: "#ffb347" }}>{`${RAID_BY[court.claim.by]} ${court.claim.what === "FRAUD" ? "SENT YOU A FAKE BILL" : court.claim.what === "BURGLARY" ? "ROBBED YOUR OFFICE" : court.claim.what === "STOLEN CLIENT LIST" ? "STOLE YOUR CLIENT LIST" : "BURNED YOUR OFFICE"}`}</div>
+          <div style={{ color: "#ffb347" }}>{`${RAID_BY[court.claim.by]} ${court.claim.what === "STOLEN IP" ? "COPIED YOUR BUSINESS" : court.claim.what === "FRAUD" ? "SENT YOU A FAKE BILL" : court.claim.what === "BURGLARY" ? "ROBBED YOUR OFFICE" : court.claim.what === "STOLEN CLIENT LIST" ? "STOLE YOUR CLIENT LIST" : "BURNED YOUR OFFICE"}`}</div>
           <div>{`YOU CAN SUE FOR ${f(court.claim.damages)}.`}</div>
           <button type="button" style={{ ...btn, marginTop: 8, width: "100%" }} disabled={available < price(FILING_FEE)} onClick={() => onMove({ kind: "file" })} data-testid="court-file">{`FILE SUIT · ${f(price(FILING_FEE))}`}</button>
         </div>
@@ -41,6 +41,7 @@ export function CourtPanel({ court, bench, price, available, onMove, onClose }: 
               <div style={{ flex: 1, height: 8, background: "#1c1710", borderRadius: 4, overflow: "hidden" }}><div style={{ width: `${pct}%`, height: "100%", background: pct >= 60 ? "#5dff7a" : pct >= 40 ? "#ffb347" : "#ff6a4a" }} /></div>
               <b data-testid="court-odds" style={{ color: pct >= 60 ? "#5dff7a" : pct >= 40 ? "#ffb347" : "#ff6a4a" }}>{`${pct}% TO WIN`}</b>
             </div>
+            {c.proof && <div style={{ color: "#5dff7a", marginTop: 6 }}>YOUR IDEA IS REGISTERED. THE JUDGE HAS THE PAPERS.</div>}
             {c.tampered && <div style={{ color: "#ff6a4a", marginTop: 6 }}>THE JUDGE KNOWS YOU LEANED ON A WITNESS.</div>}
           </div>
           <div style={card}>

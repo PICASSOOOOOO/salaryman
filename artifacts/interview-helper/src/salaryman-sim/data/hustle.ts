@@ -29,6 +29,8 @@ export type HustleAgent = {
   hours: number;
   earned: number;
   paused?: boolean;
+  /** ideas (data/ip.ts): registered with LAWYERUP; a rival selling a copy; one you copied from a tower shop; the last hour looked at */
+  registered?: boolean; copied?: { shop: string; since: number; until: number; /** it was already registered */ proof?: boolean }; copying?: { shop: string; until: number; sued?: boolean }; ipHour?: number;
   /** the last real task and its report */
   report?: { at: number; task: string; text: string; ok: boolean };
 };
@@ -55,6 +57,13 @@ export function agentHour(a: Pick<HustleAgent, "id" | "model" | "hours">, hour: 
   return Math.round((m.earn * (1 + 0.12 * (agentLevel(a.hours) - 1)) * luck - m.upkeep) * priceIndex);
 }
 
+/** The same hour after copycats: one selling your idea takes 35% of what a good hour makes, one you copied adds 30%. */
+export function agentTake(a: HustleAgent, hour: number, priceIndex = 1): number {
+  const net = agentHour(a, hour, priceIndex), at = hour * 3_600_000;
+  if (net <= 0) return net;
+  return Math.round(net * (a.copied && at >= a.copied.since && at <= a.copied.until ? 0.65 : 1) * (a.copying && at <= a.copying.until ? 1.3 : 1));
+}
+
 /** Pay every agent for the whole hours since it was last paid. Only the first `slots` agents have a sandbox to run in. */
 export function settle(agents: HustleAgent[], now: number, slots: number, priceIndex = 1): { agents: HustleAgent[]; net: number } {
   const hourNow = Math.floor(now / 3_600_000);
@@ -65,7 +74,7 @@ export function settle(agents: HustleAgent[], now: number, slots: number, priceI
     changed = true;
     if (a.paused || i >= slots) return { ...a, paidHour: hourNow };
     let hours = a.hours, got = 0;
-    for (let h = Math.max(a.paidHour, hourNow - MAX_BACK_HOURS) + 1; h <= hourNow; h++) { got += agentHour({ ...a, hours }, h, priceIndex); hours++; }
+    for (let h = Math.max(a.paidHour, hourNow - MAX_BACK_HOURS) + 1; h <= hourNow; h++) { got += agentTake({ ...a, hours }, h, priceIndex); hours++; }
     net += got;
     return { ...a, paidHour: hourNow, hours, earned: a.earned + got };
   });
@@ -77,8 +86,8 @@ export function agentStatus(a: HustleAgent, index: number, slots: number, busyId
   if (busyId === a.id) return { text: "ON A REAL TASK", state: "task" };
   if (a.paused) return { text: "PAUSED", state: "idle" };
   if (index >= slots) return { text: "NO SANDBOX · NEEDS A BIGGER TERMINAL", state: "idle" };
-  const net = agentHour(a, Math.floor(now / 3_600_000) + 1, priceIndex);
-  return { text: `RUNNING · ${net < 0 ? "−" : "+"}ƒ${Math.abs(net).toLocaleString("en-US")} THIS HOUR`, state: "working" };
+  const net = agentTake(a, Math.floor(now / 3_600_000) + 1, priceIndex);
+  return { text: `${a.copied ? "BEING COPIED" : "RUNNING"} · ${net < 0 ? "−" : "+"}ƒ${Math.abs(net).toLocaleString("en-US")} THIS HOUR`, state: "working" };
 }
 
 export function newAgent(model: string, business: string, real: boolean, now: number): HustleAgent {

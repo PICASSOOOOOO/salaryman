@@ -34,12 +34,14 @@ export type Case = {
   filedAt: number; hearingAt: number; witnesses: Witness[]; counsel: 0 | 1 | 2; feePaid: number;
   /** what you said when the judge asked (data/hearing.ts) */
   said?: Statement;
+  /** your idea was registered before they copied it (data/ip.ts) */
+  proof?: boolean;
   /** you were caught leaning on a witness */
   tampered?: boolean;
   outcome?: "won" | "lost" | "settled"; endedAt?: number;
 };
 /** A wrong done to you that you can still take to court. */
-export type Claim = { by: RaidBy; damages: number; at: number; what?: "ARSON" | "STOLEN CLIENT LIST" | "BURGLARY" | "FRAUD" | "HEIST" };
+export type Claim = { by: RaidBy; damages: number; at: number; what?: "ARSON" | "STOLEN CLIENT LIST" | "BURGLARY" | "FRAUD" | "HEIST" | "STOLEN IP"; proof?: boolean };
 export type Court = { open: Case | null; past: Case[]; claim: Claim | null };
 
 const CLAIMS: Record<RaidBy, readonly string[]> = {
@@ -98,7 +100,7 @@ export function winOdds(c: Case, b: Bench): number {
   const speak = c.witnesses.filter((w) => testifies(w, b.dead)).length;
   const base = c.side === "defendant" ? 0.75 - 0.15 * speak : 0.2 + 0.15 * speak;
   const prep = c.counsel && b.now ? PREP_EDGE * clamp((b.now - c.filedAt) / HEARING_MS, 0, 1) : 0;
-  return clamp(base + prep + COUNSEL[c.counsel].edge + Math.min(0.12, b.brains * 0.015) + clamp(b.suits, -100, 100) * 0.0008 - (c.tampered ? 0.2 : 0) + saidEdge(c, b.brains), 0.05, 0.95);
+  return clamp(base + prep + COUNSEL[c.counsel].edge + Math.min(0.12, b.brains * 0.015) + clamp(b.suits, -100, 100) * 0.0008 - (c.tampered ? 0.2 : 0) + (c.proof ? 0.15 : 0) + saidEdge(c, b.brains), 0.05, 0.95);
 }
 export const verdict = (c: Case, b: Bench): "won" | "lost" => (hash(`${c.id}:verdict`) < winOdds(c, b) ? "won" : "lost");
 /** Settling: they take 60% to go away; from the other side you are offered half. */

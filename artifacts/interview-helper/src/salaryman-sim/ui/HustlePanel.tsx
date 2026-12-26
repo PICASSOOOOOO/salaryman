@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { agentLevel, HUSTLE_BUSINESSES, HUSTLE_MODELS, modelById, towerAgents, type HustleAgent } from "../data/hustle";
 import { brandOf } from "../data/brands";
 import { atCost } from "../data/pablo-corp";
+import { leftWords, possessive, REGISTER_PRICE, WORTH_COPYING } from "../data/ip";
 
 /** HUSTLE on a terminal: your agents, hiring one, and the tower's own. Inline styles, so page themes never repaint it. */
 const btn: CSSProperties = { background: "#0b0d10", color: "#ffb347", border: "1px solid #ffb34788", borderRadius: 4, padding: "8px 10px", minHeight: 40, fontFamily: "inherit", fontSize: 12, cursor: "pointer" };
@@ -9,10 +10,10 @@ const on: CSSProperties = { ...btn, background: "#ffb347", color: "#0b0d10" };
 const card: CSSProperties = { border: "1px solid #ffb34744", borderRadius: 6, padding: 10, marginTop: 8 };
 const f = (n: number) => `${n < 0 ? "-" : ""}ƒ${Math.abs(Math.round(n)).toLocaleString()}`;
 
-export function HustlePanel({ agents, slots, orgs, prime, priceIndex, busy, onHire, onPause, onLetGo, onTask, onClose }: {
+export function HustlePanel({ agents, slots, orgs, prime, priceIndex, busy, onHire, onPause, onLetGo, onTask, onRegister, onSue, onCopy, onClose }: {
   agents: HustleAgent[]; slots: number; orgs: string[]; prime: boolean; priceIndex: number; busy: string | null;
   onHire: (model: string, business: string, real: boolean) => boolean;
-  onPause: (id: string) => void; onLetGo: (id: string) => void; onTask: (id: string, task: string) => void; onClose: () => void;
+  onPause: (id: string) => void; onLetGo: (id: string) => void; onTask: (id: string, task: string) => void; onRegister: (id: string) => void; onSue: (id: string) => void; onCopy: (shop: string) => void; onClose: () => void;
 }) {
   const [tab, setTab] = useState<"mine" | "hire" | "tower">(agents.length ? "mine" : "hire");
   const [model, setModel] = useState(HUSTLE_MODELS[0].id);
@@ -38,10 +39,18 @@ export function HustlePanel({ agents, slots, orgs, prime, priceIndex, busy, onHi
             <span>{`${modelById(a.model).name} · LV ${agentLevel(a.hours)}`}</span>
           </div>
           <div style={{ opacity: 0.8, marginTop: 4 }}>{`${a.paused ? "PAUSED" : i >= slots ? "NO SANDBOX ON THIS TERMINAL" : "RUNNING"} · ${f(a.earned)} MADE · ${a.hours}H`}</div>
+          {a.copied && (
+            <div data-testid="hustle-copied" style={{ marginTop: 8, padding: 8, border: "1px solid #ff6a4a88", borderRadius: 4, color: "#ff9a7a" }}>
+              {`${brandOf(a.copied.shop).name} IS SELLING A COPY · −35% · ${leftWords(a.copied.until, Date.now())}`}
+              <button type="button" style={{ ...btn, width: "100%", marginTop: 6 }} onClick={() => onSue(a.id)} data-testid="hustle-sue">SUE AT SHADOW COURT</button>
+            </div>
+          )}
+          {a.copying && <div style={{ marginTop: 6, color: "#9dff57" }}>{`SELLING ${possessive(brandOf(a.copying.shop).name)} IDEA · +30% · ${leftWords(a.copying.until, Date.now())}`}</div>}
           {a.report && <div style={{ marginTop: 6, color: a.report.ok ? "#9dff57" : "#ff8a6a", whiteSpace: "pre-wrap" }}>{`${a.report.task}\n${a.report.text}`}</div>}
           <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
             <button type="button" style={btn} onClick={() => onPause(a.id)}>{a.paused ? "RUN" : "PAUSE"}</button>
             <button type="button" style={btn} disabled={busy !== null} onClick={() => { setOpen(open === a.id ? null : a.id); setTask(""); }} data-testid="hustle-task-open">{busy === a.id ? "WORKING..." : "REAL TASK"}</button>
+            {a.registered ? <span style={{ alignSelf: "center", color: "#9dff57" }}>REGISTERED</span> : agentLevel(a.hours) >= WORTH_COPYING && <button type="button" style={btn} onClick={() => onRegister(a.id)} data-testid="hustle-register">{`REGISTER · ${f(atCost(REGISTER_PRICE))}`}</button>}
             <button type="button" style={btn} onClick={() => { if (sure === a.id) { onLetGo(a.id); setSure(null); } else setSure(a.id); }}>{sure === a.id ? "TAP AGAIN TO SHUT IT DOWN" : "SHUT DOWN"}</button>
           </div>
           {open === a.id && (prime ? (
@@ -67,12 +76,13 @@ export function HustlePanel({ agents, slots, orgs, prime, priceIndex, busy, onHi
           {agents.length >= slots ? "SANDBOXES FULL · A BETTER TERMINAL RUNS MORE" : `START IT · ${f(atCost(modelById(model).hire))}`}
         </button>
       </>)}
-      {tab === "tower" && towerAgents(Date.now(), priceIndex).map((s) => (
-        <div key={s.shop} style={{ display: "flex", gap: 8, padding: "6px 0", borderBottom: "1px solid #ffb34722" }}>
-          <span style={{ flex: 1 }}>{brandOf(s.shop).name}</span><span style={{ opacity: 0.8 }}>{`${s.model.name} LV ${s.level}`}</span>
-          <span style={{ minWidth: 80, textAlign: "right", color: s.hour < 0 ? "#ff8a6a" : "#9dff57" }}>{`${f(s.hour)}/H`}</span>
+      {tab === "tower" && <div style={{ marginTop: 10, opacity: 0.8 }}>COPY ONE FOR +30% OVER TWO DAYS. THEY MAY SUE.</div>}
+      {tab === "tower" && towerAgents(Date.now(), priceIndex).map((s) => { const mine = agents.some((a) => a.copying?.shop === s.shop); return (
+        <div key={s.shop} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", borderBottom: "1px solid #ffb34722" }}>
+          <span style={{ flex: 1, minWidth: 0 }}>{brandOf(s.shop).name}<br /><span style={{ opacity: 0.7 }}>{`${s.model.name} LV ${s.level} · `}<span style={{ color: s.hour < 0 ? "#ff8a6a" : "#9dff57" }}>{`${f(s.hour)}/H`}</span></span></span>
+          <button type="button" style={mine ? on : btn} disabled={mine} data-testid="hustle-copy" onClick={() => { if (sure === s.shop) { onCopy(s.shop); setSure(null); } else setSure(s.shop); }}>{mine ? "COPIED" : sure === s.shop ? "SURE?" : "COPY IT"}</button>
         </div>
-      ))}
+      ); })}
     </div>
   );
 }
