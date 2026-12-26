@@ -1124,6 +1124,15 @@ function buildProp(o: LobbyCanvasObject): THREE.Object3D {
     const felt = box(0.96, 0.04, 1.3, mat(0x1e6a3a, 0x07220f, 0.4)); felt.position.y = 0.72; g.add(felt);
     for (const z of [-0.62, 0.62]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 8), mat(0x050505)); p.position.set(0, 0.75, z); g.add(p); }
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0xf0e8d0)); ball.position.set(0.2, 0.79, 0.1); g.add(ball);
+  } else if (k === "chess-table") {
+    // a pedestal table with the board let into the top, a game always half played
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.08, 10), mat(0x2a1810)); foot.position.y = 0.04; g.add(foot);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.62, 8), mat(0x4a2a18)); post.position.y = 0.38; g.add(post);
+    const top = box(0.96, 0.08, 0.96, mat(0x5a2f1c)); top.position.y = 0.72; g.add(top);
+    const pale = box(0.8, 0.02, 0.8, mat(0xc9a878)); pale.position.y = 0.77; g.add(pale);
+    const dark = mat(0x6d4a30), ivory = mat(0xe8d3a4), ox = mat(0x8a2436);
+    for (let i = 0; i < 16; i++) { const x = i % 4, z = i >> 2; if ((x + z) % 2) { const q = box(0.2, 0.022, 0.2, dark); q.position.set(-0.3 + x * 0.2, 0.771, -0.3 + z * 0.2); g.add(q); } }
+    for (const [x, z, h, m] of [[-0.3, 0.3, 0.2, ivory], [-0.1, 0.3, 0.13, ivory], [0.1, 0.1, 0.13, ivory], [0.3, 0.3, 0.17, ivory], [-0.3, -0.3, 0.17, ox], [-0.1, -0.1, 0.13, ox], [0.1, -0.3, 0.2, ox], [0.3, -0.3, 0.13, ox]] as const) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.055, h, 7), m); p.position.set(x, 0.78 + h / 2, z); g.add(p); }
   } else if (k === "arcade-cabinet") {
     g.add(box(0.8, 1.8, 0.7, mat(0x1a1030)));
     const scr = box(0.6, 0.45, 0.04, mat(0x000000, NEON.cyan, 2.2)); scr.position.set(0, 1.35, 0.36); g.add(scr);

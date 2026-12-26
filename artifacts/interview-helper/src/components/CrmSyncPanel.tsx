@@ -271,7 +271,7 @@ export default function CrmSyncPanel({ orgId, customFields, onClose }: {
       <div className="mx-auto max-w-[1280px] px-4 pb-10 pt-4 sm:px-6 sm:pt-7">
         <header className="flex items-start justify-between gap-3 border-b border-black/15 pb-4">
           <div className="min-w-0">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-black/45">SALARYMAN CRM <span className="px-1.5 text-black/25">/</span> Organization workspace</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-black/45">SNAILFORCE <span className="px-1.5 text-black/25">/</span> Organization workspace</p>
             <h1 className="mt-2 text-[21px] font-semibold leading-tight tracking-[-0.04em] sm:text-[25px]">Sources &amp; conflicts</h1>
             <p className="mt-1.5 max-w-xl text-[12px] leading-[1.55] text-black/60">Imports stay leads in this organization. Review changes before either version is kept.</p>
           </div>

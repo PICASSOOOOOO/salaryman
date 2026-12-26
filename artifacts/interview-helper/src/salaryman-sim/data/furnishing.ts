@@ -72,6 +72,8 @@ export function floorFurnishing(floorId: string): SimProp[] {
     for (const dy of [-2, 2]) { out.push(p(`${id}-bench-w${dy}`, "seating", "bench-west", cx - rx - 3, cy + dy)); out.push(p(`${id}-bench-e${dy}`, "seating", "bench-east", cx + rx + 3, cy + dy)); }
   };
   court("garden-n", "gardenbed-9x5", "footprint-green", X(114), Y(47), 4, 2);
+  // a chess table between the garden benches on each side, for anyone
+  for (const dx of [-7, 7]) out.push(p(`chess-${dx}`, "table", "chess-table", X(114) + dx, Y(47), true, "chess"));
   if (floorId === "01") court("fountain", "fountain", "footprint-water", X(114), Y(172), 3, 3, true);
   else court("garden-s", "gardenbed-9x5", "footprint-green", X(114), Y(176), 4, 2);
   // green sign over the opening into the back corridor (stairs and restrooms)

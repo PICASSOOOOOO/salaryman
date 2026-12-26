@@ -5,7 +5,7 @@
 import type { SimProp } from "../engine/types";
 import { PLATE, suitesFor, unitGeom } from "./tower-floors";
 
-export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "safesm" | "safebig" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan" | "termatomic" | "deskatomic" | "termblack" | "deskblack" | "workbench" | "conveyor" | "drillpress" | "lathe" | "packer";
+export type PieceType = "wall" | "door" | "desk" | "chair" | "plant" | "sofa" | "lamp" | "cooler" | "table" | "radio" | "rug" | "rugsm" | "wallv" | "doorv" | "deskterm" | "terminal" | "atm" | "vending" | "tv" | "safe" | "safesm" | "safebig" | "locker" | "closet" | "stereo" | "bar" | "stool" | "pooltable" | "chess" | "arcade" | "payphone" | "copier" | "console" | "fax" | "termamber" | "termcyan" | "deskamber" | "deskcyan" | "termatomic" | "deskatomic" | "termblack" | "deskblack" | "workbench" | "conveyor" | "drillpress" | "lathe" | "packer";
 export type Piece = { id: string; type: PieceType; x: number; y: number; /** which way it faces: machines in a layout face into the room, and you can turn any piece (ARRANGE) */ face?: "n" | "s" | "e" | "w"; /** door plate naming the room behind a door */ plate?: string; /** privacy (user, Dec 18): the room behind this door is fogged to anyone outside it */ priv?: boolean; /** a garage door's lock key (data/parking.ts) */ gate?: string; /** whose office this door opens (user, Dec 21): the name only, set by the holder on the city server */ occName?: string };
 export type CatalogItem = { type: PieceType; label: string; priceFiat: number; kind: string; sprite: string; solid: boolean; interaction?: SimProp["interaction"]; open?: boolean; auto?: boolean };
 
@@ -45,8 +45,9 @@ const BASE_CATALOG: readonly CatalogItem[] = [
   // the fun rooms (user, Dec 18: "break rooms, game rooms, bars"): a bar counter and stools, a pool table, an arcade cabinet
   { type: "bar", label: "BAR COUNTER", priceFiat: 1400, kind: "desk", sprite: "bar-counter", solid: true },
   { type: "stool", label: "BAR STOOL", priceFiat: 180, kind: "seating", sprite: "chair-stool", solid: true },
-  { type: "pooltable", label: "POOL TABLE", priceFiat: 2600, kind: "table", sprite: "pool-table", solid: true },
-  { type: "arcade", label: "ARCADE CABINET", priceFiat: 1800, kind: "decor", sprite: "arcade-cabinet", solid: true },
+  { type: "pooltable", label: "POOL TABLE", priceFiat: 2600, kind: "table", sprite: "pool-table", solid: true, interaction: "pool" },
+  { type: "chess", label: "CHESS TABLE", priceFiat: 900, kind: "table", sprite: "chess-table", solid: true, interaction: "chess" },
+  { type: "arcade", label: "ARCADE CABINET", priceFiat: 1800, kind: "decor", sprite: "arcade-cabinet", solid: true, interaction: "arcade" },
   // substantial office furniture (user, Dec 18: "phones, paper and fax machines need furniture, same as a copy machine")
   { type: "copier", label: "COPY MACHINE", priceFiat: 3200, kind: "decor", sprite: "copier", solid: true },
   // a 1950s terminal station before microchips (user, Dec 18): a wall of tape reels, dials and lamps over a slanted desk

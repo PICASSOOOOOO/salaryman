@@ -374,7 +374,7 @@ function furnishRoom(kind: RoomKind, at: (a: number, b: number) => [number, numb
     const b = Math.max(2, Math.floor(B / 2));
     P("pooltable", mid, b); P("pooltable", mid + 1, b);
     for (let a = 1; a < A - 1; a += 2) P("arcade", a, back);
-    P("sofa", 0, 1);
+    P("sofa", 0, 1); P("chess", A - 1, 1); P("chair", A - 1, 2);
   } else if (kind === "bar") {
     // a bar: the counter along the back with stools in front, a lamp, a sofa and a low table
     for (let a = 1; a < A - 1; a++) { P("bar", a, back - 1); if (a % 2 === 1) P("stool", a, back - 2); }

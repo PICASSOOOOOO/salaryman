@@ -1271,7 +1271,7 @@ export function ChatPanel({
         <div
           id={dockMode ? "comms-panel" : undefined}
           role={dockMode ? "region" : undefined}
-          aria-label={dockMode ? "COMMS panel" : undefined}
+          aria-label={dockMode ? "STATIC panel" : undefined}
           style={{
             position: embedded ? "relative" : "fixed",
             ...(embedded
@@ -1359,14 +1359,14 @@ export function ChatPanel({
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
                   <span style={{ fontSize: isMobile ? "0.72rem" : "0.58rem", color: CRT(0.82), letterSpacing: "0.1em", fontWeight: 700 }}>
-                    {dockMode ? "COMMS" : "PABLO AI"}
+                    {dockMode ? "STATIC" : "PABLO AI"}
                   </span>
                   <span style={{ fontSize: "0.5rem", color: connected && pabloChannelId != null ? "rgba(22,101,52,0.9)" : CRT(0.42), letterSpacing: "0.08em" }}>
                     {connected && pabloChannelId != null ? "ONLINE" : "SYNCING"}
                   </span>
                 </div>
                 <span style={{ display: "block", marginTop: 2, fontSize: "0.48rem", color: CRT(0.42), letterSpacing: "0.08em" }}>
-                  {connected ? (dockMode ? "LIVE MESSAGES" : "LIVE COMMS") : commsReady ? "COMMS READY · SYNCING" : "COMMS OFFLINE"}
+                  {connected ? (dockMode ? "LIVE MESSAGES" : "LIVE") : commsReady ? "STATIC READY · SYNCING" : "STATIC OFFLINE"}
                 </span>
               </div>
               <div
@@ -1690,7 +1690,7 @@ export function ChatPanel({
       {!embedded && !(dockMode && open) && <button
         onClick={() => setOpen(o => !o)}
         data-testid="button-comms-toggle"
-        aria-label={open ? "Close COMMS panel" : "Open COMMS panel"}
+        aria-label={open ? "Close STATIC panel" : "Open STATIC panel"}
         aria-expanded={open}
         aria-controls="comms-panel"
         style={{
@@ -1730,12 +1730,12 @@ export function ChatPanel({
           touchAction: "manipulation",
           WebkitTapHighlightColor: "transparent",
         }}
-        title={dockMode ? "Open COMMS" : "Chat"}
+        title={dockMode ? "Open STATIC" : "Chat"}
       >
         {open
           ? <ChevronDown size={isMobile ? 28 : 18} />
           : <MessageSquare size={isMobile ? 28 : 18} />}
-        {dockMode && !isMobile && <span style={{ fontSize: "0.58rem", fontWeight: 700, letterSpacing: "0.12em" }}>COMMS</span>}
+        {dockMode && !isMobile && <span style={{ fontSize: "0.58rem", fontWeight: 700, letterSpacing: "0.12em" }}>STATIC</span>}
         {!open && totalUnread > 0 && (
           <span
             style={{

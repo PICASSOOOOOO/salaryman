@@ -71,7 +71,7 @@ export const HISTORIC_MODULES: HistoricModule[] = [
   {
     id: 'business',
     path: '/business',
-    label: 'BUSINESS',
+    label: 'JIRASSIC',
     codename: 'OPS-CORE',
     icon: Briefcase,
     defaultPath: '/business',

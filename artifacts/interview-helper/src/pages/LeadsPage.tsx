@@ -703,7 +703,7 @@ export default function LeadsPage() {
           <div className="flex min-w-0 items-center gap-3">
             <div className="grid h-9 w-9 shrink-0 place-items-center border border-black bg-black text-[#f7f4ee]"><Users size={16} /></div>
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-black/45">CRM / external relationships</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-black/45">SNAILFORCE / external relationships</p>
               <h1 className="truncate font-display text-xl font-bold tracking-[-0.02em]">Leads</h1>
             </div>
             <span className="hidden border border-black/20 bg-white px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.13em] sm:inline-flex">{admin ? "Manager" : "Member"}</span>

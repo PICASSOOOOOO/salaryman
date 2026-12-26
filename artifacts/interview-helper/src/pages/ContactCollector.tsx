@@ -635,7 +635,7 @@ export default function ContactCollector() {
               <div className="w-9 h-9 rounded-xl bg-violet-500/20 border border-violet-500/30 flex items-center justify-center">
                 <Users className="w-5 h-5 text-violet-400" />
               </div>
-              <h2 className="text-xl font-bold text-foreground">{boomerMode ? 'CRM' : 'Contact Collector'}</h2>
+              <h2 className="text-xl font-bold text-foreground">{boomerMode ? 'SNAILFORCE' : 'Contact Collector'}</h2>
             </div>
             <p className="text-sm text-muted-foreground ml-12">
               {boomerMode ? 'Manage contacts, deals, and your sales pipeline.' : 'Build your contact database. Track deals and interactions.'}

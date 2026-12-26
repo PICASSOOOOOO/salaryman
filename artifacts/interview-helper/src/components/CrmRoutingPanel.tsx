@@ -56,7 +56,7 @@ interface Props {
 const CHANNELS: { value: Channel; label: string; icon: typeof MessageSquare }[] = [
   { value: "sms", label: "SMS", icon: MessageSquare },
   { value: "call", label: "CALL", icon: Phone },
-  { value: "comms", label: "COMMS", icon: Radio },
+  { value: "comms", label: "STATIC", icon: Radio },
 ];
 
 function memberName(member: CommsMember) {
@@ -257,14 +257,14 @@ export default function CrmRoutingPanel({ leadId, leadName, leadPhone, assignedU
 
       <div className="grid grid-cols-2 gap-2">
         <label className="text-[10px] uppercase text-muted-foreground">
-          COMMS DESTINATION
+          STATIC DESTINATION
           <select value={route.commsTarget} onChange={(event) => setRoute({ ...route, commsTarget: event.target.value as CommsTarget })} disabled={!canEdit} className="mt-1 w-full bg-background border border-border px-2 py-1.5 text-xs">
             <option value="company">COMPANY CHANNEL</option>
             <option value="assigned">ASSIGNED SALESPERSON</option>
           </select>
         </label>
         <label className="text-[10px] uppercase text-muted-foreground">
-          COMMS RECIPIENT
+          STATIC RECIPIENT
           <select value={route.commsUserId ?? assignedUserId ?? ""} onChange={(event) => setRoute({ ...route, commsUserId: event.target.value || null })} disabled={!canEdit || route.commsTarget !== "assigned"} className="mt-1 w-full bg-background border border-border px-2 py-1.5 text-xs">
             <option value="">{assignedMember ? `ASSIGNED · ${memberName(assignedMember)}` : "SELECT MEMBER"}</option>
             {members.map((member) => <option key={member.userId} value={member.userId}>{memberName(member)}</option>)}
@@ -287,7 +287,7 @@ export default function CrmRoutingPanel({ leadId, leadName, leadPhone, assignedU
       <div className="border-t border-border/60 pt-2">
         <div className="flex items-center justify-between gap-2 mb-1">
           <span className="text-[10px] uppercase text-muted-foreground">ROUTE THIS LEAD</span>
-          <span className="text-[10px] text-muted-foreground/70 truncate">{leadPhone || "NO PHONE · COMMS ONLY"} · {leadName}</span>
+          <span className="text-[10px] text-muted-foreground/70 truncate">{leadPhone || "NO PHONE · STATIC ONLY"} · {leadName}</span>
         </div>
         <div className="flex gap-2">
           <input

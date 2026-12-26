@@ -20,6 +20,7 @@ const PROPS: Array<[RegExp, Glyph]> = [
   [/^(desk-terminal|terminal|console)/, G("▣", "#7dff9b", "rgba(80,255,140,0.18)")],
   [/^desk/, G("π", "#c99a62")],
   [/^(chair|stool|seating|bench|sofa|couch)/, G("h", "#9a7b58")],
+  [/^chess/, G("♞", "#e8d3a4")],
   [/^(goodstable|table|pool)/, G("Ŧ", "#b08a60")],
   [/^bed/, G("≡", "#8fa3c8")],
   [/^(atm|cash)/, G("$", "#ffd166", "rgba(255,210,110,0.16)")],

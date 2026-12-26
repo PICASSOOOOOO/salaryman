@@ -87,7 +87,7 @@ describe("ProfessionalHome header", () => {
       '[data-testid="start-work-menu-trigger"]',
     ) as HTMLButtonElement;
     expect(startWorkButton).not.toBeNull();
-    expect(startWorkButton.textContent).toContain("START WORK");
+    expect(startWorkButton.textContent).toContain("THE OFFICE");
     expect(container.querySelector(".home-login-link")).toBeNull();
 
     act(() => startWorkButton.click());

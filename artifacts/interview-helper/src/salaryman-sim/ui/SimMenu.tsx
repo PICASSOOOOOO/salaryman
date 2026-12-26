@@ -229,7 +229,7 @@ export function SimMenu({ status, settings, onChange, onResume, onMap, onSuite, 
               <button type="button" data-testid="button-menu-wardrobe" className={btn} style={dark} onClick={() => setView("wardrobe")}>{Icon.tag}<span>WARDROBE</span></button>
               <button type="button" data-testid="button-menu-places" className={btn} style={dark} onClick={() => setView("places")}>{Icon.tag}<span>ADDRESS BOOK</span></button>
               {report && <button type="button" data-testid="button-menu-report" className={btn} style={dark} onClick={() => setView("report")}>{Icon.org}<span>MONEY REPORT</span></button>}
-              {onContact && <button type="button" data-testid="button-menu-contact" className={btn} style={dark} onClick={onContact}>{Icon.org}<span>COMMS{contactNote ? ` · ${contactNote}` : ""}</span></button>}
+              {onContact && <button type="button" data-testid="button-menu-contact" className={btn} style={dark} onClick={onContact}>{Icon.org}<span>STATIC{contactNote ? ` · ${contactNote}` : ""}</span></button>}
               {onOffice && <button type="button" data-testid="button-menu-office" className={btn} style={dark} onClick={onOffice}>{Icon.org}<span>MY OFFICE</span></button>}
               {onCompany && <button type="button" data-testid="button-menu-company" className={btn} style={dark} onClick={onCompany}>{Icon.org}<span>COMPANY</span></button>}
               {onMarket && <button type="button" data-testid="button-menu-market" className={btn} style={dark} onClick={onMarket}>{Icon.org}<span>SECONDHAND{marketNote ? ` · ${marketNote}` : ""}</span></button>}

@@ -292,13 +292,13 @@ export default function Pricing() {
             {[
               "PABLO — UNLIMITED",
               "PRESENTATION BUILDER",
-              "CRM & CONTACTS",
+              "SNAILFORCE (CRM) & CONTACTS",
               "WORKSPACE & PROJECTS",
               "CONTENT STUDIO & CALENDAR",
               "DOCUMENTS & INVOICES",
               "SALARYMAN MMO ACCESS",
               "INTERVIEW PREP TOOLS",
-              "INTERNAL COMMS + MESHTASTIC BRIDGE",
+              "STATIC MESSAGES + MESHTASTIC BRIDGE",
             ].map((perk) => (
               <div key={perk} className="flex items-center gap-2">
                 <Check className="w-3 h-3 text-sky-400/50 shrink-0" />

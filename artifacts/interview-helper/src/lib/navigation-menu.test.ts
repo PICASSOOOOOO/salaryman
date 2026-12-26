@@ -21,21 +21,20 @@ const allEntries = flatten([
 ]);
 
 describe("consolidated workspace navigation", () => {
-  it("keeps the shared Office shortcut and SALARYMAN OS destination", () => {
+  it("keeps the shared Office shortcut and the SALARYMAN sim destination", () => {
     expect(WORKSPACE_MENU_OFFICE).toMatchObject({ path: "/workspace", label: "THE OFFICE" });
-    expect(WORKSPACE_MENU_OS).toMatchObject({ path: "/desktop", label: "SALARYMAN OS" });
+    expect(WORKSPACE_MENU_OS).toMatchObject({ path: "/salaryman", label: "SALARYMAN" });
   });
 
   it("uses the product's simplified main feature groups", () => {
     expect(WORKSPACE_MENU_SECTIONS.map(({ id }) => id)).toEqual([
       "pablo",
       "call-home",
+      "classifieds",
       "creative",
       "office",
-      "settings",
       "business",
       "marketing",
-      "pledge-store",
     ]);
     expect(sectionsById.get("pablo")?.entries.map(({ path, label }) => [path, label])).toEqual([
       ["/pablo", "PABLO AI"],
@@ -43,7 +42,7 @@ describe("consolidated workspace navigation", () => {
     ]);
     expect(sectionsById.get("call-home")?.entries.map(({ path, label }) => [path, label])).toEqual([
       ["/phone", "CALLL HOME"],
-      ["/business/crm", "CRM"],
+      ["/business/crm", "SNAILFORCE"],
     ]);
     expect(sectionsById.get("creative")?.entries.map(({ path, label }) => [path, label])).toEqual([
       ["/creative/video", "PISE"],
@@ -56,7 +55,7 @@ describe("consolidated workspace navigation", () => {
   it("puts Organization under Office and keeps settings out of the START WORK menu (they live in the header)", () => {
     expect(sectionsById.get("office")?.entries.map(({ path, label }) => [path, label])).toEqual([
       ["/organizations", "ORGANIZATION"],
-      ["/comms", "COMMS"],
+      ["/comms", "STATIC"],
     ]);
     expect(sectionsById.get("settings")).toBeUndefined();
     expect(allEntries.map((entry) => entry.path)).not.toContain("/platform");

@@ -29,7 +29,7 @@ const MOBILE_LINK_KEY = "salaryman_mobile_link";
 
 const remoteRoutes = [
   { path: "/desktop", name: "Desktop", detail: "the office client" },
-  { path: "/business", name: "Business", detail: "the operating desk" },
+  { path: "/business", name: "JIRASSIC", detail: "run the business" },
   { path: "/phone", name: "Phone", detail: "calls and SMS" },
   { path: "/settings", name: "Settings", detail: "account controls" },
 ];

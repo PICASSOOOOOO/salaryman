@@ -54,7 +54,7 @@ const PROVIDER_ICON: Record<string, React.ComponentType<{ className?: string; st
 const TOOLS: Array<{ label: string; desc: string; path: string; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }> }> = [
   { label: "SOCIAL COMPOSER", desc: "Draft and publish to connected accounts", path: "/marketing/social", icon: Megaphone },
   { label: "CAMPAIGNS", desc: "Email & SMS blasts to your leads", path: "/marketing/campaigns", icon: MessageSquare },
-  { label: "LEADS / CRM", desc: "Your contact pipeline", path: "/marketing/leads", icon: Link2 },
+  { label: "LEADS", desc: "Your contact pipeline", path: "/marketing/leads", icon: Link2 },
   { label: "SEO INTEL", desc: "Rank & keyword tooling", path: "/marketing/seo", icon: ArrowRight },
   { label: "BILLBOARDS", desc: "In-world out-of-home ads", path: "/profile/admin/billboards", icon: ExternalLink },
 ];
@@ -156,7 +156,7 @@ export default function MarketingCommandCenter() {
           <div style={{ width: 56, height: 56, margin: "0 auto 16px", borderRadius: 8, background: "#f3f1eb", border: "1px solid rgba(0,0,0,0.14)", display: "grid", placeItems: "center" }}>
             <Lock className="w-7 h-7" style={{ color: "#111111" }} />
           </div>
-           <h1 style={{ fontSize: 22, fontWeight: 700, color: "#111111", marginBottom: 8, letterSpacing: 1 }}>MARKETING</h1>
+           <h1 style={{ fontSize: 22, fontWeight: 700, color: "#111111", marginBottom: 8, letterSpacing: 1 }}>SPAM SPOT</h1>
             <p style={{ fontSize: 13, color: "rgba(0,0,0,0.65)", marginBottom: 20, lineHeight: 1.6 }}>
               Connect a supported social account to publish real posts. Incomplete channels stay visible as COMING SOON.
           </p>

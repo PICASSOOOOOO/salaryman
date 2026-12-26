@@ -51,7 +51,7 @@ const ALIASES: Record<string, string[]> = {
   "/phone/sms": ["phone messages", "sms"],
   "/my-office": ["my office", "office dashboard", "workspace", "my workspace"],
   "/office": ["the office", "office", "surveillance", "cctv", "watch office", "floor"],
-  "/comms": ["comms", "messages", "chat", "dm", "colleagues", "inbox"],
+  "/comms": ["static", "comms", "messages", "chat", "dm", "colleagues", "inbox"],
   "/upgrade": ["upgrade", "plans", "pricing", "subscribe", "buy", "pablo prime", "calll home plan"],
   "/armory": ["gear store", "armory", "buy gear", "weapons", "equipment", "shop gear"],
   "/armory/inventory": ["my inventory", "my gear", "owned gear", "loadout"],
@@ -70,7 +70,7 @@ const ALIASES: Record<string, string[]> = {
   "/business/marketplace": ["business marketplace", "buy a business", "sell business"],
   "/marketplace": ["marketplace", "cross-city exchange", "buy items", "sell items", "properties", "vehicles"],
   "/business/autopilot": ["pablo prime", "automation workspace", "pablo automation", "autopilot", "automated workflows"],
-  "/business/crm": ["crm", "lead management", "customer management", "contacts", "clients", "partners", "customers"],
+  "/business/crm": ["snailforce", "crm", "lead management", "customer management", "contacts", "clients", "partners", "customers"],
   "/business/contacts": ["contacts", "address book", "people"],
   "/classifieds": ["classifieds", "find work", "find a job", "post a job", "hire someone", "freelancers", "gigs", "job board"],
   "/business/services": ["services board", "gigs", "bounties", "debt bounty", "vehicle rental", "escort", "player services"],
@@ -85,7 +85,7 @@ const ALIASES: Record<string, string[]> = {
   "/intel/dashboard": ["dashboard", "command deck", "overview"],
   "/intel/reports": ["reports", "reporting", "analytics", "mrr"],
   "/intel/goals": ["goals", "objectives", "targets"],
-  "/marketing": ["marketing", "marketing command center"],
+  "/marketing": ["spam spot", "marketing", "marketing command center"],
   "/marketing/campaigns": ["campaigns", "email campaigns"],
   "/marketing/social": ["social", "social media", "post", "twitter", "bluesky"],
   "/marketing/seo": ["seo", "search engine optimization", "rankings"],
@@ -123,7 +123,7 @@ const ALIASES: Record<string, string[]> = {
 };
 
 const GROUP_OVERRIDES: Record<string, string> = {
-  "/creative/brand": "Marketing",
+  "/creative/brand": "SPAM SPOT",
 };
 
 // Curated standalone pages that aren't module subs but are real navigable

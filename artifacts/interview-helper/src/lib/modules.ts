@@ -81,8 +81,8 @@ export const MODULES: Module[] = [
   {
     id: 'crm',
     path: '/business/crm',
-    label: 'CRM',
-    codename: 'CRM',
+    label: 'SNAILFORCE',
+    codename: 'SNAILFORCE',
     icon: Users,
     defaultPath: '/business/crm',
     subs: [
@@ -108,7 +108,7 @@ export const MODULES: Module[] = [
   {
     id: 'business',
     path: '/business',
-    label: 'BUSINESS',
+    label: 'JIRASSIC',
     codename: 'OPS-CORE',
     icon: Briefcase,
     defaultPath: '/business',
@@ -174,7 +174,7 @@ export const MODULES: Module[] = [
   {
     id: 'marketing',
     path: '/marketing',
-    label: 'MARKETING',
+    label: 'SPAM SPOT',
     codename: 'SIGNAL CORPS',
     icon: Megaphone,
     defaultPath: '/marketing/campaigns',

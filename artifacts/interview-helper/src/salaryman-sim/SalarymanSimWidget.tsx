@@ -212,6 +212,8 @@ import { TerminalScreen } from "./ui/TerminalScreen";
 import { DELIVERY_FEE } from "./data/net-sites";
 import { onSale } from "./data/releases";
 import { ArcadeGame } from "./ui/ArcadeGame";
+import { PoolGame } from "./ui/PoolGame";
+import { ChessGame } from "./ui/ChessGame";
 import { dial, heard, loadOfficeMusic, saveOfficeMusic, settleRadio, type SoundSet } from "./data/office-radio";
 import { builtRooms, privateRooms, roomBehind, roomIndex, type Rect } from "./data/privacy";
 import { BUST_FINE, DEALER_LINES, DEALER_MIN_YAKUZA, dealerAt, dealerOut, dose, drugByName, hooked, inWithdrawal, loadHabit, saveHabit } from "./data/drugs";
@@ -373,7 +375,7 @@ const FIXTURE_LABELS: Record<string, string> = { atm: "BANCO OMBRA", vending: "V
 // everything else you can use gets a marker when you walk up (user, Dec 17: "the player should know it's playable")
 /** A crew job done: the tower hears you are fixing the place up (one deed a day). */
 const crewDeed = () => addDeed({ id: `crew-${dayOf(Date.now())}`, kind: "crew", at: Date.now(), seen: true });
-const USABLE_LABELS: Record<string, string> = { safe: "SAFE", vault: "SAFE DEPOSIT BOXES", sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL", airfix: "AIR FILTER", fusefix: "FUSE BOX", riser: "RISER PANEL" };
+const USABLE_LABELS: Record<string, string> = { safe: "SAFE", vault: "SAFE DEPOSIT BOXES", sleep: "BED", stairs: "STAIRS", radio: "RADIO", jobs: "CLASSIFIEDS", directory: "DIRECTORY", cooler: "WATER", toilet: "STALL", medicine: "COUNTER", iv: "IV DRIP", trash: "BIN", repair: "DEAD LAMP", plumb: "LEAKING PIPE", paint: "TAGGED WALL", haul: "CRATE", liftfix: "ELEVATOR PANEL", airfix: "AIR FILTER", fusefix: "FUSE BOX", riser: "RISER PANEL", pool: "POOL TABLE", chess: "CHESS TABLE", arcade: "ARCADE" };
 
 /** A label shows only when the player walks up to the thing it names. */
 /** The player's own suite (set every render), so its sign reads their name instead of VACANT. */
@@ -1442,6 +1444,7 @@ function SalarymanSimWorld() {
   }, []);
   useEffect(() => { void refreshPayouts(); const t = window.setInterval(() => void refreshPayouts(), 300_000); return () => window.clearInterval(t); }, [refreshPayouts]);
   const [arcadeOn, setArcadeOn] = useState(false);
+  const [tableGame, setTableGame] = useState<"pool" | "chess" | null>(null);
   // the office safe (data/safe.ts): one per suite, off your person and out of the bank's reach
   const [safes, setSafes] = useState<Safes>(() => loadSafes());
   const safesRef = useRef(safes);
@@ -2580,9 +2583,12 @@ function SalarymanSimWorld() {
             } else if (target?.interaction === "safe") {
               const ls = leaseRef.current, sr = ls ? suiteRect(ls.slotId) : null;
               if (ls && sr && slotById(ls.slotId)?.floorId === plateNo(current) && insideRect(sr, target.x, target.y)) { sfx.click(); setSafeOpen(true); } else { sfx.deny(); flash("SOMEONE ELSE'S SAFE · LOCKED"); }
+            } else if (target?.interaction === "pool" || target?.interaction === "chess") {
+              sfx.click(); setTableGame(target.interaction);
             } else if (target?.interaction === "arcade") {
-              // the one floor model you can use (user, Dec 18): a coin, one game
-              if (spendRef.current?.(atCost(ARCADE_PLAY_FIAT))) { sfx.coin(); setArcadeOn(true); } else { sfx.deny(); flash("NO COIN"); }
+              // the one floor model you can use (user, Dec 18): a coin, one game; a cabinet in an office plays free
+              if (!target.id.startsWith("floormodel-")) { sfx.coin(); setArcadeOn(true); }
+              else if (spendRef.current?.(atCost(ARCADE_PLAY_FIAT))) { sfx.coin(); setArcadeOn(true); } else { sfx.deny(); flash("NO COIN"); }
             } else if (target?.interaction === "terminal") {
               const m = modelBySprite(target.sprite);
               if (m) { sfx.click(); ambience.oneShot("typing", 0.6); setTerm(m); }
@@ -4364,7 +4370,7 @@ function SalarymanSimWorld() {
       if (!b || billsRef.current.some((x) => x.id === b.id)) return;
       const desk = hiresRef.current.find((h) => h.role === "RECEPTIONIST" && h.slotId === l.slotId && hireOnShift(h, d0.getHours()) && !inTraining(h, now));
       billsSet([{ ...b, flagged: deskFlags(b, desk ? levelOf(desk, now) : null) }, ...billsRef.current].slice(0, 12));
-      sfx.click(); flash(`A BILL IS ON YOUR FRONT DESK · ${b.from} · TERMINAL LINK › COMMS`);
+      sfx.click(); flash(`A BILL IS ON YOUR FRONT DESK · ${b.from} · TERMINAL LINK › STATIC`);
     }, 7000);
     return () => window.clearInterval(t);
   }, [spend, billsSet, flash]);
@@ -6684,7 +6690,7 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
   const grudgeSeenRef = useRef(new Map<string, number>());
   const detainRef = useRef<string | null>(null);
   const [arrangeOpen, setArrangeOpen] = useState(false);
-  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || courtOpen || contactOpen || !!battle || !!lift || safeOpen || boxOpen || arrangeOpen || !!hearing || questsOpen || !!questCode || !!questEnd;
+  const uiBlocking = !!panel || suitcaseOpen || menuOpen || suiteOpen || officeOpen || hustleOpen || courtOpen || contactOpen || !!battle || !!lift || safeOpen || boxOpen || arrangeOpen || !!hearing || questsOpen || !!questCode || !!questEnd || arcadeOn || !!tableGame;
   // ARRANGE (data/arrange.ts): what changed on the plan changes in the room at once
   const [arrangements, setArrangements] = useState<Arrangement[]>(() => loadArrangements());
   useEffect(() => { saveArrangements(arrangements); }, [arrangements]);
@@ -7743,6 +7749,8 @@ e.keys = [...w.props.values()].flatMap((p) => (p.interaction === "door" && insid
       {safeOpen && lease && <SafePanel big={bestSafe(built)?.type ? SAFE_SIZES[bestSafe(built)!.type].label : "SAFE"} cap={safeCap(built)} slotId={lease.slotId} held={safes[lease.slotId] ?? 0} cash={cashFiat} onClose={() => setSafeOpen(false)}
         onStore={(n) => { const held = safesRef.current[lease.slotId] ?? 0, v = canStore(n, moneyRef.current.cash, held, safeCap(builtRef.current)); if (v <= 0) { sfx.deny(); return; } setCashFiat((c) => c - v); safeSet(lease.slotId, held + v); sfx.coin(); }}
         onTake={(n) => { const held = safesRef.current[lease.slotId] ?? 0, v = canTake(n, held); if (v <= 0) { sfx.deny(); return; } safeSet(lease.slotId, held - v); setCashFiat((c) => c + v); sfx.coin(); }} />}
+      {tableGame === "pool" && <PoolGame onClose={() => setTableGame(null)} onDone={(won) => { const xp = won ? 20 : 5; setXp((x) => x + xp); flash(`${won ? "YOU TOOK THE TABLE" : "GOOD GAME"} · +${xp} XP`); }} />}
+      {tableGame === "chess" && <ChessGame onClose={() => setTableGame(null)} onDone={(won, draw) => { const xp = won ? 40 : draw ? 15 : 5; setXp((x) => x + xp); flash(`${won ? "CHECKMATE" : "GOOD GAME"} · +${xp} XP`); }} />}
       {arcadeOn && <ArcadeGame onClose={() => setArcadeOn(false)} onScore={(sc) => { const xp = Math.min(30, Math.round(sc / 10)); if (xp > 0) { setXp((x) => x + xp); flash(`COIN RUSH · ${sc} · +${xp} XP`); } }} />}
       {term && <TerminalScreen model={term}
         info={{ cash: cashFiat, bank: bankFiat, debt: debtFiat, hearts: `${Math.floor(stamina / 4)} / ${Math.floor(capacityQuarters(lvl.level) / 4)}`, time: clock, floor: floorId ?? "", org: employment?.orgName ?? null, job: employment?.title ?? null, level: lvl.level, credit: creditScore, btcFiat: macro(Date.now()).btcFiat, priceIndex: macro(Date.now()).priceIndex }}

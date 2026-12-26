@@ -6204,5 +6204,13 @@
       "Post-quantum plan: signing key set and proven",
       "Post-quantum signing check: the release key signs and verifies on GitHub"
     ]
+  },
+  {
+    "version": "v78.5",
+    "date": "2026-12-26",
+    "commitHash": "885c046f7560f16084bff8b1ec446441a6fecb3c",
+    "changes": [
+      "Performance and stability improvements"
+    ]
   }
 ]

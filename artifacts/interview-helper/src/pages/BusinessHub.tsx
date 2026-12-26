@@ -89,9 +89,9 @@ const QUICK_ACCESS = [
     ? { path: CLASSIFIEDS_PATH, label: 'CLASSIFIEDS', icon: Briefcase }
     : { path: '/business/jobs', label: 'JOBS', icon: Briefcase },
   { path: '/business/accounting', label: 'FINANCE', icon: Landmark },
-  { path: '/business/crm', label: 'CRM', icon: LayoutDashboard },
+  { path: '/business/crm', label: 'SNAILFORCE', icon: LayoutDashboard },
   { path: '/phone', label: 'CALLL HOME', icon: PhoneCall },
-  { path: '/comms', label: 'COMMS', icon: MessageSquare },
+  { path: '/comms', label: 'STATIC', icon: MessageSquare },
 ];
 
 const SECTIONS = [
@@ -119,7 +119,7 @@ const SECTIONS = [
   {
     title: 'SALES & REVENUE',
     items: [
-      { path: '/business/crm', label: 'CRM', boomer: 'CRM', icon: LayoutDashboard },
+      { path: '/business/crm', label: 'SNAILFORCE', boomer: 'SNAILFORCE', icon: LayoutDashboard },
       { path: '/business/deals', label: 'DEALS', boomer: 'DEALS', icon: TrendingUp },
       { path: '/business/invoices', label: 'INVOICES', boomer: 'INVOICES', icon: FileText },
       { path: '/business/estimates', label: 'ESTIMATES', boomer: 'ESTIMATES & QUOTES', icon: FileText },

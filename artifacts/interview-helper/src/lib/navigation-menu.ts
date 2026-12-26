@@ -161,7 +161,7 @@ export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMen
     priority: 180,
     entries: [
       appEntry("phone", { label: "CALLL HOME", hint: "CALLING & DIALER" }),
-      appEntry("crm", { label: "CRM", hint: "CALLL HOME · CONTACTS" }),
+      appEntry("crm", { label: "SNAILFORCE", hint: "CUSTOMERS" }),
     ],
   },
   ...(isTestBuild() ? [{
@@ -172,7 +172,7 @@ export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMen
   }] : []),
   {
     id: "business",
-    label: "BUSINESS",
+    label: "JIRASSIC",
     priority: 0,
     entries: [appEntry("business", { hint: "OPERATIONS" })],
   },
@@ -193,12 +193,12 @@ export const WORKSPACE_MENU_SECTIONS: WorkspaceMenuSection[] = orderWorkspaceMen
     priority: 0,
     entries: [
       appEntry("org", { label: "ORGANIZATION", hint: "OFFICE" }),
-      appEntry("comms", { label: "COMMS", hint: "OFFICE · MESSAGING" }),
+      appEntry("comms", { label: "STATIC", hint: "MESSAGES" }),
     ],
   },
   {
     id: "marketing",
-    label: "MARKETING",
+    label: "SPAM SPOT",
     priority: 0,
     entries: [appEntry("marketing", { path: "/marketing/command", hint: "CAMPAIGNS & SOCIAL" })],
   },

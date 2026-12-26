@@ -164,7 +164,7 @@ function CyberDeck() {
           <div>
             <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-black/55"><ShieldCheck className="h-4 w-4" /> Browser-only tools</p>
             <h1 className="text-3xl font-bold tracking-tight">Cyber Deck</h1>
-            <p className="mt-1 max-w-2xl text-sm text-black/60">Inspect selected evidence files locally. Meshtastic messaging is now in COMMS.</p>
+            <p className="mt-1 max-w-2xl text-sm text-black/60">Inspect selected evidence files locally. Meshtastic messaging is now in STATIC.</p>
           </div>
         </header>
 
@@ -202,11 +202,11 @@ function CyberDeck() {
 
           <section className="flex flex-col justify-between border border-black/20 bg-white p-4 sm:p-5" aria-labelledby="mesh-title">
             <div>
-              <div className="mb-4 flex items-center gap-2"><h2 id="mesh-title" className="text-base font-bold">Meshtastic moved to COMMS</h2></div>
-              <p className="mb-4 text-sm text-black/60">Radio connection and messages are now handled in the free COMMS bridge, shared with CALLL HOME. Radio actions remain user-initiated and local to your device.</p>
+              <div className="mb-4 flex items-center gap-2"><h2 id="mesh-title" className="text-base font-bold">Meshtastic moved to STATIC</h2></div>
+              <p className="mb-4 text-sm text-black/60">Radio connection and messages are now handled in the free STATIC bridge, shared with CALLL HOME. Radio actions remain user-initiated and local to your device.</p>
             </div>
             <a href={`${import.meta.env.BASE_URL}comms?section=mesh`} className="flex min-h-11 items-center justify-center border border-black bg-black px-4 py-2 text-sm font-bold text-white hover:bg-black/80">
-              Open COMMS mesh bridge
+              Open STATIC mesh bridge
             </a>
           </section>
         </div>

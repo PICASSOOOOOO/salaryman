@@ -42,7 +42,7 @@ export function ContactPanel(props: {
     <div data-testid="panel-comms" className="absolute inset-x-2 top-14 z-50 mx-auto max-w-md overflow-y-auto rounded-xl p-4 font-mono text-[#ffb347]" style={{ background: "#050403", border: "1px solid #6b4f24", maxHeight: "calc(100dvh - 140px)" }}>
       <div className="flex items-start justify-between">
         <div>
-          <div className="text-[15px] tracking-[0.35em]">COMMS</div>
+          <div className="text-[15px] tracking-[0.35em]">STATIC</div>
           <div className="text-[10px] tracking-[0.25em] text-[#7d6a4a]">{unread ? `${unread} WAITING ON YOU` : "NOBODY WAITING"}</div>
         </div>
         <button type="button" data-testid="button-comms-close" onClick={props.onClose} className="rounded-lg px-3 py-1.5 text-[11px]" style={dark}>✕</button>

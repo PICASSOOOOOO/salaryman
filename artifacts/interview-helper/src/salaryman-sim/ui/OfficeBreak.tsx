@@ -29,7 +29,7 @@ export function OfficeBreak({ until, total, onDone, onMonitor, onDesk, onComms }
       <div className="grid grid-cols-3 gap-2">
         <button data-testid="button-break-monitor" className={btn} style={{ background: "#000", borderColor: amber, color: amber }} onClick={onMonitor}>MONITOR</button>
         <button data-testid="button-break-desk" className={btn} style={{ background: "#000", borderColor: amber, color: amber }} onClick={onDesk}>FRONT DESK</button>
-        <button data-testid="button-break-comms" className={btn} style={{ background: "#000", borderColor: amber, color: amber }} onClick={onComms}>COMMS</button>
+        <button data-testid="button-break-comms" className={btn} style={{ background: "#000", borderColor: amber, color: amber }} onClick={onComms}>STATIC</button>
       </div>
     </div>
   );

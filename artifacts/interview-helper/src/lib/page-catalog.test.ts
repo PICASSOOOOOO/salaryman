@@ -14,7 +14,7 @@ describe("Pablo navigation catalog", () => {
     expect(catalog.get("/workspace")).toMatchObject({ label: "The Office", group: "The Office" });
     expect(searchCatalog("notepad").some((page) => page.path === "/workspace/notepad")).toBe(true);
     expect(searchCatalog("calculator").some((page) => page.path === "/workspace/calculator")).toBe(true);
-    expect(catalog.get("/creative/brand")?.group).toBe("Marketing");
+    expect(catalog.get("/creative/brand")?.group).toBe("SPAM SPOT");
     expect(catalog.get("/creative/media")?.label).toBe("Data vault");
     expect(searchCatalog("knowledge vault").some((page) => page.path === "/creative/media?tab=knowledge")).toBe(true);
     expect(catalog.has("/console/vault")).toBe(false);

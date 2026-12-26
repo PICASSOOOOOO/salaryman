@@ -12,7 +12,7 @@ export function boomerLabel(plainLabel: string, legacyLabel?: string): string {
 
 const MODULE_LABELS: Record<string, string> = {
   console: "TOOLS",
-  business: "BUSINESS",
+  business: "JIRASSIC",
   creative: "CREATIVE",
   intel: "REPORTS",
   phone: "CALLL HOME",
@@ -25,15 +25,15 @@ export function getBoomerModuleLabel(moduleId: string, fallback: string): string
 const APP_LABELS: Record<string, string> = {
   pablo: "PABLO AI",
   phone: "CALLL HOME",
-  comms: "COMMS",
+  comms: "STATIC",
   office: "SALARYMAN OS",
   bots: "PABLO PRIME",
   org: "ORGANIZATION",
-  business: "BUSINESS",
+  business: "JIRASSIC",
   contacts: "CONTACTS",
   leads: "LEADS",
   creative: "CREATIVE",
-  marketing: "MARKETING",
+  marketing: "SPAM SPOT",
   settings: "SETTINGS",
   profile: "PROFILE",
   admin: "ADMIN",

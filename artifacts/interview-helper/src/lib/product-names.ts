@@ -32,7 +32,7 @@ export const PABLO_PRODUCTS = {
   CONTACTS: {
     name: "RECALL-6 FACIAL REGISTRY",
     short: "RECALL-6",
-    boomerName: "CRM",
+    boomerName: "SNAILFORCE",
     boomerShort: "Contacts",
     desc: "Identity database implant. Logs every contact, meeting, and interaction for instant recall.",
   },

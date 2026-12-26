@@ -11,7 +11,7 @@ import type { PieceType } from "./build";
 export type TermApp = "status" | "money" | "case" | "body" | "skills" | "standing" | "deals" | "map" | "jobs" | "messages" | "calendar" | "pablo" | "prime" | "market" | "net" | "office" | "comms" | "leave" | "hustle" | "quests" | "court";
 export const APP_LABEL: Record<TermApp, string> = {
   status: "STATUS", money: "MONEY", case: "SUITCASE", body: "BODY", skills: "SKILL CABINET", standing: "STANDING", deals: "DEALS", map: "TOWER MAP",
-  jobs: "CLASSIFIEDS", messages: "MESSAGES", calendar: "CALENDAR", pablo: "PABLO AI", prime: "PABLO PRIME", market: "MARKET", net: "NET", office: "MONITOR", comms: "COMMS", leave: "CALL IT A DAY", hustle: "HUSTLE", quests: "QUESTS & PARTY", court: "SHADOW COURT",
+  jobs: "CLASSIFIEDS", messages: "MESSAGES", calendar: "CALENDAR", pablo: "PABLO AI", prime: "PABLO PRIME", market: "MARKET", net: "NET", office: "MONITOR", comms: "STATIC", leave: "CALL IT A DAY", hustle: "HUSTLE", quests: "QUESTS & PARTY", court: "SHADOW COURT",
 };
 const LIFE: TermApp[] = ["hustle", "quests", "office", "comms", "status", "money", "case", "body", "skills", "standing", "deals", "court", "map", "net", "leave"];
 const WORK: TermApp[] = ["jobs", "messages", "calendar"];

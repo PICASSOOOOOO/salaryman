@@ -408,13 +408,13 @@ export default function CrmWorkspace() {
   const allRequestsFailed = errors.length === 5 && records.length === 0 && activities.length === 0;
 
   if (authLoading) return <SkeletonPage />;
-  if (!isAuthenticated) return <SignInPage context="Sign in to access the CRM workspace." />;
+  if (!isAuthenticated) return <SignInPage context="Sign in to open SNAILFORCE." />;
 
   return (
     <div className="flex min-h-[calc(100dvh-48px)] flex-col overflow-x-hidden bg-[#FAFAF7] text-black font-sans text-sm">
       <header className="flex flex-col gap-3 border-b border-black px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="min-w-0">
-          <h1 className="font-bold uppercase text-xs tracking-widest">SALARYMAN / CRM Workspace</h1>
+          <h1 className="font-bold uppercase text-xs tracking-widest">SNAILFORCE</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold sm:justify-end">
           <Link href="/business/contacts?new=1" className="flex items-center gap-1 border border-black px-2 py-1">
@@ -438,7 +438,7 @@ export default function CrmWorkspace() {
           <strong className="text-xl font-mono leading-none">{metric(['leads', 'leadCount', 'totalLeads'], leads.length)}</strong>
         </div>
         <div className="p-3 border-r border-black flex flex-col">
-          <span className="text-[9px] uppercase text-black/50 font-bold mb-1 tracking-widest">People in CRM</span>
+          <span className="text-[9px] uppercase text-black/50 font-bold mb-1 tracking-widest">People in SNAILFORCE</span>
           <strong className="text-xl font-mono leading-none">{metric(['contacts', 'contactCount', 'totalContacts'], contacts.length)}</strong>
         </div>
         <div className="p-3 border-r border-black flex flex-col">

@@ -38,16 +38,16 @@ export const PRIMARY_NAV_ITEMS: AppNavItem[] = ([
 export const MORE_NAV_ITEMS: AppNavItem[] = [
   { id: "workspace", path: "/workspace", label: "THE OFFICE", boomerLabel: "THE OFFICE", icon: LayoutDashboard, authOnly: true },
   { id: "calculator", path: "/workspace/calculator", label: "CALCULATOR", boomerLabel: "CALCULATOR", icon: Calculator, authOnly: true },
-  { id: "crm", path: "/business/crm", label: "CRM", boomerLabel: "CRM", icon: Briefcase, authOnly: true },
-  { id: "business", path: "/business", label: "BUSINESS", boomerLabel: "BUSINESS", icon: Briefcase, authOnly: true },
+  { id: "crm", path: "/business/crm", label: "SNAILFORCE", boomerLabel: "SNAILFORCE", icon: Briefcase, authOnly: true },
+  { id: "business", path: "/business", label: "JIRASSIC", boomerLabel: "JIRASSIC", icon: Briefcase, authOnly: true },
   { id: "org", path: "/organizations", label: "ORG", boomerLabel: "ORGANIZATION", icon: Network, authOnly: true },
   { id: "creative", path: "/creative", label: "CREATIVE", boomerLabel: "CREATIVE", icon: Layers },
-  { id: "marketing", path: "/marketing", label: "MARKETING", boomerLabel: "MARKETING", icon: Megaphone },
+  { id: "marketing", path: "/marketing", label: "SPAM SPOT", boomerLabel: "SPAM SPOT", icon: Megaphone },
   { id: "settings", path: "/settings", label: "SETTINGS", boomerLabel: "SETTINGS", icon: Settings, authOnly: true },
   { id: "platform", path: "/platform", label: "PLATFORM API", boomerLabel: "PLATFORM API", icon: Network, authOnly: true },
   { id: "profile", path: "/profile", label: "PROFILE", boomerLabel: "PROFILE", icon: User, authOnly: true },
   { id: "admin", path: "/profile/admin", label: "ADMIN", boomerLabel: "ADMIN", icon: ShieldCheck, authOnly: true, staffOnly: true },
-  { id: "comms", path: "/comms", label: "COMMS", boomerLabel: "MESSAGES", icon: MessageSquare, authOnly: true },
+  { id: "comms", path: "/comms", label: "STATIC", boomerLabel: "STATIC", icon: MessageSquare, authOnly: true },
 ];
 
 export function isAppNavItemActive(item: AppNavItem, pathname: string): boolean {

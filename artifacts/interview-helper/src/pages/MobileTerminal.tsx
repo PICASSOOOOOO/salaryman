@@ -35,7 +35,7 @@ type MenuItem = {
 };
 
 const WORKSPACE_ITEMS: MenuItem[] = [
-  { label: 'Business', detail: 'Company workspace', path: '/business', icon: BriefcaseBusiness },
+  { label: 'JIRASSIC', detail: 'Run the business', path: '/business', icon: BriefcaseBusiness },
   { label: 'Contacts', detail: 'CRM and relationships', path: '/business/contacts', icon: UsersRound },
   { label: 'Calendar', detail: 'Schedule and follow-ups', path: '/business/calendar', icon: CalendarDays },
   { label: 'Documents', detail: 'Files and agreements', path: '/business/documents', icon: FileText },
@@ -203,7 +203,7 @@ export default function MobileTerminal({ physicalTerminal = false }: MobileTermi
                 )}
               </div>
               <div className="mobile-terminal-feature-label">
-                <h3>COMMS</h3>
+                <h3>STATIC</h3>
                 <ArrowRight aria-hidden />
               </div>
             </button>

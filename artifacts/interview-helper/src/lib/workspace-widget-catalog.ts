@@ -127,9 +127,9 @@ const rawGroups: WorkspaceWidgetGroup[] = [
   }] : []),
   {
     id: "business",
-    label: "BUSINESS",
+    label: "JIRASSIC",
     features: [
-      moduleFeature("business", "BUSINESS"),
+      moduleFeature("business", "JIRASSIC"),
       standalone("workspace-calculator", "/workspace/calculator", "CALCULATOR", Calculator),
       ...moduleSubfeatures("business", [
         "office",
@@ -151,9 +151,9 @@ const rawGroups: WorkspaceWidgetGroup[] = [
   },
   {
     id: "crm",
-    label: "CRM",
+    label: "SNAILFORCE",
     features: [
-      moduleFeature("crm", "CRM"),
+      moduleFeature("crm", "SNAILFORCE"),
       ...moduleSubfeatures("crm"),
     ],
   },
@@ -198,9 +198,9 @@ const rawGroups: WorkspaceWidgetGroup[] = [
   },
   {
     id: "marketing",
-    label: "MARKETING",
+    label: "SPAM SPOT",
     features: [
-      moduleFeature("marketing", "MARKETING", "/marketing"),
+      moduleFeature("marketing", "SPAM SPOT", "/marketing"),
       standalone("marketing-command", "/marketing/command", "COMMAND CENTER", getModule("marketing").icon),
       ...moduleSubfeatures("marketing"),
     ],
@@ -210,7 +210,7 @@ const rawGroups: WorkspaceWidgetGroup[] = [
     label: "OFFICE",
     features: [
       standalone("organization", "/organizations", "ORGANIZATION", Network),
-      standalone("office-comms", "/comms", "COMMS", MessageSquare),
+      standalone("office-comms", "/comms", "STATIC", MessageSquare),
       standalone("office-meetings", "/creative/classroom", "START A MEETING", MessageSquare),
       // The SALARYMAN sim widget: registered only where the sim is enabled.
       ...(SALARYMAN_SIM_ENABLED ? [standalone("salaryman-sim", "/salaryman", "SALARYMAN", Building2)] : []),
