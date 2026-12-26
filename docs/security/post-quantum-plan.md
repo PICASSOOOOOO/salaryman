@@ -1,6 +1,6 @@
 # Post-quantum security plan
 
-Status (Dec 22, 2026, v76.3): **code complete.** What is left is outside the code:
+Status (Dec 27, 2026; live v25.7): **code complete.** What is left is outside the code:
 
 | Step | State |
 |---|---|
@@ -9,7 +9,7 @@ Status (Dec 22, 2026, v76.3): **code complete.** What is left is outside the cod
 | 3. No `SESSION_SECRET` fallback | Done. Production refuses to start without a valid key. |
 | 4. Version and key ID | Done for every new write when the keyring is set. |
 
-Live gets steps 3 and 4 and the check when this version is promoted. The hop from Render's edge
+**Live has all of it** (owner's yes, Dec 27, 2026: v25.7, commit 91f98696 on `hosting-move`, security files only). Measured from the live server: 8 of 9 connections use X25519MLKEM768; the ninth is Render's Postgres. The live database also takes no connections from the internet since Dec 27 (its open `0.0.0.0/0` rule was removed). The hop from Render's edge
 to our container is inside Render and cannot be measured or set by us. Sign-in providers' own
 signatures depend on them.
 
