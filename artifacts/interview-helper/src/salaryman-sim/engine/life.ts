@@ -125,6 +125,7 @@ export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number
   const feudDead = feudsNow(now, dayOf).dead, gone = goneNow(now.getTime());
   const plans = floorLife([...spots.shops.keys()], now).filter((p) => !HIRED.has(p.person.id) && !DEAD.has(p.person.id) && !feudDead.has(p.person.id) && !gone.has(p.person.id) && !ABOARD.has(lifeId(p.person.id)));
   const wanted = new Map(plans.map((p) => [lifeId(p.person.id), p]));
+  const first = !FILLED.has(world); FILLED.add(world);
   // people whose plan ended walk to the elevators and leave, instead of vanishing
   for (const e of world.entities.values()) {
     if (!isLifeId(e.id) || wanted.has(e.id) || e.leaveAtEnd || e.dead || e.lifeSig?.startsWith("basement")) continue;
@@ -146,17 +147,22 @@ export function syncTowerLife(world: World, spots: LifeSpots, now: Date): number
       if (weary(plan, now)) { existing.pace = Math.max(existing.pace ?? 1, 1.5); existing.weary = true; }
       continue;
     }
+    // after that they come in one by one over the first half of the hour, each at their own minute
+    if (!first && roams(plan) && now.getMinutes() < share(`${id}:${now.getHours()}`) * COMING_IN) continue;
     // someone who already walked off this hour (home, back to B1) is not sent out again
     const once = `${id}@${now.getHours()}`;
     if (route.leaves && left(world).has(once)) continue;
     if (route.leaves) left(world).add(once);
-    const start = nearestWalkable(world, route.start.x, route.start.y, 4);
+    // the lobby you walk into is already busy: visitors are somewhere along their round, not all at the door
+    const mid = first && roams(plan) && route.waypoints.length > 1 ? Math.floor(share(`${id}:mid`) * (route.waypoints.length - 1)) : -1;
+    const from = mid >= 0 ? route.waypoints[mid] : route.start, start = nearestWalkable(world, from.x, from.y, 4);
     if (!start) continue;
     const name = plan.person.name;
     const e = createNpc(id, name, plan.kind === "courier" ? "builder" : "visitor", start.x, start.y, route.waypoints);
     if (plan.kind === "courier") e.ride = crewTruck(plan.person.id);
     // patrons who own a 150 (data/garage.ts) ride it in from the street
     if (plan.kind === "patron" && !plan.upstairs) { const r = ridingOf(plan.person.id); if (r?.kind === "owner") e.ride = npcRideLook(r.ride); }
+    if (mid >= 0) e.npcWaypointIndex = mid;
     e.restsAtStops = !!route.rests;
     e.leaveAtEnd = !!route.leaves;
     e.lifeSig = signature(plan);
@@ -175,6 +181,15 @@ function weary(plan: LifePlan, now: Date): boolean {
   if (plan.kind !== "crew") return false;
   return tiredness(plan.person, now.getHours(), now.getMinutes()) >= 0.75;
 }
+
+/** Minutes past the hour by which everyone due in has come through the doors. */
+const COMING_IN = 30;
+/** Worlds that have had their first crowd. */
+const FILLED = new WeakSet<World>();
+/** People on a round of the shops and lounges, rather than at a post. */
+const roams = (p: LifePlan) => p.kind === "patron" || p.kind === "offduty";
+/** A steady share, 0 to 1, for a word: the same person always gets the same one. */
+const share = (seed: string) => { let h = 2166136261; for (let i = 0; i < seed.length; i += 1) h = Math.imul(h ^ seed.charCodeAt(i), 16777619); h ^= h >>> 15; return ((Math.imul(h, 2246822519) >>> 0) % 10007) / 10007; };
 
 const LEFT = new WeakMap<World, Set<string>>();
 const left = (w: World) => { let s = LEFT.get(w); if (!s) { s = new Set(); LEFT.set(w, s); } return s; };
